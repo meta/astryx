@@ -39,11 +39,10 @@ export interface SearchableItem<TAuxData = unknown> {
   label: string;
 
   /**
-   * The item's secondary control as one node the caller renders and names;
-   * the same key with the same type as `SelectorOptionData.action`
-   * (`spec:AST-058`). The typeahead panel does not render it yet and warns in
-   * development when an item carries one. Absent and `null` mean the same:
-   * none.
+   * The item's secondary control as one node the caller renders and names; the
+   * same key with the same type as `SelectorOptionData.action`. The typeahead
+   * panel does not render it yet and warns in development when an item carries
+   * one. Absent and `null` mean the same: none.
    */
   action?: ReactNode;
 
@@ -58,6 +57,25 @@ export interface SearchableItem<TAuxData = unknown> {
    * Use generics to type this for your specific use case.
    */
   auxiliaryData?: TAuxData;
+}
+
+/**
+ * Per-call context a typeahead passes as the second argument of
+ * `SearchSource.search`.
+ */
+export interface SearchContext<T extends SearchableItem = SearchableItem> {
+  /**
+   * Show a list for this query before `search()` settles, such as matches the
+   * page already holds while the server is still answering.
+   *
+   * Every list is the source's complete answer at that moment. The first list
+   * shown for a query may replace the rows; every later list for the same
+   * query, including the value `search()` returns, keeps the rows already
+   * shown first and in order and adds new rows only after them. An empty list
+   * leaves the shown rows in place. Calls for a query that is no longer
+   * current, or after `search()` settles, are ignored.
+   */
+  update(items: T[]): void;
 }
 
 /**
@@ -93,13 +111,18 @@ export interface SearchableItem<TAuxData = unknown> {
  */
 export interface SearchSource<T extends SearchableItem = SearchableItem> {
   /**
-   * Called on query change. Returns matching items.
-   * Can be synchronous or asynchronous.
+   * Called on query change. Returns matching items: the final, complete list
+   * for the query. Can be synchronous or asynchronous.
+   *
+   * A typeahead that can show partial lists passes `context`; call
+   * `context.update(items)` to show a list before returning, for example local
+   * matches first and the server's answer appended after them. Callers that
+   * cannot show partial lists omit `context` and show only the return value.
    *
    * For expensive operations (API calls, large datasets), consider caching
    * results internally to avoid redundant work on repeated queries.
    */
-  search(query: string): Promise<T[]> | T[];
+  search(query: string, context?: SearchContext<T>): Promise<T[]> | T[];
 
   /**
    * Called on init/focus. Returns initial/default items.

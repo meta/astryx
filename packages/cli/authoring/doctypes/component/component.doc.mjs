@@ -30,14 +30,14 @@ export const doc = {
       name: 'name',
       type: 'string',
       description:
-        "Stable machine identity without the Astryx prefix, PascalCase. e.g. 'Button', 'TextInput', 'AppShell'. For an integration component it is the export apps import: the doc sits beside the file that exports it, and when that file exports nothing under its own name, `name` may name the export it does have. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.",
+        'Stable machine identity without the Astryx prefix, PascalCase. e.g. `Button`, `TextInput`, `AppShell`. For an integration component it is the export apps import: the doc sits beside the file that exports it, and when that file exports nothing under its own name, `name` may name the export it does have. Change `displayName`, not `name`, to edit the visible label; registry URLs derive from this identity by default.',
       required: true,
     },
     {
       name: 'displayName',
       type: 'string',
       description:
-        "Human-readable display name with spaces between words ('AppShell' → 'App Shell'). Drives the docsite gallery and sidebar label.",
+        "Human-readable display name with spaces between words (`AppShell` → 'App Shell'). Drives the docsite gallery and sidebar label.",
       required: true,
     },
     {
@@ -59,10 +59,16 @@ export const doc = {
         'Integration components only: the exact `name` of the Core ComponentDoc this component takes over for unqualified lookup, so every app that loads the integration gets it from component detail, component lists, search, `swizzle <Name>`, and issue routing; `swizzle --list` keeps listing Core names. The Core original stays reachable with `--package @astryxdesign/core`. It takes effect only when the package\'s peer range starts at the release that applies it, `"@astryxdesign/cli": ">=0.6.7"` or later; with a lower range nothing changes and `doctor integration components` warns ({@link generic:replace-a-core-component}). Set it only to intentionally own a Core identity; give an alternative or variant its own name instead.',
     },
     {
+      name: 'deprecated',
+      type: '{replacement: string; description: string}',
+      description:
+        "Marks a deprecated component: it keeps working and stays documented, labeled with what replaces it. `replacement` is the `name` of the documented component to use instead; `description` is the modernization route in a sentence or two. The docsite shows a Deprecated badge in the component's page header and index tile, labels its search result, and adds a notice that links the replacement; `astryx search` results and `astryx build` kit entries carry the field. Omit it for a component that is not deprecated.",
+    },
+    {
       name: 'keywords',
       type: 'string[]',
       description:
-        'Search keywords for CLI discovery: synonyms and related UI concepts from other design systems (MUI, Chakra, Radix, and others). Lowercase. `astryx search` matches them; `astryx component <term>` also suggests Core components by keyword.',
+        "Words to find the component by: each is a word or short phrase a person would type when they need this component and not another, before they know its name. Use another name for the same whole component, such as another library's name, or the job in the person's words. Lowercase, best first. `astryx search` ranks a match on them. `astryx component <term>` never opens a component by a keyword; it gives that component first in its answer.",
     },
     {
       name: 'hiddenComponents',
@@ -96,7 +102,7 @@ export const doc = {
     },
     {
       name: 'theming',
-      type: '{ container?: boolean; targets: ComponentThemingTarget[]; vars?: ComponentThemingVar[]; derived?: ComponentThemingDerivedVar[] }',
+      type: '{ container?: boolean; targets: ComponentThemingTarget[]; vars?: ComponentThemingVar[]; derived?: ComponentThemingDerivedVar[]; componentIcons?: ComponentIconSlotDoc[] }',
       description:
         'Theming configuration: the stable selector surface (astryx-* classes + data-attribute reflections) that themes target via @scope selectors in defineTheme.',
       fields: [
@@ -123,6 +129,12 @@ export const doc = {
           type: 'ComponentThemingDerivedVar[]',
           description:
             "Maps standard CSS properties to internal vars for theme-pipeline expansion. Ordered by priority: earlier entries emit first. The pipeline reads only Core components' entries, so an integration's have no effect.",
+        },
+        {
+          name: 'theming.componentIcons',
+          type: 'ComponentIconSlotDoc[]',
+          description:
+            "The component's icon slots, which a theme maps through `defineTheme({componentIcons})`: each slot's name, role, fallback per state, the state a slot function receives, and what `null` does. Each entry corresponds to a slot in `ComponentIconSlotMap`.",
         },
       ],
     },
@@ -169,13 +181,13 @@ export const doc = {
       name: 'examples',
       type: 'ComponentExampleDoc[]',
       description:
-        'Short code examples ({label?, code}) rendered by the CLI after the props table.',
+        "Short code examples ({label?, code, kind?}) rendered by the CLI after the props table. `kind` is `'demo'` (the default; it may render as a live preview) or `'setup'` (shown as code, never rendered live).",
     },
     {
       name: 'playground',
       type: 'ComponentPlaygroundConfig',
       description:
-        'Interactive-preview config: initial prop `defaults`, `overlay` for modal-only components, `appShellMobile` for components gated on AppShell mobile context, and a `wrapper` for context-dependent sub-components.',
+        'Interactive-preview config: initial prop `defaults`, `overlay` for modal-only components, `appShellMobile` for components gated on `AppShell` mobile context, `mobile` (props merged over `defaults` for a second render at a phone viewport) for a component whose layout changes at phone width, and a `wrapper` for context-dependent sub-components.',
     },
     {
       name: 'props',
@@ -261,8 +273,8 @@ export default {
       type: 'list',
       style: 'unordered',
       items: [
-        'SingleComponentDoc: one primary component; put props directly on the doc via `props`. Use for Switch, Badge, Spinner, TextInput.',
-        'MultiComponentDoc: a directory exporting several components/hooks; list them in `components` (inline ComponentEntry or name-only ComponentRef). Use for Table, Dialog, TabList.',
+        'SingleComponentDoc: one primary component; put props directly on the doc via `props`. Use for `Switch`, `Badge`, `Spinner`, `TextInput`.',
+        'MultiComponentDoc: a directory exporting several components/hooks; list them in `components` (inline ComponentEntry or name-only ComponentRef). Use for `Table`, `Dialog`, `TabList`.',
         "SubComponentDoc: a single sub-component in its own {Name}.doc.mjs inside the parent directory; set `subComponentOf` to the parent name. It does not take the parent's family fields, and it may omit `usage`.",
       ],
     },
@@ -284,7 +296,7 @@ export default {
     },
     {
       type: 'prose',
-      text: "The stamped format is `export default { type: 'component', ... }`, which `astryx integration add component` writes; legacy docs use `export const docs = {...}` and omit `type` (the parser shape-sniffs). A hook that is part of a component API is listed in a MultiComponentDoc `components` array: inline as a ComponentEntry (with `params`/`returns`), or by name with its own SubComponentDoc file, as Core's useTableSelection is.",
+      text: "The stamped format is `export default { type: 'component', ... }`, which `astryx integration add component` writes; legacy docs use `export const docs = {...}` and omit `type` (the parser shape-sniffs). A hook that is part of a component API is listed in a MultiComponentDoc `components` array: inline as a ComponentEntry (with `params`/`returns`), or by name with its own SubComponentDoc file, as Core's `useTableSelection` is.",
     },
   ],
 };

@@ -29,6 +29,8 @@
  *   scroll for that movement — the finger landed at the edge and pulls away
  *   from it. The browser has not committed yet, so beginning claims the
  *   touch and the browser never scrolls.
+ * - `firstMoveDecides`: a one-way pan holds the touch from a first move its
+ *   own way. Any other first move fails it, so the page keeps the touch.
  *
  * Who gets the drag is decided once, when it begins: a drag that began as
  * the browser's scroll stays the browser's to the lift and rubber-bands at
@@ -44,18 +46,29 @@ import {
   type GestureRecognizerOptions,
   type NativeTouchBehavior,
 } from './GestureRecognizer';
+import {TAP_WOBBLE} from './tapWobble';
 import type {GestureEventContext, GestureTouch, Point} from './types';
 import {VelocityTracker} from './VelocityTracker';
 
-export type PanDirection =
-  'any' | 'horizontal' | 'vertical' | 'left' | 'right' | 'up' | 'down';
+import {
+  classifyPan,
+  DIRECTION_VECTORS,
+  type PanDirection,
+} from './panDirection';
+
+export type {PanDirection} from './panDirection';
 
 export interface PanGestureRecognizerOptions extends GestureRecognizerOptions<PanGestureRecognizer> {
   /** @default 1 */
   minimumNumberOfTouches?: number;
   /** @default Infinity */
   maximumNumberOfTouches?: number;
-  hysteresis?: number;
+  /**
+   * The travel that begins the pan, px. A function gives each press its own
+   * threshold: it reads the press's first touch when that touch lands.
+   * @default UIKit's 10
+   */
+  hysteresis?: number | ((touch: GestureTouch) => number);
   /** Movement that may begin the pan; anything else fails it. @default 'any' */
   direction?: PanDirection;
   /**
@@ -73,20 +86,37 @@ export interface PanGestureRecognizerOptions extends GestureRecognizerOptions<Pa
    * at the start only (UIScrollView's directional lock).
    */
   lockAxis?: boolean;
+  /**
+   * A trackpad's two-finger scroll (`continuous`) drives the pan where its
+   * owner allows it. It moves as a contact with the content, along its own
+   * axis, after the scrollers under the pointer. Its own element is the pan's
+   * on the axis its `touch-action` keeps, as for a finger. A mouse wheel's
+   * notches never drive a pan; they scroll what is under the pointer.
+   * @default [] (none)
+   */
+  allowedScrollTypes?: ReadonlyArray<'continuous'>;
   /** Begin only when the native scrollers under the touch are at the edge. */
   scrollEdge?: boolean;
+  /**
+   * A one-way pan decides on the touch's first move. A first move its own way
+   * holds the touch from that move. Any other first move fails the pan, so the
+   * page keeps the touch. A toast's swipe works this way.
+   */
+  firstMoveDecides?: boolean;
 }
 
 const ZERO: Point = {x: 0, y: 0};
 
-const DIRECTION_VECTORS: Partial<Record<PanDirection, Point>> = {
-  left: {x: -1, y: 0},
-  right: {x: 1, y: 0},
-  up: {x: 0, y: -1},
-  down: {x: 0, y: 1},
-};
-
 export class PanGestureRecognizer extends GestureRecognizer {
+  override get kind(): GestureRecognizer['kind'] {
+    return 'pan';
+  }
+
+  /** @internal The host's brand: a pan follows the one-finger rule (recognizerInternals). */
+  protected get family(): 'pan' {
+    return 'pan';
+  }
+
   minimumNumberOfTouches: number;
   maximumNumberOfTouches: number;
   hysteresis: number;
@@ -94,12 +124,18 @@ export class PanGestureRecognizer extends GestureRecognizer {
   axisRatio: number;
   lockAxis: boolean;
   scrollEdge: boolean;
+  firstMoveDecides: boolean;
   /** The axis a `lockAxis` pan locked to when it began. */
   lockedAxis: 'x' | 'y' | null = null;
   /** The movement the begin threshold took (excluded from `translation()`). */
   travelAtBegan: Point = ZERO;
 
   private readonly tracker: VelocityTracker;
+  /**
+   * Read once per press. A finger that lands later keeps the press's
+   * threshold.
+   */
+  private readonly hysteresisFor: ((touch: GestureTouch) => number) | null;
   /** The lift's event time once the pan ended: its release (AST-100 FR2). */
   private releaseTime: number | undefined = undefined;
   /** The centroid where the gesture started, in client px. */
@@ -109,17 +145,23 @@ export class PanGestureRecognizer extends GestureRecognizer {
   /** Translation since touch-down, before `setTranslation` offsets. */
   private raw: Point = ZERO;
   private offset: Point = ZERO;
+  /** How a `firstMoveDecides` pan read the touch's first move, once it moved. */
+  private firstMove: 'begin' | 'fail' | 'wait' | null = null;
 
   constructor(options: PanGestureRecognizerOptions = {}) {
     super(options);
     this.minimumNumberOfTouches = options.minimumNumberOfTouches ?? 1;
     this.maximumNumberOfTouches =
       options.maximumNumberOfTouches ?? Number.POSITIVE_INFINITY;
-    this.hysteresis = options.hysteresis ?? UIKIT_PAN.hysteresis.value;
+    const {hysteresis} = options;
+    this.hysteresisFor = typeof hysteresis === 'function' ? hysteresis : null;
+    this.hysteresis =
+      typeof hysteresis === 'number' ? hysteresis : UIKIT_PAN.hysteresis.value;
     this.direction = options.direction ?? 'any';
     this.axisRatio = options.axisRatio ?? 1;
     this.lockAxis = options.lockAxis ?? false;
     this.scrollEdge = options.scrollEdge ?? false;
+    this.firstMoveDecides = options.firstMoveDecides ?? false;
     this.tracker = new VelocityTracker();
   }
 
@@ -220,6 +262,10 @@ export class PanGestureRecognizer extends GestureRecognizer {
     event: GestureEventContext,
   ): void {
     if (this.numberOfTouches === touches.length) {
+      const first = touches[0];
+      if (this.hysteresisFor != null && first != null) {
+        this.hysteresis = this.hysteresisFor(first);
+      }
       this.origin = centroid(this.touches.values());
       this.adjust = ZERO;
       this.raw = ZERO;
@@ -243,6 +289,17 @@ export class PanGestureRecognizer extends GestureRecognizer {
   ): void {
     this.track(event.time);
     if (this.state === 'possible') {
+      if (
+        this.firstMoveDecides &&
+        this.firstMove == null &&
+        (this.raw.x !== 0 || this.raw.y !== 0)
+      ) {
+        this.firstMove = this.classify(this.raw);
+        if (this.firstMove !== 'begin') {
+          this.setState('failed');
+          return;
+        }
+      }
       this.tryBegin();
     } else if (isActive(this.state)) {
       this.setState('changed');
@@ -280,6 +337,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
     this.raw = ZERO;
     this.offset = ZERO;
     this.releaseTime = undefined;
+    this.firstMove = null;
     this.tracker.reset();
   }
 
@@ -289,23 +347,7 @@ export class PanGestureRecognizer extends GestureRecognizer {
    * reaches its hysteresis.
    */
   protected classify(translation: Point): 'begin' | 'fail' | 'wait' {
-    if (this.direction === 'any') {
-      return 'begin';
-    }
-    const isHorizontal =
-      this.direction === 'horizontal' ||
-      this.direction === 'left' ||
-      this.direction === 'right';
-    const along = isHorizontal ? translation.x : translation.y;
-    const across = Math.abs(isHorizontal ? translation.y : translation.x);
-    const magnitude = Math.abs(along);
-    if (magnitude > this.axisRatio * across) {
-      // The axis is decided; a one-way pan also needs the right sign.
-      const vector = DIRECTION_VECTORS[this.direction];
-      const sign = vector == null ? 0 : vector.x + vector.y;
-      return sign === 0 || Math.sign(along) === sign ? 'begin' : 'fail';
-    }
-    return across * Math.min(1, this.axisRatio) > magnitude ? 'fail' : 'wait';
+    return classifyPan(this.direction, this.axisRatio, translation);
   }
 
   private tryBegin(): void {
@@ -362,6 +404,50 @@ export class PanGestureRecognizer extends GestureRecognizer {
     };
     this.travelAtBegan = swallowed;
     this.offset = {x: -swallowed.x, y: -swallowed.y};
+  }
+
+  /**
+   * Inside a tap's wobble the moves stay the browser's, so WebKit keeps the
+   * tap's click. Past it, at an edge where the browser would only rubber-band,
+   * the pan holds the finger before it begins (`spec:AST-094` FR19, DEC-18).
+   * A move the content can still scroll stays the browser's, and so does every
+   * move while a second finger is down (a pinch).
+   */
+  protected override keepsTouch(touchId: number): boolean {
+    const touch = this.touches.get(touchId);
+    if (
+      (!this.scrollEdge && !this.firstMoveDecides) ||
+      this.state !== 'possible' ||
+      // A lone finger only: two fingers before a claim are the page's pinch
+      // (spec:AST-094 FR10).
+      this.touches.size !== 1 ||
+      touch == null ||
+      touch.pointerType !== 'touch' ||
+      touch.takenByBrowser
+    ) {
+      return false;
+    }
+    if (this.firstMoveDecides) {
+      // A first move its own way holds the finger until the pan begins.
+      return this.firstMove === 'begin';
+    }
+    const moved = this.raw;
+    return (
+      this.travelAlongAxis(moved) >= TAP_WOBBLE &&
+      this.classify(moved) === 'begin' &&
+      !this.nativeCanScroll(moved.x, moved.y)
+    );
+  }
+
+  private travelAlongAxis(moved: Point): number {
+    if (this.direction === 'any') {
+      return Math.max(Math.abs(moved.x), Math.abs(moved.y));
+    }
+    const isHorizontal =
+      this.direction === 'horizontal' ||
+      this.direction === 'left' ||
+      this.direction === 'right';
+    return Math.abs(isHorizontal ? moved.x : moved.y);
   }
 
   private nativeCanScroll(dx: number, dy: number): boolean {

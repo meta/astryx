@@ -3,8 +3,32 @@
 Every visual-regression test uses the shared Storybook framework and
 `.github/workflows/ci.yml` → `pr-visual` (**Stable visual regression**). It runs
 in `release-check`, which `main-heavy-lanes.yml` dispatches after merges to
-`main` (a burst is checked once, at its newest commit) and the release gate dispatches before a cut; a pull request runs it only
-with the `ci:heavy-lanes` label (AST-030 FR12, DEC-7).
+`main` (a burst is checked once, at its newest commit) and the release gate dispatches before a cut. A pull request runs its full
+check only with the `ci:run-visual` label; without it, `pr-visual` runs its
+default touched check, which compares the touched Core components that have an
+accepted baseline shot, never their reverse dependents (AST-030 FR12, DEC-7). A screenshot the check captures that moves fails it unless the pull request
+updates that screenshot's baseline. Two cases are `main`'s, reported only, for a
+screenshot whose baseline the pull request leaves alone: `main`'s latest green
+release report lists it as changed with the same new image, or `main`
+re-baselined it to the captured image after the branch point
+(`blocking.mjs`, `lib/blocking.mjs`). A pull request that touches more than five
+components, or a shared style, is checked within 120 screenshots, its most
+affected components first (`gate.mjs check --shot-cap`); the rest are named as
+reported only. The `test` join fails on an own change while the pull request's base sets
+`prBlocksOwnChanges` in `visual-gate.config.json`; the pull request cannot flip that switch.
+A run that cannot read that switch reports only, naming the failed read, even when its own
+run is incomplete.
+A run that cannot read `main`'s side (the merge-base baseline, the base branch
+tip's baseline, or `main`'s latest green release report, found among the newest
+20 green `ci.yml` dispatch runs of any operation) reports only. While the switch reads on, the
+pull request's own incomplete run fails it: a scope or capture step that failed or never ran, or a verdict,
+manifest or baseline that cannot be read. The decision runs on every pull
+request and decides nothing only when the scope steps succeeded and found
+nothing to capture, or the capture succeeded and planned no shot. A touched
+component with no stable story (Stack, for instance) is left out of every
+touched check, so the other touched components keep their verdict, and a pull
+request that touches only such components captures nothing. A `pr-visual` that ends before deciding (a timeout,
+for instance) fails `test` too while the switch is on.
 [AST-030 FR12](../../../docs/specs/AST-030/spec.md) owns this requirement.
 Add coverage to that owner, not to a new component, package, theme, scheduled,
 post-CI, or post-merge workflow.
@@ -30,9 +54,13 @@ findings remain soft while report completeness is mandatory. The dispatch does
 not capture baseline candidates, promote baselines, or publish previews. `visual-release-report` holds
 the visual evidence for that exact run/attempt.
 
-PR accessibility is intentionally smaller: explicit changed-component axe scope
-(including grouped-folder owners), plus the fast modal-close, theme-var, and
-story-play guards. Empty/shared scope never falls back to all stories, and
+PR accessibility is intentionally smaller. With `ci:run-a11y` it runs an
+explicit changed-component axe scope (including grouped-folder owners), plus
+the fast modal-close, theme-var, and story-play guards. Without the label, the
+default touched-components check audits only the touched components' stories,
+without the guards, and runs up to four browser accessibility spec files the
+pull request adds or modifies (scoped and `always` specs; `audit` and
+`release-only` specs wait). Empty/shared scope never falls back to all stories, and
 missing or approximate analysis fails rather than granting an empty scope.
 The full axe roster, whole-repository accessibility spec-test contracts and their
 pixel/evidence uploads run only during `release-check`.
@@ -82,8 +110,8 @@ It does not execute artifact HTML, run a browser, compare pixels again, change
 a baseline, or create another visual status. Its only status is `PR Comment` on
 the pull request head, which says whether a report step failed.
 
-Deployment previews, `a11y-weekly.yml`, `rtl-weekly.yml`, and
-`vibe-screenshots.yml` remain separate because they do not run visual regression.
+Deployment previews and `vibe-screenshots.yml` remain separate because they do
+not run visual regression.
 
 ## Explicit baseline maintenance
 

@@ -17,6 +17,7 @@
  */
 
 import {useCallback, useMemo, useRef, useState} from 'react';
+import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 import type {
   TableTreeRowMeta,
   UseTableTreeDataConfig,
@@ -131,7 +132,6 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     ReadonlySet<string>
   >(() => new Set(defaultExpandedIds));
 
-  // Resolve controlled vs uncontrolled
   const isControlled = controlledExpandedIds !== undefined;
   const expandedIds = isControlled
     ? controlledExpandedIds
@@ -139,16 +139,21 @@ export function useTableTreeState<T extends Record<string, unknown>>(
 
   // Stable refs so callbacks don't churn on inline-prop identity changes
   const expandedIdsRef = useRef(expandedIds);
-  expandedIdsRef.current = expandedIds;
   const onExpandedIdsChangeRef = useRef(onExpandedIdsChange);
-  onExpandedIdsChangeRef.current = onExpandedIdsChange;
+  // Syncs the refs with the committed render. A render that React discards,
+  // as a suspended transition does, must not leave its rows or callback
+  // behind.
+  useIsomorphicLayoutEffect(() => {
+    expandedIdsRef.current = expandedIds;
+    onExpandedIdsChangeRef.current = onExpandedIdsChange;
+  });
 
   const commitExpandedIds = useCallback(
     (next: ReadonlySet<string>) => {
       // Advance the ref immediately so a second commit in the same React
       // batch (e.g. two onToggleItem calls in one event handler) builds
       // on this one instead of the pre-batch set. The ref re-syncs from
-      // the resolved state on the next render either way.
+      // the resolved state at the next commit either way.
       expandedIdsRef.current = next;
       if (!isControlled) {
         setInternalExpandedIds(next);
@@ -158,28 +163,36 @@ export function useTableTreeState<T extends Record<string, unknown>>(
     [isControlled],
   );
 
-  // Flatten: depth-first walk emitting only visible rows, collecting per-row
-  // meta ({level, hasChildren, isExpanded}) in the same pass. Children mount
-  // only when their parent is expanded, so collapsed subtrees stay unmounted.
+  // Children mount only when their parent is expanded, so collapsed subtrees
+  // stay unmounted. A row's position counts its whole sibling group after
+  // sorting.
+  // When row ids are unique, as idKey requires, the position does not change
+  // when a sibling expands or collapses.
   // `path` holds the ids on the current ancestor chain: an edge pointing back
-  // at an ancestor is skipped instead of recursing forever. Sibling arrays
-  // are copied before sortSiblings so an in-place sorter can't reorder the
-  // consumer's data.
+  // at an ancestor is skipped, and is not counted, instead of recursing
+  // forever. Sibling arrays are copied before sortSiblings so an in-place
+  // sorter can't reorder the consumer's data.
   const {visibleData, metaMap} = useMemo(() => {
     const rows: T[] = [];
     const meta = new Map<string, TableTreeRowMeta>();
     const path = new Set<string>();
     const walk = (items: T[], level: number) => {
-      const siblings = sortSiblings ? sortSiblings([...items]) : items;
-      for (const item of siblings) {
+      const sorted = sortSiblings ? sortSiblings([...items]) : items;
+      const siblings = sorted.filter(item => !path.has(getId(item)));
+      const setSize = siblings.length;
+      for (const [index, item] of siblings.entries()) {
         const id = getId(item);
-        if (path.has(id)) {
-          continue; // cyclic edge — this row is its own ancestor
-        }
         const hasChildren = getIsExpandable(item);
         const isExpanded = hasChildren && expandedIds.has(id);
         rows.push(item);
-        meta.set(id, {id, level, hasChildren, isExpanded});
+        meta.set(id, {
+          id,
+          level,
+          hasChildren,
+          isExpanded,
+          posInSet: index + 1,
+          setSize,
+        });
         if (isExpanded) {
           path.add(id);
           walk(getChildren(item), level + 1);

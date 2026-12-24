@@ -35,6 +35,15 @@ let media: Record<string, boolean> = {};
 const originalAnimate = Element.prototype.animate;
 const originalMatchMedia = window.matchMedia;
 
+/**
+ * Runs the next frame. A change made with no motion running starts its
+ * motions there, at the first frame drawn after its task.
+ */
+const nextFrame = async () =>
+  new Promise<void>(resolve => {
+    requestAnimationFrame(() => resolve());
+  });
+
 beforeEach(() => {
   played = [];
   media = {};
@@ -42,6 +51,10 @@ beforeEach(() => {
     configurable: true,
     value: {currentTime: 500},
   });
+  // The page's clock reads the timeline's frame time: no block since it.
+  vi.spyOn(performance, 'now').mockImplementation(
+    () => (document.timeline as {currentTime: number}).currentTime,
+  );
   Element.prototype.animate = function (
     this: Element,
     keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
@@ -61,7 +74,11 @@ beforeEach(() => {
           entry.finish = listener;
         }
       },
-      set startTime(value: number) {
+      // A start time reads back as it was set, as a browser's does.
+      get startTime() {
+        return entry.startTime;
+      },
+      set startTime(value: number | null) {
         entry.startTime = value;
       },
     } as unknown as Animation;
@@ -124,7 +141,7 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     expect(copy.isConnected).toBe(false);
   });
 
-  it('plays the copy out and the incoming elements in on one motion, then removes the copy', () => {
+  it('plays the copy out and the incoming elements in on one motion, then removes the copy', async () => {
     const {handle, content, host} = setup();
     const swap = holdLayoutSwap(handle, content);
     const title = document.getElementById('title') as HTMLElement;
@@ -144,7 +161,9 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     const enter = played.find(entry => entry.element === title);
     expect(enter?.keyframes[0].opacity).toBe(0);
     expect(enter?.keyframes.at(-1)?.opacity).toBe(1);
-    // One clock: the same duration, started on the same timeline time.
+    // One clock: the same duration, started on the same timeline time, at
+    // the first frame after the swap's task.
+    await nextFrame();
     expect(new Set(played.map(entry => entry.options.duration)).size).toBe(1);
     expect(new Set(played.map(entry => entry.startTime))).toEqual(
       new Set([500]),
@@ -152,6 +171,45 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     played[0].finish?.();
     expect(copy.isConnected).toBe(false);
     expect(typeof end).toBe('function');
+  });
+
+  it('starts every part of one swap together however long making them takes, with no block between two of them', async () => {
+    const {handle, content, host} = setup();
+    const swap = holdLayoutSwap(handle, content);
+    const parts = [0, 1, 2, 3].map(() => {
+      const part = document.createElement('span');
+      host.appendChild(part);
+      return part;
+    });
+    // A slow page: each part takes 15 ms to make, 75 ms in all, while the
+    // timeline still reads the frame before them.
+    let page = 500;
+    vi.spyOn(performance, 'now').mockImplementation(() => page);
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (
+      this: Element,
+      ...args: Parameters<Element['animate']>
+    ) {
+      const animation = animate.apply(this, args);
+      page += 15;
+      return animation;
+    };
+    playLayoutSwap(swap!, {
+      host,
+      copy: travel,
+      incoming: parts.map(element => ({element, frames: p => ({opacity: p})})),
+    });
+    expect(played.length).toBe(5);
+    // They start together, at the first frame drawn after the task that made
+    // them, which comes after the 75 ms of work.
+    Object.defineProperty(document, 'timeline', {
+      configurable: true,
+      value: {currentTime: page},
+    });
+    await nextFrame();
+    expect(new Set(played.map(entry => entry.startTime))).toEqual(
+      new Set([page]),
+    );
   });
 
   it("fades the copy's text on its own curve when asked", () => {
@@ -373,15 +431,15 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     }
   });
 
-  it('holds nothing under Reduce Motion with a fine pointer, without a handle, or outside the area', () => {
+  it('holds nothing without a handle or outside the area, and holds under Reduce Motion with a fine pointer', () => {
     const {handle, content} = setup();
     expect(holdLayoutSwap(null, content)).toBeNull();
     const outside = document.createElement('div');
     document.body.append(outside);
     expect(holdLayoutSwap(handle, outside)).toBeNull();
-    media['(prefers-reduced-motion: reduce)'] = true;
-    expect(holdLayoutSwap(handle, content)).toBeNull();
     expect(played).toEqual([]);
+    media['(prefers-reduced-motion: reduce)'] = true;
+    expect(holdLayoutSwap(handle, content)).not.toBeNull();
   });
 });
 
@@ -612,7 +670,7 @@ describe('more swap layout cases', () => {
     expect(swap!.copy.style.height).toBe('20.4px');
   });
 
-  it('plays frames on the same motion with no copy, opacity-only under DR2', () => {
+  it('plays frames on the same motion with no copy, opacity-only under DR2', async () => {
     const {handle} = setup();
     const title = document.getElementById('title') as HTMLElement;
     playLayoutFrames(handle, [
@@ -624,6 +682,7 @@ describe('more swap layout cases', () => {
     const spring = played.find(entry => entry.element === title);
     expect(spring?.keyframes[0].boxShadow).toBe('100px 0px 0px 0px red');
     expect(spring?.keyframes.at(-1)?.boxShadow).toBe('0px 0px 0px 0px red');
+    await nextFrame();
     expect(spring?.startTime).toBe(500);
     // Released when the motion ends: the element shows its own styles again.
     const cancel = vi.fn();
@@ -648,9 +707,10 @@ describe('more swap layout cases', () => {
     playLayoutFrames(handle, [{element: title, frames: () => ({scale: '2'})}]);
     expect(played[0].keyframes).toEqual([{opacity: 0}, {opacity: 1}]);
     played = [];
+    // A fine pointer cross-fades the same way (design:reduced-motion DR3).
     media['(pointer: coarse)'] = false;
     playLayoutFrames(handle, [{element: title, frames: () => ({scale: '2'})}]);
-    expect(played).toEqual([]);
+    expect(played[0].keyframes).toEqual([{opacity: 0}, {opacity: 1}]);
   });
 });
 

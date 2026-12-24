@@ -59,7 +59,7 @@ export const MENU_BUTTON_BINDING_STATES = [
     label: 'Actions',
     firstItem: 'Rename',
     lastItem: 'Delete',
-    facts: facts(),
+    facts: facts({controls: false}),
   },
   {
     id: 'dropdown-button-open',
@@ -85,13 +85,14 @@ export const MENU_BUTTON_BINDING_STATES = [
   },
   {
     id: 'dropdown-button-disabled',
-    summary: 'a disabled DropdownMenu trigger that keeps its menu hidden',
+    summary:
+      'a disabled DropdownMenu trigger that stays focusable and keeps its menu hidden',
     storyId: story('dropdown-button-disabled'),
     component: 'DropdownMenu',
     label: 'Actions',
     firstItem: 'Rename',
     lastItem: 'Delete',
-    facts: facts({operable: false, focusable: false}),
+    facts: facts({operable: false, focusable: true, controls: false}),
     disabled: true,
   },
   {
@@ -102,7 +103,7 @@ export const MENU_BUTTON_BINDING_STATES = [
     label: 'More options',
     firstItem: 'Rename',
     lastItem: 'Delete',
-    facts: facts(),
+    facts: facts({controls: false}),
   },
   {
     id: 'more-menu-disabled',
@@ -113,7 +114,7 @@ export const MENU_BUTTON_BINDING_STATES = [
     label: 'More options',
     firstItem: 'Rename',
     lastItem: 'Delete',
-    facts: facts({operable: false, focusable: true}),
+    facts: facts({operable: false, focusable: true, controls: false}),
     disabled: true,
   },
 ] as const satisfies ReadonlyArray<MenuButtonBindingState>;

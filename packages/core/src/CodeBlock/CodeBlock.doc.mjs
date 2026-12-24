@@ -52,9 +52,17 @@ export const docs = {
       default: 'false',
     },
     {
+      name: 'startLineNumber',
+      type: 'number',
+      description:
+        'First line number shown in the gutter. The gutter shows file coordinates (startLineNumber + index) so a code excerpt reads with its real line numbers. highlightLines uses the same file coordinates. Values below 1 clamp to 1.',
+      default: '1',
+    },
+    {
       name: 'highlightLines',
       type: 'number[]',
-      description: '1-indexed line numbers to highlight.',
+      description:
+        '1-indexed line numbers to highlight, in the same file coordinates as the gutter (see startLineNumber). Out-of-range entries render no highlight.',
     },
     {
       name: 'isDiff',
@@ -73,6 +81,12 @@ export const docs = {
       name: 'onCopy',
       type: '() => void',
       description: 'Callback after the code is copied.',
+    },
+    {
+      name: 'onCopyError',
+      type: '(error: unknown) => void',
+      description:
+        'Called once with the rejection when the clipboard write fails. The copy button shows a cross and is named and announced as "Failed to copy value to clipboard."; the error is not shown.',
     },
     {
       name: 'endContent',
@@ -143,7 +157,7 @@ export const docs = {
       name: 'isCollapsible',
       type: 'boolean',
       description:
-        'Allow collapsing the code body into just the header bar. Starts expanded; a visible header becomes clickable when the code exceeds collapsibleThreshold lines. Headerless blocks never collapse, and removing the header expands a previously collapsed block.',
+        'Allow collapsing the code body into just the header bar. Starts expanded; a visible header becomes clickable when the code has at least collapsibleThreshold lines. Headerless blocks never collapse, and removing the header expands a previously collapsed block.',
       default: 'false',
     },
     {
@@ -210,6 +224,31 @@ export const docs = {
         default: '2ch',
         private: true,
       },
+      {
+        name: '--_codeblock-direction',
+        description:
+          "The page's direction where the block sits, so the gutter, its divider and the diff marker mirror with the page while the code viewport stays left to right.",
+        default: 'ltr',
+        private: true,
+      },
+    ],
+    componentIcons: [
+      {
+        slot: 'code-block-copy',
+        description: 'The copy button icon.',
+        fallback:
+          '`copy`; `check` while copied; `close` while a failed copy shows',
+        state: [
+          {
+            name: 'copied',
+            type: 'boolean',
+            description:
+              'True while the copied feedback shows after a successful copy. False while a failed copy shows, so a theme that maps the slot draws its rest glyph then; the button is still named and announced as the failure.',
+          },
+        ],
+        whenNull:
+          'Hides the glyph. The button keeps its size, name, tooltip, and copy action.',
+      },
     ],
   },
   usage: {
@@ -259,7 +298,7 @@ export const docs = {
         name: 'Line Numbers',
         required: false,
         description:
-          'Numbered gutter along the left edge. Enable with hasLineNumbers.',
+          'Numbered gutter on the inline-start edge: left in left-to-right pages, right in right-to-left pages. Enable with hasLineNumbers.',
       },
       {
         name: 'Code Body',

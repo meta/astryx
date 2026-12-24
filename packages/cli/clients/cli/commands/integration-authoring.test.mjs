@@ -4,6 +4,7 @@ import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {REPO_ROOT} from '../../../test-utils/repo-root.mjs';
 
 let tmpDir;
 
@@ -13,7 +14,7 @@ function parseEnvelope(stdout) {
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(
-    path.join(process.cwd(), '.astryx-integration-authoring-cli-'),
+    path.join(REPO_ROOT, '.astryx-integration-authoring-cli-'),
   );
   fs.writeFileSync(
     path.join(tmpDir, 'package.json'),
@@ -66,6 +67,23 @@ describe('integration authoring CLI', () => {
       },
     });
     expect(receipt.data.files).toEqual(plan.data.files);
+  });
+
+  it('says in text that it declared a root it wrote, and that a dry run would declare it', async () => {
+    const planned = await runCli(
+      ['integration', 'add', 'theme', 'ocean', '--dry-run'],
+      tmpDir,
+    );
+    expect(planned.status).toBe(0);
+    expect(planned.stdout).toContain(
+      'Declare theme root ./themes in astryx.integration.mjs.',
+    );
+
+    const written = await runCli(['integration', 'add', 'theme', 'ocean'], tmpDir);
+    expect(written.status).toBe(0);
+    expect(written.stdout).toContain(
+      'Declared theme root ./themes in astryx.integration.mjs.',
+    );
   });
 
   it('makes generated contributions visible without publishing or a config', async () => {
@@ -193,6 +211,58 @@ describe('integration authoring CLI', () => {
     expect(text).toContain(`fix: ${orphans[0].fix}`);
   });
 
+  it('notes a TypeScript manifest in text only, leaving the result and exit code alone', async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      `${JSON.stringify({
+        name: '@acme/widgets',
+        version: '1.0.0',
+        type: 'module',
+        files: ['astryx.integration.ts', 'docs'],
+      })}\n`,
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'astryx.integration.ts'),
+      "const integration: {docs: string} = {docs: './docs'};\nexport default integration;\n",
+    );
+    fs.mkdirSync(path.join(tmpDir, 'docs'));
+    fs.writeFileSync(
+      path.join(tmpDir, 'docs', 'deploying.doc.mjs'),
+      "export const docs = {type: 'generic', name: 'deploying', title: 'Deploying', description: 'How to deploy.', sections: [{title: 'Overview', content: [{type: 'prose', text: 'Ship it.'}]}]};\n",
+    );
+    const json = await runCli(['integration', 'verify', '--json'], tmpDir);
+    const text = await runCli(['integration', 'verify'], tmpDir);
+    expect(text.status).toBe(json.status);
+    expect(text.stdout).toContain('[info] astryx.integration.ts is TypeScript');
+    expect(text.stdout).toContain(
+      'authoring/ship/publishing keep-private-files-out',
+    );
+    expect(json.stdout).not.toContain('is TypeScript');
+  });
+
+  it('prints no note for a packable JavaScript manifest', async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      `${JSON.stringify({
+        name: '@acme/widgets',
+        version: '1.0.0',
+        files: ['astryx.integration.mjs', 'docs'],
+      })}\n`,
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'astryx.integration.mjs'),
+      "export default {docs: './docs'};\n",
+    );
+    fs.mkdirSync(path.join(tmpDir, 'docs'));
+    fs.writeFileSync(
+      path.join(tmpDir, 'docs', 'deploying.doc.mjs'),
+      "export const docs = {type: 'generic', name: 'deploying', title: 'Deploying', description: 'How to deploy.', sections: [{title: 'Overview', content: [{type: 'prose', text: 'Ship it.'}]}]};\n",
+    );
+    const text = await runCli(['integration', 'verify'], tmpDir);
+    expect(text.stdout).toContain('packed files');
+    expect(text.stdout).not.toContain('is TypeScript');
+  });
+
   it('keeps `integration pack --check` as a deprecated alias of `integration verify`', async () => {
     // The old spelling runs the same check: the same JSON, the same exit code.
     const verify = await runCli(['integration', 'verify', '--json'], tmpDir);
@@ -282,7 +352,27 @@ describe('integration authoring CLI', () => {
     expect(result.status).not.toBe(0);
     expect(parseEnvelope(result.stdout)).toMatchObject({
       code: 'ERR_INVALID_ARGUMENT',
-      error: 'Option "to" does not apply to integration kind "component".',
+      error: 'Option "--to" does not apply to integration kind "component".',
+    });
+  });
+
+  it('names --type when refusing it on another kind', async () => {
+    const result = await runCli(
+      [
+        'integration',
+        'add',
+        'component',
+        'AcmeWidget',
+        '--type',
+        'page',
+        '--json',
+      ],
+      tmpDir,
+    );
+    expect(result.status).not.toBe(0);
+    expect(parseEnvelope(result.stdout)).toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      error: 'Option "--type" does not apply to integration kind "component".',
     });
   });
 });

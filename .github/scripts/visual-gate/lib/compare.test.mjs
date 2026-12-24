@@ -15,6 +15,7 @@ import {
   compareCaptures,
   compareReleaseCaptures,
   partitionComparisonKeys,
+  thresholdFor,
 } from './compare.mjs';
 import {createReleasePlan} from './plan.mjs';
 
@@ -307,6 +308,69 @@ describe('compareCaptures', () => {
   });
 });
 
+// A recolour pixelmatch's default threshold passes as unchanged: 0.1 lets a
+// YIQ delta up to about 352 through, about 26 grey levels. Theme stories take
+// a tighter threshold so such a recolour is reported.
+describe('per-story thresholds', () => {
+  /** Grey `level` and grey `level + step`: a YIQ delta of about 0.5053 * step². */
+  const greyPair = (level, step) => [
+    png(10, 10, [level, level, level]),
+    png(10, 10, [level + step, level + step, level + step]),
+  ];
+  const storyThresholds = {
+    'core-themes-*': 0.02,
+    'core-card--theme-added-variant': 0.02,
+    'core-themes-colorscheme--cases': 0.5,
+  };
+  const scoped = (baseline, current, story) =>
+    compareCaptures({
+      baselineDir: path.join(root, 'baseline'),
+      currentDir: path.join(root, 'current'),
+      baselineManifest: manifest({a: {sha256: 'old', storyId: story}}),
+      currentManifest: manifest({a: {sha256: 'new', storyId: story}}),
+      diffDir: path.join(root, 'diff'),
+      threshold: 0.1,
+      maxDiffPixels: 0,
+      storyThresholds,
+    });
+
+  it('reports a recolour just under the global threshold in a scoped story', async () => {
+    // 25 grey levels: a YIQ delta of about 316, under 0.1's 352.
+    const [before, after] = greyPair(100, 25);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-themes-mediatheme--on-dark');
+    expect(result.changes.map(change => change.key)).toEqual(['a']);
+    expect(result.changes[0].diffPixels).toBe(100);
+  });
+
+  it('reports a measured 97.5 YIQ theme recolour in a scoped story', async () => {
+    // 14 grey levels: a YIQ delta of about 99.
+    const [before, after] = greyPair(120, 14);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-card--theme-added-variant');
+    expect(result.changes.map(change => change.key)).toEqual(['a']);
+  });
+
+  it('keeps the global threshold for a story no pattern names', async () => {
+    const [before, after] = greyPair(100, 25);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-button--default');
+    expect(result.changes).toEqual([]);
+    expect(result.unchanged).toEqual(['a']);
+  });
+
+  it('takes the first pattern that matches', () => {
+    expect(thresholdFor('core-themes-colorscheme--cases', storyThresholds, 0.1)).toBe(0.02);
+    expect(thresholdFor('core-card--theme-added-variant', storyThresholds, 0.1)).toBe(0.02);
+    expect(thresholdFor('core-card--theme-added-variant-2', storyThresholds, 0.1)).toBe(0.1);
+    expect(thresholdFor('core-button--default', storyThresholds, 0.1)).toBe(0.1);
+    expect(thresholdFor('core-themes-x', {}, 0.1)).toBe(0.1);
+  });
+});
+
 describe('analyzeTargeting', () => {
   const targets = [{key: 'button', component: 'Button', props: ['variant:primary'], states: []}];
 
@@ -381,6 +445,37 @@ describe('buildVerdict', () => {
       failures: [{key: 'a', error: 'boom'}],
     });
     expect(verdict.status).toBe('failed');
+  });
+
+  it('dates the commit it names by that capture, not by the newest shot', () => {
+    const shots = {
+      a: {capturedAt: '2026-09-26T00:53:28.283Z', runId: '100'},
+      // A newer capture accepted before the older one that `sha` names.
+      b: {capturedAt: '2026-11-06T16:00:00.000Z', runId: '300'},
+      c: {capturedAt: '2026-10-20T00:00:00.000Z', runId: '200'},
+      d: {},
+    };
+    const baselineOf = context =>
+      buildVerdict({
+        ...base,
+        baselineManifest: {
+          capturedAt: '2026-09-26T00:53:28.283Z',
+          context,
+          platform: 'linux-arm64',
+          shots,
+        },
+        comparison: {changes: [], added: [], removed: [], unchanged: ['a']},
+        failures: [],
+      }).baseline;
+    expect(baselineOf({sha: 'later', runId: '200'})).toEqual({
+      capturedAt: '2026-09-26T00:53:28.283Z',
+      shaCapturedAt: '2026-10-20T00:00:00.000Z',
+      sha: 'later',
+      platform: 'linux-arm64',
+    });
+    // No shot came from the named run, or the manifest names no run.
+    expect(baselineOf({sha: 'pruned', runId: '400'}).shaCapturedAt).toBeNull();
+    expect(baselineOf({sha: 'old'}).shaCapturedAt).toBeNull();
   });
 
   it('requires acceptance when stable shots are added or removed', () => {

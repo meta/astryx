@@ -31,10 +31,18 @@ import {
   generateTypeScaleComponents,
   type TypeScaleConfig,
 } from './expandTypeScale';
-import {expandMotionScale, type MotionScaleConfig} from './expandMotionScale';
+import {
+  expandThemeMotion,
+  MOTION_TEMPO_PROPERTY,
+  preTempoName,
+  type MotionCharacter,
+  type ThemeMotionConfig,
+} from './themeMotion';
 import {expandRadiusScale, type RadiusScaleConfig} from './expandRadiusScale';
+import {easeDefaults} from './tokens.stylex';
 import {expandColorScale, type ColorScaleConfig} from './expandColorScale';
-import {deepMergeComponents} from './mergeComponents';
+import {deepMergeComponents, withoutUnsetComponents} from './mergeComponents';
+import {borderReachesControlEdge} from './statusRoleDefaults';
 
 // =============================================================================
 // Types
@@ -54,8 +62,8 @@ export interface ThemeValuesInput {
   color?: ColorScaleConfig;
   /** Radius scale configuration. */
   radius?: RadiusScaleConfig;
-  /** Motion scale configuration. */
-  motion?: MotionScaleConfig;
+  /** Motion: the three knobs, a motion scale configuration, or both. */
+  motion?: ThemeMotionConfig;
   /** Syntax highlighting theme. */
   syntax?: SyntaxThemeDefinition;
   /** Explicit token overrides — highest precedence. */
@@ -137,9 +145,15 @@ export function resolveTokenValue(
 
 /**
  * Resolve a FontWeight name to a var() reference.
- * Named weights map to var(--font-weight-*); raw values pass through.
+ * Named weights map to var(--font-weight-*); other raw values pass through.
+ * A theme written in JavaScript or read from JSON may give a number: it is
+ * written as its text (`700` as `'700'`), so every path that reads the
+ * weight gets a CSS string.
  */
-export function resolveFontWeight(weight: FontWeight): string {
+export function resolveFontWeight(weight: FontWeight | number): string {
+  if (typeof weight === 'number') {
+    return String(weight);
+  }
   const named: Record<string, string> = {
     normal: 'var(--font-weight-normal)',
     medium: 'var(--font-weight-medium)',
@@ -271,7 +285,29 @@ export function buildFontFamilyTokens(
 export function resolveThemeValues(
   input: ThemeValuesInput,
   seed?: ThemeValuesSeed,
-  {strictTokens = false}: {strictTokens?: boolean} = {},
+  {
+    strictTokens = false,
+    inheritedCharacter,
+    standardBeneath,
+    generatedControlEdgeBeneath = false,
+    localTokens,
+  }: {
+    strictTokens?: boolean;
+    /** Theme-local tokens a border may read through. */
+    localTokens?: Partial<Record<string, TokenValue>>;
+    /**
+     * The layer beneath has a `--color-border-control` that its color seed
+     * generated, not one an author set.
+     */
+    generatedControlEdgeBeneath?: boolean;
+    /**
+     * The motion character in effect beneath this layer, from a base theme or
+     * the theme an adaptation rule belongs to, for a layer that sets none.
+     */
+    inheritedCharacter?: MotionCharacter;
+    /** The --ease-standard beneath a layer resolved without a seed: a rule's theme's. */
+    standardBeneath?: string;
+  } = {},
 ): ResolvedThemeValues {
   const tokens: Record<string, string> = {...seed?.tokens};
 
@@ -279,6 +315,9 @@ export function resolveThemeValues(
   const typeScaleConfig = typo ? buildTypeScaleConfig(typo) : undefined;
 
   // 1. Color-generated tokens (lowest precedence for colors)
+  const controlBeneath = generatedControlEdgeBeneath
+    ? undefined
+    : tokens['--color-border-control'];
   if (input.color) {
     Object.assign(tokens, expandColorScale(input.color));
   }
@@ -293,9 +332,27 @@ export function resolveThemeValues(
     Object.assign(tokens, expandRadiusScale(input.radius));
   }
 
-  // 4. Motion-generated tokens
+  // 4. Motion-generated tokens (spec:AST-108 FR2, FR5). A layer that writes
+  // durations also writes the copies busy loops read (FR4), so an enclosing
+  // theme's tempo copies never stand in for its own: without a tempo of its
+  // own, they are its durations. Such a layer also writes a tempo of 1, so
+  // its springs keep the pace of its durations inside a theme with a tempo.
   if (input.motion) {
-    Object.assign(tokens, expandMotionScale(input.motion));
+    const motion = expandThemeMotion(input.motion);
+    Object.assign(tokens, motion);
+    let writesDurations = false;
+    for (const [name, value] of Object.entries(motion)) {
+      const preTempo = preTempoName(name);
+      if (preTempo !== name) {
+        writesDurations = true;
+        if (!(preTempo in motion)) {
+          tokens[preTempo] = value;
+        }
+      }
+    }
+    if (writesDurations && !(MOTION_TEMPO_PROPERTY in motion)) {
+      tokens[MOTION_TEMPO_PROPERTY] = '1';
+    }
   }
 
   // 5. Font family tokens
@@ -314,16 +371,75 @@ export function resolveThemeValues(
   // 7. Explicit token overrides — highest precedence within this input layer.
   // A generated axis in the same root or adaptation value cannot beat them.
   if (input.tokens) {
+    const own = input.tokens as Partial<Record<string, TokenValue>>;
     for (const [key, value] of Object.entries(input.tokens)) {
       if (value !== undefined) {
         tokens[key] = resolveTokenValue(value, {strict: strictTokens});
+        // An explicit duration beats tempo, so a busy loop reading the
+        // pre-tempo value reads it too (spec:AST-108 FR4).
+        const preTempo = preTempoName(key);
+        if (preTempo !== key && own[preTempo] === undefined) {
+          tokens[preTempo] = tokens[key];
+        }
+      }
+    }
+  }
+
+  // A seed's computed control edge yields to a border the author sets. The
+  // compiler then derives the control edge from that border. A border that
+  // reaches the control edge keeps the seed's edge, because deriving from it
+  // is a cycle.
+  const authored = input.tokens;
+  if (
+    (input.color || generatedControlEdgeBeneath) &&
+    authored?.['--color-border'] !== undefined &&
+    authored['--color-border-control'] === undefined &&
+    !borderReachesControlEdge({
+      ...Object.fromEntries(
+        Object.entries(localTokens ?? {}).map(([name, value]) => [
+          name,
+          resolveTokenValue(value as TokenValue),
+        ]),
+      ),
+      ...tokens,
+    })
+  ) {
+    if (controlBeneath === undefined) {
+      delete tokens['--color-border-control'];
+    } else {
+      tokens['--color-border-control'] = controlBeneath;
+    }
+  }
+
+  // At 'standard', --ease-entrance and --ease-move equal the resolved
+  // --ease-standard (spec:AST-108 FR2): the layer's own, else the one beneath
+  // it. A layer that sets them itself, or whose character, its own or the one
+  // it inherits, picks its own curve, keeps them.
+  const own: Partial<Record<string, TokenValue>> = input.tokens ?? {};
+  const ownCharacter =
+    input.motion != null && 'character' in input.motion
+      ? input.motion.character
+      : undefined;
+  const character = ownCharacter ?? inheritedCharacter;
+  if (
+    ownCharacter === 'standard' ||
+    (own['--ease-standard'] !== undefined &&
+      (character === undefined || character === 'standard'))
+  ) {
+    const standard =
+      tokens['--ease-standard'] ??
+      standardBeneath ??
+      easeDefaults['--ease-standard'];
+    for (const name of ['--ease-entrance', '--ease-move']) {
+      if (own[name] === undefined) {
+        tokens[name] = standard;
       }
     }
   }
 
   // Components: generated type-scale rules (lowest) → this input's own →
   // all of it over the seed's.
-  let components = input.components;
+  let components = withoutUnsetComponents(input.components);
   if (typeScaleConfig) {
     components = deepMergeComponents(
       generateTypeScaleComponents(typeScaleConfig),

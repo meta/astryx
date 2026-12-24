@@ -13,8 +13,8 @@
  * provided and fall back to `label` when it is missing or blank. Their label
  * tooltip binds to the interactive control through a callback ref, so hover,
  * keyboard focus, and `aria-describedby` follow the control from the first
- * collapsed render. A disabled control takes neither pointer nor focus, so its
- * row is the tooltip's trigger instead.
+ * collapsed render. A disabled control takes no pointer, so its row listens
+ * for the tooltip instead, while the control keeps focus and the description.
  *
  * Collapsed items with children open their submenu flyout through
  * `useMenuHover`, the shared hover-intent hook (same one `SideNavHeading` and
@@ -35,7 +35,6 @@
  */
 
 import {
-  createContext,
   use,
   useCallback,
   useId,
@@ -56,10 +55,12 @@ import {
 } from '../theme/tokens.stylex';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {mergeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {BaseProps} from '../BaseProps';
 import {useTooltip} from '../Tooltip';
 import {navItemStyles, type NavItemSize} from '../NavItem/navItemStyles.stylex';
@@ -67,16 +68,31 @@ import {SizeProvider} from '../SizeContext/SizeContext';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   useSideNavCollapse,
   SideNavCollapseContext,
 } from './SideNavCollapseContext';
 import {useSideNavRenderMode} from './SideNavRenderContext';
-import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
+import {useCloseMobileDrawerOnActivate} from '../AppShell/useCloseMobileDrawerOnActivate';
 import {themeProps} from '../utils/themeProps';
-import {useTranslator} from '../i18n';
+import {
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {SideNavFocusTargetsContext} from './SideNavFocusTargetsContext';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/SideNav/SideNavItem.generated';
+import {isRenderable} from '../utils/isRenderable';
+import {createSharedContext} from '../utils/sharedContext';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+registerEnglishFallback(english);
 // =============================================================================
 // Styles
 // =============================================================================
@@ -87,13 +103,21 @@ const styles = stylex.create({
     flexDirection: 'column',
     width: '100%',
   },
+  // A collapsed rail row holds only its icon, so it keeps a fixed square.
   itemCollapsed: {
     justifyContent: 'center',
     width: sizeVars['--size-element-md'],
+    height: sizeVars['--size-element-md'],
     paddingInline: 0,
   },
-  itemCollapsedSm: {width: sizeVars['--size-element-sm']},
-  itemCollapsedLg: {width: sizeVars['--size-element-lg']},
+  itemCollapsedSm: {
+    width: sizeVars['--size-element-sm'],
+    height: sizeVars['--size-element-sm'],
+  },
+  itemCollapsedLg: {
+    width: sizeVars['--size-element-lg'],
+    height: sizeVars['--size-element-lg'],
+  },
   label: {
     flex: 1,
     minWidth: 0,
@@ -117,6 +141,26 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
     pointerEvents: 'auto',
+  },
+  // A disabled item's expand control takes the pointer back from
+  // navItemStyles.disabled, because only the item's own link or action is
+  // disabled.
+  operableWhenDisabled: {
+    cursor: {
+      default: 'pointer',
+      ':is(:disabled,[aria-disabled="true"])': 'default',
+    },
+    pointerEvents: 'auto',
+  },
+  // A disabled whole-row parent is operable, so its label keeps text contrast
+  // (4.5:1) with the secondary text color instead of the disabled one.
+  operableParentLabel: {
+    color: colorVars['--color-text-secondary'],
+  },
+  // The chevron belongs to the operable expand control, so it keeps enabled
+  // paint.
+  enabledChevron: {
+    color: colorVars['--color-text-primary'],
   },
   // The group clips its rows only for the 0fr collapse animation. Nested rows
   // sit flush with the group, so a permanent clip would cut off their focus
@@ -155,8 +199,11 @@ const styles = stylex.create({
   // No inline padding: nested rows fill the full width of the nav list, and
   // each row carries its own indent (`indentStyles` below). `minHeight: 0`
   // lets the 0fr track shrink this item to nothing; the group clips it.
+  // `minWidth: 0` keeps the track at the list's width, so a long label
+  // truncates instead of widening the open group past the nav.
   childrenInner: {
     minHeight: 0,
+    minWidth: 0,
   },
   expandChevron: {
     display: 'inline-flex',
@@ -171,11 +218,16 @@ const styles = stylex.create({
     fontSize: 'inherit',
     transitionProperty: 'transform',
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     flexShrink: 0,
+  },
+  // Inside a whole-row toggle the chevron takes its 1em glyph's height, so
+  // the row's height comes from its label, not from the chevron's box.
+  expandChevronInRow: {
+    height: 'auto',
   },
   expandChevronExpanded: {
     transform: 'rotate(180deg)',
@@ -287,7 +339,11 @@ const indentStyles = stylex.create({
  * 1 inside one parent, and so on. A collapsed rail's flyout resets it to 0,
  * since the flyout lists a parent's children as its own top level.
  */
-const SideNavItemDepthContext = createContext(0);
+const SideNavItemDepthContext = createSharedContext(
+  'SideNavItemDepthContext',
+  1,
+  0,
+);
 SideNavItemDepthContext.displayName = 'SideNavItemDepthContext';
 
 /**
@@ -323,7 +379,9 @@ interface NavItemElementProps {
 
 /**
  * Renders `<a>` (via LinkComponent) when `href` is set, otherwise `<button>`.
- * Centralizes the link-vs-button decision used across all SideNavItem paths.
+ * Centralizes the link-vs-button decision used across all SideNavItem paths. A
+ * disabled item is a `<button>` that keeps its tab stop and exposes
+ * `aria-disabled`, but is inert.
  */
 function NavItemElement({
   href,
@@ -342,7 +400,7 @@ function NavItemElement({
         href={href}
         onClick={onClick}
         {...rest}>
-        {children}
+        <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
       </LinkComponent>
     );
   }
@@ -351,9 +409,16 @@ function NavItemElement({
       ref={ref as React.Ref<HTMLButtonElement>}
       type="button"
       onClick={onClick}
-      disabled={isDisabled}
-      {...rest}>
-      {children}
+      // A disabled item keeps its tab stop, so the browser still sends it events.
+      // It runs no caller handler except `onFocus` and `onBlur`.
+      {...withholdCallerHandlers(rest, !!isDisabled)}
+      {...(isDisabled
+        ? {
+            'aria-disabled': true,
+            ...disabledInteractionProps<HTMLButtonElement>(),
+          }
+        : null)}>
+      <InteractiveHostContext value={true}>{children}</InteractiveHostContext>
     </button>
   );
 }
@@ -408,9 +473,10 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   onClick?: (e: React.MouseEvent) => void;
   /**
-   * Passive right-side content only (badges, counts). Interactive
-   * controls (icon buttons, menus) go in `actions`. `endContent`
-   * renders inside the primary link or button.
+   * Passive content only (badges, counts), after the label and before any
+   * chevron, expand toggle or actions: on the right of the label in a
+   * left-to-right layout, on the left in a right-to-left one. Interactive controls (icon buttons, menus) go in
+   * `actions`. `endContent` renders inside the primary link or button.
    */
   endContent?: ReactNode;
   /**
@@ -433,15 +499,19 @@ export interface SideNavItemProps extends BaseProps<HTMLElement> {
    */
   children?: ReactNode;
   /**
-   * Enables collapse behavior for items with children.
-   * When true, clicking the item toggles visibility of sub-items.
+   * Collapse behavior for items with children. An item with children is
+   * collapsible by default; pass `false` to keep its children always shown.
    *
-   * - `true` — collapsible with defaults (starts expanded)
-   * - Object — controlled/configured:
+   * - `true` — collapsible, starts expanded
+   * - Object — configured:
    *   - `defaultIsCollapsed` — start collapsed (default: false)
    *   - `isCollapsed` + `onCollapsedChange` — controlled mode
    *
-   * @default false
+   * In an expanded rail, with `href` or `onClick`, the label navigates or
+   * runs `onClick`, and a separate chevron button expands and collapses the
+   * children. Without either, clicking the row toggles them.
+   *
+   * @default true for an item with children
    */
   collapsible?:
     | boolean
@@ -513,11 +583,11 @@ export function SideNavItem({
   // The row (or, collapsed, the trigger/link/button) is the pressable; the
   // expand toggle inside it is its own.
   const pressable = usePressFeedback();
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const {isCollapsed} = useSideNavCollapse();
   const renderMode = useSideNavRenderMode();
-  const {closeMobileNav} = useAppShellMobile();
   const isInDrawer = renderMode === 'drawer' || renderMode === 'drawer-content';
+  const closeDrawerAfter = useCloseMobileDrawerOnActivate(isInDrawer);
   const id = useId();
   const hasChildren = !!children;
   const depth = use(SideNavItemDepthContext);
@@ -537,12 +607,46 @@ export function SideNavItem({
   // so it is held shut whenever the item is not a collapsed leaf: a tooltip
   // open when the rail expands must not come back on the next collapse.
   const isRailLeaf = isCollapsed && !hasChildren;
+  // A collapsed item with children shows the same label tooltip on keyboard
+  // focus only. A hover opens its flyout instead, and the tooltip closes when
+  // the flyout opens.
+  const isRailGroup = isCollapsed && hasChildren;
+  const [isGroupLabelShown, setIsGroupLabelShown] = useState(false);
+  const showGroupLabel = useCallback(() => setIsGroupLabelShown(true), []);
+  const hideGroupLabel = useCallback(() => setIsGroupLabelShown(false), []);
   const railTooltip = useTooltip({
     placement: 'end',
-    isEnabled: isRailLeaf,
-    isOpen: isRailLeaf ? undefined : false,
+    // A disabled leaf's row is the trigger (see the collapsed path). It is not
+    // focusable itself, so `auto` would never hear the focus that bubbles up
+    // from its control.
+    focusTrigger: 'always',
+    isEnabled: isRailLeaf || isRailGroup,
+    isOpen: isRailLeaf
+      ? undefined
+      : isRailGroup && isGroupLabelShown && !popover.isOpen,
+    // The tooltip reports a focus that would show it while it is held shut.
+    onShow: isRailGroup ? showGroupLabel : undefined,
+    // The tooltip reports each hide here, Escape included. Clear the request,
+    // so only the next keyboard focus shows the label.
+    onHide: hideGroupLabel,
   });
   const railLeafRef = useMergedRefs(ref, railTooltip.ref);
+  const railGroupRef = useMergedRefs(mergedTriggerRef, railTooltip.ref);
+
+  // The row's root registers with its SideNav, so a collapse that removes the
+  // focused row can hand focus to the toggle or the nearest row still in the
+  // rail.
+  const focusTargets = use(SideNavFocusTargetsContext);
+  // The collapsed rail renders a top-level row with an icon (FR2).
+  const isKeptInRail = !!icon && depth === 0;
+  const rowRef = useCallback(
+    (element: HTMLDivElement | null) =>
+      element == null || focusTargets == null
+        ? undefined
+        : focusTargets.registerRow(element, isKeptInRail),
+    [focusTargets, isKeptInRail],
+  );
+  const rowTooltipRef = useMergedRefs(rowRef, railTooltip.ref);
 
   // Collapse state for items with children
   const itemCollapsibleConfig = useMemo(
@@ -555,9 +659,11 @@ export function SideNavItem({
   const [uncontrolledCollapsed, setUncontrolledCollapsed] = useState(
     itemCollapsibleConfig.defaultIsCollapsed ?? false,
   );
-  const isItemCollapsed = isItemControlled
-    ? itemControlledCollapsed
-    : uncontrolledCollapsed;
+  // `collapsible={false}` always shows the children, even when the item was
+  // collapsed before it stopped being collapsible.
+  const isItemCollapsed =
+    isItemCollapsible &&
+    (isItemControlled ? itemControlledCollapsed : uncontrolledCollapsed);
 
   const toggleItemCollapse = useCallback(() => {
     const next = !isItemCollapsed;
@@ -576,9 +682,13 @@ export function SideNavItem({
   const hasIndependentToggle =
     isItemCollapsible && hasPrimaryAction && !isCollapsed;
   const hasActions = !!actions;
+  // The row itself is the expand toggle: it has no link or action of its own.
+  const isRowExpandToggle =
+    isItemCollapsible && !hasIndependentToggle && !isCollapsed;
+  const isRowActionDisabled = isDisabled && !isRowExpandToggle;
 
   const handleClick = (e: React.MouseEvent) => {
-    if (isDisabled) {
+    if (isRowActionDisabled) {
       e.preventDefault();
       return;
     }
@@ -587,11 +697,7 @@ export function SideNavItem({
       toggleItemCollapse();
       return;
     }
-    onClick?.(e);
-    // Close the mobile nav when a nav item is activated inside the drawer
-    if (isInDrawer) {
-      closeMobileNav();
-    }
+    closeDrawerAfter(onClick)?.(e);
   };
 
   const handleToggleClick = (e: React.MouseEvent) => {
@@ -612,7 +718,7 @@ export function SideNavItem({
       isEnabled: isCollapsed && hasChildren,
       // Standard popover toggling: the flyout opens beside the rail, not over
       // the icon, so the click after a hover-open is a deliberate dismissal
-      // rather than the #3121 confirmation the nav menus need.
+      // rather than the confirmation click the nav menus need.
       clickGuardMs: 0,
       ownsFocus: false,
     });
@@ -632,8 +738,13 @@ export function SideNavItem({
         size: 'sm',
         // `inherit` so a selected row's icon follows the row to HighlightText
         // under forced colors. Identical to `primary` otherwise: both token
-        // families are emitted from one expression.
-        color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
+        // families are emitted from one expression. A disabled parent's icon
+        // is its operable flyout trigger's only cue, so it keeps 3:1.
+        color: isSelected
+          ? 'inherit'
+          : isDisabled && !hasChildren
+            ? 'disabled'
+            : 'secondary',
       });
 
     // Shared collapsed item styles — used by trigger, link, and button.
@@ -654,6 +765,7 @@ export function SideNavItem({
           size === 'lg' && styles.itemCollapsedLg,
           isSelected && navItemStyles.selected,
           isDisabled && navItemStyles.disabled,
+          isDisabled && hasChildren && styles.operableWhenDisabled,
         ),
         // Spread after `rest`, so keep the caller's class beside these.
         rest.className,
@@ -669,18 +781,37 @@ export function SideNavItem({
     // Items with children: popover trigger + popover
     if (hasChildren) {
       return (
-        <div {...stylex.props(styles.root, xstyle)}>
+        <div ref={rowRef} {...stylex.props(styles.root, xstyle)}>
           <button
-            ref={mergedTriggerRef}
+            ref={railGroupRef}
             type="button"
             {...rest}
             {...hoverTriggerProps}
+            onMouseEnter={composeEventHandlers(
+              hoverTriggerProps.onMouseEnter,
+              rest.onMouseEnter,
+            )}
+            onMouseLeave={composeEventHandlers(
+              hoverTriggerProps.onMouseLeave,
+              rest.onMouseLeave,
+            )}
             aria-label={collapsedAccessibleLabel}
+            aria-describedby={joinIds(
+              rest['aria-describedby'],
+              railTooltip.describedBy,
+            )}
             data-testid={testId}
             {...popover.triggerProps}
-            {...collapsedItemStyles}>
-            {collapsedIcon}
+            {...collapsedItemStyles}
+            onBlur={event => {
+              rest.onBlur?.(event);
+              setIsGroupLabelShown(false);
+            }}>
+            <InteractiveHostContext value={true}>
+              {collapsedIcon}
+            </InteractiveHostContext>
           </button>
+          {railTooltip.renderTooltip(label)}
           {popover.render(
             <div
               {...stylex.props(styles.popoverSurface)}
@@ -700,16 +831,19 @@ export function SideNavItem({
       );
     }
 
-    // Items without children: icon-only link or button, its label in a
-    // tooltip. The control is the trigger, so the element that takes focus is
-    // the one described. A disabled control takes neither pointer
-    // (`navItemStyles.disabled`) nor focus, so its row is the trigger instead.
+    // Items without children: icon-only link or button, its label in a tooltip.
+    // The control is the trigger, so the element that takes focus is the one
+    // described. A disabled control takes no pointer
+    // (`navItemStyles.disabled`), so its row listens for the tooltip instead;
+    // the control still takes focus (focusin reaches the row) and stays the
+    // element described.
     const isRowTrigger = isDisabled;
     const collapsedAriaProps = {
       'aria-current': isSelected ? ('page' as const) : undefined,
-      'aria-describedby': isRowTrigger
-        ? rest['aria-describedby']
-        : joinIds(rest['aria-describedby'], railTooltip.describedBy),
+      'aria-describedby': joinIds(
+        rest['aria-describedby'],
+        railTooltip.describedBy,
+      ),
       'aria-disabled': isDisabled || undefined,
       'aria-label': collapsedAccessibleLabel,
       'data-testid': testId,
@@ -731,8 +865,7 @@ export function SideNavItem({
 
     return (
       <div
-        ref={isRowTrigger ? railTooltip.ref : undefined}
-        aria-describedby={isRowTrigger ? railTooltip.describedBy : undefined}
+        ref={isRowTrigger ? rowTooltipRef : rowRef}
         {...stylex.props(styles.root, xstyle)}>
         {collapsedElement}
         {railTooltip.renderTooltip(label)}
@@ -749,7 +882,7 @@ export function SideNavItem({
           color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
         })}
       {!isCollapsed && <span {...stylex.props(styles.label)}>{label}</span>}
-      {!isCollapsed && endContent && (
+      {!isCollapsed && isRenderable(endContent) && (
         <span {...stylex.props(styles.endContent)}>{endContent}</span>
       )}
       {!isCollapsed && isItemCollapsible && !hasIndependentToggle && (
@@ -759,7 +892,9 @@ export function SideNavItem({
           color="inherit"
           xstyle={[
             styles.expandChevron,
+            styles.expandChevronInRow,
             !isItemCollapsed && styles.expandChevronExpanded,
+            isDisabled && styles.enabledChevron,
           ]}
         />
       )}
@@ -774,10 +909,14 @@ export function SideNavItem({
 
   const itemStyleArgs = [
     navItemStyles.item,
-    interactionOverlayStyles.backgroundColor,
+    // A disabled row's own action takes no press, so the row paints no hover
+    // fill, even when its expand toggle or actions take the pointer.
+    !isRowActionDisabled && interactionOverlayStyles.backgroundColor,
     navItemStyles[size],
     isSelected && navItemStyles.selected,
     isDisabled && navItemStyles.disabled,
+    isDisabled && isRowExpandToggle && styles.operableWhenDisabled,
+    isDisabled && isRowExpandToggle && styles.operableParentLabel,
   ] as const;
   const rowIndent =
     depth > 0 && indentStyles[size === 'sm' ? 'sm' : 'md'](depth);
@@ -828,6 +967,17 @@ export function SideNavItem({
   // no interactive element nests inside another, and every row-level
   // control precedes the nested children group in DOM and focus order.
   const hasRowWrapper = hasIndependentToggle || hasActions;
+  // The primary element is the row's own action. A press on the expand
+  // toggle or on an `actions` control does not run the row, so the row
+  // paints no press for it. A disabled row keeps its `actions` operable, so
+  // the rule runs there too: it only turns the row's paint off.
+  const pressOnRow = (event: React.PointerEvent<HTMLElement>) => {
+    cancelNestedPress(
+      event,
+      event.currentTarget,
+      event.currentTarget.firstElementChild,
+    );
+  };
 
   let itemElement;
 
@@ -838,18 +988,21 @@ export function SideNavItem({
       ? {'aria-current': isSelected ? ('page' as const) : undefined}
       : {
           'aria-current': isSelected ? ('page' as const) : undefined,
-          'aria-disabled': isDisabled || undefined,
+          'aria-disabled': isRowActionDisabled || undefined,
           'aria-expanded': isItemCollapsible ? !isItemCollapsed : undefined,
           'aria-controls': isItemCollapsible ? `${id}-children` : undefined,
         };
 
     itemElement = (
-      <div data-testid={testId} {...(hasActions ? actionsRowProps : rowProps)}>
+      <div
+        data-testid={testId}
+        {...(hasActions ? actionsRowProps : rowProps)}
+        onPointerDown={pressOnRow}>
         <NavItemElement
           ref={ref}
           href={href}
           as={as}
-          isDisabled={isDisabled}
+          isDisabled={isRowActionDisabled}
           onClick={handleClick}
           {...rest}
           {...rowPrimaryAriaProps}
@@ -881,6 +1034,8 @@ export function SideNavItem({
             {...focusOutlineProps.focusVisible(
               styles.expandToggle,
               interactionOverlayStyles.backgroundColor,
+              isDisabled && styles.operableWhenDisabled,
+              isDisabled && styles.enabledChevron,
             )}>
             <Icon
               icon="chevronDown"
@@ -903,7 +1058,7 @@ export function SideNavItem({
   } else {
     const ariaProps = {
       'aria-current': isSelected ? ('page' as const) : undefined,
-      'aria-disabled': isDisabled || undefined,
+      'aria-disabled': isRowActionDisabled || undefined,
       'aria-expanded': isItemCollapsible ? !isItemCollapsed : undefined,
       'aria-controls': isItemCollapsible ? `${id}-children` : undefined,
       'data-testid': testId,
@@ -914,7 +1069,7 @@ export function SideNavItem({
         ref={ref}
         href={href}
         as={as}
-        isDisabled={isDisabled}
+        isDisabled={isRowActionDisabled}
         onClick={handleClick}
         {...rest}
         {...ariaProps}
@@ -925,7 +1080,7 @@ export function SideNavItem({
   }
 
   const item = (
-    <div {...stylex.props(styles.root, xstyle)}>
+    <div ref={rowRef} {...stylex.props(styles.root, xstyle)}>
       {itemElement}
       {hasChildren && !isCollapsed && (
         <div

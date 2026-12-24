@@ -2,7 +2,7 @@
 
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useState} from 'react';
+import {Suspense, startTransition, use, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {
   afterAll,
@@ -27,9 +27,15 @@ vi.mock('../EmojiPicker/emojiData', () => ({
   ],
 }));
 
+import * as stylex from '@stylexjs/stylex';
 import {Popover} from '@astryxdesign/core/Popover';
+import {focusVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {CommentThread, type CommentThreadProps} from './CommentThread';
-import {unsavedDraftOf} from './useCommentThreadDismissal';
+import {
+  unsavedDraftOf,
+  useCommentThreadDismissal,
+  type UnsavedDraft,
+} from './useCommentThreadDismissal';
 import type {
   CommentComposerRenderProps,
   CommentThreadData,
@@ -139,6 +145,28 @@ describe('CommentThread', () => {
     ).toBeTruthy();
   });
 
+  it('stays open on a press in the empty space of its reply composer', async () => {
+    const onSelectedChange = vi.fn();
+    render(
+      <CommentThread
+        comment={THREAD}
+        currentUser={VIEWER}
+        onSubmit={vi.fn()}
+        onSelectedChange={onSelectedChange}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Thread by Maya Chen'}));
+    await settle();
+    const composer = document.querySelector('.astryx-comment-composer');
+    expect(composer).not.toBeNull();
+    fireEvent.click(composer!);
+    await settle();
+    expect(onSelectedChange).not.toHaveBeenCalledWith(false);
+    expect(
+      screen.getByRole('textbox', {name: 'Reply to Maya Chen…'}),
+    ).toBeTruthy();
+  });
+
   it('opens when the host selects it', async () => {
     const {rerender} = render(
       <CommentThread
@@ -204,6 +232,82 @@ describe('CommentThread', () => {
     await settle();
     expect(onSelectedChange).toHaveBeenLastCalledWith(false);
     expect(toggle).toHaveFocus();
+  });
+
+  it.each([
+    ['selected', {isSelected: true}, THREAD],
+    ['highlighted', {}, {...THREAD, isHighlighted: true}],
+  ] as const)(
+    'shows the focus ring on a %s thread that has keyboard focus',
+    async (_state, props, comment) => {
+      const user = userEvent.setup();
+      const focusRing = stylex.create({
+        ring: {
+          outlineStyle: focusVars['--focus-outline-style'],
+          outlineWidth: focusVars['--focus-outline-width'],
+        },
+      });
+      const ringAtoms = stylex
+        .props(focusRing.ring)
+        .className!.split(' ')
+        .filter(name => name.includes('x') && !name.includes('__'));
+      expect(ringAtoms.length).toBeGreaterThan(0);
+      render(
+        <CommentThread
+          comment={comment}
+          currentUser={VIEWER}
+          onSubmit={vi.fn()}
+          {...props}
+        />,
+      );
+      await settle();
+      const toggle = screen.getByRole('button', {name: 'Thread by Maya Chen'});
+      await user.tab();
+      expect(toggle).toHaveFocus();
+      const surface = toggle.closest('[data-thread-surface]');
+      for (const name of ringAtoms) {
+        expect(surface).toHaveClass(name);
+      }
+    },
+  );
+
+  it('drops the focus ring when a focused toggle unmounts and comes back', async () => {
+    const user = userEvent.setup();
+    const focusRing = stylex.create({
+      ring: {
+        outlineStyle: focusVars['--focus-outline-style'],
+        outlineWidth: focusVars['--focus-outline-width'],
+      },
+    });
+    const ringAtoms = stylex
+      .props(focusRing.ring)
+      .className!.split(' ')
+      .filter(name => name.includes('x') && !name.includes('__'));
+    const thread = (isSubmitting: boolean) => (
+      <CommentThread
+        comment={THREAD}
+        currentUser={VIEWER}
+        onSubmit={vi.fn()}
+        isSelected
+        isSubmitting={isSubmitting}
+      />
+    );
+    const {rerender, container} = render(thread(false));
+    await settle();
+    await user.tab();
+    expect(
+      screen.getByRole('button', {name: 'Thread by Maya Chen'}),
+    ).toHaveFocus();
+    rerender(thread(true));
+    await settle();
+    rerender(thread(false));
+    await settle();
+    const toggle = screen.getByRole('button', {name: 'Thread by Maya Chen'});
+    expect(toggle).not.toHaveFocus();
+    const surface = container.querySelector('[data-thread-surface]');
+    for (const name of ringAtoms) {
+      expect(surface).not.toHaveClass(name);
+    }
   });
 
   it('forwards the reply draft lifecycle through a standalone thread', async () => {
@@ -351,6 +455,62 @@ describe('CommentThread dismissal', () => {
   }
 
   const UNSAVED = 'Unsaved draft. Dismiss again to discard it.';
+
+  it('guards the committed draft when React discards a render without it', async () => {
+    // A transition that suspends for good: React renders the new props, then
+    // keeps the committed tree and never commits that render.
+    const pending = new Promise<never>(() => {});
+    function Pending(): null {
+      use(pending);
+      return null;
+    }
+    const onDismiss = vi.fn();
+    const draft: UnsavedDraft = {
+      kind: 'reply',
+      parentId: 'c1',
+      signature: 'reply:c1:Half a thought',
+    };
+    function Thread({draft}: {draft: UnsavedDraft | null}) {
+      const rootRef = useRef<HTMLDivElement>(null);
+      const {onRootPointerDownCapture} = useCommentThreadDismissal({
+        onDismiss,
+        rootRef,
+        draft,
+        announce: () => {},
+      });
+      return (
+        <div ref={rootRef} onPointerDownCapture={onRootPointerDownCapture}>
+          <textarea aria-label="Reply" defaultValue="Half a thought" />
+        </div>
+      );
+    }
+    function Screen({
+      draft,
+      isPending,
+    }: {
+      draft: UnsavedDraft | null;
+      isPending: boolean;
+    }) {
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          <Suspense fallback={null}>
+            <Thread draft={draft} />
+            {isPending ? <Pending /> : null}
+          </Suspense>
+        </>
+      );
+    }
+    const {rerender} = render(<Screen draft={draft} isPending={false} />);
+    await settle();
+    await act(async () => {
+      startTransition(() => {
+        rerender(<Screen draft={null} isPending />);
+      });
+    });
+    press(screen.getByRole('button', {name: 'Elsewhere'}));
+    expect(onDismiss).not.toHaveBeenCalled();
+  });
 
   it('dismisses on an outside press when nothing is unsaved', async () => {
     const {onDismiss} = renderThread();

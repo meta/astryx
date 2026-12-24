@@ -45,6 +45,17 @@
  * @property {string} topic its route, the argument that opens it
  * @property {string} description
  * @property {string} package the package that owns it
+ * @property {DocsListChild[]} [children] the docs below it, present only for
+ *   a read that passed `depth` and only where the namespace has children
+ * @property {number} [childCount] how many docs sit right below it, where a
+ *   depth read stops here and it has docs below it
+ */
+
+/**
+ * One doc below a namespace on the topic list, as `astryx docs --depth` names
+ * it: everything a namespace read gives a child, plus the two fields every
+ * list row carries, so one row reads the same way wherever it came from.
+ * @typedef {DocsNodeChild & {topic: string, description: string, children?: DocsListChild[], childCount?: number}} DocsListChild
  */
 
 /**
@@ -229,11 +240,81 @@
  */
 
 /**
+ * The file and text alternative of a picture, as `docs()` returns it with
+ * `{images: true}`: `src` and `darkSrc` are site paths (`/docs-images/...`)
+ * the Astryx docsite serves. Exactly one of `alt` and `decorative` is set.
+ * @typedef {{src: string, darkSrc?: string} & ({alt: string, decorative?: never} | {decorative: true, alt?: never})} DocsImageSource
+ */
+
+/**
+ * A picture that stands on its own in a section.
+ * @typedef {{type: 'image', caption?: string} & DocsImageSource} DocsImageBlock
+ */
+
+/**
+ * A `do` or `dont` list whose items may carry their own picture.
+ * @typedef {object} DocsGuidanceListWithImages
+ * @property {'list'} type
+ * @property {'do' | 'dont'} style
+ * @property {(string | {text: string, image: DocsImageSource})[]} items
+ */
+
+/**
+ * A section block in a read that keeps images.
+ * @typedef {import('@astryxdesign/cli/authoring').ReferenceContentBlock | DocsImageBlock | DocsGuidanceListWithImages} DocsContentBlockWithImages
+ */
+
+/**
+ * A topic section as a read with `{images: true}` returns it.
+ * @typedef {Omit<DocsReadSection, 'content'> & {content: DocsContentBlockWithImages[]}} DocsReadSectionWithImages
+ */
+
+/**
+ * @typedef {DocsReadSectionWithImages & {package: string}} DocsDetailSectionWithImages
+ */
+
+/**
+ * `docs(topic, undefined, {images: true})`
+ * @typedef {Omit<DocsDetailResponse, 'data'> & {data: Omit<DocsDetailResponse['data'], 'sections'> & {sections: DocsDetailSectionWithImages[]}}} DocsDetailResponseWithImages
+ */
+
+/**
+ * `docs(topic, section, {images: true})`
+ * @typedef {Omit<DocsDetailSectionResponse, 'data'> & {data: DocsReadSectionWithImages & {links: DocsLinks}}} DocsDetailSectionResponseWithImages
+ */
+
+/**
+ * A child of a depth read that keeps images: a guide's sections hold them.
+ * @typedef {Omit<DocsNodeChild, 'slots' | 'sections'> & {slots?: DocsNodeSlotWithImages[], sections?: DocsReadSectionWithImages[]}} DocsNodeChildWithImages
+ */
+
+/**
+ * @typedef {Omit<DocsNodeSlot, 'children'> & {children: DocsNodeChildWithImages[]}} DocsNodeSlotWithImages
+ */
+
+/**
+ * `docs(route, undefined, {images: true, depth, detail})` for a namespace.
+ * @typedef {Omit<DocsNodeResponse, 'data'> & {data: Omit<DocsNode, 'slots'> & {slots: DocsNodeSlotWithImages[]}}} DocsNodeResponseWithImages
+ */
+
+/**
+ * Every response `docs()` returns without `images`, or with `images: false`.
+ * @typedef {DocsListResponse | DocsIndexResponse | DocsDetailResponse | DocsDetailSectionResponse | DocsNodeResponse | DocsSkillsResponse | DocsSkillResponse} DocsResponse
+ */
+
+/**
+ * Every response `docs()` returns with `images: true`.
+ * @typedef {DocsListResponse | DocsIndexResponse | DocsDetailResponseWithImages | DocsDetailSectionResponseWithImages | DocsNodeResponseWithImages | DocsSkillsResponse | DocsSkillResponse} DocsResponseWithImages
+ */
+
+/**
  * Options for `docs()`.
  * @typedef {object} DocsOptions
  * @property {string} [lang]
  * @property {boolean} [zh]
  * @property {boolean} [dense]
+ * @property {boolean} [list] return the topic list, the same as giving no
+ *   topic; docs() refuses a topic or section beside it
  * @property {boolean} [index] return a topic's section index instead of its
  *   whole doc
  * @property {number | 'all'} [depth] how many levels below a docs-tree
@@ -242,8 +323,38 @@
  * @property {'brief' | 'compact' | 'full'} [detail] how much of each doc below
  *   the named one a depth read returns: brief (the default) is its identity,
  *   compact and full add its text
+ * @property {boolean} [swatches] keep each swatch tag (`{@swatch <token>
+ *   <mode>}`) in a section's text as written, for a surface that draws it,
+ *   instead of reading it as the token's value; the response types do not
+ *   change
  * @property {string} [cwd] project directory whose configured integrations
  *   contribute topics; defaults to process.cwd()
+ */
+
+/**
+ * `astryx docs skills`: every Astryx skill this folder has.
+ * @typedef {object} DocsSkillsResponse
+ * @property {'docs.skills'} type
+ * @property {Array<{name: string, description: string, package: string}>} data
+ *   The project skill (`astryx-project`) in a project, the computer-level
+ *   skill (`astryx`), then each skill an integration declares on a doc
+ *   (`skill: {name, description}`), in load order. `package` is the package
+ *   that ships it.
+ * @property {{notes: Array<{package: string, message: string}>}} [meta]
+ *   `notes`: why each skill a package declares is left out (a skill rule it
+ *   breaks, a name another skill holds, a doc the docs tree withdrew, or a
+ *   docs folder that could not be read). Absent when none is.
+ */
+
+/**
+ * `astryx docs skills/<name>`: one skill's text, as agents read it.
+ * @typedef {object} DocsSkillResponse
+ * @property {'docs.skill'} type
+ * @property {string} package The package that ships it.
+ * @property {{name: string, description: string, text: string}} data
+ *   `text`: the skill's body, without its frontmatter: the project's agent-docs
+ *   block for `astryx-project`, the computer-level text for `astryx`, and the
+ *   doc that declares an integration skill, as `astryx docs` prints it.
  */
 
 export {};

@@ -18,53 +18,57 @@
 
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
-import {useTranslator} from '../i18n';
-import {themeProps} from '../utils/themeProps';
+import {Button, ButtonTooltipInNameContext} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {pickDataAttributes, themeProps} from '../utils/themeProps';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Field/InputClearButton.generated';
+
+registerEnglishFallback(english);
+
+// The glyph button is 20 px square. Under a coarse pointer, Button's shared
+// touch band grows its target. Under a fine pointer its own `::after`, Button's
+// decoration slot, grows it to the 24 px minimum (WCAG 2.2 SC 2.5.8). The
+// growth goes only into space no other control takes: up and down into the
+// field's padding, and toward the field's end. It never reaches toward the
+// text, so a click at the end of the text still places the caret. The
+// `::after` has a hole over the button's own box, so a pointer there reaches
+// the glyph and the glyph's hover style applies. StyleX reads these at build
+// time.
+const FINE_POINTER = '@media (pointer: fine)';
+const BLOCK_GROWTH = 'calc((24px - 20px) / 2)';
+const END_GROWTH = 'calc(24px - 20px)';
+const HOLE_LTR = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 ${BLOCK_GROWTH}, calc(100% - ${END_GROWTH}) ${BLOCK_GROWTH}, calc(100% - ${END_GROWTH}) calc(100% - ${BLOCK_GROWTH}), 0 calc(100% - ${BLOCK_GROWTH}), 0 ${BLOCK_GROWTH})`;
+const HOLE_RTL = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${END_GROWTH} ${BLOCK_GROWTH}, 100% ${BLOCK_GROWTH}, 100% calc(100% - ${BLOCK_GROWTH}), ${END_GROWTH} calc(100% - ${BLOCK_GROWTH}), ${END_GROWTH} ${BLOCK_GROWTH})`;
 
 const styles = stylex.create({
   button: {
     height: '20px',
     flexShrink: 0,
-    // Containing block for the ::after hit overlay below. Button sets its own
-    // `position: relative`, so the overlay would resolve correctly without
-    // this — but that is another component's internal, and if it ever changes
-    // the overlay silently reattaches to some ancestor and the hit area lands
-    // in the wrong place. Declaring it here keeps the containing block
-    // colocated with the thing that depends on it. No-op at runtime.
-    position: 'relative',
-    // Expand the tap target to 24px ONLY on touch (WCAG 2.5.8 AA is a touch
-    // requirement, and its floor is 24x24). On a fine pointer the 20px glyph
-    // is precise enough, and an unconditional overlay could overlap
-    // neighboring controls in dense layouts. The inset is 0 by default (hit
-    // area == visual glyph) and grows to -2px (=> 24x24) under a coarse
-    // pointer — no further, because at -4px the overlay reaches into the 8px
-    // adornment gap and, on the inline-start side, over the input's own caret
-    // area. Driven through a custom property because StyleX only allows plain
-    // values inside a pseudo-element; the conditional lives on this top-level
-    // property instead. Private (--_) because it is an internal implementation
-    // detail, not a themeable target.
-    '--_input-clear-hit-inset': {
-      default: '0px',
-      '@media (pointer: coarse)': '-2px',
-    },
-    // The overlay itself is gated too, not just its size. An ::after that is
-    // generated on a fine pointer sits exactly over the button at inset 0,
-    // where it adds no hit area but is the topmost hit-test box — so hover
-    // stops reaching the descendants and `.astryx-input-clear-icon:hover`, a
-    // public theme target, no longer matches. `content: none` means the
-    // pseudo-element is not generated at all, so on a fine pointer the
-    // overlay does not exist.
-    '--_input-clear-hit-content': {
-      default: 'none',
-      '@media (pointer: coarse)': '""',
-    },
+    // A pseudo-element takes no media condition here, so the button holds
+    // the conditions and its `::after` reads them.
+    '--_input-clear-target': {default: null, [FINE_POINTER]: '""'},
+    '--_input-clear-target-hole': {default: HOLE_LTR, ':dir(rtl)': HOLE_RTL},
     '::after': {
-      content: 'var(--_input-clear-hit-content)',
+      content: 'var(--_input-clear-target)',
       position: 'absolute',
-      inset: 'var(--_input-clear-hit-inset)',
+      insetBlock: `calc(${BLOCK_GROWTH} * -1)`,
+      insetInlineStart: 0,
+      insetInlineEnd: `calc(${END_GROWTH} * -1)`,
+      clipPath: 'var(--_input-clear-target-hole)',
     },
+  },
+  // Button's icon box takes no pointer events. This wrapper gives them back to
+  // the glyph, so a theme's glyph hover applies. It has `display: contents`,
+  // so the glyph keeps its layout and classes. The glyph is always `close`,
+  // so no state change replaces it.
+  glyphPointer: {
+    display: 'contents',
+    pointerEvents: 'auto',
   },
 });
 
@@ -74,7 +78,15 @@ export interface InputClearButtonProps {
    * visible tooltip is always the localized generic "Clear".
    */
   label: string;
+  /**
+   * Called with the click event when a pointer press, Enter, or Space
+   * activates the button.
+   */
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /**
+   * StyleX styles for the button, applied after its own. Must be a
+   * `stylex.create()` value, not an inline style object.
+   */
   xstyle?: stylex.StyleXStyles;
   /** Extra class names merged onto the clear glyph beside its canonical target. */
   iconClassName?: string;
@@ -98,58 +110,89 @@ function renderInputClearButton({
   onClickCapture,
   xstyle,
   iconClassName,
+  ...rest
 }: InputClearButtonRenderProps): ReactNode {
   const {className: iconTargetClassName} = themeProps('input-clear-icon');
   const {className: buttonTargetClassName} = themeProps('input-clear-button');
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      label={label}
-      // The field's label already sits beside the glyph, so the tooltip names
-      // only the action; repeating a long label reads as awkward copy. The
-      // contextual label stays the accessible name, which still contains
-      // the visible word (WCAG 2.5.3, label in name).
-      tooltip={tooltip}
-      className={buttonTargetClassName}
-      icon={
-        <Icon
-          icon="close"
-          size="sm"
-          color="secondary"
-          className={
-            iconClassName != null
-              ? `${iconTargetClassName} ${iconClassName}`
-              : iconTargetClassName
+    <ButtonTooltipInNameContext value>
+      <Button
+        {...pickDataAttributes(rest)}
+        variant="ghost"
+        size="sm"
+        label={label}
+        // The field's label already sits beside the glyph, so the tooltip names
+        // only the action; repeating a long label reads as awkward copy. The
+        // contextual label stays the accessible name, which still contains
+        // the visible word (WCAG 2.5.3, label in name), so the tooltip adds no
+        // description.
+        tooltip={tooltip}
+        className={buttonTargetClassName}
+        icon={
+          <span {...stylex.props(styles.glyphPointer)}>
+            <Icon
+              icon="close"
+              size="sm"
+              color="secondary"
+              className={
+                iconClassName != null
+                  ? `${iconTargetClassName} ${iconClassName}`
+                  : iconTargetClassName
+              }
+            />
+          </span>
+        }
+        onPointerDown={e => {
+          // WebKit drops the click of a touch whose pointerdown is cancelled.
+          // For touch, the mousedown handler below keeps focus in the field.
+          if (e.pointerType !== 'touch') {
+            e.preventDefault();
           }
-        />
-      }
-      onPointerDown={e => {
-        e.preventDefault();
-        onPointerDown?.(e);
-      }}
-      onMouseDown={e => e.preventDefault()}
-      onClick={onClick}
-      onClickCapture={onClickCapture}
-      isIconOnly
-      xstyle={[styles.button, xstyle]}
-    />
+          onPointerDown?.(e);
+        }}
+        onMouseDown={e => e.preventDefault()}
+        onClick={onClick}
+        onClickCapture={onClickCapture}
+        isIconOnly
+        // StyleX's xstyle type has no custom properties under a condition.
+        xstyle={
+          [
+            styles.button,
+            touchHitAreaStyles.besideParts,
+            xstyle,
+          ] as stylex.StyleXStyles
+        }
+      />
+    </ButtonTooltipInNameContext>
   );
 }
 
+/**
+ * The clear button the built-in inputs use, for a custom input that needs the
+ * same themed clear action. It shows the localized "Clear" tooltip and takes
+ * its accessible name from `label`.
+ *
+ * @example
+ * ```
+ * <InputClearButton label="Clear search" onClick={() => setQuery('')} />
+ * ```
+ */
 export function InputClearButton(props: InputClearButtonProps): ReactNode {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   return renderInputClearButton({
     ...props,
     tooltip: t('@astryx.inputClearButton.tooltip'),
   });
 }
 
-/** Internal variant used while popup-aware clear behavior is rolled out. */
+/**
+ * Internal variant for a clear button inside a layer trigger. It takes the
+ * keep-open props, so a press on it does not dismiss the open layer.
+ */
 export function InternalInputClearButton(
   props: InternalInputClearButtonProps,
 ): ReactNode {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   return renderInputClearButton({
     ...props,
     tooltip: t('@astryx.inputClearButton.tooltip'),

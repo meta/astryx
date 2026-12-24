@@ -14,6 +14,7 @@ import {
 import {iconNewSet} from '../icon/new-set/new-set.mjs';
 import {validateLocalIntegration} from './validate-integration.mjs';
 import {NAMESPACE_DOCS_CLI} from '../../foundation/integrations/cli-requirement.mjs';
+import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 
 let tmpDir;
 
@@ -50,7 +51,7 @@ function setupBare({files, includeFiles = true} = {}) {
 }
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(process.cwd(), '.astryx-add-contrib-'));
+  tmpDir = fs.mkdtempSync(path.join(REPO_ROOT, '.astryx-add-contrib-'));
 });
 
 afterEach(() => {
@@ -900,6 +901,20 @@ describe('public dispatcher', () => {
       }),
     ).rejects.toThrow(/does not apply/);
     expect(fs.existsSync(path.join(tmpDir, 'components'))).toBe(false);
+  });
+
+  it('names --type when refusing templateType on another kind', async () => {
+    setup();
+    await expect(
+      integrationAdd('doc', 'guide', {
+        cwd: tmpDir,
+        templateType: 'block',
+      }),
+    ).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      message: 'Option "--type" does not apply to integration kind "doc".',
+    });
+    expect(fs.existsSync(path.join(tmpDir, 'docs'))).toBe(false);
   });
 
   it('names every supported kind when the kind is unknown', async () => {

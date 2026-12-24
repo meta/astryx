@@ -20,6 +20,14 @@ affects_consumer_docs:
 
 # Combobox over a caller-rendered field system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Selector/hooks.ts"]
+}
+```
+
 ## Intent
 
 A person picks from a filtered list while focus stays in a text field the
@@ -60,7 +68,8 @@ the behavior from hooks; every such field behaves and announces the same way.
   admits no explicit role, keeps its implicit `textbox` role and MUST expose
   `aria-autocomplete="list"`. The list MUST be a named
   `listbox` whose rows are `option`s, with `aria-selected="true"` on the active
-  one. The listbox MAY render anywhere in the document, including the page's
+  one. `useCombobox` names the listbox from its `label` option, so the caller
+  writes no `aria-*` to name it (`architecture:public-component-api` DEC-14). The listbox MAY render anywhere in the document, including the page's
   flow. Controls that are not options MUST render outside the listbox.
 - **FR4 — Keys.** While the list is shown, ArrowDown and ArrowUp MUST move the
   active option, Enter on an active option MUST pick it and only then stop the
@@ -81,7 +90,9 @@ the behavior from hooks; every such field behaves and announces the same way.
   keep focus through the press.
 - **FR7 — Result count.** When the options change for a new query, the number of
   options, or that there are none, MUST be announced politely through the shared
-  announcer rather than a live region per field.
+  announcer rather than a live region per field, through the field's own
+  `useAnnounce({hasReplace: true})` instance (`spec:AST-086` FR9), so a newer
+  count replaces one not yet spoken.
 - **FR8 — The hooks are discoverable as hooks.** Each public hook that
   implements this contract MUST be returned by `astryx hook <name>` and
   `astryx search` with its parameters, its return fields, and the requirements
@@ -108,9 +119,9 @@ the behavior from hooks; every such field behaves and announces the same way.
   option, opens and closes, and handles the keys for Selector and CommandPalette.
   For a single-line `input` the caller renders, over any option type with a
   string `value`, its `getFieldProps`, `getListboxProps`, and `getOptionProps`
-  carry FR1–FR6. It does not yet take a multi-line field (DEC-3), and the
-  caller announces the result count through `useAnnounce` (FR7), as DEC-2
-  describes.
+  carry FR1–FR6. It does not yet take a multi-line field (DEC-3), and the caller
+  announces the result count through its own `useAnnounce({hasReplace: true})`
+  instance (FR7), as DEC-2 describes.
 - `useMultiCombobox` (exported from `@astryxdesign/core/MultiSelector`) does the
   same for MultiSelector's own control. It takes MultiSelector's option type,
   leaves the ARIA wiring to the caller, and does not guard keys during an
@@ -123,13 +134,13 @@ the behavior from hooks; every such field behaves and announces the same way.
 
 ## Verification
 
-| Contract | Verification                                                         | Representative states                                                                                                | Mutation or failure expectation                                                                                                                            |
-| -------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR3  | Chromium accessibility-tree binding under `spec:AST-021`; unit tests | input, textarea, contenteditable; list in a layer and in flow                                                        | focus leaves the field, a stale `aria-activedescendant` or `aria-controls` remains, or axe reports `aria-allowed-role` or `aria-allowed-attr` on the field |
-| FR4, FR6 | real keyboard and pointer input in Chromium                          | arrows, Enter, Escape inside a dialog, hover and press; ArrowDown on a hidden list in an `input` and in a `textarea` | a key or press picks, dismisses, or blurs the field at the wrong time                                                                                      |
-| FR5      | composition event tests                                              | candidate selection confirmed with Enter                                                                             | Enter during composition picks an option                                                                                                                   |
-| FR7      | shared announcer tests                                               | results, none, a new query                                                                                           | no announcement, or an announcement from a per-field live region                                                                                           |
-| FR8      | CLI hook discovery tests over core's exported hooks                  | each public hook named in DEC-2; a hook exported from a component's entry point                                      | a combobox hook is exported without a hook doc, or `astryx hook <name>` denies it exists                                                                   |
+| Contract | Verification                                                         | Representative states                                                                                                                                                                                                                         | Mutation or failure expectation                                                                                                                            |
+| -------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR3  | Chromium accessibility-tree binding under `spec:AST-021`; unit tests | input, textarea, contenteditable; list in a layer and in flow; a listbox named by `label` (unit test, and Chromium's accessibility tree on the assignee story), and the `useCombobox` usage example naming it through `label` (source review) | focus leaves the field, a stale `aria-activedescendant` or `aria-controls` remains, or axe reports `aria-allowed-role` or `aria-allowed-attr` on the field |
+| FR4, FR6 | real keyboard and pointer input in Chromium                          | arrows, Enter, Escape inside a dialog, hover and press; ArrowDown on a hidden list in an `input` and in a `textarea`                                                                                                                          | a key or press picks, dismisses, or blurs the field at the wrong time                                                                                      |
+| FR5      | composition event tests                                              | candidate selection confirmed with Enter                                                                                                                                                                                                      | Enter during composition picks an option                                                                                                                   |
+| FR7      | shared announcer tests                                               | results, none, a new query, two queries in one frame                                                                                                                                                                                          | no announcement, or an announcement from a per-field live region, or a superseded count spoken with the newer one                                          |
+| FR8      | CLI hook discovery tests over core's exported hooks                  | each public hook named in DEC-2; a hook exported from a component's entry point                                                                                                                                                               | a combobox hook is exported without a hook doc, or `astryx hook <name>` denies it exists                                                                   |
 
 ## Decision log
 

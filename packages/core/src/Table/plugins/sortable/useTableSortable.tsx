@@ -4,7 +4,9 @@
 
 /**
  * @file useTableSortable.tsx
- * @input React, types, Icon, theme tokens, i18n (useTranslator)
+ * @input React, types, Icon, IconButton, the theme's `table-sort-indicator`
+ *   icon slot, theme tokens, i18n (useComponentTranslator), the shared
+ *   clickable-container click rule (useClickableContainerProxy)
  * @output Exports useTableSortable hook and sort-related types
  * @position Sortable plugin; consumed by Table via plugins prop
  *
@@ -13,19 +15,39 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useRef, useMemo, type ReactNode} from 'react';
+import {useCallback, useId, useRef, useMemo, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, spacingVars, radiusVars} from '../../../theme/tokens.stylex';
-import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
+import {colorVars, focusVars, spacingVars} from '../../../theme/tokens.stylex';
 import {Icon} from '../../../Icon';
+import {ComponentIcon} from '../../../Icon/ComponentIcon';
+import {IconButton} from '../../../IconButton/IconButton';
+import {tableHeaderControlStyles} from '../../tableHeaderControl.stylex';
 import {resolveContextActions} from '../../tableContextMenu';
-import {useTranslator, type TranslatorFn} from '../../../i18n';
+import {useClickableContainerProxy} from '../../../hooks/useClickableContainer';
+import {
+  pickDataAttributes,
+  themeDataAttributeName,
+} from '../../../utils/themeProps';
+import {PRESSABLE_ATTRIBUTE} from '../../../utils/pressFeedback';
+import {dataAttrNamespace} from '../../../naming';
+import {
+  cutTextDirection,
+  truncatedTextStyles,
+} from '../../../utils/textDirection';
 import type {
   TablePlugin,
   HeaderCellRenderProps,
   TableColumn,
   TableContextAction,
+  TableSortButtonDataAttributes,
 } from '../../types';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/sortable/useTableSortable.generated';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Sort Types
@@ -117,58 +139,104 @@ export interface UseTableSortableConfig<TSortKey extends string = string> {
 // =============================================================================
 
 const sortStyles = stylex.create({
-  button: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    borderStyle: 'none',
-    padding: 0,
-    margin: 0,
+  cell: {
+    // The label cuts its own text before the Sort button, so the cell need
+    // not clip. Button's touch band then reaches past the cell's edges.
+    overflow: 'visible',
+  },
+  // A click on the label presses the Sort button, as one on the button does.
+  row: {
     cursor: {
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    font: 'inherit',
-    color: 'inherit',
-    width: '100%',
-    height: '100%',
+    display: 'flex',
+    alignItems: 'center',
+    gap: spacingVars['--spacing-1'],
+    // At least the cell's content width. A longer label may grow into the
+    // header cell's end padding before it wraps or truncates.
+    width: 'max-content',
+    minWidth: '100%',
+    maxWidth: 'calc(100% + var(--_table-header-end-room, 0px))',
     textAlign: 'inherit',
-    borderRadius: radiusVars['--radius-inner'],
   },
-  // The button is a full-width flex container, so the `textAlign` a column's
+  // The label wraps or truncates before the Sort button, so the button stays
+  // visible in a narrow column.
+  label: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  // The row is a full-width flex container, so the `textAlign` a column's
   // `align` puts on the <th> cannot position its contents. Mirror the column
   // alignment onto the main axis, or an `align: 'end'` numeric column ends up
   // with a left-hugging header over right-aligned figures.
-  buttonAlignCenter: {
+  rowAlignCenter: {
     justifyContent: 'center',
   },
-  buttonAlignEnd: {
+  rowAlignEnd: {
     justifyContent: 'flex-end',
   },
-  iconWrapperUnsorted: {
-    display: 'inline-flex',
+  // The focus ring reaches past the button by its width and offset, so the
+  // button keeps that much more room from the label than the row's gap.
+  button: {
+    marginInlineStart: `calc(${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})`,
+    // A positioned header cell after this one paints over this cell's
+    // overflow. The button paints above it, so its touch band reaches past
+    // the cell's end.
+    // A pinned cell stays above it, as it stays above the columns it covers.
+    zIndex: 1,
+  },
+  buttonUnsorted: {
     opacity: {
       default: 0.35,
-      ':is(th:hover *)': 1,
+      ':is(th:hover *)': {default: null, '@media (hover: hover)': 1},
       ':focus-visible': 1,
     },
   },
-  iconWrapperActive: {
-    display: 'inline-flex',
-  },
   rank: {
+    flexShrink: 0,
     fontSize: 10,
     // eslint-disable-next-line @astryx/no-hardcoded-styles -- no token for lineHeight:1 (tight badge)
     lineHeight: '1',
-    color: colorVars['--color-accent'],
+    color: colorVars['--color-text-accent'],
   },
 });
 
 // =============================================================================
 // Helpers
 // =============================================================================
+
+// Button spreads a caller's props after its theme attributes and its press
+// attributes. The Sort button drops those names, and every name in Astryx's
+// own namespace, from a caller's object.
+const SORT_BUTTON_OWN_ATTRIBUTES = new Set<string>([
+  ...['variant', 'size', 'elevation'].map(themeDataAttributeName),
+  PRESSABLE_ATTRIBUTE,
+]);
+
+// HTML attribute names ignore case, so `data-Variant` sets `data-variant`.
+function isOwnSortButtonAttribute(key: string): boolean {
+  const name = key.toLowerCase();
+  return (
+    SORT_BUTTON_OWN_ATTRIBUTES.has(name) ||
+    name.slice('data-'.length).split('-', 1)[0] === dataAttrNamespace
+  );
+}
+
+function resolveSortButtonDataAttributes<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+): TableSortButtonDataAttributes | undefined {
+  const {sortable} = column;
+  if (typeof sortable !== 'object' || sortable.buttonDataAttributes == null) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    Object.entries(pickDataAttributes(sortable.buttonDataAttributes)).filter(
+      ([key]) => !isOwnSortButtonAttribute(key),
+    ),
+  );
+}
 
 function resolveSortKey<T extends Record<string, unknown>>(
   column: TableColumn<T>,
@@ -181,42 +249,6 @@ function resolveSortKey<T extends Record<string, unknown>>(
     return column.key;
   }
   return sortable.sortKey ?? column.key;
-}
-
-function getHeaderLabel<T extends Record<string, unknown>>(
-  column: TableColumn<T>,
-): string {
-  const {header} = column;
-  if (typeof header === 'string') {
-    return header;
-  }
-  return column.key;
-}
-
-function buildAriaLabel<T extends Record<string, unknown>>(
-  t: TranslatorFn,
-  column: TableColumn<T>,
-  direction: TableSortDirection | null,
-  rank: number | null,
-  total: number,
-): string {
-  const label = getHeaderLabel(column);
-  if (direction == null) {
-    return t('@astryx.table.sort.sortBy', {label});
-  }
-  const directionLabel =
-    direction === 'ascending'
-      ? t('@astryx.table.sort.direction.ascending')
-      : t('@astryx.table.sort.direction.descending');
-  if (rank != null && total > 1) {
-    return t('@astryx.table.sort.sortedByWithPriority', {
-      label,
-      direction: directionLabel,
-      rank,
-      total,
-    });
-  }
-  return t('@astryx.table.sort.sortedBy', {label, direction: directionLabel});
 }
 
 function getNextDirection(
@@ -237,16 +269,81 @@ function getNextDirection(
 // Sort Header Button Component
 // =============================================================================
 
+/**
+ * The label cuts its own text, so a plain-text label takes its text's
+ * direction: a Latin label keeps its start on a right-to-left page.
+ */
+function SortLabel({id, children}: {id: string; children: ReactNode}) {
+  const {dir} = cutTextDirection(children);
+  return (
+    <span
+      id={id}
+      dir={dir}
+      {...stylex.props(
+        sortStyles.label,
+        dir != null && truncatedTextStyles.pageAlign,
+      )}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Applies a press on a column's Sort control to the sort state: a shift press
+ * with multi-sort toggles or adds the column, any other press sorts by it alone.
+ */
+function applySortPress<TSortKey extends string>(
+  cfg: UseTableSortableConfig<TSortKey>,
+  sortKey: TSortKey,
+  isShiftKey: boolean,
+): void {
+  const isShift = isShiftKey && cfg.isMultiSortEnabled;
+  const allowUnsorted = cfg.allowUnsortedState ?? true;
+
+  if (isShift) {
+    // Multi-sort: toggle in place or append
+    const idx = cfg.sort.findIndex(s => s.sortKey === sortKey);
+    if (idx >= 0) {
+      const nextDir = getNextDirection(cfg.sort[idx].direction, allowUnsorted);
+      if (nextDir == null) {
+        const newSort = [...cfg.sort];
+        newSort.splice(idx, 1);
+        cfg.onSortChange(newSort);
+      } else {
+        const newSort = [...cfg.sort];
+        newSort[idx] = {...newSort[idx], direction: nextDir};
+        cfg.onSortChange(newSort);
+      }
+    } else {
+      cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
+    }
+  } else {
+    // Single-sort: replace entire array
+    const currentEntry = cfg.sort.find(s => s.sortKey === sortKey);
+    const nextDir = getNextDirection(
+      currentEntry?.direction ?? null,
+      allowUnsorted,
+    );
+    if (nextDir == null) {
+      cfg.onSortChange([]);
+    } else {
+      cfg.onSortChange([{sortKey, direction: nextDir}]);
+    }
+  }
+}
+
 function SortHeaderButton<T extends Record<string, unknown>>({
   column,
   children,
   configRef,
+  labelId,
 }: {
   column: TableColumn<T>;
   children: ReactNode;
   configRef: React.RefObject<UseTableSortableConfig>;
+  labelId: string;
 }) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const config = configRef.current;
   const sortKey = resolveSortKey(column) ?? '';
   const entryIndex = config.sort.findIndex(e => e.sortKey === sortKey);
@@ -257,95 +354,84 @@ function SortHeaderButton<T extends Record<string, unknown>>({
     config.isMultiSortEnabled === true && config.sort.length > 1;
   const rank = isMultiSort && entryIndex >= 0 ? entryIndex + 1 : null;
 
-  const iconName =
+  const indicator =
     direction === 'ascending'
       ? 'arrowUp'
       : direction === 'descending'
         ? 'arrowDown'
         : 'arrowsUpDown';
 
-  const ariaLabel = buildAriaLabel(
-    t,
-    column,
+  // The button is named by its column's label, and the header's aria-sort
+  // holds the direction. The description gives what the next press does and
+  // the multi-sort priority, which aria-sort cannot carry (WCAG 1.3.1).
+  const actionId = useId();
+  const priorityId = useId();
+  const nextDirection = getNextDirection(
     direction,
-    rank,
-    config.sort.length,
+    config.allowUnsortedState ?? true,
   );
+  const nextAction =
+    nextDirection === 'ascending'
+      ? t('@astryx.table.sort.ascending')
+      : nextDirection === 'descending'
+        ? t('@astryx.table.sort.descending')
+        : t('@astryx.table.sort.clear');
 
   const handleClick = (e: React.MouseEvent | React.KeyboardEvent) => {
-    const cfg = configRef.current;
-    const isShift = e.shiftKey && cfg.isMultiSortEnabled;
-    const allowUnsorted = cfg.allowUnsortedState ?? true;
-
-    if (isShift) {
-      // Multi-sort: toggle in place or append
-      const idx = cfg.sort.findIndex(s => s.sortKey === sortKey);
-      if (idx >= 0) {
-        const nextDir = getNextDirection(
-          cfg.sort[idx].direction,
-          allowUnsorted,
-        );
-        if (nextDir == null) {
-          // Remove from array
-          const newSort = [...cfg.sort];
-          newSort.splice(idx, 1);
-          cfg.onSortChange(newSort);
-        } else {
-          const newSort = [...cfg.sort];
-          newSort[idx] = {...newSort[idx], direction: nextDir};
-          cfg.onSortChange(newSort);
-        }
-      } else {
-        // Append new entry
-        cfg.onSortChange([...cfg.sort, {sortKey, direction: 'ascending'}]);
-      }
-    } else {
-      // Single-sort: replace entire array
-      const currentEntry = cfg.sort.find(s => s.sortKey === sortKey);
-      const nextDir = getNextDirection(
-        currentEntry?.direction ?? null,
-        allowUnsorted,
-      );
-      if (nextDir == null) {
-        cfg.onSortChange([]);
-      } else {
-        cfg.onSortChange([{sortKey, direction: nextDir}]);
-      }
-    }
+    applySortPress(configRef.current, sortKey, e.shiftKey);
   };
 
   return (
-    <button
-      type="button"
-      {...focusOutlineProps.focusVisible(
-        sortStyles.button,
+    <div
+      {...stylex.props(
+        sortStyles.row,
         column.align === 'end'
-          ? sortStyles.buttonAlignEnd
+          ? sortStyles.rowAlignEnd
           : column.align === 'center'
-            ? sortStyles.buttonAlignCenter
+            ? sortStyles.rowAlignCenter
             : null,
-      )}
-      aria-label={ariaLabel}
-      onClick={handleClick}>
-      <span>{children}</span>
-      <span
-        {...stylex.props(
-          direction != null
-            ? sortStyles.iconWrapperActive
-            : sortStyles.iconWrapperUnsorted,
-        )}>
-        <Icon
-          icon={iconName}
-          size="xsm"
-          color={direction != null ? 'accent' : 'secondary'}
-        />
+      )}>
+      {/* Hidden, so they add nothing to a name; aria-describedby still reads them. */}
+      <span id={actionId} hidden>
+        {nextAction}
       </span>
+      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `rank` is the column's sort position, a number */}
+      {rank != null && (
+        <span id={priorityId} hidden>
+          {t('@astryx.table.sort.priority', {rank, total: config.sort.length})}
+        </span>
+      )}
+      <SortLabel id={labelId}>{children}</SortLabel>
+      {/* The column label names the button, so its own label is empty. */}
+      <IconButton
+        {...resolveSortButtonDataAttributes(column)}
+        label=""
+        aria-labelledby={labelId}
+        aria-describedby={rank != null ? `${actionId} ${priorityId}` : actionId}
+        variant="ghost"
+        size="sm"
+        icon={
+          <ComponentIcon
+            slot="table-sort-indicator"
+            state={{direction: direction ?? 'none'}}
+            fallback={{icon: indicator}}
+            color={direction != null ? 'accent' : 'secondary'}
+          />
+        }
+        xstyle={[
+          tableHeaderControlStyles.tiny,
+          sortStyles.button,
+          direction == null ? sortStyles.buttonUnsorted : undefined,
+        ]}
+        onClick={handleClick}
+      />
+      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `rank` is the column's sort position, a number */}
       {rank != null && (
         <span {...stylex.props(sortStyles.rank)} aria-hidden="true">
           {rank}
         </span>
       )}
-    </button>
+    </div>
   );
 }
 
@@ -378,9 +464,38 @@ export function useTableSortable<
   T extends Record<string, unknown>,
   TSortKey extends string = string,
 >(config: UseTableSortableConfig<TSortKey>): TablePlugin<T> {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const configRef = useRef(config);
   configRef.current = config;
+
+  // Each sortable header cell is a clickable container for its Sort button.
+  // The shared click rule decides: a press on the cell sorts. A press on a
+  // control inside the cell, such as the header's own control or a filter
+  // trigger, belongs to that control. A plugin cannot hold a ref to the <th>,
+  // so the code reads the pressed cell and its sort key when the press
+  // arrives.
+  const idBase = useId();
+  const labelIds = useRef(new Map<string, string>()).current;
+  const pressedCellRef = useRef<HTMLElement | null>(null);
+  const pressedSortKeyRef = useRef<TSortKey | null>(null);
+  // A press on the cell outside its controls sorts as the Sort button does,
+  // without a second click that would run the cell's click handlers again.
+  const sortPressedColumn = useCallback((event: React.MouseEvent) => {
+    const pressedSortKey = pressedSortKeyRef.current;
+    if (pressedSortKey != null) {
+      applySortPress(configRef.current, pressedSortKey, event.shiftKey);
+    }
+  }, []);
+  // The cell's padding grows a finger's tap target, not a mouse's or a pen's.
+  // A resize drag that ends inside the cell clicks the cell, but it is not a
+  // press on the cell.
+  const {onClick: cellClick, onPointerDownCapture: cellPointerDownCapture} =
+    useClickableContainerProxy({
+      containerRef: pressedCellRef,
+      onClick: sortPressedColumn,
+      isPaddingTouchOnly: true,
+      ignoresPressFrom: '[data-resize-handle]',
+    });
 
   return useMemo(
     (): TablePlugin<T> => ({
@@ -395,6 +510,30 @@ export function useTableSortable<
 
         const cfg = configRef.current;
         const entry = cfg.sort.find(e => e.sortKey === sortKey);
+        // Keyed by column: two columns may share a sort key.
+        let labelId = labelIds.get(column.key);
+        if (labelId == null) {
+          labelId = `${idBase}-label-${labelIds.size}`;
+          labelIds.set(column.key, labelId);
+        }
+        const htmlProps = props.htmlProps;
+        const handlePointerDownCapture = (
+          event: React.PointerEvent<HTMLTableCellElement>,
+        ) => {
+          htmlProps.onPointerDownCapture?.(event);
+          cellPointerDownCapture(event);
+        };
+        const handleCellClick = (
+          event: React.MouseEvent<HTMLTableCellElement>,
+        ) => {
+          htmlProps.onClick?.(event);
+          if (event.defaultPrevented) {
+            return;
+          }
+          pressedCellRef.current = event.currentTarget;
+          pressedSortKeyRef.current = sortKey as TSortKey;
+          cellClick(event);
+        };
 
         // Context-menu actions are built lazily (only when the menu opens) via
         // a getter, reading the current sort state at call time — so we don't
@@ -447,15 +586,24 @@ export function useTableSortable<
         return {
           ...props,
           htmlProps: {
-            ...props.htmlProps,
+            ...htmlProps,
             ...(entry != null ? {'aria-sort': entry.direction} : {}),
+            // The header's name is its label, not the Sort button's name too.
+            ...(htmlProps['aria-label'] == null &&
+            htmlProps['aria-labelledby'] == null
+              ? {'aria-labelledby': labelId}
+              : {}),
+            onPointerDownCapture: handlePointerDownCapture,
+            onClick: handleCellClick,
           },
+          xstyle: [...props.xstyle, sortStyles.cell],
           content: (
             <SortHeaderButton
               column={column}
               configRef={
                 configRef as unknown as React.RefObject<UseTableSortableConfig>
-              }>
+              }
+              labelId={labelId}>
               {props.content}
             </SortHeaderButton>
           ),
@@ -466,6 +614,6 @@ export function useTableSortable<
         };
       },
     }),
-    [t],
+    [t, idBase, labelIds, cellClick, cellPointerDownCapture],
   );
 }

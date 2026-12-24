@@ -1,9 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
-import {Collapsible, CollapsibleGroup} from '@astryxdesign/core/Collapsible';
+import {
+  Collapsible,
+  CollapsibleGroup,
+  useCollapsible,
+} from '@astryxdesign/core/Collapsible';
+import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
+import {Text} from '@astryxdesign/core/Text';
+import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {VStack} from '@astryxdesign/core/Layout';
 import {
@@ -372,4 +379,68 @@ export const PressedState: Story = {
       </Card>
     </VStack>
   ),
+};
+
+// =============================================================================
+// Close with focus inside (AR4)
+// =============================================================================
+
+/**
+ * The app closes the Collapsible from a keyboard shortcut (`[`), which leaves
+ * focus where it was. Focus on "Inside" moves to the trigger; focus elsewhere
+ * stays put.
+ */
+function CloseFocusDemo() {
+  const [isOpen, setIsOpen] = useState(true);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === '[') {
+        setIsOpen(open => !open);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
+  return (
+    <VStack gap={2}>
+      <Collapsible trigger="Details" isOpen={isOpen} onOpenChange={setIsOpen}>
+        <Button label="Inside" variant="secondary" />
+      </Collapsible>
+      <Button label="Elsewhere" variant="secondary" />
+    </VStack>
+  );
+}
+
+export const CloseFocus: Story = {
+  name: 'Close Focus',
+  render: () => <CloseFocusDemo />,
+};
+
+// A button elsewhere on the page opens an inline area and a side panel
+// through useCollapsible, with no aria-* written here.
+function SeparateTriggerDemo() {
+  const details = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+  const filters = useCollapsible({isCollapsible: {defaultIsOpen: false}});
+  return (
+    <VStack gap={2}>
+      <Button {...details.triggerProps} label="Details" variant="secondary" />
+      <div {...details.regionProps} hidden={!details.isOpen}>
+        <Text type="body">Ships in two days.</Text>
+      </div>
+      <Button {...filters.triggerProps} label="Filters" variant="secondary" />
+      <Drawer
+        {...filters.regionProps}
+        label="Filters"
+        isOpen={filters.isOpen}
+        onOpenChange={filters.setIsOpen}>
+        <DrawerHeader title="Filters" onOpenChange={filters.setIsOpen} />
+        <Text type="body">Filter form</Text>
+      </Drawer>
+    </VStack>
+  );
+}
+
+export const SeparateTrigger: Story = {
+  name: 'Separate Trigger',
+  render: () => <SeparateTriggerDemo />,
 };

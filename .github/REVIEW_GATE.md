@@ -7,25 +7,43 @@ neutral yellow "waiting" signal, not a red failure).
 
 ## TL;DR
 
-| Author                            | High-risk code    | Design-affecting change          | Everything else   |
-| --------------------------------- | ----------------- | -------------------------------- | ----------------- |
-| **Eng owner** (`ENGOWNERS`)       | self-serve        | advisory label only              | self-serve        |
-| **Design owner** (`DESIGNOWNERS`) | needs code review | self-serve                       | self-serve        |
-| **Contributor** (anyone else)     | needs code review | needs code review + design label | needs code review |
-| **Bot** (Dependabot, etc.)        | exempt            | exempt                           | exempt            |
+| Author                            | High-risk code                                  | Design-affecting change                    | Everything else   |
+| --------------------------------- | ----------------------------------------------- | ------------------------------------------ | ----------------- |
+| **Eng owner** (`ENGOWNERS`)       | self-serve                                      | advisory label only                        | self-serve        |
+| **Design owner** (`DESIGNOWNERS`) | needs code review                               | self-serve                                 | self-serve        |
+| **Contributor** (anyone else)     | needs code review                               | needs code review + design label           | needs code review |
+| **Bot** (Dependabot, etc.)        | exempt (in React Native lab: needs code review) | exempt (in React Native lab: design label) | exempt            |
+| **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
 
+- **The review app's own pull requests** need a trainer pass: an engineering
+  owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
-  status: `pending` (🟡, blocks the merge) or `success` (🟢).
+  status: `pending` (🟡, blocks the merge), `failure` (🔴, a request for
+  changes at the head blocks the merge), or `success` (🟢).
 - **Design review is advisory** — it labels the PR and requests design owners,
   but does not block the merge.
 - An entitled owner's **approval clears the gate automatically** (no manual step).
+- **On a fork pull request, also post the owner command.** GitHub can hold a
+  fork's review event until a maintainer approves the run (a first-time
+  contributor, for example), so the approval alone may not reach the gate. An
+  engineering owner who approves a fork pull request also posts
+  `/approve-spec <full-sha>`: the command re-evaluates both halves of
+  `review-required` from the current head, the code review included.
+  Only the review-clear reconcile waits on the held review run (it runs when
+  that run completes), and the owner command and a dispatch repeat it, so the
+  held run never needs approving. GitHub's approve endpoint refuses such a run
+  anyway ("This run is not from a fork pull request or queued by the Actions
+  bot"). If the command was not posted, an engineering owner can run the
+  "Review signal" workflow by hand with that pull request's number, which reads
+  the reviews and re-evaluates both halves the same way.
 - **Write-access authors can also clear it with the review app.** When the PR
   author has write or admin permission on the repository (internal
   contributors, including designers and partners who are not owners), the
   latest approval from the review app named in the `REVIEW_APP` repository
-  variable on the exact current head clears the gate. A later request for
-  changes or dismissal from the app, a new commit, or an engineering owner's
-  request for changes on that head makes it pending again. Authors without write
+  variable on the exact current head clears the gate outside React Native lab,
+  where only an engineering owner's approval clears it. A later request for
+  changes from the app, or an engineering owner's request for changes on that
+  head, fails it; a dismissal or a new commit makes it pending again. Authors without write
   access, including fork contributors, still need an engineering owner's
   approval. If `REVIEW_APP` is unset or the permission cannot be read, the app's
   reviews have no effect.
@@ -33,64 +51,30 @@ neutral yellow "waiting" signal, not a red failure).
 ## Spec records
 
 Any PR that creates, changes, or archives a `current` architecture, component,
-family, design, or system spec waits on `spec-owner-approval` for its exact
-current head. Any handle in `.github/ENGOWNERS` can approve every record kind.
-Current design and theme records and normative design assets may also be approved
-by any handle in `.github/DESIGNOWNERS`. Mixed PRs still require an ENGOWNER for
-non-design current records. Same-repository owner reviews update the exact-head
-approval automatically. Fork review events cannot write
-with their read-only token, so an approver uses an issue comment containing
-`/approve-spec <full-head-sha>` instead; that command runs from the trusted
-default branch and a new commit invalidates it.
-
-A review app may also relay an owner's decision, for owners who decide from
-the app's own pull request view. It sends a `spec-owner-decision` repository
-dispatch naming the pull request, the full head SHA, the owner's GitHub login,
-`approve` or `revoke`, and a request key. The gate accepts it only when the
-sender is the app named in the `SPEC_DECISION_APP` repository variable, the
-owner is in `.github/ENGOWNERS` or `.github/DESIGNOWNERS`, and the SHA is the
-live head; with the variable unset, every relay is ignored. An accepted relay
-is published as the trusted status `spec-owner-decision/<owner>`, and the gate
-counts it exactly like that owner's `/approve-spec` or `/revoke-spec` command:
-it satisfies only the groups that owner may approve, the owner's latest
-decision wins, and a new commit invalidates it.
-
-Only that exact form decides the gate. The command must start the comment,
-lowercase and unindented, because the workflow trigger matches the raw comment
-body — an indented or capitalized command never starts the workflow, so the
-parser refuses it too rather than counting a comment nobody's run ever saw. The
-SHA itself may be either casing. A command that names no commit, names
-something other than one full 40-character SHA, or names a superseded commit
-changes nothing — so the gate replies once per head with the exact command to
-copy, rather than leaving the owner believing they approved.
+family, design, or system spec needs a spec owner's approval of its content
+(`architecture:knowledge-contracts` DEC-14), which `review-required` carries
+after code review: `pending`, never red, with `⏳ Waiting for human spec
+approval: …` naming who can approve. ENGOWNERS approve every record kind;
+design and theme records also accept DESIGNOWNERS. Approve with
+`/approve-spec <full-sha>` at the start of a comment (the trigger matches the
+raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
+give the command to copy and why an approval no longer counts; it posts no
+comments. `spec-owner-approval` records the spec decision the other writers read.
 
 The gate never re-decides a merged or closed head. A run that starts after the
 merge publishes nothing, and neither does a run yielding to a newer one.
 GitHub has no conditional status write, so the window between the last read and
 the write cannot be closed; the gate makes it one API call wide by reading the
 live pull request last, and if a status still lands on a head that settled
-during that window, the run logs the status as unverified and stops before
-auto-merge.
+during that window, the run logs the status as unverified.
 
-When a DESIGNOWNER authors a PR, marking it ready for review attests that exact
-head **for the design-approval group only**. The attestation is published only
-for a `.github/DESIGNOWNERS` handle, and it is read back only for a handle that
-is still in that file — a marker left by someone since removed, or published
-before this rule existed, authorizes nothing. It satisfies no other group: the
-non-design and theme groups always need a real exact-head review or command from
-someone in their own list. An engineering owner cannot attest their own head.
-
-The attestation does not grant auto-merge by itself. The existing gate may enable
-squash auto-merge only when every changed path is a recognized spec record,
-every required owner group has approved the exact head, and all branch checks
-pass. Normative assets and indexes are outside that scope; adding any code path
-also prevents the spec-only auto-merge path.
+The gate decides approval only; it never enables auto-merge.
 
 A PR changes only spec records when every changed path is one of:
 
 - `docs/specs/<id>/spec.md` or `plan.md`;
 - a family or design spec (excluding indexes, templates, schemas, and assets);
-- a colocated Core/Lab `<Name>.spec.md`.
+- a component or module record under `docs/specs/components/`.
 
 Draft-only spec records can merge after validation without owner approval.
 Approval reads the record against the `## Writing rubric results` the author
@@ -101,18 +85,17 @@ Pure spec-record PRs do not add Changesets because they do not release packages;
 CI rejects a PR containing only spec records and `.changeset` entries.
 That classification fails closed on an empty or truncated file list and checks
 both sides of a rename. Pure spec-record PRs run knowledge validation, skip
-runtime/build/visual work with successful required-status acknowledgements, and
-enable squash auto-merge after owner approval. Mixed code/spec changes keep full
-CI and never gain this auto-merge path.
+runtime/build/visual work with successful required-status acknowledgements.
+Mixed code/spec changes keep full CI.
 
 ## Sources of truth
 
-| File                             | Meaning                                                                                                                              |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                   |
-| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                          |
-| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                     |
-| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors. Unset disables it. |
+| File                             | Meaning                                                                                                                                                       |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/ENGOWNERS`              | Engineering team. Self-serve **code** and approve every spec kind.                                                                                            |
+| `.github/DESIGNOWNERS`           | Design team. Self-serve **design** and approve visual specs. Checked first.                                                                                   |
+| `.github/CODEOWNERS` (`*` line)  | Who can **clear** the code gate (and native review requirement).                                                                                              |
+| `REVIEW_APP` repository variable | The review app (exact `name[bot]` login) whose exact-head approval clears the code gate for write-access authors outside React Native lab. Unset disables it. |
 
 Author bucket is resolved in order: **design owner → eng owner → contributor.**
 A handle in `DESIGNOWNERS` is treated as a design owner even if also an eng
@@ -132,10 +115,17 @@ canary staging, so new components there are expected and never gate.
 
 - a new package (`packages/<name>/package.json` added)
 - a new component/module in a published `src/` (not lab)
-- a runtime change under `packages/core/src/**` (incl. styling `.tsx`; excludes
-  tests/docs/stories) — core has high blast radius
+- a runtime change under `packages/core/src/**` (incl. styling `.tsx`) — core
+  has high blast radius. Files that no product code imports are not a runtime
+  change: a file name that contains `.test.` or `.test-`; a file name whose
+  last part before its `.ts` or `.tsx` extension is `-testing`, `.testing`,
+  `.spec`, `.fixture`, `.bench`, `.stories`, `.example` or `.examples`; and
+  files under `__tests__/`, `__fixtures__/`, `__mocks__/`, `__snapshots__/`,
+  `example/` or `examples/`. Other names, such as `Foo.spec.d.ts` or
+  `Item.fixture.data.ts`, still count
 - a public API surface change (a `src/**/index.ts(x)` barrel or a
   `package.json`)
+- any change in React Native lab (below), a bot's included
 - **plus:** _any_ PR from a contributor (see policy note below)
 
 **Design-affecting** (drives the advisory design label):
@@ -145,6 +135,11 @@ canary staging, so new components there are expected and never gate.
 
 **Safe spaces** (never gate): `sandbox`, `storybook`, `lab`.
 **Design spaces** (advisory, not blocking): `themes`, `templates`, `docsite`.
+**React Native lab** (`packages/react-native/`, `packages/react-native-expo/`;
+canary-only, like `lab`, in lab status under `spec:AST-112` FR14): engineering owners self-serve, and a lab-only pull
+request of theirs needs no owner decision (`architecture:knowledge-contracts`
+DEC-25). Every other author's change there is high-risk, and only an
+engineering owner's approval clears it; the review app's approval does not.
 
 ## Policy note — contributors
 
@@ -156,17 +151,23 @@ internal contributors' PRs. Owners still self-serve their own domain.
 
 ```
 ① PR opened / updated  ──pull_request_target──►  review-signal.yml : flag
-     bot? → status success, exempt, stop
+     the review app (REVIEW_APP)? → pending until an eng owner approves the exact head
+       (the trainer pass), failure on an eng owner's request for changes at it,
+       then "Cleared by code-owner approval.", stop
+     other bot, outside React Native lab? → status success, exempt, stop
      resolve author bucket (DESIGNOWNERS → ENGOWNERS → contributor)
      detect high-risk / design from changed paths (lab filtered out)
+       (over GitHub's 3,000-file list limit, the paths come from a diff of
+        fetched git objects; nothing is checked out)
      read reviews → codeApproved / designApproved
        (code: ENGOWNER approval, or REVIEW_APP's latest exact-head
-        verdict approving when the author has write/admin permission)
+        verdict approving when the author has write/admin permission,
+        outside React Native lab)
      effective gate = detected/contributor gate AND NOT owner AND NOT approved
        → labels: needs:code-review · needs:design-review (advisory) · community
        → request reviewers: CODEOWNERS (code) · DESIGNOWNERS (design)
        → if code-gated: disable auto-merge
-       → set commit status "review-required": pending 🟡 (blocks) | success 🟢
+       → set commit status "review-required": pending 🟡 (blocks) | failure 🔴 (changes requested at the head) | success 🟢
        → neutralize any stale action_required "review-required" check run
 
 ② approval  ──pull_request_review──►  review-signal runs a tiny "anchor" job
@@ -175,14 +176,17 @@ internal contributors' PRs. Owners still self-serve their own domain.
    │ review-clear.yml  (workflow_run, base token) │  ← works for fork PRs
    └─────────────────────────────────────────────┘
      resolve the PR by the run's head_branch (head_sha points at main here)
-     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author?
+     entitled CODEOWNER approved, or REVIEW_APP approved a write-access author
+     whose PR stays outside React Native lab (file list read in full)?
        → drop needs:code-review · status → success 🟢 · neutralize stale check
-     effective changes requested / dismissed (owner, or the app for a
-     write-access author), or an app-cleared gate no longer qualifies?
+     effective changes requested (owner, or the app for a write-access
+     author)?
+       → status → failure 🔴 · restore needs:code-review
+     dismissed, or an app-cleared gate no longer qualifies?
        → status → pending 🟡 · restore needs:code-review
 
 ③ branch protection on main
-     required status context "review-required": pending blocks, success allows
+     required status context "review-required": pending or failure blocks, success allows
      ⇒ blocks non-admin merges until the status is success
 ```
 
@@ -192,50 +196,15 @@ internal contributors' PRs. Owners still self-serve their own domain.
 approving-review count is required, so the status alone is the review gate.
 Because a required check blocks non-admin merges regardless of write access, a
 write-access author who is not an owner still needs an engineering owner's
-approval or the review app's exact-head approval. (Repo admins can still
-bypass.)
+approval or, outside React Native lab, the review app's exact-head approval.
+(Repo admins can still bypass.)
 
-`spec-owner-approval` must be a required status context on `main` as well. It is
-published on every PR — `success` when no knowledge records changed — so
-requiring it does not permanently strand unrelated work. **Until it is in the
-required list, a pending owner gate is advisory and does not block the merge
-button.** If the repository ever enables a merge queue, this gate also has to
-report on `merge_group` before the context is required, or queued entries stall
-waiting for a status nothing publishes.
+### The spec decision status
 
-### Making it required (ordered; do not reorder)
-
-An open PR whose head predates the gate has no `spec-owner-approval` status at
-all. Requiring the context first would block those heads on a status no event
-will produce, because the gate only runs on a new event. Backfill first.
-
-1. Land the gate changes, so the default branch has the `backfill` dispatch
-   input. `workflow_dispatch` always runs the default branch's copy.
-2. List the heads that would strand:
-
-   ```sh
-   gh pr list --state open --limit 300 --json number,headRefOid \
-     --jq '.[]|"\(.number) \(.headRefOid)"' \
-   | while read -r pr sha; do
-       state=$(gh api "repos/meta/astryx/commits/$sha/status" \
-         --jq '[.statuses[]|select(.context=="spec-owner-approval")|.state]
-               | if length==0 then "MISSING" else .[0] end')
-       [ "$state" = MISSING ] && echo "$pr"
-     done
-   ```
-
-3. Backfill each one. `backfill=true` publishes the status and returns before
-   auto-merge, so a reconcile cannot land a PR nobody asked to land:
-
-   ```sh
-   gh workflow run spec-owner-gate.yml -f pr=<number> -f backfill=true
-   ```
-
-4. Re-run the step 2 query and confirm it prints nothing.
-5. Only then add `spec-owner-approval` to the required status checks on `main`.
-
-A `pending` result from the backfill is the correct outcome for a PR that
-genuinely awaits an owner, not a stranded head.
+`spec-owner-approval` is the spec-owner job's decision: the other writers of
+`review-required` read the spec half from it. It is not a required check;
+`review-required` blocks on a missing spec approval. To re-publish a head's
+statuses, run `gh workflow run review-signal.yml -f pr=<number>`.
 
 ## Why a commit status (not a check run)
 
@@ -255,7 +224,13 @@ to failure).
 
 `review-signal.yml` has a `workflow_dispatch`:
 
-- blank `pr` input → re-flag **all** open PRs (backfill / mass recovery)
+- blank `pr` input → re-flag every open, **non-draft** PR (backfill / mass
+  recovery). A draft is re-flagged when it becomes ready for review.
+- blank `pr` plus `batch` `k/n` → re-flag only the open, non-draft PRs whose
+  number mod n is k−1. One job has 15 minutes, about 100 PRs, so split a large
+  backfill: `gh workflow run review-signal.yml -f batch=1/4`, then `2/4`, `3/4`
+  and `4/4`. A backfill also stops, failing with where it stopped, before the
+  job token's hourly API budget runs low; re-run after the reset it names.
 - a PR number → re-flag just that one
 
 Use it if a PR's `review-required` ever gets stuck (e.g. the workflow was added

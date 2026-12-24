@@ -14,6 +14,8 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {Toolbar} from './Toolbar';
+import {Button} from '../Button/Button';
+import {Selector} from '../Selector/Selector';
 import {MoreMenu} from '../MoreMenu';
 import {
   paddingBlockStyles,
@@ -81,7 +83,9 @@ describe('Toolbar', () => {
     // keyboard-hint layer infrastructure, excluded as an implementation detail)
     const toolbar = screen.getByRole('toolbar');
     expect(
-      toolbar.querySelectorAll(':scope > :not([popover]):not(template)'),
+      toolbar.querySelectorAll(
+        ':scope > :not([popover]):not(template):not([data-astryx-tooltip-description])',
+      ),
     ).toHaveLength(3);
   });
 
@@ -100,7 +104,9 @@ describe('Toolbar', () => {
     // keyboard-hint layer infrastructure, excluded here)
     const toolbar = screen.getByRole('toolbar');
     expect(
-      toolbar.querySelectorAll(':scope > :not([popover]):not(template)'),
+      toolbar.querySelectorAll(
+        ':scope > :not([popover]):not(template):not([data-astryx-tooltip-description])',
+      ),
     ).toHaveLength(2);
   });
 
@@ -114,7 +120,9 @@ describe('Toolbar', () => {
     expect(screen.getByTestId('start')).toBeInTheDocument();
     const toolbar = screen.getByRole('toolbar');
     expect(
-      toolbar.querySelectorAll(':scope > :not([popover]):not(template)'),
+      toolbar.querySelectorAll(
+        ':scope > :not([popover]):not(template):not([data-astryx-tooltip-description])',
+      ),
     ).toHaveLength(1);
   });
 
@@ -128,7 +136,9 @@ describe('Toolbar', () => {
     expect(screen.getByTestId('end')).toBeInTheDocument();
     const toolbar = screen.getByRole('toolbar');
     expect(
-      toolbar.querySelectorAll(':scope > :not([popover]):not(template)'),
+      toolbar.querySelectorAll(
+        ':scope > :not([popover]):not(template):not([data-astryx-tooltip-description])',
+      ),
     ).toHaveLength(1);
   });
 
@@ -248,7 +258,7 @@ describe('Toolbar', () => {
       expect(clipsOverflow(slotOf('end'))).toBe(false);
     });
 
-    it('still lets the center slot shrink below its content width', () => {
+    it('sizes the center slot from its minimum width and wraps the row instead', () => {
       render(
         <Toolbar
           label="Actions"
@@ -257,9 +267,13 @@ describe('Toolbar', () => {
           endContent={<span data-testid="end">End</span>}
         />,
       );
-      // The `auto` track only shrinks for an item whose minimum width is zero.
-      // Dropping the clip must not turn a narrow toolbar into a wider one.
-      expect(parseFloat(getComputedStyle(slotOf('center')).minWidth)).toBe(0);
+      // The center lane claims its content's minimum width when the row
+      // decides where to wrap, so its text never spills over the lanes beside
+      // it; a row that does not fit wraps.
+      expect(getComputedStyle(slotOf('center')).flexBasis).toBe('min-content');
+      expect(getComputedStyle(screen.getByRole('toolbar')).flexWrap).toBe(
+        'wrap',
+      );
     });
   });
 
@@ -368,6 +382,197 @@ describe('Toolbar', () => {
     expect(buttons[0]).toHaveAttribute('tabindex', '0');
     expect(buttons[1]).toHaveAttribute('tabindex', '-1');
     expect(buttons[2]).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('stays a single tab stop when every control is a disabled Button', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Formatting"
+          startContent={
+            <>
+              <Button label="Bold" isDisabled />
+              <Button label="Italic" isDisabled />
+              <Button label="Underline" isDisabled />
+            </>
+          }
+        />
+        <button type="button">after</button>
+      </>,
+    );
+    const bold = screen.getByRole('button', {name: 'Bold'});
+    expect(screen.getByRole('button', {name: 'Italic'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    expect(screen.getByRole('button', {name: 'Underline'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+
+    await user.tab();
+    await user.tab();
+    expect(bold).toHaveFocus();
+    expect(bold).toHaveAttribute('aria-disabled', 'true');
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
+  });
+
+  it('arrow keys reach a disabled Button, which stays inert', async () => {
+    const user = userEvent.setup();
+    const onCut = vi.fn();
+    render(
+      <Toolbar
+        label="Edit"
+        startContent={
+          <>
+            <Button label="Copy" />
+            <Button
+              label="Cut"
+              isDisabled
+              tooltip="Select text to cut"
+              onClick={onCut}
+            />
+            <Button label="Paste" />
+          </>
+        }
+      />,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    expect(cut).toHaveAttribute('aria-disabled', 'true');
+
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onCut).not.toHaveBeenCalled();
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{ArrowRight}');
+    expect(paste).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(cut).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(copy).toHaveFocus();
+  });
+
+  it('keeps one Tab stop on a disabled Button the arrows reach, so Shift+Tab leaves', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Edit"
+          startContent={
+            <>
+              <Button label="Copy" />
+              <Button label="Cut" isDisabled tooltip="Select text to cut" />
+              <Button label="Paste" />
+            </>
+          }
+        />
+      </>,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cut).toHaveFocus();
+    expect(cut).toHaveAttribute('tabindex', '0');
+    expect(copy).toHaveAttribute('tabindex', '-1');
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'before'})).toHaveFocus();
+  });
+
+  it('enters on the first enabled control, not on a disabled Selector that renders its own tab stop', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Format"
+          startContent={
+            <>
+              <Button label="Bold" />
+              <Button label="Italic" />
+              <Selector
+                label="Font"
+                isLabelHidden
+                isDisabled
+                options={['Sans', 'Serif']}
+                value="Sans"
+                onChange={() => {}}
+              />
+            </>
+          }
+        />
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Bold'})).toHaveFocus();
+  });
+
+  it('passes over a natively disabled button, which cannot take focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Edit"
+        startContent={
+          <>
+            <Button label="Copy" />
+            <button type="button" disabled>
+              Native
+            </button>
+            <Button label="Paste" />
+          </>
+        }
+      />,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', {name: 'Paste'})).toHaveFocus();
+    expect(screen.getByRole('button', {name: 'Native'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
+  it('keeps a link member in the arrow order and off the tab order', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <button type="button">Cut</button>
+              <a href="https://example.com">Docs</a>
+              <button type="button">Paste</button>
+            </>
+          }
+        />
+        <button type="button">After</button>
+      </>,
+    );
+
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    cut.focus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+
+    cut.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('link', {name: 'Docs'})).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', {name: 'Paste'})).toHaveFocus();
   });
 
   it('keeps its tab stop after outside dismissal of MoreMenu', async () => {

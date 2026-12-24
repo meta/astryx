@@ -9,9 +9,18 @@
  */
 
 export {
+  applyLayoutChangeTransition,
   createAnimatedLayout,
+  holdLayoutEdge,
   holdLayoutExit,
+  holdLayoutSwap,
+  layoutStartFor,
+  layoutStartReaderFor,
+  paintedSurface,
   playLayoutChange,
+  playLayoutEdge,
+  playLayoutSwap,
   releaseLayoutExit,
   reportLayoutChange,
+  reportLayoutEdge,
 } from '../animatedLayout';

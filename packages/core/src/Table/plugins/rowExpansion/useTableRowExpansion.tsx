@@ -4,8 +4,9 @@
 
 /**
  * @file useTableRowExpansion.tsx
- * @input React, StyleX, Icon, Table types, table context (density), i18n
- *   (useTranslator)
+ * @input React, StyleX, Icon, the theme's `table-row-expand` icon slot, Table
+ *   types, table context (density), i18n
+ *   (useComponentTranslator)
  * @output Exports useTableRowExpansion hook + config type
  * @position Row-expansion plugin (detail panel); consumed by Table via plugins prop
  *
@@ -23,6 +24,8 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
+  useSyncExternalStore,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -39,11 +42,12 @@ import {tableRowMarker} from '../../table.stylex';
 import {panelDividerFor} from '../../rowDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 import {Icon} from '../../../Icon';
+import {ComponentIcon} from '../../../Icon/ComponentIcon';
+import {iconBoxSizeStyles} from '../../../Icon/IconSize.stylex';
 import {VisuallyHidden} from '../../../VisuallyHidden';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useTableContext} from '../../useTableCellStyles';
-import {useTranslator} from '../../../i18n';
-import {rtlStyles} from '../../../utils';
+import {rtlStyles} from '../../../utils/rtlStyles';
 import {
   hasInteractiveAncestor,
   hasTextSelection,
@@ -57,6 +61,7 @@ import type {
   ScrollWrapperRenderProps,
 } from '../../types';
 import {LayoutChangeSnapshot} from '../../../motion/LayoutChangeSnapshot';
+import {useCommittedRef} from '../../../hooks/useCommittedRef';
 import {
   applyLayoutChangeTransition,
   glideOf,
@@ -66,12 +71,21 @@ import {
   type LayoutChange,
 } from '../../../motion/animatedLayout';
 import {
+  dividerOffset,
   GLIDING_ATTRIBUTE,
   glidingDividerStyles,
   markGlidingRows,
   rowEdge,
   type BottomEdge,
 } from '../../glidingDivider';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/rowExpansion/useTableRowExpansion.generated';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Config
@@ -96,6 +110,17 @@ export interface UseTableRowExpansionConfig<T extends Record<string, unknown>> {
    * it is expanded. Receives the row's item.
    */
   renderExpanded: (item: T) => ReactNode;
+  /**
+   * Derive a human-readable row identity for the expansion control's accessible
+   * name. The plugin combines it with localized expand/collapse wording. Blank
+   * labels fall back to the generic row label.
+   *
+   * @example
+   * ```
+   * getRowLabel: item => item.name
+   * ```
+   */
+  getRowLabel?: (item: T) => string;
   /**
    * Control which rows are expandable. Non-expandable rows show no chevron, no
    * context-menu action, and never render a panel. @default all rows expandable
@@ -180,12 +205,20 @@ const expansionStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     // Colour only. The rotation belongs to the glyph, not to the button: the
     // button is the hit target and carries the hover chip, and turning that
     // swings the rounded rectangle and its highlight around with the arrow.
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     padding: 0,
     // Match IconButton ghost hover: subtle overlay background.
@@ -195,13 +228,32 @@ const expansionStyles = stylex.create({
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
     },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
-    },
+  },
+  // The button takes its baseline from this fixed box. A theme's glyph size
+  // or a hidden glyph then keeps the row height. The box is the toggle's
+  // first child, which the glide gives its spring, so it carries the turn.
+  // WebKit processes every positioned or transformed box in a table on each
+  // frame of a row glide. So the glyph box has no position at rest. The float
+  // centres the glyph and keeps it out of the line. The box's baseline stays
+  // its bottom edge for every glyph size.
+  glyphBox: {
+    display: 'inline-block',
+    flexShrink: 0,
+  },
+  glyphCenter: {
+    float: 'inline-start',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '100%',
+    height: '100%',
   },
   chevron: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living
@@ -213,13 +265,19 @@ const expansionStyles = stylex.create({
       ':is([dir="rtl"] *)': 'scaleX(-1) rotate(90deg)',
     },
   },
+  // No transform at rest, for the same reason. RTL keeps its mirror. The icon
+  // slot has no mirrored artwork, and the rendered direction comes from the DOM.
   chevronCollapsed: {
     transform: {
-      default: 'rotate(0deg)',
+      default: 'none',
       ':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)',
     },
   },
-  expandedRow: {
+  // The wash goes on the panel's cell, not on its row. A row that paints its
+  // own box plays in under a clip that moves with its edge. On iOS that clip
+  // can trail the rows that glide below it. The cell slides in with the
+  // panel's content.
+  mutedPanel: {
     backgroundColor: colorVars['--color-background-muted'],
   },
   expandedCell: {
@@ -244,12 +302,11 @@ const expansionStyles = stylex.create({
  * So the row gives up its border and the panel takes one. On a table with no
  * row dividers the suppression is a no-op (there was no border to remove) and
  * the panel's is never applied, so neither needs to consult the divider mode.
+ * The open panel sets its row's private divider width to 0
+ * (OPEN_ROW_DIVIDER_WIDTH), which TableCell's own divider style reads, so a
+ * toggle needs no render of the row.
  */
 const dividerStyles = stylex.create({
-  expandedRowCell: {
-    '--_table-row-divider-width': '0px',
-    borderBottomWidth: 0,
-  },
   // The row's divider, carried down: its row's themed or app-set border
   // reaches the panel through `--_table-panel-divider-*` on the panel's cell
   // (set after each commit, see ExpansionPanelCell), the tokens otherwise.
@@ -339,13 +396,22 @@ const chevronOffsetStyles = stylex.create({
 // =============================================================================
 
 function ExpansionChevron({
+  rowLabel,
   isExpanded,
   onToggle,
 }: {
+  rowLabel?: string;
   isExpanded: boolean;
   onToggle: () => void;
 }) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
+  const ariaLabel = rowLabel
+    ? isExpanded
+      ? t('@astryx.tableRowExpansion.collapseRowNamed', {label: rowLabel})
+      : t('@astryx.tableRowExpansion.expandRowNamed', {label: rowLabel})
+    : isExpanded
+      ? t('@astryx.tableRowExpansion.collapseRow')
+      : t('@astryx.tableRowExpansion.expandRow');
   const ctx = useTableContext();
   return (
     <button
@@ -359,22 +425,25 @@ function ExpansionChevron({
         e.stopPropagation();
         onToggle();
       }}
-      aria-label={
-        isExpanded
-          ? t('@astryx.tableRowExpansion.collapseRow')
-          : t('@astryx.tableRowExpansion.expandRow')
-      }
+      aria-label={ariaLabel}
       aria-expanded={isExpanded}>
-      <Icon
-        icon="chevronRight"
-        size="xsm"
-        xstyle={[
+      <span
+        {...stylex.props(
+          expansionStyles.glyphBox,
+          iconBoxSizeStyles.xsm,
           expansionStyles.chevron,
           isExpanded
             ? expansionStyles.chevronExpanded
             : expansionStyles.chevronCollapsed,
-        ]}
-      />
+        )}>
+        <span {...stylex.props(expansionStyles.glyphCenter)}>
+          <ComponentIcon
+            slot="table-row-expand"
+            state={{expanded: isExpanded}}
+            fallback={{icon: 'chevronRight', size: 'xsm'}}
+          />
+        </span>
+      </span>
     </button>
   );
 }
@@ -433,6 +502,8 @@ function PanelDividerModeWatch({
   const {mode} = useTheme();
   const themeName = useThemeName();
   const lastRef = useRef({mode, themeName});
+  // Syncs the panel dividers with the computed theme CSS after a color mode or
+  // theme change.
   useLayoutEffect(() => {
     const last = lastRef.current;
     if (last.mode === mode && last.themeName === themeName) {
@@ -456,10 +527,12 @@ function PanelDividerModeWatch({
 function ExpansionPanelCell({
   colSpan,
   cellsRef,
+  isMuted,
   children,
 }: {
   colSpan: number;
   cellsRef: RefObject<Set<HTMLTableCellElement>>;
+  isMuted: boolean;
   children: ReactNode;
 }) {
   const ctx = useTableContext();
@@ -509,6 +582,7 @@ function ExpansionPanelCell({
       colSpan={colSpan}
       {...stylex.props(
         expansionStyles.expandedCell,
+        isMuted && expansionStyles.mutedPanel,
         panelIndentStyles[ctx?.density ?? 'balanced'],
         hasRowDividers && dividerStyles.panelCell,
         glidingDividerStyles.cell,
@@ -551,6 +625,175 @@ function ExpansionSnapshot({
 }
 
 // =============================================================================
+// Expansion store
+// =============================================================================
+
+/**
+ * The private divider width an open row's cells read (TableCell): the panel
+ * below carries the divider, so the row shows none.
+ */
+const OPEN_ROW_DIVIDER_WIDTH = '--_table-open-row-divider-width';
+
+/**
+ * The expanded keys, held outside the plugin object. A toggle changes only
+ * the store, so the plugin keeps its identity and the table re-renders no
+ * row: the chevron, the panel and the glide's measurement each subscribe to
+ * the key or keys they show.
+ */
+interface ExpansionStore {
+  get: () => Set<string>;
+  set: (next: Set<string>) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+function createExpansionStore(initial: Set<string>): ExpansionStore {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  return {
+    get: () => current,
+    set: next => {
+      if (Object.is(next, current)) {
+        return;
+      }
+      current = next;
+      // Each subscriber re-renders only if what it reads changed.
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    },
+    subscribe: listener => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+function useIsExpanded(store: ExpansionStore, key: string): boolean {
+  const read = () => store.get().has(key);
+  return useSyncExternalStore(store.subscribe, read, read);
+}
+
+/** The chevron for one row, re-rendered only when that row toggles. */
+function ExpansionChevronCell({
+  store,
+  rowKey,
+  rowLabel,
+  onToggle,
+}: {
+  store: ExpansionStore;
+  rowKey: string;
+  rowLabel?: string;
+  onToggle: (key: string) => void;
+}) {
+  const isExpanded = useIsExpanded(store, rowKey);
+  return (
+    <ExpansionChevron
+      rowLabel={rowLabel}
+      isExpanded={isExpanded}
+      onToggle={() => onToggle(rowKey)}
+    />
+  );
+}
+
+/** One row's detail panel, rendered only while that row is expanded. */
+function ExpansionPanelRow<T>({
+  store,
+  rowKey,
+  colSpan,
+  cellsRef,
+  isMuted,
+  item,
+  renderExpanded,
+}: {
+  store: ExpansionStore;
+  rowKey: string;
+  colSpan: number;
+  cellsRef: RefObject<Set<HTMLTableCellElement>>;
+  isMuted: boolean;
+  item: T;
+  renderExpanded: (item: T) => ReactNode;
+}) {
+  const isOpen = useIsExpanded(store, rowKey);
+  // While mounted, the panel hands its row's divider to itself: it sets the
+  // row's private divider width (TableCell reads it), in the same commit.
+  // The row is found by its key, as another plugin's afterRow may sit
+  // between them.
+  const markRow = useCallback(
+    (panel: HTMLTableRowElement | null) => {
+      const row = panel?.parentElement?.querySelector<HTMLElement>(
+        `:scope > tr[data-expansion-key="${CSS.escape(rowKey)}"]`,
+      );
+      if (row == null) {
+        return;
+      }
+      row.style.setProperty(OPEN_ROW_DIVIDER_WIDTH, '0px');
+      return () => {
+        row.style.removeProperty(OPEN_ROW_DIVIDER_WIDTH);
+      };
+    },
+    [rowKey],
+  );
+  if (!isOpen) {
+    return null;
+  }
+  return (
+    <tr
+      ref={markRow}
+      // A panel is its row's continuation, not a row of its own. Striping
+      // counts `:nth-child(even of :not([data-expansion-panel]))`, so this
+      // attribute is what keeps an open panel from inverting the zebra of
+      // every row beneath it. Load-bearing, not diagnostic.
+      data-expansion-panel=""
+      {...stylex.props(
+        // Carries the marker so the panel cell's divider can ask whether
+        // this row is the table's last, the same way TableCell does.
+        tableRowMarker,
+        glidingDividerStyles.row,
+      )}>
+      <ExpansionPanelCell
+        colSpan={colSpan}
+        cellsRef={cellsRef}
+        isMuted={isMuted}>
+        {renderExpanded(item)}
+      </ExpansionPanelCell>
+    </tr>
+  );
+}
+
+/**
+ * The glide's measurement, fed by the store: it renders in the same commit
+ * as the panels, so it measures before they change the DOM and plays the
+ * glide after (`onAfterChange`).
+ */
+function ExpansionSnapshotFromStore({
+  store,
+  onBeforeChange,
+  onAfterChange,
+  onColumnLines,
+}: {
+  store: ExpansionStore;
+  onBeforeChange: (previous: Set<string>) => void;
+  onAfterChange: () => void;
+  onColumnLines: () => void;
+}) {
+  const value = useSyncExternalStore(store.subscribe, store.get, store.get);
+  useLayoutEffect(() => {
+    // Plays the pending glides (Web Animations) after the commit that changed
+    // the panels.
+    onAfterChange();
+  }, [value, onAfterChange]);
+  return (
+    <ExpansionSnapshot
+      value={value}
+      onBeforeChange={onBeforeChange}
+      onColumnLines={onColumnLines}
+    />
+  );
+}
+
+// =============================================================================
 // Hook
 // =============================================================================
 
@@ -564,8 +807,16 @@ function ExpansionSnapshot({
  * For hierarchical data (child rows sharing the parent columns) use
  * `useTableTreeData` + `useTableTreeState` instead.
  *
+ * A toggle re-renders no other row while `getRowKey`, `getRowLabel`,
+ * `getIsItemExpandable` and `renderExpanded` keep their identity (defined
+ * outside the component, or memoized). `onToggle` can be written inline.
+ *
  * @example
  * ```
+ * const getRowKey = (item: Order) => item.id;
+ * const getRowLabel = (item: Order) => item.name;
+ * const renderExpanded = (item: Order) => <OrderDetails order={item} />;
+ *
  * const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
  * const expansion = useTableRowExpansion({
  *   expandedKeys,
@@ -575,8 +826,9 @@ function ExpansionSnapshot({
  *       next.has(key) ? next.delete(key) : next.add(key);
  *       return next;
  *     }),
- *   getRowKey: item => item.id,
- *   renderExpanded: item => <OrderDetails order={item} />,
+ *   getRowKey,
+ *   getRowLabel,
+ *   renderExpanded,
  * });
  * <Table data={data} columns={columns} idKey="id" plugins={{expansion}} />;
  * ```
@@ -589,13 +841,31 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
     onToggle,
     getRowKey,
     renderExpanded,
+    getRowLabel,
     getIsItemExpandable,
     hasRowClickExpansion,
     panelVariant = 'transparent',
     animatedLayout,
   } = config;
 
-  const t = useTranslator();
+  const t = useComponentTranslator();
+
+  // The expanded keys live in a store, so a toggle leaves the plugin object
+  // as it is and re-renders no row: the chevron, the panel and the glide's
+  // measurement each subscribe to the keys they show. The caller's other
+  // callbacks stay memo inputs, so a changed callback re-renders the rows.
+  const [store] = useState(() => createExpansionStore(expandedKeys));
+  useLayoutEffect(() => {
+    // Syncs the expansion store with the controlled expandedKeys, after the
+    // commit and before the frame paints.
+    store.set(expandedKeys);
+  }, [store, expandedKeys]);
+  // Read only in the chevron, row-click and menu handlers.
+  const onToggleRef = useCommittedRef(onToggle);
+  const toggle = useCallback(
+    (key: string) => onToggleRef.current(key),
+    [onToggleRef],
+  );
 
   // Final rendered column count, captured in transformColumns (pipeline step
   // 1) and read in transformBodyRow for the detail panel's colSpan.
@@ -638,6 +908,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
       if (animatedLayout == null) {
         return;
       }
+      const expandedKeys = store.get();
       const changed = [
         ...[...previous].filter(key => !expandedKeys.has(key)),
         ...[...expandedKeys].filter(key => !previous.has(key)),
@@ -681,7 +952,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
         });
       }
     },
-    [animatedLayout, expandedKeys, rowFor],
+    [animatedLayout, store, rowFor],
   );
   // The chevrons back on the theme's own turn: a spring a handle set stays
   // only while the glide runs (`spec:AST-105` FR2), so it goes without a
@@ -697,13 +968,15 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
       }
     }
   }, []);
+  // Syncs the chevron transitions with the `animatedLayout` handle. Without a
+  // handle, the chevrons use the theme's turn.
   useLayoutEffect(() => {
     if (animatedLayout == null) {
       resetChevrons();
     }
   }, [animatedLayout, resetChevrons]);
 
-  useLayoutEffect(() => {
+  const playPendingGlides = useCallback(() => {
     const pendings = pendingLayoutRef.current;
     pendingLayoutRef.current = [];
     // The rows that changed, each with the panel it opened (if that panel
@@ -712,6 +985,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
       row: HTMLElement;
       panel: HTMLElement | null;
       entrance: Animation | null;
+      panelOffset: number | null;
       edges: Map<Element, BottomEdge>;
     }[] = [];
     for (const pending of pendings) {
@@ -731,6 +1005,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
             ? next
             : null,
         entrance: null as Animation | null,
+        panelOffset: null as number | null,
         edges: new Map<Element, BottomEdge>(),
       };
       // Read where the glide reads the layout, before anything moves: the
@@ -751,6 +1026,8 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
           const edge = rowEdge(record.panel);
           if (edge != null) {
             record.edges.set(record.panel, edge);
+            // Its entrance moves its cell: read where its line hangs first.
+            record.panelOffset = dividerOffset(record.panel, edge);
           }
           record.entrance = playLayoutChange(animatedLayout, record.panel);
         }
@@ -778,12 +1055,12 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
     // one runs after it, before the frame paints, and only writes.
     queueMicrotask(() => {
       const stopped = Promise.all(
-        moved.map(async ({row, panel, entrance, edges}) =>
+        moved.map(async ({row, panel, entrance, panelOffset, edges}) =>
           markGlidingRows(
             row,
             edges,
             panel != null && entrance != null
-              ? {row: panel, animation: entrance}
+              ? {row: panel, animation: entrance, offset: panelOffset}
               : null,
             glideOf,
           ),
@@ -809,7 +1086,7 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
         hold(heldHeightRef.current);
       });
     });
-  }, [expandedKeys, animatedLayout, rowFor]);
+  }, [animatedLayout, rowFor]);
 
   const expansionColumn = useMemo(
     (): TableColumn<T> => ({
@@ -830,20 +1107,22 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
         if (!expandable) {
           return null;
         }
-        const key = getRowKey(item);
         return (
-          <ExpansionChevron
-            isExpanded={expandedKeys.has(key)}
-            onToggle={() => onToggle(key)}
+          <ExpansionChevronCell
+            store={store}
+            rowKey={getRowKey(item)}
+            rowLabel={getRowLabel?.(item)?.trim() || undefined}
+            onToggle={toggle}
           />
         );
       },
     }),
-    [expandedKeys, onToggle, getRowKey, getIsItemExpandable, t],
+    [store, toggle, getRowKey, getIsItemExpandable, getRowLabel, t],
   );
 
   return useMemo(
     (): TablePlugin<T> => ({
+      rowModel: 'detail',
       // One colour-mode watch per table for the open panels' dividers.
       transformTableContext(children: ReactNode): ReactNode {
         return (
@@ -883,7 +1162,8 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
           return props;
         }
         const key = getRowKey(item);
-        const isExpanded = expandedKeys.has(key);
+        // Read when the menu opens: a toggle does not render this row again.
+        const isOpen = () => store.get().has(key);
         return {
           ...props,
           xstyle: [
@@ -892,29 +1172,26 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
             ...(column.key === EXPANSION_COLUMN_KEY
               ? [chevronCellStyles.cell]
               : []),
-            // Hand the row divider to the panel below, so the line closes the
-            // row-plus-panel pair instead of splitting it.
-            ...(isExpanded ? [dividerStyles.expandedRowCell] : []),
           ],
           contextMenuActions: () => [
             ...resolveContextActions(props.contextMenuActions),
             {
               id: 'row-expansion-toggle',
               group: 'row-expansion',
-              label: isExpanded
+              label: isOpen()
                 ? t('@astryx.tableRowExpansion.collapseRow')
                 : t('@astryx.tableRowExpansion.expandRow'),
               icon: (
                 <Icon
-                  icon={isExpanded ? 'chevronDown' : 'chevronRight'}
+                  icon={isOpen() ? 'chevronDown' : 'chevronRight'}
                   size="xsm"
                   aria-hidden
                   // chevronDown needs no mirroring; chevronRight (collapsed,
                   // pointing toward the reveal direction) does.
-                  xstyle={!isExpanded && rtlStyles.mirror}
+                  xstyle={!isOpen() && rtlStyles.mirror}
                 />
               ),
-              onSelect: () => onToggle(key),
+              onSelect: () => toggle(key),
             },
           ],
         };
@@ -952,9 +1229,10 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
             ) : (
               <>
                 {props.beforeTable}
-                <ExpansionSnapshot
-                  value={expandedKeys}
+                <ExpansionSnapshotFromStore
+                  store={store}
                   onBeforeChange={measureChanges}
+                  onAfterChange={playPendingGlides}
                   onColumnLines={resetChevrons}
                 />
               </>
@@ -974,9 +1252,24 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
         const keyAttribute: Record<string, string> = {
           'data-expansion-key': key,
         };
+        // A row that renders open carries its private divider width in its
+        // own markup too, so a server render draws the divider on the panel
+        // before hydration. After that, the panel sets and clears it.
+        const isOpenNow = store.get().has(key);
         const keyed = {
           ...props,
-          htmlProps: {...props.htmlProps, ...keyAttribute},
+          htmlProps: {
+            ...props.htmlProps,
+            ...keyAttribute,
+            ...(isOpenNow
+              ? {
+                  style: {
+                    ...props.htmlProps.style,
+                    [OPEN_ROW_DIVIDER_WIDTH]: '0px',
+                  } as React.CSSProperties,
+                }
+              : {}),
+          },
         };
 
         // Whole-row-click expansion (opt-in), applied before the collapsed
@@ -1004,55 +1297,28 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
                   if (target !== row && hasInteractiveAncestor(target, row)) {
                     return;
                   }
-                  // A click inside a contenteditable region is an edit
-                  // action, not a row toggle. The shared guard does not
-                  // include contenteditable (it would change ClickableCard
-                  // and other consumers), so the Table row-click path
-                  // checks it separately.
-                  if (
-                    target !== row &&
-                    target.closest(
-                      '[contenteditable]:not([contenteditable="false"])',
-                    )
-                  ) {
-                    return;
-                  }
                   if (hasTextSelection(row)) {
                     return;
                   }
                   keyed.htmlProps.onClick?.(event);
-                  onToggle(key);
+                  toggle(key);
                 },
               },
               xstyle: [...keyed.xstyle, expansionStyles.clickableRow],
             }
           : keyed;
 
-        if (!expandedKeys.has(key)) {
-          return withClick;
-        }
-
         const panel = (
-          <tr
+          <ExpansionPanelRow
             key={`${key}-expanded`}
-            // A panel is its row's continuation, not a row of its own. Striping
-            // counts `:nth-child(even of :not([data-expansion-panel]))`, so this
-            // attribute is what keeps an open panel from inverting the zebra of
-            // every row beneath it. Load-bearing, not diagnostic.
-            data-expansion-panel=""
-            {...stylex.props(
-              // Carries the marker so the panel cell's divider can ask whether
-              // this row is the table's last, the same way TableCell does.
-              tableRowMarker,
-              panelVariant === 'muted' && expansionStyles.expandedRow,
-              glidingDividerStyles.row,
-            )}>
-            <ExpansionPanelCell
-              colSpan={columnCountRef.current}
-              cellsRef={panelCellsRef}>
-              {renderExpanded(item)}
-            </ExpansionPanelCell>
-          </tr>
+            store={store}
+            rowKey={key}
+            colSpan={columnCountRef.current}
+            cellsRef={panelCellsRef}
+            isMuted={panelVariant === 'muted'}
+            item={item}
+            renderExpanded={renderExpanded}
+          />
         );
 
         return {
@@ -1069,17 +1335,18 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
       },
     }),
     [
-      expandedKeys,
+      store,
       getRowKey,
       renderExpanded,
       getIsItemExpandable,
       hasRowClickExpansion,
       panelVariant,
-      onToggle,
+      toggle,
       t,
       expansionColumn,
       animatedLayout,
       measureChanges,
+      playPendingGlides,
       resetChevrons,
     ],
   );

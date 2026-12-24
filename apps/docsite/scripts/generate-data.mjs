@@ -12,12 +12,17 @@
  *
  * Generates:
  *   - packageRegistry.ts   — metadata for every distributable package
+ *   - packageText.json     — each package's README and changelog text
  *   - componentRegistry.ts — component listings per package (from .doc.mjs)
  *   - blockRegistry.ts     — showcases + example blocks from CLI templates
  *   - templateRegistry.ts  — page templates including playground source
  *   - templateMetadataRegistry.ts — lightweight page-template metadata
  *   - docsRegistry.ts      — long-form documentation topics from CLI docs/
+ *   - blogRegistry.ts      — blog posts without their bodies (plus canary-only test fixtures)
+ *   - blogPostBodies.json  — each blog post's Markdown body
+ *   - blogExampleAssets.ts — each post's live-example assets, loaded on demand
  *   - searchLinks.json     — search destinations and document presentation metadata
+ *   - searchIndex.ts       — the candidates the search API ranks
  */
 
 import * as fs from 'node:fs';
@@ -33,9 +38,11 @@ import {
   GUIDE_NAMESPACE_PAGES,
   GUIDE_PAGE_NAMESPACES,
   ROOT_PAGE_ALIASES,
+  applySidebarParents,
   movedGuideRedirects,
   mergeFlatTopics,
   namespacePage,
+  rootNamespacePages,
   routeSlug,
   sectionAnchors,
   withCliCommands,
@@ -52,24 +59,43 @@ import {
   runWithCliDoor,
 } from './lib/cli-command.mjs';
 import {
-  docs as readDocs,
+  docs as readDocsApi,
   template as queryTemplates,
 } from '@astryxdesign/cli/api';
+import {
+  discoverAll,
+  pkgOf,
+  replaceDemoContent,
+} from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
+import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
 import docsiteConfig from '../astryx.config.mjs';
+import {
+  swatchColorsSource,
+  swatchGrammarSource,
+  swatchProblemsInPages,
+} from './docs-swatches.mjs';
 import {
   integrationContentEnabled,
   integrationPackagesForTarget,
 } from '../src/lib/integrationTargets.mjs';
 import {expandWorkspaceDirs} from '../../../scripts/lib/workspace-globs.mjs';
+import {componentStability} from './lib/component-stability.mjs';
 import {projectThemingDoc} from './lib/theming-doc.mjs';
 import {searchLinkTables} from '../src/lib/searchLinks.mjs';
 import {exampleAnchorId} from '../src/lib/exampleAnchor.mjs';
 import {collectBlogImages} from './lib/blog-images.mjs';
+import {collectDocImages, docImageUses} from './lib/docs-images.mjs';
+import {docsImagesFixturePage} from './lib/docs-images-fixture.mjs';
 import {
   buildTypeDefinitionIndex,
   collectPropTypeRefs,
 } from '../src/lib/typeDefinitions.mjs';
-import {generateShadcnRegistryForTarget} from './generate-shadcn-registry.mjs';
+import {
+  generateShadcnRegistryForTarget,
+  registrySkipNotices,
+  reportRegistrySkips,
+} from './generate-shadcn-registry.mjs';
+import {createPublishedImportJudge} from './published-exports.mjs';
 import {
   blockRegistryIdentity,
   resolveShadcnRegistryOrigin,
@@ -111,12 +137,27 @@ fs.mkdirSync(OUT_DIR, {recursive: true});
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
+/**
+ * Every docs read for the site keeps swatch tags as written: the site draws
+ * each one (InlineSwatch.tsx).
+ * @type {typeof readDocsApi}
+ */
+const readDocs = (topic, section, options = {}) =>
+  readDocsApi(topic, section, {...options, swatches: true});
+
 const COPYRIGHT_HEADER =
   '// Copyright (c) Meta Platforms, Inc. and affiliates.\n\n';
 
 function writeRegistry(filename, content) {
   const outPath = path.join(OUT_DIR, filename);
   fs.writeFileSync(outPath, COPYRIGHT_HEADER + content, 'utf-8');
+  console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
+}
+
+/** Writes text that only server modules read. */
+function writeServerText(filename, value) {
+  const outPath = path.join(OUT_DIR, filename);
+  fs.writeFileSync(outPath, `${JSON.stringify(value)}\n`);
   console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
 }
 
@@ -412,6 +453,21 @@ function registryExternalDependencySpecs() {
 
 // ── 1. Package Registry ────────────────────────────────────────────────
 
+/**
+ * The peers a package.json marks optional in `peerDependenciesMeta`, with
+ * their ranges. npm never installs them, so an install step names them.
+ * @param {{peerDependencies?: Record<string, string>, peerDependenciesMeta?: Record<string, {optional?: boolean}>}} manifest
+ * @returns {Record<string, string>}
+ */
+function optionalPeers(manifest) {
+  const meta = manifest.peerDependenciesMeta ?? {};
+  return Object.fromEntries(
+    Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => meta[name]?.optional === true,
+    ),
+  );
+}
+
 function generatePackageRegistry() {
   console.log('Generating package registry...');
 
@@ -470,6 +526,10 @@ function generatePackageRegistry() {
         canaryOnly,
         packageExports: raw.exports ?? null,
         peerDependencies: raw.peerDependencies ?? {},
+        optionalPeerDependencies: optionalPeers(raw),
+        hasComponentSubpaths: Object.keys(raw.exports ?? {}).some(key =>
+          /^\.\/[A-Z]/.test(key),
+        ),
         hasReadme,
         hasChangelog,
         readme,
@@ -480,7 +540,12 @@ function generatePackageRegistry() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const publicPackages = packages.map(
-    ({packageExports: _packageExports, ...pkg}) => pkg,
+    ({
+      packageExports: _packageExports,
+      readme: _readme,
+      changelog: _changelog,
+      ...pkg
+    }) => pkg,
   );
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
@@ -492,15 +557,23 @@ export interface PackageMeta {
   packagePath: string;
   canaryOnly: boolean;
   peerDependencies: Record<string, string>;
+  /** Peers \`peerDependenciesMeta\` marks optional: npm does not install them. */
+  optionalPeerDependencies: Record<string, string>;
+  /** Whether the exports map has a subpath per component (\`<pkg>/Button\`). */
+  hasComponentSubpaths: boolean;
   hasReadme: boolean;
   hasChangelog: boolean;
-  readme: string | null;
-  changelog: string | null;
 }
 
 export const packages: PackageMeta[] = ${JSON.stringify(publicPackages, null, 2)};
 `;
   writeRegistry('packageRegistry.ts', content);
+  // Client modules import the registry for a package's name or version. The
+  // text is megabytes, so it has a file that only server modules read.
+  writeServerText(
+    'packageText.json',
+    packages.map(({name, readme, changelog}) => ({name, readme, changelog})),
+  );
   return packages;
 }
 
@@ -549,6 +622,18 @@ function sanitizeForJson(obj) {
       return value;
     }),
   );
+}
+
+/**
+ * A component doc's `deprecated` (what replaces it), copied for the registry;
+ * null when the component is not deprecated. `replacementDisplayName` is
+ * resolved once every package's components are known.
+ * @param {{deprecated?: {replacement: string, description: string}}} doc
+ */
+function deprecationOf(doc) {
+  if (!doc.deprecated) return null;
+  const {replacement, description} = doc.deprecated;
+  return {replacement, replacementDisplayName: replacement, description};
 }
 
 function extractStringArrayField(content, field) {
@@ -642,6 +727,7 @@ async function generateComponentRegistry() {
                 ? projectThemingDoc(sanitizeForJson(d.theming))
                 : null,
               playground: d.playground ? sanitizeForJson(d.playground) : null,
+              stability: d.stability,
             };
             break;
           }
@@ -715,6 +801,7 @@ async function generateComponentRegistry() {
               description: doc.description || parentMeta.topDescription || '',
               keywords: parentMeta.keywords ?? keywords,
               hidden: parentMeta.hidden ?? hidden,
+              deprecated: deprecationOf(doc),
               registry,
               parentDoc: doc.subComponentOf,
               props: isHookEntry
@@ -753,6 +840,7 @@ async function generateComponentRegistry() {
                 : doc.playground
                   ? sanitizeForJson(doc.playground)
                   : (parentMeta.playground ?? null),
+              stability: componentStability(pkg.name, doc, parentMeta),
             });
           }
         } else if (doc.components && doc.components.length > 0) {
@@ -779,6 +867,7 @@ async function generateComponentRegistry() {
               description: doc.description || topDescription,
               keywords,
               hidden,
+              deprecated: deprecationOf(doc),
               registry,
               parentDoc: name,
               props: sanitizeForJson(doc.props),
@@ -789,6 +878,7 @@ async function generateComponentRegistry() {
               relatedComponents: null,
               relatedHooks: null,
               playground,
+              stability: componentStability(pkg.name, doc),
             });
           }
           for (const sub of doc.components) {
@@ -847,6 +937,7 @@ async function generateComponentRegistry() {
               description: sub.description || topDescription,
               keywords,
               hidden,
+              deprecated: null,
               registry: sub.registry ? sanitizeForJson(sub.registry) : null,
               parentDoc: doc.name,
               props: isHookEntry
@@ -871,6 +962,7 @@ async function generateComponentRegistry() {
                 : sub.playground
                   ? sanitizeForJson(sub.playground)
                   : playground,
+              stability: componentStability(pkg.name, sub, doc),
             });
           }
         } else if (doc.params) {
@@ -892,6 +984,7 @@ async function generateComponentRegistry() {
             description: topDescription,
             keywords,
             hidden,
+            deprecated: null,
             registry,
             parentDoc: dirPrimaryDoc,
             props: [],
@@ -906,6 +999,7 @@ async function generateComponentRegistry() {
             relatedComponents: doc.relatedComponents || null,
             relatedHooks: doc.relatedHooks || null,
             playground: null,
+            stability: componentStability(pkg.name, doc),
           });
         } else {
           // Simple/standalone component
@@ -927,6 +1021,7 @@ async function generateComponentRegistry() {
             description: topDescription,
             keywords,
             hidden,
+            deprecated: deprecationOf(doc),
             registry,
             parentDoc: null,
             props: Array.isArray(doc.props) ? sanitizeForJson(doc.props) : [],
@@ -937,6 +1032,7 @@ async function generateComponentRegistry() {
             relatedComponents: null,
             relatedHooks: null,
             playground,
+            stability: componentStability(pkg.name, doc),
           });
         }
       }
@@ -999,6 +1095,24 @@ async function generateComponentRegistry() {
       }
       componentOwners.set(entry.name, packageName);
     }
+  }
+
+  // A deprecated component's notice links its replacement, so the replacement
+  // must be a documented component; its display name labels the link.
+  const entriesByName = new Map(
+    Object.values(allComponents)
+      .flat()
+      .map(entry => [entry.name, entry]),
+  );
+  for (const entry of entriesByName.values()) {
+    if (!entry.deprecated) continue;
+    const replacement = entriesByName.get(entry.deprecated.replacement);
+    if (!replacement || replacement.deprecated) {
+      throw new Error(
+        `${entry.name} is deprecated in favor of "${entry.deprecated.replacement}", which is not a documented, non-deprecated component. Set \`deprecated.replacement\` to the \`name\` of the component to use instead.`,
+      );
+    }
+    entry.deprecated.replacementDisplayName = replacement.displayName;
   }
 
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
@@ -1135,6 +1249,22 @@ export interface DerivedVar {
   expand?: 'container';
   /** Emit only the vars, dropping the source property from the rule. */
   replaces?: boolean;
+  /** Also write each corner of a radius to its own corner variable. */
+  corners?: boolean;
+}
+
+export interface ComponentIconSlotState {
+  name: string;
+  type: string;
+  description: string;
+}
+
+export interface ComponentIconSlot {
+  slot: string;
+  description: string;
+  fallback: string;
+  state?: ComponentIconSlotState[];
+  whenNull: string;
 }
 
 export interface ThemingDoc {
@@ -1142,6 +1272,7 @@ export interface ThemingDoc {
   targets: ThemingTarget[];
   vars?: ComponentVar[];
   derived?: DerivedVar[];
+  componentIcons?: ComponentIconSlot[];
 }
 
 export interface HookParamDoc {
@@ -1188,6 +1319,14 @@ export interface ComponentEntry {
   hidden: boolean;
   /** Whether this component is ready for the stable documentation line. */
   isReady: boolean;
+  /** \`'lab'\` for a component of the Lab package (spec:AST-017 FR27),
+   *  \`'experimental'\` for a surface whose doc, or whose family's doc,
+   *  declares \`stability: 'experimental'\` (spec:AST-017 FR21), and null for
+   *  a stable one. */
+  stability: 'experimental' | 'lab' | null;
+  /** What replaces a deprecated component, from its doc's \`deprecated\`;
+   *  null when it is not deprecated. */
+  deprecated: ComponentDeprecation | null;
   registry: {slug?: string; aliases?: string[]} | null;
   parentDoc: string | null;
   props: PropDoc[];
@@ -1201,6 +1340,15 @@ export interface ComponentEntry {
   relatedComponents: string[] | null;
   relatedHooks: string[] | null;
   playground: PlaygroundConfig | null;
+}
+
+export interface ComponentDeprecation {
+  /** \`name\` of the documented component to use instead. */
+  replacement: string;
+  /** That component's display name. */
+  replacementDisplayName: string;
+  /** The modernization route, in a sentence or two. */
+  description: string;
 }
 
 export type ElementDescriptor = ComponentSlotElement;
@@ -1220,10 +1368,13 @@ function generateComponentPreviewRegistry(allComponents) {
   );
   const entries = packageNames
     .flatMap(packageName =>
-      allComponents[packageName].map(
-        component =>
-          `  ${JSON.stringify(component.name)}: namedLazy(${JSON.stringify(component.name)}, () => import(${JSON.stringify(packageName)}).then(module => module.${component.moduleName} as PreviewComponent)),`,
-      ),
+      allComponents[packageName]
+        // A hook entry carries `params`; a hook renders nothing to preview.
+        .filter(component => component.params == null)
+        .map(
+          component =>
+            `  ${JSON.stringify(component.name)}: namedLazy(${JSON.stringify(component.name)}, () => import(${JSON.stringify(packageName)}).then(module => module.${component.moduleName} as PreviewComponent)),`,
+        ),
     )
     .join('\n');
 
@@ -1448,6 +1599,9 @@ export const groupedComponents: Record<string, GroupedComponents> = ${JSON.strin
 
 // ── 3. Block Registry ──────────────────────────────────────────────────
 
+/** The authored file of each integration block, by block `dirName`. */
+const integrationBlockFiles = new Map();
+
 async function generateBlockRegistry() {
   console.log('Generating block registry...');
 
@@ -1513,6 +1667,12 @@ async function generateBlockRegistry() {
     } catch {
       /* ignore */
     }
+    // Displayed source: the Code tab, Open in Playground, and the MCP server
+    // show each demo-content element as the placeholder a copy writes, and keep
+    // fixture media, and each icon placeholder as the library import a copy
+    // writes. The live preview renders the original file (see
+    // writeBlockPreview). A use that cannot be replaced safely fails the build.
+    source = fillTemplatePlaceholders(replaceDemoContent(source).source).source;
 
     const resolvedName = meta.name || basename;
     blocks.push({
@@ -1551,6 +1711,7 @@ async function generateBlockRegistry() {
     const integrationBlocks = templateList.data.filter(entry =>
       CONFIGURED_COMPONENT_PACKAGES.has(entry.package),
     );
+    const discovered = await discoverAll(DOCSITE_ROOT);
     for (const entry of integrationBlocks) {
       const shown = await queryTemplates(entry.id, {
         show: true,
@@ -1558,8 +1719,20 @@ async function generateBlockRegistry() {
         package: entry.package,
         cwd: DOCSITE_ROOT,
       });
+      const dirName = `${entry.package}-${entry.id}`.replace(
+        /[^a-zA-Z0-9_-]/g,
+        '-',
+      );
+      const authored = discovered.find(
+        t =>
+          t.type === 'block' &&
+          t.dirName === entry.id &&
+          pkgOf(t) === entry.package,
+      );
+      if (!authored) throw new Error(`No authored file for ${dirName}`);
+      integrationBlockFiles.set(dirName, authored.filePath);
       blocks.push({
-        dirName: `${entry.package}-${entry.id}`.replace(/[^a-zA-Z0-9_-]/g, '-'),
+        dirName,
         name: entry.name,
         displayName: entry.displayName || entry.name,
         description: entry.description,
@@ -1674,6 +1847,11 @@ async function generateTemplateRegistry() {
       /* ignore */
     }
 
+    // Displayed source, like each block's: the playground and the MCP server
+    // hand out the demo-content replacement and the icon placeholder fill a
+    // copy applies, with fixture media.
+    source = fillTemplatePlaceholders(replaceDemoContent(source).source).source;
+
     templates.push({
       slug: dir.name,
       name: doc.name || dir.name,
@@ -1743,9 +1921,11 @@ export const templateMetadataCount = ${templateMetadata.length};
  * The docsite pages of the CLI's docs tree, read through the CLI's public docs
  * API. Every root namespace is one full page at its own slug (docs-pages.mjs),
  * so splitting a flat topic into a namespace keeps its URL, sidebar spot and
- * text; the guides under it redirect to their sections on that page. A root
- * namespace in GUIDE_PAGE_NAMESPACES shows the pages GUIDE_NAMESPACE_PAGES
- * lists, the same way one level down, and its other guides keep a page each.
+ * text; the guides under it redirect to their sections on that page. A nested
+ * namespace in NESTED_NAMESPACE_PAGES is a page of its own instead, under its
+ * root's page in the sidebar. A root namespace in GUIDE_PAGE_NAMESPACES shows
+ * the pages GUIDE_NAMESPACE_PAGES lists, the same way one level down, and its
+ * other guides keep a page each.
  */
 async function docsTreePages() {
   const pages = [];
@@ -1771,9 +1951,13 @@ async function docsTreePages() {
       continue;
     }
     routes.push(...(await treeRoutes(root)));
-    const full = await namespacePage(readDocs, root, {
+    const {root: full, nested} = await rootNamespacePages(readDocs, root, {
       aliases: ROOT_PAGE_ALIASES.get(root) ?? [],
     });
+    for (const page of nested) {
+      pages.push(page.page);
+      Object.assign(redirects, page.redirects);
+    }
     if (!full) continue;
     pages.push(full.page);
     Object.assign(
@@ -1797,7 +1981,8 @@ async function docsTreePages() {
           child.route.includes('/') &&
           !held.has(child.route)
         ) {
-          const doc = (await readDocs(child.route)).data;
+          const doc = (await readDocs(child.route, undefined, {images: true}))
+            .data;
           pages.push({
             topic: routeSlug(child.route),
             title: doc.title || child.title,
@@ -1839,7 +2024,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -1879,7 +2064,10 @@ async function generateDocsRegistry() {
       // it does in `astryx docs`. Only the CLI's own topics are read here, so
       // the read runs from the CLI package. The docsite renders token tables
       // itself, so a resolved token reference is not copied into the registry.
-      const read = await readDocs(topic, undefined, {cwd: CLI_ROOT});
+      const read = await readDocs(topic, undefined, {
+        cwd: CLI_ROOT,
+        images: true,
+      });
       sections = withoutResolvedTokens(read.data.sections);
     }
 
@@ -1911,6 +2099,13 @@ async function generateDocsRegistry() {
     }
     docTopics.push(page);
   }
+  // Canary only: the page the docs images browser check reads.
+  const imagesFixture = await docsImagesFixturePage(readDocs, {
+    canary: DOCSITE_TARGET === 'canary',
+    publicDir: path.join(DOCSITE_ROOT, 'public'),
+  });
+  if (imagesFixture) docTopics.push(imagesFixture);
+  applySidebarParents(docTopics);
   const docsTreeRoutes = [...new Set(tree.routes)].sort();
   const docRedirects = Object.fromEntries(
     Object.entries({...merged.redirects, ...tree.redirects}).sort(([a], [b]) =>
@@ -1924,6 +2119,22 @@ async function generateDocsRegistry() {
   }
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));
+  // Each picture's file must be a still image of a known size, and every file
+  // in public/docs-images must be one a page shows, except a file name the
+  // repository's .gitignore lists (such as .DS_Store); the build fails
+  // otherwise.
+  const docsImageSizes = collectDocImages(
+    path.join(DOCSITE_ROOT, 'public'),
+    docImageUses(docTopics),
+  );
+  const swatchProblems = swatchProblemsInPages(docTopics);
+  if (swatchProblems.length > 0) {
+    throw new Error(
+      `docs: a swatch tag names no color token or mode:\n  ${swatchProblems.join('\n  ')}`,
+    );
+  }
+  writeRegistry('swatchColors.ts', swatchColorsSource(docTopics));
+  writeRegistry('swatchGrammar.ts', swatchGrammarSource());
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is
@@ -1949,6 +2160,17 @@ async function generateDocsRegistry() {
 
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
+/** A picture's files and text alternative; the paths are site paths. */
+export interface DocImageSource {
+  src: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+}
+
+/** A do or don't item: its text, or its text and its own picture. */
+export type DocListItem = string | {text: string; image: DocImageSource};
+
 export interface ContentBlock {
   type: string;
   text?: string;
@@ -1958,10 +2180,16 @@ export interface ContentBlock {
   level?: number;
   headers?: string[];
   rows?: string[][];
-  items?: string[];
+  items?: DocListItem[];
   style?: string;
   topic?: string;
   section?: string;
+  /** An image block's files, text alternative and caption. */
+  src?: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+  caption?: string;
 }
 
 export interface DocSection {
@@ -1984,6 +2212,10 @@ export interface DocTopic {
   description: string;
   /** Navigation category: 'guide' | 'foundations' | null */
   category: string | null;
+  /** Slug of the page the sidebar shows this page under, if any */
+  parent?: string;
+  /** A canary-only test page: served, but listed nowhere, not even the sitemap */
+  fixture?: true;
   /** Full doc sections with content blocks */
   sections: DocSection[];
 }
@@ -2000,6 +2232,10 @@ export const docsTreeRoutes: string[] = ${JSON.stringify(docsTreeRoutes, null, 2
  *  guide under a namespace page, or a flat topic merged into another page.
  *  next.config.mjs serves them as redirects. */
 export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirects, null, 2)};
+
+/** The CSS size of each docs picture, by site path: its pixel size, halved for
+ *  a file whose name ends in @2x. Read from the files at build. */
+export const docsImageSizes: Record<string, {width: number; height: number}> = ${JSON.stringify(docsImageSizes, null, 2)};
 `;
   writeRegistry('docsRegistry.ts', content);
   fs.writeFileSync(
@@ -2046,6 +2282,21 @@ function generateSearchLinks({
   );
   console.log(
     `  wrote ${path.relative(REPO_ROOT, path.join(OUT_DIR, 'searchLinks.json'))}`,
+  );
+}
+
+/**
+ * The candidates the search API ranks (generate-search-index.mjs). A process
+ * of its own gathers them. This process reads docs with the site's package
+ * manager, and the CLI keeps the docs it has read. `astryx search` reads them
+ * with this project's package manager.
+ */
+function generateSearchIndex() {
+  console.log('Generating search index...');
+  execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'generate-search-index.mjs')],
+    {stdio: 'inherit'},
   );
 }
 
@@ -2208,6 +2459,17 @@ function blockSourcePath(block) {
   );
 }
 
+function templateSourcePath(template) {
+  return path.join(
+    CLI_ROOT,
+    'assets',
+    'templates',
+    'pages',
+    template.slug,
+    'page.tsx',
+  );
+}
+
 function writeBlockPreview(block, outDir, basename) {
   const destFile = `${basename}.tsx`;
   const destination = path.join(outDir, destFile);
@@ -2331,6 +2593,13 @@ ${itemPathLines}
 // demos read as one set; any other example blocks follow in name order.
 const DOC_EXAMPLE_ORDER = new Map();
 
+// Setup examples (`kind: 'setup'`), per documented component or sub-component.
+// They do not run on their own: an app setup file, a server route, or a
+// snippet that uses variables defined elsewhere. The page shows them as code
+// only, and never gives one a live preview, not even through a block of the
+// same name.
+const DOC_SETUP_EXAMPLES = new Map();
+
 function recordDocExampleOrder(doc) {
   const entries = [
     doc,
@@ -2343,7 +2612,24 @@ function recordDocExampleOrder(doc) {
       .map(example => example?.label)
       .filter(label => typeof label === 'string');
     if (labels.length > 0) DOC_EXAMPLE_ORDER.set(name, labels);
+    const setup = entry.examples
+      .filter(
+        example =>
+          example?.kind === 'setup' && typeof example.code === 'string',
+      )
+      .map(example => ({
+        label: typeof example.label === 'string' ? example.label : 'Setup',
+        code: example.code,
+      }));
+    if (setup.length > 0) DOC_SETUP_EXAMPLES.set(name, setup);
   }
+}
+
+/** Whether a block is named after one of its component's setup examples. */
+function isSetupExampleBlock(component, blockName) {
+  return (DOC_SETUP_EXAMPLES.get(component) ?? []).some(
+    example => example.label === blockName,
+  );
 }
 
 /** Sorts one component's examples by its doc's example order (stable). */
@@ -2386,7 +2672,15 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
       ? `integration-${block.dirName}`
       : block.dirName;
 
-    if (!block.isShowcase && block.exampleFor) {
+    if (
+      !block.isShowcase &&
+      block.exampleFor &&
+      isSetupExampleBlock(block.exampleFor, block.name || block.dirName)
+    ) {
+      console.log(
+        `  skipping live preview for ${block.dirName} — its doc example is a setup example`,
+      );
+    } else if (!block.isShowcase && block.exampleFor) {
       const destFile = writeBlockPreview(block, EXAMPLES_OUT, base);
       if (destFile) {
         entries.push({
@@ -2402,6 +2696,7 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
     }
 
     for (const target of block.alsoExampleFor ?? []) {
+      if (isSetupExampleBlock(target, block.name || block.dirName)) continue;
       const basename = `${base}__${target}`;
       const destFile = writeBlockPreview(block, EXAMPLES_OUT, basename);
       if (destFile) {
@@ -2451,6 +2746,14 @@ export interface ExampleEntry {
 export const exampleRegistry: Record<string, ExampleEntry[]> = {
 ${componentLines}
 };
+
+/** A doc example with \`kind: 'setup'\`: shown as code only, never live. */
+export interface SetupExampleEntry {
+  label: string;
+  code: string;
+}
+
+export const setupExampleRegistry: Record<string, SetupExampleEntry[]> = ${JSON.stringify(Object.fromEntries(DOC_SETUP_EXAMPLES), null, 2)};
 `;
 
   writeRegistry('exampleRegistry.ts', registryContent);
@@ -2468,14 +2771,34 @@ async function generateBlogRegistry() {
   const POSTS_DIR = path.join(DOCSITE_ROOT, 'src', 'content', 'blog', 'posts');
 
   // Single source of truth for discovery + validation (shared with tests).
-  const {discoverPosts, collectTypes, collectTags} = await import(
-    pathToFileURL(path.join(DOCSITE_ROOT, 'src', 'lib', 'blog', 'posts.mjs'))
-      .href
-  );
+  const {discoverPosts, collectTypes, collectTags, collectExampleAssets} =
+    await import(
+      pathToFileURL(path.join(DOCSITE_ROOT, 'src', 'lib', 'blog', 'posts.mjs'))
+        .href
+    );
 
   // Local development and every draft/preview deployment use the canary target.
   const includeDrafts = DOCSITE_TARGET === 'canary';
   const posts = discoverPosts(POSTS_DIR, {includeDrafts});
+  // Test fixtures (spec:AST-033 FR22): canary-only posts that the post and
+  // plain-text routes serve but the index, feed and sitemap never list.
+  const FIXTURES_DIR = path.join(
+    DOCSITE_ROOT,
+    'src',
+    'content',
+    'blog',
+    'fixtures',
+  );
+  const fixturePosts = includeDrafts
+    ? discoverPosts(FIXTURES_DIR, {includeDrafts: true})
+    : [];
+  for (const fixture of fixturePosts) {
+    if (posts.some(p => p.slug === fixture.slug)) {
+      throw new Error(
+        `Blog fixture "${fixture.slug}" has the same slug as a post`,
+      );
+    }
+  }
   const types = collectTypes(posts);
   const tags = collectTags(posts);
 
@@ -2488,16 +2811,26 @@ async function generateBlogRegistry() {
     path.join(DOCSITE_ROOT, 'public'),
   );
 
+  // Client modules import the registry for the cards and the lists of posts.
+  // The bodies are larger than all the other blog data, so they have a file
+  // that only server modules read.
+  const withoutBody = ({body: _body, ...meta}) => meta;
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
-import type {BlogPost, BlogPostType} from '../lib/blog/schema';
+import type {BlogPostMeta, BlogPostType} from '../lib/blog/schema';
 
-export const blogPosts: BlogPost[] = ${JSON.stringify(posts, null, 2)};
+export const blogPosts: BlogPostMeta[] = ${JSON.stringify(posts.map(withoutBody), null, 2)};
 
 export const blogTypes: BlogPostType[] = ${JSON.stringify(types)};
 
 export const blogTags: string[] = ${JSON.stringify(tags)};
 
 export const blogPostCount = ${posts.length};
+
+/**
+ * Test fixture posts (canary only): the post and plain-text routes serve them,
+ * but the index, feed and sitemap read only blogPosts.
+ */
+export const blogFixturePosts: BlogPostMeta[] = ${JSON.stringify(fixturePosts.map(withoutBody), null, 2)};
 
 /**
  * Site-absolute paths of every dark-mode image variant found under
@@ -2517,6 +2850,48 @@ export const blogImageSizes: Record<string, {width: number; height: number}> =
   ${JSON.stringify(imageSizes, null, 2)};
 `;
   writeRegistry('blogRegistry.ts', content);
+  writeServerText(
+    'blogPostBodies.json',
+    Object.fromEntries(
+      [...posts, ...fixturePosts].map(({slug, body}) => [slug, body]),
+    ),
+  );
+
+  // Each post's example assets, loaded on demand inside the preview frame
+  // that runs that post's live examples (spec:AST-033 FR22).
+  const assetEntries = [
+    ...posts.map(p => ({slug: p.slug, dir: POSTS_DIR})),
+    ...fixturePosts.map(p => ({slug: p.slug, dir: FIXTURES_DIR})),
+  ]
+    .map(({slug, dir}) => ({slug, assets: collectExampleAssets(dir, slug)}))
+    .filter(({assets}) => assets.length > 0);
+  const assetLines = assetEntries.map(({slug, assets}) => {
+    const loaders = assets.map(({specifier, file}) => {
+      const target = path
+        .relative(OUT_DIR, file)
+        .replace(/\\/g, '/')
+        .replace(/\.(tsx?|jsx?)$/, '');
+      return `    ${JSON.stringify(specifier)}: () => import(${JSON.stringify(target)}),`;
+    });
+    return `  ${JSON.stringify(slug)}: {\n${loaders.join('\n')}\n  },`;
+  });
+  writeRegistry(
+    'blogExampleAssets.ts',
+    `// Auto-generated by scripts/generate-data.mjs — do not edit
+
+/**
+ * Each blog post's example assets, by post slug and then by the relative
+ * specifier its live examples import (spec:AST-033 FR22).
+ */
+export const blogExampleAssets: Record<
+  string,
+  Record<string, () => Promise<unknown>>
+> = {
+${assetLines.join('\n')}
+};
+`,
+  );
+
   return {blogPostCount: posts.length, blogTypeCount: types.length};
 }
 
@@ -2583,18 +2958,35 @@ async function main() {
   const {templates, templateCount} = await generateTemplateRegistry();
   const {docTopics, docsCount} = await generateDocsRegistry();
   generateSearchLinks({docTopics, allComponents, templates, blocks, packages});
+  generateSearchIndex();
   const {blogPostCount} = await generateBlogRegistry();
   const shadcnCounts = generateShadcnRegistryForTarget({
     target: DOCSITE_TARGET,
     outDir: path.join(DOCSITE_ROOT, 'public', 'shadcn'),
     packages,
     allComponents,
-    blocks,
-    templates,
+    // The registries carry displayed source. A shadcn install is a copy, so it
+    // starts from the file as authored.
+    blocks: blocks.map(block => ({
+      ...block,
+      authoredSourcePath:
+        blockSourcePath(block) ?? integrationBlockFiles.get(block.dirName),
+    })),
+    templates: templates.map(template => ({
+      ...template,
+      authoredSourcePath: templateSourcePath(template),
+    })),
     cliRoot: CLI_ROOT,
     dependencyTag: DOCSITE_TARGET === 'canary' ? 'canary' : null,
     externalDependencySpecs: registryExternalDependencySpecs(),
+    // Production installs the published packages, so an example that imports
+    // a name they lack waits for the release that adds it.
+    publishedImports:
+      DOCSITE_TARGET === 'latest'
+        ? createPublishedImportJudge(CONTENT_ROOT, packages)
+        : null,
   });
+  reportRegistrySkips(registrySkipNotices(shadcnCounts));
   checkShadcnRouteLock(shadcnCounts.contracts, {
     allowSubset: DOCSITE_TARGET === 'latest',
   });

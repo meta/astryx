@@ -13,6 +13,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {matrixFor} from './ci-matrix.mjs';
 
 const workflow = yaml.parse(
   fs.readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'),
@@ -23,8 +24,14 @@ const packageJson = JSON.parse(
   fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
 );
 const releaseJobs = [
-  'check-scope',
-  'check-components',
+  // Admit every CI run under CI's ceiling (ci-admission.test.mjs).
+  'room',
+  'admission',
+  'release-authority',
+  'test-registry-e2e',
+  // Decides the pull-request opt-ins; on a release check it opts nothing in
+  // and succeeds, so the owners that need it run.
+  'run-labels',
   'build-storybook',
   'typecheck',
   'visual-scout',
@@ -32,6 +39,7 @@ const releaseJobs = [
   'pr-a11y-shard',
   'pr-a11y-audit',
   'pr-a11y-guards',
+  'pr-a11y-plan',
   'pr-a11y-specs',
   'pr-a11y',
   'a11y-contracts-shard',
@@ -39,6 +47,8 @@ const releaseJobs = [
   'pr-rtl-shard',
   'pr-rtl-merge',
   'pr-rtl',
+  // The full swizzle proof of the cut commit (spec:AST-110/DEC-3).
+  'release-swizzle-proof',
   'release-check',
 ];
 const fullOutputs = {
@@ -97,16 +107,44 @@ function runs(
     'needs',
     'always',
     'cancelled',
+    'steps',
+    'startsWith',
+    'env',
     `return Boolean(${expression});`,
   )(
     {
       event_name: event,
+      base_ref: event === 'pull_request' ? 'main' : '',
       event: {pull_request: {labels: labels.map(name => ({name}))}},
     },
     {operation, 'release-branch': branch},
     needs,
     () => true,
     () => cancelled,
+    // The scope step puts everything in scope outside a pull request.
+    {
+      scope: {
+        outputs: {
+          spec_only: 'false',
+          docsite_only: 'false',
+          tooling_only: 'false',
+          full_suite: 'true',
+          release_bump: 'false',
+          touches: 'true',
+          applies: 'true',
+          decided: 'true',
+          has_components: 'true',
+          has_rtl_components: 'true',
+          has_rtl_harness: 'true',
+          force_full_component_audits: 'true',
+        },
+      },
+      // A release check runs its accessibility specs in one leg.
+      legs: {outputs: {count: '1', runs: 'true', leg: '1'}},
+    },
+    (value, prefix) => String(value ?? '').startsWith(prefix),
+    // A browser-specs leg runs with the share the plan gave it.
+    {RUNS: 'true'},
   );
 }
 
@@ -259,44 +297,53 @@ describe('explicit release routing', () => {
     expect(join.if).toContain('always()');
     expect(owner.env).toEqual({
       GUARDS_RESULT: '${{ needs.pr-a11y-guards.result }}',
+      PLAN_RESULT: '${{ needs.pr-a11y-plan.result }}',
       SPECS_RESULT: '${{ needs.pr-a11y-specs.result }}',
     });
     const result = shell(owner.run, {
       GUARDS_RESULT: 'success',
+      PLAN_RESULT: 'success',
       SPECS_RESULT: 'success',
     });
     expect(result.status, result.stderr).toBe(0);
   });
 
   it.each([
-    ['failure', 'success'],
-    ['cancelled', 'success'],
-    ['skipped', 'success'],
-    ['success', 'failure'],
-    ['success', 'cancelled'],
-    ['success', 'skipped'],
-  ])('blocks pr-a11y when its owners are %s/%s', (guards, specs) => {
-    const join = jobs['pr-a11y'];
-    const needs = dependencies(join);
-    needs['pr-a11y-guards'].result = guards;
-    needs['pr-a11y-specs'].result = specs;
-    expect(
-      runs(join, {
-        needs,
-        cancelled: guards === 'cancelled' || specs === 'cancelled',
-      }),
-    ).toBe(true);
-    const result = shell(
-      step('pr-a11y', 'Require every accessibility owner').run,
-      {GUARDS_RESULT: guards, SPECS_RESULT: specs},
-    );
-    expect(result.status).not.toBe(0);
-  });
+    ['failure', 'success', 'success'],
+    ['cancelled', 'success', 'success'],
+    ['skipped', 'success', 'success'],
+    ['success', 'failure', 'skipped'],
+    ['success', 'cancelled', 'skipped'],
+    ['success', 'skipped', 'skipped'],
+    ['success', 'success', 'failure'],
+    ['success', 'success', 'cancelled'],
+    ['success', 'success', 'skipped'],
+  ])(
+    'blocks pr-a11y when its owners are %s/plan %s/%s',
+    (guards, plan, specs) => {
+      const join = jobs['pr-a11y'];
+      const needs = dependencies(join);
+      needs['pr-a11y-guards'].result = guards;
+      needs['pr-a11y-plan'].result = plan;
+      needs['pr-a11y-specs'].result = specs;
+      expect(
+        runs(join, {
+          needs,
+          cancelled: [guards, plan, specs].includes('cancelled'),
+        }),
+      ).toBe(true);
+      const result = shell(
+        step('pr-a11y', 'Require every accessibility owner').run,
+        {GUARDS_RESULT: guards, PLAN_RESULT: plan, SPECS_RESULT: specs},
+      );
+      expect(result.status).not.toBe(0);
+    },
+  );
 
-  it('keeps dispatch concurrency separate and non-cancelling', () => {
+  it('keeps dispatch concurrency separate, cancelled only by a release re-check', () => {
     expect(workflow.concurrency.group).toContain('|| github.run_id');
     expect(workflow.concurrency['cancel-in-progress']).toBe(
-      "${{ github.event_name != 'workflow_dispatch' }}",
+      "${{ github.event_name != 'workflow_dispatch' || (inputs.recheck && github.triggering_actor == 'github-actions[bot]') }}",
     );
   });
 
@@ -328,7 +375,7 @@ describe('explicit release routing', () => {
 
 describe('exact main pre-cut authority', () => {
   const authority = step(
-    'check-scope',
+    'release-authority',
     'Validate exact main pre-cut authority',
   );
 
@@ -336,7 +383,7 @@ describe('exact main pre-cut authority', () => {
     expect(runs(authority, {branch: 'main'})).toBe(true);
     expect(runs(authority)).toBe(false);
     expect(runs(authority, {branch: 'main', operation: 'capture'})).toBe(false);
-    expect(jobs['check-scope'].outputs.release_head).toContain(
+    expect(jobs['release-authority'].outputs.release_head).toContain(
       'steps.main-authority.outputs.head',
     );
   });
@@ -425,8 +472,8 @@ describe('exact main and release branch completion', () => {
       githubScript(join, {needs: complete}),
     ).resolves.toBeUndefined();
     expect(jobs['release-check'].needs).toEqual([
-      'check-scope',
-      'check-components',
+      'release-authority',
+      'test-registry-e2e',
       'build-storybook',
       'typecheck',
       'pr-visual',
@@ -434,7 +481,40 @@ describe('exact main and release branch completion', () => {
       'a11y-contracts',
       'pr-a11y-audit',
       'pr-rtl',
+      'release-swizzle-proof',
     ]);
+  });
+
+  it('requires the full swizzle proof of the cut commit, every target in Chromium (spec:AST-110/DEC-3)', () => {
+    const proof = jobs['release-swizzle-proof'];
+    expect(proof.needs).toEqual(['admission']);
+    expect(proof.if).toBe(
+      "github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check'",
+    );
+    expect(proof.strategy.matrix.slice).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const run = proof.steps.find(
+      s => s.name === 'Prove every swizzle target in this slice',
+    );
+    expect(run.env).toEqual({
+      SWIZZLE_PROOF_ALL: '1',
+      SWIZZLE_PROOF_BROWSER: '1',
+    });
+    expect(run.run).toBe(
+      'pnpm test:node packages/cli/test/swizzle-proof/swizzle-proof.${{ matrix.slice }}.test.mjs',
+    );
+    expect(proof.steps.map(s => s.run)).toContain(
+      'npx playwright install chromium',
+    );
+    expect(join).toContain("'release-swizzle-proof'");
+  });
+
+  it('fails a release-check whose full swizzle proof did not pass', async () => {
+    for (const result of ['failure', 'skipped', 'cancelled'])
+      await expect(
+        githubScript(join, {
+          needs: {...complete, 'release-swizzle-proof': {result}},
+        }),
+      ).rejects.toThrow(/release-swizzle-proof did not succeed/);
   });
 
   it('accepts complete exact-main evidence before a cut', async () => {
@@ -543,58 +623,22 @@ describe('exact main and release branch completion', () => {
 
 describe('full release scope without PR metadata or maintenance writes', () => {
   it('forces broad scope before any changed-file classification', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-release-scope-'));
-    try {
-      for (const [job, name, expected] of [
-        [
-          'check-scope',
-          'Determine change scope',
-          {
-            docsite_only: 'false',
-            spec_only: 'false',
-            tooling_only: 'false',
-            full_suite: 'true',
-            release_bump: 'false',
-          },
-        ],
-        [
-          'check-components',
-          'Check for component changes',
-          Object.fromEntries(
-            Object.entries(fullOutputs).filter(
-              ([key]) => !key.endsWith('_only'),
-            ),
-          ),
-        ],
-      ]) {
-        const output = path.join(dir, `${job}.txt`);
-        const script = step(job, name).run.replaceAll(
-          '${{ github.event_name }}',
-          'workflow_dispatch',
-        );
-        const result = shell(
-          script,
-          {
-            GITHUB_OUTPUT: output,
-            ...(job === 'check-scope'
-              ? {EVENT_NAME: 'workflow_dispatch', BASE_REF: ''}
-              : {}),
-          },
-          'git() { echo "must not inspect changed files" >&2; return 99; }',
-        );
-        expect(result.status, result.stderr).toBe(0);
-        expect(
-          Object.fromEntries(
-            fs
-              .readFileSync(output, 'utf8')
-              .trim()
-              .split('\n')
-              .map(line => line.split('=')),
-          ),
-        ).toEqual(expected);
+    // No release job classifies changed files: the authority job has no
+    // classifier, and every job with a scope step runs the scope action,
+    // which puts everything in scope outside a pull request
+    // (test-scope-action.test.mjs).
+    expect(
+      jobs['release-authority'].steps.some(item => item.id === 'scope'),
+    ).toBe(false);
+    for (const job of releaseJobs) {
+      for (const item of jobs[job].steps ?? []) {
+        if (item.id === 'scope') {
+          expect(item.uses, job).toBe(
+            './.test-scope/.github/actions/test-scope',
+          );
+          expect(item.with?.['outside-pull-request'], job).not.toBe('skip');
+        }
       }
-    } finally {
-      fs.rmSync(dir, {recursive: true, force: true});
     }
   });
 
@@ -721,7 +765,7 @@ describe('full release scope without PR metadata or maintenance writes', () => {
   });
 
   it('clones full history only where the release-branch validator reads it', () => {
-    const checkout = jobs['check-scope'].steps.find(step =>
+    const checkout = jobs['release-authority'].steps.find(step =>
       step.uses?.startsWith('actions/checkout@'),
     );
     const expression = String(checkout.with['fetch-depth']).replace(
@@ -740,9 +784,30 @@ describe('full release scope without PR metadata or maintenance writes', () => {
         (value, prefix) => String(value).startsWith(prefix),
       );
     expect(depth('workflow_dispatch', releaseBranch)).toBe('0');
-    expect(depth('pull_request', '', 'release/v0.6.5')).toBe('0');
     expect(depth('workflow_dispatch', 'main')).toBe('50');
-    expect(depth('pull_request', '', 'main')).toBe('50');
+  });
+
+  it("keeps a failing contract shard's Playwright results, per shard and attempt", () => {
+    const contracts = step(
+      'a11y-contracts-shard',
+      'Run accessibility spec-test contracts',
+    );
+    expect(contracts.id).toBe('contracts');
+    const keep = step(
+      'a11y-contracts-shard',
+      "Keep the failing contracts' Playwright results",
+    );
+    // Only after the contracts themselves failed: each failing test's
+    // error-context.md, and the frames and receipts a component audit writes
+    // after it closes its own page.
+    expect(keep.if).toBe("failure() && steps.contracts.outcome == 'failure'");
+    expect(keep.uses).toMatch(/^actions\/upload-artifact@/);
+    expect(keep.with).toEqual({
+      name: 'a11y-contracts-results-${{ needs.build-storybook.outputs.short_hash }}-${{ matrix.shard }}-${{ github.run_attempt }}',
+      path: 'test-results/\n*-audit-evidence/\n',
+      'retention-days': 14,
+      'if-no-files-found': 'ignore',
+    });
   });
 
   it('keeps exhaustive a11y contracts and their artifacts release-only', () => {
@@ -769,9 +834,9 @@ describe('full release scope without PR metadata or maintenance writes', () => {
     expect(contracts.run).toContain(
       'a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}"',
     );
-    // File filters must precede `--project`, which is variadic.
+    // Each leg runs the tests its list names (a11y-contract-shard.mjs).
     expect(contracts.run).toContain(
-      'pnpm exec playwright test "${FILES[@]}" --config playwright.config.ts --project chromium',
+      'pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium',
     );
     expect(packageJson.scripts['test:a11y-contract']).toBe(
       'playwright test --config playwright.config.ts --project chromium',
@@ -826,17 +891,21 @@ describe('full release scope without PR metadata or maintenance writes', () => {
   it('keeps all canonical RTL packages and passes full scope to resolver and join', () => {
     expect([
       ...new Set(
-        jobs['pr-rtl-shard'].strategy.matrix.include.map(leg => leg.package),
+        matrixFor(
+          jobs['pr-rtl-shard'].strategy.matrix.include,
+          'workflow_dispatch',
+        ).map(leg => leg.package),
       ),
     ]).toEqual(['core', 'lab', 'charts', 'richtext', 'vega']);
+    // Outside a pull request the scope step reports full scope.
     expect(step('pr-rtl-shard', 'Resolve RTL shard scope').run).toContain(
-      '--force-full "${{ needs.check-components.outputs.force_full_component_audits }}"',
+      '--force-full "${{ steps.scope.outputs.force_full_component_audits }}"',
     );
     expect(step('pr-rtl', 'Require every applicable RTL shard').run).toContain(
-      '--force-full "${{ needs.check-components.outputs.force_full_component_audits }}"',
+      '--force-full "${{ steps.scope.outputs.force_full_component_audits }}"',
     );
     expect(step('pr-rtl-shard', 'Require completed RTL shard report').if).toBe(
-      'always()',
+      "always() && (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')",
     );
     expect(step('pr-rtl-shard', 'Run RTL audit')['continue-on-error']).toBe(
       true,

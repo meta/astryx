@@ -13,6 +13,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {ungated} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const workflow = yaml.parse(
@@ -34,7 +35,8 @@ function runs(
     labels = [],
   } = {},
 ) {
-  const expression = (job.if ?? 'true')
+  // The pull-request gate in front is ci-pr-gate.test.mjs's to prove.
+  const expression = ungated(job.if ?? 'true')
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
     .replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]')
     // GitHub's object filter: `labels.*.name` lists the labels' names.
@@ -87,9 +89,12 @@ function dependencies(job, result = 'success') {
 
 describe('CI baseline maintenance routing', () => {
   it('has explicit capture/release dispatch without a new workflow or test owner', () => {
+    // webkit-weekly runs only the WebKit proofs (ci-webkit-weekly.test.mjs).
     expect(workflow.on.workflow_dispatch.inputs.operation.options).toEqual([
       'capture',
       'release-check',
+      'interaction-full',
+      'webkit-weekly',
     ]);
     expect(visual.name).toBe('Stable visual regression');
     expect(visual['runs-on']).toContain(
@@ -101,7 +106,11 @@ describe('CI baseline maintenance routing', () => {
 
   it('does not run non-maintenance CI jobs for capture', () => {
     for (const [name, job] of Object.entries(workflow.jobs)) {
-      if (['maintenance-request', 'pr-visual'].includes(name)) continue;
+      // admission admits every run, a capture's included (ci-admission.test.mjs).
+      if (
+        ['maintenance-request', 'pr-visual', 'room', 'admission'].includes(name)
+      )
+        continue;
       expect(
         runs(job, {operation: 'capture', needs: dependencies(job)}),
         name,
@@ -117,16 +126,19 @@ describe('CI baseline maintenance routing', () => {
     expect(runs(visual, {needs})).toBe(false);
   });
 
-  it('preserves focused PR routing on an opted-in pull request when the maintenance guard is skipped', () => {
+  it('runs on an opted-in pull request when the maintenance guard is skipped', () => {
     const needs = dependencies(visual);
     needs['maintenance-request'].result = 'skipped';
-    const optedIn = {event: 'pull_request', needs, labels: ['ci:heavy-lanes']};
+    // run-labels decided the pull request opted into visual (ci:run-visual).
+    needs['run-labels'].outputs = {visual: 'true', a11y: 'false', rtl: 'false'};
+    const optedIn = {event: 'pull_request', needs};
+    // The job decides its stable visual scope in its own steps.
     expect(runs(visual, optedIn)).toBe(true);
-    // Without the opt-in label a pull request update runs no visual owner.
-    expect(runs(visual, {event: 'pull_request', needs})).toBe(false);
-    needs['check-components'].outputs.has_stable_visual = 'false';
-    expect(runs(visual, optedIn)).toBe(false);
-    needs['check-components'].outputs.has_stable_visual = 'true';
+    // Without the opt-in pr-visual still runs, for its default touched check
+    // (its full check's step needs ci:run-visual; ci-heavy-lanes.test.mjs).
+    needs['run-labels'].outputs = {visual: 'false', a11y: 'true', rtl: 'true'};
+    expect(runs(visual, {event: 'pull_request', needs})).toBe(true);
+    needs['run-labels'].outputs = {visual: 'true', a11y: 'false', rtl: 'false'};
     needs['build-storybook'].result = 'failure';
     expect(runs(visual, optedIn)).toBe(false);
     expect(runs(visual, {event: 'merge_group', needs})).toBe(false);
@@ -149,7 +161,7 @@ describe('CI baseline maintenance routing', () => {
   it('isolates dispatch concurrency from PRs and does not cancel queued maintenance', () => {
     expect(workflow.concurrency.group).toContain('|| github.run_id');
     expect(workflow.concurrency['cancel-in-progress']).toBe(
-      "${{ github.event_name != 'workflow_dispatch' }}",
+      "${{ github.event_name != 'workflow_dispatch' || (inputs.recheck && github.triggering_actor == 'github-actions[bot]') }}",
     );
   });
 });
@@ -171,7 +183,12 @@ describe('canonical capture and checked-in baseline separation', () => {
     expect(capture.run).not.toMatch(
       /--(?:sample|only|components|themes|max-shots|tiers)\b/,
     );
-    expect(visual.permissions).toEqual({contents: 'read'});
+    // actions: read lists main's release reports for the blocking decision.
+    expect(visual.permissions).toEqual({
+      actions: 'read',
+      contents: 'read',
+      'pull-requests': 'read',
+    });
   });
 
   it('keeps browser-refresh capture reachable, but only uploads validated full captures', () => {

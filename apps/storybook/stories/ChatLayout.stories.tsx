@@ -210,6 +210,8 @@ export const FullAIChat: StoryObj = {
       {
         character: '@',
         searchSource: createStaticSource(CONTACTS),
+        deserialize: value =>
+          mentionTokens.find(token => token.value === value) ?? null,
         onSelect: item => ({
           value: `@${item.id}`,
           label: `@${item.label}`,
@@ -487,7 +489,14 @@ export const FullAIChat: StoryObj = {
     );
 
     return (
-      <div style={{height: '100vh', display: 'flex', flexDirection: 'column'}}>
+      <div
+        style={{
+          // The visible height, less the 16px the preview pads every story
+          // with on each side, so the composer rests on screen.
+          height: 'calc(100dvh - 32px)',
+          display: 'flex',
+          flexDirection: 'column',
+        }}>
         <ChatLayout composer={composerEl}>
           <ChatMessageList>
             {messages.map(msg => {
@@ -633,6 +642,8 @@ export const PanelView: StoryObj = {
       {
         character: '@',
         searchSource: createStaticSource(CONTACTS),
+        deserialize: value =>
+          mentionTokens.find(token => token.value === value) ?? null,
         onSelect: item => ({
           value: `@${item.id}`,
           label: `@${item.label}`,
@@ -776,7 +787,12 @@ export const PanelView: StoryObj = {
           border: '1px solid #ccc',
           borderRadius: 8,
           overflow: 'hidden',
-        }}>
+          // A flex column, so the layout fills the panel and its composer
+          // rests at the panel's bottom edge.
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+        data-testid="panel-view">
         <ChatLayout composer={composerEl}>
           <ChatMessageList>
             {messages.map(msg => {
@@ -827,7 +843,13 @@ export const PanelView: StoryObj = {
 export const WithEmptyState: StoryObj = {
   name: 'Empty State',
   render: () => (
-    <div style={{height: '100vh', display: 'flex', flexDirection: 'column'}}>
+    <div
+      style={{
+        // The visible height, less the preview's 16px padding on each side.
+        height: 'calc(100dvh - 32px)',
+        display: 'flex',
+        flexDirection: 'column',
+      }}>
       <ChatLayout
         composer={
           <ChatComposer
@@ -861,7 +883,8 @@ export const Densities: StoryObj = {
       style={{
         display: 'flex',
         gap: 16,
-        height: '100vh',
+        // The visible height, less the preview's 16px padding on each side.
+        height: 'calc(100dvh - 32px)',
         padding: 16,
         boxSizing: 'border-box',
       }}>

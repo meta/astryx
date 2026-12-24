@@ -21,6 +21,8 @@
 import React, {useState, useCallback, useId, type ReactNode} from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {cutText} from '../utils/textDirection';
 import {
   colorVars,
   spacingVars,
@@ -39,7 +41,19 @@ import {Spinner} from '../Spinner';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useTranslator} from '../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Chat/ChatToolCalls.generated';
+import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Types
@@ -101,6 +115,10 @@ const styles = stylex.create({
   root: {
     display: 'flex',
     flexDirection: 'column',
+    // A message column aligns its children to the start, so the root sizes
+    // to its content and a long target never shrinks. The cap lets each row
+    // shrink to the column, so its target truncates.
+    maxWidth: '100%',
     marginBlockStart: spacingVars['--spacing-2'],
   },
   groupHeader: {
@@ -144,7 +162,7 @@ const styles = stylex.create({
   // animates, so one element carries both the transform and the theme target.
   chevronTransition: {
     transition: {
-      default: `transform ${durationVars['--duration-fast']} ${easeVars['--ease-standard']}`,
+      default: `transform calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor}) ${easeVars['--ease-standard']}`,
       '@media (prefers-reduced-motion: reduce)': 'none',
     },
   },
@@ -363,7 +381,7 @@ const STATUS_STYLES: Record<
 };
 
 function getStatusAnnouncement(
-  t: ReturnType<typeof useTranslator>,
+  t: ReturnType<typeof useComponentTranslator>,
   status: ChatToolCallStatus,
   errorMessage?: string,
 ): string {
@@ -408,7 +426,7 @@ function CallRow({
   call: ChatToolCallItem;
   hasClippedFocusRing?: boolean;
 }) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const status = call.status ?? 'complete';
   const hasDetail = call.resultDetail != null;
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -445,62 +463,65 @@ function CallRow({
         hasDetail && styles.callRowClickable,
         hasDetail && hasClippedFocusRing && styles.callRowFocusInset,
       )}>
-      <span
-        title={status === 'error' ? call.errorMessage : undefined}
-        {...stylex.props(styles.statusIcon, STATUS_STYLES[status])}>
-        {status === 'running' ? (
-          <Spinner size="sm" shade="subtle" aria-hidden="true" />
-        ) : status === 'pending' ? (
-          <Spinner size="sm" shade="subtle" aria-hidden="true" />
-        ) : (
-          <Icon
-            icon={STATUS_ICON_NAMES[status] ?? 'success'}
-            size="xsm"
-            color="inherit"
-          />
+      <InteractiveHostContext value={hasDetail}>
+        <span
+          title={status === 'error' ? call.errorMessage : undefined}
+          {...stylex.props(styles.statusIcon, STATUS_STYLES[status])}>
+          {status === 'running' ? (
+            <Spinner size="sm" shade="subtle" aria-hidden="true" />
+          ) : status === 'pending' ? (
+            <Spinner size="sm" shade="subtle" aria-hidden="true" />
+          ) : (
+            <Icon
+              icon={STATUS_ICON_NAMES[status] ?? 'success'}
+              size="xsm"
+              color="inherit"
+            />
+          )}
+          <VisuallyHidden>{statusAnnouncement}</VisuallyHidden>
+        </span>
+        {cutText(call.name, styles.callName)}
+        {call.node != null && (
+          <Badge label={call.node} variant="neutral" xstyle={styles.nodePill} />
         )}
-        <VisuallyHidden>{statusAnnouncement}</VisuallyHidden>
-      </span>
-      <span {...stylex.props(styles.callName)}>{call.name}</span>
-      {call.node != null && (
-        <Badge label={call.node} variant="neutral" xstyle={styles.nodePill} />
-      )}
-      {call.target != null && (
-        <span {...stylex.props(styles.callLabel)}>{call.target}</span>
-      )}
-      {(call.additions != null ||
-        call.deletions != null ||
-        call.stats != null) && (
-        <span {...stylex.props(styles.stats)}>
-          {call.additions != null && (
-            <span {...stylex.props(styles.statsAdditions)}>
-              +{call.additions}
-            </span>
-          )}
-          {call.deletions != null && (
-            <span {...stylex.props(styles.statsDeletions)}>
-              -{call.deletions}
-            </span>
-          )}
-          {call.stats}
-        </span>
-      )}
-      {call.duration != null && status === 'complete' && (
-        <span {...stylex.props(styles.callDuration)}>{call.duration}</span>
-      )}
-      {hasDetail && (
-        <span {...stylex.props(styles.callDetailChevron)}>
-          <Icon
-            icon="chevronDown"
-            size="xsm"
-            color="inherit"
-            xstyle={[
-              styles.chevronTransition,
-              isDetailOpen && styles.chevronExpanded,
-            ]}
-          />
-        </span>
-      )}
+        {call.target != null && cutText(call.target, styles.callLabel)}
+        {(call.additions != null ||
+          call.deletions != null ||
+          call.stats != null) && (
+          <span {...stylex.props(styles.stats)}>
+            {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `additions` is a count: 0 renders "+0" */}
+            {call.additions != null && (
+              <span {...stylex.props(styles.statsAdditions)}>
+                +{call.additions}
+              </span>
+            )}
+            {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `deletions` is a count: 0 renders "-0" */}
+            {call.deletions != null && (
+              <span {...stylex.props(styles.statsDeletions)}>
+                -{call.deletions}
+              </span>
+            )}
+            {call.stats}
+          </span>
+        )}
+        {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `duration` is a string field, not a slot */}
+        {call.duration != null && status === 'complete' && (
+          <span {...stylex.props(styles.callDuration)}>{call.duration}</span>
+        )}
+        {hasDetail && (
+          <span {...stylex.props(styles.callDetailChevron)}>
+            <Icon
+              icon="chevronDown"
+              size="xsm"
+              color="inherit"
+              xstyle={[
+                styles.chevronTransition,
+                isDetailOpen && styles.chevronExpanded,
+              ]}
+            />
+          </span>
+        )}
+      </InteractiveHostContext>
     </div>
   );
 
@@ -544,7 +565,7 @@ function CallRow({
  * ```
  */
 export function ChatToolCalls(props: ChatToolCallsProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const {
     calls,
     label: customLabel,
@@ -557,6 +578,13 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
     ref,
     ...rest
   } = props;
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(calls)) {
+    throw devPropError(
+      'ChatToolCalls',
+      'calls',
+      "must be an array of tool calls, for example calls={[{name: 'search', status: 'complete'}]}.",
+    );
+  }
 
   const autoDefault = defaultIsExpanded ?? false;
   const [internalExpanded, setInternalExpanded] = useState(autoDefault);
@@ -656,12 +684,9 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
               )}
               <VisuallyHidden>{latestStatusAnnouncement}</VisuallyHidden>
             </span>
-            <span {...stylex.props(styles.callName)}>{latestCall.name}</span>
-            {latestCall.target != null && (
-              <span {...stylex.props(styles.callLabel)}>
-                {latestCall.target}
-              </span>
-            )}
+            {cutText(latestCall.name, styles.callName)}
+            {latestCall.target != null &&
+              cutText(latestCall.target, styles.callLabel)}
           </>
         )}
         <span {...stylex.props(styles.callCount)}>

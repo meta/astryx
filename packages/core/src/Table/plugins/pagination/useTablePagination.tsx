@@ -22,7 +22,13 @@ import {spacingVars} from '../../../theme/tokens.stylex';
 import {Pagination} from '../../../Pagination';
 import type {PaginationProps} from '../../../Pagination';
 import type {TablePlugin} from '../../types';
-import {useTranslator} from '../../../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../../../i18n/useComponentTranslator';
+import english from '../../../i18n/generated-english/Table/plugins/pagination/useTablePagination.generated';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Styles
@@ -197,7 +203,7 @@ export interface UseTablePaginationConfig {
 export function useTablePagination<T extends Record<string, unknown>>(
   config: UseTablePaginationConfig,
 ): TablePlugin<T> {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const {
     page,
     onPageChange,
@@ -230,7 +236,6 @@ export function useTablePagination<T extends Record<string, unknown>>(
     totalPagesProp ??
     (totalItems != null ? Math.ceil(totalItems / pageSize) : undefined);
 
-  // Build Pagination props
   const paginationProps: PaginationProps = {
     page,
     onChange: onPageChange,

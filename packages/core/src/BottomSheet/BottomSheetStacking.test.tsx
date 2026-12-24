@@ -42,6 +42,14 @@ import {
 } from './bottomSheetStack';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
+// A press that starts and ends on the scrim: the browser targets the dialog
+// element with the pointer events and with the click.
+function pressScrim(dialog: HTMLElement) {
+  fireEvent.pointerDown(dialog);
+  fireEvent.pointerUp(dialog);
+  fireEvent.click(dialog);
+}
+
 /**
  * Every native showModal/show/close, in order, with the dialog. The label is
  * read when a test asks, because a switcher labels its dialog from state its
@@ -281,20 +289,33 @@ function fireCancel(dialog: Element): Event {
 }
 
 // Drive a pointer drag on a grab handle. jsdom PointerEvents don't carry
-// clientY, so dispatch plain events with the coords the handlers read.
+// clientY, so dispatch plain events with the coords the handlers read. Each
+// event comes 16 ms after the one before, so the release velocity follows
+// the events' own timestamps.
+let dragTime = 0;
+
 function drag(handle: HTMLElement, points: {y: number}[]) {
+  const fire = (
+    type: 'pointerdown' | 'pointermove' | 'pointerup',
+    y: number,
+  ) => {
+    dragTime += 16;
+    const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperties(event, {
+      button: {value: 0},
+      clientY: {value: y},
+      isPrimary: {value: true},
+      pointerId: {value: 1},
+      timeStamp: {value: dragTime},
+    });
+    fireEvent(handle, event);
+  };
   const [down, ...rest] = points;
-  fireEvent.pointerDown(handle, {
-    pointerId: 1,
-    clientY: down.y,
-    button: 0,
-    isPrimary: true,
-  });
+  fire('pointerdown', down.y);
   for (const point of rest) {
-    fireEvent.pointerMove(handle, {pointerId: 1, clientY: point.y});
+    fire('pointermove', point.y);
   }
-  const last = points[points.length - 1];
-  fireEvent.pointerUp(handle, {pointerId: 1, clientY: last.y});
+  fire('pointerup', points[points.length - 1].y);
 }
 
 function classes(element: Element): string {
@@ -780,7 +801,13 @@ describe('R2 order is open order', () => {
 // ---------------------------------------------------------------------------
 
 describe('R3 same-update opens (deep link)', () => {
-  function mountSync(element: ReactNode) {
+  // Mounts `element` in one synchronous frame inside an `act` scope, and runs
+  // `firstFrame` in that scope, before the scope's own flush and before any
+  // microtask can run.
+  function mountSync(
+    element: ReactNode,
+    firstFrame: (microtaskRan: () => boolean) => void,
+  ) {
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -788,13 +815,14 @@ describe('R3 same-update opens (deep link)', () => {
     void Promise.resolve().then(() => {
       microtaskRan = true;
     });
-    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the test asserts the first synchronous frame
-    flushSync(() => {
-      root.render(element);
+    act(() => {
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the test asserts the first synchronous frame
+      flushSync(() => {
+        root.render(element);
+      });
+      firstFrame(() => microtaskRan);
     });
     return {
-      container,
-      microtaskRan: () => microtaskRan,
       unmount: () => {
         act(() => root.unmount());
         container.remove();
@@ -803,37 +831,45 @@ describe('R3 same-update opens (deep link)', () => {
   }
 
   it('a depth-3 deep link of nested sheets is right in the first painted frame', () => {
-    const mounted = mountSync(<Nested initial />);
-    expect(mounted.microtaskRan()).toBe(false);
+    const mounted = mountSync(<Nested initial />, microtaskRan => {
+      expect(microtaskRan()).toBe(false);
 
-    // Effects ran child first (C, B, A), yet the native top layer ends in
-    // tree order and every sheet already carries its stack state.
-    expect(topLayerOrder()).toEqual(['A', 'B', 'C']);
-    expect(stackSummary()).toEqual(['A:covered:2', 'B:covered:1', 'C:top:0']);
-    expect(getDialog('A')).toHaveAttribute('data-sheet-stack', 'covered');
-    expect(getDialog('A')).toHaveAttribute('data-sheet-stack-depth', '2');
-    expect(getDialog('B')).toHaveAttribute('data-sheet-stack-depth', '1');
-    expect(getDialog('C')).toHaveAttribute('data-sheet-stack', 'top');
-    expect(getComputedStyle(getPositioner(getDialog('A'))).transform).toContain(
-      'scale(.92)',
-    );
-    expect(getComputedStyle(getPositioner(getDialog('B'))).transform).toContain(
-      'scale(.96)',
-    );
-    expect(getComputedStyle(getPositioner(getDialog('C'))).transform).toBe('');
-    expect(scrim(getDialog('A'))).toBe('1');
-    expect(scrim(getDialog('B'))).toBe('0');
-    expect(scrim(getDialog('C'))).toBe('0');
-    expect(getPanel(getDialog('C'))).toHaveFocus();
-    expect(mounted.microtaskRan()).toBe(false);
+      // Effects ran child first (C, B, A), yet the native top layer ends in
+      // tree order and every sheet already carries its stack state.
+      expect(topLayerOrder()).toEqual(['A', 'B', 'C']);
+      expect(stackSummary()).toEqual(['A:covered:2', 'B:covered:1', 'C:top:0']);
+      expect(getDialog('A')).toHaveAttribute('data-sheet-stack', 'covered');
+      expect(getDialog('A')).toHaveAttribute('data-sheet-stack-depth', '2');
+      expect(getDialog('B')).toHaveAttribute('data-sheet-stack-depth', '1');
+      expect(getDialog('C')).toHaveAttribute('data-sheet-stack', 'top');
+      expect(
+        getComputedStyle(getPositioner(getDialog('A'))).transform,
+      ).toContain('scale(.92)');
+      expect(
+        getComputedStyle(getPositioner(getDialog('B'))).transform,
+      ).toContain('scale(.96)');
+      expect(getComputedStyle(getPositioner(getDialog('C'))).transform).toBe(
+        '',
+      );
+      expect(scrim(getDialog('A'))).toBe('1');
+      expect(scrim(getDialog('B'))).toBe('0');
+      expect(scrim(getDialog('C'))).toBe('0');
+      expect(getPanel(getDialog('C'))).toHaveFocus();
+      expect(microtaskRan()).toBe(false);
+    });
     mounted.unmount();
   });
 
   it('siblings opened in one commit stack in document order', () => {
-    const mounted = mountSync(<Siblings reversed initialA initialB />);
-    // B is written first, so with no open order between them B is below A.
-    expect(stackSummary()).toEqual(['B:covered:1', 'A:top:0']);
-    expect(topLayerOrder()).toEqual(['B', 'A']);
+    const mounted = mountSync(
+      <Siblings reversed initialA initialB />,
+      microtaskRan => {
+        // B is written first, so with no open order between them B is below A.
+        expect(stackSummary()).toEqual(['B:covered:1', 'A:top:0']);
+        expect(topLayerOrder()).toEqual(['B', 'A']);
+        expect(microtaskRan()).toBe(false);
+      },
+    );
     mounted.unmount();
   });
 
@@ -1009,7 +1045,7 @@ describe('R5 dismissal', () => {
 
   it('a scrim tap closes only the top sheet', () => {
     render(<Pair />);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     expect(stackSummary()).toEqual(['A:top:0', 'B:exiting:0']);
     // Only the exiting sheet went; A is still open, and B's own callback was
     // the one called (A's state is untouched).
@@ -1098,7 +1134,7 @@ describe('R5 dismissal', () => {
       event = pressEscape();
     });
     expect(event.defaultPrevented).toBe(true);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     drag(getHandle(getDialog('B')), [{y: 0}, {y: 40}, {y: 120}]);
     fireCancel(getDialog('B'));
     expect(stackSummary()).toEqual(['A:covered:1', 'B:top:0']);
@@ -1106,7 +1142,7 @@ describe('R5 dismissal', () => {
 
   it('honours a form top sheet: Escape closes, scrim and swipe do not', () => {
     render(<Pair purposeB="form" />);
-    fireEvent.click(getDialog('B'));
+    pressScrim(getDialog('B'));
     drag(getHandle(getDialog('B')), [{y: 0}, {y: 40}, {y: 120}]);
     expect(stackSummary()).toEqual(['A:covered:1', 'B:top:0']);
     act(() => {
@@ -2151,6 +2187,68 @@ describe('R10 concurrent React', () => {
     expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledTimes(1);
   });
 
+  it('a sheet whose close waits in a suspended transition takes the scrim when the sheet beneath it closes', () => {
+    const never = new Promise<never>(() => {});
+    function Forever(): ReactNode {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- Suspense protocol: a thrown promise suspends the subtree
+      throw never;
+    }
+    // A keeps its own state, so an update to it renders only A.
+    let closeBeneath!: () => void;
+    function Beneath() {
+      const [isOpen, setIsOpen] = useState(true);
+      closeBeneath = () => setIsOpen(false);
+      return (
+        <BottomSheet isOpen={isOpen} onOpenChange={setIsOpen} label="A">
+          a
+        </BottomSheet>
+      );
+    }
+    let closeTopInTransition!: () => void;
+    function App() {
+      const [isTopOpen, setIsTopOpen] = useState(true);
+      const [isWaiting, setIsWaiting] = useState(false);
+      closeTopInTransition = () =>
+        startTransition(() => {
+          setIsTopOpen(false);
+          setIsWaiting(true);
+        });
+      return (
+        <>
+          <Beneath />
+          <Suspense fallback={null}>
+            <BottomSheet
+              isOpen={isTopOpen}
+              onOpenChange={setIsTopOpen}
+              label="B">
+              b
+            </BottomSheet>
+            {isWaiting ? <Forever /> : null}
+          </Suspense>
+        </>
+      );
+    }
+    render(<App />);
+    const a = getDialog('A');
+    const b = getDialog('B');
+    expect(scrim(a)).toBe('1');
+    expect(scrim(b)).toBe('0');
+    // B's close renders, then suspends for good: B stays open on screen.
+    act(() => {
+      closeTopInTransition();
+    });
+    expect(openDialogs()).toEqual(['A', 'B']);
+    // A closes from code beneath the open B. The dim is B's from here on.
+    act(() => {
+      closeBeneath();
+    });
+    expect(scrim(a)).toBe('0');
+    expect(scrim(b)).toBe('1');
+    finishExit(a);
+    expect(stackSummary()).toEqual(['B:top:0']);
+    expect(scrim(b)).toBe('1');
+  });
+
   it('Suspense hide takes a sheet out of the stack; reveal re-presents it on top', async () => {
     let resolveGate!: () => void;
     const gate = new Promise<void>(resolve => {
@@ -2271,6 +2369,21 @@ describe('R10 concurrent React', () => {
 // ---------------------------------------------------------------------------
 // Requirement 11 — non-modal sheets stay out of the stack
 // ---------------------------------------------------------------------------
+
+// A Dialog that opens with the page has no opener to take back the focus it
+// holds. Its close leaves focus where it is, and focus return warns once that
+// no element could take it.
+function closeDialogThatOpenedWithThePage() {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    fireEvent.click(screen.getByRole('button', {name: 'Close dialog'}));
+    expect(warn.mock.calls).toEqual([
+      [expect.stringContaining('no element could take focus when')],
+    ]);
+  } finally {
+    warn.mockRestore();
+  }
+}
 
 describe('R11 non-modal sheets', () => {
   it('a hasScrim={false} sheet neither joins the stack nor recedes a modal sheet', () => {
@@ -2402,7 +2515,7 @@ describe('R11 non-modal sheets', () => {
     // The Dialog closes: its dialog loses `open` and, as in a browser, a
     // `close` event follows. The waiting sheet leaves show() for the top
     // layer and announces the entry global hosts re-enter above.
-    fireEvent.click(screen.getByRole('button', {name: 'Close dialog'}));
+    closeDialogThatOpenedWithThePage();
     act(() => {
       getDialog('Edit').dispatchEvent(new Event('close'));
     });
@@ -2502,9 +2615,10 @@ describe('R11 non-modal sheets', () => {
         : nativeMatches(selectors),
     );
     fireEvent.click(screen.getByRole('button', {name: 'Swap'}));
-    // The modal sheet is mid-exit: still an open modal dialog, but inert.
+    // The modal sheet is mid-exit: still an open modal dialog. Focus was
+    // inside it at the close, so it is not inert until its exit ends.
     expect(modal).toHaveAttribute('open');
-    expect(modal).toHaveAttribute('inert');
+    expect(modal).not.toHaveAttribute('aria-modal');
     expect(modal.matches(':modal')).toBe(true);
     expect(HTMLElement.prototype.showPopover).toHaveBeenCalledTimes(1);
     expect(HTMLDialogElement.prototype.show).not.toHaveBeenCalled();
@@ -2745,7 +2859,7 @@ describe('R13 registry state', () => {
     // The Dialog closes without the event the listener would need (the stub
     // close() fires none): the second copy's promotion pass, reading the
     // shared deferrals, promotes the sheet this copy deferred.
-    fireEvent.click(screen.getByRole('button', {name: 'Close dialog'}));
+    closeDialogThatOpenedWithThePage();
     act(() => {
       copy.promoteDeferredNonModal(document);
     });

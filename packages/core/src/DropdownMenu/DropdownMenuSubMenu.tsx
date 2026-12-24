@@ -32,13 +32,9 @@
  *   Enter / Space opens the flyout and focuses its first item; Left (Right in
  *   RTL) / Escape closes it and returns focus to the trigger row.
  *
- * Drill-in (the phone presentation): the root menu keeps a view stack
- * (useMenuDrillIn) and this row pushes its view onto it; the root shows the
- * view — a Back row named "Back to <parent>", then these rows — in place of
- * its own, portalled into the root's host so the row stays mounted and its
- * rows stay live. Back, Escape and ArrowLeft pop the view and return focus to
- * the row. The list keeps this level's own roving focus, typeahead and press
- * model, so nothing beside the row needs to know.
+ * Drill-in (the phone presentation): this row pushes its view onto the root
+ * menu's view stack (useMenuDrillIn). The root shows the view in place of its
+ * own rows. The row stays mounted, so its rows stay live.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/DropdownMenu/DropdownMenuSubMenu.doc.mjs
@@ -61,14 +57,16 @@ import React, {
 } from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {Icon, renderIconSlot, type IconType} from '../Icon';
-import {Spinner} from '../Spinner';
-import {MenuRegionsContext} from './menuRegionsContext';
+import {Icon, renderIconSlot, type IconType} from '../Icon/Icon';
+import {Spinner} from '../Spinner/Spinner';
 import {moveRegionsTab} from './menuRegionStops';
-import {Item} from '../Item';
+import {menuRowCornerStyles} from './menuRowCorners.stylex';
+import {menuRowSizeStyles} from './menuRowSize.stylex';
+import {Item} from '../Item/Item';
 import {useLayer} from '../Layer/useLayer';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
-import {useListFocus} from '../hooks/useListFocus';
+import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {
@@ -89,15 +87,21 @@ import {
   shadowVars,
   typographyVars,
   typeScaleVars,
+  focusVars,
 } from '../theme/tokens.stylex';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isImeKeyEvent} from '../utils/ime';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
+import {visibleText} from '../utils/accessibleName';
 import {
-  composeEventHandlers,
-  isImeKeyEvent,
-  isRenderable,
-  mergeProps,
-  rtlStyles,
-} from '../utils';
+  cutTextDirection,
+  isolatedText,
+  truncatedTextStyles,
+} from '../utils/textDirection';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {menuDirectionMirror} from './menuDirectionMirror.stylex';
+import {menuPressLitRowStyle} from '../privateAttributes/menuPressLit.stylex';
 import {getInteractionModality} from '../utils/interactionModality';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -106,8 +110,11 @@ import type {BaseProps} from '../BaseProps';
 import {
   MENU_ITEM_ROLES,
   MENU_ITEM_SELECTOR,
+  MENU_ROW_SELECTOR,
   MENU_BOUNDARY_SELECTOR,
   activateMenuItem,
+  keepDisabledRowUnfocused,
+  takeMenuActivationKey,
 } from './menuItemRoles';
 import {
   DropdownMenuContext,
@@ -119,10 +126,16 @@ import {
 } from './DropdownMenuContext';
 import {focusMenuItemOnHover} from './menuItemHover';
 import {DropdownMenuItem} from './DropdownMenuItem';
-import {useTranslator} from '../i18n';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/DropdownMenu/DropdownMenuSubMenu.generated';
+
+registerEnglishFallback(english);
 
 // The flyout's own lower cap on the placement axis; the viewport cap under
-// it and the inline gutter beside it are the layer runtime's (spec:AST-059).
+// it and the inline gutter beside it are the layer runtime's.
 const MENU_BLOCK_CAP = '300px';
 const MENU_MAX_BLOCK_SIZE = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`;
 const MENU_MAX_BLOCK_SIZE_FALLBACK = `min(${MENU_BLOCK_CAP}, ${layerViewportInset.maxBlockSizeFallback})`;
@@ -131,15 +144,16 @@ const triggerStyles = stylex.create({
   root: {
     boxSizing: 'border-box',
     width: '100%',
-    paddingBlock: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-2'],
-    borderRadius: `max(0px, calc(var(--_dropdown-menu-radius, ${spacingVars['--spacing-2']}) - var(--_dropdown-menu-padding, ${spacingVars['--spacing-1']})))`,
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     color: colorVars['--color-text-primary'],
     backgroundColor: {
       default: 'transparent',
-      ':focus': colorVars['--color-overlay-hover'],
+      // menuPressLitRowStyle sets the variable on the row a held finger or pen
+      // lights.
+      ':focus': `var(--_menu-row-focus-paint, ${colorVars['--color-overlay-hover']})`,
     },
     borderWidth: 0,
     borderStyle: 'none',
@@ -148,7 +162,10 @@ const triggerStyles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     textAlign: 'start',
-    outline: 'none',
+    // Rows show focus with a translucent overlay, which forced colors replace
+    // with the page color. The standard focus ring (focusOutlineStyles), drawn
+    // inside the row by its own width, marks the focused row in every mode.
+    outlineOffset: `calc(-1 * ${focusVars['--focus-outline-width']})`,
   },
   // While the flyout is open, keep the trigger visibly active so the open
   // branch reads as the current path even when focus has moved into the child.
@@ -163,17 +180,6 @@ const triggerStyles = stylex.create({
     display: 'flex',
     alignItems: 'center',
   },
-});
-
-const triggerSizeStyles = stylex.create({
-  sm: {
-    paddingBlock: spacingVars['--spacing-1'],
-    paddingInline: spacingVars['--spacing-2'],
-  },
-  md: {
-    paddingBlock: spacingVars['--spacing-1-5'],
-  },
-  lg: {},
 });
 
 const flyoutStyles = stylex.create({
@@ -196,6 +202,7 @@ const flyoutStyles = stylex.create({
     borderRadius: 'var(--_dropdown-menu-radius)',
     backgroundColor: colorVars['--color-background-popover'],
     boxShadow: shadowVars['--shadow-low'],
+    // Its forced-colors edge is surfaceEdgeStyles.edgeKeepingFocus.
     opacity: 1,
     transitionProperty: 'opacity',
     transitionDuration: durationVars['--duration-fast'],
@@ -321,6 +328,12 @@ const regionStyles = stylex.create({
   hidden: {
     display: 'none',
   },
+  // A drilled-in view's frame carries the menu target, so a theme's menu
+  // radius and padding reach it; its rows keep the default corners.
+  viewRowCorners: {
+    '--_dropdown-menu-radius': radiusVars['--radius-container'],
+    '--_dropdown-menu-padding': spacingVars['--spacing-1'],
+  },
 });
 
 export type DropdownMenuSubMenuPresentation =
@@ -364,6 +377,17 @@ interface DropdownMenuSubMenuBaseProps extends Omit<
    * @default 'adaptive'
    */
   presentation?: DropdownMenuSubMenuPresentation;
+  /**
+   * How long a hovering pointer waits before the flyout opens, in
+   * milliseconds. Keyboard focus and touch never wait.
+   * @default 150
+   */
+  delay?: number;
+  /**
+   * How long the flyout stays open after the pointer leaves, in milliseconds.
+   * @default 200
+   */
+  hideDelay?: number;
   /**
    * Content above the sub-menu's rows: a field that filters them, say. Like
    * the root menu's `header`, it sits beside the sub-menu's `role="menu"`
@@ -451,6 +475,47 @@ function hideRegionedFlyoutsIn(menu: HTMLElement | null): void {
   }
 }
 
+// The parent title goes into the translated "Back to …" text through this
+// slot, so the title can keep its own direction there.
+const PARENT_SLOT = '\u0000';
+
+/**
+ * "Back to <parent>" on one line that ends in an ellipsis. The label takes
+ * the direction of its whole text, so a label that mixes scripts follows the
+ * page. The parent title sits in its own isolated span, so it keeps its own
+ * character order.
+ */
+function backToLabel(template: string, parent: string): ReactNode {
+  if (!template.includes(PARENT_SLOT)) {
+    return template;
+  }
+  const [before, after = ''] = template.split(PARENT_SLOT);
+  const {dir} = cutTextDirection(before + parent + after);
+  return (
+    <span
+      dir={dir}
+      {...stylex.props(
+        backLabelStyles.label,
+        dir != null && truncatedTextStyles.pageAlign,
+      )}>
+      {before}
+      {isolatedText(parent, undefined, cutTextDirection(parent).dir)}
+      {after}
+    </span>
+  );
+}
+
+const backLabelStyles = stylex.create({
+  // One line with an ellipsis, as a string row label is.
+  label: {
+    display: 'block',
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+});
+
 /**
  * A single menu row that reveals a nested flyout of its own items. The row
  * adopts DropdownMenuItem semantics (label / icon / description / isDisabled);
@@ -483,6 +548,8 @@ export function DropdownMenuSubMenu(
     menuWidth,
     onOpenChange,
     presentation = 'adaptive',
+    delay = 150,
+    hideDelay = 200,
     header,
     footer,
     children,
@@ -502,10 +569,9 @@ export function DropdownMenuSubMenu(
     ...rest
   } = props;
 
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const menuCtx = useDropdownMenuContext();
   const rootSurface = use(DropdownMenuSurfaceContext);
-  const rootHasRegions = use(MenuRegionsContext);
   const menuSize = menuCtx?.menuSize ?? 'md';
   const canOpen = !isDisabled;
   // With a header or footer the sub-menu's surface holds controls that are not
@@ -549,10 +615,22 @@ export function DropdownMenuSubMenu(
   const isOnStack = activeDrillIn?.viewStack.includes(viewId) === true;
   const isTopView = isOnStack && activeDrillIn?.viewStack.at(-1) === viewId;
   const stringLabel = typeof label === 'string' ? label : undefined;
+  // A node label renders in its own element, so a drilled-in view is named by
+  // the label alone, not by the whole row with its description. Its text,
+  // read when this level opens, names a nested view's Back row.
+  const labelId = useId();
+  const hasNodeLabel = stringLabel == null && isRenderable(label);
+  const rowLabel = hasNodeLabel ? <span id={labelId}>{label}</span> : label;
+  const viewLabelledBy =
+    stringLabel != null ? undefined : hasNodeLabel ? labelId : triggerId;
+  const [nodeLabelText, setNodeLabelText] = useState<string | undefined>();
   const parentLabel = menuCtx?.menuLabel;
   const backLabel =
     parentLabel != null
-      ? t('@astryx.dropdownMenu.backTo', {parent: parentLabel})
+      ? backToLabel(
+          t('@astryx.dropdownMenu.backTo', {parent: PARENT_SLOT}),
+          parentLabel,
+        )
       : t('@astryx.dropdownMenu.back');
 
   const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
@@ -647,8 +725,9 @@ export function DropdownMenuSubMenu(
     focusItem,
     ownsEvent,
     getItems,
-  } = useListFocus<HTMLDivElement>({
-    itemSelector: MENU_ITEM_SELECTOR,
+  } = useInternalListFocus<HTMLDivElement>({
+    itemSelector: MENU_ROW_SELECTOR,
+    reachesDisabledItems: true,
     boundarySelector: MENU_BOUNDARY_SELECTOR,
     // Menus wrap.
     wrap: true,
@@ -681,10 +760,10 @@ export function DropdownMenuSubMenu(
   // hover: a finger drives it, and a press opens it. Hover is also gated on
   // the root menu being open, so a hover-open scheduled before the menu
   // closed from elsewhere is cancelled instead of firing into the hidden
-  // menu (#6893).
+  // menu.
   const isRootMenuOpen = useDropdownMenuRootOpen();
   // The loading Spinner on the trigger is decorative; the submenu announces
-  // its busy start instead (spec:AST-086 FR8), once its level is shown: a
+  // its busy start instead, once its level is shown: a
   // closed menu stays mounted but hidden, and announces nothing.
   useBusyAnnouncement(
     hasSpinner && isRootMenuOpen,
@@ -697,6 +776,8 @@ export function DropdownMenuSubMenu(
       hide: hideLayer,
       isOpen: isFlyoutOpen,
       isEnabled: canOpen && !isDrillIn && isRootMenuOpen,
+      showDelay: delay,
+      hideDelay,
       // The safe triangle toward the flyout's near edge is built from the
       // flyout this component renders, not the hook's own list ref: the
       // frame, with a header or footer.
@@ -714,6 +795,13 @@ export function DropdownMenuSubMenu(
         return;
       }
       if (activeDrillIn != null) {
+        if (hasNodeLabel) {
+          const labelElement =
+            triggerRef.current?.ownerDocument.getElementById(labelId);
+          setNodeLabelText(
+            labelElement != null ? visibleText(labelElement) : undefined,
+          );
+        }
         pendingViewFocusRef.current = options?.focusFirst
           ? 'first'
           : 'container';
@@ -731,7 +819,17 @@ export function DropdownMenuSubMenu(
         }
       }
     },
-    [canOpen, activeDrillIn, viewId, onOpenChange, layer, focusFirst, menuRef],
+    [
+      canOpen,
+      activeDrillIn,
+      viewId,
+      onOpenChange,
+      layer,
+      focusFirst,
+      menuRef,
+      hasNodeLabel,
+      labelId,
+    ],
   );
 
   const close = useCallback(
@@ -764,8 +862,15 @@ export function DropdownMenuSubMenu(
     }
     pendingViewFocusRef.current = null;
     const items = getItems();
-    // Back is the first row; a keyboard open lands on the first row after it.
-    const target = mode === 'first' ? (items[1] ?? items[0]) : null;
+    // Back is the first row; a keyboard open lands on the first enabled row
+    // after it. The keys reach a disabled row, but an open never starts there.
+    const target =
+      mode === 'first'
+        ? (items.find(
+            (item, index) =>
+              index > 0 && item.getAttribute('aria-disabled') !== 'true',
+          ) ?? items[0])
+        : null;
     if (target != null) {
       target.focus({preventScroll: true});
     } else {
@@ -815,7 +920,7 @@ export function DropdownMenuSubMenu(
         open({focusFirst: !isPointer});
         return;
       }
-      // Toggles, except for the click that follows a hover-open (#3121).
+      // Toggles, except for the click that follows a hover-open.
       if (isFlyoutOpen) {
         if (confirmHoverOpen()) {
           if (!focusFirst()) {
@@ -912,14 +1017,13 @@ export function DropdownMenuSubMenu(
           );
           return;
         }
-        // In a menu with a header or footer above this level, Tab leaves the
-        // flyout stack: every open level closes as the key bubbles past it,
-        // this one's own rows or a deeper level's, and the level with the
-        // regions moves focus on.
-        if (rootHasRegions) {
-          close({focusTrigger: false});
-          return;
-        }
+        // Otherwise Tab leaves the flyout stack: every open level closes as
+        // the key bubbles past it, this one's own rows or a deeper level's.
+        // In a menu with a header or footer above this level, that level
+        // moves focus on; in a plain menu the root closes the whole menu,
+        // and focus moves on from its trigger (APG menu button).
+        close({focusTrigger: false});
+        return;
       }
       if (!ownsEvent(e)) {
         return;
@@ -936,9 +1040,7 @@ export function DropdownMenuSubMenu(
         return;
       }
       if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        // A held key's auto-repeat never activates.
-        if (e.repeat) {
+        if (!takeMenuActivationKey(e)) {
           return;
         }
         const focused = document.activeElement as HTMLElement | null;
@@ -968,15 +1070,7 @@ export function DropdownMenuSubMenu(
       }
       listNavKeyDown(e);
     },
-    [
-      ownsEvent,
-      close,
-      listNavKeyDown,
-      typeahead,
-      menuRef,
-      rootHasRegions,
-      hasRegions,
-    ],
+    [ownsEvent, close, listNavKeyDown, typeahead, menuRef, hasRegions],
   );
 
   // A region keeps its own keys: arrows move a field's caret and letters type.
@@ -1026,9 +1120,9 @@ export function DropdownMenuSubMenu(
         menuCtx?.closeMenu();
       },
       drillIn,
-      menuLabel: stringLabel,
+      menuLabel: stringLabel ?? nodeLabelText,
     }),
-    [menuSize, close, menuCtx, drillIn, stringLabel],
+    [menuSize, close, menuCtx, drillIn, stringLabel, nodeLabelText],
   );
 
   // The press model for this flyout: the row under a release acts, the
@@ -1050,7 +1144,7 @@ export function DropdownMenuSubMenu(
         icon="chevronRight"
         size="sm"
         color="secondary"
-        xstyle={rtlStyles.mirror}
+        xstyle={menuDirectionMirror.mirror}
         {...themeProps('dropdown-menu-indicator-icon')}
       />
     </span>
@@ -1077,7 +1171,7 @@ export function DropdownMenuSubMenu(
                 icon="chevronLeft"
                 size="sm"
                 color="secondary"
-                xstyle={rtlStyles.mirror}
+                xstyle={menuDirectionMirror.mirror}
               />
             }
             label={backLabel}
@@ -1089,9 +1183,6 @@ export function DropdownMenuSubMenu(
       </DropdownMenuSurfaceContext>
     </DropdownMenuContext>
   );
-  // A level with its own header or footer tells the levels below it, so Tab
-  // from a deeper flyout closes that flyout and this level walks on.
-  //
   // Nested rows live in this level's flyout, a layer of their own where the
   // layer-scoped signal resets; re-provide it, as whether every level above
   // them is open, so their pending hover intent dies with the root menu or
@@ -1099,11 +1190,7 @@ export function DropdownMenuSubMenu(
   // leave a flyout with a header or footer shown beside the root's menu.
   const nestedContent = (
     <DropdownMenuRootOpenContext value={isRootMenuOpen && isOpen}>
-      {hasRegions ? (
-        <MenuRegionsContext value={true}>{nestedRows}</MenuRegionsContext>
-      ) : (
-        nestedRows
-      )}
+      {nestedRows}
     </DropdownMenuRootOpenContext>
   );
 
@@ -1142,16 +1229,28 @@ export function DropdownMenuSubMenu(
         : undefined)}
       {...(surface === 'flyout'
         ? // The flyout's frame paints its surface, so the menu target rides
-          // on it; a drilled-in view sits inside the root's surface.
+          // on it.
           mergeProps(
-            themeProps('dropdown-menu'),
-            stylex.props(regionStyles.frame, regionStyles.flyoutSurface),
+            themeProps('dropdown-menu', {presentation: 'popover'}),
+            stylex.props(
+              regionStyles.frame,
+              regionStyles.flyoutSurface,
+              // The entrance runs on the surface: an anchored layer lays out again on
+              // each frame its own style animates.
+              layerAnimations.end,
+            ),
           )
-        : stylex.props(
-            regionStyles.frame,
-            rootSurface?.menuMaxHeight != null &&
-              dynamicRegionStyles.viewMaxHeight(rootSurface.menuMaxHeight),
-            frameProps.hidden === true && regionStyles.hidden,
+        : // A drilled-in view shows while the root's menu, which carries the
+          // menu target, steps aside, so the view carries the target in its
+          // place.
+          mergeProps(
+            themeProps('dropdown-menu', {presentation: 'popover'}),
+            stylex.props(
+              regionStyles.frame,
+              rootSurface?.menuMaxHeight != null &&
+                dynamicRegionStyles.viewMaxHeight(rootSurface.menuMaxHeight),
+              frameProps.hidden === true && regionStyles.hidden,
+            ),
           ))}>
       {isRenderable(header) && (
         <div
@@ -1183,7 +1282,9 @@ export function DropdownMenuSubMenu(
   // on the menu element shows the ring the base style otherwise removes.
   const handleMenuFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     if (hasRegions && event.target === event.currentTarget) {
-      setIsMenuKeyboardFocused(getInteractionModality() === 'keyboard');
+      setIsMenuKeyboardFocused(
+        getInteractionModality(event.currentTarget) === 'keyboard',
+      );
     }
   };
   const handleMenuBlur = (event: React.FocusEvent<HTMLDivElement>) => {
@@ -1199,10 +1300,14 @@ export function DropdownMenuSubMenu(
         // state and wiring are set after them, and its own handlers run
         // before the caller's.
         {...rest}
+        onMouseDown={composeEventHandlers(
+          rest.onMouseDown,
+          isDisabled ? keepDisabledRowUnfocused : undefined,
+        )}
         ref={triggerRowRef}
         id={triggerId}
         role="menuitem"
-        tabIndex={isDisabled ? undefined : -1}
+        tabIndex={-1}
         aria-haspopup={hasRegions ? 'dialog' : 'menu'}
         aria-expanded={isOpen}
         aria-controls={isOpen ? (hasRegions ? frameId : contentId) : undefined}
@@ -1222,15 +1327,18 @@ export function DropdownMenuSubMenu(
             ? renderIconSlot(icon, {size: 'sm', color: 'secondary'})
             : undefined
         }
-        label={label}
+        label={rowLabel}
         description={description}
         endContent={endAffordance}
         onClick={handleRowClick}
         onKeyDown={composeEventHandlers(handleTriggerKeyDown, onKeyDown)}
         isDisabled={isDisabled}
         xstyle={[
+          focusOutlineStyles.focusVisible,
           triggerStyles.root,
-          triggerSizeStyles[menuSize],
+          menuRowCornerStyles.root,
+          menuPressLitRowStyle,
+          menuRowSizeStyles[menuSize],
           isOpen && triggerStyles.open,
           isDisabled && triggerStyles.disabled,
           xstyle,
@@ -1254,9 +1362,7 @@ export function DropdownMenuSubMenu(
                     role="menu"
                     tabIndex={0}
                     aria-label={stringLabel}
-                    aria-labelledby={
-                      stringLabel == null ? triggerId : undefined
-                    }
+                    aria-labelledby={viewLabelledBy}
                     onKeyDown={handleContentKeyDown}
                     onFocus={handleMenuFocus}
                     onBlur={handleMenuBlur}
@@ -1265,6 +1371,7 @@ export function DropdownMenuSubMenu(
                     {...surfaceOwnerProps}
                     {...stylex.props(
                       regionStyles.menu,
+                      regionStyles.viewRowCorners,
                       hasOverflow && flyoutStyles.scrollable,
                       hasOverflow
                         ? flyoutStyles.touchPanYPinchZoom
@@ -1275,8 +1382,7 @@ export function DropdownMenuSubMenu(
                   </div>,
                   {
                     'aria-label': stringLabel,
-                    'aria-labelledby':
-                      stringLabel == null ? triggerId : undefined,
+                    'aria-labelledby': viewLabelledBy,
                     // A deeper view shows in its place; this one waits, hidden.
                     hidden: !isTopView,
                     inert: !isTopView,
@@ -1293,7 +1399,7 @@ export function DropdownMenuSubMenu(
                   tabIndex={-1}
                   // The drilled-in list is named by its row's label.
                   aria-label={stringLabel}
-                  aria-labelledby={stringLabel == null ? triggerId : undefined}
+                  aria-labelledby={viewLabelledBy}
                   // A deeper view shows in its place; this one waits, hidden.
                   hidden={!isTopView}
                   inert={!isTopView}
@@ -1359,13 +1465,15 @@ export function DropdownMenuSubMenu(
                   data-testid={menuDataTestId}
                   {...menuPress.menuProps}
                   {...mergeProps(
-                    themeProps('dropdown-menu'),
+                    themeProps('dropdown-menu', {presentation: 'popover'}),
                     stylex.props(
                       flyoutStyles.menu,
+                      surfaceEdgeStyles.edgeKeepingFocus,
                       hasOverflow
                         ? flyoutStyles.touchPanYPinchZoom
                         : flyoutStyles.touchPinchZoom,
                       hasOverflow && flyoutStyles.scrollable,
+                      layerAnimations.end,
                     ),
                   )}>
                   {nestedContent}
@@ -1375,11 +1483,7 @@ export function DropdownMenuSubMenu(
                 placement: 'end',
                 alignment: 'start',
                 offset: spacingVars['--spacing-1'],
-                xstyle: [
-                  flyoutStyles.popoverViewport,
-                  popoverXstyle,
-                  layerAnimations.end,
-                ],
+                xstyle: [flyoutStyles.popoverViewport, popoverXstyle],
               },
             ),
           )}

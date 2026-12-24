@@ -4,34 +4,41 @@
 
 /**
  * @file useKeyboardHint.tsx
- * @input Uses React, StyleX, Kbd, useLayer, i18n (useTranslator)
+ * @input Uses React, StyleX, Kbd, useLayer, the shared anchored hint
+ *   (hooks/anchoredHint.tsx), i18n (useComponentTranslator)
  * @output Exports useKeyboardHint hook — ephemeral arrow-key navigation hint
  * @position Core hook; shows sighted keyboard users how to navigate composite
  *   widgets that use roving tabindex (single Tab stop, arrows inside)
  *
  * SYNC: When modified, update:
+ * - /packages/core/src/hooks/anchoredHint.tsx
  * - /packages/core/src/hooks/index.ts
  * - /packages/core/src/hooks/useKeyboardHint.doc.mjs
  * - /apps/storybook/stories/useKeyboardHint.stories.tsx
  * - /packages/cli/assets/templates/blocks/components/Hooks/useKeyboardHintHookUsage.tsx
  */
 
-import React, {useCallback, useEffect, useRef, type ReactNode} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  radiusVars,
-  shadowVars,
-  spacingVars,
-  typeScaleVars,
-} from '../theme/tokens.stylex';
 import {Kbd} from '../Kbd';
-import {useLayer} from '../Layer/useLayer';
-import {useTranslator} from '../i18n';
+import {noInvoker, useLayerInternal} from '../Layer/useLayer';
+import {useLayerDismissal} from '../Layer/useLayerDismissal';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
+import {sharedWeakSet} from '../utils/sharedRealm';
+import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
+import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+registerEnglishFallback(english);
 
 export type KeyboardHintOrientation = 'horizontal' | 'vertical' | 'both';
 
@@ -47,8 +54,11 @@ export interface UseKeyboardHintOptions {
   orientation?: KeyboardHintOrientation;
 
   /**
-   * Milliseconds before the hint auto-dismisses after appearing.
-   * @default 3000
+   * Milliseconds before the hint dismisses itself after appearing. Leave it
+   * unset: by default the hint stays until the person presses an arrow key or
+   * Escape, or moves focus out of the group. A time limit can remove the hint
+   * before someone has read it (WCAG 1.4.13).
+   * @default undefined (no time limit)
    */
   dismissAfterMs?: number;
 
@@ -70,8 +80,10 @@ export interface UseKeyboardHintReturn {
   hintElement: ReactNode;
 
   /**
-   * Attach to the composite container's `onFocus`. Shows the hint on the first
-   * keyboard-focus (`:focus-visible`) entry from outside.
+   * Attach to the composite container's `onFocus`. The hint can appear once
+   * when keyboard focus (`:focus-visible`) enters the group's own controls
+   * from outside or from a nested group with an enabled hint. When that group
+   * handles focus, this hint stays hidden or closes if open.
    */
   onFocus: (e: React.FocusEvent) => void;
 
@@ -83,14 +95,11 @@ export interface UseKeyboardHintReturn {
 
   /**
    * Attach to the composite container's `onKeyDown`. Dismisses the hint on the
-   * first arrow press (the user discovered the interaction).
+   * first arrow press (the user discovered the interaction). Escape dismisses
+   * it through the shared layer dismissal stack, without moving focus.
    */
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
@@ -103,55 +112,10 @@ const ARROW_HINT_KEYS: Record<
   both: ['left', 'right', 'up', 'down'],
 };
 
-const styles = stylex.create({
-  hint: {
-    // Top layer + anchor positioned
-    position: 'fixed',
-    inset: 'auto',
-    margin: 0,
-    borderWidth: 0,
-    borderStyle: 'none',
-
-    // Surface
-    backgroundColor: colorVars['--color-background-popover'],
-    borderRadius: radiusVars['--radius-element'],
-    boxShadow: shadowVars['--shadow-low'],
-    paddingBlockStart: spacingVars['--spacing-1'],
-    paddingBlockEnd: spacingVars['--spacing-1'],
-    paddingInlineStart: spacingVars['--spacing-2'],
-    paddingInlineEnd: spacingVars['--spacing-2'],
-
-    // Typography
-    fontSize: typeScaleVars['--text-supporting-size'],
-    lineHeight: typeScaleVars['--text-supporting-leading'],
-    color: colorVars['--color-text-secondary'],
-    whiteSpace: 'nowrap',
-
-    // Animation
-    opacity: {
-      default: 0,
-      ':popover-open': 1,
-    },
-    transitionProperty: 'opacity, display, overlay',
-    transitionDuration: '150ms',
-    transitionBehavior: 'allow-discrete',
-
-    // Don't capture pointer events (hint floats above content)
-    pointerEvents: 'none',
-  },
-  keys: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: spacingVars['--spacing-1'],
-  },
-  label: {
-    marginInlineStart: spacingVars['--spacing-1'],
-  },
-});
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
+const claimedFocusEvents = sharedWeakSet<FocusEvent>(
+  'hooks/keyboard-hint/claimed-focus',
+  1,
+);
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
@@ -160,8 +124,8 @@ const styles = stylex.create({
  *
  * The hint renders in the top layer (popover="manual") and is CSS-anchor-
  * positioned to the currently focused element, so it is never clipped by
- * overflow containers. It auto-dismisses on first arrow press, timeout, or
- * blur, and does not re-show for that instance.
+ * overflow containers. It stays until the first arrow press, Escape, or blur,
+ * and does not re-show for that instance.
  *
  * @example
  * ```
@@ -177,14 +141,16 @@ export function useKeyboardHint(
 ): UseKeyboardHintReturn {
   const {
     orientation = 'horizontal',
-    dismissAfterMs = 3000,
+    dismissAfterMs,
     isEnabled = true,
   } = options;
 
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissedRef = useRef(false);
+  const focusWasNestedRef = useRef(false);
   const isVisibleRef = useRef(false);
+  const anchorRef = useRef<HTMLElement | null>(null);
   const layerAnchorRef = useRef<(el: HTMLElement | null) => void>(() => {});
 
   const clearDismissTimeout = useCallback(() => {
@@ -194,51 +160,77 @@ export function useKeyboardHint(
     }
   }, []);
 
+  // Registered on the layer stack only while the hint shows, so it registers
+  // after its anchor is set and ranks in the anchor's document.
+  const [isShowing, setIsShowing] = useState(false);
+
   const handleLayerShow = useCallback(() => {
     isVisibleRef.current = true;
   }, []);
 
   const handleLayerHide = useCallback(() => {
     isVisibleRef.current = false;
+    setIsShowing(false);
     clearDismissTimeout();
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout]);
 
-  const layer = useLayer({
+  const layer = useLayerInternal({
     mode: 'context',
     onShow: handleLayerShow,
     onHide: handleLayerHide,
+    getInvoker: noInvoker,
   });
   layerAnchorRef.current = layer.ref;
 
-  // Hide + mark dismissed (won't re-show for this instance)
   const dismiss = useCallback(() => {
     dismissedRef.current = true;
     clearDismissTimeout();
     layer.hide();
     isVisibleRef.current = false;
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout, layer]);
 
-  // Show the layer anchored to the focused element
+  // Effect: synchronizes the hint's native popover with `isEnabled`, so the
+  // hint closes when the widget becomes disabled. Not a callback, ref callback
+  // or CSS because the widget becomes disabled through a prop, with no event
+  // the hook receives. Focus stays on the widget, so no blur closes the hint.
+  // CSS cannot close a native popover.
+  useIsomorphicLayoutEffect(() => {
+    if (!isEnabled && layer.isOpen) {
+      dismiss();
+    }
+  }, [dismiss, isEnabled, layer.isOpen]);
+
   const show = useCallback(
     (anchor: HTMLElement) => {
       if (dismissedRef.current || !isEnabled) {
         return;
       }
 
+      anchorRef.current = anchor;
       layerAnchorRef.current(anchor);
+      setIsShowing(true);
       layer.show();
 
       clearDismissTimeout();
-      timeoutRef.current = setTimeout(() => {
-        dismiss();
-      }, dismissAfterMs);
+      if (dismissAfterMs != null) {
+        timeoutRef.current = setTimeout(() => {
+          dismiss();
+        }, dismissAfterMs);
+      }
     },
     [clearDismissTimeout, dismiss, dismissAfterMs, isEnabled, layer],
   );
 
-  // Cleanup on unmount
+  // Registered while the hint shows, in its anchor's document. The hint's
+  // host is a layer, so a hint in a dialog ranks above that dialog.
+  useLayerDismissal({
+    isActive: isShowing,
+    isPresent: () => isVisibleRef.current,
+    onDismiss: dismiss,
+    getContainer: () => anchorRef.current,
+  });
+
+  // Releases the dismiss timer and the layer anchor on unmount.
   useEffect(
     () => () => {
       clearDismissTimeout();
@@ -247,21 +239,37 @@ export function useKeyboardHint(
     [clearDismissTimeout],
   );
 
-  // --- Handlers ---
-
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
-      if (dismissedRef.current || !isEnabled) {
+      if (!isEnabled) {
         return;
       }
-      // Only show on keyboard focus (focus-visible)
       const target = e.target as HTMLElement;
-      if (!target.matches(':focus-visible')) {
+      const container = e.currentTarget as HTMLElement;
+      // React bubbles focus from portaled children (a sheet or popover opened
+      // from the row) to the container; that focus is not in the row, where
+      // the arrow keys work, so it neither shows nor spends the hint.
+      if (!container.contains(target)) {
         return;
       }
-      // Only show when focus enters from outside the container
-      const container = e.currentTarget as HTMLElement;
+      // Focus bubbles through nested composites. The innermost enabled group
+      // owns it, even after its hint is dismissed.
+      const fromNestedGroup = focusWasNestedRef.current;
+      focusWasNestedRef.current = claimedFocusEvents.has(e.nativeEvent);
+      if (focusWasNestedRef.current) {
+        if (isVisibleRef.current) {
+          dismiss();
+        }
+        return;
+      }
+      claimedFocusEvents.add(e.nativeEvent);
+      // Only show on keyboard focus (focus-visible)
+      if (dismissedRef.current || !target.matches(':focus-visible')) {
+        return;
+      }
+      // A move from a nested group enters this group's own controls.
       if (
+        !fromNestedGroup &&
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
@@ -269,7 +277,7 @@ export function useKeyboardHint(
       }
       show(target);
     },
-    [show, isEnabled],
+    [show, isEnabled, dismiss],
   );
 
   const onBlur = useCallback(
@@ -278,12 +286,10 @@ export function useKeyboardHint(
         return;
       }
       const container = e.currentTarget as HTMLElement;
-      // Only dismiss when focus leaves the container entirely
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
-        // Focus moved within — re-anchor to the new target
         if (!dismissedRef.current && e.relatedTarget instanceof HTMLElement) {
           layerAnchorRef.current(e.relatedTarget);
         }
@@ -306,31 +312,22 @@ export function useKeyboardHint(
     [dismiss],
   );
 
-  // --- Render the hint element ---
-
   const arrowContent = (
-    <span {...stylex.props(styles.keys)}>
+    <span {...stylex.props(anchoredHintStyles.keys)}>
       {ARROW_HINT_KEYS[orientation].map(key => (
         <Kbd key={key} keys={key} />
       ))}
     </span>
   );
 
-  const hintElement = layer.render(
+  const hintElement = renderAnchoredHint(
+    layer,
     <span aria-hidden="true">
       {arrowContent}
-      <span {...stylex.props(styles.label)}>
+      <span {...stylex.props(anchoredHintStyles.label)}>
         {t('@astryx.keyboardHint.toNavigate')}
       </span>
     </span>,
-    {
-      placement: 'below',
-      alignment: 'start',
-      xstyle: styles.hint,
-      style: {
-        marginBlockStart: spacingVars['--spacing-2'],
-      },
-    },
   );
 
   return {hintElement, onFocus, onBlur, onKeyDown};

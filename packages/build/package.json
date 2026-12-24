@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/build",
-  "version": "0.7.5",
+  "version": "0.7.35",
   "description": "Build plugins for Astryx source builds — babel, PostCSS, and Vite integrations",
   "author": "Meta Open Source",
   "license": "MIT",
@@ -29,11 +29,25 @@
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.mjs"
     },
-    "./next": "./src/next.js"
+    "./next": "./src/next.js",
+    "./next/postcss": "./src/next-postcss.js"
   },
   "files": [
     "src",
-    "dist"
+    "dist",
+    "!**/*.test.*",
+    "!**/*.spec.js",
+    "!**/*.spec.jsx",
+    "!**/*.spec.mjs",
+    "!**/*.spec.cjs",
+    "!**/*.spec.ts",
+    "!**/*.spec.tsx",
+    "!**/*.spec.mts",
+    "!**/*.spec.cts",
+    "!**/*.spec.d.ts",
+    "!**/__tests__/**",
+    "!**/__mocks__/**",
+    "!**/*.bench.*"
   ],
   "scripts": {
     "build": "node build.mjs",
@@ -43,19 +57,23 @@
     "@babel/core": ">=7.0.0",
     "@stylexjs/babel-plugin": ">=0.18.0",
     "@stylexjs/unplugin": ">=0.18.0",
-    "vite": "catalog:"
+    "vite": "^8.1.3"
   },
   "dependencies": {
-    "autoprefixer": "^10.5.2",
-    "browserslist": "^4.28.4",
+    "autoprefixer": "^10.7.1",
+    "browserslist": "^4.29.6",
     "fast-glob": "^3.3.0",
     "glob-parent": "^6.0.0",
     "is-glob": "^4.0.0",
-    "lightningcss": "^1.32.0"
+    "lightningcss": "^1.33.0"
   },
   "devDependencies": {
+    "@stylexjs/postcss-plugin": "catalog:",
+    "@stylexjs/stylex": "catalog:",
     "enhanced-resolve": "^5.21.6",
-    "esbuild": "catalog:"
+    "esbuild": "catalog:",
+    "next": "16.5.2",
+    "vite": "catalog:"
   },
   "peerDependenciesMeta": {
     "@stylexjs/unplugin": {

@@ -44,7 +44,9 @@ import type {
   IconEntry,
   IconName,
   NamespacedIconName,
+  StoredComponentIconValue,
 } from '../Icon/globalIconRegistry';
+import type {ComponentIconMap, ComponentIconStaticMap} from '../Icon/index';
 
 /**
  * Icon overrides a theme may declare: any built-in semantic name, plus the
@@ -97,12 +99,13 @@ type ThemeIconOverrides = Partial<
 >;
 import type {IndicatorRegistry} from '../Indicator/types';
 import type {TypographyConfig} from './types';
+import type {ThemePalette} from '../palette/types';
 import {
   resolveOnMedia,
   type OnMediaOverrides,
   type ResolvedOnMedia,
 } from './onMediaTokens';
-import {
+import type {
   colorDefaults,
   spacingDefaults,
   sizeDefaults,
@@ -118,9 +121,11 @@ import {
   typeScaleDefaults,
 } from './tokens.stylex';
 import type {MotionScaleConfig} from './expandMotionScale';
+import type {ThemeMotionConfig} from './themeMotion';
 import type {RadiusScaleConfig} from './expandRadiusScale';
 import type {ColorScaleConfig} from './expandColorScale';
 import {resolveThemeValues, type ThemeValuesInput} from './resolveThemeValues';
+import {hasGeneratedControlEdge} from './statusRoleDefaults';
 import {
   normalizeThemeAdaptations,
   resolveThemeAdaptationRules,
@@ -132,7 +137,8 @@ import {
 } from './themeAdaptations';
 
 import type {DomainTokenName} from './domainTokens';
-import {domainTokenDefaults} from './domainTokens';
+import {deepMergeComponents} from './mergeComponents';
+import {tokenDefaults} from './tokenDefaults';
 import type {SyntaxThemeDefinition} from './syntax';
 import {registerTheme} from './themeRegistry';
 import {resolveLocalTokenContract} from './localTokens';
@@ -181,16 +187,48 @@ export type TokenValue = string | [light: string, dark: string];
  * `:hover` would otherwise still match. Style the disabled state through
  * `:disabled` instead.
  *
+ * An `:active` override follows the touch press model: it applies to a mouse
+ * press, and under a coarse primary pointer it applies while Astryx believes
+ * the press, not on the touch or through a scroll.
+ *
+ * The `@light` and `@dark` keys hold a style block (properties and
+ * pseudo-class overrides) that applies only where the element's color mode is
+ * that mode: the mode a `Theme` sets with `light` or `dark`, or a `MediaTheme`
+ * surface. Under a `system` Theme a block follows the scheme the page root
+ * draws in (its `color-scheme`, else its color-scheme meta; not a scheme set
+ * on `body` or a container): on a page that draws in one scheme, once the
+ * root Theme has mounted, that scheme's block applies whatever the reader
+ * prefers. On a page that follows the reader, and at the first paint of a
+ * server-rendered page, the reader's preference decides. Under a Theme that
+ * forces a mode, a `system` Theme's block follows the reader's preference.
+ * Inside media surfaces the nearest
+ * surface decides, so a light `MediaTheme` inside a dark one takes only the
+ * light block, for up to five surfaces of alternating modes nested one in
+ * another. Where no enclosing mode matches, the block writes nothing, so every other
+ * rule applies there as it would without it. Use it
+ * for a value that is not a color, or to leave the other mode untouched; a
+ * color that differs per mode can also be one `light-dark()` value.
+ *
  * @example
  * ```ts
  * {
  *   borderColor: '#8F9296',
  *   ':hover': { borderColor: 'color-mix(in srgb, #8F9296, black 20%)' },
  *   ':focus-visible': { outline: '2px solid var(--color-accent)' },
+ *   '@dark': { backgroundImage: 'linear-gradient(#141821, #1d2533)' },
  * }
  * ```
  */
-export type StyleOverrides = Record<string, string | Record<string, string>>;
+export type StyleOverrides = Record<
+  string,
+  string | Record<string, string> | StyleBlock
+>;
+
+/**
+ * A style block: CSS properties and pseudo-class overrides, as in a style
+ * key's value. A color-mode key (`@light`, `@dark`) of a style key holds one.
+ */
+export type StyleBlock = Record<string, string | Record<string, string>>;
 
 /**
  * Component style overrides.
@@ -273,7 +311,9 @@ export interface DefineThemeInput<
    * Unified typography configuration — fonts, scale, and weights.
    *
    * Scale controls sizing; roles (body, heading, code) declare
-   * fonts, fallbacks, and weights. Heading inherits from body if omitted.
+   * fonts, fallbacks, and weights. A heading with no `family` takes the
+   * body's whole font list; with its own `family`, only its own
+   * `fallbacks`. `fallbacks` with no `family` build nothing.
    *
    * Font loading is the consumer's responsibility — add a <link> or
    * @import for your fonts before rendering the theme.
@@ -290,13 +330,27 @@ export interface DefineThemeInput<
    */
   typography?: TypographyConfig;
   /**
-   * Motion configuration. Computes duration min/max variants from
-   * base values and a scaling ratio: min = base × ratio, max = base / ratio.
+   * Motion configuration: two knobs, a motion scale, or both.
    *
-   * Explicit `tokens` overrides take precedence over motion-generated values.
+   * - `tempo` (default 1, clamped to 0.75–1.5) scales every motion duration:
+   *   the duration tokens and touch motion's springs.
+   * - `character` (`'crisp'`, `'standard'` or `'expressive'`) sets the
+   *   entrance and move curves; exits and fades never overshoot.
+   *
+   * Every theme follows each person's Reduce Motion setting; nothing loosens it.
+   *
+   * A motion scale computes duration min/max variants from base values and a
+   * ratio (min = base × ratio, max = base / ratio); its durations win over
+   * `tempo`, and explicit `tokens` overrides win over both. Finger tracking,
+   * momentum, the keyboard, hover, the press's onset delay and tap flash, and
+   * busy loops never follow the knobs; the press release fade follows
+   * `tempo`.
    *
    * @example
    * ```
+   * motion: { tempo: 1.2, character: 'crisp' }
+   *
+   * // A motion scale, as before:
    * motion: { fast: 175, medium: 410, slow: 975, ratio: 0.75 }
    *
    * // Suggested starting points:
@@ -305,7 +359,7 @@ export interface DefineThemeInput<
    * //   Cinematic: { fast: 200, medium: 500, slow: 1200, ratio: 0.7 }
    * ```
    */
-  motion?: MotionScaleConfig;
+  motion?: ThemeMotionConfig;
   /**
    * Radius configuration. Generates radius token overrides
    * from a base unit and multiplier.
@@ -367,6 +421,25 @@ export interface DefineThemeInput<
    *  Values can be a string or [light, dark] tuple.
    *  Only include tokens you want to override; defaults fill the rest. */
   tokens?: Partial<Record<TokenName, TokenValue>>;
+  /**
+   * Colors made from a few seeds by `themePalette()` from
+   * `@astryxdesign/core/palette`: the color tokens the theme editor maps for
+   * its color settings, and the part styles that keep secondary text
+   * readable on the accent tint, the neutral track and the colored cards.
+   * `tokens` and
+   * `components` still win, one by one.
+   *
+   * @example
+   * ```
+   * import {themePalette} from '@astryxdesign/core/palette';
+   *
+   * defineTheme({
+   *   name: 'acme',
+   *   palette: themePalette({accent: '#5b3cc4', neutral: '#6b6b70'}),
+   * });
+   * ```
+   */
+  palette?: ThemePalette;
   /** Theme-family-local values keyed by any valid CSS custom-property name;
    *  prefixes do not establish ownership. */
   localTokens?: Record<string, TokenValue>;
@@ -433,6 +506,32 @@ export interface DefineThemeInput<
    * ```
    */
   iconVariants?: IconVariants;
+  /**
+   * Component icon slots — which shared icon a component's own icon role
+   * uses, separate from `icons`, which chooses the artwork for each shared
+   * name. Keys are the slots in `ComponentIconSlotMap`, such as
+   * `code-block-copy`.
+   *
+   * A value is a shared icon name, `null` to hide the icon, a partial request
+   * of `icon`, `variant`, and `size`, or, for a slot with state, a pure
+   * synchronous function of that state that returns a request. A missing
+   * request field keeps the component's own value; a function that returns
+   * `null` hides the icon and one that returns `undefined` changes nothing.
+   * A request `size` changes only the icon, never the control around it.
+   * `variant` is typed as the names in `iconVariants` (or the inherited
+   * list).
+   *
+   * An entry replaces the inherited entry for the same slot whole; an omitted
+   * or `undefined` entry is inherited.
+   *
+   * @example
+   * ```
+   * componentIcons: {
+   *   'code-block-copy': ({copied}) => ({icon: copied ? 'checkDouble' : 'copy'}),
+   * },
+   * ```
+   */
+  componentIcons?: ComponentIconMap<ThemeIconEntryVariant<IconVariants, Base>>;
   /**
    * Indicator overrides — replaces the components that draw stateful control
    * visuals with the theme's own, by name.
@@ -545,6 +644,17 @@ export interface DefinedTheme {
    * @internal
    */
   __iconEntryVariants?: Record<string, ReadonlyArray<string> | undefined>;
+  /**
+   * Component icon slots as a static view: names, `null`, and static
+   * requests. Slots the theme resolves with a function are left out; the
+   * component's slot resolution calls them with its state.
+   */
+  componentIcons?: ComponentIconStaticMap;
+  /**
+   * Component icon slot values with their functions, present when any value
+   * is a function. Only component slot resolution reads it.
+   */
+  __componentIcons?: Partial<Record<string, StoredComponentIconValue>>;
   /** Indicator overrides for stateful control visuals, keyed by name */
   indicators?: IndicatorRegistry;
   /** Whether this theme has been pre-compiled by theme build CLI */
@@ -608,27 +718,22 @@ export type ResolvedDefinedTheme<IconVariant extends string = string> =
 // All defaults merged into a single flat map
 // =============================================================================
 
-/** All Astryx token defaults as a flat map. Useful for resolving full token sets. */
-export const tokenDefaults: Record<string, string> = {
-  ...colorDefaults,
-  ...spacingDefaults,
-  ...sizeDefaults,
-  ...borderDefaults,
-  ...focusDefaults,
-  ...radiusDefaults,
-  ...shadowDefaults,
-  ...durationDefaults,
-  ...easeDefaults,
-  ...typographyDefaults,
-  ...textSizeDefaults,
-  ...fontWeightDefaults,
-  ...typeScaleDefaults,
-  ...domainTokenDefaults,
-};
+export {tokenDefaults} from './tokenDefaults';
 
 // =============================================================================
 // defineTheme
 // =============================================================================
+
+/**
+ * Whether a theme carries a field the theme builders write (`__inputTokens`,
+ * always present on the result of defineTheme() and defineSyntaxTheme()) or a
+ * built theme module's `__built`. A plain object with a name and tokens is
+ * theme input, not a theme: its values are not built (a light/dark pair is
+ * still an array), so it is no base.
+ */
+function isBuiltTheme(theme: DefinedTheme): boolean {
+  return '__inputTokens' in theme || theme.__built === true;
+}
 
 /**
  * Describe a rejected `extends` value for the error message — enough to tell a
@@ -646,6 +751,133 @@ function describeBadBase(value: unknown): string {
   }
   const keys = Object.keys(value);
   return `an object with keys [${keys.slice(0, 4).join(', ')}${keys.length > 4 ? ', …' : ''}]`;
+}
+
+/** The slow band's duration tokens. */
+const SLOW_BAND = [
+  '--duration-slow-min',
+  '--duration-slow',
+  '--duration-slow-max',
+] as const;
+
+/**
+ * The base's tokens for the duration-scale fields a child leaves unset
+ * (spec:AST-108 FR5, field by field): a child that sets no `slow` of its own
+ * regenerates only the fast and medium bands, so an inherited slow band stays
+ * as the base's tokens hold it, at the ratio it was made with; and a child
+ * that sets no `easing` keeps the base's `--ease-standard`, an explicit one
+ * included, however many themes down either is inherited.
+ */
+function inheritedScaleTokens(
+  base: DefinedTheme,
+  baseMotion: ThemeMotionConfig,
+  own: ThemeMotionConfig,
+): Partial<Record<string, TokenValue>> | undefined {
+  const names = [
+    ...('slow' in baseMotion && !('slow' in own) ? SLOW_BAND : []),
+    ...('easing' in baseMotion && !('easing' in own)
+      ? (['--ease-standard'] as const)
+      : []),
+  ];
+  if (names.length === 0) {
+    return undefined;
+  }
+  const tokens = base.tokens as Record<string, string | undefined>;
+  return Object.fromEntries(
+    names.flatMap(name =>
+      tokens[name] !== undefined ? [[name, tokens[name]]] : [],
+    ),
+  );
+}
+
+/**
+ * Refuses a duration scale that is missing `fast`, `medium` or `ratio` after
+ * inheritance. The scale applies only when all three are present, so a partial
+ * one beside a knob (`{fast: 100, tempo: 1.2}`) would otherwise be dropped
+ * silently, though its fields win over `tempo` (spec:AST-108 FR5). Adaptation
+ * rules refuse the same in `completeMotion`.
+ */
+function assertCompleteMotionScale(
+  motion: ThemeMotionConfig,
+  themeName: string,
+): void {
+  const scale = motion as Partial<MotionScaleConfig>;
+  const writesScale =
+    scale.fast !== undefined ||
+    scale.medium !== undefined ||
+    scale.ratio !== undefined ||
+    scale.slow !== undefined ||
+    scale.easing !== undefined;
+  if (
+    writesScale &&
+    (scale.fast === undefined ||
+      scale.medium === undefined ||
+      scale.ratio === undefined)
+  ) {
+    throw new Error(
+      `defineTheme("${themeName}"): \`motion\` sets a duration scale field, so it must supply \`fast\`, \`medium\`, and \`ratio\` unless each missing field is inherited from \`extends\`.`,
+    );
+  }
+}
+
+/**
+ * The theme's palette, when it has one. A palette that `themePalette()` did
+ * not make is refused: a plain object of seeds is palette input, and
+ * `defineTheme` does not run the generator itself, so that apps without a
+ * palette never ship it.
+ */
+function readPalette(input: {
+  name: string;
+  palette?: unknown;
+}): ThemePalette | undefined {
+  const {palette} = input;
+  if (palette === undefined) {
+    return undefined;
+  }
+  if (
+    palette !== null &&
+    typeof palette === 'object' &&
+    (palette as {kind?: unknown}).kind === 'theme-palette' &&
+    typeof (palette as {tokens?: unknown}).tokens === 'object'
+  ) {
+    return palette as ThemePalette;
+  }
+  throw new Error(
+    `defineTheme("${input.name}"): \`palette\` must be made by themePalette() from @astryxdesign/core/palette, got ${palette === null ? 'null' : typeof palette === 'object' ? 'a plain object' : typeof palette}. ` +
+      `Wrap the seeds: palette: themePalette({accent: '#5b3cc4'}).`,
+  );
+}
+
+/**
+ * The palette's part styles under the theme's own: a part style the theme
+ * sets wins, property by property. The palette writes each mode in its own
+ * color-mode block, so a property the theme sets for both modes leaves those
+ * blocks first.
+ */
+function withPaletteComponents(
+  palette: ThemePalette,
+  own: ComponentStyleMap | undefined,
+): ComponentStyleMap | undefined {
+  const lifted: ComponentStyleMap = {};
+  for (const [part, blocks] of Object.entries(palette.components)) {
+    lifted[part] = {};
+    for (const [block, lift] of Object.entries(blocks)) {
+      const ownStyle = own?.[part]?.[block];
+      const set = (property: string): boolean =>
+        ownStyle != null && ownStyle[property] !== undefined;
+      const style: Record<string, Record<string, string>> = {};
+      for (const mode of ['@light', '@dark'] as const) {
+        const values = Object.entries(lift[mode]).filter(
+          ([property]) => !set(property),
+        );
+        if (values.length) {
+          style[mode] = Object.fromEntries(values);
+        }
+      }
+      lifted[part][block] = style;
+    }
+  }
+  return deepMergeComponents(lifted, own);
 }
 
 /**
@@ -670,6 +902,16 @@ export function defineTheme<
   // import silently resolving to the wrong module hands over, and the theme
   // then built into a plausible-looking stylesheet missing everything it was
   // supposed to inherit.
+  if (
+    'extends' in input &&
+    isDefinedTheme(input.extends) &&
+    !isBuiltTheme(input.extends)
+  ) {
+    throw new Error(
+      `defineTheme("${input.name}"): \`extends\` must be a theme from defineTheme(), got a plain object named "${input.extends.name}", which is theme input, not a theme. ` +
+        `Pass it through defineTheme() first (extends: defineTheme({...})), or import the theme its own file defines.`,
+    );
+  }
   if ('extends' in input && !isDefinedTheme(input.extends)) {
     throw new Error(
       `defineTheme("${input.name}"): \`extends\` must be a theme from defineTheme(), got ${describeBadBase(input.extends)}. ` +
@@ -678,18 +920,46 @@ export function defineTheme<
     );
   }
   const base = input.extends;
+  const palette = readPalette(input);
 
   // The theme's own value axes and the resolved base an `extends` supplies.
   // The same axis metadata is retained so adaptation rules can complete partial
   // configs without approximating values from unrelated built-in defaults.
+  //
+  // Motion inherits field by field (spec:AST-108 FR5): a duration-scale field
+  // or knob the child leaves unset keeps its base's value, so the child's
+  // motion tokens come from the merged configuration. They resolve base first,
+  // then generated (`architecture:theme-authoring-contract`): what the child
+  // generates replaces the base's tokens, its explicit ones included. A
+  // child's motion regenerates only what it sets: an inherited slow band and
+  // an inherited easing keep the base's tokens.
+  const baseMotion = base?.__axes?.motion;
+  const motion: ThemeMotionConfig | undefined =
+    input.motion != null && baseMotion != null
+      ? {...baseMotion, ...input.motion}
+      : input.motion;
+  if (motion != null) {
+    assertCompleteMotionScale(motion, input.name);
+  }
+  const inheritedScale =
+    input.motion != null && base != null && baseMotion != null
+      ? inheritedScaleTokens(base, baseMotion, input.motion)
+      : undefined;
   const ownValues: ThemeValuesInput = {
     typography: input.typography,
     color: input.color,
     radius: input.radius,
-    motion: input.motion,
+    motion,
     syntax: input.syntax,
-    tokens: input.tokens,
-    components: input.components,
+    tokens:
+      inheritedScale != null && Object.keys(inheritedScale).length > 0
+        ? {...inheritedScale, ...palette?.tokens, ...input.tokens}
+        : palette
+          ? {...palette.tokens, ...input.tokens}
+          : input.tokens,
+    components: palette
+      ? withPaletteComponents(palette, input.components)
+      : input.components,
   };
   const ownAxes: ThemeGenerativeAxes = {
     typography: input.typography,
@@ -701,7 +971,14 @@ export function defineTheme<
     ? {tokens: base.tokens, components: base.components}
     : undefined;
 
-  const {tokens, components} = resolveThemeValues(ownValues, seed);
+  // An explicit --ease-standard follows the character the theme inherits
+  // when it sets no motion of its own (FR2).
+  const {tokens, components} = resolveThemeValues(ownValues, seed, {
+    inheritedCharacter: baseMotion?.character,
+    generatedControlEdgeBeneath:
+      base !== undefined && hasGeneratedControlEdge(base),
+    localTokens: {...base?.localTokens, ...input.localTokens},
+  });
 
   // On-media token overrides (base's resolved surface, then defaults, then
   // this theme's own overrides). They compile after adaptations so the
@@ -759,6 +1036,14 @@ export function defineTheme<
     iconVariants,
   );
 
+  // The base's static `componentIcons` view omits its slot functions, so read
+  // its `__componentIcons` first.
+  const componentIconValues = mergeComponentIcons(
+    base?.__componentIcons ?? base?.componentIcons,
+    input.componentIcons,
+  );
+  const componentIcons = staticComponentIcons(componentIconValues);
+
   // Indicator overrides merge by name, like icons: a child theme replacing one
   // indicator keeps the ones its base replaced.
   const indicators =
@@ -783,10 +1068,14 @@ export function defineTheme<
     ...(iconEntryVariants !== undefined
       ? {__iconEntryVariants: iconEntryVariants}
       : {}),
+    ...(componentIcons !== undefined ? {componentIcons} : {}),
+    ...(componentIcons !== componentIconValues
+      ? {__componentIcons: componentIconValues}
+      : {}),
     indicators,
     __inputTokens:
-      base?.__inputTokens || input.tokens
-        ? {...base?.__inputTokens, ...input.tokens}
+      base?.__inputTokens || palette || input.tokens
+        ? {...base?.__inputTokens, ...palette?.tokens, ...input.tokens}
         : undefined,
     __onDark,
     __onLight,
@@ -835,6 +1124,51 @@ function resolveIconEntryVariants(
 }
 
 /**
+ * A theme's slot values: the base's, then this theme's own, by slot. An own
+ * entry replaces the inherited one whole; an `undefined` entry is omitted, so
+ * the inherited one stays.
+ */
+function mergeComponentIcons(
+  inherited: Partial<Record<string, StoredComponentIconValue>> | undefined,
+  own: object | undefined,
+): Partial<Record<string, StoredComponentIconValue>> | undefined {
+  if (own == null) {
+    return inherited;
+  }
+  const merged: Partial<Record<string, StoredComponentIconValue>> = {
+    ...inherited,
+  };
+  for (const [slot, value] of Object.entries(own)) {
+    if (value !== undefined) {
+      merged[slot] = value as StoredComponentIconValue;
+    }
+  }
+  return merged;
+}
+
+/**
+ * The static view of a theme's slot values, without its slot functions.
+ * Values without a function are returned as the same object.
+ */
+function staticComponentIcons(
+  values: Partial<Record<string, StoredComponentIconValue>> | undefined,
+): ComponentIconStaticMap | undefined {
+  if (
+    values == null ||
+    !Object.values(values).some(value => typeof value === 'function')
+  ) {
+    return values;
+  }
+  const view: Partial<Record<string, StoredComponentIconValue>> = {};
+  for (const [slot, value] of Object.entries(values)) {
+    if (typeof value !== 'function') {
+      view[slot] = value;
+    }
+  }
+  return view;
+}
+
+/**
  * The node-valued view of a theme's icon entries: each function entry read at
  * `{size: 'md'}`. Entries without a function are returned as the same object.
  */
@@ -853,20 +1187,6 @@ function readThemeIconNodes(
   }
   return nodes as ThemeIconOverrides;
 }
-
-// =============================================================================
-// CSS generation — re-exported from ./generateThemeRules.ts
-// =============================================================================
-
-export {
-  generateThemeRules,
-  generateThemeRulesSplit,
-  generateOnMediaCSS,
-  generateAdaptationCSS,
-  generateThemeCSS,
-  type ThemeRulesSplit,
-  type ThemeCSSOutput,
-} from './generateThemeRules';
 
 // =============================================================================
 // Type guard

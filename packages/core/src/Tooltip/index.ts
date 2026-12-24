@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Tooltip component and hook
@@ -12,10 +10,12 @@
  */
 
 // Tooltip hook
-export {useTooltip} from './useTooltip';
+export {useTooltip} from './tooltipTrigger';
 export type {
+  TooltipClickTrigger,
   TooltipFocusTrigger,
   TooltipTouchTrigger,
+  TooltipTriggerProps,
   TooltipOptions,
   TooltipReturn,
 } from './useTooltip';

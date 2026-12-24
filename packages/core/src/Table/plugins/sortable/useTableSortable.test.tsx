@@ -7,14 +7,23 @@
  * @position Testing; validates sortable plugin implementation
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import {render, screen, fireEvent, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {useState} from 'react';
+import {useState, type ReactNode} from 'react';
 import {Table} from '../../Table';
 import {InternationalizationProvider} from '../../../i18n';
-import type {TableColumn} from '../../types';
+import type {TableColumn, TablePlugin} from '../../types';
 import {useTableSortable, type TableSortState} from './useTableSortable';
+import {useTableColumnResize} from '../columnResize/useTableColumnResize';
+import {Divider} from '../../../Divider/Divider';
+import type {ComponentIconMap} from '../../../Icon/index';
+import {defineTheme} from '../../../theme/defineTheme';
+import {Theme} from '../../../theme/Theme';
+import {warmContextMenuSurface} from '../../../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // =============================================================================
 // Test Data
@@ -80,20 +89,30 @@ function SortableTable({
 
 describe('useTableSortable', () => {
   describe('rendering', () => {
+    it('gives a plain-text label its own direction, so a cut Latin label keeps its start', () => {
+      render(
+        <SortableTable
+          columns={[
+            {key: 'name', header: 'Name', sortable: true},
+            {key: 'email', header: 'אימייל', sortable: true},
+          ]}
+        />,
+      );
+      expect(screen.getByText('Name')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('אימייל')).toHaveAttribute('dir', 'rtl');
+      expect(screen.getByRole('button', {name: 'Name'})).toBeInTheDocument();
+    });
+
     it('renders sort icon for sortable columns', () => {
       render(<SortableTable />);
 
       // Sortable columns should have sort buttons
-      expect(
-        screen.getByRole('button', {name: /sort by name/i}),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', {name: /sort by age/i}),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Name'})).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Age'})).toBeInTheDocument();
 
       // Non-sortable column should not have a sort button
       expect(
-        screen.queryByRole('button', {name: /sort by email/i}),
+        screen.queryByRole('button', {name: 'Email'}),
       ).not.toBeInTheDocument();
     });
 
@@ -104,9 +123,9 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
+      const button = screen.getByRole('button', {name: 'Name'});
       expect(button).toBeInTheDocument();
-      expect(button.getAttribute('aria-label')).toContain('sorted ascending');
+      expect(button.closest('th')).toHaveAttribute('aria-sort', 'ascending');
     });
 
     it('renders descending icon when sort state is descending', () => {
@@ -116,15 +135,16 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
-      expect(button.getAttribute('aria-label')).toContain('sorted descending');
+      const button = screen.getByRole('button', {name: 'Name'});
+      expect(button.closest('th')).toHaveAttribute('aria-sort', 'descending');
     });
 
     it('renders unsorted icon when column is sortable but not in sort state', () => {
       render(<SortableTable />);
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
-      expect(button.getAttribute('aria-label')).toBe('Sort by Name');
+      const button = screen.getByRole('button', {name: 'Name'});
+      expect(button.closest('th')).not.toHaveAttribute('aria-sort');
+      expect(button).toHaveAccessibleDescription('Sort ascending');
     });
 
     it('renders no sort UI for columns without sortable config', () => {
@@ -132,17 +152,17 @@ describe('useTableSortable', () => {
 
       // Email column is not sortable
       expect(
-        screen.queryByRole('button', {name: /sort by email/i}),
+        screen.queryByRole('button', {name: 'Email'}),
       ).not.toBeInTheDocument();
     });
 
-    it('renders sort button wrapping header content', () => {
+    it('renders a Sort button named by the header content', () => {
       render(<SortableTable />);
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
+      const button = screen.getByRole('button', {name: 'Name'});
       expect(button.tagName).toBe('BUTTON');
       expect(button).toHaveAttribute('type', 'button');
-      expect(button.textContent).toContain('Name');
+      expect(button).toHaveAccessibleName('Name');
     });
 
     it('renders rank badge in multi-sort mode', () => {
@@ -156,12 +176,13 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const nameButton = screen.getByRole('button', {name: /sort by name/i});
-      const ageButton = screen.getByRole('button', {name: /sort by age/i});
-
-      // Rank badges should be present
-      expect(nameButton.textContent).toContain('1');
-      expect(ageButton.textContent).toContain('2');
+      // Each rank sits beside its column's Sort button.
+      expect(
+        screen.getByRole('columnheader', {name: 'Name'}).textContent,
+      ).toContain('1');
+      expect(
+        screen.getByRole('columnheader', {name: 'Age'}).textContent,
+      ).toContain('2');
     });
 
     it('does not render rank badge in single-sort mode', () => {
@@ -171,19 +192,17 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const nameButton = screen.getByRole('button', {name: /sort by name/i});
-      // Should not contain a rank badge — just "Name" text + icon
-      expect(nameButton.getAttribute('aria-label')).toBe(
-        'Sort by Name, sorted ascending',
-      );
+      const nameButton = screen.getByRole('button', {name: 'Name'});
+      // Single sort has no priority: the name is the column text, and the
+      // description gives only the next press.
+      expect(nameButton).toHaveAccessibleName('Name');
+      expect(nameButton).toHaveAccessibleDescription('Sort descending');
     });
 
     it('renders sort indicators when data is empty', () => {
       render(<SortableTable data={[]} />);
 
-      expect(
-        screen.getByRole('button', {name: /sort by name/i}),
-      ).toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'Name'})).toBeInTheDocument();
     });
 
     it('uses custom sortKey from column config', () => {
@@ -198,10 +217,8 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const button = screen.getByRole('button', {
-        name: /sort by full name/i,
-      });
-      expect(button.getAttribute('aria-label')).toContain('sorted ascending');
+      const button = screen.getByRole('button', {name: 'Full Name'});
+      expect(button.closest('th')).toHaveAttribute('aria-sort', 'ascending');
     });
 
     it('uses column key as default sortKey', () => {
@@ -211,8 +228,8 @@ describe('useTableSortable', () => {
         />,
       );
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
-      expect(button.getAttribute('aria-label')).toContain('sorted ascending');
+      const button = screen.getByRole('button', {name: 'Name'});
+      expect(button.closest('th')).toHaveAttribute('aria-sort', 'ascending');
     });
   });
 
@@ -225,9 +242,7 @@ describe('useTableSortable', () => {
       const onSortChange = vi.fn();
       render(<SortableTable onSortChange={onSortChange} />);
 
-      await userEvent.click(
-        screen.getByRole('button', {name: /sort by name/i}),
-      );
+      await userEvent.click(screen.getByRole('button', {name: 'Name'}));
 
       expect(onSortChange).toHaveBeenCalledWith([
         {sortKey: 'name', direction: 'ascending'},
@@ -243,9 +258,7 @@ describe('useTableSortable', () => {
         />,
       );
 
-      await userEvent.click(
-        screen.getByRole('button', {name: /sort by name/i}),
-      );
+      await userEvent.click(screen.getByRole('button', {name: 'Name'}));
 
       expect(onSortChange).toHaveBeenCalledWith([
         {sortKey: 'name', direction: 'descending'},
@@ -261,9 +274,7 @@ describe('useTableSortable', () => {
         />,
       );
 
-      await userEvent.click(
-        screen.getByRole('button', {name: /sort by name/i}),
-      );
+      await userEvent.click(screen.getByRole('button', {name: 'Name'}));
 
       expect(onSortChange).toHaveBeenCalledWith([
         {sortKey: 'name', direction: 'ascending'},
@@ -280,9 +291,7 @@ describe('useTableSortable', () => {
         />,
       );
 
-      await userEvent.click(
-        screen.getByRole('button', {name: /sort by name/i}),
-      );
+      await userEvent.click(screen.getByRole('button', {name: 'Name'}));
 
       expect(onSortChange).toHaveBeenCalledWith([]);
     });
@@ -296,7 +305,7 @@ describe('useTableSortable', () => {
         />,
       );
 
-      await userEvent.click(screen.getByRole('button', {name: /sort by age/i}));
+      await userEvent.click(screen.getByRole('button', {name: 'Age'}));
 
       expect(onSortChange).toHaveBeenCalledWith([
         {sortKey: 'age', direction: 'ascending'},
@@ -315,7 +324,7 @@ describe('useTableSortable', () => {
       );
 
       await user.keyboard('{Shift>}');
-      await user.click(screen.getByRole('button', {name: /sort by age/i}));
+      await user.click(screen.getByRole('button', {name: 'Age'}));
       await user.keyboard('{/Shift}');
 
       expect(onSortChange).toHaveBeenCalledWith([
@@ -339,7 +348,7 @@ describe('useTableSortable', () => {
       );
 
       await user.keyboard('{Shift>}');
-      await user.click(screen.getByRole('button', {name: /sort by age/i}));
+      await user.click(screen.getByRole('button', {name: 'Age'}));
       await user.keyboard('{/Shift}');
 
       expect(onSortChange).toHaveBeenCalledWith([
@@ -364,7 +373,7 @@ describe('useTableSortable', () => {
       );
 
       await user.keyboard('{Shift>}');
-      await user.click(screen.getByRole('button', {name: /sort by age/i}));
+      await user.click(screen.getByRole('button', {name: 'Age'}));
       await user.keyboard('{/Shift}');
 
       expect(onSortChange).toHaveBeenCalledWith([
@@ -385,7 +394,7 @@ describe('useTableSortable', () => {
         />,
       );
 
-      await userEvent.click(screen.getByRole('button', {name: /sort by age/i}));
+      await userEvent.click(screen.getByRole('button', {name: 'Age'}));
 
       expect(onSortChange).toHaveBeenCalledWith([
         {sortKey: 'age', direction: 'ascending'},
@@ -398,7 +407,7 @@ describe('useTableSortable', () => {
 
       // Email column header text should exist but not as a button
       expect(
-        screen.queryByRole('button', {name: /sort by email/i}),
+        screen.queryByRole('button', {name: 'Email'}),
       ).not.toBeInTheDocument();
       expect(onSortChange).not.toHaveBeenCalled();
     });
@@ -445,25 +454,24 @@ describe('useTableSortable', () => {
       expect(emailHeader).not.toHaveAttribute('aria-sort');
     });
 
-    it('sort button has accessible aria-label', () => {
+    it('names the sort button by its column text and keeps direction on the header (AST-020 FR15)', () => {
       render(
         <SortableTable
           initialSort={[{sortKey: 'name', direction: 'ascending'}]}
         />,
       );
 
-      expect(
-        screen.getByRole('button', {
-          name: 'Sort by Name, sorted ascending',
-        }),
-      ).toBeInTheDocument();
+      const button = screen.getByRole('button', {name: 'Name'});
+      expect(button).not.toHaveAttribute('aria-label');
+      const header = screen.getByRole('columnheader', {name: 'Name'});
+      expect(header).toHaveAttribute('aria-sort', 'ascending');
     });
 
     it('sort button is keyboard accessible (Enter)', async () => {
       const onSortChange = vi.fn();
       render(<SortableTable onSortChange={onSortChange} />);
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
+      const button = screen.getByRole('button', {name: 'Name'});
       button.focus();
       await userEvent.keyboard('{Enter}');
 
@@ -476,7 +484,7 @@ describe('useTableSortable', () => {
       const onSortChange = vi.fn();
       render(<SortableTable onSortChange={onSortChange} />);
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
+      const button = screen.getByRole('button', {name: 'Name'});
       button.focus();
       await userEvent.keyboard(' ');
 
@@ -485,7 +493,7 @@ describe('useTableSortable', () => {
       ]);
     });
 
-    it('multi-sort aria-label includes priority', () => {
+    it('describes each sort button with its priority while several columns sort', () => {
       render(
         <SortableTable
           isMultiSortEnabled
@@ -497,15 +505,11 @@ describe('useTableSortable', () => {
       );
 
       expect(
-        screen.getByRole('button', {
-          name: 'Sort by Name, sorted ascending, priority 1 of 2',
-        }),
-      ).toBeInTheDocument();
+        screen.getByRole('button', {name: 'Name'}),
+      ).toHaveAccessibleDescription('Sort descending Priority 1 of 2');
       expect(
-        screen.getByRole('button', {
-          name: 'Sort by Age, sorted descending, priority 2 of 2',
-        }),
-      ).toBeInTheDocument();
+        screen.getByRole('button', {name: 'Age'}),
+      ).toHaveAccessibleDescription('Sort ascending Priority 2 of 2');
     });
   });
 
@@ -528,8 +532,8 @@ describe('useTableSortable', () => {
       render(<SortableTable initialSort={[]} />);
 
       // All sortable columns should show unsorted state
-      const nameButton = screen.getByRole('button', {name: 'Sort by Name'});
-      const ageButton = screen.getByRole('button', {name: 'Sort by Age'});
+      const nameButton = screen.getByRole('button', {name: 'Name'});
+      const ageButton = screen.getByRole('button', {name: 'Age'});
       expect(nameButton).toBeInTheDocument();
       expect(ageButton).toBeInTheDocument();
     });
@@ -574,7 +578,8 @@ describe('useTableSortable', () => {
 
       render(<SortableTable columns={columns} />);
 
-      const button = screen.getByRole('button', {name: /sort by name/i});
+      // A node header names the button by its own text, not the column key.
+      const button = screen.getByRole('button', {name: 'Custom Name'});
       expect(button).toBeInTheDocument();
       expect(screen.getByTestId('custom-header')).toBeInTheDocument();
     });
@@ -593,13 +598,15 @@ describe('useTableSortable', () => {
       );
 
       // Both columns should show their sort state
-      const nameButton = screen.getByRole('button', {name: /sort by name/i});
-      const ageButton = screen.getByRole('button', {name: /sort by age/i});
-      expect(nameButton.getAttribute('aria-label')).toContain(
-        'sorted ascending',
+      const nameButton = screen.getByRole('button', {name: 'Name'});
+      const ageButton = screen.getByRole('button', {name: 'Age'});
+      expect(nameButton.closest('th')).toHaveAttribute(
+        'aria-sort',
+        'ascending',
       );
-      expect(ageButton.getAttribute('aria-label')).toContain(
-        'sorted descending',
+      expect(ageButton.closest('th')).toHaveAttribute(
+        'aria-sort',
+        'descending',
       );
     });
   });
@@ -699,39 +706,18 @@ describe('useTableSortable — context menu actions', () => {
 });
 
 // =============================================================================
-// i18n (header-button aria-labels route through the catalog)
+// i18n (the multi-sort priority description routes through the catalog)
 // =============================================================================
 
 describe('useTableSortable — i18n', () => {
-  it('localizes the unsorted sort-by aria-label via @astryx.table.sort.sortBy', () => {
-    render(
-      <InternationalizationProvider
-        locale="fr"
-        overrides={{
-          fr: {'@astryx.table.sort.sortBy': 'Trier par {label}'},
-        }}>
-        <SortableTable />
-      </InternationalizationProvider>,
-    );
-
-    expect(
-      screen.getByRole('button', {name: 'Trier par Name'}),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', {name: 'Trier par Age'}),
-    ).toBeInTheDocument();
-  });
-
-  it('localizes the multi-sort priority aria-label with ICU number args', () => {
+  it('localizes the multi-sort priority description with ICU number args', () => {
     render(
       <InternationalizationProvider
         locale="fr"
         overrides={{
           fr: {
-            '@astryx.table.sort.sortedByWithPriority':
-              'Trier par {label}, tri {direction}, priorité {rank, number} sur {total, number}',
-            '@astryx.table.sort.direction.ascending': 'croissant',
-            '@astryx.table.sort.direction.descending': 'décroissant',
+            '@astryx.table.sort.priority':
+              'Priorité {rank, number} sur {total, number}',
           },
         }}>
         <SortableTable
@@ -744,43 +730,12 @@ describe('useTableSortable — i18n', () => {
       </InternationalizationProvider>,
     );
 
-    // The overridden direction words deliberately differ from the raw enum
-    // values ('ascending'/'descending'), so an implementation interpolating
-    // the enum without translating it cannot pass — for either direction.
     expect(
-      screen.getByRole('button', {
-        name: 'Trier par Name, tri croissant, priorité 1 sur 2',
-      }),
-    ).toBeInTheDocument();
+      screen.getByRole('button', {name: 'Name'}),
+    ).toHaveAccessibleDescription(/Priorité 1 sur 2$/);
     expect(
-      screen.getByRole('button', {
-        name: 'Trier par Age, tri décroissant, priorité 2 sur 2',
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('localizes the sorted aria-label and direction word via their own keys', () => {
-    render(
-      <InternationalizationProvider
-        locale="fr"
-        overrides={{
-          fr: {
-            '@astryx.table.sort.sortedBy': 'Trié par {label}, {direction}',
-            '@astryx.table.sort.direction.ascending': 'croissant',
-          },
-        }}>
-        <SortableTable
-          initialSort={[{sortKey: 'name', direction: 'ascending'}]}
-        />
-      </InternationalizationProvider>,
-    );
-
-    // Both the composed template and the direction word resolve through
-    // their own catalog keys; 'croissant' differs from the raw enum value,
-    // so neither a hardcoded English frame nor raw-enum interpolation passes.
-    expect(
-      screen.getByRole('button', {name: 'Trié par Name, croissant'}),
-    ).toBeInTheDocument();
+      screen.getByRole('button', {name: 'Age'}),
+    ).toHaveAccessibleDescription(/Priorité 2 sur 2$/);
   });
 });
 
@@ -790,12 +745,14 @@ describe('useTableSortable — i18n', () => {
 
 describe('useTableSortable — header alignment', () => {
   // A column's `align` lands as `textAlign` on the <th>, which cannot position
-  // the contents of the full-width flex button the plugin renders inside it.
-  // The plugin has to mirror the alignment onto the button's main axis, or a
-  // numeric column gets a left-hugging header over right-aligned figures.
-  const buttonFor = (name: RegExp) => screen.getByRole('button', {name});
+  // the contents of the full-width flex row (label and Sort button) the plugin
+  // renders inside it. The plugin has to mirror the alignment onto the row's
+  // main axis, or a numeric column gets a left-hugging header over
+  // right-aligned figures.
+  const rowFor = (name: RegExp) =>
+    screen.getByRole('button', {name}).parentElement as HTMLElement;
 
-  it('gives an end-aligned column a different button style than a default one', () => {
+  it('gives an end-aligned column a different header row style than a default one', () => {
     render(
       <SortableTable
         columns={[
@@ -805,12 +762,10 @@ describe('useTableSortable — header alignment', () => {
       />,
     );
 
-    expect(buttonFor(/sort by age/i).className).not.toBe(
-      buttonFor(/sort by name/i).className,
-    );
+    expect(rowFor(/^age$/i).className).not.toBe(rowFor(/^name$/i).className);
   });
 
-  it('gives a center-aligned column a different button style than a default one', () => {
+  it('gives a center-aligned column a different header row style than a default one', () => {
     render(
       <SortableTable
         columns={[
@@ -820,9 +775,7 @@ describe('useTableSortable — header alignment', () => {
       />,
     );
 
-    expect(buttonFor(/sort by age/i).className).not.toBe(
-      buttonFor(/sort by name/i).className,
-    );
+    expect(rowFor(/^age$/i).className).not.toBe(rowFor(/^name$/i).className);
   });
 
   it('distinguishes end from center', () => {
@@ -835,9 +788,7 @@ describe('useTableSortable — header alignment', () => {
       />,
     );
 
-    expect(buttonFor(/sort by name/i).className).not.toBe(
-      buttonFor(/sort by age/i).className,
-    );
+    expect(rowFor(/^name$/i).className).not.toBe(rowFor(/^age$/i).className);
   });
 
   it('leaves a start-aligned column styled like an unaligned one', () => {
@@ -850,8 +801,414 @@ describe('useTableSortable — header alignment', () => {
       />,
     );
 
-    expect(buttonFor(/sort by age/i).className).toBe(
-      buttonFor(/sort by name/i).className,
+    expect(rowFor(/^age$/i).className).toBe(rowFor(/^name$/i).className);
+  });
+});
+
+describe('sort indicator icon slot', () => {
+  // Label each shared icon's artwork, so a test reads which name rendered.
+  const icons = {
+    arrowUp: <span data-icon="arrowUp" />,
+    arrowDown: <span data-icon="arrowDown" />,
+    arrowsUpDown: <span data-icon="arrowsUpDown" />,
+    chevronDown: <span data-icon="chevronDown" />,
+    chevronRight: <span data-icon="chevronRight" />,
+  };
+  let themeCount = 0;
+
+  function renderSorted(
+    componentIcons?: ComponentIconMap<never>,
+    initialSort: TableSortState = [{sortKey: 'name', direction: 'ascending'}],
+  ) {
+    const theme = defineTheme({
+      name: `table-sort-slot-${themeCount++}`,
+      icons,
+      componentIcons,
+    });
+    render(
+      <Theme theme={theme}>
+        <SortableTable initialSort={initialSort} />
+      </Theme>,
     );
+  }
+
+  const glyph = (name: string) =>
+    screen
+      .getByRole('button', {name})
+      .querySelector('[data-icon]')
+      ?.getAttribute('data-icon') ?? null;
+
+  it('draws arrowUp, arrowDown, or arrowsUpDown by direction when the theme maps nothing', () => {
+    renderSorted(undefined, [{sortKey: 'age', direction: 'descending'}]);
+    expect(glyph('Age')).toBe('arrowDown');
+    expect(glyph('Name')).toBe('arrowsUpDown');
+    fireEvent.click(screen.getByRole('button', {name: 'Name'}));
+    expect(glyph('Name')).toBe('arrowUp');
+  });
+
+  it('passes the direction to a slot function, with none for an unsorted column', () => {
+    const slot = vi.fn(
+      ({direction}: {direction: 'ascending' | 'descending' | 'none'}) =>
+        direction === 'none'
+          ? null
+          : {
+              icon:
+                direction === 'ascending'
+                  ? ('chevronRight' as const)
+                  : ('chevronDown' as const),
+            },
+    );
+    renderSorted({'table-sort-indicator': slot});
+
+    expect(glyph('Name')).toBe('chevronRight');
+    expect(glyph('Age')).toBeNull();
+    expect(slot).toHaveBeenCalledWith({direction: 'ascending'});
+    expect(slot).toHaveBeenCalledWith({direction: 'none'});
+    fireEvent.click(screen.getByRole('button', {name: 'Name'}));
+    expect(glyph('Name')).toBe('chevronDown');
+    expect(slot).toHaveBeenCalledWith({direction: 'descending'});
+  });
+
+  it('hides only the glyph for null; sorting and aria-sort still work', () => {
+    const onSortChange = vi.fn();
+    const theme = defineTheme({
+      name: `table-sort-slot-${themeCount++}`,
+      componentIcons: {'table-sort-indicator': null},
+    });
+    render(
+      <Theme theme={theme}>
+        <SortableTable
+          initialSort={[{sortKey: 'name', direction: 'ascending'}]}
+          onSortChange={onSortChange}
+        />
+      </Theme>,
+    );
+
+    const button = screen.getByRole('button', {name: 'Name'});
+    expect(button.querySelector('.astryx-icon')).toBeNull();
+    expect(screen.getByRole('columnheader', {name: 'Name'})).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    fireEvent.click(button);
+    expect(onSortChange).toHaveBeenCalledWith([
+      {sortKey: 'name', direction: 'descending'},
+    ]);
+  });
+
+  it('changes only the icon size for a size request', () => {
+    renderSorted({'table-sort-indicator': {size: 'sm'}});
+
+    const icon = screen
+      .getByRole('button', {name: 'Name'})
+      .querySelector('.astryx-icon');
+    expect(icon).toHaveAttribute('data-size', 'sm');
+    expect(glyph('Name')).toBe('arrowUp');
+  });
+});
+
+describe('useTableSortable — the Sort button and its clickable header', () => {
+  type Row = {id: string; name: string; age: number};
+  const rows: Row[] = [
+    {id: '1', name: 'Ada', age: 36},
+    {id: '2', name: 'Grace', age: 45},
+  ];
+
+  function SortableTable({
+    nameHeader = 'Name',
+    isMultiSortEnabled = false,
+    onSortChange,
+  }: {
+    nameHeader?: ReactNode;
+    isMultiSortEnabled?: boolean;
+    onSortChange?: (sort: TableSortState) => void;
+  }) {
+    const [sort, setSort] = useState<TableSortState>([]);
+    const sortable = useTableSortable<Row>({
+      sort,
+      onSortChange: next => {
+        onSortChange?.(next);
+        setSort(next);
+      },
+      isMultiSortEnabled,
+    });
+    const columns: TableColumn<Row>[] = [
+      {key: 'name', header: nameHeader, sortable: true},
+      {key: 'age', header: 'Age', sortable: true},
+    ];
+    return <Table data={rows} columns={columns} plugins={{sortable}} />;
+  }
+
+  const legendHeader = (
+    <span>
+      Recent runs{' '}
+      <button type="button" onClick={() => {}}>
+        Legend
+      </button>
+    </span>
+  );
+
+  function headerCell(name: string): HTMLElement {
+    return screen.getByRole('columnheader', {name});
+  }
+
+  it('makes the Sort button the header’s one tab stop', async () => {
+    const user = userEvent.setup();
+    render(<SortableTable />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Name'})).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Age'})).toHaveFocus();
+  });
+
+  it('sorts on a pointer click on the header’s label, outside the Sort button', async () => {
+    const user = userEvent.setup();
+    render(<SortableTable />);
+    const label = screen.getByText('Name');
+    expect(screen.getByRole('button', {name: 'Name'})).not.toContainElement(
+      label,
+    );
+    expect(
+      label.compareDocumentPosition(
+        screen.getByRole('button', {name: 'Name'}),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(label);
+    expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('adds a column to a multi-sort on a Shift+click on its label', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(<SortableTable isMultiSortEnabled onSortChange={onSortChange} />);
+    await user.click(screen.getByText('Name'));
+    await user.keyboard('{Shift>}');
+    await user.click(screen.getByText('Age'));
+    await user.keyboard('{/Shift}');
+    expect(onSortChange).toHaveBeenLastCalledWith([
+      {sortKey: 'name', direction: 'ascending'},
+      {sortKey: 'age', direction: 'ascending'},
+    ]);
+  });
+
+  it('describes the Sort button by the action its next press takes', async () => {
+    const user = userEvent.setup();
+    render(<SortableTable />);
+    const button = screen.getByRole('button', {name: 'Name'});
+    expect(button).toHaveAccessibleDescription('Sort ascending');
+    await user.click(button);
+    expect(button).toHaveAccessibleDescription('Sort descending');
+    await user.click(button);
+    expect(button).toHaveAccessibleDescription('Clear sort');
+    await user.click(button);
+    expect(headerCell('Name')).not.toHaveAttribute('aria-sort');
+  });
+
+  it('keeps a header’s own control outside the Sort button, and a click on it does not sort', async () => {
+    const user = userEvent.setup();
+    const onSortChange = vi.fn();
+    render(
+      <SortableTable nameHeader={legendHeader} onSortChange={onSortChange} />,
+    );
+    const legend = screen.getByRole('button', {name: 'Legend'});
+    const sortButton = screen.getByRole('button', {name: 'Recent runs Legend'});
+    expect(sortButton).not.toContainElement(legend);
+    await user.click(legend);
+    expect(onSortChange).not.toHaveBeenCalled();
+    await user.click(screen.getByText('Recent runs'));
+    expect(onSortChange).toHaveBeenCalledWith([
+      {sortKey: 'name', direction: 'ascending'},
+    ]);
+  });
+
+  it('sorts on a tap in the header cell’s padding, outside the label row', () => {
+    render(<SortableTable />);
+    const cell = headerCell('Name');
+    fireEvent.pointerDown(cell, {pointerType: 'touch'});
+    fireEvent.click(cell);
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('does not sort on a mouse or pen click in the header cell’s padding, as on main', () => {
+    render(<SortableTable />);
+    const cell = headerCell('Name');
+    // jsdom lays nothing out: give the cell a box with 8 px of padding.
+    cell.style.padding = '8px';
+    vi.spyOn(cell, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({x: 0, y: 0, width: 120, height: 40}),
+    );
+    for (const pointerType of ['mouse', 'pen']) {
+      fireEvent.pointerDown(cell, {pointerType});
+      fireEvent.click(cell, {clientX: 4, clientY: 20});
+      expect(cell).not.toHaveAttribute('aria-sort');
+    }
+    // The content box outside the label row is the cell's own, as on main.
+    fireEvent.pointerDown(cell, {pointerType: 'mouse'});
+    fireEvent.click(cell, {clientX: 100, clientY: 20});
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.pointerDown(within(cell).getByText('Name'), {
+      pointerType: 'mouse',
+    });
+    fireEvent.click(within(cell).getByText('Name'));
+    expect(cell).toHaveAttribute('aria-sort', 'descending');
+  });
+
+  it('does not sort when a resize drag ends inside the header cell', () => {
+    function ResizableSortTable() {
+      const [sort, setSort] = useState<TableSortState>([]);
+      const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+      const columns: TableColumn<Row>[] = [
+        {key: 'name', header: 'Name', sortable: true, resizable: true},
+        {key: 'age', header: 'Age', sortable: true},
+      ];
+      const resize = useTableColumnResize<Row>({
+        columns: columns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table data={rows} columns={columns} plugins={{sortable, resize}} />
+      );
+    }
+    render(<ResizableSortTable />);
+    const cell = headerCell('Name');
+    const handle = within(cell).getByRole('separator');
+    fireEvent.pointerDown(handle);
+    fireEvent.click(cell);
+    expect(cell).not.toHaveAttribute('aria-sort');
+  });
+
+  it('puts a column’s sortable.buttonDataAttributes on its Sort button, and keeps its own', () => {
+    function LabeledTable() {
+      const sortable = useTableSortable<Row>({
+        sort: [],
+        onSortChange: () => {},
+      });
+      const columns: TableColumn<Row>[] = [
+        {
+          key: 'name',
+          header: 'Name',
+          sortable: {
+            buttonDataAttributes: {
+              'data-testid': 'sort-name',
+              'data-logging-label': 'list.sort.name',
+              'data-variant': 'primary',
+              'data-size': 'lg',
+              'data-elevation': 'high',
+              'data-astryx-pressable': undefined,
+              'data-astryx-press': 'on',
+              'data-Variant': 'secondary',
+              'data-ASTRYX-press-group-item': 'touch',
+            },
+          },
+        },
+        {key: 'age', header: 'Age', sortable: true},
+      ];
+      return <Table data={rows} columns={columns} plugins={{sortable}} />;
+    }
+    render(<LabeledTable />);
+    const button = screen.getByRole('button', {name: 'Name'});
+    expect(screen.getByTestId('sort-name')).toBe(button);
+    expect(button).toHaveAttribute('data-logging-label', 'list.sort.name');
+    expect(button).toHaveAttribute('data-variant', 'ghost');
+    expect(button).toHaveAttribute('data-size', 'sm');
+    expect(button).not.toHaveAttribute('data-elevation', 'high');
+    expect(button).toHaveAttribute('data-astryx-pressable', '');
+    expect(button).not.toHaveAttribute('data-astryx-press', 'on');
+    expect(button).not.toHaveAttribute('data-astryx-press-group-item');
+    expect(headerCell('Name')).not.toHaveAttribute('data-logging-label');
+    expect(button).toHaveAttribute('aria-labelledby');
+    expect(headerCell('Name')).not.toHaveAttribute('data-testid');
+    expect(screen.getByRole('button', {name: 'Age'})).not.toHaveAttribute(
+      'data-logging-label',
+    );
+  });
+
+  it('names each Sort button by its own column when two columns share a sort key', async () => {
+    function SharedKeyTable() {
+      const [sort, setSort] = useState<TableSortState>([]);
+      const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+      const columns: TableColumn<Row>[] = [
+        {key: 'name', header: 'Name', sortable: {sortKey: 'person'}},
+        {key: 'age', header: 'Age', sortable: {sortKey: 'person'}},
+      ];
+      return <Table data={rows} columns={columns} plugins={{sortable}} />;
+    }
+    const user = userEvent.setup();
+    render(<SharedKeyTable />);
+    expect(screen.getByRole('button', {name: 'Name'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Age'})).toBeInTheDocument();
+    expect(headerCell('Age')).toBeInTheDocument();
+    // A click in the second column's cell presses that column's button.
+    fireEvent.pointerDown(headerCell('Age'));
+    await user.click(screen.getByText('Age'));
+    expect(headerCell('Age')).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it('sorts on a press that starts on a divider inside the header', () => {
+    render(
+      <SortableTable
+        nameHeader={
+          <span>
+            Name <Divider orientation="vertical" />
+          </span>
+        }
+      />,
+    );
+    const cell = headerCell('Name');
+    const divider = within(cell).getByRole('separator');
+    fireEvent.pointerDown(divider);
+    fireEvent.click(divider);
+    expect(cell).toHaveAttribute('aria-sort', 'ascending');
+  });
+
+  it.each([
+    ['before', true],
+    ['after', false],
+  ] as const)(
+    "runs another plugin's header click once for a click on the label, with that plugin listed %s sortable",
+    async (_order, isListedFirst) => {
+      const onHeaderClick = vi.fn();
+      const headerClicks: TablePlugin<Row> = {
+        transformHeaderCell: props => ({
+          ...props,
+          htmlProps: {
+            ...props.htmlProps,
+            onClick: event => {
+              onHeaderClick();
+              props.htmlProps.onClick?.(event);
+            },
+          },
+        }),
+      };
+      function TableWithHeaderClicks() {
+        const [sort, setSort] = useState<TableSortState>([]);
+        const sortable = useTableSortable<Row>({sort, onSortChange: setSort});
+        const columns: TableColumn<Row>[] = [
+          {key: 'name', header: 'Name', sortable: true},
+        ];
+        return (
+          <Table
+            data={rows}
+            columns={columns}
+            plugins={
+              isListedFirst
+                ? {headerClicks, sortable}
+                : {sortable, headerClicks}
+            }
+          />
+        );
+      }
+      const user = userEvent.setup();
+      render(<TableWithHeaderClicks />);
+      await user.click(screen.getByText('Name'));
+      expect(headerCell('Name')).toHaveAttribute('aria-sort', 'ascending');
+      expect(onHeaderClick).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not warn for a header that holds its own control', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<SortableTable nameHeader={legendHeader} />);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

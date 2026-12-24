@@ -15,8 +15,9 @@
 
 import {describe, it, expect} from 'vitest';
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   resolveImportPath,
   discoverComponents,
@@ -24,6 +25,9 @@ import {
 } from './component.mjs';
 import {findCoreDir} from '../../../foundation/fs/paths.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {component} from '../../../api/component/component.mjs';
+import {moduleExportVerdict} from '../../../foundation/discovery/module-exports.mjs';
+import {formatCompact, formatFull} from '../lib/component-format.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -129,8 +133,10 @@ describe('import hint correctness', () => {
      * @returns {string} the fixture's project root (pass as runCli's cwd)
      */
     function createIntegrationFixture({exports: pkgExports} = {}) {
+      // Outside the source tree: a scan of the repo's docs (docs-drift)
+      // running at the same time must never find this fixture's doc.
       const fixtureDir = fs.mkdtempSync(
-        path.join(__dirname, '__import_hint_integration_'),
+        path.join(os.tmpdir(), 'astryx-import-hint-integration-'),
       );
 
       fs.mkdirSync(path.join(fixtureDir, 'packages'), {recursive: true});
@@ -209,6 +215,30 @@ describe('import hint correctness', () => {
         fs.rmSync(fixtureDir, {recursive: true, force: true});
       }
     });
+
+    it('builds its fixture where a scan of the repo\u2019s docs running at the same time never finds it', async () => {
+      // The docs-drift scan walks packages/cli/clients/cli/commands for
+      // .doc.mjs files. A fixture built there handed it this test's Widget
+      // doc, which could vanish before the scan imported it. The scan's walk
+      // decides what it finds, so the case reads the walk and imports no doc.
+      const fixtureDir = createIntegrationFixture();
+      try {
+        const {docFiles} = await import('../../../test/drift/docs-drift.mjs');
+        const files = docFiles();
+        expect(files).toContain(
+          path.join(
+            REPO_ROOT,
+            'packages/cli/clients/cli/commands/component.doc.mjs',
+          ),
+        );
+        const found = files.filter(file =>
+          file.startsWith(fixtureDir + path.sep),
+        );
+        expect(found).toEqual([]);
+      } finally {
+        fs.rmSync(fixtureDir, {recursive: true, force: true});
+      }
+    });
   });
 
   describe('group names do NOT resolve to incorrect import paths', () => {
@@ -270,5 +300,79 @@ describe('import hint correctness', () => {
       expect(result.code).toBe(0);
       expect(result.stdout).toContain('@astryxdesign/core/Button');
     });
+  });
+
+  describe('every Core doc prints an Import line whose names its subpath exports', () => {
+    const srcDir = path.join(coreDir, 'src');
+    const docFiles = fs
+      .readdirSync(srcDir, {recursive: true, encoding: 'utf8'})
+      .filter(file => file.endsWith('.doc.mjs'))
+      .map(file => path.join(srcDir, file))
+      .sort();
+    // `astryx component` does not read this hook doc, so it prints no
+    // Import line to check.
+    const unread = new Set([path.join('theme', 'syntax', 'useSyntaxTheme.doc.mjs')]);
+
+    /**
+     * The source module a Core import specifier resolves to.
+     * @param {string} specifier
+     * @returns {string | undefined}
+     */
+    const sourceOf = specifier => {
+      const key =
+        specifier === '@astryxdesign/core'
+          ? '.'
+          : `./${specifier.replace('@astryxdesign/core/', '')}`;
+      const source = pkg.exports?.[key]?.source;
+      return source ? path.join(coreDir, source) : undefined;
+    };
+
+    /**
+     * The names an `**Import:**` line imports.
+     * @param {string} text
+     * @returns {string[]}
+     */
+    const importedNames = text => {
+      const line = text.split('\n').find(l => l.startsWith('**Import:**'));
+      const list = line?.match(/import \{([^}]*)\}/)?.[1] ?? '';
+      return list
+        .split(',')
+        .map(n => n.trim())
+        .filter(Boolean);
+    };
+
+    it('finds the Core docs', () => {
+      expect(docFiles.length).toBeGreaterThan(100);
+    });
+
+    for (const file of docFiles.filter(f => !unread.has(path.relative(srcDir, f)))) {
+      it(`${path.relative(srcDir, file)} imports names its subpath exports`, async () => {
+        const mod = await import(pathToFileURL(file).href);
+        const doc = mod.default ?? mod.docs;
+        if (!doc) return;
+        const result = await component(doc.name);
+        expect(result.type).toBe('component.detail');
+        const specifier = result.data.import;
+        const source = sourceOf(specifier);
+        expect(source, `${specifier} has a source export`).toBeTruthy();
+        const reads = {
+          compact: formatCompact(result.data, doc.name, specifier),
+          full: formatFull(result.data, {importHint: specifier}),
+        };
+        for (const [detail, text] of Object.entries(reads)) {
+          const names = importedNames(text);
+          expect(
+            names.length,
+            `${detail} prints an Import line`,
+          ).toBeGreaterThan(0);
+          for (const name of names) {
+            expect(
+              moduleExportVerdict(/** @type {string} */ (source), name).verdict,
+              `${detail}: ${specifier} exports ${name}`,
+            ).toBe('exports');
+          }
+        }
+      });
+    }
   });
 });

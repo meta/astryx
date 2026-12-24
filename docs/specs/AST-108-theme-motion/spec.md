@@ -27,7 +27,11 @@ affects_consumer_docs: [motion, tokens, theme]
 
 ```json
 {
-  "paths": ["packages/core/src/theme/**", "packages/core/src/motion/**"]
+  "paths": [
+    "packages/core/src/theme/**",
+    "packages/core/src/motion/**",
+    "packages/core/src/utils/pressFeedback.ts"
+  ]
 }
 ```
 
@@ -64,7 +68,11 @@ defineTheme({
     motion duration;
   - `character` is `'crisp'`, `'standard'` (default), or `'expressive'`; it
     picks the entrance and move curves and the spring bounce. A continuous bounce
-    is not offered;
+    is not offered. No character turns a curve into a spring or plays a
+    platform-measured curve; which motion springs and which plays the curve
+    tokens is `spec:AST-094` FR45's, and tap-started expand and collapse,
+    including the animated-layout glide (`spec:AST-105` FR4), plays the curve
+    tokens;
   - `reducedMotion` is `'system'` (default) or `'always'`; `'always'` applies
     `design:reduced-motion` DR1–DR3 for everyone, and `'system'` follows each
     person's setting. No value loosens Reduce Motion.
@@ -100,7 +108,12 @@ defineTheme({
   entrance and its exit, a sheet and its scrim, a menu's grow and its content, and a CSS fade
   paired with a JavaScript spring, such as MobileNav's close timed from its
   computed duration and BottomSheet's scrim, whose fade lasts the sheet's
-  computed settle time.
+  computed settle time. When the part must also follow the spring frame by
+  frame, as the scrim does under a touch flick's close, it takes the spring's
+  progress as CSS `linear()` easing. Core's `motion/linearEasing` samples that
+  progress into `linear()` stops, one per frame, for every part that does
+  this. The animator steps a spring in script, and CSS has no spring timing
+  of its own, so no existing module gives a CSS part these stops.
 - **FR4 — Some motion is fixed on purpose.** `tempo` and `character` do not
   move
   finger-following and drag motion, scroll momentum and decay, the rubber
@@ -131,7 +144,10 @@ defineTheme({
   `prefers-reduced-motion` also keys it on that mark; the animator, every script reader of
   `prefers-reduced-motion` (a `matchMedia` or `useMediaQuery` check), and every
   adaptation rule keyed on `when: {motion}` (`spec:AST-012` FR2) treat the
-  preference as set. The mark only adds: an ancestor's `'always'` reaches
+  preference as set. A script reader decides Reduce Motion through the
+  reduced-motion mark's owner module, which counts the person's setting and a
+  theme's `'always'` and loads no animator, theme or StyleX module. The mark
+  only adds: an ancestor's `'always'` reaches
   inside every nested theme, and a nested theme can add `'always'` but never
   removes an ancestor's, since nothing loosens `design:reduced-motion` DR1–DR3
   (DR2a). The server and the client resolve the same
@@ -147,6 +163,9 @@ defineTheme({
 
 - `defineTheme`'s `motion` widens to accept the three knobs beside the existing
   `MotionScaleConfig`; existing themes render exactly as before.
+- Until `reducedMotion: 'always'` ships, the public `motion` type has no
+  `reducedMotion` field and every theme follows each person's setting, as
+  `'system'` does (the known gap in `architecture:theme-authoring-contract`).
 - Core gains `--ease-entrance`, `--ease-move`, and `--ease-exit`, and a
   theme-root mark for `reducedMotion: 'always'` that every component style
   keying reduced motion on `prefers-reduced-motion` also keys on; Carousel's
@@ -166,7 +185,7 @@ defineTheme({
   `spec:AST-012` FR4 (`reducedMotion` stays root-owned),
   `architecture:theme-application` INV1 (`'always'` reaches nested
   providers), `architecture:theme-authoring-contract` (the internal motion resolver),
-  `component:Button` FR15 (its release fade follows `tempo`), the draft `design:motion` DR3, and `spec:AST-090` are amended to
+  `component:Button` FR15 (its release fade follows `tempo` through `--duration-exit`, which references a tempo-scaled duration), the draft `design:motion` DR3, and `spec:AST-090` are amended to
   match.
 
 ## Verification
@@ -179,6 +198,7 @@ defineTheme({
 | FR4      | Unit tests of each fixed item                                                        | finger tracking, momentum, rubber band, keyboard, press and hover clocks, loops, Reduce Motion cap; Spinner and Skeleton loops at each tempo                                                                                  | a fixed item that moves with `tempo` or `character`, or a cross-fade longer than 200 ms, fails                                                                                                                                                                                         |
 | FR5      | Theme tests with the released configurations                                         | a `MotionScaleConfig` theme, explicit tokens, an extending theme; an adaptation rule that sets `tempo` or `character`                                                                                                         | changed output for an existing theme, or a knob that beats an explicit field, fails                                                                                                                                                                                                    |
 | FR6      | Server-render tests and import checks                                                | a server render with each `reducedMotion`; importing the theme and motion modules; `'always'` with the person's setting off, across components that key on `prefers-reduced-motion`; a nested theme under an `'always'` theme | a DOM access at import or on the server, theme CSS emitted for `'system'`, a hydration change, or a component style, script reader, or `when: {motion}` rule that ignores the root mark under `'always'`, or a nested theme that restores motion under an ancestor's `'always'`, fails |
+| FR6      | Guard test of script readers                                                         | `motion/reducedMotionReaders.test.ts`: script spellings of the setting's query, uses of the exported pointer-split query constants, and calls of the animator's setting-only read                                             | a script reader that decides Reduce Motion from the setting alone fails                                                                                                                                                                                                                |
 | FR7      | Docs review                                                                          | each listed doc                                                                                                                                                                                                               | a doc without the knobs, the fixed list, or the precedence fails                                                                                                                                                                                                                       |
 
 ## Decision log

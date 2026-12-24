@@ -12,8 +12,6 @@ import {cleanup, render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 import {
   RADIO_GROUP_PATTERN,
-  checkAccessibilitySpec,
-  createJsdomHarness,
   expectAccessibilitySpec,
   summarize,
   unmatchedKnownFailures,
@@ -34,8 +32,10 @@ function subjectFor(state: RadioGroupBindingRow): Element {
   });
 }
 
-async function expectState(state: RadioGroupBindingRow): Promise<void> {
-  await expectAccessibilitySpec({
+async function expectState(
+  state: RadioGroupBindingRow,
+): Promise<BindingResult> {
+  return expectAccessibilitySpec({
     spec: RADIO_GROUP_PATTERN,
     binding: state.binding,
     state: state.id,
@@ -49,43 +49,45 @@ async function expectState(state: RadioGroupBindingRow): Promise<void> {
   });
 }
 
-async function checkState(state: RadioGroupBindingRow): Promise<BindingResult> {
-  return checkAccessibilitySpec({
-    spec: RADIO_GROUP_PATTERN,
-    binding: state.binding,
-    state: state.id,
-    facts: state.facts,
-    knownFailures: RADIO_GROUP_KNOWN_FAILURES,
-    mount: async () => {
-      render(RADIO_GROUP_STATE_RENDERS[state.id]());
-      return createJsdomHarness({subject: subjectFor(state)});
-    },
-    unmount: cleanup,
-  });
-}
-
+// Each state renders and checks once, in the first case that asks for it.
+// That is the state's own case, or the summary, which needs every result. So
+// the summary sees every result in any order, and no state is checked twice.
 describe('the shared radio-group pattern, jsdom lane', () => {
+  const results = new Map<string, Promise<BindingResult>>();
+
+  async function resultFor(
+    state: RadioGroupBindingRow,
+  ): Promise<BindingResult> {
+    let result = results.get(state.id);
+    if (result === undefined) {
+      result = expectState(state);
+      results.set(state.id, result);
+    }
+    return result;
+  }
+
   it.each(
     RADIO_GROUP_BINDING_STATES.map(
       state =>
         [`${state.binding} [${state.id}]`, state.summary, state] as const,
     ),
   )('%s — %s', async (_id, _summary, state) => {
-    await expectState(state);
+    await resultFor(state);
   });
 
   it('runs the DOM layer and reports higher layers as unrun', async () => {
-    const results: BindingResult[] = [];
+    const all: BindingResult[] = [];
     for (const state of RADIO_GROUP_BINDING_STATES) {
-      results.push(await checkState(state));
+      all.push(await resultFor(state));
     }
-    const report = summarize(RADIO_GROUP_PATTERN, results);
+    expect(all.map(result => result.state)).toEqual(
+      RADIO_GROUP_BINDING_STATES.map(state => state.id),
+    );
+    const report = summarize(RADIO_GROUP_PATTERN, all);
     expect(report.counts.pass).toBeGreaterThan(0);
     expect(report.unrunLayers).toEqual(['accessibility-tree', 'real-browser']);
     expect(report.counts.unexpectedPass).toBe(0);
-    expect(unmatchedKnownFailures(RADIO_GROUP_KNOWN_FAILURES, results)).toEqual(
-      [],
-    );
+    expect(unmatchedKnownFailures(RADIO_GROUP_KNOWN_FAILURES, all)).toEqual([]);
   });
 });
 
@@ -102,6 +104,8 @@ describe('the radio-group binding inventory', () => {
     expect([...bound].sort()).toEqual([
       'DropdownMenuRadioGroup',
       'DropdownMenuRadioItem',
+      'Pagination dot',
+      'Pagination dots',
       'RadioList',
       'RadioListItem',
       'SegmentedControl',
@@ -130,10 +134,6 @@ describe('the radio-group binding inventory', () => {
       },
       {
         owner: 'TabMenu overflow choices',
-        classification: 'out-of-scope',
-      },
-      {
-        owner: 'Pagination dots',
         classification: 'out-of-scope',
       },
       {
@@ -201,6 +201,8 @@ describe('the radio-group binding inventory', () => {
       const expected =
         state.binding !== 'SegmentedControl' &&
         state.binding !== 'DropdownMenuRadioGroup' &&
+        state.binding !== 'Pagination dots' &&
+        state.binding !== 'Pagination dot' &&
         state.id !== 'segmented-option-selected-hidden-label';
       return state.facts.visibleLabel !== expected;
     }).map(state => state.id);

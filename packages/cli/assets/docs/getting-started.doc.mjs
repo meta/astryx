@@ -54,13 +54,33 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Then run `{@command init}` to install the AI agent cheat sheet (AGENTS.md/CLAUDE.md). It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
+          text: "Then run `{@command init}` to install the AI agent cheat sheet: AGENTS.md, plus a GEMINI.md import of it, and the same block in CLAUDE.md when the project has one. It's non-interactive; no prompts; so it's safe for AI agents, CI, and scripts. Add `--all` for pointers to the theme and page-building workflows.",
         },
         {
           type: 'code',
           lang: 'bash',
           label: 'Terminal',
           code: `{@command init}`,
+        },
+      ],
+    },
+    {
+      id: 'upgrade',
+      title: 'Upgrade',
+      content: [
+        {
+          type: 'prose',
+          text: 'Upgrade every Astryx package your app lists in one command, to the same release. Each theme names the exact Core release it works with, so a theme left on an older release no longer matches the new Core.',
+        },
+        {
+          type: 'code',
+          lang: 'bash',
+          label: 'Terminal',
+          code: `{@pm install @astryxdesign/core@latest @astryxdesign/theme-neutral@latest @astryxdesign/cli@latest}\n{@command upgrade --from <old Core version> --apply}`,
+        },
+        {
+          type: 'prose',
+          text: "Add every other Astryx package your app lists to the same command, and pass the Core version you had before to `--from`. If your package manager holds new releases back, exempt the whole `@astryxdesign/*` scope; in pnpm, `minimumReleaseAgeExclude: ['@astryxdesign/*']`. Exempting only some of its packages installs packages from different releases side by side.",
         },
       ],
     },
@@ -247,7 +267,7 @@ cd astryx/apps/example-nextjs
           lang: 'bash',
           label: 'Terminal',
           code: `{@command component}          # list all components
-{@command component Button}   # props, usage, theming for Button
+{@command component Button}   # import, usage and props for Button (--detail full adds theming)
 {@command docs}               # list all doc topics
 {@command template --list}    # available page templates
 {@command docs tokens}        # spacing, color, radius reference`,

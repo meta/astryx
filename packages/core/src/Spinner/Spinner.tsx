@@ -4,39 +4,51 @@
 
 /**
  * @file Spinner.tsx
- * @input Uses React, i18n (useTranslator), StyleX, SVG rendering
+ * @input Uses React, i18n (useComponentTranslator), StyleX, SVG rendering
  * @output Exports Spinner component, SpinnerProps, SpinnerSize, SpinnerShade types
  * @position Core implementation of spinner loading indicator
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Spinner/Spinner.doc.mjs
- * - /packages/core/src/Spinner/Spinner.test.tsx
+ * - /packages/core/src/Spinner/Spinner.test.tsx and __tests__/SpinnerMotion.a11y.chromium.spec.ts (rotor timing)
  * - /packages/core/src/Spinner/index.ts
  * - /apps/storybook/stories/Spinner.stories.tsx
  * - /packages/cli/assets/templates/blocks/components/Spinner/ (showcase blocks)
  */
 
-import {useId, type ReactNode} from 'react';
+import {use, useMemo, useRef, type ReactNode} from 'react';
+import {SpinnerOwnerContext} from './SpinnerOwnerContext';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars, durationVars, spacingVars} from '../theme/tokens.stylex';
+import {colorVars, spacingVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {Text} from '../Text/Text';
-import {mergeProps} from '../utils';
-import {useTranslator} from '../i18n';
+import {mergeProps} from '../utils/mergeProps';
+import {mergeRefs} from '../utils/mergeRefs';
+import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '../i18n/useComponentTranslator';
+import english from '../i18n/generated-english/Spinner/Spinner.generated';
+import {spinnerRotorStyles, syncRotationPhase} from './spinnerRotor';
+import {useThemeIndicator} from '../Indicator/useThemeIndicator';
+
+registerEnglishFallback(english);
 
 // =============================================================================
 // Constants
 // =============================================================================
 
 /**
- * Default fraction of the ring the moving arc covers. The canvas ring this
- * replaces swept 135deg, not the 270deg its constant's comment claimed.
+ * The fraction of the ring the arc covers: SPINNER_ARC_FRACTION. StyleX reads
+ * only a literal in this file, and a test pins the two together.
  *
  * Themeable via `--spinner-arc-fraction`, declared alongside the other public
  * vars in `sizeStyles` below. Only the inline `strokeDasharray` attribute
- * (the pre-stylesheet render — see its own comment) still reads this
- * constant directly; the CSS side composes the dash from the live var.
+ * (the pre-stylesheet render) still reads the constant directly; the CSS side
+ * composes the dash from the live var.
  */
 const ARC_FRACTION = 0.375;
 
@@ -50,10 +62,9 @@ const SIZES = {
 };
 
 /**
- * Opacity the track is drawn at, per shade. `77 / 255` is the `4D` the onMedia
- * track used to append to the token's hex — the same composite, but applied as
- * `stroke-opacity` to a color off the cascade, so it no longer depends on the
- * token being hex notation and it applies to a themed color too.
+ * Opacity the track is drawn at, per shade. It is `stroke-opacity` over the
+ * shade's color, so it does not depend on the color notation and it also
+ * applies to a themed color.
  */
 const TRACK_OPACITY: Record<SpinnerShade, number> = {
   default: 1,
@@ -76,11 +87,10 @@ const RESOLVED_GEOMETRY_VARS = [RESOLVED_DIAMETER, RESOLVED_STROKE];
  * The composed box size: diameter plus a stroke width on each side.
  *
  * It is deliberately NOT registered, unlike the pair above. The element reads
- * it through an inline `width`/`height` with the size's own default as the
- * `var()` fallback, so a render with no stylesheet — where nothing declares
- * it — still sizes the box the way it always did. A registered property always
- * has a value (its `initial-value`), which would swallow that fallback and
- * collapse the box to zero.
+ * it through an inline `width`/`height`, with the size's own default as the
+ * `var()` fallback. So a render with no stylesheet still sizes the box at that
+ * default. A registered property always has a value (its `initial-value`),
+ * which would swallow that fallback and collapse the box to zero.
  */
 const BOX_SIZE = '--_spinner-box-size';
 
@@ -146,89 +156,18 @@ function registerSpinnerVars(): void {
 // elide.
 registerSpinnerVars();
 
-/**
- * Pin every ring's dash motion to the document timeline's origin instead of
- * its own start time, so spinners mounted seconds apart stay in phase.
- *
- * Setting `startTime` is exact where arithmetic on a clock read is not: a
- * negative `animation-delay` computed at mount is only as good as the gap
- * between reading the clock and the frame the animation starts in, which at
- * 10x CPU throttling measured 116deg of drift (from when this animated a
- * literal rotation; the same drift risk applies to the dash offset now).
- *
- * Rings are collected and pinned in one frame because `getAnimations()`
- * resolves style and `startTime` dirties it again, so pinning them one at a
- * time makes each mount re-force what the previous one invalidated — 53 style
- * recalcs for 38 spinners against 19 batched.
- */
-const pendingRings = new Set<SVGSVGElement>();
-let flushScheduled = false;
-
-function pinRingsToTimelineOrigin(): void {
-  flushScheduled = false;
-  const animations: Animation[] = [];
-  for (const svg of pendingRings) {
-    // The animation now runs on the arc <circle>, a descendant of the ring
-    // this ref sits on (#6253), so it needs subtree:true to be found here.
-    animations.push(...svg.getAnimations({subtree: true}));
-  }
-  pendingRings.clear();
-  for (const animation of animations) {
-    animation.startTime = 0;
-  }
-}
-
-/**
- * Ref callback for the ring: the one place a mounted ring touches the DOM.
- *
- * It reads nothing back — the geometry is resolved by the cascade, not in JS.
- */
-function syncRotationPhase(
-  svg: SVGSVGElement | null,
-): (() => void) | undefined {
-  if (svg == null) {
-    return undefined;
-  }
-  // jsdom implements no Web Animations, and this runs in every consumer's
-  // component tests.
-  if (typeof svg.getAnimations !== 'function') {
-    return undefined;
-  }
-  pendingRings.add(svg);
-  if (!flushScheduled) {
-    flushScheduled = true;
-    requestAnimationFrame(pinRingsToTimelineOrigin);
-  }
-  return () => {
-    pendingRings.delete(svg);
-  };
-}
-
-// =============================================================================
-// Animation
-// =============================================================================
-
-/**
- * Moves the dash around a stationary circle instead of rotating the whole
- * ring. WebKit re-antialiases a rotating stroked shape's rounded cap
- * (`strokeLinecap: 'round'`, below) slightly differently at each intermediate
- * angle, which reads as a visible wobble on iOS Safari independent of
- * compositing (#6253) — confirmed by a real-device test against this exact
- * fix, since `willChange`/layer promotion alone (the earlier fix for #3617)
- * only smooths the rotation's motion, not the per-frame stroke rasterization.
- * A static circle with an animated `stroke-dashoffset` never rotates, so
- * WebKit never re-rasterizes the cap at an intermediate angle at all.
- */
-const dashMotion = stylex.keyframes({
-  '0%': {strokeDashoffset: '0px'},
-  '100%': {strokeDashoffset: `calc(var(${RESOLVED_DIAMETER}) * -${PI})`},
-});
-
 // =============================================================================
 // Styles
 // =============================================================================
 
 const styles = stylex.create({
+  // A theme's spinner picture takes the whole box, in the ring's grid cell.
+  themeSpinner: {
+    display: 'block',
+    gridArea: '1 / 1',
+    width: '100%',
+    height: '100%',
+  },
   wrapper: {
     display: 'inline-flex',
     flexDirection: 'column',
@@ -246,37 +185,23 @@ const styles = stylex.create({
     // the wrapper — a custom property inherits either way.
     [RESOLVED_DIAMETER]: 'var(--spinner-diameter)',
     [RESOLVED_STROKE]: 'var(--spinner-stroke-width)',
-    // The size of the box, composed here and applied as an inline style at the
-    // element, so that the box and the drawn ring come from the same two vars
-    // and a themed size moves both together — without the sizing moving from
-    // an inline style to a rule, which would hand a caller's `style={{width}}`
-    // a precedence over the box that it has never had.
+    // The box size is composed here and applied as an inline style. The box
+    // and the ring read the same two vars, so a themed size moves both. A
+    // rule instead would let a caller's `style={{width}}` override the box.
     [BOX_SIZE]: `calc(var(${RESOLVED_DIAMETER}) + var(${RESOLVED_STROKE}) * 2)`,
 
-    // The box is the ring's size, and a host does not get to take that away.
-    //
-    // `overflow: hidden` used to sit here, carried over from the canvas ring
-    // this component no longer draws. It clipped nothing — the painted circle
-    // is inscribed in the box, so hiding and showing the overflow render
-    // byte-identical pixels at every size, every shade, the labelled case and
-    // every rotation angle. What it did do is remove the floor under this box:
-    // a flex item whose overflow is not `visible` has an automatic minimum
-    // size of zero, so a narrow flex host was free to compress the box while
-    // the ring kept drawing at the size its own attributes ask for, and then
-    // the clip cut the ring off at the box edge. Ordinary rows hit it — a
-    // spinner beside a label in a 140px row lost 4px of its ring, one beside a
-    // `flex: 1 0 100px` sibling lost half of it — with nothing reporting a
-    // problem, because a sliced ring still spins.
-    //
-    // `flex-shrink: 0` then states the invariant directly rather than leaving
-    // it to the automatic minimum size, which a host takes away again the
-    // moment it sets `min-width: 0` on its items. A spinner that does not fit
-    // overflows its host visibly instead of being silently sliced.
+    // The ring draws at its own size, so a compressed box cuts it off at its
+    // edge. A flex host must not compress the box. A non-visible
+    // overflow, or a host that sets `min-width: 0` on its items, removes the
+    // automatic minimum size. `flex-shrink: 0` keeps the box at its size, and
+    // a spinner that does not fit overflows its host.
     flexShrink: 0,
   },
   ring: {
     backfaceVisibility: 'hidden',
     display: 'block',
+    // The track and the rotor share the one grid cell, stacked and centred.
+    gridArea: '1 / 1',
     // The frame is the box, read from the same composed var the span is sized
     // from — not from the size constant, which a theme cannot reach, and not
     // from a percentage, which needs the grid area to be a definite size in
@@ -285,14 +210,18 @@ const styles = stylex.create({
     // One expression, one source of truth, resolves in any layout.
     width: `var(${BOX_SIZE})`,
     height: `var(${BOX_SIZE})`,
-    // The svg is sized in CSS (100% of the span) rather than from the size
-    // constant, so one user unit is one CSS pixel AND the frame follows a
-    // themed diameter: the span's box is `diameter + 2 x stroke`, both public
-    // vars, so ring and frame move together. Sizing it from the constant
-    // instead left the svg larger than the box the moment a theme changed the
-    // diameter — an overflowing grid item aligns to start rather than centre,
-    // which put the ring 1.5-3.3px off across the four sizes.
+    // The svg is sized in CSS, 100% of the span, so one user unit is one CSS
+    // pixel and the frame follows a themed diameter. An svg sized from the
+    // size constant is larger than the box when a theme changes the diameter.
+    // An overflowing grid item then aligns to start, not centre.
     overflow: 'visible',
+  },
+  // The rotor is the frame's size, so it turns about the ring's centre.
+  rotor: {
+    display: 'block',
+    gridArea: '1 / 1',
+    width: `var(${BOX_SIZE})`,
+    height: `var(${BOX_SIZE})`,
   },
   circle: {
     fill: 'none',
@@ -322,7 +251,7 @@ const styles = stylex.create({
   // pattern against the path length the UA measures on its own approximation
   // of the circle — 87.398 against the 87.965 of pi x 28 — which shortens the
   // default arc by 0.64% and moves the cap by half a pixel. Composing the
-  // lengths keeps the default byte-identical to what it drew before.
+  // lengths keeps the default arc exact.
   //
   // The fraction itself also rides a public var (`--spinner-arc-fraction`),
   // unregistered like the other three color/geometry public vars — it is
@@ -330,16 +259,6 @@ const styles = stylex.create({
   // `0` the way the registered length pair guards against, so it needs no
   // registration.
   arc: {
-    // Slow the motion dramatically under reduced-motion rather than freezing
-    // it (a frozen spinner reads as broken), matching ProgressBar's approach.
-    // The role="status" + "Loading" label still convey busy state (obs-6).
-    animationDuration: {
-      default: durationVars['--duration-slow-min'],
-      '@media (prefers-reduced-motion: reduce)': '3s',
-    },
-    animationIterationCount: 'infinite',
-    animationName: dashMotion,
-    animationTimingFunction: 'linear',
     stroke: 'var(--spinner-color)',
     transform: 'rotate(-90deg)',
     strokeDasharray: `calc(var(${RESOLVED_DIAMETER}) * ${PI} * var(--spinner-arc-fraction)) calc(var(${RESOLVED_DIAMETER}) * ${PI} * (1 - var(--spinner-arc-fraction)))`,
@@ -347,28 +266,19 @@ const styles = stylex.create({
   track: {stroke: 'var(--spinner-track-color)'},
 });
 
-// What each named `size` and `shade` resolve to. Both groups DECLARE the four
-// public vars, on the element that carries the `spinner` theme target, and
-// everything downstream reads them — so a theme's `@layer astryx-theme` rule
-// against `.astryx-spinner[data-size="xl"]` overrides the default the same way it does for
-// `--tree-list-indent` or `--button-focus-offset`, e.g.
+// What each named `size` and `shade` resolve to. Both groups declare the
+// public vars on the element that carries the `spinner` theme target, and
+// everything downstream reads them. So a theme rule on
+// `.astryx-spinner[data-size="xl"]` overrides the default, for example
 // spinner: { 'size:xl': { '--spinner-diameter': '40px' } }.
 //
-// Declaring is only safe because #5410 moved the compiled StyleX CSS inside
-// `@layer astryx-base`. Before it, StyleX emitted custom-property
-// declarations at priority 0 and therefore OUTSIDE its layers, and an
-// unlayered declaration beats every layer — so a StyleX-declared
-// `--spinner-diameter: 10px` shadowed the theme's own rule no matter how
-// specific the theme got. An earlier revision of this component worked around
-// that by never declaring the public var and reading it with the default as a
-// `var()` fallback; that is no longer necessary, and the fallback shape has a
-// cost of its own — with nothing declaring the var,
-// `theme-var-reachability.js` cannot find an element to check, so a documented
-// var reads as unreachable.
-// Arc fraction is not itself size-dependent, but it declares alongside the
-// two vars that are, on the same per-size condition (`!hasLabel` gate at the
-// call site) — it needs a home on whichever element carries the theme
-// target, and this is the object already wired to be there.
+// The compiled StyleX CSS is inside `@layer astryx-base`, so a theme layer
+// overrides these declarations. Declaring the vars, rather than reading them
+// with a `var()` fallback, also lets `theme-var-reachability.js` find the
+// element that carries each documented var.
+//
+// The arc fraction does not change with size. It is declared with the size
+// vars because they are on the element that carries the theme target.
 const sizeStyles = stylex.create({
   sm: {
     '--spinner-diameter': `${SIZES.sm.diameter}px`,
@@ -411,9 +321,8 @@ const shadeStyles = stylex.create({
   },
 });
 
-// The track's alpha is a property, not a color: it composites over whatever
-// color the shade or the theme supplies. `77 / 255` is the `4D` the onMedia
-// token's hex used to carry.
+// The track's alpha is a property, not a color: it composites over the color
+// that the shade or the theme supplies.
 const trackOpacityStyles = stylex.create({
   default: {strokeOpacity: TRACK_OPACITY.default},
   subtle: {strokeOpacity: TRACK_OPACITY.subtle},
@@ -458,9 +367,11 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Visible content displayed below the spinner.
    * Accepts a string or ReactNode for rich content.
    *
-   * When `label` is a string, the visible text also provides the accessible
-   * name of the status element (via aria-labelledby, avoiding a duplicate
-   * announcement) unless `aria-label` is explicitly set.
+   * With a label, the outer element is the progressbar, and the label sits
+   * inside it. A string label with text is its `aria-label`, unless an
+   * `aria-label` with text is set; a caller `aria-labelledby` names it first.
+   * `null`, `undefined`, `true`, `false`, or an empty or blank string renders
+   * as no label.
    *
    * @example
    * ```
@@ -473,6 +384,10 @@ export interface SpinnerProps extends BaseProps<HTMLSpanElement> {
    * Test ID for the root element.
    */
   'data-testid'?: string;
+}
+
+function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
 }
 
 // =============================================================================
@@ -507,33 +422,68 @@ export function Spinner({
   const frameSize = diameter + border * 2;
   const circumference = Math.PI * diameter;
   const arcLength = circumference * ARC_FRACTION;
-  const hasLabel = label != null;
-  const labelId = useId();
-  const t = useTranslator();
+  // An empty or blank string label has nothing to show, so it renders as no
+  // label.
+  const hasLabel =
+    isRenderable(label) && (typeof label !== 'string' || hasText(label));
+  const t = useComponentTranslator();
+  const spinnerRef = useRef<HTMLSpanElement>(null);
+  const rootRef = useMemo(() => mergeRefs(spinnerRef, ref), [ref]);
 
-  // When a visible string label renders (and no explicit aria-label is set),
-  // name the status element from the visible Text via aria-labelledby instead
-  // of duplicating the same string as aria-label — the duplicate would be
-  // announced twice by screen readers (WCAG 4.1.2).
-  const namedByVisibleLabel =
-    hasLabel && typeof label === 'string' && ariaLabel == null;
+  // An empty or blank string gives no accessible name, so the next source
+  // in the order applies.
+  const callerAriaLabel = hasText(ariaLabel) ? ariaLabel : undefined;
+  const stringLabel = hasText(label) ? label : undefined;
 
-  // Resolve accessible name: explicit aria-label > string label > the
-  // localized default. The fallback is AT-facing text, so it goes through the
-  // translation runtime like visible text does.
+  // The translated default is assistive-technology text, so it comes from
+  // the catalog.
   const resolvedAriaLabel =
-    ariaLabel ??
-    (typeof label === 'string' ? label : undefined) ??
-    t('@astryx.spinner.loading');
+    callerAriaLabel ?? stringLabel ?? t('@astryx.spinner.loading');
+  const isNamedByLabel =
+    stringLabel != null &&
+    callerAriaLabel == null &&
+    !hasText(restProps['aria-labelledby']);
 
+  // Only a standalone Spinner announces. A Core component that composes it
+  // owns the task and silences it through the internal SpinnerOwnerContext;
+  // app code hides it with `aria-hidden`. A caller `role` other than
+  // progressbar also keeps it silent, as it shipped, so app code that
+  // silenced a composed ring that way keeps working; new code uses
+  // `aria-hidden`.
+  const isComposedInOwner = use(SpinnerOwnerContext);
+  const isHidden =
+    restProps['aria-hidden'] === true || restProps['aria-hidden'] === 'true';
+  const callerRole = restProps.role;
+  const hasShippedSilentRole =
+    callerRole != null && callerRole !== 'progressbar';
+  useAnnounceRenderedText(
+    spinnerRef,
+    !isComposedInOwner && !isHidden && !hasShippedSilentRole,
+    '',
+    {
+      skipFirstRender: true,
+      fallbackText: resolvedAriaLabel,
+    },
+  );
+
+  // The root is the one progressbar, with or without a label. An
+  // indeterminate progress indicator has no aria-valuenow. The caller's props
+  // come last. Its `aria-*` props and `aria-hidden` apply to the whole
+  // progressbar, and its `role` replaces `progressbar`, as it shipped.
+  const indicatorProps = {
+    role: 'progressbar',
+    'aria-label': resolvedAriaLabel,
+    'data-testid': testId,
+    ...restProps,
+  };
+
+  const ThemeSpinner = useThemeIndicator('spinner');
   const spinner = (
     <span
-      ref={hasLabel ? undefined : ref}
-      role="status"
-      aria-label={namedByVisibleLabel ? undefined : resolvedAriaLabel}
-      aria-labelledby={namedByVisibleLabel ? labelId : undefined}
-      data-testid={hasLabel ? undefined : testId}
-      {...(hasLabel ? {} : restProps)}
+      ref={hasLabel ? undefined : rootRef}
+      // With a label, the root is the progressbar and this span only draws
+      // the ring.
+      {...(hasLabel ? {} : indicatorProps)}
       {...mergeProps(
         hasLabel ? '' : themeProps('spinner', {size, shade}),
         stylex.props(
@@ -548,48 +498,64 @@ export function Spinner({
           !hasLabel && xstyle,
         ),
         hasLabel ? undefined : className,
-        // The box is sized here, after the caller's `style`, exactly as it was
-        // before the geometry became themeable: the component's own size wins
-        // over a `style={{width}}` a caller passes, and the precedence between
-        // the two is unchanged by this PR. What the value is made of has
-        // changed — it is the composed var rather than a number — so a themed
-        // diameter moves the box with the ring. The fallback is the size's own
-        // frame, for the render where no stylesheet has declared the var.
+        // The box is sized after the caller's `style`, so the component's
+        // own size wins over a caller's `style={{width}}`. The value is the
+        // composed var, so a themed diameter moves the box with the ring. The
+        // fallback is the size's own frame, for a render where no stylesheet
+        // declares the var.
         {
           ...(hasLabel ? {} : style),
           width: `var(${BOX_SIZE}, ${frameSize}px)`,
           height: `var(${BOX_SIZE}, ${frameSize}px)`,
         },
       )}>
-      <svg
-        ref={syncRotationPhase}
-        width={frameSize}
-        height={frameSize}
-        aria-hidden="true"
-        {...stylex.props(styles.ring)}>
-        <circle
-          cx="50%"
-          cy="50%"
-          r={diameter / 2}
-          strokeWidth={border}
-          {...stylex.props(
-            styles.circle,
-            styles.track,
-            trackOpacityStyles[shade],
-          )}
-        />
-        <circle
-          cx="50%"
-          cy="50%"
-          r={diameter / 2}
-          strokeWidth={border}
-          // The size's own dash, for the render with no stylesheet. The rule
-          // above composes the same lengths from the resolved diameter, so a
-          // themed ring keeps this fraction of arc rather than this length.
-          strokeDasharray={`${arcLength} ${circumference - arcLength}`}
-          {...stylex.props(styles.circle, styles.arc)}
-        />
-      </svg>
+      {ThemeSpinner ? (
+        <ThemeSpinner state="busy" xstyle={styles.themeSpinner} />
+      ) : (
+        <>
+          {/* The track is zero-sized by attribute. With no stylesheet, the
+            rotor's arc alone fills the box, instead of two discs side by side.
+            `ring` sizes both to the box. */}
+          <svg
+            width={0}
+            height={0}
+            aria-hidden="true"
+            {...stylex.props(styles.ring)}>
+            <circle
+              cx="50%"
+              cy="50%"
+              r={diameter / 2}
+              strokeWidth={border}
+              {...stylex.props(
+                styles.circle,
+                styles.track,
+                trackOpacityStyles[shade],
+              )}
+            />
+          </svg>
+          <span
+            ref={syncRotationPhase}
+            aria-hidden="true"
+            {...stylex.props(styles.rotor, spinnerRotorStyles.turn)}>
+            <svg
+              width={frameSize}
+              height={frameSize}
+              {...stylex.props(styles.ring)}>
+              <circle
+                cx="50%"
+                cy="50%"
+                r={diameter / 2}
+                strokeWidth={border}
+                // The size's own dash, for the render with no stylesheet. The rule
+                // above composes the same lengths from the resolved diameter, so a
+                // themed ring keeps this fraction of arc rather than this length.
+                strokeDasharray={`${arcLength} ${circumference - arcLength}`}
+                {...stylex.props(styles.circle, styles.arc)}
+              />
+            </svg>
+          </span>
+        </>
+      )}
     </span>
   );
 
@@ -599,9 +565,8 @@ export function Spinner({
 
   return (
     <div
-      ref={ref as React.Ref<HTMLDivElement>}
-      data-testid={testId}
-      {...restProps}
+      ref={rootRef}
+      {...indicatorProps}
       {...mergeProps(
         themeProps('spinner', {size, shade}),
         stylex.props(
@@ -615,7 +580,12 @@ export function Spinner({
       )}>
       {spinner}
       {typeof label === 'string' ? (
-        <Text id={labelId} type="body" weight="bold">
+        // When the string is the progressbar's name, its visible copy is
+        // hidden: Chromium still exposes a progressbar's text children.
+        <Text
+          type="body"
+          weight="bold"
+          aria-hidden={isNamedByLabel || undefined}>
           {label}
         </Text>
       ) : (

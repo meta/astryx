@@ -17,6 +17,11 @@
 import {useCallback, useRef} from 'react';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {isRtlElement} from './isRtlElement';
+import {
+  findTypeaheadMatch,
+  nextTypeaheadBuffer,
+  isShortcutChord,
+} from '../utils/typeaheadMatch';
 
 /** Keys handled by the tree keyboard model (used to gate typeahead). */
 const NAVIGATION_KEYS = new Set([
@@ -163,9 +168,10 @@ export interface UseTreeFocusReturn<T extends HTMLElement = HTMLElement> {
   handleKeyDown: (e: React.KeyboardEvent) => void;
 
   /**
-   * Focus handler to attach to the container's `onFocus`. Keeps the roving tab
-   * stop in sync when `hasRovingTabIndex` is enabled; a no-op otherwise, so it
-   * is always safe to attach.
+   * Focus handler to attach to the container's `onFocus`. When
+   * `hasRovingTabIndex` is enabled it moves the roving tab stop to the enabled
+   * item that owns the focus target (a click or programmatic focus included);
+   * a no-op otherwise, so it is always safe to attach.
    */
   handleFocus: (e: React.FocusEvent) => void;
 
@@ -235,8 +241,12 @@ export function useTreeFocus<T extends HTMLElement = HTMLElement>(
   options: UseTreeFocusOptions = {},
 ): UseTreeFocusReturn<T> {
   // The flag is pinned off here so an untyped options object cannot smuggle
-  // it through the public hook.
-  return useTreeFocusInternal<T>({...options, matchLabelledBy: false});
+  // it through the public hook, and the internal stop move stays internal.
+  const {takeTabStop: _takeTabStop, ...result} = useTreeFocusInternal<T>({
+    ...options,
+    matchLabelledBy: false,
+  });
+  return result;
 }
 
 /**
@@ -256,13 +266,25 @@ export type UseTreeFocusInternalOptions = UseTreeFocusOptions & {
   matchLabelledBy?: boolean;
 };
 
+/** What the package's own components get beyond the public hook. */
+export type UseTreeFocusInternalReturn<T extends HTMLElement = HTMLElement> =
+  UseTreeFocusReturn<T> & {
+    /**
+     * With `hasRovingTabIndex`, makes `item` the tree's one Tab stop, by the
+     * same rule the hook's own moves follow: a disabled or hidden row never
+     * takes it, and the stop stays where it is. TreeList calls it when it
+     * moves focus to a collapsing row.
+     */
+    takeTabStop: (item: HTMLElement) => void;
+  };
+
 /**
  * The implementation behind {@link useTreeFocus}. Not exported from the
  * package; the public hook calls it without the internal options.
  */
 export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
   options: UseTreeFocusInternalOptions = {},
-): UseTreeFocusReturn<T> {
+): UseTreeFocusInternalReturn<T> {
   const {
     itemSelector = '[role="treeitem"]',
     isItemDisabled,
@@ -427,15 +449,16 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       currentIndex: number,
     ): void => {
       const state = typeaheadRef.current;
+      // The same buffer step as useTypeahead: a repeat means "next match", and
+      // a lone combining mark typed first is not a letter to jump to.
+      const nextBuffer = nextTypeaheadBuffer(state.buffer, e.key);
+      if (nextBuffer == null) {
+        return;
+      }
       if (state.timer != null) {
         clearTimeout(state.timer);
       }
-      // "aa" would match nothing; a repeat means "next match" (useTypeahead).
-      const char = e.key.toLowerCase();
-      const isRepeatSameChar =
-        state.buffer.length > 0 &&
-        state.buffer.split('').every(c => c === char);
-      state.buffer = isRepeatSameChar ? char : state.buffer + char;
+      state.buffer = nextBuffer;
       state.timer = setTimeout(() => {
         typeaheadRef.current.buffer = '';
       }, typeaheadResetMs) as unknown as number;
@@ -449,11 +472,15 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
         ...items.slice(start + offset),
         ...items.slice(0, start + offset),
       ];
-      const match = ordered.find(
-        item =>
-          !itemDisabled(item) &&
-          itemLabelText(item, matchLabelledBy).toLowerCase().startsWith(query),
+      const enabled = ordered.filter(item => !itemDisabled(item));
+      // Case, accents, stroked letters and Turkish i fold away, and a typed
+      // mark prefers the exact match.
+      const matchIndex = findTypeaheadMatch(
+        enabled.map((_, i) => i),
+        i => itemLabelText(enabled[i], matchLabelledBy),
+        query,
       );
+      const match = matchIndex >= 0 ? enabled[matchIndex] : undefined;
       if (match != null) {
         e.preventDefault();
         focusItem(match);
@@ -470,20 +497,19 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       }
 
       const active = document.activeElement;
-      // Resolve the treeitem that owns focus: the nearest treeitem ancestor of
-      // the active element (never an outer treeitem that merely contains it).
+      // Resolve the item that owns focus: the nearest `itemSelector` ancestor
+      // of the active element (never an outer item that merely contains it).
       const activeItem =
-        active instanceof Element ? active.closest('[role="treeitem"]') : null;
+        active instanceof Element ? active.closest(itemSelector) : null;
       const currentIndex = items.findIndex(item => item === activeItem);
       const current = currentIndex >= 0 ? items[currentIndex] : undefined;
 
-      // Typeahead: printable single characters jump to the next matching item.
       if (
         typeahead &&
         e.key.length === 1 &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
+        !isShortcutChord(e) &&
+        // AltGr reports Alt too; the letter it types still jumps.
+        (!e.altKey || e.getModifierState('AltGraph')) &&
         NAVIGATION_KEYS.has(e.key) === false
       ) {
         runTypeahead(e, items, currentIndex);
@@ -525,19 +551,16 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           if (collapsedOf(current)) {
-            // Collapsed parent → expand.
             const id = idOf(current);
             if (id != null) {
               onToggleExpand?.(id);
             }
           } else if (expandedOf(current)) {
-            // Expanded parent → move to first child.
             const next = items[currentIndex + 1];
             if (next != null && levelOf(next) > levelOf(current)) {
               focusItem(next);
             }
           }
-          // Leaf → no-op.
           break;
         }
         case 'ArrowLeft': {
@@ -546,14 +569,11 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           if (expandedOf(current)) {
-            // Expanded parent → collapse.
             const id = idOf(current);
             if (id != null) {
               onToggleExpand?.(id);
             }
           } else {
-            // Otherwise → move to parent treeitem (nearest shallower item
-            // scanning upward in visible order).
             const currentLevel = levelOf(current);
             for (let i = currentIndex - 1; i >= 0; i--) {
               const candidate = items[i];
@@ -582,9 +602,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
           }
           e.preventDefault();
           const id = idOf(current);
-          // Activate the item: prefer the consumer's onActivate (e.g. click an
-          // inner link/button). Fall back to toggling expansion for a parent
-          // without its own action.
           const handled = onActivate ? onActivate(current, id) === true : false;
           if (!handled && current.getAttribute('aria-expanded') != null) {
             if (id != null) {
@@ -599,6 +616,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
     },
     [
       getItems,
+      itemSelector,
       typeahead,
       runTypeahead,
       focusEnabledFrom,
@@ -614,15 +632,51 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
   );
 
   /**
-   * Keep the roving stop pointing at whatever ended up focused (e.g. a click
-   * or programmatic focus) so the next Tab behaves correctly. No-op unless
-   * roving tabindex is enabled.
+   * Move the roving stop to the enabled item that owns the focus target (a
+   * click or programmatic focus included), so the next Tab leaves from there.
+   * Focus outside every item only repairs the stop. No-op unless roving
+   * tabindex is enabled.
    */
-  const handleFocus = useCallback(() => {
-    if (hasRovingTabIndex) {
-      syncTabStops();
-    }
-  }, [hasRovingTabIndex, syncTabStops]);
+  const handleFocus = useCallback(
+    (e: React.FocusEvent) => {
+      if (!hasRovingTabIndex) {
+        return;
+      }
+      const owner =
+        e.target instanceof Element ? e.target.closest(itemSelector) : null;
+      const items = getItems();
+      if (
+        owner instanceof HTMLElement &&
+        items.includes(owner) &&
+        !itemDisabled(owner)
+      ) {
+        moveTabStop(items, owner);
+      } else {
+        syncTabStops();
+      }
+    },
+    [
+      hasRovingTabIndex,
+      itemSelector,
+      getItems,
+      itemDisabled,
+      moveTabStop,
+      syncTabStops,
+    ],
+  );
+
+  const takeTabStop = useCallback(
+    (item: HTMLElement) => {
+      if (!hasRovingTabIndex || itemDisabled(item)) {
+        return;
+      }
+      const items = getItems();
+      if (items.includes(item)) {
+        moveTabStop(items, item);
+      }
+    },
+    [getItems, hasRovingTabIndex, itemDisabled, moveTabStop],
+  );
 
   return {
     treeRef,
@@ -630,5 +684,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
     handleFocus,
     focusFirst,
     focusLast,
+    takeTabStop,
   };
 }

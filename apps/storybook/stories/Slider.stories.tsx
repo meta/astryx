@@ -4,6 +4,9 @@
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Slider} from '@astryxdesign/core/Slider';
+import {Button} from '@astryxdesign/core/Button';
+import {TextInput} from '@astryxdesign/core/TextInput';
+import {Popover} from '@astryxdesign/core/Popover';
 
 const meta: Meta<typeof Slider> = {
   title: 'Core/Slider',
@@ -26,7 +29,7 @@ const meta: Meta<typeof Slider> = {
     disabledMessage: {
       control: 'text',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip.',
+        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover and keyboard focus and describes the thumb. A disabled thumb stays focusable with aria-disabled either way, and value changes stay blocked. Use this instead of wrapping a disabled Slider in Tooltip.',
     },
     min: {
       control: 'number',
@@ -111,6 +114,58 @@ export const CustomStep: Story = {
     max: 100,
     step: 10,
   },
+};
+
+export const TextValueWidths: Story = {
+  render: () => {
+    const [range, setRange] = useState<[number, number]>([20, 80]);
+    const [rating, setRating] = useState(3);
+    const [opacity, setOpacity] = useState(0.5);
+    const [blend, setBlend] = useState(0.4);
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+        <Slider
+          label="Price range"
+          min={0}
+          max={1000}
+          step={10}
+          value={range}
+          onChange={setRange}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Blend"
+          min={0}
+          max={0.8}
+          step={0.1}
+          value={blend}
+          onChange={setBlend}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Opacity"
+          min={0}
+          max={1}
+          step={0.1}
+          value={opacity}
+          onChange={setOpacity}
+          valueDisplay="text"
+        />
+        <Slider
+          label="Rating"
+          min={1}
+          max={5}
+          value={rating}
+          onChange={setRating}
+          valueDisplay="text"
+          formatValue={value =>
+            ['Bad', 'Not good', 'Okay', 'Good', 'Great'][value - 1] ?? ''
+          }
+        />
+      </div>
+    );
+  },
+  name: 'Text Value Widths',
 };
 
 export const WithFormatValue: Story = {
@@ -302,6 +357,174 @@ export const PressedState: Story = {
           onChange={() => {}}
           isDisabled
         />
+      </div>
+    );
+  },
+};
+
+export const TouchTracking: Story = {
+  name: 'Touch tracking',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Under a finger only the thumb takes a drag, through a touch target larger than it; a swipe from the track scrolls the page, and a tap on the track sets the value when the finger lifts. The value follows the finger’s travel past a 10 px start threshold, so the thumb never jumps to the finger, and a release coasts on before `onChangeEnd` reports the value.',
+      },
+    },
+  },
+  render: args => {
+    const [value, setValue] = useState(30);
+    const [range, setRange] = useState<[number, number]>([40, 40]);
+    const [ends, setEnds] = useState<string[]>([]);
+    const logEnd = (label: string) => (next: number | [number, number]) =>
+      setEnds(previous => [
+        ...previous.slice(-4),
+        `${label} ${Array.isArray(next) ? next.join('–') : next}`,
+      ]);
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 24}}>
+        <Slider
+          label="Brightness"
+          value={value}
+          onChange={setValue}
+          onChangeEnd={logEnd('Brightness')}
+          valueDisplay="text"
+          max={args.max == null ? undefined : Number(args.max)}
+        />
+        <Slider
+          label="Hours"
+          value={range}
+          onChange={setRange}
+          onChangeEnd={logEnd('Hours')}
+          valueDisplay="text"
+        />
+        <output data-testid="slider-change-end" aria-live="polite">
+          {ends.length === 0 ? 'No change committed yet' : ends.join(', ')}
+        </output>
+      </div>
+    );
+  },
+};
+
+export const InScrollingList: Story = {
+  name: 'In a scrolling list',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Sliders in a scrolling list: a vertical swipe that starts on a thumb scrolls the list, a horizontal one drags the thumb, and inside the scroller the thumb lifts only after the content touch delay.',
+      },
+    },
+  },
+  render: () => {
+    const [values, setValues] = useState(() =>
+      Array.from({length: 12}, (_, index) => (index * 37) % 100),
+    );
+    return (
+      <div
+        data-testid="slider-list"
+        style={{
+          height: 360,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 20,
+          padding: 16,
+        }}>
+        {values.map((value, index) => (
+          <Slider
+            key={index}
+            label={`Channel ${index + 1}`}
+            value={value}
+            onChange={(next: number) =>
+              setValues(previous =>
+                previous.map((current, i) => (i === index ? next : current)),
+              )
+            }
+          />
+        ))}
+      </div>
+    );
+  },
+};
+
+export const InARow: Story = {
+  name: 'In a row',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider beside a TextInput and a Button in a row that sizes its items to their content. The Slider takes the same default width as the TextInput, not the width of its label.',
+      },
+    },
+  },
+  render: () => {
+    const [value, setValue] = useState(40);
+    const [name, setName] = useState('');
+    return (
+      <div
+        data-testid="slider-row"
+        style={{display: 'flex', alignItems: 'flex-end', gap: 12, width: 800}}>
+        <Slider label="Volume" value={value} onChange={setValue} />
+        <TextInput label="Name" value={name} onChange={setName} />
+        <Button label="Apply" />
+      </div>
+    );
+  },
+};
+
+export const InASidebar: Story = {
+  name: 'In a sidebar',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider in a 160px sidebar that may shrink but never grows beside the main column. The sidebar keeps its width: a Slider sets no minimum width.',
+      },
+    },
+  },
+  render: () => {
+    const [value, setValue] = useState(40);
+    return (
+      <div style={{display: 'flex', width: 600}}>
+        <aside data-testid="slider-sidebar" style={{flex: '0 1 160px'}}>
+          <Slider label="Volume" value={value} onChange={setValue} />
+        </aside>
+        <main style={{flex: '1 1 auto', padding: 12}}>Main column</main>
+      </div>
+    );
+  },
+};
+
+export const InAPopover: Story = {
+  name: 'In a popover',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A Slider in a Popover that sizes to its content, beside a TextInput. The track takes the default width of the text field.',
+      },
+    },
+  },
+  render: () => {
+    const [isOpen, setIsOpen] = useState(true);
+    const [value, setValue] = useState(40);
+    const [name, setName] = useState('');
+    return (
+      <div style={{display: 'flex', gap: 16, alignItems: 'flex-start'}}>
+        <Popover
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          placement="below"
+          alignment="start"
+          label="Volume"
+          data-testid="slider-popover"
+          content={<Slider label="Volume" value={value} onChange={setValue} />}>
+          <Button label="Volume" />
+        </Popover>
+        <div data-testid="slider-popover-reference">
+          <TextInput label="Name" value={name} onChange={setName} />
+        </div>
       </div>
     );
   },

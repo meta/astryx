@@ -25,7 +25,8 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {spacingVars} from '../theme/tokens.stylex';
+import {isRenderable} from '../utils/isRenderable';
+import {focusVars, spacingVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
 import {TreeListItem} from './TreeListItem';
@@ -37,8 +38,18 @@ import type {
 import {themeProps} from '../utils/themeProps';
 import {useTreeFocusInternal} from '../hooks/useTreeFocus';
 import {LayoutChangeSnapshot} from '../motion/LayoutChangeSnapshot';
+import {useTouchPresentation} from '../utils/touchPresentation';
+import {
+  moveFocusLeftBehind,
+  noteFocusWithin,
+  type FocusWithin,
+} from '../utils/focusReturn';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {useFocusLeavingChange} from '../utils/useFocusLeavingChange';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {
   applyLayoutChangeTransition,
+  createAnimatedLayout,
   holdLayoutExit,
   playLayoutChange,
   releaseLayoutExit,
@@ -46,6 +57,51 @@ import {
   type AnimatedLayout,
   type LayoutChange,
 } from '../motion/animatedLayout';
+import {devPropError} from '../utils/devWarning';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+/**
+ * The clip a tree with no handle takes while it moves. Rows that glide up into
+ * a shorter tree show only inside it, so they never paint over the content
+ * after it. A table view clips to its bounds the same way. Only the bottom
+ * edge clips, past the reach of a row's focus ring.
+ */
+const MOVING_CLIP = `inset(-100vmax -100vmax calc(-1 * (${focusVars['--focus-outline-width']} + ${focusVars['--focus-outline-offset']})) -100vmax)`;
+
+const clipGenerations = new WeakMap<HTMLElement, number>();
+
+/** Clips `tree` with `MOVING_CLIP` until each finite motion in it settles. */
+function clipWhileMoving(tree: HTMLElement): void {
+  if (typeof tree.getAnimations !== 'function') {
+    return;
+  }
+  const moving = tree
+    .getAnimations({subtree: true})
+    .filter(
+      animation =>
+        animation.playState === 'running' &&
+        Number.isFinite(
+          animation.effect?.getComputedTiming().endTime ?? Infinity,
+        ),
+    );
+  if (moving.length === 0) {
+    return;
+  }
+  const generation = (clipGenerations.get(tree) ?? 0) + 1;
+  clipGenerations.set(tree, generation);
+  tree.style.setProperty('clip-path', MOVING_CLIP);
+  void Promise.allSettled(
+    moving.map(async animation => animation.finished),
+  ).then(() => {
+    if (clipGenerations.get(tree) === generation) {
+      clipGenerations.delete(tree);
+      tree.style.removeProperty('clip-path');
+    }
+  });
+}
 
 // =============================================================================
 // Types
@@ -237,10 +293,19 @@ export function TreeList({
   'aria-labelledby': ariaLabelledby,
   ref,
   onKeyDown: onKeyDownProp,
-  animatedLayout,
+  animatedLayout: animatedLayoutProp,
   ...restProps
 }: TreeListProps) {
+  if (process.env.NODE_ENV !== 'production' && !Array.isArray(items)) {
+    throw devPropError(
+      'TreeList',
+      'items',
+      "must be an array of items, for example items={[{id: 'docs', label: 'Docs'}]}. TreeList does not read children.",
+    );
+  }
   const headerId = useId();
+  // A header that renders nothing names nothing, so the tree keeps its own label.
+  const hasHeader = isRenderable(header);
 
   // Expanded keys from data: recomputed whenever items change.
   const expandedKeysFromProps = useMemo(
@@ -253,12 +318,24 @@ export function TreeList({
     Map<string, boolean>
   >(() => new Map());
 
-  // With an `animatedLayout` handle, a row's size change (its children shown
-  // or hidden) animates up to the handle's container: the rows and content after it glide, and
-  // the shown group plays its own entrance on the same timing
-  // (`architecture:react-component-runtime` INV12). Read through a ref
-  // because the tree element comes from the focus hook below.
+  // With an `animatedLayout` handle, a row's size change (its children shown or
+  // hidden) animates up to the handle's container: the rows and content after
+  // it glide, and the shown group plays its own entrance on the same timing.
+  // Read through a ref because the tree element comes from the focus hook
+  // below.
   const treeElementRef = useRef<HTMLUListElement | null>(null);
+  const {isTouch} = useTouchPresentation();
+  // Under a finger, a tree with no handle animates inside itself. The rows
+  // after a toggled row glide while its group fades on the same timing.
+  // Content after the tree takes its place at once, because only an app's own
+  // handle moves it. The tree renders no List, so its own handle carries no
+  // List calls.
+  const ownLayout = useMemo(
+    () => createAnimatedLayout(() => treeElementRef.current),
+    [],
+  );
+  const animatedLayout =
+    animatedLayoutProp ?? (isTouch ? ownLayout : undefined);
   // The rows expanded now, whatever expanded them (a click, the keyboard, or
   // `isExpanded` changed in `items`).
   const expandedIds = useMemo(() => {
@@ -281,9 +358,9 @@ export function TreeList({
     return out;
   }, [items, expandedKeysOverride, expandedKeysFromProps]);
   // Rows whose collapse is still playing its exit: their child group stays
-  // rendered (the exit makes it inert and gives up its space) until it ends
-  // (`spec:AST-105` FR4). Derived from the expanded rows as they change,
-  // during render, so the collapsing commit already keeps the group.
+  // rendered (the exit makes it inert and gives up its space) until it ends.
+  // Derived from the expanded rows as they change, during render, so the
+  // collapsing commit already keeps the group.
   const [exitingIds, setExitingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -317,10 +394,10 @@ export function TreeList({
       return next;
     });
   }, []);
-  // Every expansion change is measured before it lands (`spec:AST-105` FR1):
-  // LayoutChangeSnapshot calls this in the commit, before the DOM changes,
-  // for each row whose expansion changed. The row's own chevron (the Icon in
-  // its toggle, the first one in the row) turns on the glide's motion.
+  // Every expansion change is measured before it lands: LayoutChangeSnapshot
+  // calls this in the commit, before the DOM changes, for each row whose
+  // expansion changed. The row's own chevron (the Icon in its toggle, the first
+  // one in the row) turns on the glide's motion.
   const pendingLayoutRef = useRef<
     {
       change: LayoutChange;
@@ -347,8 +424,7 @@ export function TreeList({
       }
       // A changed row inside another changed row (a child left expanded when
       // its parent collapses) is not a change of its own: its group goes with
-      // the outer one, so the content after them moves once (`spec:AST-105`
-      // FR3).
+      // the outer one, so the content after them moves once.
       const outerOf = (row: HTMLElement): string | undefined =>
         [...rows].find(
           ([, other]) => other !== row && other.contains(row),
@@ -380,8 +456,78 @@ export function TreeList({
     },
     [animatedLayout, expandedIds],
   );
-  // Without a handle the chevrons keep the theme's own turn: a spring a
-  // handle set stays only while it is passed (`spec:AST-105` FR2).
+  // Focus inside a branch's child group when it collapses would be lost once
+  // the group goes (or turns inert for its exit). It moves to the collapsing
+  // row itself; focus anywhere else is not moved. The shared sequence notes it
+  // in the commit before the DOM changes and moves it once the collapse has
+  // committed. The tree's own document's last input decides the moved focus's
+  // ring.
+  const {ref: modalityRef} = useInteractionModalityTracking();
+  const noteCollapsingFocus = useFocusLeavingChange<
+    ReadonlySet<string>,
+    {focus: FocusWithin; ids: string[]}
+  >(
+    expandedIds,
+    // Every expanded row whose group holds focus, outermost first, found by
+    // walking up from the focused element: which of them collapsed is known
+    // only after the commit.
+    (previous: ReadonlySet<string>) => {
+      const tree = treeElementRef.current;
+      const active = tree?.ownerDocument.activeElement;
+      if (tree == null || active == null || !tree.contains(active)) {
+        return null;
+      }
+      let focus: FocusWithin | null = null;
+      const ids: string[] = [];
+      for (
+        let element = active.parentElement;
+        element != null && element !== tree;
+        element = element.parentElement
+      ) {
+        const id = element.parentElement?.dataset.treeId;
+        if (
+          element.getAttribute('role') === 'group' &&
+          id != null &&
+          previous.has(id)
+        ) {
+          focus = noteFocusWithin(element);
+          ids.unshift(id);
+        }
+      }
+      return focus == null ? null : {focus, ids};
+    },
+    (noted, expanded) => {
+      // The outermost row that collapsed: a row inside it goes with it.
+      const id = noted.ids.find(candidate => !expanded.has(candidate));
+      if (id == null) {
+        return;
+      }
+      const row = treeElementRef.current?.querySelector<HTMLElement>(
+        `[data-tree-id="${CSS.escape(id)}"]`,
+      );
+      const moved = moveFocusLeftBehind(
+        noted.focus,
+        row,
+        row?.querySelector(':scope > [role="group"]') ?? null,
+      );
+      // The row focus moved to holds the tree's one Tab stop, unless it is
+      // disabled.
+      if (moved && row != null) {
+        takeTabStop(row);
+      }
+    },
+  );
+  const beforeExpansionChange = useCallback(
+    (previous: ReadonlySet<string>) => {
+      noteCollapsingFocus(previous);
+      if (animatedLayout != null) {
+        measureChanges(previous);
+      }
+    },
+    [animatedLayout, measureChanges, noteCollapsingFocus],
+  );
+  // Without a handle the chevrons keep the theme's own turn: a spring a handle
+  // set stays only while it is passed.
   useLayoutEffect(() => {
     if (animatedLayout != null) {
       return;
@@ -476,15 +622,19 @@ export function TreeList({
         endAll();
       }
     }
-  }, [expandedIds, animatedLayout, endExit]);
+    const tree = treeElementRef.current;
+    if (pendings.length > 0 && animatedLayout === ownLayout && tree != null) {
+      clipWhileMoving(tree);
+    }
+  }, [expandedIds, animatedLayout, ownLayout, endExit]);
 
-  const {treeRef, handleKeyDown, handleFocus} =
+  const {treeRef, handleKeyDown, handleFocus, takeTabStop} =
     useTreeFocusInternal<HTMLUListElement>({
       onToggleExpand: handleToggle,
       onActivate: activateItem,
       hasRovingTabIndex: true,
-      // Rows are named by their label (AR1); typeahead matches that label, not
-      // the chevron toggle, start content or description.
+      // Rows are named by their label; typeahead matches that label, not the
+      // chevron toggle, start content or description.
       matchLabelledBy: true,
       // Rows of a group still playing its collapse are gone already.
       itemSelector: '[role="treeitem"]:not([data-tree-exiting] *)',
@@ -492,6 +642,7 @@ export function TreeList({
   useLayoutEffect(() => {
     treeElementRef.current = treeRef.current;
   });
+  const mergedTreeRef = useMergedRefs(treeRef, modalityRef);
 
   const handleRootKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -513,7 +664,6 @@ export function TreeList({
   const hasExpandableItems = items.some(
     item => item.children != null && item.children.length > 0,
   );
-
   function renderItems(
     items: TreeListItemData[],
     nestedLevel: number,
@@ -597,22 +747,20 @@ export function TreeList({
         style,
       )}
       {...restProps}>
-      {header != null && (
+      {hasHeader && (
         <div id={headerId} {...stylex.props(styles.header)}>
           {header}
         </div>
       )}
-      {animatedLayout != null && (
-        <LayoutChangeSnapshot
-          value={expandedIds}
-          onBeforeChange={measureChanges}
-        />
-      )}
+      <LayoutChangeSnapshot
+        value={expandedIds}
+        onBeforeChange={beforeExpansionChange}
+      />
       <ul
-        ref={treeRef}
+        ref={mergedTreeRef}
         role="tree"
-        aria-label={header != null ? undefined : ariaLabel}
-        aria-labelledby={header != null ? headerId : ariaLabelledby}
+        aria-label={hasHeader ? undefined : ariaLabel}
+        aria-labelledby={hasHeader ? headerId : ariaLabelledby}
         onFocus={handleFocus}
         {...stylex.props(styles.list)}>
         {renderItems(items, 0, [])}

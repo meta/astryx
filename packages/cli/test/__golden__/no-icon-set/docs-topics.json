@@ -101,9 +101,10 @@
         "icon-registry",
         "building-a-theme-family",
         "token-utilities",
+        "theme-api-reference",
         "usetheme-hook"
       ],
-      "skeleton": "67521830da2f078f4335b843b78812e05919c7f7b976f089bfcf8c3d1552c496",
+      "skeleton": "b1998b47b0625d29ecb2426fe852087d740a4d336d902317ffdd70cb9e08d461",
       "mentions": []
     },
     "browser-support": {
@@ -113,10 +114,11 @@
         "which-features-set-the-floor",
         "which-components-are-affected",
         "what-astryx-guarantees",
+        "the-on-screen-keyboard",
         "supporting-older-browsers",
         "how-these-tiers-move-over-time"
       ],
-      "skeleton": "98bdd1d0e1db35f5ad03896962be51d2f21679c3f3cd25cf724045778a959b5e",
+      "skeleton": "39f75a28e70dc8923b69c2979c5d4ae2f37084be07fa00d6a10e42af248d96d3",
       "mentions": []
     },
     "color": {
@@ -126,7 +128,7 @@
         "usage",
         "best-practices"
       ],
-      "skeleton": "904d7bbe31a404b5fc50f7e514f621cd49e51bb32f27e720cd40bd70b85157c2",
+      "skeleton": "52faf244c7e20708a32a8b1d458ecb2b1aa7243be32effe7faefcf2f03ee619f",
       "mentions": []
     },
     "elevation": {
@@ -145,6 +147,7 @@
       "sections": [
         "quick-start-with-ai",
         "install",
+        "upgrade",
         "install-once",
         "add-base-css-and-a-theme",
         "add-your-first-component",
@@ -152,7 +155,7 @@
         "example-apps",
         "explore-the-cli"
       ],
-      "skeleton": "3cd256cfa2bad3dc6e87eb50075aef0d8afb437a7be74d4e5d4aebecf6948d0b",
+      "skeleton": "05e446f3356c50ba4225100bb95eb18d57eb4643d25f5879d0d40fc7acff1bef",
       "mentions": []
     },
     "icons": {
@@ -161,9 +164,10 @@
         "custom-icons",
         "theme-overrides",
         "icon-variants",
-        "component-and-library-icons"
+        "component-and-library-icons",
+        "component-icon-slots"
       ],
-      "skeleton": "b58107977247069a83428bd5c6af3c28edef4c4754cb12e6b8bbfa9dca6ab052",
+      "skeleton": "9b46e2eb5bbd3553e3f209954acd13e50e07e4efd71e26936f68c050e001eef2",
       "mentions": [
         "This lets you swap the icon set (e.g."
       ]
@@ -199,9 +203,11 @@
         "movement-principles",
         "respecting-user-preferences",
         "usage",
+        "own-css",
+        "theme-motion",
         "best-practices"
       ],
-      "skeleton": "e648d618f9141bbd7f15bf970ba9e0d41b59ff9ae89e0cbbb2042e98bd5f0109",
+      "skeleton": "b5425dd06f178343fe693a8127855556093692513373ed4b4ba52e9d2eff28ae",
       "mentions": []
     },
     "principles": {
@@ -245,18 +251,24 @@
         "what-each-file-does",
         "further-reading"
       ],
-      "skeleton": "2bb79103d25e7b1f1a0cb160776a00d871056f95a6b8a728bb5c4c487475a25f",
+      "skeleton": "3548d5dab5d6d962015e34774421aae0d61b08574ad8201b6484cb17ef371031",
       "mentions": []
     },
     "theme": {
       "sections": [
+        "make-or-change",
+        "look-after-each-change",
+        "denser-or-roomier",
+        "one-kind-of-part",
+        "no-app-yet",
+        "share-with-other-teams",
         "quick-start",
         "creating-a-custom-theme",
         "icon-sizes",
         "light-dark-mode",
         "integration-themes"
       ],
-      "skeleton": "eacd1432d49237ed62f82ea054c0e5930503e9f072ab40b4965461f29cf31080",
+      "skeleton": "0265677164b16d22adfd3e60e3a7238e4c89b1f27f1a2aab9fcd0ad9bc4042ef",
       "mentions": []
     },
     "use-a-theme": {
@@ -270,7 +282,7 @@
         "nesting-themes",
         "runtime-vs-built-themes"
       ],
-      "skeleton": "eeb293ed4c43f4ff72bb3d44ae5a36e3fdae16d01717f8db75370add6dc928d4",
+      "skeleton": "e657033b7f181f816924a1de793dcdda9cd22d6e0630d0be30b8e6fe4707493f",
       "mentions": []
     },
     "use-integrations": {
@@ -295,7 +307,7 @@
         "mcp-server",
         "global-mode"
       ],
-      "skeleton": "032b8da5c5f97f350157c8f4b270f1c954ba32da04cbb5e846f42ed7fc9e31bb",
+      "skeleton": "712ebe16f9b4feced0722c6ee99d718798ced1e237d94dfeddc2ab0334250394",
       "mentions": []
     }
   }

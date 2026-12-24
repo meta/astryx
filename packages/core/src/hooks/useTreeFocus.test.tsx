@@ -11,7 +11,7 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {useState} from 'react';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, cleanup, render, screen, fireEvent} from '@testing-library/react';
 import {useTreeFocus} from './useTreeFocus';
 
 interface Node {
@@ -317,6 +317,58 @@ describe('useTreeFocus activation + typeahead', () => {
     expect(screen.getByTestId('avocado')).toHaveFocus();
   });
 
+  it('typeahead ignores accents, stroked letters and Turkish i (INV17)', () => {
+    const nodes: Node[] = [
+      {id: 'dung', label: 'Dung', level: 1},
+      {id: 'dao', label: 'Đào', level: 1},
+      {id: 'izmir', label: 'İzmir', level: 1},
+      {id: 'isparta', label: 'Isparta', level: 1},
+    ];
+    render(<Tree collapsed={nodes} />);
+    const tree = screen.getByRole('tree');
+    screen.getByTestId('dung').focus();
+
+    fireEvent.keyDown(tree, {key: 'd'});
+    expect(screen.getByTestId('dao')).toHaveFocus();
+
+    // A fresh query (the typed buffer resets on its own after a pause).
+    cleanup();
+    render(<Tree collapsed={nodes} />);
+    screen.getByTestId('dung').focus();
+    fireEvent.keyDown(screen.getByRole('tree'), {key: 'i'});
+    expect(screen.getByTestId('izmir')).toHaveFocus();
+  });
+
+  it('typeahead ignores a combining mark typed first, as useTypeahead does (INV17)', () => {
+    const nodes: Node[] = [
+      {id: 'anna', label: 'Anna', level: 1},
+      {id: 'ava', label: 'Ava', level: 1},
+      {id: 'bo', label: 'Bo', level: 1},
+    ];
+    render(<Tree collapsed={nodes} />);
+    const tree = screen.getByRole('tree');
+    screen.getByTestId('bo').focus();
+    fireEvent.keyDown(tree, {key: '\u0301'});
+    fireEvent.keyDown(tree, {key: 'a'});
+    expect(screen.getByTestId('anna')).toHaveFocus();
+    // The mark never entered the buffer, so a repeat cycles to the next "a".
+    fireEvent.keyDown(tree, {key: 'a'});
+    expect(screen.getByTestId('ava')).toHaveFocus();
+  });
+
+  it('typeahead prefers the exact match for a typed mark (INV17)', () => {
+    const nodes: Node[] = [
+      {id: 'dung', label: 'Dung', level: 1},
+      {id: 'dao', label: 'Đào', level: 1},
+      {id: 'izmir', label: 'İzmir', level: 1},
+      {id: 'isparta', label: 'Isparta', level: 1},
+    ];
+    render(<Tree collapsed={nodes} />);
+    const tree = screen.getByRole('tree');
+    fireEvent.keyDown(tree, {key: 'đ'});
+    expect(screen.getByTestId('dao')).toHaveFocus();
+  });
+
   it('typeahead searches from the top when no treeitem has focus', () => {
     const nodes: Node[] = [
       {id: 'apple', label: 'Apple', level: 1},
@@ -347,5 +399,117 @@ describe('useTreeFocus activation + typeahead', () => {
     // "ap" refines the search; Apricot still matches, so focus holds.
     fireEvent.keyDown(tree, {key: 'p'});
     expect(screen.getByTestId('apricot')).toHaveFocus();
+  });
+});
+
+// =============================================================================
+// Custom itemSelector (non-treeitem hosts, e.g. treegrid rows)
+// =============================================================================
+
+/**
+ * A treegrid whose rows are the navigable items, matched through a custom
+ * `itemSelector`. Exercises the hook's DOM contract when the focus owner is
+ * not `role="treeitem"`.
+ */
+function RowGrid({nodes}: {nodes: Node[]}) {
+  const {treeRef, handleKeyDown} = useTreeFocus<HTMLTableElement>({
+    itemSelector: 'tr[data-tree-id]',
+  });
+  return (
+    <table ref={treeRef} role="treegrid" onKeyDown={handleKeyDown}>
+      <tbody>
+        {nodes.map(n => (
+          <tr
+            key={n.id}
+            aria-level={n.level}
+            aria-expanded={n.expanded}
+            data-tree-id={n.id}
+            tabIndex={-1}
+            data-testid={n.id}>
+            <td>{n.label}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+describe('useTreeFocus custom itemSelector', () => {
+  it('resolves the focused item through itemSelector, not role="treeitem"', () => {
+    render(<RowGrid nodes={FLAT} />);
+    const grid = screen.getByRole('treegrid');
+    screen.getByTestId('a').focus();
+
+    fireEvent.keyDown(grid, {key: 'ArrowDown'});
+    expect(screen.getByTestId('b')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'ArrowDown'});
+    expect(screen.getByTestId('c')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'ArrowUp'});
+    expect(screen.getByTestId('b')).toHaveFocus();
+  });
+
+  it('Home / End work from a non-treeitem focus owner', () => {
+    render(<RowGrid nodes={FLAT} />);
+    const grid = screen.getByRole('treegrid');
+    screen.getByTestId('b').focus();
+
+    fireEvent.keyDown(grid, {key: 'End'});
+    expect(screen.getByTestId('c')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'Home'});
+    expect(screen.getByTestId('a')).toHaveFocus();
+  });
+});
+
+// =============================================================================
+// Roving tab stop follows focus (hasRovingTabIndex)
+// =============================================================================
+
+/** A roving-tabindex tree: the hook owns the single tab stop. */
+function RovingTree({nodes}: {nodes: Node[]}) {
+  const {treeRef, handleKeyDown, handleFocus} = useTreeFocus<HTMLUListElement>({
+    hasRovingTabIndex: true,
+  });
+  return (
+    <ul
+      ref={treeRef}
+      role="tree"
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}>
+      {nodes.map(n => (
+        <li
+          key={n.id}
+          role="treeitem"
+          aria-level={n.level}
+          data-tree-id={n.id}
+          tabIndex={-1}
+          data-testid={n.id}>
+          <button type="button" tabIndex={-1}>
+            {n.label}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+describe('useTreeFocus roving tab stop', () => {
+  it('moves the tab stop to a treeitem focused by a click or programmatically', () => {
+    render(<RovingTree nodes={FLAT} />);
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+    act(() => screen.getByTestId('c').focus());
+
+    expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves the tab stop to the treeitem that owns a focused descendant', () => {
+    render(<RovingTree nodes={FLAT} />);
+
+    act(() => screen.getByRole('button', {name: 'Banana'}).focus());
+
+    expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
   });
 });

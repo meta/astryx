@@ -8,7 +8,7 @@
  * @position Shared test helper; imported by component tests that need to prove
  *   a style prop reached the element
  *
- * Vitest compiles StyleX with `runtimeInjection: true` (see vitest.config.ts),
+ * Vitest compiles StyleX with `runtimeInjection: true` (see vitest.config.mts),
  * so the generated atomic rules are live in `document.styleSheets` during a
  * test. Asserting on the declaration a class carries — rather than on the
  * hashed class name itself — keeps these assertions stable across StyleX hash
@@ -16,7 +16,8 @@
  * comparisons meaningless.
  *
  * Later rules win, matching the cascade for the equal-specificity atomic
- * classes StyleX emits.
+ * classes StyleX emits. Rules that style a pseudo-element of the element are
+ * not its declarations and are skipped.
  *
  * SYNC: When modified, update this header.
  */
@@ -30,7 +31,8 @@
  *   the property.
  */
 export function declaredValue(el: Element, property: string): string | null {
-  const classes = new Set(el.className.split(' '));
+  // `classList`, not `className`: an svg element's `className` is not a string.
+  const classes = new Set(Array.from(el.classList));
   let value: string | null = null;
   for (const sheet of Array.from(document.styleSheets)) {
     for (const rule of Array.from(sheet.cssRules)) {
@@ -39,6 +41,11 @@ export function declaredValue(el: Element, property: string): string | null {
       }
       const owner = /^\.([\w-]+)/.exec(rule.selectorText)?.[1];
       if (owner == null || !classes.has(owner)) {
+        continue;
+      }
+      // A pseudo-element's declaration (a press layer's `::before`) is that
+      // box's value, not the element's.
+      if (rule.selectorText.includes('::')) {
         continue;
       }
       const declared = rule.style.getPropertyValue(property);

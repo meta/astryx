@@ -80,14 +80,16 @@ export interface UseGridFocusOptions {
   onNavigateAfter?: (column: number, offset: number) => void;
 
   /**
-   * Callback for Page Up key (e.g., previous month).
+   * Callback for Page Up key (e.g., previous month). It receives the key
+   * event, so `event.shiftKey` can select a larger step, such as a year.
    */
-  onPageUp?: () => void;
+  onPageUp?: (event: React.KeyboardEvent) => void;
 
   /**
-   * Callback for Page Down key (e.g., next month).
+   * Callback for Page Down key (e.g., next month). It receives the key
+   * event, so `event.shiftKey` can select a larger step, such as a year.
    */
-  onPageDown?: () => void;
+  onPageDown?: (event: React.KeyboardEvent) => void;
 
   /**
    * Roving-tabindex ownership. When true, the hook manages a single tab stop
@@ -157,7 +159,8 @@ export interface UseGridFocusReturn<T extends HTMLElement = HTMLElement> {
  * - End: Move to last cell in row
  * - Ctrl+Home: Move to first cell in grid
  * - Ctrl+End: Move to last cell in grid
- * - Page Up/Down: Custom callbacks (e.g., month navigation)
+ * - Page Up/Down: Custom callbacks that receive the key event (e.g., month
+ *   navigation, or a year with Shift)
  *
  * The hook enumerates ALL cells matched by `cellSelector` in DOM order and
  * computes row/column over that full set, preserving the true grid geometry
@@ -409,7 +412,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
         return;
       }
       const clampedIndex = Math.max(0, Math.min(index, cells.length - 1));
-      // Prefer the requested cell; otherwise search forward, then backward.
       let target = findFocusableInDirection(cells, clampedIndex, 1);
       if (target === -1) {
         target = findFocusableInDirection(cells, clampedIndex, -1);
@@ -479,7 +481,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
       switch (key) {
         case 'ArrowRight': {
-          // Move right, skipping non-focusable cells in the same direction.
           const target = findFocusableInDirection(cells, currentIndex + 1, 1);
           if (target !== -1) {
             focusCellWithStop(cells[target]);
@@ -504,8 +505,6 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'ArrowDown': {
           if (currentRow < totalRows - 1) {
-            // Move to the same column one row down, then continue downward
-            // (by whole rows) to the next focusable cell in that column.
             const target = findFocusableInDirection(
               cells,
               currentIndex + columns,
@@ -542,10 +541,8 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'Home':
           if (e.ctrlKey || e.metaKey) {
-            // Ctrl+Home: first focusable cell in grid
             focusFirst();
           } else {
-            // Home: first focusable cell in current row (searching rightward)
             const rowStart = currentRow * columns;
             const rowEnd = Math.min(rowStart + columns - 1, cells.length - 1);
             const target = findFocusableInDirection(cells, rowStart, 1);
@@ -557,10 +554,8 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
 
         case 'End':
           if (e.ctrlKey || e.metaKey) {
-            // Ctrl+End: last focusable cell in grid
             focusLast();
           } else {
-            // End: last focusable cell in current row (searching leftward)
             const rowStart = currentRow * columns;
             const rowEnd = Math.min(rowStart + columns - 1, cells.length - 1);
             const target = findFocusableInDirection(cells, rowEnd, -1);
@@ -571,11 +566,11 @@ export function useGridFocus<T extends HTMLElement = HTMLElement>(
           break;
 
         case 'PageUp':
-          onPageUp?.();
+          onPageUp?.(e);
           break;
 
         case 'PageDown':
-          onPageDown?.();
+          onPageDown?.(e);
           break;
 
         default:

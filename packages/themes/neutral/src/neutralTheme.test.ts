@@ -2,30 +2,118 @@
 
 import {describe, expect, it} from 'vitest';
 import {generateThemeCSS} from '@astryxdesign/core/theme';
+import {formatHex, parseColor, type RGBA} from '@astryxdesign/core/utils';
 import {neutralPalettes} from './neutralPalettes';
 import {neutralTheme} from './neutralTheme';
 
+function rgba(color: string): RGBA {
+  const parsed = parseColor(color);
+  if (parsed == null) {
+    throw new Error(`not a color: ${color}`);
+  }
+  return parsed;
+}
+
+// A translucent color is composited over its opaque backdrop in sRGB, as the
+// browser paints it.
+function over(color: RGBA, backdrop: RGBA): RGBA {
+  return {
+    r: color.r * color.a + backdrop.r * (1 - color.a),
+    g: color.g * color.a + backdrop.g * (1 - color.a),
+    b: color.b * color.a + backdrop.b * (1 - color.a),
+    a: 1,
+  };
+}
+
+/** The opaque color that `color` paints on `backdrop`. */
+function flatten(color: string, backdrop: string): string {
+  const {r, g, b} = over(rgba(color), rgba(backdrop));
+  return formatHex(r, g, b);
+}
+
+// A translucent foreground is measured where it renders, over the background.
+// A translucent background has no color of its own: flatten it first.
 function contrastRatio(foreground: string, background: string): number {
-  const luminance = (hex: string): number => {
-    const channels = [0, 2, 4].map(offset =>
-      Number.parseInt(hex.slice(offset + 1, offset + 3), 16),
+  const backdrop = rgba(background);
+  if (backdrop.a < 1) {
+    throw new Error(
+      `${background} is translucent: flatten it over its surface first`,
     );
-    return channels.reduce((sum, channel, index) => {
+  }
+  const luminance = ({r, g, b}: RGBA): number =>
+    [r, g, b].reduce((sum, channel, index) => {
       const srgb = channel / 255;
       const linear =
         srgb <= 0.04045 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
       return sum + linear * [0.2126, 0.7152, 0.0722][index];
     }, 0);
-  };
-  const foregroundLuminance = luminance(foreground);
-  const backgroundLuminance = luminance(background);
+  const foregroundLuminance = luminance(over(rgba(foreground), backdrop));
+  const backgroundLuminance = luminance(backdrop);
   const lighter = Math.max(foregroundLuminance, backgroundLuminance);
   const darker = Math.min(foregroundLuminance, backgroundLuminance);
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+// The light and dark colors of a `light-dark()` value, each an opaque or a
+// translucent hex color.
+function lightDarkPair(value: unknown): [string, string] {
+  const match =
+    /^light-dark\((#[0-9a-f]{6}(?:[0-9a-f]{2})?), (#[0-9a-f]{6}(?:[0-9a-f]{2})?)\)$/i.exec(
+      String(value),
+    );
+  if (match == null) {
+    throw new Error(`not a light-dark pair: ${String(value)}`);
+  }
+  return [match[1], match[2]];
+}
+
+describe('neutral theme test contrast helpers', () => {
+  it('measures a translucent foreground where it renders over the background', () => {
+    // Black at alpha 0x80 over white paints #7f7f7f (4.0:1 on white).
+    expect(contrastRatio('#00000080', '#ffffff')).toBeCloseTo(
+      contrastRatio('#7f7f7f', '#ffffff'),
+      2,
+    );
+  });
+
+  it('refuses a translucent background instead of measuring its color alone', () => {
+    expect(() => contrastRatio('#000000', '#00000080')).toThrow(/translucent/);
+  });
+
+  it('measures text on a translucent fill flattened over its surface', () => {
+    expect(flatten('#00000080', '#ffffff')).toBe('#7F7F7F');
+    expect(
+      contrastRatio('#000000', flatten('#0000000e', '#ffffff')),
+    ).toBeCloseTo(contrastRatio('#000000', '#f1f1f1'), 1);
+  });
+
+  it('reads 6- and 8-digit hex colors in a light-dark pair', () => {
+    expect(lightDarkPair('light-dark(#0000000e, #ffffff0c)')).toEqual([
+      '#0000000e',
+      '#ffffff0c',
+    ]);
+    expect(lightDarkPair('light-dark(#112233, #445566)')).toEqual([
+      '#112233',
+      '#445566',
+    ]);
+  });
+});
+
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
+
+describe('neutral current page', () => {
+  it('uses semibold only on the selected Pagination item target', () => {
+    const {component} = generateThemeCSS(neutralTheme);
+    expect(
+      component
+        .match(/\.astryx-pagination-item[^{}]*\{[^{}]*\}/g)
+        ?.map(rule => rule.replace(/\s+/g, ' ')),
+    ).toEqual([
+      '.astryx-pagination-item[data-selected="selected"] { font-weight: var(--font-weight-semibold); }',
+    ]);
+  });
+});
 
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
@@ -300,18 +388,173 @@ describe('neutral theme palette mappings', () => {
   });
 });
 
+// A wash of `color` at `alpha` (0-255) over `background`, as the browser
+// composites `--color-neutral`, the hover tint.
+function composite(color: string, alpha: number, background: string): string {
+  const {r, g, b} = over({...rgba(color), a: alpha / 255}, rgba(background));
+  return formatHex(r, g, b);
+}
+
+describe('neutral selected fill', () => {
+  // `--color-accent-muted` fills a selected row, a range, a highlighted line
+  // and a pressed preset. Text on it keeps normal-text contrast in both modes.
+  const [lightFill, darkFill] = lightDarkPair(
+    neutralTheme.tokens?.['--color-accent-muted'],
+  );
+  const modes = [
+    {
+      name: 'light',
+      fill: lightFill,
+      surface: neutralPalettes.neutral.light[100],
+      body: neutralPalettes.neutral.light[95],
+    },
+    {
+      name: 'dark',
+      fill: darkFill,
+      surface: neutralPalettes.neutral.dark[15],
+      body: neutralPalettes.neutral.dark[10],
+    },
+  ];
+
+  // The fill is a translucent tint. It does not promise a visible selection
+  // cue by itself, so this checks the recorded values and how they paint.
+  it('is the recorded translucent tint in both modes', () => {
+    expect([lightFill, darkFill]).toEqual(['#0000000e', '#ffffff0c']);
+  });
+
+  it('paints the recorded soft fill on white and on the dark page', () => {
+    expect(flatten(lightFill, neutralPalettes.neutral.light[100])).toBe(
+      '#F1F1F1',
+    );
+    expect(flatten(darkFill, neutralPalettes.neutral.dark[10])).toBe('#262626');
+  });
+
+  // The text that sits on the fill keeps normal-text AA: a selected row's
+  // secondary text (scoped up on selected rows) and the muted syntax colours
+  // on a highlighted code line.
+  const pair = lightDarkPair;
+  // The fill as it renders on the surface and on the body under it. An opaque
+  // fill renders as itself on both.
+  const [lightFills, darkFills] = modes.map(({fill, surface, body}) => [
+    flatten(fill, surface),
+    flatten(fill, body),
+  ]);
+  const expectOnFills = (light: string, dark: string) => {
+    for (const onFill of lightFills) {
+      expect(contrastRatio(light, onFill)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const onFill of darkFills) {
+      expect(contrastRatio(dark, onFill)).toBeGreaterThanOrEqual(4.5);
+    }
+  };
+  const foregrounds = {
+    'item selected --color-text-secondary': pair(
+      neutralTheme.components?.item?.selected?.['--color-text-secondary'],
+    ),
+    'tree-list-item selected --color-text-secondary': pair(
+      neutralTheme.components?.['tree-list-item']?.selected?.[
+        '--color-text-secondary'
+      ],
+    ),
+    'citation variant:number --color-text-secondary': pair(
+      neutralTheme.components?.citation?.['variant:number']?.[
+        '--color-text-secondary'
+      ],
+    ),
+    'file-input mode:dropzone --color-text-secondary': pair(
+      neutralTheme.components?.['file-input']?.['mode:dropzone']?.[
+        '--color-text-secondary'
+      ],
+    ),
+    '--color-syntax-comment': pair(
+      neutralTheme.tokens['--color-syntax-comment'],
+    ),
+    '--color-syntax-operator': pair(
+      neutralTheme.tokens['--color-syntax-operator'],
+    ),
+    '--color-syntax-punctuation': pair(
+      neutralTheme.tokens['--color-syntax-punctuation'],
+    ),
+  };
+  // Every token colour reads on a highlighted line, not only the muted ones.
+  it.each(
+    [
+      'keyword',
+      'string',
+      'comment',
+      'number',
+      'function',
+      'type',
+      'variable',
+      'operator',
+      'constant',
+      'tag',
+      'attribute',
+      'property',
+      'punctuation',
+    ].map(token => `--color-syntax-${token}`),
+  )('%s reads at 4.5:1 on a highlighted line in both modes', token => {
+    const [light, dark] = pair(neutralTheme.tokens[token]);
+    expectOnFills(light, dark);
+  });
+
+  // A selected row also shows the hover overlay over its fill
+  // (`--color-overlay-hover`: black at 0x0D in light, white at 0x0D in dark).
+  it.each([
+    'item selected --color-text-secondary',
+    'tree-list-item selected --color-text-secondary',
+  ] as const)('%s reads at 4.5:1 on the hovered fill', name => {
+    const [light, dark] = foregrounds[name];
+    for (const onFill of lightFills) {
+      const hovered = composite(neutralPalettes.neutral.light[0], 0x0d, onFill);
+      expect(contrastRatio(light, hovered)).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const onFill of darkFills) {
+      const hovered = composite(
+        neutralPalettes.neutral.dark[100],
+        0x0d,
+        onFill,
+      );
+      expect(contrastRatio(dark, hovered)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('scopes the lifted secondary text to selected rows, numbered citations and dropzones in the generated CSS', () => {
+    const css = generateThemeCSS(neutralTheme).component;
+    for (const target of ['item', 'tree-list-item']) {
+      expect(css).toMatch(
+        new RegExp(
+          `\\.astryx-${target}\\[data-selected="selected"\\][^{]*\\{[^}]*--color-text-secondary`,
+        ),
+      );
+    }
+    expect(css).toMatch(
+      /\.astryx-citation\[data-variant="number"\][^{]*\{[^}]*--color-text-secondary/,
+    );
+    expect(css).toMatch(
+      /\.astryx-file-input\[data-mode="dropzone"\][^{]*\{[^}]*--color-text-secondary/,
+    );
+  });
+  it.each(Object.entries(foregrounds))(
+    '%s reads at 4.5:1 on the fill in both modes',
+    (_, [light, dark]) => {
+      expectOnFills(light, dark);
+    },
+  );
+});
+
 describe('neutral syntax contrast', () => {
   it('keeps light CodeBlock comments and operators at normal-text AA', () => {
     const background = neutralPalettes.neutral.light[100];
     for (const token of ['comment', 'operator'] as const) {
       expect(neutralTheme.tokens[`--color-syntax-${token}`]).toBe(
         lightDark(
-          neutralPalettes.neutral.light[45],
-          neutralPalettes.neutral.dark[65],
+          neutralPalettes.neutral.light[35],
+          neutralPalettes.neutral.dark[75],
         ),
       );
       expect(
-        contrastRatio(neutralPalettes.neutral.light[45], background),
+        contrastRatio(neutralPalettes.neutral.light[35], background),
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -435,9 +678,15 @@ describe('neutral theme component overrides', () => {
       base: {padding: 'var(--spacing-1)'},
     });
     expect(neutralTheme.components?.['segmented-control-item']).toEqual({
-      'size:sm': {height: 'calc(var(--size-element-sm) - 8px)'},
-      'size:md': {height: 'calc(var(--size-element-md) - 8px)'},
-      'size:lg': {height: 'calc(var(--size-element-lg) - 8px)'},
+      base: {
+        '--color-text-secondary': lightDark(
+          neutralPalettes.neutral.light[30],
+          neutralPalettes.neutral.dark[80],
+        ),
+      },
+      'size:sm': {height: 'max(calc(var(--size-element-sm) - 8px), 1lh)'},
+      'size:md': {height: 'max(calc(var(--size-element-md) - 8px), 1lh)'},
+      'size:lg': {height: 'max(calc(var(--size-element-lg) - 8px), 1lh)'},
       selected: {boxShadow: 'none'},
     });
   });
@@ -460,5 +709,41 @@ describe('neutral touch + narrow type pin', () => {
     expect(generateThemeCSS(neutralTheme).component).toContain(
       '@media (width < 1024px) and (pointer: coarse)',
     );
+  });
+});
+
+describe('neutral progress fill', () => {
+  // The track follows the emphasized border. A neutral or disabled bar fills
+  // with secondary text in light mode and with stop 75 in dark mode, where
+  // secondary text (stop 65) reads under 3:1 on that track.
+  const {light, dark} = neutralPalettes.neutral;
+  it('keeps the track on the emphasized border', () => {
+    expect(neutralTheme.components?.['progress-bar']?.base).toMatchObject({
+      '--color-background-muted': 'var(--color-border-emphasized)',
+    });
+    expect(neutralTheme.tokens['--color-border-emphasized']).toBe(
+      lightDark(light[85], dark[35]),
+    );
+  });
+
+  it.each(['neutral', 'disabled'])('maps a %s fill', variant => {
+    expect(
+      neutralTheme.components?.['progress-bar-fill']?.[`variant:${variant}`],
+    ).toMatchObject({
+      backgroundColor: `light-dark(var(--color-text-secondary), ${dark[75]})`,
+    });
+  });
+
+  it('reads secondary text at stop 30 in light mode', () => {
+    expect(neutralTheme.tokens['--color-text-secondary']).toBe(
+      lightDark(light[30], dark[65]),
+    );
+  });
+
+  it.each([
+    {name: 'light', track: light[85], fill: light[30]},
+    {name: 'dark', track: dark[35], fill: dark[75]},
+  ])('keeps the fill at 3:1 on the track in $name mode', ({track, fill}) => {
+    expect(contrastRatio(fill, track)).toBeGreaterThanOrEqual(3);
   });
 });

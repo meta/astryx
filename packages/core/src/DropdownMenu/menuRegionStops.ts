@@ -4,7 +4,8 @@
 
 /**
  * @file menuRegionStops.ts
- * @input The focus trap's own reachability test (getFocusableElements)
+ * @input The focus trap's own reachability test (getFocusableElements) and
+ *   the shared Tab-stop test (isTabStop)
  * @output `tabbablesIn`, `focusRegionControl`, `moveRegionsTab`: the Tab stops
  *   of a header or footer region and the walk through a menu with regions,
  *   with a named radio group as one stop
@@ -16,7 +17,8 @@
  * wrap at either end.
  */
 import type React from 'react';
-import {getFocusableElements} from '../hooks/useFocusTrap';
+import {isTabStop} from '../hooks/focusableSelector';
+import {collapseRadioGroups, getFocusableElements} from '../hooks/useFocusTrap';
 
 /**
  * The elements Tab reaches inside a header or footer region, in order. Hidden
@@ -28,80 +30,7 @@ export function tabbablesIn(region: HTMLElement | null): HTMLElement[] {
   if (region == null) {
     return [];
   }
-  return getFocusableElements(region).filter(
-    element => element.tabIndex >= 0 && !isInsideHiddenWrapper(element, region),
-  );
-}
-
-/**
- * Whether a `display: none` ancestor between the element and its region hides
- * it — a control in a wrapper hidden at some widths, say. The trap's test reads
- * only the element's own display.
- */
-function isInsideHiddenWrapper(
-  element: HTMLElement,
-  region: HTMLElement,
-): boolean {
-  if (typeof window === 'undefined' || !window.getComputedStyle) {
-    return false;
-  }
-  for (
-    let node = element.parentElement;
-    node != null && node !== region.parentElement;
-    node = node.parentElement
-  ) {
-    if (window.getComputedStyle(node).display === 'none') {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
- * Collapse each named radio group to the one Tab stop a browser gives it: the
- * focused radio, else the checked one, else the first radio moving forward or
- * the last moving backward. The stop takes the group's first position.
- */
-function collapseRadioGroups(
-  elements: HTMLElement[],
-  active: Element | null,
-  isBackward: boolean,
-): HTMLElement[] {
-  const groups = new Map<string, HTMLInputElement[]>();
-  const groupKey = (el: HTMLElement): string | null =>
-    el instanceof HTMLInputElement &&
-    el.getAttribute('type') === 'radio' &&
-    el.name !== ''
-      ? `${el.form?.id ?? ''}\u0000${el.name}`
-      : null;
-  for (const el of elements) {
-    const key = groupKey(el);
-    if (key != null) {
-      const members = groups.get(key) ?? [];
-      members.push(el as HTMLInputElement);
-      groups.set(key, members);
-    }
-  }
-  const placed = new Set<string>();
-  const result: HTMLElement[] = [];
-  for (const el of elements) {
-    const key = groupKey(el);
-    if (key == null) {
-      result.push(el);
-      continue;
-    }
-    if (placed.has(key)) {
-      continue;
-    }
-    placed.add(key);
-    const members = groups.get(key) ?? [];
-    const stop =
-      members.find(radio => radio === active) ??
-      members.find(radio => radio.checked) ??
-      (isBackward ? members[members.length - 1] : members[0]);
-    result.push(stop);
-  }
-  return result;
+  return getFocusableElements(region).filter(isTabStop);
 }
 
 /**
@@ -140,7 +69,6 @@ export function moveRegionsTab(
   const cycle = collapseRadioGroups(
     [...tabbablesIn(header), menu, ...tabbablesIn(footer)],
     active,
-    event.shiftKey,
   );
   if (cycle.length === 1) {
     // Nothing else to reach: focus stays in the menu. From a flyout that has
