@@ -181,9 +181,10 @@ export function Popover({
         : null;
   }
   wasOpen.current = open;
-  // On a compact window, content that fits neither side opens as the bottom sheet, so the trigger stays in view. The
-  // choice is made once, before the surface shows. A popover already on screen stays a popover when its room shrinks:
-  // a switch then would move focus and remount the content.
+  // On a compact window, content that fits neither side presents as the bottom sheet, so the trigger stays in view: as it
+  // opens, and when the room of a popover on screen shrinks (a tab bar slides back) or its content grows. The trigger is
+  // never covered. The content remounts in the sheet; an owner that must keep its state lifts it (a date field keeps its
+  // shown month and its value).
   const [noSideSheet, setNoSideSheet] = React.useState(false);
   if (!open && noSideSheet) {
     setNoSideSheet(false);
@@ -354,7 +355,7 @@ export function Popover({
       onTouchStart={markInside}
       onPlaced={onPlaced}
       onLaidOut={onLaidOut}
-      {...(compact && !isPlaced ? {onNoSideFits} : null)}
+      {...(compact ? {onNoSideFits} : null)}
       onNaturalHeight={onNaturalHeight}
       a11y={{
         role: 'dialog',

@@ -2,7 +2,8 @@
 /**
  * A drawn Popover whose content fits neither side of its trigger: on a compact window it opens as the bottom sheet, so
  * the trigger stays in view; content that fits a side stays a popover there; on a wide window it slides over the
- * trigger, whole. Decided as it opens: a popover already on screen whose room shrinks stays a popover. The page
+ * trigger, whole. Chosen again when the room changes: a popover already on screen that no longer fits a side switches
+ * to the sheet. The page
  * scrolls only for a trigger inside its scroll view. Render-model facts (layout events are driven by hand).
  */
 import React from 'react';
@@ -150,14 +151,13 @@ describe('a popover whose content fits neither side', () => {
     expect(placed.maxHeight).toBeUndefined();
   });
 
-  it('compact window: a popover already on screen whose content grows past both sides stays a popover (slides over the trigger)', () => {
+  it('compact window: a popover already on screen whose content grows past both sides switches to the bottom sheet (the trigger is never covered)', () => {
     const {tree} = mount(midTop);
     layOut(tree.root, 200);
-    layOut(tree.root, tall);
     expect(sheets(tree.root)).toHaveLength(0);
-    const placed = StyleSheet.flatten(anchored(tree.root)!.props.style);
-    expect(placed.maxHeight).toBeUndefined();
-    expect(Number(placed.top)).toBeLessThan(midTop + FIELD.height);
+    layOut(tree.root, tall);
+    expect(sheets(tree.root)).toHaveLength(1);
+    expect(anchored(tree.root)).toBeUndefined();
   });
 
   it('a reopened popover decides again: a sheet once, then a popover where it fits', () => {

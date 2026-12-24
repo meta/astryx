@@ -72,6 +72,7 @@ import {
 } from './intl';
 import {carryInspect} from '../../platform/inspect/registry';
 import {screenReaderElementProps} from '../../internal/screenReaderElement';
+import {FloatingReserveContext} from '../../internal/floatingReserve';
 
 /** The month swipe's directions (hasSwipeNavigation). */
 const MONTH_SWIPE_OWNS = Object.freeze({left: true, right: true});
@@ -455,6 +456,32 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
     addMonths(focusMonth, index),
   );
   const lastMonth = months[months.length - 1] ?? focusMonth;
+  // Variable rows in a floating surface (a date field's popover): the week rows these months do not show are reported as
+  // the surface's reserve, so it is placed for the tallest month (six rows at this text size) from the start and paging
+  // never outgrows its side. Stacked or side by side, the sum is a reserve that always holds.
+  const reportReserve = React.useContext(FloatingReserveContext);
+  const missingRows = hasVariableRowCount
+    ? months.reduce(
+        (sum, month) =>
+          sum + (6 - monthGrid(month, weekStartsOn as WeekStart, true).length),
+        0,
+      )
+    : 0;
+  const [rowHeight, setRowHeight] = React.useState(0);
+  const onRowLayout =
+    reportReserve !== null && hasVariableRowCount
+      ? (event: LayoutChangeEvent) => {
+          const height = event.nativeEvent.layout.height;
+          setRowHeight(previous =>
+            Math.abs(previous - height) < 0.5 ? previous : height,
+          );
+        }
+      : undefined;
+  const reserve = missingRows * rowHeight;
+  React.useEffect(() => {
+    reportReserve?.(reserve);
+  }, [reportReserve, reserve]);
+  React.useEffect(() => () => reportReserve?.(0), [reportReserve]);
   // One month may be narrower than seven touch floors (a card or sheet narrower than 7 × 44 + padding clipped Saturday):
   // its columns keep only the day disc's own floor and the days pad their targets back to the touch floor by hit slop.
   // Two months keep the 7 × 44 basis that decides whether they sit side by side.
@@ -920,8 +947,13 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
                   </View>
                 ) : null}
               </View>
-              {weeks.map(week => (
-                <View key={week.days[0]?.iso} style={s.row}>
+              {weeks.map((week, row) => (
+                <View
+                  key={week.days[0]?.iso}
+                  style={s.row}
+                  {...(isFirst && row === 0 && onRowLayout
+                    ? {onLayout: onRowLayout}
+                    : null)}>
                   {hasWeekNumbers ? (
                     <View
                       style={s.weekNumberCell}

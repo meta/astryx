@@ -136,6 +136,12 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   const form = useFormInteraction();
   const [draft, setDraft] = React.useState<string | null>(null);
   const [isOpen, setOpenState] = React.useState(false);
+  // The month the open calendar shows, kept here: when the popover switches to the bottom sheet (its room shrank) the
+  // calendar mounts again there on the same month. Each opening starts at the value's month (else today's).
+  const [shownMonth, setShownMonth] = React.useState<string | null>(null);
+  if (!isOpen && shownMonth !== null) {
+    setShownMonth(null);
+  }
   const toggle = React.useRef<HostInstance>(null);
   // The control box: the popover's anchor (core anchors the calendar to the field, never over its text).
   const box = React.useRef<HostInstance>(null);
@@ -277,7 +283,12 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       {...(max !== undefined ? {max} : null)}
       numberOfMonths={numberOfMonths}
       weekStartsOn={weekStartsOn}
-      // The popover sizes to the month it shows (four to six week rows); the sheet keeps six, so it never changes height.
+      focusDate={
+        shownMonth ?? (isValue ? value : clampISO(todayISO(), min, max))
+      }
+      onFocusDateChange={setShownMonth}
+      // The popover sizes to the month it shows (four to six week rows) and is placed for six (the surface's reserve);
+      // the sheet keeps six, so it never changes height.
       hasVariableRowCount={surface === 'popover'}
       hasArrowSlopInset={surface === 'popover'}
       isAutoFocus

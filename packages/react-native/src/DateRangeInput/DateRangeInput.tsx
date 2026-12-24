@@ -38,12 +38,14 @@ import {
 } from '../Calendar/internal/presentation';
 import {Popover} from '../Popover/Popover';
 import {
+  clampISO,
   compareISO,
   formatInterval,
   isOutOfBounds,
   parseInterval,
   parseISODate,
   rangeSpan,
+  todayISO,
 } from '../Calendar/internal/dates';
 import {formatDateRange} from '../Calendar/internal/intl';
 import type {RNBaseProps} from '../contract/base';
@@ -172,6 +174,12 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
   });
   const resolvedSize = useSlotSize(size ?? group?.size, 'md');
   const [isOpen, setOpen] = React.useState(false);
+  // The first month the open calendar shows, kept here: when the popover switches to the bottom sheet (its room shrank)
+  // the calendar mounts again there on the same month. Each opening starts at the range's month (else today's).
+  const [shownMonth, setShownMonth] = React.useState<string | null>(null);
+  if (!isOpen && shownMonth !== null) {
+    setShownMonth(null);
+  }
   const trigger = React.useRef<HostInstance>(null);
   const {hitSlop, onLayout} = useHitSlopLayout();
   useTargetAudit(trigger, {
@@ -333,7 +341,10 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
         }}
         numberOfMonths={numberOfMonths}
         weekStartsOn={weekStartsOn}
-        // The popover sizes to the months it shows (four to six week rows each); the sheet keeps six rows.
+        focusDate={shownMonth ?? range?.start ?? clampISO(todayISO(), min, max)}
+        onFocusDateChange={setShownMonth}
+        // The popover sizes to the months it shows (four to six week rows each) and is placed for six rows each (the
+        // surface's reserve); the sheet keeps six rows.
         hasVariableRowCount={surface === 'popover'}
         hasArrowSlopInset={surface === 'popover'}
         {...(min !== undefined ? {min} : null)}
