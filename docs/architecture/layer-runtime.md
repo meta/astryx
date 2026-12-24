@@ -213,12 +213,12 @@ anchor. As with the INV5 gap, Firefox is in the full-support tier.
 INV21 gap: in Chromium, a trigger inside SVG `<foreignObject>` cannot be a
 CSS anchor, so an anchored surface for it opens at the viewport corner.
 
-INV5 gap: Chromium before 135 crashes the tab when it tries a flip tactic for
-an anchored layer (reproduced in Chrome 133 for Android; Chromium 134 does not
-crash), while a list of named options alone does not crash. So in an engine
-that supports `app-region` but not `appearance: base-select`, which only
-Chromium before 135 does, the standard list and the anchor-clear list leave
-out the flips and keep their named options (`spec:AST-013` FR6). There a layer
+INV5 gap: Chromium 133 crashes the tab when it tries a flip tactic for an
+anchored layer, while a list of named options alone does not crash; earlier
+Chromium was not tested. Core cannot tell Chromium 133 from Chromium 134, so
+in an engine that supports `app-region` but not `appearance: base-select`
+(Chromium before 135), the standard list and the anchor-clear list leave out
+the flips and keep their named options (`spec:AST-013` FR6). There a layer
 that has to flip slides or stays instead. Two cases stay partly off screen: a
 Popover whose trigger meets the viewport's inline end, as Chrome 133 already
 places it, and a Tooltip whose trigger sits in the corner at the top and the
