@@ -19,7 +19,7 @@ export function validate(schema, value, root = schema, at = '') {
   const problems = [];
   const say = message => problems.push(`${at || '(root)'}: ${message}`);
 
-  if (s.$ref) return validate(s, value, root, at);
+  if (s.$ref) throw new Error(`unsupported $ref ${s.$ref}`);
   if (s.allOf) {
     for (const sub of s.allOf) problems.push(...validate(sub, value, root, at));
   }

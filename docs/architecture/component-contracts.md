@@ -57,7 +57,7 @@ record. Each block has one kind, named by its first key:
 | `shared`    | The record that owns the shared props (a family contract)             | A named set of props that several components take as one, such as the field props                               |
 | `platform`  | The platform's record                                                 | The capabilities the platform announces, the props it adds on top of the core contract, and how it spells types |
 
-`docs/schemas/contract/v1.json` is the schema for all four kinds.
+`docs/schemas/contract/v1.json` is the schema for all six kinds: these four and the `pairing` and `axes` blocks below.
 
 ### The component vocabulary
 
@@ -166,7 +166,7 @@ schema version, and the records that use the old shape move with it.
 
 ## Owning code
 
-- `docs/schemas/contract/v1.json` — the schema for the four block kinds.
+- `docs/schemas/contract/v1.json` — the schema for the six block kinds.
 - `scripts/check-contracts.mjs` — finds every block under `docs/`, validates it
   against the schema, and resolves its references (`pnpm check:contracts`).
 - `scripts/lib/json-schema-subset.mjs` — the schema keywords the check needs,
@@ -187,5 +187,6 @@ schema version, and the records that use the old shape move with it.
 | INV4      | `check-contracts.test.mjs`: a prop written twice                                                              | The second declaration silently replaces the first                                        |
 | INV5      | `check-contracts.test.mjs`: a state written in both places                                                    | `outcome.states` repeats a reflected state and passes                                     |
 | INV6      | `check-contracts.test.mjs`: a platform prop named like a core prop                                            | A platform prop shadows a core prop                                                       |
+| INV6a     | `check-contracts.test.mjs`: a block that reads `prop.id` and `prop.isHidden`                                  | A block that reads a shared base prop is refused                                          |
 | INV7      | `check-contracts.test.mjs`: a platform key in a component block                                               | A component block names a platform and passes                                             |
 | INV8      | `check-contracts.test.mjs`: a shared set declared twice                                                       | Two blocks declare one component, module, set or platform                                 |

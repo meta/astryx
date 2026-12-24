@@ -105,7 +105,9 @@ props:
   tickCount: {type: number, doc: tickCount.}
   maxTicks: {type: number, doc: maxTicks.}
   truncate: {type: number, doc: Characters a tick label keeps before an ellipsis.}
-  showAxisLine: {type: boolean, default: true, doc: showAxisLine.}
+  showAxisLine:
+    type: boolean
+    doc: Shows the axis line; true on a bottom axis and false otherwise when unset.
   showTicks: {type: boolean, default: false, doc: showTicks.}
   animated: {type: boolean, default: true, doc: animated.}
 ```

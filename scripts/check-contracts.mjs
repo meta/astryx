@@ -237,11 +237,11 @@ function findRecords(root) {
   return out;
 }
 
-/** What a rule in a component block may read: its props, the shared sets
- * it takes, and the context fields it reads under its own names. */
 /** Shared base props every core contract has (spec:AST-082 FR7, INV6a). */
 const BASE_PROPS = ['id', 'isHidden'];
 
+/** What a rule in a component block may read: its props, the shared sets
+ * it takes, and the context fields it reads under its own names. */
 function readable(block, shared) {
   const names = new Set([...BASE_PROPS, ...sharedProps(block, shared).keys()]);
   for (const n of Object.keys(block.props ?? {}))

@@ -209,6 +209,9 @@ uses:
       showDelay: prop.delay
       hideDelay: prop.hideDelay
       onOpenChange: prop.onOpenChange
+  useMenuPress:
+    part: root
+    bind: {}
 ```
 
 ### Flyout module block

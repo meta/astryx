@@ -196,7 +196,7 @@ props:
   status:
     type: named(InputStatus:record{type:enum[warning,error,success],message?:string})
     doc: Field status; error marks it invalid.
-  width: {type: length, doc: Inline size of the whole field.}
+  width: {type: length, class: web, doc: Inline size of the whole field.}
 ```
 
 ### Async action module block

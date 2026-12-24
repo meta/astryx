@@ -171,6 +171,9 @@ uses:
   context-trigger:
     part: trigger area
     bind: {isDisabled: prop.isDisabled}
+  useMenuPress:
+    part: pointer menu surface
+    bind: {}
 ```
 
 ### Context trigger module block

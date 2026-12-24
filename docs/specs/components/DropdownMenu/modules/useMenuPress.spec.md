@@ -160,7 +160,7 @@ hook does not expose it.
 
 ### Contract module block
 
-This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes. DropdownMenu, its sub-menus, ContextMenu, NavHeadingMenu, TabMenu, BreadcrumbItem and the navigation headings compose it.
+This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes. DropdownMenu, its sub-menus, ContextMenu, Selector, NavHeadingMenu, TabMenu, TopNavMenu, BreadcrumbItem and the navigation headings compose it.
 
 ```astryx
 module: useMenuPress

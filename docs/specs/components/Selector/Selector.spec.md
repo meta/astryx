@@ -263,6 +263,9 @@ uses:
   reason-tip:
     part: trigger
     bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+  useMenuPress:
+    part: selector-popup
+    bind: {}
 axes:
   - label: layer
     role: layer
