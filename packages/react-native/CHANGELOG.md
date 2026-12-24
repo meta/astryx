@@ -7,7 +7,7 @@
   took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,
   off screen, and the header and tab bar chrome read the top, until the list scrolled. The source now starts at the
   offset the list last reported (a FlatList, SectionList or VirtualizedList), or for another scroll view the offset it
-  left at; a new list still starts at its top. No app change is needed.
+  left at while the chrome read the value in JavaScript; a new list still starts at its top. No app change is needed.
 - **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
   its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
   header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only

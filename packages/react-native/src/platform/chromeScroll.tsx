@@ -17,8 +17,8 @@
  *     native event, which a plain ScrollView cannot take);
  *   - any scroll view (a plain ScrollView, FlatList, SectionList): `ref={scroll.scrollViewRef}` maps its native scroll
  *     event onto the value (Animated.attachNativeEvent), plus `{...scroll.boundsProps}` for its size.
- * One scroll view feeds a source at a time: a second one attached replaces the first (a development warning says so) and
- * the offset starts again from 0. The direction ('up' / 'down', past a slop) and whether the list is at its top are
+ * One scroll view feeds a source at a time: a second one attached replaces the first (a development warning says so), and
+ * the value starts at the new scroll view's own offset when it is known, else at 0. The direction ('up' / 'down', past a slop) and whether the list is at its top are
  * JavaScript state, only while something subscribes (`useChromeScrollState`), and change only at a turn; a bounce past
  * the bottom of the content (its size from `boundsProps`) is not a turn.
  *
@@ -86,7 +86,7 @@ export interface ChromeScrollProps extends ChromeScrollBoundsProps {
   readonly onScroll: (...args: unknown[]) => void;
   readonly scrollEventThrottle: number;
   readonly nativeID: string;
-  /** Records the scroll view (for `scrollToTop`); it maps no event (the Animated `onScroll` does). */
+  /** Records the scroll view (for `scrollToTop`) and starts the value at a list's reported offset; it maps no event (the Animated `onScroll` does). */
   readonly ref: (node: unknown) => void;
 }
 
@@ -223,12 +223,8 @@ export function scrollTargetId(key: string): string {
 }
 
 /**
- * A new chrome scroll source (most code wants `useChromeScroll()`). Keyed: its scroll view's `nativeID` is
- * `scrollTargetId(key)`; unkeyed: `astryx-chrome-scroll-<n>`, unique per source.
- */
-/**
- * The offset a list last reported for itself: a FlatList's, SectionList's or VirtualizedList's own scroll metrics (it
- * reads every scroll event in JavaScript), or null for another scroll view, or a list that has not laid out yet.
+ * A list's own last scroll offset, from its scroll metrics. Null for a scroll view that is no list, or a list that has
+ * not laid out.
  */
 function reportedListOffset(node: unknown): number | null {
   if (node === null || typeof node !== 'object') {
@@ -256,6 +252,10 @@ function reportedListOffset(node: unknown): number | null {
   return metrics.offset;
 }
 
+/**
+ * A new chrome scroll source (most code wants `useChromeScroll()`). Keyed: its scroll view's `nativeID` is
+ * `scrollTargetId(key)`; unkeyed: `astryx-chrome-scroll-<n>`, unique per source.
+ */
 export function createChromeScroll(key: string | null = null): ChromeScroll {
   let nativeID: string;
   if (key !== null) {
@@ -467,8 +467,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       // No measure: the caller keeps what it had.
     }
   };
-  // The offsets of scroll views that fed this source and left it, while a JavaScript reader kept the value exact (a scroll
-  // view that comes back, and is no list that reports its own offset, starts there).
+  // Offsets of scroll views that left this source. Only exact readings are kept.
   const leftAt = new WeakMap<object, number>();
   const valueIsExact = () =>
     !USE_NATIVE_DRIVER ||
@@ -476,18 +475,28 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     viewportValueListener !== null ||
     restValueListener !== null;
   const remember = (node: unknown) => {
-    if (node !== null && typeof node === 'object' && valueIsExact()) {
+    if (node === null || typeof node !== 'object') {
+      return;
+    }
+    if (valueIsExact()) {
       leftAt.set(node, readOffset());
+    } else {
+      leftAt.delete(node);
     }
   };
-  // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
-  const attach = (node: unknown) => {
-    // The value starts at the scroll view's own offset: a list that comes back (the screen's scroll target moved back to
-    // it) is where it was, so the chrome and the screen's sticky headers match it at once; a new scroll view starts at
-    // its top. No finger is on it.
-    const reported = reportedListOffset(node);
+  // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping). `fresh`: the
+  // instance replaced its native scroll view, which starts at its top; what the old view reported or left at is not its.
+  const attach = (node: unknown, fresh = false) => {
+    // A list that comes back is where it was. The chrome and sticky headers must match it before its next scroll event.
+    // No finger is on it.
+    if (fresh && node !== null && typeof node === 'object') {
+      leftAt.delete(node);
+    }
+    const reported = fresh ? null : reportedListOffset(node);
     const kept =
-      node !== null && typeof node === 'object' ? leftAt.get(node) : undefined;
+      fresh || node === null || typeof node !== 'object'
+        ? undefined
+        : leftAt.get(node);
     const start = reported ?? kept ?? 0;
     scrollY.setValue(start);
     offset = start;
@@ -545,7 +554,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     const node = attached.node;
     attached.detach();
     attached = null;
-    attach(node);
+    attach(node, true);
   };
   const scrollViewRef = (node: unknown) => {
     if (attached !== null && attached.node !== node) {
@@ -572,8 +581,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     }
     attach(node);
   };
-  // scrollProps' ref: the Animated scroll view's own event maps the offset; a list that takes over the source starts the
-  // value at the offset it reported (another scroll view keeps the value until its first scroll event, as before).
+  // A list that takes over starts the value at its own reported offset. Another scroll view keeps the value until its
+  // first scroll event.
   const scrollPropsRef = (node: unknown) => {
     const previous = current;
     recordRef(node);

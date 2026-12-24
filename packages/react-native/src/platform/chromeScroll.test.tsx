@@ -192,6 +192,11 @@ describe('bounds, attaching', () => {
     expect(valueNow(source)).toBe(900);
     expect(source.getState().isAtTop).toBe(false);
     off();
+    // A leaves again while nothing reads the value: its old offset is dropped, so it comes back at 0.
+    act(() => source.scrollY.setValue(2000));
+    source.scrollViewRef(b);
+    source.scrollViewRef(a);
+    expect(valueNow(source)).toBe(0);
     warn.mockRestore();
   });
 });
@@ -292,6 +297,36 @@ describe('StrictMode', () => {
     attach.mockClear();
     source.scrollViewRef({notAHost: true});
     expect(attach).not.toHaveBeenCalled();
+    attach.mockRestore();
+  });
+
+  it('a list that replaces its native scroll view under the same instance starts at 0, not at what the old view reported', () => {
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}) as never);
+    const valueNow = () =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    let host: object = {__nativeTag: 7};
+    const metrics = {offset: 3100, visibleLength: 700};
+    const list = {
+      getNativeScrollRef: () => host,
+      _listRef: {_scrollMetrics: metrics},
+    };
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(3100);
+    // Given again with a new host (re-keyed inside, or remounted after a search's Cancel): the new view is at its top.
+    host = {__nativeTag: 8};
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(0);
+    // Found on its next layout: the same.
+    act(() => source.scrollY.setValue(500));
+    host = {__nativeTag: 9};
+    source.boundsProps.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 800}},
+    } as never);
+    expect(valueNow()).toBe(0);
+    source.scrollViewRef(null);
     attach.mockRestore();
   });
 
