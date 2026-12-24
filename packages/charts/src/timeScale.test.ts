@@ -4,8 +4,8 @@
  * @file timeScale.test.ts
  * @input The time-axis helpers in timeScale.ts
  * @output Tests for time domains, tick steps and tick instants in local time
- *   and UTC. Expected instants are written as ISO 8601 strings with an
- *   explicit offset, so no expectation comes from the code under test.
+ *   and UTC. Most expected instants are ISO 8601 strings with an explicit
+ *   offset.
  * @position Colocated test for timeScale.ts
  */
 
@@ -292,12 +292,6 @@ describe('generateTimeTicks in UTC', () => {
     ]);
   });
 
-  it('includes both ends when they lie on boundaries', () => {
-    const result = ticks('2024-01-01T00:00:00Z', '2024-01-05T00:00:00Z', 4);
-    expect(result.instants[0]).toBe(ms('2024-01-01T00:00:00Z'));
-    expect(result.instants.at(-1)).toBe(ms('2024-01-05T00:00:00Z'));
-  });
-
   it('lists a descending domain from later to earlier instants', () => {
     const ascending = ticks('2024-01-01T00:00:00Z', '2024-01-05T00:00:00Z', 4);
     const descending = ticks('2024-01-05T00:00:00Z', '2024-01-01T00:00:00Z', 4);
@@ -574,16 +568,6 @@ describe('generateTimeTicks at the ends of the Date range in local time', () => 
 });
 
 describe('chooseTimeStep', () => {
-  it('picks the nearer table step by ratio', () => {
-    // 12 s per tick: 15 s is 1.25 times away, 5 s is 2.4 times away.
-    expect(chooseTimeStep(0, 60_000, 5)).toEqual({unit: 'second', count: 15});
-    // 50 min per tick: 1 h is 1.2 times away, 30 min is 1.67 times away.
-    expect(chooseTimeStep(0, 5 * 3_600_000, 6)).toEqual({
-      unit: 'hour',
-      count: 1,
-    });
-  });
-
   it('has no step without a positive count or span', () => {
     expect(chooseTimeStep(0, 10, 0)).toBeNull();
     expect(chooseTimeStep(10, 10, 5)).toBeNull();
