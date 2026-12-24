@@ -86,6 +86,26 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Mode    | `light`, `dark`, `system` | Forces a color mode or follows the system. | Every Theme.                              | `system` | `component:Theme` | Stable    | TypeScript rejects other values; at runtime any other value is treated as `system` (`architecture:theme-application` INV7).                                                                                                                                                                                         |
 | Theme   | A defined theme           | The theme the subtree renders in.          | Every Theme.                              | Required | `component:Theme` | Stable    | TypeScript rejects other values. At runtime, any other value (a mode string such as `"light"`, a plain object, `null`) applies no theme of its own: the subtree keeps the theme around it, or Core's default tokens at the root, and no CSS is compiled from it. The server and the browser render the same markup. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Theme
+cites: [FR1, AR1, FR2, FR4]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  theme: {type: host-data, required: true, doc: Theme object to apply.}
+  mode: {type: 'enum[light,dark,system]', default: system, doc: Color mode.}
+  children: {type: content, required: true, doc: Content to render with the theme.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                    |

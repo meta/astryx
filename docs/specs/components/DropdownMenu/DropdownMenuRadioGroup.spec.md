@@ -95,6 +95,41 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Accessible name | required label; optional labelledby           | Names the group; `aria-labelledby` may point at visible text.        | label    | group root               | stable    | `label` remains required by the public type.          |
 | Root surface    | ref; DOM/data/ARIA; class/style/xstyle/events | Extends the group root while preserving its role and name.           | omitted  | public component API     | stable    | Accepted inputs compose; owned role and label win.    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuRadioGroup
+cites: [FR1, FR2, FR3, FR4, AR1, AR2, AR3, AV1, AV2, AV3, FR5, ORD1, ORD2, PR1]
+outcome: {role: group, name: label-prop, reachable: never, sequential: choices}
+parts:
+  root: {}
+  group: {}
+  radio items: {}
+props:
+  value:
+    type: string
+    required: true
+    doc: The currently selected value in the group.
+  onChange:
+    type: callback(string)
+    required: true
+    doc: Callback fired when the selected value changes.
+  label:
+    type: string
+    required: true
+    doc: Accessible name for the group, applied as aria-label so screen readers announce the radios as a named set, e.g.
+  hasCloseOnSelect:
+    type: boolean
+    default: true
+    doc: Whether selecting a value closes the menu.
+  children:
+    type: content
+    required: true
+    doc: The DropdownMenuRadioItems that make up the group.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                              | Basis                                                        |

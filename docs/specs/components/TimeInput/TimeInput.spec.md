@@ -143,6 +143,139 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Entry error          | `TimeInputEntryError`                                                                         | The revealed rejection, for the app. | Typed field, through `onEntryErrorChange`.                                                                                             | `null`                                                                      | `spec:AST-118`        | Proposed   | Kinds: `unreadable`, `outOfRange`.                                                                                                           |
 | Busy                 | idle, busy                                                                                    | The value is loading or being saved. | `isLoading`, or while a `changeAction` is pending.                                                                                     | idle                                                                        | `family:input-fields` | Stable     | Not applicable.                                                                                                                              |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TimeInput
+cites: [FR9, FR10, AR1, AR3, AV1, FR11, PR1, FR2, ORD2, FR13]
+outcome:
+  role: text-box
+  name: visible-label
+  announces: [status]
+  reachable: when-enabled
+  sequential: choices
+  states: [disabled, required, invalid, busy]
+parts:
+  root: {}
+  clock icon: {}
+  time control: {}
+  clear button: {}
+  status icon: {}
+  spinner: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Label text for the input (required for accessibility).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables the input and suppresses interactions.
+  value:
+    type: named(ISOTimeString:string)
+    doc: Controlled time value in ISO format (HH:MM or HH:MM:SS).
+  onChange:
+    type: callback(named(ISOTimeString:string))
+    doc: Callback fired when the time changes.
+  changeAction:
+    type: callback(named(ISOTimeString:string) awaitable)
+    class: web
+    doc: Async action fired after onChange.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Puts the input into a loading state, displaying a spinner.
+  min:
+    type: named(ISOTimeString:string)
+    doc: Minimum selectable time in ISO format.
+  max:
+    type: named(ISOTimeString:string)
+    doc: Maximum selectable time in ISO format.
+  hasSeconds:
+    type: boolean
+    default: false
+    doc: Includes seconds in the time display and parsing.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows a clear button when a value is set and the input is not disabled.
+  hourFormat:
+    type: named(TimeInputHourFormat:enum[12h,24h])
+    default: the locale's hour cycle
+    doc: Controls the display format.
+  increment:
+    type: number
+    default: 1
+    doc: Number of minutes to add or subtract when the user presses the up or down arrow key.
+  presentation:
+    type: named(TimeInputPresentation:named(InputPresentation:enum[text-input,popover,bottom-sheet,native,adaptive-bottom-sheet,adaptive-native]))
+    default: adaptive-native
+    doc: Which surface selects the time.
+  nativePicker:
+    type: named(TimeInputNativePicker:enum[touch,always,never])
+    default: touch
+    doc: 'Deprecated: use presentation (''touch'' = ''adaptive-native'', ''always'' = ''native'', ''never'' = ''text-input'').'
+  placeholder:
+    type: string
+    default: Select a time
+    doc: Placeholder text shown when no time is selected.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Controls the height of the input element.
+  onEntryErrorChange:
+    type: callback(named(TimeInputEntryError:record{kind:enum[unreadable,outOfRange],text:string,value?:named(ISOTimeString:string)}))
+    class: web
+    doc: Called each time the field's rejection of typed text changes, and with null when the rejection ends.
+  entryErrorBehavior:
+    type: named(EntryErrorBehavior:enum[complete,blur-or-enter])
+    default: the nearest FormLayout's defaultEntryErrorBehavior, else 'complete'
+    doc: 'When the field shows its own entry error: a typed time it rejects, as onEntryErrorChange reports it, or a native edit outside min or max.'
+  statusVariant:
+    type: open-enum[tooltip,attached,detached]
+    default: attached
+    doc: How the status message is placed relative to the input.
+  labelTooltip:
+    type: string
+    doc: Tooltip text rendered as an info icon at the end of the label row.
+  _use: field
+reads: {input-group: true, form-layout: true}
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+uses:
+  async-action:
+    part: time control
+    bind: {}
+  entry-error-mode:
+    part: root
+    bind: {}
+  time-reveal:
+    part: time control
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Time reveal module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: time-reveal
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                                                                                                                                                                                                    |

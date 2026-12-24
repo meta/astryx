@@ -175,6 +175,40 @@ another implementation helper.
 | prop targets         | base props, `container*`, `control*`                           | Base props reach the primary semantic control; `container*` reaches Field; `control*` reaches the control box; no root styling input                      | approved by DEC-7                                    |
 | entry error behavior | `complete` or `blur-or-enter` on members that reject entries   | A member reveals its own rejection as it ships, or holds every signal of it until commit; a field's own prop wins over the form's                         | approved by `spec:AST-117`                           |
 
+### Shared field props
+
+The props every member takes, as one shared set in the vocabulary of `architecture:component-contracts`. A member's contract block names it with `_use: field`.
+
+```astryx
+shared: field
+props:
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: The label only names; it is not shown.
+  description: {type: text, doc: 'Shown under the label; describes, never names.'}
+  disabledMessage: {type: text, doc: Why it is disabled; shown on hover and focus.}
+  isRequired:
+    type: boolean
+    default: false
+    doc: An answer is required (native validation).
+  isOptional: {type: boolean, default: false, doc: Marks the field optional.}
+  status:
+    type: named(InputStatus:record{type:enum[warning,error,success],message?:string})
+    doc: Field status; error marks it invalid.
+  width: {type: length, doc: Inline size of the whole field.}
+```
+
+### Async action module block
+
+The transition action members compose (callback first, optimistic value next, the Action in a transition, one busy presentation), in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: async-action
+ports:
+  isLoading: {type: boolean, doc: The isLoading the component binds.}
+```
+
 ## Cross-component invariants
 
 - **FR1 — Inline size is stable across ordinary field states.** In the same

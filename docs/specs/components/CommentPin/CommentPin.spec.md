@@ -140,6 +140,71 @@ Consumer prop syntax and examples remain in `CommentPin.doc.mjs`.
 | accessible action name   | non-empty caller-authored string               | names the action and supplies the marker tooltip without generating application-specific copy                                           | every marker                                                                              | required                 | product                             | Stable    | TypeScript requires a string; blank content remains a caller error                                                          |
 | DOM extension            | supported button `BaseProps`, styling, and ref | positions the marker and wires product-owned interaction without giving the component coordinates                                       | every marker                                                                              | no additional inputs     | `architecture:public-component-api` | Stable    | unsupported native props remain unavailable                                                                                 |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommentPin
+cites: [FR1, AR1, AR5, AV1, AV2, AV3, FR4, FR6, FR9, FR13, AR7]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  marker surface: {}
+  representative avatars: {}
+  overflow indicator: {}
+  group count: {}
+  unread dot: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Required accessible action name and hover/focus tooltip.
+  participants:
+    type: list[host-data]
+    class: web
+    required: true
+    doc: Non-empty ordered participants, lead first.
+  size:
+    type: named(ElementSize:enum[sm,md,lg])
+    default: sm
+    doc: 'Pin height on the element-size scale: sm 28px, md 32px, lg 36px, with 20px, 24px, and 28px participant circles.'
+  threadCount: {type: integer, default: 1, doc: Total represented threads.}
+  unreadCount:
+    type: integer
+    default: 0
+    doc: Represented threads with unread activity.
+  isHighlighted:
+    type: boolean
+    default: false
+    doc: 'Draws the pin as the current annotation target: a solid 2px accent outline outside the pin, keeping its elevation; the shared offset focus outline remains farther outside for keyboard focus. Visual only. Pass the open state of the area the pin opens, such as `isHighlighted={thread.isOpen}`.'
+  isDisabled:
+    type: boolean
+    default: false
+    doc: 'Disables activation: the pin exposes aria-disabled, keeps its tab stop, and blocks every activation path.'
+  onClick:
+    type: callback( preventable)
+    doc: 'Opens or closes the area the pin annotates: the `toggle` of `usePopover`, or a setter for an inline thread or a side panel.'
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  focus-rescue:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an

@@ -79,6 +79,90 @@ same-element seam for the Upload icon and reflects the existing `mode` axis. The
 existing `file-input` target remains on the visible selection surface and
 reflects its `mode`, `size` and `status` axes.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: FileInput
+cites: [FR1, FR4, FR6, FR5, PR1]
+outcome:
+  role: button
+  name: visible-label
+  described_by: visible-label
+  announces: [status]
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled, busy]
+parts:
+  root: {}
+  label: {}
+  description:
+    marks: [describes]
+  drop zone: {}
+  upload icon: {}
+  placeholder: {}
+  file name display: {}
+  clear button: {}
+  spinner: {}
+  status message: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Accessible label for the file input.
+  value:
+    type: union[host-data,list[host-data]]
+    required: true
+    doc: Currently selected file(s).
+  onChange:
+    type: callback(union[host-data,list[host-data]])
+    required: true
+    doc: Callback fired when files are selected or removed.
+  changeAction:
+    type: callback(union[host-data,list[host-data]] awaitable)
+    class: web
+    doc: Async change action (React 19 transitions pattern).
+  accept: {type: string, doc: Accepted file types.}
+  isMultiple:
+    type: boolean
+    default: false
+    doc: Whether multiple files can be selected.
+  maxSize: {type: number, doc: Maximum file size in bytes.}
+  maxFiles:
+    type: integer
+    doc: Maximum number of files (only applies when isMultiple is true).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables the input, preventing interaction and dimming the element.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Puts the input in a loading state, showing a spinner and setting aria-busy.
+  placeholder:
+    type: string
+    default: '"Choose file" or "Choose files"'
+    doc: Placeholder text shown when no file is selected.
+  mode: {type: 'enum[dropzone,input]', default: input, doc: Visual mode.}
+  statusVariant:
+    type: open-enum[tooltip,attached,detached]
+    default: '''attached'' in input mode; ''detached'' in dropzone mode'
+    doc: How the status message is placed relative to the input.
+  labelTooltip:
+    type: string
+    doc: Tooltip text displayed in an info icon at the end of the label.
+  _use: field
+reads: {form-layout: true}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                                                                 | Review state                                                                                                        |

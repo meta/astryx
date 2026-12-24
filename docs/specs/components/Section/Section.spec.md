@@ -96,6 +96,71 @@ None.
 | Padding  | Spacing steps uniform, per axis, or per logical edge | Inner padding, published to descendants. | Always                                    | resolved per FR3 | `component:Section` | Stable    | TypeScript rejects other values.                                                                        |
 | Sizing   | `width`, `height`, `maxWidth`, `minHeight`           | The wrapper's box size.                  | Always                                    | unset            | `component:Section` | Stable    | Strings pass through as CSS.                                                                            |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Section
+cites: [FR1, FR2, AR1, AV2, FR5, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  section container: {}
+  consumer content: {}
+props:
+  variant:
+    type: open-enum[section,transparent,muted]
+    default: section
+    doc: Background variant applied to the section container.
+  width:
+    type: named(SizeValue:length)
+    class: web
+    doc: Width of the section; a number is interpreted as pixels, a string is used as-is.
+  height:
+    type: named(SizeValue:length)
+    class: web
+    doc: Height of the section; a number is interpreted as pixels, a string is used as-is.
+  maxWidth:
+    type: named(SizeValue:length)
+    class: web
+    doc: Maximum width of the section.
+  minHeight:
+    type: named(SizeValue:length)
+    class: web
+    doc: Minimum height of the section.
+  children: {type: content, doc: Content rendered inside the section.}
+  dividers:
+    type: list[enum[top,bottom,start,end]]
+    doc: Which sides of the section have divider borders.
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 4
+    doc: Internal padding using the spacing scale (0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10).
+  paddingInline:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline (horizontal) padding override.
+  paddingInlineStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline-start padding override (left in LTR, right in RTL).
+  paddingInlineEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline-end padding override (right in LTR, left in RTL).
+  paddingBlock:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block (vertical) padding override.
+  paddingBlockStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block-start (top) padding, using the spacing scale.
+  paddingBlockEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block-end (bottom) padding, using the spacing scale.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                    |

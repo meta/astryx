@@ -116,6 +116,78 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Content     | `description`, `startContent`, `endContent` | Supporting text and caller content around the label.                                                                                         | Always.                                   | none           | caller                    | Stable    | A description that renders nothing adds no link. |
 | Label field | `TextInput` or `TextArea`                   | An input in the label's place, named by `label` (then a string) and showing it as its placeholder, as in "Other: ____" (`spec:AST-144` FR7). | Always.                                   | none           | `spec:AST-144`            | Stable    | Not applicable.                                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: RadioListItem
+cites: [FR2, FR3, FR5, FR6, AR1, AV1, FR11, FR12, ORD1, ORD2, PR1, FR13]
+outcome:
+  role: radio
+  name: visible-label
+  described_by: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root:
+    target: radio-list-item
+    reflects:
+      checked: {set: prop.is_selected}
+  indicator: {target: radio-indicator}
+  dot: {target: radio-indicator-dot}
+  control:
+    element: {always: input}
+  start content: {filled_by: startContent}
+  label text:
+    filled_by: label
+    marks: [labels]
+  description:
+    filled_by: description
+    marks: [describes]
+  end content: {filled_by: endContent}
+props:
+  value: {type: string, required: true, doc: This option's value.}
+  label: {type: content, required: true, doc: Names the option (FR3).}
+  description: {type: content, doc: Describes the option.}
+  align:
+    type: enum[center,start,first-line]
+    default: center
+    doc: Where the radio sits beside a tall row.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  startContent: {type: content, doc: Content before the label.}
+  endContent: {type: content, doc: Content after the label.}
+  aria-label: {type: string, class: web, doc: Replaces the label as the name.}
+reads:
+  choice:
+    selected: is_selected
+    tabStop: is_tab_stop
+    focused: is_focused
+    index: index
+    select: on_select
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [follows-focus, on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                             |

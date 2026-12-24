@@ -165,6 +165,77 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Label field | `TextInput` or `TextArea`                 | An input in the label's place, named by `label` and showing it as its placeholder; focusing it picks the card (`spec:AST-144` FR7, FR9).                                                   | Always                                    | none                                             | `spec:AST-144`             | Stable    | Not applicable.                                                                                                                                                                                                                                                   |
 | Indicator   | the theme's indicator; caller-drawn; none | A decorative visual of the selection: by default the theme's radio or checkbox indicator, or what the caller draws through `renderIndicator`, such as a number badge that becomes a radio. | Always                                    | the theme's indicator for the input type         | `component:SelectableCard` | Stable    | —                                                                                                                                                                                                                                                                 |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SelectableCard
+cites: [FR1, AR4, FR5, FR6, PR1, AR1, AR3, FR2, ORD1]
+outcome:
+  role: checkbox
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [checked, disabled]
+parts:
+  root: {}
+  container: {}
+  content: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Accessible name of the card's checkbox, or of its radio in a single-choice card group.
+  isSelected: {type: boolean, doc: Controlled selection state.}
+  onChange: {type: callback(boolean), doc: Called when toggled.}
+  value:
+    type: string
+    doc: The value this card stands for in its card group's `value`.
+  isDisabled: {type: boolean, default: false, doc: Disables the card.}
+  children: {type: content, doc: Card content.}
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 4
+    doc: Inner padding.
+  variant:
+    type: open-enum[default,transparent,muted,blue,cyan,gray,green,orange,pink,purple,red,teal,yellow]
+    default: default
+    doc: Background color variant.
+  elevation:
+    type: named(Elevation:enum[none,low,med,high])
+    default: none
+    doc: Resting shadow depth.
+  width: {type: 'named(SizeValue:length)', class: web, doc: Card width.}
+  height: {type: 'named(SizeValue:length)', class: web, doc: Card height.}
+  maxWidth: {type: 'named(SizeValue:length)', class: web, doc: Maximum card width.}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  card-toggle:
+    part: root
+    bind: {disabled: prop.isDisabled}
+```
+
+### Card toggle module block
+
+The toggling this component owns and SelectableCardGroup composes, in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: card-toggle
+ports:
+  disabled: {type: boolean, doc: The disabled the component binds.}
+  groupDisabled: {type: boolean, doc: The enclosing group is disabled.}
+  selectedRadio: {type: boolean, doc: A radio member already selected.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                    |

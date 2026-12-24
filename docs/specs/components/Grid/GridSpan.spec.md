@@ -82,6 +82,28 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Columns | positive number; `full`; unset | Spans N columns, or every explicit column. | Inside a Grid                             | intrinsic placement | `component:GridSpan` | Stable    | The browser resolves numeric spans, including implicit tracks. |
 | Rows    | positive number; unset         | Spans N rows.                              | Inside a Grid                             | intrinsic placement | `component:GridSpan` | Stable    | The browser validates the resulting CSS.                       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: GridSpan
+cites: [FR1, AR1, AR2, AV1, FR2, FR3, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  columns:
+    type: union[enum[full],number]
+    doc: Columns to span; use `'full'` to span all explicit columns.
+  rows: {type: number, doc: Rows to span.}
+  children: {type: content, doc: Content.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                        | Basis                    |

@@ -88,6 +88,28 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Tick marks       | shown or hidden                    | Renders an outward perpendicular mark beside each visible tick label.         | Every edge.                               | hidden                                  | `component:ChartAxis` | experimental | Not applicable.                                                                                       |
 | Tick transition  | animated or immediate              | Animates tick transform and opacity during scale changes.                     | Generated ticks.                          | animated                                | `component:ChartAxis` | experimental | Not applicable.                                                                                       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChartAxis
+cites: []
+outcome: {role: presentation, name: unnamed, reachable: never}
+parts:
+  axis line: {}
+  tick: {}
+  tick label: {}
+props:
+  position: {type: 'enum[top,right,bottom,left]', required: true, doc: position.}
+  tickCount: {type: number, doc: tickCount.}
+  maxTicks: {type: number, doc: maxTicks.}
+  truncate: {type: number, doc: Characters a tick label keeps before an ellipsis.}
+  showAxisLine: {type: boolean, default: true, doc: showAxisLine.}
+  showTicks: {type: boolean, default: true, doc: showTicks.}
+  animated: {type: boolean, default: false, doc: animated.}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an

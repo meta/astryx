@@ -86,6 +86,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Accessible text  | `title`, `subtitle`, generated fallback          | Names and describes the chart image.                                                       | All charts; visible when supplied.                                                 | localized generated name                     | `component:Chart` | experimental | A generic localized name is used when no primary series exists.                                       |
 | Root DOM surface | `BaseProps<HTMLDivElement>`, `ref`               | Forwards standard DOM, data, ARIA, class, style, StyleX, events, and the root element ref. | All charts.                                                                        | absent                                       | `component:Chart` | experimental | Component-owned SVG semantics remain on the SVG.                                                      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Chart
+cites: [FR2, FR4, FR7, ORD3, AR1, AR2, AR3, AR5]
+outcome:
+  role: image
+  name: label-prop
+  announces: [point, answer, end-of-series, no-more-series]
+  reachable: never
+  sequential: read-then-actions
+parts:
+  header: {}
+  plot: {}
+  grid and axes: {}
+  legend: {}
+  tooltip and interactions: {}
+  data table: {}
+props:
+  data: {type: 'list[host-data]', required: true, doc: data.}
+  xKey: {type: string, required: true, doc: xKey.}
+  formatXValue: {type: host-data, doc: formatXValue.}
+  series:
+    type: list[named(ChartSeries:record{type:enum[bar,line,area,dot],dataKey:string,label?:text,stack?:string,group?:string,color?:string})]
+    required: true
+    doc: 'What to plot: one mark per data key; rows (`data`) come from the host.'
+  height: {type: number, default: 300, doc: height.}
+  margin: {type: host-data, doc: margin.}
+  yBaseline: {type: 'enum[auto,zero,data]', default: auto, doc: yBaseline.}
+  yDomain: {type: 'tuple[number,number]', doc: yDomain.}
+  xDomain: {type: 'tuple[number,number]', doc: xDomain.}
+  grid: {type: content, doc: grid.}
+  axes: {type: content, doc: axes.}
+  legend: {type: 'union[boolean,host-data]', default: false, doc: legend.}
+  tooltip: {type: 'union[boolean,host-data]', default: false, doc: tooltip.}
+  interactions: {type: content, doc: interactions.}
+  children: {type: content, doc: children.}
+  title:
+    type: text
+    doc: The chart's accessible name; else derived from the series (ORD3).
+  subtitle: {type: text, doc: The chart's description (AR2).}
+offers:
+  chart-reading:
+    - chart-scan
+    - chart-point
+    - chart-rotary
+    - chart-spoken
+    - chart-keys
+    - chart-table
+  chart-encoding: [chart-hue, chart-patterns, chart-named]
+  chart-output: [chart-plot, chart-glance, chart-spoken-summary, chart-sonified]
+axes:
+  - {label: chart, role: chart}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an intentional decision.

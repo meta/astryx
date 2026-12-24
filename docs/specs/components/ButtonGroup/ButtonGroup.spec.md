@@ -100,6 +100,53 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Elevation   | `none`, `low`, `med`, `high` | Shadow under the whole connected surface. | Always; members paint none.               | `none`                    | `family:buttons`        | Stable    | TypeScript rejects other values. |
 | Disabled    | off, on                      | Every Button member is disabled.          | Always.                                   | off                       | `component:ButtonGroup` | Stable    | Not applicable.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ButtonGroup
+cites: [FR1, FR6, FR7, FR8, FR9, FR11, AR1, AR2, AR3, AV1, FR2, ORD3, PR1]
+outcome:
+  role: group
+  name: label-prop
+  reachable: never
+  sequential: choices
+  states: [disabled]
+parts:
+  root: {}
+  button: {}
+  divider: {}
+props:
+  children: {type: content, required: true, doc: Button or IconButton children.}
+  label:
+    type: string
+    required: true
+    doc: Accessible label for the group (aria-label).
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: Layout direction of the button group.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Default size for buttons in the group. Individual buttons can override.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether all buttons in the group are disabled.
+  elevation:
+    type: enum[none,low,med,high]
+    default: none
+    doc: Resting shadow depth for the whole group.
+provides:
+  button-group: {orientation: orientation, isDisabled: isDisabled}
+uses:
+  roving-focus:
+    part: root
+    bind: {orientation: prop.orientation}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                                               |

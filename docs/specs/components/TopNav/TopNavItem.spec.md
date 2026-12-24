@@ -95,6 +95,62 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Icon only | `true`, `false`         | Hides the visible text; `label` names the link. | All modes.                                | `false` | `component:TopNavItem` | Stable    | Without `icon` the link is empty. |
 | Size      | `sm`, `md`, `lg`        | Drawer row height and padding.                  | Drawer mode only; no effect in the bar.   | `md`    | `component:TopNavItem` | Stable    | TypeScript rejects other values.  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNavItem
+cites: [FR1, FR2, FR3, FR4, AR1, AR2, AR3, FR7, ORD1, ORD2, FR5]
+outcome:
+  role: link
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+parts:
+  root: {}
+  primary:
+    element:
+      is view:form link: link
+      is view:form button: button
+      always: inline
+    reflects:
+      current: {set: prop.isSelected}
+      disabled: {set: prop.isDisabled}
+props:
+  label: {type: string, required: true, doc: Accessible label for the nav item.}
+  href: {type: string, doc: Navigation target URL.}
+  isSelected:
+    type: boolean
+    default: false
+    doc: Whether this nav item is currently selected.
+  isDisabled: {type: boolean, default: false, doc: Whether the nav item is disabled.}
+  isIconOnly:
+    type: boolean
+    default: false
+    doc: Renders the item as a square icon-only element.
+  icon: {type: content, doc: Optional icon to display before the label.}
+  children:
+    type: content
+    doc: Custom content to render instead of the label text.
+reads:
+  top-nav: {slot: slot, closeMegaMenu: close_menu}
+  link-provider: true
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  destination:
+    part: root
+    bind: {inMenu: 'const:false', isLink: prop.href}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                    |

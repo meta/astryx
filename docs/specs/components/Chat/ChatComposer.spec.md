@@ -130,6 +130,97 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Named composition slots | drawer; header actions/context; input; footer/send actions   | Lets callers compose supporting controls and information around the draft.                       | Optional, independently supplied                 | omitted                     | `component:ChatComposer`            | stable    | Omitted slot groups emit no empty header; footer remains for the send action. |
 | BaseProps surface       | ref; DOM props/events; className/style; xstyle               | Extends the component with DOM identity, behavior, and styling.                                  | Every ChatComposer                               | omitted                     | `architecture:public-component-api` | stable    | Split between the frame and the body (FR10, OQ2).                             |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatComposer
+cites: [FR1, FR2, FR3, FR4, FR9, AR1, AR2, AR3]
+outcome:
+  role: text-box
+  name: own
+  announces: [sent, status]
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [disabled]
+parts:
+  frame: {}
+  body: {}
+  drawer: {}
+  header: {}
+  input: {}
+  footer: {}
+  send button: {}
+  status: {}
+props:
+  onSubmit: {type: callback(string), doc: The trimmed draft (FR1).}
+  onStop:
+    type: callback()
+    doc: Called when the user requests to stop generation.
+  isStopShown:
+    type: boolean
+    default: false
+    doc: The primary action is Stop, always operable (FR4).
+  value: {type: string, doc: Controlled input value.}
+  onChange: {type: callback(string), doc: Change handler for controlled mode.}
+  placeholder:
+    type: text
+    default: Type a message...
+    doc: Placeholder text shown when the input is empty. The default text is translated for the active locale.
+  isDisabled: {type: boolean, default: false, doc: Disables the composer.}
+  density:
+    type: enum[compact,balanced,spacious]
+    default: balanced
+    doc: Visual density.
+  elevation:
+    type: enum[none,low]
+    default: low
+    doc: 'Resting elevation of the composer body. `low` (the default) keeps today''s raised look: low at rest, bumping to med on hover / focus. `none` flattens it and draws a border. Keyboard focus in the editor adds the shared focus ring in either presentation; pointer focus does not add that ring.'
+  drawer:
+    type: content
+    doc: 'Slot: collapsible drawer above the input: attachments, context chips, etc. Use ChatComposerDrawer.'
+  headerActions:
+    type: content
+    doc: 'Slot: left-aligned header actions (attach, mention buttons). Use icon-only size="sm" buttons.'
+  headerContext:
+    type: content
+    doc: 'Slot: right-aligned contextual info in the header (context window usage, ProgressBar, supporting text).'
+  input:
+    type: content
+    doc: 'Slot: custom input element. Replaces the default input. Use ChatComposerInput for trigger menus/tokens, or wire any input (plain textarea, rich editor) to the composition contract via useChatComposerContext(): read value/onChange/onSubmit/canSend and register a focus control on inputControlRef so body-click-to-focus works.'
+  footerActions:
+    type: content
+    doc: 'Slot: left-aligned footer actions (model selector, etc).'
+  sendActions: {type: content, doc: 'Slot: actions to the left of the send button.'}
+  sendButton:
+    type: content
+    doc: 'Slot: custom send button. Replaces the default send/stop button.'
+  status:
+    type: named(ChatComposerStatus:record{type:enum[error,warning],message?:string})
+    doc: Status message rendered below (or above) the composer.
+  statusPosition:
+    type: enum[top,bottom]
+    default: bottom
+    doc: Where to render the status.
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  chat-send: [send-enter, send-spoken, send-button]
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+axes:
+  - {label: text entry, role: text-entry}
+  - {label: focus, role: focus-indication}
+  - {label: chat send, role: chat-send}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                                                                    |

@@ -88,6 +88,65 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Close policy  | close; remain open      | Whether an enabled toggle closes the menu. | Every enabled row | remain open | component | stable    | Omission keeps the menu open. |
 | Availability  | enabled; disabled       | Whether the row can activate.              | Every row         | enabled     | component | stable    | Disabled blocks activation.   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuCheckboxItem
+cites: [FR1, FR2, FR3, FR5, AR1, AR2, ORD1, AV1, FR4, PR1]
+outcome:
+  role: menu-item-checkbox
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [checked, disabled]
+parts:
+  root: {}
+  checkable row: {}
+  label/content: {}
+  checkbox marker: {}
+props:
+  label: {type: content, doc: Primary label text identifying the item.}
+  description:
+    type: content
+    doc: Secondary description text displayed below the label.
+  icon:
+    type: icon
+    doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  value: {type: boolean, doc: Whether the item is checked.}
+  onChange:
+    type: callback(boolean)
+    doc: Callback fired with the next checked state when the item is toggled.
+  isDisabled: {type: boolean, default: false, doc: Whether the item is disabled.}
+  hasCloseOnSelect:
+    type: boolean
+    default: false
+    doc: Whether toggling the item closes the menu.
+  endContent:
+    type: content
+    doc: Content to render after the label and description, such as a keyboard shortcut hint or badge.
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  menu:
+    part: root
+    bind:
+      kind: const:text:checkbox
+      isDisabled: prop.isDisabled
+      closeOnSelect: prop.hasCloseOnSelect
+      checked: prop.value
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                        |

@@ -140,6 +140,137 @@ and examples remain in `Selector.doc.mjs`.
 | `useSelectedItemOffset` | `{offset, isPositioned}` | Public hook an app calls to measure the block-start shift that centres a selected item over its anchor, for the app's own layer. Selector's placement does not use it (FR2) | Any open list the app renders | none | Selector | released | Offset 0 and `isPositioned` false while closed; offset 0 when the list or anchor is missing |
 | anchored mode | `renderTrigger` absent, present | Absent: Selector renders its Field shell and trigger. Present: the caller's control replaces them, the popup anchors to it, and the listbox is named by `label` | All presentations | absent | Selector | additive | Rendered as given. FR11 limit: Selector cannot add the handed props to a control that does not carry them. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Selector
+cites: [FR1, FR5, FR6, FR7, FR8, FR9, FR10, ORD1, AR1, AR2, AR3, AR4, AR5, AR6]
+outcome: {role: combobox, name: visible-label, sequential: choices}
+parts:
+  field: {}
+  trigger:
+    role: combobox
+    reflects:
+      expanded: {set: module.layer.open}
+      disabled: {set: prop.isDisabled}
+      busy: {set: prop.isLoading}
+      required: {set: prop.isRequired}
+      readonly: {set: prop.isReadOnly}
+      invalid:
+        is: [prop.status.type, error]
+  value: {}
+  indicator: {}
+  selector-popup: {role: listBox}
+  search: {filled_by: hasSearch}
+  option: {role: option}
+  empty: {}
+props:
+  label: {type: text, required: true, doc: Accessible name of the combobox.}
+  options:
+    type: list[host-data]
+    required: true
+    doc: 'Options: strings or {value, label, isDisabled}; sections.'
+  value: {type: string, doc: 'The selected value, or null (controlled).'}
+  onChange:
+    type: callback(string preventable)
+    doc: Runs first with the new value; preventing it skips changeAction.
+  changeAction:
+    type: callback(string awaitable)
+    doc: Async change; shows the proposed value until it settles.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows a clear (×) button when a value is selected; with it, value becomes required and accepts null, and onChange receives null when the user clears the selection. A keyboard clear returns focus to the trigger; a pointer press leaves focus where it was.
+  hasSearch:
+    type: boolean
+    default: false
+    doc: A search field filters the options (FR9).
+  searchPlaceholder:
+    type: text
+    default: Search...
+    doc: Placeholder text for the search input.
+  emptyText: {type: content, doc: Shown with no options.}
+  emptySearchText: {type: content, doc: Shown when a search matches nothing.}
+  placeholder:
+    type: text
+    default: Select...
+    doc: Placeholder text shown when no value is selected.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  variant:
+    type: enum[input,secondary,ghost]
+    default: input
+    doc: Visual trigger style. input is the bordered input treatment for forms; secondary matches the secondary buttons of the active theme (borderless and neutral-filled by default) for navs and toolbars; ghost is borderless and transparent, matching ghost buttons for toolbar usage.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Focusable and submitted; never opens or changes (FR6).
+  labelTooltip:
+    type: text
+    doc: Tooltip text displayed in an info icon at the end of the label.
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    doc: How the status message is placed relative to the input. attached overlaps directly below the bordered input and is only valid for the input variant; secondary and ghost selectors detach attached status messages by default. Use tooltip for compact toolbar controls.
+  renderOption:
+    type: function(host-data->content)
+    class: web
+    doc: Custom render function for each selectable option in the dropdown. Use this instead of JSX children; dividers and sections are rendered by the selector.
+  renderValue:
+    type: function(host-data->content)
+    class: web
+    doc: 'Custom render function for the selected option inside the closed trigger. A one-line value follows the active size token, including compact or wide spacing scales with icons or a clear control. Padding accommodates the trigger line box, and each extra line grows the control by one line (28/32/36 for one line and 48/52/56 for two with the default tokens). Content inherits the trigger line height; content that sets a larger font should set its own line height so the trigger grows to fit it. Inside an InputGroup the group owns the row height: a SelectorOption folds onto one line and ellipsizes, and any taller node is cut off at the row.'
+  indicatorPosition:
+    type: enum[start,end]
+    default: end
+    doc: Which logical edge of the option row carries a rendered selection mark. An empty mark consumes no space, so selected and unselected labels may shift or have different available width. end is the house convention shared with Typeahead and CommandPalette.
+  presentation:
+    type: open-enum[popover,bottom-sheet,adaptive]
+    doc: popover, bottom-sheet, or adaptive (sheet when compact under a coarse pointer).
+  placement:
+    type: enum[above,below,start,end]
+    doc: Position of the popup relative to the trigger. Omit it to place the selected option over the trigger, kept inside the viewport; with hasSearch, the popup then opens below the trigger. Set it for explicit layer positioning, such as placement="above" for a toolbar fixed to the bottom.
+  isDefaultOpen:
+    type: boolean
+    default: false
+    doc: Whether the dropdown starts open on mount. Useful for showcases and previews.
+  startIcon:
+    type: icon
+    doc: Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Busy; suppresses empty output (FR5).
+  _use: field
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+uses:
+  layer:
+    part: selector-popup
+    bind: {}
+  listbox:
+    part: selector-popup
+    bind: {value: prop.value, onChange: prop.onChange}
+  reason-tip:
+    part: trigger
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes:
+  - label: layer
+    role: layer
+    allow:
+      anchor: [trigger, edge, unanchored]
+      modality: [non-modal, modal]
+```
+
 ## Behavioral and layout contract
 
 <!-- prettier-ignore -->

@@ -123,6 +123,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `isInline`      | `true`, `false`         | Renders the content inline as a non-modal preview (`role="group"`). | Always                                    | `false`         | `component:AlertDialog` | stable    | Type-rejected          |
 | `actionVariant` | Button variants         | The action button's emphasis.                                       | Always                                    | `'destructive'` | `component:Button`      | stable    | Button's behavior      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AlertDialog
+cites: [FR1, FR2, FR3, FR10, AR1, ORD1, FR4, FR5, PR1, PR2]
+outcome:
+  role: alert-dialog
+  name: visible-label
+  described_by: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  title: {}
+  description:
+    marks: [describes]
+  actions: {}
+  cancel button: {}
+  action button: {}
+  backdrop: {}
+  dialog surface: {role: alertDialog}
+props:
+  isOpen: {type: boolean, required: true, doc: Whether the dialog is open.}
+  onOpenChange:
+    type: callback(boolean)
+    required: true
+    doc: Visibility change callback.
+  title: {type: string, required: true, doc: Dialog title.}
+  description: {type: string, required: true, doc: Consequence description.}
+  actionLabel: {type: string, required: true, doc: Action button label.}
+  onAction:
+    type: callback()
+    required: true
+    doc: Called when action button is clicked.
+  cancelLabel: {type: string, default: Cancel, doc: Cancel button label.}
+  actionVariant:
+    type: open-enum[primary,secondary,ghost,destructive]
+    default: destructive
+    doc: Action button variant.
+  isActionLoading: {type: boolean, doc: Shows loading spinner on the action button.}
+  width: {type: length, default: 400, doc: Requested dialog width.}
+  isInline:
+    type: boolean
+    default: false
+    doc: Renders alert dialog content inline without modal behavior.
+offers:
+  presentation: [centered-modal, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, close-control]
+  focus-scope: [focus-region, conversation-turn]
+uses:
+  layer:
+    part: dialog surface
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                            |

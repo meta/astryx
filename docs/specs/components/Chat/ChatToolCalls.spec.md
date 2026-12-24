@@ -98,6 +98,66 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Result detail | omitted; caller React node                            | Adds an independently operable per-call disclosure.          | Any call            | omitted   | caller and component                | Stable    | Omitted content adds no control.     |
 | Root surface  | ref; supported DOM/data/ARIA/class/style/xstyle       | Extends the root without replacing its owned target.         | Non-empty call list | omitted   | `architecture:public-component-api` | Stable    | Unsupported inputs stay unsupported. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatToolCalls
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - AR1
+  - AR2
+  - AR4
+  - AV1
+  - AV2
+  - AV3
+  - FR6
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD5
+  - PR1
+  - PR2
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+  status icon: {}
+  tool name: {}
+  node badge: {}
+  target label: {}
+  diff stats: {}
+  duration: {}
+  group header: {}
+props:
+  calls: {type: 'list[host-data]', required: true, doc: Array of tool call data.}
+  label: {type: string, doc: Custom summary label shown for an expanded group.}
+  isExpanded: {type: boolean, doc: Controlled expanded state for the group.}
+  defaultIsExpanded:
+    type: boolean
+    default: false
+    doc: Default expanded state when uncontrolled.
+  onExpandedChange:
+    type: callback(boolean)
+    doc: Callback fired when the expanded state changes.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                        | Basis                                                  |

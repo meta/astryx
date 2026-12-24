@@ -128,6 +128,90 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Sibling menu  | data array, composed menu content, or absent       | Replaces the link/action content branch with a menu button and menu surface.                                                    | Current or non-current item               | Absent                                          | `component:BreadcrumbItem`; menu rows delegate | Released  | Currently suppresses `href` or `onClick` and warns in development.                                        |
 | Menu size     | `sm`, `md`, or `lg`                                | Selects the delegated menu-row size.                                                                                            | Menu branch                               | `sm` for supporting Breadcrumbs; otherwise `md` | `component:BreadcrumbItem`                     | Released  | TypeScript rejects unsupported values.                                                                    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: BreadcrumbItem
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR9
+  - AR2
+  - AR3
+  - AR6
+  - AR1
+  - AV1
+  - AV2
+  - ORD2
+  - PR1
+  - PR2
+  - FR10
+  - FR11
+  - FR6
+outcome:
+  role: list-item
+  name: visible-label
+  reachable: never
+  sequential: confirm
+parts:
+  root: {}
+  primary:
+    element:
+      is view:form link: link
+      is view:form button: button
+      always: inline
+    reflects:
+      current: {set: prop.isCurrent}
+props:
+  children:
+    type: content
+    required: true
+    doc: Label content for the breadcrumb item.
+  href:
+    type: string
+    doc: URL the breadcrumb links to; omit for non-navigable items.
+  onClick:
+    type: callback( preventable)
+    doc: Click handler for the breadcrumb item.
+  isCurrent:
+    type: boolean
+    doc: Marks this item as the current page, applying aria-current="page".
+  startIcon: {type: content, doc: Icon rendered before the item label.}
+  menu:
+    type: union[list[named(DropdownMenuOption:host-data)],content]
+    class: web
+    doc: Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children, or the same items under their Breadcrumbs names such as BreadcrumbMenuItem). Renders a link-styled menu trigger with a chevron and aria-haspopup="menu". Takes precedence over href/onClick.
+  menuSize:
+    type: named(DropdownMenuSize:enum[sm,md,lg])
+    doc: Size passed to the menu items.
+reads:
+  breadcrumbs: {variant: size, separator: separator}
+  link-provider: true
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  dismiss-return:
+    part: root
+    bind: {}
+  destination:
+    part: primary
+    bind: {inMenu: 'const:false', isLink: prop.href, isCurrent: prop.isCurrent}
+  useMenuPress:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                                                                    |

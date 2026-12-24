@@ -96,6 +96,60 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Labels          | `label`, `clearLabel`, `renderSelectionLabel` | The toolbar's name, the clear command's label, and the count content. | Always                                    | localized defaults | caller              | Stable    | A count renderer may return nothing. |
 | Toolbar options | `size`, `variant`, other Toolbar props        | Passed to the Toolbar.                                                | Always                                    | `sm`, `muted`      | `component:Toolbar` | Stable    | —                                    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TableSelectionToolbar
+cites: [FR1, AR1, AV1, FR3, ORD1, PR1]
+outcome:
+  role: toolbar
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+parts:
+  root: {}
+props:
+  selection:
+    type: named(TableSelectionState:record{selectedKeys:host-data,selectedCount:number,hasSelection:boolean,clearSelection:callback()})
+    required: true
+    doc: 'Shared selection state: selectedKeys, selectedCount, hasSelection, and clearSelection.'
+  startContent:
+    type: content
+    doc: Product-owned action controls aligned to the logical start.
+  label:
+    type: string
+    default: Bulk actions
+    doc: Accessible name for the action surface.
+  renderSelectionLabel:
+    type: function(number->content)
+    class: web
+    default: count => `${count} selected`
+    doc: Overrides the visible count text for localisation or domain-specific copy.
+  clearLabel:
+    type: string
+    default: Unselect All
+    doc: Visible label for the command that clears the complete controlled selection.
+  size:
+    type: named(ToolbarSize:named(ElementSize:enum[sm,md,lg]))
+    default: sm
+    doc: Toolbar size.
+  variant:
+    type: open-enum[section,transparent,muted]
+    default: muted
+    doc: Toolbar surface variant.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                    |

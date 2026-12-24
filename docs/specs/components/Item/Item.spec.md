@@ -112,6 +112,83 @@ Consumer migration instructions belong in consumer docs and release notes.
 | --------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | -------- | ---------------- | --------- | -------------------------------------------- |
 | Alignment | `center`, `start`, `first-line` | `center`: slots centered on the whole text block. `start`: slot tops on the text block's top. `first-line`: slot centers on the first line's center. | Every density, layout, interaction mode, and direction; start and end slots | `center` | `component:Item` | stable    | Other values are rejected by the public type |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Item
+cites: [FR1, FR9, FR7, FR8, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  marker: {}
+  start content: {}
+  label: {}
+  description: {}
+  end content: {}
+props:
+  label:
+    type: content
+    required: true
+    doc: Primary text identifying this item.
+  marker:
+    type: content
+    doc: Marker rendered before startContent as a direct flex child.
+  startContent:
+    type: content
+    doc: Content rendered before the label/description area, such as an icon, avatar, or checkbox.
+  description:
+    type: content
+    doc: 'Secondary text: subtitle, description, or supporting info.'
+  endContent:
+    type: content
+    doc: Content rendered after the label/description area, such as badges, metadata, timestamps, or action buttons.
+  align:
+    type: named(ItemAlign:enum[center,start,first-line])
+    default: center
+    doc: Vertical alignment of start/end content slots.
+  density:
+    type: named(ItemDensity:enum[compact,balanced,spacious])
+    default: balanced
+    doc: Spacing density.
+  labelLines: {type: integer, doc: Max lines before label truncates with ellipsis.}
+  descriptionLines:
+    type: integer
+    doc: Max lines before description truncates with ellipsis.
+  layout:
+    type: enum[stacked,inline]
+    default: stacked
+    doc: How the label and description sit together.
+  onClick: {type: callback( preventable), doc: Click handler.}
+  href: {type: string, doc: Link URL.}
+  isHighlighted:
+    type: boolean
+    default: false
+    doc: Highlighted state (hover/keyboard focus appearance).
+  isSelected: {type: boolean, default: false, doc: Selected state.}
+  isDisabled: {type: boolean, default: false, doc: Disabled state.}
+  swipe:
+    type: host-data
+    class: web
+    doc: 'Swipe actions for touch, made by createSwipe({leading?, trailing?, swipeBehavior?}): the verbs a sideways drag uncovers on each side, outermost last, each `{id, label, icon?, onActivate({id, itemKey}), isDisabled?, variant?: ItemSwipeActionVariant, hasRemoval?}`; `itemKey` is the `ListItem`''s, `undefined` on a plain `Item`. `leading` is uncovered by a drag toward the inline end, `trailing` toward the inline start. A finger, a pen or a trackpad''s two-finger swipe drags the row; a mouse drag and a mouse wheel''s notches never do, and a mostly vertical drag stays the scroller''s. An open row closes on a touch tap on its own content, which activates nothing and paints no press, on a press elsewhere, when the list or page scrolls with focus outside it, and on Escape while focus is inside the open row. A finger swipe does not move focus into the row. The gesture is a touch accelerator and never a row''s only path to a verb: a verb reachable only by swipe is unreachable by keyboard and by mouse, so every entry must also be reachable through the row''s own content. Served on a row whose role permits interactive descendants (a listitem, a row with no role) and not on an option, a menu item, or a row that is the enlarged target of a native radio. The element containing the rows clips in the inline axis with overflow-inline: clip — List does; any other host does it once. `hasRemoval` only says the row holds out after the action fires instead of springing back. The swipe is the same on every device: a finger or a pen swipes the row whatever the primary pointer, a touchscreen laptop''s included, and so does a trackpad''s two-finger swipe, which moves the row with the fingers and lets it go at their speed; a mouse never does. The swipe''s code comes with createSwipe, so a row given swipe is swipeable at its first paint and an app that never imports createSwipe ships none of it. Define the swipe once at module scope, or in useMemo when its handlers need component state. A new value with the same ids neither closes an open row nor restarts its settle; one with other ids closes it.'
+  swipeActions:
+    type: named(ItemSwipeActions:record{leading?:list[host-data],trailing?:list[host-data]})
+    doc: 'Deprecated (DEP-0017): pass swipe={createSwipe({leading, trailing})} instead.'
+  swipeBehavior:
+    type: named(ItemSwipeBehavior:enum[reveal,commit])
+    default: reveal
+    doc: 'Deprecated (DEP-0017): pass swipeBehavior in createSwipe''s options instead.'
+uses:
+  pressable-surface:
+    part: root
+    bind: {isDisabled: prop.isDisabled, onClick: prop.onClick}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                                                                                                                                                                                           | Draft review state          |

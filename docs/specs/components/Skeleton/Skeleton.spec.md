@@ -85,6 +85,37 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Radius  | `none`, `0`, `1`, `2`, `3`, `4`, `rounded`              | Corner radius from the radius scale.                | Always                                    | `3`     | `component:Skeleton` | Stable    | TypeScript rejects other values.            |
 | Stagger | non-negative integer `index`                            | Delays the pulse so sequential placeholders ripple. | Always                                    | `0`     | `component:Skeleton` | Stable    | Any number is applied in the delay formula. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Skeleton
+cites: [FR1, AR1, FR5, ORD2, PR1]
+outcome:
+  role: presentation
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  placeholder: {}
+props:
+  width:
+    type: length
+    default: 100%
+    doc: Width in pixels (number) or CSS value (string).
+  height:
+    type: length
+    default: 100%
+    doc: Height in pixels (number) or CSS value (string).
+  radius:
+    type: union[enum[none,rounded],number-set[0,2,1,3,4]]
+    default: 3
+    doc: Border radius using design token scale.
+  index: {type: integer, default: 0, doc: Index for staggered animation timing.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                    |

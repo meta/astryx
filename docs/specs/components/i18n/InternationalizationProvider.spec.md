@@ -100,6 +100,69 @@ Consumer migration instructions belong in consumer docs and release notes.
 Consumer prop syntax and examples remain in
 `InternationalizationProvider.doc.mjs` and `astryx docs internationalization`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: InternationalizationProvider
+cites: [FR1, AR3, AV3, AV4, FR3, FR5, FR9, ORD1a, PR1, PR2]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  provider boundary: {}
+props:
+  locale:
+    type: named(Locale:string)
+    required: true
+    doc: BCP 47 language tag for the active locale (e.g.
+  messages:
+    type: named(ProviderMessagesByLocale:host-data)
+    doc: Optional map of BCP 47 tag to a rich or generated runtime catalog.
+  overrides:
+    type: host-data
+    doc: Sparse per-locale key overrides applied on top of shipped defaults.
+  dir:
+    type: enum[ltr,rtl]
+    doc: Explicit text-direction override for the context.
+  calendar:
+    type: named(CalendarSystem:enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura])
+    doc: Calendar system of the subtree, such as 'persian', 'hebrew', or 'buddhist'.
+  children:
+    type: content
+    required: true
+    doc: Content to render with the internationalization provider.
+uses:
+  i18n-provider:
+    part: provider boundary
+    bind:
+      locale: prop.locale
+      messages: prop.messages
+      overrides: prop.overrides
+      dir: prop.dir
+      calendar: prop.calendar
+```
+
+### Internationalization provider module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: i18n-provider
+ports:
+  locale: {type: string, doc: The locale the component binds.}
+  messages: {type: host-data, doc: The messages the component binds.}
+  overrides: {type: host-data, doc: The overrides the component binds.}
+  dir: {type: 'enum[ltr,rtl]', doc: The dir the component binds.}
+  calendar:
+    type: named(CalendarSystem:enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura])
+    doc: The calendar the component binds.
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                                  | Draft review state |

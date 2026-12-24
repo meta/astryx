@@ -164,6 +164,102 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Busy           | idle, busy              | A change is loading or being saved.                 | `isLoading`, or while the shown state differs from `value`. | idle     | `component:Switch` | Stable    | Not applicable.                                |
 | Disabled       | off, on, on with reason | Blocks changes.                                     | A reason applies only with `isDisabled`.                    | off      | `component:Switch` | Stable    | A reason without `isDisabled` renders nothing. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Switch
+cites:
+  - FR1
+  - FR3
+  - FR4
+  - FR5
+  - FR8
+  - AR1
+  - AV1
+  - AV2
+  - FR2
+  - FR12
+  - ORD1
+  - ORD2
+  - PR1
+  - FR6
+  - FR7
+outcome:
+  role: switch
+  name: visible-label
+  described_by: visible-label
+  announces: [loading]
+  sequential: confirm
+  states: [checked, disabled, busy, required, invalid]
+parts:
+  root: {target: switch-field}
+  track: {target: switch}
+  thumb: {target: switch-thumb}
+  spinner: {}
+  label text: {filled_by: label}
+  description:
+    filled_by: description
+    marks: [describes]
+props:
+  label:
+    type: text
+    required: true
+    doc: Accessible name; visible unless hidden.
+  value: {type: boolean, required: true, doc: On or off (controlled).}
+  onChange:
+    type: callback(boolean preventable)
+    doc: Runs first with the next state; preventing it skips changeAction.
+  changeAction:
+    type: callback(boolean awaitable)
+    doc: Async change; shows the proposed state until it settles.
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Busy: refuses changes, keeps focus, spinner.'
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  size:
+    type: enum[sm,md]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  labelPosition:
+    type: enum[start,end]
+    default: end
+    doc: The label after the switch, or before it.
+  labelSpacing:
+    type: enum[hug,spread]
+    default: hug
+    doc: Label beside the switch, or at the far end of the row.
+  labelTooltip: {type: text, doc: A tooltip on the label's info glyph.}
+  labelIcon: {type: icon, doc: An icon before the label.}
+  _use: field
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                                                                                                   |

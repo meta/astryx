@@ -115,6 +115,82 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Name        | string                                              | The shared radio `name` and form field name.                                                 | Always.                                   | generated id | `component:RadioList` | Stable    | Not applicable.                                |
 | Clearable   | off, on                                             | Whether a click, a tap, or Space on the checked radio clears the group (`spec:AST-144` FR1). | Always.                                   | off          | `spec:AST-144`        | Stable    | TypeScript types `value` and `onChange` by it. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: RadioList
+cites: [FR1, FR2, FR3, FR5, FR7, AR2, AR3, AV1, FR8, FR9, ORD1, PR1, FR6]
+outcome:
+  role: radio-group
+  name: visible-label
+  described_by: visible-label
+  sequential: choices
+parts:
+  root:
+    reflects:
+      disabled: {set: prop.isDisabled}
+      required: {set: prop.isRequired}
+      invalid:
+        is: [prop.status.type, error]
+    target: radio-list
+  label text:
+    filled_by: label
+    marks: [labels]
+  description:
+    filled_by: description
+    marks: [describes]
+  options: {filled_by: children}
+  radio: {role: radio}
+  status message: {filled_by: status}
+  disabled reason: {filled_by: disabledMessage, describes_provider: choice}
+props:
+  label:
+    type: text
+    required: true
+    doc: Names the group; visible unless hidden.
+  value:
+    type: string
+    required: true
+    doc: The chosen option's value; empty for none (controlled).
+  onChange:
+    type: callback(string)
+    doc: Runs once with the value of the option chosen (FR3).
+  children: {type: content, doc: The RadioListItem options.}
+  orientation:
+    type: enum[vertical,horizontal]
+    default: vertical
+    doc: Options in a column or a row.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  size:
+    type: enum[sm,md]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  labelTooltip: {type: text, doc: A tooltip on the label's info glyph.}
+  _use: field
+reads: {form-layout: true}
+uses:
+  choice:
+    part: root
+    bind:
+      kind: const:text:radio-list
+      option: const:text:RadioListItem
+      value: prop.value
+      onChange: prop.onChange
+      isDisabled: prop.isDisabled
+      hasDisabledMessage: prop.disabledMessage
+      orientation: prop.orientation
+      pattern: const:text:navigation
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes: []
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                   |

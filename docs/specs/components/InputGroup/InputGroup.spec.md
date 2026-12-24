@@ -95,6 +95,52 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Status   | `error`, `warning`, `success`, optional message | Group validation state.                         | Always; the message is detached.          | none                      | `component:InputGroup` | Stable    | TypeScript rejects other types.  |
 | Disabled | off, on                                         | Disables the group and its compatible children. | Always.                                   | off                       | `component:InputGroup` | Stable    | Not applicable.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: InputGroup
+cites: [FR1, FR2, FR5, FR6, AR1, AR2, AV1, PR1]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+  states: [disabled]
+parts:
+  root: {}
+  label: {}
+  prefix addon: {}
+  input: {}
+  suffix addon: {}
+  status message: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'InputGroupText, Button addons, and compatible input children: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Tokenizer, Selector, or MultiSelector.'
+  label: {type: string, required: true, doc: Accessible label for the group.}
+  isLabelHidden: {type: boolean, default: false, doc: Visually hide the label.}
+  description: {type: string, doc: Helper text between label and input group.}
+  isDisabled: {type: boolean, default: false, doc: Disable the entire group.}
+  isOptional:
+    type: boolean
+    default: false
+    doc: Show the "Optional" indicator after the label.
+  isRequired: {type: boolean, default: false, doc: Mark the field as required.}
+  size:
+    type: named(InputGroupSize:enum[sm,md,lg])
+    default: md
+    doc: Default size for inputs in the group.
+  status:
+    type: named(InputStatus:record{type:enum[warning,error,success],message?:string})
+    doc: Validation status.
+  labelTooltip: {type: string, doc: Tooltip text at the end of the label.}
+reads: {input-group: true, form-layout: true}
+provides: {input-group: true}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                                               |

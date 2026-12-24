@@ -124,6 +124,127 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Busy             | idle, busy                                                                         | The value is loading or being saved.                                                                                              | `isLoading`, or while the shown value differs from `value` (a pending `changeAction` whose value `value` has not accepted). | idle                      | `family:input-fields` | Stable    | Not applicable.                  |
 | Availability     | editable, read-only, disabled                                                      | Whether the value can change and submits.                                                                                         | Always; disabled wins over read-only.                                                                                       | editable                  | `component:TextInput` | Stable    | Not applicable.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TextInput
+cites:
+  - FR3
+  - FR4
+  - FR5
+  - FR6
+  - FR8
+  - FR9
+  - FR10
+  - ORD1
+  - ORD2
+  - AR1
+  - AR2
+  - FR7
+  - AR3
+  - FR16
+outcome:
+  role: text-box
+  name: visible-label
+  announces: [loading, status]
+  sequential: read-then-actions
+  states: [disabled, required, invalid, busy]
+parts:
+  field: {}
+  control: {}
+  start icon: {filled_by: startIcon}
+  input:
+    reflects:
+      readonly: {set: prop.isDisabled}
+  clear: {filled_by: hasClear}
+  spinner: {}
+  status-icon: {}
+  status message: {filled_by: status}
+  disabled reason: {filled_by: disabledMessage}
+props:
+  type:
+    type: enum[text,password,email,search,tel,url]
+    default: text
+    doc: Input type; password never reads its value aloud.
+  label:
+    type: text
+    required: true
+    doc: Accessible name; Field renders it (hidden with isLabelHidden).
+  value: {type: string, required: true, doc: The owner's value (controlled).}
+  onChange:
+    type: callback(string preventable)
+    doc: Runs first with each committed edit; preventing it skips changeAction (FR3).
+  changeAction:
+    type: callback(string awaitable)
+    doc: Async change; the field shows the proposed value until it settles.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Focusable and submitted; never changes (FR8).
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Busy: aria-busy and a spinner (FR4).'
+  placeholder: {type: text, doc: Hint text; never the name.}
+  labelTooltip: {type: text, doc: A Tooltip on the label.}
+  startIcon: {type: icon, doc: A decorative icon before the text.}
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    default: attached
+    doc: Where the status message shows.
+  hasAutoFocus: {type: boolean, default: false, doc: Focus on mount.}
+  enterKeyHint:
+    type: enum[enter,done,go,next,previous,search,send]
+    doc: The on-screen keyboard's Enter label.
+  inputMode:
+    type: enum[none,text,tel,url,email,numeric,decimal,search]
+    doc: Which on-screen keyboard to show.
+  autoCapitalize:
+    type: enum[off,none,on,sentences,words,characters]
+    doc: On-screen keyboard capitalization.
+  hasAutoCorrect:
+    type: boolean
+    doc: Autocorrect on or off; unset leaves the platform's.
+  hasSpellCheck: {type: boolean, doc: Spell check on or off.}
+  hasClear:
+    type: boolean
+    default: false
+    doc: A clear button while there is a value and the field is editable (FR5).
+  onEnter:
+    type: callback()
+    doc: Enter, unless it commits a composition (FR10).
+  _use: field
+reads: {form-layout: true}
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  reason-tip:
+    part: input
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes:
+  - {label: text entry, role: text-entry}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                                                                          |

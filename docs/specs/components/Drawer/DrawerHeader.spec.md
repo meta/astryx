@@ -81,6 +81,41 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------- | ------------------------ | --------- | -------------------------------- |
 | End-content compensation | `inline`, `block`, `all`, omitted | Which edges of the end slot pull outward to align a trailing control with the container edge. | End slot.                                 | Both axes when `onOpenChange` is set, none otherwise | `component:DrawerHeader` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DrawerHeader
+cites: [FR1, FR2, FR3, FR5, AR1, AR2, AV1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  header row: {}
+  start content: {}
+  title block: {}
+  end content: {}
+  close icon: {}
+props:
+  title: {type: content, required: true, doc: 'Drawer title, rendered as an h2.'}
+  subtitle: {type: content, doc: Subtitle below the title.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: Close button callback, called with false (no button if omitted).
+  startContent: {type: content, doc: 'Content before the title (e.g., a back button).'}
+  endContent:
+    type: content
+    doc: Content after the title, before the close button.
+  endContentEdgeCompensation:
+    type: enum[inline,block,all]
+    doc: Selects compensation axes for the end-content slot.
+  hasDivider: {type: boolean, doc: Adds a border at the bottom edge.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                 | Basis                    |

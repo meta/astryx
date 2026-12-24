@@ -99,6 +99,39 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Popup semantics  | standalone searchbox; standalone caller-owned popup; contextual CommandPalette popup | Whether the query field controls a result popup. | Context-dependent                         | standalone searchbox | `component:CommandPaletteInput` | Stable    | Standalone overrides persist; CommandPalette context wins    |
 | Trailing content | busy indicator; `endContent`; both; absent                                           | Supporting status or caller content after query. | All uses                                  | absent               | `component:CommandPaletteInput` | Released  | Boolean, empty-string, null, and undefined values are absent |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommandPaletteInput
+cites: [FR1, AV1, FR3, FR4, ORD1, PR1]
+outcome:
+  role: text-box
+  name: label-prop
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [busy]
+parts:
+  root: {}
+  input: {}
+  search glyph: {}
+  query field: {}
+  loading spinner: {}
+  trailing content: {}
+props:
+  placeholder: {type: string, default: Search…, doc: Placeholder text for the input.}
+  label:
+    type: string
+    doc: Accessible label for the query field, announced by screen readers.
+  hasAutoFocus: {type: boolean, default: true, doc: Auto-focus the input when mounted.}
+  endContent:
+    type: content
+    doc: Content rendered at the trailing end of the input, after the spinner.
+  value: {type: string, doc: Search value.}
+  onValueChange: {type: callback(string), doc: Called when search value changes.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Candidate invariant                                                                                                                                                                                                                                            | Basis                                                              | Draft review state                                         |

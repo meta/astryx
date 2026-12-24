@@ -109,6 +109,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Preset         | `fill`, `top`, `bottom`, `center`, `top-start`, `top-end`, `bottom-start`, `bottom-end` | `fill`, `top`, and `bottom` are the places Overlay's own `position` names: the whole surface, or a full-width band at that edge. `center` and the corners hold content-sized boxes at that spot.                                    | Fill overlays (FR2)                       | None; required prop | `component:Overlay` | stable    | Other strings are rejected by the public type                                                           |
 | Open placement | `{x, y, width?, height?}`; each a number from 0 to 1                                    | `x`, `y`: the region's top-left corner as fractions of its reference box, measured from that box's top-left corner. `width`, `height`: the region's size as fractions, extending right and down; omitted means it fits its content. | Fill overlays (FR2)                       | None; required prop | `component:Overlay` | stable    | Values clamped into 0–1; a non-finite coordinate is treated as 0 and a non-finite size as omitted (FR6) |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Overlay
+cites: [FR1, AR3, AV2, FR8, FR10, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  base content: {}
+  scrim: {}
+  overlay content: {}
+props:
+  content:
+    type: content
+    required: true
+    doc: Content rendered inside the overlay scrim.
+  children:
+    type: content
+    doc: Base content such as an image, video, card, or media surface that the overlay sits on top of.
+  showOn:
+    type: named(OverlayShowOn:enum[hover,always,focus,hover-or-focus])
+    default: always
+    doc: Visibility trigger.
+  isOpen: {type: boolean, doc: Controlled visibility override.}
+  scrim:
+    type: named(OverlayScrimMode:union[boolean,enum[dark,light]])
+    default: dark
+    doc: Scrim background mode.
+  position:
+    type: named(OverlayPosition:enum[fill,bottom,top])
+    default: fill
+    doc: Where the scrim appears within the base surface.
+  align:
+    type: named(OverlayAlign:enum[start,center,end])
+    default: end
+    doc: Alignment of the overlay content within the scrim.
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                       | Draft review state |

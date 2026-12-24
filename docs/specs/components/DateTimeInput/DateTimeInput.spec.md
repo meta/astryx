@@ -150,6 +150,155 @@ Consumer migration instructions belong in consumer docs and release notes.
 | entry error behavior    | `complete`, `blur-or-enter`                                                     | When both segments reveal their own rejections.                             | Typed segments and native controls on every presentation.                                    | the nearest FormLayout's default, else `complete`                     | `spec:AST-117`            | Stable     | Type-rejected.                                                                                                                     |
 | Calendar                | a `CalendarSystem` (`spec:AST-111` FR1)                                         | The calendar system the date segment shows dates in.                        | Every surface; a calendar other than `gregory` or `iso8601` replaces native controls (FR12). | the provider's resolved calendar, else `gregory` (`spec:AST-111` FR2) | `spec:AST-111`            | stable     | Resolves to `gregory`; a calendar that needs `Temporal` falls back to `gregory` where it is missing.                               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DateTimeInput
+cites: [FR8, FR9, AR1, AR4, AV1, AV2, AV3, FR5, PR1, FR4]
+outcome:
+  role: text-box
+  name: visible-label
+  announces: [status]
+  reachable: when-enabled
+  sequential: choices
+  states: [disabled, required, invalid, busy]
+parts:
+  root: {}
+  label: {}
+  segment row: {}
+  date input: {}
+  calendar icon: {}
+  date picker: {}
+  time input: {}
+  clock icon: {}
+  time options popover: {}
+  time option: {}
+  clear button: {}
+  status message: {}
+props:
+  label: {type: string, required: true, doc: Label text.}
+  isDisabled: {type: boolean, default: false, doc: Disable the input and picker.}
+  value:
+    type: named(ISODateTimeString:string)
+    doc: Selected datetime in ISO 8601 format (YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS).
+  onChange:
+    type: callback(named(ISODateTimeString:string))
+    required: true
+    doc: Callback invoked when the selected datetime changes.
+  changeAction:
+    type: callback(named(ISODateTimeString:string) awaitable)
+    class: web
+    doc: Async action fired after onChange.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Whether the input is in a loading state.
+  min:
+    type: named(ISODateTimeString:string)
+    doc: Minimum selectable datetime.
+  max:
+    type: named(ISODateTimeString:string)
+    doc: Maximum selectable datetime.
+  dateConstraints:
+    type: list[function(host-data->boolean)]
+    class: web
+    doc: Array of custom constraint functions that disable specific dates.
+  hasSeconds:
+    type: boolean
+    default: false
+    doc: Include seconds in the time portion.
+  hourFormat:
+    type: named(DateTimeInputHourFormat:enum[12h,24h])
+    default: the locale's hour cycle
+    doc: Hour display format.
+  timeIncrement:
+    type: named(DateTimeInputTimeIncrement:number-set[1,5,10,15,30])
+    default: 1
+    doc: Minute step for arrow keys in Astryx's typed time field.
+  timeOptionInterval:
+    type: named(DateTimeInputTimeOptionInterval:number-set[5,10,15,30,60])
+    doc: Minute cadence for the preset-time combobox on Astryx's fine-pointer time field.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows a clear button when a datetime value is set.
+  placeholder:
+    type: string
+    default: Select a date
+    doc: Placeholder text shown in the date portion when no date is selected.
+  calendar:
+    type: named(CalendarSystem:enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura])
+    default: the InternationalizationProvider's calendar, else 'gregory'
+    doc: The calendar the date segment reads and writes typed dates in, and the calendar its popover and bottom sheet show.
+  timePlaceholder:
+    type: string
+    default: Select a time
+    doc: Placeholder text shown in the time portion when no time is selected.
+  timeLabel: {type: string, doc: Accessible label for the time portion.}
+  size:
+    type: named(DateTimeInputSize:enum[sm,md,lg])
+    default: md
+    doc: Size of the input control.
+  onEntryErrorChange:
+    type: callback(named(DateInputEntryError:record{kind:enum[unreadable,incomplete,nonexistent,outOfRange,unavailable],text:string,date?:named(ISODateString:string)}))
+    class: web
+    doc: Called each time the date segment's rejection of typed text changes, and with null when the rejection ends.
+  entryErrorBehavior:
+    type: named(EntryErrorBehavior:enum[complete,blur-or-enter])
+    default: the nearest FormLayout's defaultEntryErrorBehavior, else 'complete'
+    doc: 'When both segments show their own entry errors: a typed date or time the field rejects.'
+  labelTooltip:
+    type: string
+    doc: Tooltip text displayed via an info icon at the end of the label.
+  numberOfMonths:
+    type: number-set[1,2]
+    default: 1
+    doc: Number of months displayed simultaneously in Astryx's pointer calendar popover.
+  weekStartsOn:
+    type: union[named(DayOfWeek:number-set[0,1,2,3,4,5,6]),named(DayOfWeekName:enum[sun,mon,tue,wed,thu,fri,sat])]
+    default: 0
+    doc: First day of week in Astryx calendars.
+  presentation:
+    type: enum[popover,bottom-sheet,native,adaptive-bottom-sheet,adaptive-native]
+    default: adaptive-native
+    doc: Which surfaces draw the date and time pickers.
+  nativePicker:
+    type: named(DateTimeInputNativePicker:enum[touch,always,never])
+    default: touch
+    doc: 'Deprecated: use presentation (''touch'' = ''adaptive-native'', ''always'' = ''native'', ''never'' = ''adaptive-bottom-sheet'').'
+  _use: field
+reads: {input-group: true, form-layout: true}
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  date-pick:
+    - date-scan
+    - date-point
+    - date-rotary
+    - date-spoken
+    - date-grid-keys
+    - date-choices
+uses:
+  async-action:
+    part: segment row
+    bind: {}
+  entry-error-mode:
+    part: root
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                   |

@@ -147,6 +147,119 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Link mode     | off, on                                                                       | Renders the surface as a navigation link.              | On when `href` is supplied and the Button is not disabled.                            | off                       | `component:Button` | Stable    | A rejected destination renders inertly under `family:navigation-destinations`.                                                    |
 | Width         | content-sized, explicit length                                                | Inline size; numbers are pixels, strings pass through. | Every mode; still capped at the container except icon-only.                           | content-sized             | `component:Button` | Stable    | Not applicable.                                                                                                                   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Button
+cites: [FR2, AV2, AV3, FR18, AR1, FR15, FR8, FR10, FR5]
+outcome:
+  role: button
+  name: visible-label
+  announces: [loading]
+  sequential: confirm
+parts:
+  root:
+    target: button
+    element: {'set prop:href': link, always: button}
+    reflects:
+      disabled: {set: prop.isDisabled}
+      busy: {set: prop.isLoading}
+  icon: {filled_by: icon, target: button}
+  label text: {filled_by: label, target: button}
+  end content: {filled_by: endContent, target: button}
+  spinner: {target: button}
+  tooltip: {filled_by: tooltip}
+  full label: {}
+props:
+  label:
+    type: text
+    required: true
+    doc: Accessible name; visible text unless icon-only.
+  variant:
+    type: open-enum[primary,secondary,ghost,destructive]
+    default: secondary
+    doc: Visual emphasis. Themes may add variants.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  elevation:
+    type: enum[none,low,med,high]
+    default: none
+    doc: Resting shadow depth; none inside a group.
+  icon: {type: icon, doc: Leading icon.}
+  isIconOnly:
+    type: boolean
+    default: false
+    doc: Show the icon alone; the label only names it.
+  children:
+    type: content
+    doc: Visible content instead of label; label stays the name.
+  endContent: {type: content, doc: 'Trailing content (badge, chevron).'}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Pending: spinner, busy, activation blocked unless interruptible.'
+  isInterruptible:
+    type: boolean
+    default: false
+    doc: Pending stays operable; each activation starts a new action.
+  onClick:
+    type: callback( preventable)
+    doc: Runs first on activation; preventing it skips clickAction.
+  clickAction:
+    type: callback( awaitable)
+    doc: Async action; pending until it settles.
+  tooltip: {type: text, doc: Describes the control unless it repeats the name.}
+  width:
+    type: length
+    doc: Inline size; capped at the container except icon-only.
+  type:
+    type: enum[button,submit,reset]
+    class: web
+    default: button
+    doc: HTML button type.
+  name: {type: string, class: web, doc: HTML form field name.}
+  value:
+    type: union[string,number,list[string]]
+    class: web
+    doc: HTML form field value.
+  href: {type: destination, doc: Navigate instead of act (link mode).}
+reads:
+  button-group: {isDisabled: group_disabled, orientation: group_orientation}
+  input-group: true
+  link-provider: true
+provides:
+  icon-size: {size: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  truncation-tip:
+    part: label text
+    bind: {keyboardOnly: 'const:true'}
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Basis                                                                                |

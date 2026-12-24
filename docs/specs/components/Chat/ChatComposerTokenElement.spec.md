@@ -85,6 +85,27 @@ Consumer migration instructions belong in consumer docs and release notes.
 | serialized value | non-empty or empty string supplied by caller     | Value stored in `data-astryx-token-value` for composer serialization. | none; required | caller value through this component  | stable    |
 | wrapper surface  | ref; DOM/data/ARIA props; className/style/xstyle | Extends the serialization span without replacing owned markers.       | omitted        | `architecture:public-component-api`  | stable    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatComposerTokenElement
+cites: [FR1, AR1, FR4]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  token:
+    type: named(ChatComposerToken:host-data)
+    required: true
+    doc: The token to render.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                  | Basis                                               |

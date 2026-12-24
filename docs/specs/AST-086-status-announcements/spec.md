@@ -260,6 +260,18 @@ announcement channel.
   FR7–FR10, FR14). Spoken timing, order, and repetition on real AT are
   recommended `spec:AST-009` follow-up, not a merge or release requirement.
 
+### Live region module block
+
+The shared announcement channel these requirements describe, as the module Toast and ChatMessageList compose, in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: live-region
+ports:
+  politeness:
+    type: enum[polite,assertive]
+    doc: The politeness the component binds.
+```
+
 ## Current-state impact
 
 - `component:FieldStatus` AR1 and `component:Banner` FR8 defer to FR4 inside a

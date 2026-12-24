@@ -91,6 +91,47 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Collapse       | positive number; unset             | Entries shown before a show more toggle.                                                                  | Vertical only                                        | unset                                                    | `component:MetadataList` | Stable    | Ignored when horizontal.                                            |
 | Title          | ReactNode; unset                   | Content shown above the list.                                                                             | Always                                               | unset                                                    | `component:MetadataList` | Stable    | —                                                                   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MetadataList
+cites: [FR1, AV1, AV2, FR2, FR5, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  title: {}
+  label: {}
+  metadata: {}
+  disclosure: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Metadata items (MetadataListItem components).
+  columns:
+    type: named(MetadataListColumns:union[enum[multi,single],number])
+    default: single
+    doc: Column layout mode.
+  label:
+    type: named(MetadataListLabelConfig:record{position?:enum[start,top],width?:union[number,string]})
+    default: '{ position: ''start'' } (vertical single-column) / { position: ''top'' } (multi-column or horizontal)'
+    doc: Label display configuration.
+  maxNumOfItems:
+    type: integer
+    doc: Maximum items to show before collapsing with a show more/less toggle.
+  orientation:
+    type: enum[vertical,horizontal]
+    default: vertical
+    doc: Layout orientation.
+  title: {type: content, doc: Optional title or heading above the list.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                   |

@@ -113,6 +113,57 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | ------------------------------------------- | ----------------------------------------- | ------- | ------------------- | --------- | -------------------------------- |
 | Size    | `xsm`, `sm`, `md`, `lg` | The info icon's size: 12, 16, 20, or 24 px. | Every InfoTip.                            | `sm`    | `component:InfoTip` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: InfoTip
+cites: [FR1, FR2, FR3, AR1, AR2, ORD1, AV2, FR4, PR1]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+  trigger button: {}
+  info icon: {}
+  help surface: {}
+props:
+  content: {type: content, required: true, doc: Content to display in the tooltip.}
+  label:
+    type: string
+    default: More information
+    doc: Accessible name for the trigger button.
+  size:
+    type: enum[sm,md,lg,xsm]
+    class: web
+    default: sm
+    doc: Size of the info icon (12px, 16px, 20px, 24px).
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  tip-trigger:
+    - tip-hover-focus
+    - tip-hover
+    - tip-focus
+    - tip-tap
+    - tip-long-press
+    - tip-always
+    - tip-described-only
+  tip-presentation: [tip-overlay, tip-inline, tip-announced]
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                                 |

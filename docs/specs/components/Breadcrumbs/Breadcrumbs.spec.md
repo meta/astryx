@@ -80,6 +80,45 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Variant   | `default`, `supporting`, augmented values | Body or supporting text size for every item.    | Whole trail.                              | `default` | `component:Breadcrumbs` | Stable    | A value other than `supporting` gets default sizing on items. |
 | Separator | any node; `/` by default                  | Glyph shown before every item except the first. | Whole trail.                              | `/`       | `component:Breadcrumbs` | Stable    | Rendered as given.                                            |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Breadcrumbs
+cites: [FR1, FR2, AR1, FR3, FR4]
+outcome:
+  role: navigation
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  trail: {}
+  item: {}
+  separator: {}
+  icon: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: BreadcrumbItem elements to render inside the breadcrumb trail.
+  separator:
+    type: content
+    default: /
+    doc: Separator rendered between breadcrumb items.
+  variant:
+    type: open-enum[default,supporting]
+    default: default
+    doc: 'Visual variant: supporting is smaller with secondary text styling.'
+  label:
+    type: string
+    default: Breadcrumb
+    doc: Accessible label for the nav landmark (aria-label).
+provides:
+  breadcrumbs: {variant: variant, separator: separator}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                          | Basis                    |

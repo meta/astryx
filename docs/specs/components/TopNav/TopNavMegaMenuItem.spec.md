@@ -79,6 +79,47 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNavMegaMenuItem
+cites: [FR1, AV1, FR3, ORD1, FR2]
+outcome:
+  role: menu-item
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+parts:
+  root: {}
+props:
+  title: {type: string, required: true, doc: Display title for the menu item.}
+  description:
+    type: string
+    doc: Optional description text displayed below the title.
+  icon: {type: content, doc: Optional icon element displayed to the left.}
+  href: {type: string, doc: URL to navigate to when clicked.}
+  onClick: {type: callback(), doc: Callback when item is clicked.}
+  hasCloseOnSelect:
+    type: boolean
+    default: true
+    doc: Whether picking the item with the keyboard, a finger or a pen closes the mega menu panel and returns focus to its trigger (a mouse pick leaves it open).
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  destination:
+    part: root
+    bind: {inMenu: 'const:false', isLink: prop.href}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                    |

@@ -147,6 +147,124 @@ Consumer migration instructions belong in consumer docs and release notes.
 This contract also records the existing preset-list anatomy and its additive
 theming surface.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DateRangeInput
+cites: [FR1, AR1, AV1, FR5, FR2, ORD1, ORD2]
+outcome:
+  role: button
+  name: visible-label
+  announces: [status]
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy]
+parts:
+  root: {}
+  label: {}
+  field surface: {}
+  trigger button: {}
+  calendar icon: {}
+  calendar popover: {}
+  preset sidebar: {}
+  preset button: {}
+  clear button: {}
+  status message: {}
+props:
+  label: {type: string, required: true, doc: Label text.}
+  isDisabled: {type: boolean, default: false, doc: Disable the trigger and picker.}
+  value:
+    type: named(DateRange:record{start:named(ISODateString:string),end:named(ISODateString:string)})
+    required: true
+    doc: Selected date range or null.
+  onChange:
+    type: callback(named(DateRange:record{start:named(ISODateString:string),end:named(ISODateString:string)}))
+    required: true
+    doc: Callback when the range changes.
+  changeAction:
+    type: callback(named(DateRange:record{start:named(ISODateString:string),end:named(ISODateString:string)}) awaitable)
+    class: web
+    doc: Async action fired after onChange.
+  isLoading:
+    type: boolean
+    default: false
+    doc: Whether the input is in a loading state.
+  min: {type: 'named(ISODateString:string)', doc: Minimum selectable date.}
+  max: {type: 'named(ISODateString:string)', doc: Maximum selectable date.}
+  dateConstraints:
+    type: list[function(host-data->boolean)]
+    class: web
+    doc: Custom constraint functions to disable specific dates.
+  maxRangeSpan:
+    type: integer
+    doc: Maximum days a selected range may span, counting both endpoints (`7` = a 7-day window, start + 6).
+  minRangeSpan:
+    type: integer
+    doc: Minimum days a selected range must span, counting both endpoints (`2` forbids a single-day range).
+  presets:
+    type: list[named(DateRangePreset:record{label:string,getRange:function(->host-data)})]
+    doc: Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side.
+  hasClear:
+    type: boolean
+    default: true
+    doc: Shows a clear button when a range is selected.
+  placeholder:
+    type: string
+    default: Select date range
+    doc: Placeholder text when no range is selected.
+  size:
+    type: named(DateRangeInputSize:enum[sm,md,lg])
+    default: md
+    doc: Size of the trigger.
+  statusVariant:
+    type: open-enum[tooltip,attached,detached]
+    default: attached
+    doc: How the status message is placed relative to the input.
+  labelTooltip: {type: string, doc: Tooltip text via info icon at label end.}
+  numberOfMonths:
+    type: number-set[1,2]
+    default: 2
+    doc: Number of months in the calendar.
+  weekStartsOn:
+    type: union[named(DayOfWeek:number-set[0,1,2,3,4,5,6]),named(DayOfWeekName:enum[sun,mon,tue,wed,thu,fri,sat])]
+    default: 0
+    doc: First day of week in the calendar.
+  calendar:
+    type: named(CalendarSystem:enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura])
+    default: the InternationalizationProvider's calendar, else 'gregory'
+    doc: The calendar the trigger text and the popover calendar show, such as persian, hebrew, or buddhist.
+  _use: field
+reads: {form-layout: true}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  date-pick:
+    - date-scan
+    - date-point
+    - date-rotary
+    - date-spoken
+    - date-grid-keys
+    - date-choices
+uses:
+  date-preset:
+    part: preset button
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Date preset module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: date-preset
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                                                                                                                                                        |

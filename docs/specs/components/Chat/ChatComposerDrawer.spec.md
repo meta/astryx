@@ -108,6 +108,77 @@ decorate, or supply data to the node. Builders already own the values they pass 
 `count` and `label`; when a custom summary forms a sentence or formats a number,
 its callsite owns the complete localized message.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatComposerDrawer
+cites:
+  - FR1
+  - FR3
+  - FR4
+  - FR6
+  - FR8
+  - FR9
+  - FR10
+  - AR1
+  - AR2
+  - AR3
+  - AR4
+  - AV1
+  - AV2
+  - AV3
+  - FR7
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD4
+  - PR1
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [expanded]
+parts:
+  root: {}
+  root surface: {}
+  disclosure toggle: {}
+  collapsed summary: {}
+  content area: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'Content to render inside the drawer: tokens, chips, previews, or any React elements.'
+  count: {type: integer, doc: Total item count shown in the collapsed badge.}
+  label:
+    type: string
+    default: Items
+    doc: Label shown next to the count in the default collapsed summary and used to name the expand/collapse action.
+  collapsedSummary:
+    type: content
+    doc: Visual content for the complete Collapsed summary anatomy part.
+  isCollapsed: {type: boolean, doc: Controlled collapsed state.}
+  defaultIsCollapsed:
+    type: boolean
+    default: false
+    doc: Initial collapsed state for uncontrolled usage.
+  onCollapsedChange:
+    type: callback(boolean)
+    doc: Callback fired when the user toggles the drawer.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                         | Basis                                                                                |

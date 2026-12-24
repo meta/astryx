@@ -59,6 +59,19 @@ and scroll chaining without inserting structure.
 | overscroll     | `allow`, `contain`                                     | edge propagation on effective axes      | `allow`                   | `spec:AST-025`                            | stable    |
 | axis state     | `isScrollable`, `atStart`, `atEnd`                     | effective ownership and logical edges   | inactive, both edges true | `module:ScrollableArea/useScrollableArea` | stable    |
 
+### Contract module block
+
+This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes. Tokenizer, CodeBlock and Table compose it.
+
+```astryx
+module: useScrollableArea
+ports:
+  axis: {type: 'enum[x,y,both]', doc: The requested axes (FR1).}
+  overscroll:
+    type: enum[auto,contain]
+    doc: Overscroll containment while an axis is effective (FR5).
+```
+
 ## Behavioral contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                        | Basis                       | Acceptance and implementation state     |

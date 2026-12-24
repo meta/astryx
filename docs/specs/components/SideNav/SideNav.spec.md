@@ -124,6 +124,46 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Nesting depth | `0`, `1`, `2`, … (derived, not a prop)         | The number of SideNavItem ancestors of a row within the same list. A collapsed rail's flyout restarts at 0.                                            | Expanded rail; mobile drawer; flyout      | `0`     | `component:SideNav` | stable    | Not caller-settable    |
 | Row size      | `sm`, `md`, `lg` (existing SideNavItem `size`) | Sets an expanded row's minimum height and every row's base inline padding; the indent adds to that padding. A collapsed rail row keeps a fixed square. | Every row                                 | `md`    | `component:SideNav` | stable    | Rejected by the type   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNav
+cites: [FR1, AV3, FR5, FR7, ORD1, PR1, AR3]
+outcome:
+  role: navigation
+  name: own
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  product icon and name: {}
+  navigation items: {}
+  collapse/expand toggle: {}
+props:
+  header: {type: content, doc: Header area (typically SideNavHeading).}
+  topContent: {type: content, doc: 'Content below the header, e.g., a create button.'}
+  children: {type: content, doc: Navigation sections and items.}
+  footer: {type: content, doc: Footer area above the icon bar.}
+  footerIcons: {type: content, doc: Footer icon bar.}
+  collapsible:
+    type: union[boolean,named(SideNavCollapsibleConfig:record{defaultIsCollapsed?:boolean,isCollapsed?:boolean,onCollapsedChange?:callback(boolean),hasButton?:boolean,buttonLabel?:string})]
+    default: false
+    doc: Enables collapse behavior.
+  resizable:
+    type: union[boolean,named(ResizableRegion:record{size:number,isCollapsed:boolean,collapse:callback(),expand:callback(),resize:callback(number),props:host-data}),named(ResizableConfig:record{defaultWidth?:number,minWidth?:number,maxWidth?:number,autoSaveId?:string,onWidthChange?:callback(number),defaultIsCollapsed?:boolean,isCollapsed?:boolean,onCollapseChange?:callback(boolean)})]
+    class: web
+    default: false
+    doc: Enables a resize handle at the inline-end edge.
+provides:
+  side-nav: {isCollapsed: prop.collapsible.isCollapsed, isCollapsible: collapsible}
+uses:
+  focus-rescue:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Basis                                                                         | Draft review state                                                                                                                                                                                                                 |

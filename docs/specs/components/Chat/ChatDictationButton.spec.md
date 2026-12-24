@@ -103,6 +103,47 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Listening | idle; listening                                          | Selects the start or stop name and the microphone or bars. | Supported controls.                       | idle                    | `dictation` owner               | Stable    | Not applicable.                  |
 | Size      | `sm`, `md`                                               | Sizes the Button and bars together.                        | Every control.                            | `md`                    | `component:ChatDictationButton` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatDictationButton
+cites: [FR1, FR2, FR3, FR5, AR1, AR2, AR3, AV1, ORD1, ORD2]
+outcome:
+  role: button
+  name: label-prop
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  microphone icon: {}
+  frequency bars: {}
+  ghost button: {}
+props:
+  dictation:
+    type: host-data
+    class: web
+    required: true
+    doc: The return value from useChatDictation or useSpeechRecognition.
+  size: {type: 'enum[sm,md]', default: md, doc: Button size.}
+  isHiddenWhenUnsupported:
+    type: boolean
+    default: true
+    doc: When true, renders nothing if the browser does not support SpeechRecognition.
+  label: {type: string, doc: Accessible label override.}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                              | Basis                                   |

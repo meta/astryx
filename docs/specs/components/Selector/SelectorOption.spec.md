@@ -82,6 +82,38 @@ Consumer migration instructions belong in consumer docs and release notes.
 | icon        | absent, present         | A semantic icon name or icon component renders as a small secondary Icon before the label; other ReactNode content renders as given. | Every layout.                                                                        |
 | end content | absent, present         | Caller content after the label and description.                                                                                      | Every layout.                                                                        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SelectorOption
+cites: [FR1, AV1, FR3, FR4, ORD2, PR1]
+outcome:
+  role: option
+  name: visible-label
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [selected, disabled]
+parts:
+  root: {}
+props:
+  label: {type: content, required: true, doc: Primary label text for the item.}
+  icon:
+    type: icon
+    doc: Icon displayed before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  description:
+    type: content
+    doc: 'Secondary description text: below the label in the stacked layout, on the same line in the inline layout.'
+  layout:
+    type: enum[stacked,inline]
+    default: stacked
+    doc: How the label and description sit together.
+  endContent:
+    type: content
+    doc: Additional content rendered after the label and description.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                         | Basis                                                          |

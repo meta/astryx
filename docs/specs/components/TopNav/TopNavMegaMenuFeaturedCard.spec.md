@@ -79,6 +79,34 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TopNavMegaMenuFeaturedCard
+cites: [FR1, AV1, FR4, FR3]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  title: {type: string, required: true, doc: Card title.}
+  description: {type: string, doc: Description text below the title.}
+  image: {type: string, doc: Optional image URL displayed above the body.}
+  imageAlt: {type: string, doc: Alt text for the image.}
+  linkLabel: {type: string, doc: CTA link text.}
+  linkHref: {type: string, doc: CTA link URL.}
+  children: {type: content, doc: Custom content rendered below the standard body.}
+uses:
+  dismiss-return:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                    |

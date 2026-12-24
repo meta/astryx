@@ -85,6 +85,45 @@ Consumer migration instructions belong in consumer docs and release notes.
 | -------------- | ----------------------- | -------------------------------------------- | ----------------------------------------- | ------------- | ------------------------ | --------- | --------------------------------------------------------- |
 | Link component | any element type        | Renders accepted link destinations in scope. | Inside the provider.                      | native anchor | `component:LinkProvider` | Stable    | A component that ignores `href` and `to` cannot navigate. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: LinkProvider
+cites: [FR1, AR1, AV1, FR2, FR3, FR4, FR5, ORD1, ORD2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  component:
+    type: function(host-data->content)
+    class: web
+    required: true
+    doc: Link component to use for all link elements in the subtree (e.g.
+  children: {type: content, required: true, doc: The subtree.}
+uses:
+  link-provider:
+    part: root
+    bind: {component: prop.component}
+```
+
+### Link provider module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: link-provider
+ports:
+  component:
+    type: function(host-data->content)
+    doc: The component the component binds.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                | Basis                                                    |

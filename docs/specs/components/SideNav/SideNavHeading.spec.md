@@ -143,6 +143,41 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------- | ------- | -------------------------- | --------- | ---------------------- |
 | Configuration | plain, whole link, whole link with end content, independent links, whole trigger, links plus trigger | Derived from the `*Href` props and `menu` (FR2). | Expanded rail.                            | Plain   | `component:SideNavHeading` | Stable    | Not applicable.        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SideNavHeading
+cites: [FR1, FR3, FR10, FR5]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  heading: {type: string, required: true, doc: Product/app name.}
+  icon: {type: content, doc: Product/app icon.}
+  headingHref: {type: string, doc: Link for the heading.}
+  superheading: {type: string, doc: Text above the heading.}
+  superheadingHref: {type: string, doc: Link for the superheading.}
+  subheading: {type: string, doc: Text below the heading.}
+  subheadingHref: {type: string, doc: Link for the subheading.}
+  menu: {type: content, doc: Menu content rendered inside a popover.}
+  headerEndContent:
+    type: content
+    doc: Content at the trailing edge of the heading, after the text and, with `menu`, after the chevron.
+uses:
+  useMenuPress:
+    part: root
+    bind: {}
+  useMenuHover:
+    part: root
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                    |

@@ -105,6 +105,68 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Scroll scope    | `offset`; `scrollContainerRef`; `hasScrollOnClick` | Activation line and landing offset; the scrolled container (else the nearest scrollable ancestor, else the window); whether clicks scroll. | Always                                    | 0; nearest scrollable ancestor; `true` | `component:Outline` | Stable    | —                                |
 | Navigate events | `onNavigateStart`; `onNavigateEnd`                 | Fired when a link navigation starts and when its scroll settles.                                                                           | Always                                    | none                                   | caller              | Stable    | —                                |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Outline
+cites: [FR1, AR1, AV1, AV2, FR8, PR1, FR5, ORD1, ORD2]
+outcome:
+  role: list
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  outline: {}
+  heading link: {}
+  label: {}
+  indicator track: {}
+  active indicator: {}
+props:
+  items: {type: 'list[host-data]', required: true, doc: Ordered heading items.}
+  activeId: {type: string, doc: Currently active heading id.}
+  onActiveIdChange:
+    type: callback(string)
+    doc: Called when the active item changes from built-in scroll-spy or from an outline link click.
+  label:
+    type: string
+    default: Table of contents
+    doc: Accessible label for the nav landmark.
+  density:
+    type: enum[default,compact]
+    default: default
+    doc: Density variant controlling item padding.
+  onNavigateStart:
+    type: callback(string)
+    doc: Called with the item id when navigation begins, before the scroll starts.
+  onNavigateEnd:
+    type: callback(string)
+    doc: Called with the item id once the navigation resolves - when the smooth scroll settles, or when reduced motion turns it into an instant jump.
+  offset:
+    type: number
+    default: 0
+    doc: Height in px of a fixed header overlaying the top of the scroll root.
+  hasScrollOnClick:
+    type: boolean
+    default: true
+    doc: 'Whether activating an item scrolls to it: smoothly, or at once under reduced motion.'
+uses:
+  outline-nav:
+    part: outline
+    bind: {}
+```
+
+### Outline navigation module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: outline-nav
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                   |

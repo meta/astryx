@@ -122,6 +122,65 @@ The table records the implementation's top-level emptiness test; it does not
 promise recursive child inspection or resolve the meaning of arbitrary
 non-rendering React nodes.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatMessageList
+cites: [FR1, FR4, FR6, AR1]
+outcome:
+  role: list
+  name: unnamed
+  announces: [message, messages]
+  reachable: never
+  sequential: read-then-actions
+  states: [busy]
+parts:
+  log: {}
+  message: {}
+  empty state: {}
+  top loader: {}
+props:
+  children:
+    type: content
+    doc: 'Message elements: typically ChatMessage or ChatSystemMessage.'
+  emptyState: {type: content, doc: Content shown when the list has no messages.}
+  scrollToTopAction:
+    type: callback( awaitable)
+    doc: 'Async action fired when user scrolls to top. Use for loading older messages. Wrapped in useTransition: shows a spinner at the top while pending.'
+  density:
+    type: enum[compact,balanced,spacious]
+    default: balanced
+    doc: 'Visual density: flows to child messages via context.'
+  gap:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Gap between top-level message rows. Defaults to the selected density; override for LLM event streams or independent rows that need different spacing from density.
+  align:
+    type: enum[top,bottom]
+    default: bottom
+    doc: Vertical alignment when the list is shorter than its container. 'bottom' fills free space with a spacer so short conversations sit above the composer; 'top' omits the spacer so messages start at the top. Only affects a non-full list; overflowing lists scroll identically, preserving auto-scroll-to-bottom.
+  isStreaming:
+    type: boolean
+    default: false
+    doc: aria-busy while a message streams (FR1).
+offers:
+  chat-incoming: [incoming-announced, incoming-visual, incoming-spoken]
+  row-actions:
+    - assistive-actions
+    - swipe-reveal
+    - more-input
+    - actions-control
+    - spoken-actions
+uses:
+  live-region:
+    part: log
+    bind: {}
+axes:
+  - {label: row actions, role: row-actions}
+  - {label: chat incoming, role: chat-incoming}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                  | Basis                                               |

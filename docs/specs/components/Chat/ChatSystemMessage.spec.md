@@ -92,6 +92,36 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Presentation | `default`, `divider`    | A centered notice row or a labelled horizontal separator. | Every render.                                      | `default` | `component:ChatSystemMessage` | Stable    | TypeScript rejects other values. |
 | Icon         | omitted; a React node   | Optional artwork before the notice.                       | Rendered by `default`; ignored by `divider` (OQ1). | omitted   | `component:ChatSystemMessage` | Stable    | Not applicable.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatSystemMessage
+cites: [FR1, FR2, FR3, FR5, AR1, AR2, AR3, AV1, FR4, ORD1, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  system message: {}
+  content: {}
+  icon content: {}
+  divider: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'System message content: factual text or React content such as a date, join/leave notice, or status change.'
+  variant:
+    type: named(ChatSystemMessageVariant:enum[default,divider])
+    default: default
+    doc: Visual variant.
+  icon: {type: content, doc: Optional caller-provided icon content.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                   | Basis                    |

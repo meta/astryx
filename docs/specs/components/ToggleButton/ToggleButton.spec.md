@@ -104,6 +104,93 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Size           | `sm`, `md`, `lg`             | Control height.                                 | Always.                                                           | Group size, else the nearest size provider's, else `md` | `family:buttons`         | Stable    | TypeScript rejects other values.              |
 | Elevation      | `none`, `low`, `med`, `high` | Resting shadow depth.                           | Standalone and inside a ToggleButtonGroup.                        | `none`                                                  | `family:buttons`         | Stable    | TypeScript rejects other values.              |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ToggleButton
+cites:
+  - FR1
+  - FR2
+  - FR9
+  - FR10
+  - FR12
+  - FR13
+  - AR1
+  - AR2
+  - AV2
+  - ORD1
+  - ORD2
+  - ORD3
+  - PR1
+  - AR5
+  - FR15
+outcome:
+  role: button
+  name: visible-label
+  announces: [loading]
+  sequential: confirm
+  states: [pressed, disabled, busy]
+parts:
+  root: {}
+  icon: {}
+  pressed icon: {}
+  label: {}
+  spinner: {}
+props:
+  label: {type: string, required: true, doc: Accessible label for the button.}
+  isPressed: {type: boolean, doc: Whether the button is currently pressed.}
+  onPressedChange:
+    type: callback(tuple[boolean,host-data])
+    doc: Called synchronously when pressed state should change.
+  pressedChangeAction:
+    type: callback(boolean awaitable)
+    doc: Action handler for API- or navigation-backed toggles, run in a transition after the synchronous onPressedChange callback unless that callback calls event.preventDefault(). Works without onPressedChange. Shows an optimistic pressed state and a spinner while pending, and remains interruptible by re-clicks. Omit it for callback-only toggles with no Action-pending feedback. Ignored for a ToggleButtonGroup member with a value.
+  size: {type: 'enum[sm,md,lg]', default: md, doc: Button size.}
+  elevation:
+    type: named(Elevation:enum[none,low,med,high])
+    default: none
+    doc: Resting shadow depth for floating (FAB-style) toggle buttons, mirroring Button.
+  isDisabled: {type: boolean, default: false, doc: Whether the button is disabled.}
+  isLoading:
+    type: boolean
+    default: false
+    doc: Whether the button shows a loading spinner.
+  icon: {type: content, doc: Icon element.}
+  isIconOnly:
+    type: boolean
+    default: false
+    doc: When true, renders as a square icon-only button with `label` as the aria-label and an automatic tooltip from the label.
+  pressedIcon: {type: content, doc: Icon shown when pressed.}
+  children: {type: content, doc: Visible content.}
+  tooltip: {type: string, doc: Tooltip text shown on hover.}
+  value:
+    type: string
+    doc: Value identifier when used inside ToggleButtonGroup.
+reads:
+  toggle-button-group:
+    selectedValues: is_pressed
+    toggle: on_toggle
+    size: size
+    isDisabled: group_disabled
+provides:
+  icon-size: {size: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  truncation-tip:
+    part: label
+    bind: {keyboardOnly: 'const:true'}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                            |

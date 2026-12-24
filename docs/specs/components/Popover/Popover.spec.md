@@ -214,6 +214,90 @@ table owns their semantic effect.
   is mounted and enabled. Disabling Popover ignores its trigger interaction; it
   does not disable the caller's trigger element.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Popover
+cites: [FR3, FR6, AV1, AV2, AV4, ORD3, AR1, AR2]
+outcome:
+  role: dialog
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+  states: [expanded]
+parts:
+  popover: {role: dialog, filled_by: children}
+props:
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  children: {type: content, doc: The trigger element (AR1).}
+  content:
+    type: content
+    required: true
+    doc: Content to display inside the popover.
+  placement:
+    type: enum[above,below,start,end]
+    doc: Preferred side; the runtime flips and slides.
+  alignment: {type: 'enum[start,center,end]', doc: Alignment with the anchor.}
+  isEnabled:
+    type: boolean
+    default: true
+    doc: When false, trigger interactions are ignored.
+  width:
+    type: length
+    doc: Width of the popover container. The layer still caps to the viewport with alignment-aware safe-area gutters before scrolling long content.
+  padding:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    default: 3
+    doc: Padding rung on the spacing scale.
+  label: {type: text, doc: Names the surface in dialog mode (AR2).}
+  role:
+    type: enum[dialog,none]
+    doc: ARIA role for the popover wrapper. Use dialog for dialog-style popovers; use none when content provides its own role, like menu or listbox.
+  isModal:
+    type: boolean
+    default: true
+    doc: Whether a dialog-style popover sets aria-modal. Only applies when role is dialog.
+  hasCloseButton:
+    type: boolean
+    default: true
+    doc: Whether to include a hidden close button for accessibility.
+  closeButtonLabel: {type: text, doc: Label for the hidden close button.}
+  hasAutoFocus:
+    type: boolean
+    default: true
+    doc: Whether to move focus into the popover when it opens. Focus enters the first genuine content control; dialogs with none fall back to the labeled surface. The generated fallback close control stays hidden until reached through keyboard navigation. Set to false for input-owned focus, inline showcases, or documentation previews.
+  hasLightDismiss:
+    type: boolean
+    default: true
+    doc: Whether clicking outside dismisses the popover. Set to false for surfaces that stay open until explicitly dismissed, like onboarding coachmarks.
+  hasEscapeDismiss:
+    type: boolean
+    default: true
+    doc: Whether pressing Escape dismisses the popover. Only takes full effect together with hasLightDismiss={false}, since native light dismiss also closes on Escape.
+  presentation:
+    type: open-enum[popover,bottom-sheet,adaptive]
+    doc: popover, bottom-sheet, or adaptive (sheet when compact under a coarse pointer).
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+uses:
+  layer:
+    part: popover
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+axes:
+  - label: layer
+    role: layer
+    allow:
+      anchor: [trigger, edge, unanchored]
+      modality: [non-modal, modal]
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                                | Acceptance and implementation state                                                         |

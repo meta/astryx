@@ -97,6 +97,103 @@ The public prop is named `chevronPosition`. The exported value type is
 `CollapsibleChevronPosition`. `placement`, `side`, and rendering terminology are
 not parallel public names for this axis.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Collapsible
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR9
+  - AR2
+  - AR3
+  - AV4
+  - AV5
+  - FR5
+  - FR6
+  - FR10
+  - FR11
+  - FR12
+  - ORD2
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  trigger:
+    element: {always: button}
+    reflects:
+      expanded: {set: module.disclosure.open}
+  label text: {filled_by: trigger}
+  chevron: {}
+  content: {filled_by: children}
+props:
+  trigger:
+    type: content
+    required: true
+    doc: The trigger's label; names the button.
+  children: {type: content, doc: The content it reveals.}
+  defaultIsOpen: {type: boolean, default: false, doc: Open at first (uncontrolled).}
+  isOpen: {type: boolean, doc: Open or closed (controlled).}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled; does not toggle.
+  onOpenChange: {type: callback(boolean), doc: Runs with the requested open state.}
+  chevronPosition:
+    type: enum[start,end]
+    default: end
+    doc: The chevron after the label, or before it (FR1).
+  value: {type: string, doc: Its value inside a CollapsibleGroup (FR4).}
+  animatedLayout:
+    type: host-data
+    class: web
+    doc: Content after it glides as it opens (FR10).
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  disclosure:
+    part: root
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+    event_parts: {activate: trigger}
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
+### Disclosure module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: disclosure
+parts:
+  host: {}
+ports:
+  open: {type: boolean, doc: Controlled expanded state.}
+  defaultOpen: {type: boolean, doc: The defaultOpen the component binds.}
+  onOpenChange: {type: callback(boolean), doc: The onOpenChange the component binds.}
+events: {activate: host, focus-change: host, hover: host}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                     |

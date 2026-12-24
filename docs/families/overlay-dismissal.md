@@ -174,6 +174,15 @@ this record's current membership snapshot must be updated with it.
 | logical depth   | non-negative nesting level | A provider marks descendant surfaces as deeper than its host                      | current   |
 | close request   | Escape or platform request | The topmost registered present member decides the result                          | current   |
 
+### Dismiss and return module block
+
+The focus return members compose when a trigger's surface closes, in the vocabulary of `architecture:component-contracts`.
+
+```astryx
+module: dismiss-return
+ports: {}
+```
+
 ## Cross-component invariants
 
 - **FR1 — Every dismissible layered surface participates.** A member must join

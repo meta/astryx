@@ -107,6 +107,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | row density          | unpadded, `compact`, `balanced`, `spacious` | Supplies direct-item block padding; divided groups fall back to balanced.   | Direct grouped items. | unpadded; balanced if divided  | `component:CollapsibleGroup` | stable    | rejected by the public type |
 | chevron default      | absent, `start`, `end`                      | Supplies the position default owned by `component:Collapsible`.             | Direct grouped items. | absent; item resolves to `end` | `component:Collapsible`      | stable    | rejected by the public type |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CollapsibleGroup
+cites: [FR1, FR2, FR3, FR5, AR2, AR1, AR4, AV1, AV2, FR7, ORD1, PR1, PR2]
+outcome:
+  role: presentation
+  name: unnamed
+  reachable: never
+  sequential: choices
+parts:
+  root: {}
+  items: {filled_by: children}
+props:
+  type:
+    type: enum[single,multiple]
+    default: single
+    doc: One item open at a time, or any number (FR1, FR2).
+  value:
+    type: union[string,list[string]]
+    doc: The open item(s) (controlled).
+  defaultValue:
+    type: union[string,list[string]]
+    doc: The open item(s) at first (uncontrolled).
+  onChange:
+    type: callback(union[string,list[string]])
+    doc: Runs with the requested open item(s).
+  hasDividers:
+    type: boolean
+    default: false
+    doc: Lines between the items; adds the one wrapper.
+  density:
+    type: enum[compact,balanced,spacious]
+    doc: Row spacing for the items.
+  chevronPosition:
+    type: enum[start,end]
+    default: end
+    doc: The items' chevron default (FR6).
+  children: {type: content, doc: The Collapsible items.}
+axes: []
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                             |

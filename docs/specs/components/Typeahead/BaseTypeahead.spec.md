@@ -131,6 +131,144 @@ Consumer migration instructions belong in consumer docs and release notes.
 | open handle     | `open()`, `close()`; `onOpenChange` reports                   | Opens and closes the menu imperatively; there is no controlled open state                                       | enabled input              | closed                           | `component:BaseTypeahead`    | stable    | `open()` on a disabled field does nothing                                                     |
 | size            | `sm`, `md`, `lg`                                              | Selects option-row padding                                                                                      | popup options              | `md`                             | `component:BaseTypeahead`    | stable    | TypeScript rejects other values                                                               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: BaseTypeahead
+cites:
+  - FR1
+  - AR2
+  - FR6
+  - FR7
+  - FR8
+  - FR16
+  - FR18
+  - ORD2
+  - FR4
+  - FR9
+  - FR2
+  - FR3
+  - FR10
+  - PR1
+outcome:
+  role: list-box
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy]
+parts:
+  root: {}
+  input: {}
+  loading status: {}
+  popup surface: {}
+  dropdown: {}
+  empty state: {}
+  result group heading: {}
+  result row: {}
+  default item content: {}
+  caller-rendered item content: {}
+  menu content: {}
+  menu dialog: {}
+  selected result state: {}
+props:
+  searchSource:
+    type: host-data
+    required: true
+    doc: Data source providing search and bootstrap methods.
+  value: {type: host-data, required: true, doc: Currently selected item.}
+  onChange:
+    type: callback(host-data)
+    required: true
+    doc: Called when the selection changes.
+  renderItem:
+    type: function(host-data->content)
+    class: web
+    doc: Custom render function for dropdown items.
+  placeholder: {type: string, default: Search…, doc: Input placeholder text.}
+  hasEntriesOnFocus:
+    type: boolean
+    default: false
+    doc: Show bootstrap results on focus before typing.
+  maxMenuItems: {type: integer, default: 10, doc: Maximum dropdown items to display.}
+  menuWidth:
+    type: number
+    doc: Requested dropdown width in pixels before viewport clamping.
+  minQueryLength:
+    type: integer
+    default: 1
+    doc: Minimum query length before the search source is queried.
+  emptySearchText:
+    type: content
+    default: No results found
+    doc: Content shown when the query matched nothing.
+  isDisabled: {type: boolean, default: false, doc: Whether the input is disabled.}
+  isFocusableDisabled:
+    type: boolean
+    default: false
+    doc: Keep a disabled input focusable with aria-disabled and readOnly so a caller-owned disabled reason remains discoverable.
+  hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
+  debounceMs:
+    type: number
+    default: 150
+    doc: Debounce delay in ms before triggering search.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Size used to scale dropdown option padding.
+  inputTabIndex:
+    type: number
+    class: web
+    doc: Legacy input-specific alias for native tabIndex.
+  onKeyDown:
+    type: callback(host-data)
+    class: web
+    doc: Additional keydown handler called before internal keyboard navigation.
+  onChangeQuery:
+    type: callback(string)
+    doc: Callback fired when the search query text changes.
+  onOpenChange:
+    type: callback(boolean)
+    doc: Callback when the dropdown opens or closes.
+  menu:
+    type: union[record{role:enum[listbox],render?:function(host-data->content)},record{role:enum[dialog],label:text,render:function(host-data->content)}]
+    class: web
+    doc: What the menu shows.
+  inputId:
+    type: string
+    class: web
+    doc: Legacy input-specific alias for native id.
+  ariaDescribedBy:
+    type: string
+    class: web
+    doc: Legacy input-specific alias for native aria-describedby.
+  ariaLabelledBy:
+    type: string
+    doc: Legacy input-specific alias for native aria-labelledby.
+uses:
+  async-search:
+    part: root
+    bind: {threshold: prop.minQueryLength, debounce: prop.debounceMs}
+```
+
+### Async search module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: async-search
+ports:
+  threshold:
+    type: number
+    doc: Graphemes a query needs before it searches (`minQueryLength`).
+  debounce:
+    type: number
+    doc: Milliseconds a query waits before it searches (`debounceMs`).
+timers:
+  debounce: {after: prop.debounce, fires: search}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                                              |

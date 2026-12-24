@@ -193,6 +193,73 @@ FR4's first-move rule has two accepted tradeoffs, which are not gaps:
 | Collision behavior | `overwrite`, `ignore`                            | What a toast with an existing `uniqueID` does.             | Toasts with `uniqueID`.                   | `overwrite` | `component:Toast` | Stable    | TypeScript rejects other values. |
 | Dismiss reason     | `auto`, `manual`                                 | Reported to `onHide`.                                      | Every dismissal.                          | —           | `component:Toast` | Stable    | Not applicable.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Toast
+cites: [FR2, FR3, FR7, FR8, FR9, FR11, ORD1, AR1, AR3, AR4, FR4]
+outcome:
+  role: status
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  card: {}
+  body: {filled_by: body}
+  end content: {filled_by: endContent}
+  dismiss: {}
+props:
+  body: {type: content, required: true, doc: The notice's text.}
+  type:
+    type: enum[info,error]
+    default: info
+    doc: Errors interrupt and never auto-hide.
+  isAutoHide: {type: boolean, doc: 'Auto-hide; on for info, off for error.'}
+  autoHideDuration:
+    type: number
+    doc: Milliseconds; a floor the person's timing may lengthen.
+  isExiting:
+    type: boolean
+    default: false
+    doc: 'Whether the toast is leaving: it plays its exit motion and stops responding to swipes. The toast viewport sets it while a toast leaves; set it only when you render Toast yourself.'
+  endContent: {type: content, doc: An action; reachable by the NoticeReach axis.}
+  onDismiss:
+    type: callback(enum[auto,manual])
+    doc: Callback fired when the toast is dismissed.
+  renderContent:
+    type: function(named(ToastContentRenderProps:record{body:content,endContent?:content,type:enum[info,error],isAutoHide:boolean,autoHideDuration:number,dismiss:named(ToastDismissFn:callback())})->content)
+    class: web
+    doc: 'Replaces the content of this toast''s card with your own layout. Astryx keeps the card, its astryx-toast theme target and auto-hide behavior (inside a ToastViewport the viewport announces the toast, over a modal too, and the card itself is not a live region), then hands the renderer the message, endContent, resolved toast settings and a dismiss callback. The custom renderer owns every control in its layout: compose the control you want and call dismiss from it. Astryx does not inject a fallback close into custom content. Per-toast: an app shares one layout by wrapping useToast and passing it on every call, while a toast raised by library code that never passes it renders as an ordinary Astryx toast. The argument is {body, endContent, type, isAutoHide, autoHideDuration, dismiss}, where type is ''info'' | ''error''.'
+offers:
+  notice-reach:
+    - notice-scan
+    - notice-landmark
+    - notice-more
+    - notice-spoken
+    - notice-direct
+    - notice-focus-order
+uses:
+  live-region:
+    part: card
+    bind: {}
+  swipe-dismiss:
+    part: card
+    bind: {}
+axes:
+  - {label: notice reach, role: notice-reach}
+```
+
+### Swipe dismiss module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: swipe-dismiss
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Basis                                                                                                                                                                                                                                                                                                                                     |

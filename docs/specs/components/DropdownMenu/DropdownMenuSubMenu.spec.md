@@ -107,6 +107,123 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Open report  | open; close                                      | `onOpenChange` reports each transition of the row's surface.                 | Every row                                 | omitted  | `component:DropdownMenuSubMenu` | stable    | See FR6 for the recorded gap.                            |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle; handlers | Extends the row root while preserving its role and popup wiring.             | Every row                                 | omitted  | public component API            | stable    | `role` and `tabIndex` are not accepted.                  |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuSubMenu
+cites:
+  - FR1
+  - FR2
+  - FR5
+  - FR6
+  - FR7
+  - FR8
+  - AR1
+  - AR3
+  - ORD1
+  - AR2
+  - AV1
+  - AV3
+  - FR4
+  - FR9
+  - FR11
+  - ORD2
+  - ORD3
+  - PR1
+outcome:
+  role: menu-item
+  name: visible-label
+  announces: [loading]
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded, disabled, busy]
+parts:
+  root: {}
+props:
+  label:
+    type: content
+    required: true
+    doc: Primary label text for the trigger row.
+  icon:
+    type: icon
+    doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  description:
+    type: content
+    doc: Secondary description text displayed below the label.
+  children:
+    type: content
+    required: true
+    doc: 'The flyout menu items: the same components used at the top level (DropdownMenuItem, nested DropdownMenuSubMenu, selectable items).'
+  isDisabled:
+    type: boolean
+    default: false
+    doc: A disabled submenu renders its trigger row but never opens the flyout.
+  hasSpinner:
+    type: boolean
+    default: false
+    doc: Show a spinner in place of the caret, e.g.
+  menuWidth: {type: length, doc: Minimum flyout width.}
+  onOpenChange: {type: callback(boolean), doc: Called when the flyout opens or closes.}
+  presentation:
+    type: named(DropdownMenuSubMenuPresentation:enum[flyout,drill-in,adaptive])
+    default: adaptive
+    doc: How the sub-menu shows its rows.
+  delay:
+    type: number
+    default: 150
+    doc: How long a hovering pointer waits before the flyout opens, in milliseconds.
+  hideDelay:
+    type: number
+    default: 200
+    doc: How long the flyout stays open after the pointer leaves, in milliseconds.
+  header:
+    type: content
+    doc: Content above the sub-menu's rows and outside its menu, a field that filters them, say.
+  footer:
+    type: content
+    doc: Content below the sub-menu's rows and outside its menu, a door to where the options are managed, say.
+  menuDataTestId:
+    type: string
+    class: web
+    doc: 'Test id for the sub-menu''s own role="menu" element: the flyout, or the drilled-in list on a phone.'
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  flyout:
+    part: root
+    bind: {}
+  useMenuHover:
+    part: root
+    bind:
+      showDelay: prop.delay
+      hideDelay: prop.hideDelay
+      onOpenChange: prop.onOpenChange
+```
+
+### Flyout module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: flyout
+parts:
+  host: {}
+ports:
+  onOpenChange: {type: callback(boolean), doc: The onOpenChange the component binds.}
+events: {activate: host, 'key:arrows': host, dismiss-key: host, hover: host}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                              | Basis                                                              |

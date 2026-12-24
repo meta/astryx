@@ -71,6 +71,32 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------- | ----------------------- | --------------------------------------- | ------------- | ------- | --------- | --------- | ------------------------------------------------- |
 | Title   | absent; any React node  | A visible heading that names the group. | Compound mode | absent  | component | stable    | Absent renders no heading and no name of its own. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuGroup
+cites: [FR1, FR2, AR1, ORD1, AV1, FR4, PR1]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: choices
+parts:
+  root: {}
+  group: {}
+  heading: {}
+  rows: {}
+props:
+  title:
+    type: content
+    doc: Non-interactive heading content shown above the rows and used as the group's accessible name.
+  children:
+    type: content
+    doc: 'The grouped rows: DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, or DropdownMenuSubMenu.'
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                    | Basis                                              |

@@ -98,6 +98,111 @@ This table is a review projection; the body below is authoritative.
 | field layout           | ordinary box; `horizontal-labels` from FormLayout | Stacks content or projects label and input group into the parent grid.                           | Resolved from `FormLayoutContext`.                                     | ordinary box                   | `component:Field`     | released                  | Context-constrained                                                                                                     |
 | description/status IDs | explicit; generated from `inputID`; absent        | Names stable description and message elements for caller-owned `aria-describedby` wiring.        | Generated only when the corresponding text is present.                 | generated when text is present | `component:Field`     | released                  | Empty text omits output                                                                                                 |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Field
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR5
+  - AR1
+  - AR2
+  - AR3
+  - AR4
+  - AV1
+  - AV2
+  - FR6
+  - FR7
+  - FR8
+  - FR10
+  - ORD1
+  - PR1
+outcome:
+  role: generic
+  name: unnamed
+  announces: [status]
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  container: {}
+  label: {}
+  ordinary description: {}
+  horizontal-label description: {}
+  control slot: {}
+  status message: {}
+  input status icon: {}
+  input clear button: {}
+  input clear icon: {}
+  optional/required indicator: {}
+  label tooltip trigger: {}
+  label tooltip surface: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Label text for the field (always rendered for accessibility).
+  inputID:
+    type: string
+    class: web
+    required: true
+    doc: ID for the input element (used for the label htmlFor attribute).
+  labelID:
+    type: string
+    doc: ID applied to the label element itself for group accessibility.
+  isGroupLabel:
+    type: boolean
+    class: web
+    default: false
+    doc: Renders the label as a span for control groups (radiogroup, checkbox list).
+  children: {type: content, required: true, doc: The input or control to render.}
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Visually hide the label (still accessible to screen readers).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether the associated input is disabled.
+  description:
+    type: string
+    doc: Description text displayed between the label and input.
+  descriptionID:
+    type: string
+    doc: ID for the description element (use for aria-describedby on the input).
+  isOptional:
+    type: boolean
+    default: false
+    doc: Whether the field is optional (mutually exclusive with isRequired).
+  isRequired:
+    type: boolean
+    default: false
+    doc: Whether the field is required (mutually exclusive with isOptional).
+  labelIcon:
+    type: icon
+    doc: Icon to display before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  labelTooltip:
+    type: string
+    doc: Help text for an info button after the label, named "About {label}".
+  status:
+    type: named(FieldStatusInput:record{type:enum[warning,error,success],message?:string,messageID?:string})
+    doc: Status indicator with type and optional message.
+  statusVariant:
+    type: open-enum[tooltip,attached,detached]
+    default: attached
+    doc: How status feedback is placed.
+  width:
+    type: named(SizeValue:length)
+    class: web
+    doc: Width of the field (number = pixels, string used as-is, e.g.
+reads: {form-layout: true}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                  |

@@ -142,6 +142,23 @@ must be added here even when it delegates to an existing member or shared hook.
 | activation         | plain, new-tab, modified, middle-click, programmatic proxy | activation method does not change the decision                                           | current   |
 | resource kind      | navigation or embedded/fetched resource                    | this family owns navigation only                                                         | current   |
 
+### Destination module block
+
+The destination activation members compose, in the vocabulary of `architecture:component-contracts`: onClick, close and navigation by the kind of click and its place.
+
+```astryx
+module: destination
+parts:
+  host: {}
+ports:
+  inMenu:
+    type: boolean
+    doc: A link row in a menu (else an item in the drawer); a fixed binding.
+  isLink: {type: boolean, doc: It has an `href`.}
+  isCurrent: {type: boolean, doc: The isCurrent the component binds.}
+events: {activate: host}
+```
+
 ## Cross-component invariants
 
 - **FR1 — Every caller-controlled navigation destination is decided before its

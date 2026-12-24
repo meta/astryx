@@ -137,6 +137,162 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Entry error          | `NumberInputEntryError`     | The revealed rejection, for the app. | Through `onEntryErrorChange`.               | `null`                                            | `spec:AST-118`          | Proposed  | Kinds: `unreadable`, `fractional` (integer-only), `outOfRange` (`min` above `max`).                                       |
 | Size                 | `sm`, `md`, `lg`            | Control height.                      | Always.                                     | Inherited size, else `md`                         | `family:input-fields`   | Stable    | TypeScript rejects other values.                                                                                          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: NumberInput
+cites:
+  - FR1
+  - FR5
+  - FR7
+  - FR8
+  - AR1
+  - AR4
+  - AV1
+  - FR6
+  - FR13
+  - FR17
+  - ORD2
+  - ORD3
+  - PR1
+  - FR3
+  - FR11
+  - FR14
+  - FR15
+  - ORD1
+outcome:
+  role: spin-button
+  name: visible-label
+  described_by: visible-label
+  actions: [increment, decrement]
+  sequential: adjust
+  states: [disabled, invalid]
+parts:
+  root: {}
+  label text: {filled_by: label}
+  control:
+    reflects:
+      readonly: {set: prop.isDisabled}
+  units: {filled_by: units}
+  clear: {}
+  decrement: {}
+  increment: {}
+  description:
+    filled_by: description
+    marks: [describes]
+props:
+  label: {type: text, required: true, doc: Names the field.}
+  value: {type: number, doc: 'The committed number, or empty (controlled).'}
+  onChange:
+    type: callback(number)
+    doc: Each committed number (a step commits at once).
+  min: {type: number, doc: The lowest number.}
+  max: {type: number, doc: The highest number.}
+  step: {type: number, doc: The step grid; one by default (FR4).}
+  hasNumberSteppers:
+    type: boolean
+    default: false
+    doc: − and + buttons, under a fine pointer (FR5).
+  units: {type: text, doc: Text after the number; part of the description (FR7).}
+  isIntegerOnly: {type: boolean, default: false, doc: Whole numbers only.}
+  hasClear:
+    type: boolean
+    default: false
+    doc: A clear button while there is a value (FR8).
+  isWheelEnabled: {type: boolean, default: false, doc: The wheel steps the focused field.}
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Keeps and submits its value; no stepping (FR10).
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  size: {type: 'enum[sm,md,lg]', default: md, doc: Control size.}
+  isLabelHidden: {type: boolean, default: false, doc: The label only names.}
+  description: {type: text, doc: Describes the field.}
+  placeholder: {type: text, doc: Shown while empty.}
+  formatValue:
+    type: function(number->string)
+    doc: The number as shown at rest (FR6).
+  status:
+    type: named(NumberInputStatus:record{type:enum[error,warning,success],message?:string})
+    doc: Field status.
+  entryErrorBehavior:
+    type: enum[complete,blur-or-enter]
+    doc: When a rejected entry shows (FR14).
+offers:
+  value-adjustment:
+    - assistive-adjust
+    - rotary
+    - step-keys
+    - engage-then-step
+    - page-keys
+    - spoken-set
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  tip-trigger: [tip-hover-focus, tip-hover, tip-focus, tip-always, tip-described-only]
+  tip-presentation: [tip-overlay, tip-inline, tip-announced]
+uses:
+  entry-error-mode:
+    part: root
+    bind: {}
+  number-draft:
+    part: control
+    bind:
+      value: prop.value
+      min: prop.min
+      max: prop.max
+      integer: prop.isIntegerOnly
+      clearable: prop.hasClear
+      disabled: prop.isDisabled
+axes:
+  - {label: text entry, role: text-entry}
+  - label: value
+    role: value-adjustment
+    available:
+      any:
+        - {set: device.intent.adjust-step}
+        - {set: device.intent.adjust-continuous}
+        - all:
+            - {set: device.intent.move-focus}
+            - {set: device.intent.activate}
+        - {set: device.assistive-tech}
+        - {set: device.fine-pointer}
+    allow:
+      mapping: [stepped, relative-continuous]
+  - {label: focus, role: focus-indication}
+  - label: tooltip
+    role: tooltip
+    allow:
+      tip-touch: ['off']
+```
+
+### Number draft module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: number-draft
+ports:
+  value: {type: number, doc: The value the component binds.}
+  min: {type: number, doc: The min the component binds.}
+  max: {type: number, doc: The max the component binds.}
+  integer: {type: boolean, doc: Fractions are rejected.}
+  clearable: {type: boolean, doc: An empty draft clears the value.}
+  disabled: {type: boolean, doc: The disabled the component binds.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                                                                  |

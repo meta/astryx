@@ -132,6 +132,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Label visibility | visible; visually hidden                                                                                         | Hides the label visually while keeping it as the token's name. | All structures                                                                  | visible   | `component:Token` | Stable    | —                                                                                                                            |
 | Disabled         | enabled; disabled                                                                                                | Blocks every token and remove action.                          | All structures                                                                  | enabled   | `component:Token` | Stable    | —                                                                                                                            |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Token
+cites: [FR1, FR2, FR8, AR7, AV2, FR10, ORD2, PR1, ORD3]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  icon: {}
+  label: {}
+  end content: {}
+  remove button: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Text label displayed inside the token.
+  size:
+    type: named(TokenSize:enum[sm,md,lg])
+    default: md
+    doc: The size of the token.
+  color:
+    type: open-enum[default,red,orange,yellow,green,teal,cyan,blue,purple,pink,gray]
+    default: default
+    doc: Color variant of the token.
+  icon: {type: content, doc: Optional icon rendered before the label.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether the token is disabled; reduces opacity and blocks interactions.
+  onRemove:
+    type: callback( preventable)
+    doc: Callback fired when the remove button is clicked.
+  onClick: {type: callback( preventable), doc: Click handler.}
+  href: {type: string, doc: Link URL.}
+  description:
+    type: string
+    doc: Accessible description applied via aria-description on the root element.
+  endContent:
+    type: content
+    doc: Content rendered after the label and before the remove button.
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Visually hides the label using a screen-reader-only clip technique; the label remains accessible.
+uses:
+  remove-press:
+    part: remove button
+    bind: {disabled: prop.isDisabled}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                    |

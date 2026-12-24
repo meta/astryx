@@ -88,6 +88,55 @@ Consumer migration instructions belong in consumer docs and release notes.
 | ------------ | ----------------------- | --------------------------------------------------------------------------- | ----------------------------------------- | ------- | --------------------------------- | --------- | ------------------------------------------------ |
 | Link popover | closed, adding, editing | Whether the link form shows, and for a new link or one the selection is in. | Editable editor with the Link button      | closed  | `component:RichTextEditorToolbar` | stable    | A refused URL keeps the form open with an error. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: RichTextEditorToolbar
+cites: [FR1, FR5]
+outcome:
+  role: toolbar
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+parts:
+  root: {}
+props:
+  label:
+    type: string
+    default: '''Text formatting'' (translated)'
+    doc: Accessible label for the toolbar element.
+  headingLevels:
+    type: list[enum[h1,h2,h3]]
+    default: '[''h1'', ''h2'', ''h3'']'
+    doc: Which heading levels the block-format selector offers, in order.
+  size:
+    type: enum[sm,md,lg]
+    default: sm
+    doc: Size of the toolbar's controls; it also sets the toolbar's padding.
+  hasLink: {type: boolean, default: true, doc: Whether to show the link button.}
+  promptForUrl:
+    type: function(string->string)
+    doc: A synchronous URL prompt that replaces the built-in link popover when the link button is pressed on a selection that is not a link.
+  hasNewTabLinks:
+    type: boolean
+    default: true
+    doc: Whether links made with the toolbar open in a new tab.
+  endContent:
+    type: content
+    doc: Extra items at the end of the toolbar, after a divider, such as mention or AI controls.
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                                         |

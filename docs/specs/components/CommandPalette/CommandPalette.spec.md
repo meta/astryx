@@ -117,6 +117,100 @@ Consumer migration instructions belong in consumer docs and release notes.
 No new public concept is introduced. Consumer props, slots, and usage remain
 documented in `CommandPalette.doc.mjs` and its subcomponent docs.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CommandPalette
+cites: [FR1, FR6, FR7, FR8, FR9, FR11, AR1, AR4, AR5, AR6, AR7]
+outcome:
+  role: dialog
+  name: label-prop
+  announces: [empty-search, empty-bootstrap]
+  reachable: never
+  sequential: choices
+parts:
+  dialog: {role: dialog}
+  input: {}
+  query field: {}
+  list: {}
+  item: {}
+  group: {}
+  group heading: {}
+  empty: {}
+  footer: {}
+props:
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  searchSource:
+    type: host-data
+    required: true
+    doc: search() and bootstrap(); a new source re-runs the query (FR9).
+  input:
+    type: content
+    doc: Input slot. Defaults to CommandPaletteInput with standard behavior.
+  footer:
+    type: content
+    doc: Footer slot. Defaults to CommandPaletteFooter showing keyboard hints.
+  renderItem:
+    type: function(host-data,boolean->content)
+    class: web
+    doc: Per-item render function for non-interactive presentation content such as labels, icons, descriptions, and shortcut hints. Do not return buttons or links inside the option. Auto-grouping by auxiliaryData.group is preserved. When omitted, renders label text.
+  emptySearchText:
+    type: content
+    doc: Content shown when a search query returns no results.
+  emptyBootstrapText:
+    type: content
+    doc: Content shown when there is no search query and bootstrap() returns nothing.
+  value: {type: string, doc: Controlled selected value for picker mode.}
+  onValueChange:
+    type: callback(string)
+    doc: Called when the selected value changes in picker mode.
+  label:
+    type: text
+    default: Command palette
+    doc: Accessible label for the command palette dialog.
+  width: {type: length, default: 640, doc: Width of the dialog.}
+  maxHeight: {type: length, default: 480, doc: Maximum height of the dialog.}
+  isInline:
+    type: boolean
+    default: false
+    doc: 'Documentation preview: not a layer (AR3).'
+offers:
+  palette-open:
+    - palette-scan
+    - palette-assistive
+    - palette-chord
+    - palette-button
+    - palette-spoken
+    - palette-control
+  presentation: [centered-modal, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+uses:
+  layer:
+    part: dialog
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+  listbox:
+    part: list
+    bind: {}
+axes:
+  - label: layer
+    role: layer
+    allow:
+      anchor: [center, unanchored]
+      modality: [modal]
+    rules:
+      - axis: modality
+        when: {always: true}
+        require: [modal]
+        why: A dialog is modal.
+  - {label: palette open, role: palette-open}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                   |

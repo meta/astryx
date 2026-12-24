@@ -206,6 +206,53 @@ the only component record in the AppShell root.
 | Content padding | Spacing steps `0`–`10`                                                       | Inset of the main region.                                                                                         | All layouts.                                                                                                                                        | `0`                               | `component:AppShell` | Stable    | TypeScript rejects other steps.                                                                                                |
 | Hidden regions  | `topNav`, `sideNav` (`hiddenRegions?: ReadonlyArray<'topNav' \| 'sideNav'>`) | Regions the app hides for now: out of layout, out of the tab order and the accessibility tree, state kept (FR19). | All layouts. `topNav` and `sideNav` cover their full, mobile-bar, drawer and drawer-content presentations. The banner and content cannot be hidden. | None hidden (`undefined` or `[]`) | `component:AppShell` | Stable    | TypeScript rejects other values. At runtime an unknown entry is ignored with a development warning, and duplicates count once. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: AppShell
+cites: [FR1, FR2, FR3, FR4, AV1, AV3, FR6, FR15, ORD2, PR1, PR2]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  page shell: {}
+  skip link: {}
+  banner: {}
+  top navigation: {}
+  side navigation: {}
+  main content: {}
+  mobile nav drawer: {}
+props:
+  children:
+    type: content
+    doc: Main content area, rendered inside a <main> element.
+  contentPadding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    default: 0
+    doc: Padding for the main content area.
+  topNav: {type: content, doc: 'Top navigation slot, typically TopNav.'}
+  sideNav: {type: content, doc: 'Side navigation slot, typically SideNav.'}
+  mobileNav:
+    type: union[boolean,named(MobileNavConfig:record{hasToggle?:boolean,isOpen?:boolean,onOpenChange?:callback(boolean),content?:content,breakpoint?:named(AppShellBreakpoint:union[enum[none],host-data]),defaultIsMobile?:boolean}),content]
+    doc: Mobile navigation configuration.
+  banner:
+    type: content
+    doc: Banner slot for system-wide announcements, placed above the topNav.
+  height:
+    type: enum[fill,auto]
+    default: fill
+    doc: 'Height behavior: ''fill'' makes the shell fill the viewport (100dvh) with independent scroll containers; ''auto'' lets the shell grow with content and uses sticky positioning for nav.'
+  variant:
+    type: open-enum[wash,surface,section,elevated]
+    default: elevated
+    doc: Navigation background style controlling how nav areas contrast with content.
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                          |

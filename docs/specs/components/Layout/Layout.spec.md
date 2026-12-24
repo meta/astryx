@@ -115,6 +115,50 @@ closed start or end slot gives the same FR6 composition as an omitted one
 | Content width     | number (px); CSS length string                | Width of the aligned content in every slot.                             | Always                                    | none                | `component:Layout` | Stable    | —                                   |
 | Divider default   | `true`, `false`, unset                        | Divider default for LayoutHeader and LayoutFooter children.             | Always                                    | inherited           | `component:Layout` | Stable    | —                                   |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Layout
+cites: [FR1, AR1, AR2, AV1, FR2, FR4, FR6, FR7, FR8, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  layout container: {}
+  header: {}
+  panel: {}
+  content area: {}
+  footer: {}
+props:
+  content: {type: content, doc: Content slot (center).}
+  header: {type: content, doc: Header slot.}
+  footer: {type: content, doc: Footer slot.}
+  start: {type: content, doc: Logical-start slot (left in LTR).}
+  end: {type: content, doc: Logical-end slot (right in LTR).}
+  height:
+    type: named(LayoutHeight:enum[fill,auto])
+    default: fill
+    doc: 'Height behavior: fill the container''s height or grow with content.'
+  contentWidth:
+    type: named(SizeValue:length)
+    class: web
+    doc: Maximum width of the aligned content within each slot (header, content, footer, panels), centered when narrower than the available space.
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Padding at the layout's outer edges using the spacing scale.
+  children:
+    type: content
+    doc: 'Shorthand for the content slot: `<Layout>{main}</Layout>` is the same as `<Layout content={main} />`.'
+  defaultHasDividers:
+    type: boolean
+    doc: Default divider visibility for LayoutHeader and LayoutFooter children.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                          |

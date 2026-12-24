@@ -93,6 +93,98 @@ Every other concept (variant, size, elevation, pending, availability, link
 mode, width, tooltip, and the pressed theme state a caller's `aria-pressed`
 sets) is Button's, with Button's defaults (`component:Button` FR14, DEC-2).
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: IconButton
+cites: []
+outcome:
+  role: button
+  name: label-prop
+  announces: [loading]
+  sequential: confirm
+parts:
+  root:
+    target: button
+    element: {'set prop:href': link, always: button}
+    reflects:
+      disabled: {set: prop.isDisabled}
+      busy: {set: prop.isLoading}
+  icon: {filled_by: icon}
+  spinner: {}
+  tooltip: {filled_by: tooltip}
+props:
+  variant:
+    type: open-enum[primary,secondary,ghost,destructive]
+    default: secondary
+    doc: Visual emphasis. Themes may add variants.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  elevation:
+    type: enum[none,low,med,high]
+    default: none
+    doc: Resting shadow depth; none inside a group.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Pending: spinner, busy, activation blocked unless interruptible.'
+  isInterruptible:
+    type: boolean
+    default: false
+    doc: Pending stays operable; each activation starts a new action.
+  onClick:
+    type: callback( preventable)
+    doc: Runs first on activation; preventing it skips clickAction.
+  clickAction:
+    type: callback( awaitable)
+    doc: Async action; pending until it settles.
+  tooltip: {type: text, doc: Describes the control unless it repeats the name.}
+  type:
+    type: enum[button,submit,reset]
+    class: web
+    default: button
+    doc: HTML button type.
+  name: {type: string, class: web, doc: HTML form field name.}
+  value:
+    type: union[string,number,list[string]]
+    class: web
+    doc: HTML form field value.
+  href: {type: destination, doc: Navigate instead of act (link mode).}
+  label: {type: text, required: true, doc: Accessible name; never shown.}
+  icon: {type: icon, required: true, doc: The icon; the label names it.}
+reads:
+  button-group: {isDisabled: group_disabled, orientation: group_orientation}
+  input-group: true
+  link-provider: true
+provides:
+  icon-size: {size: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                      |

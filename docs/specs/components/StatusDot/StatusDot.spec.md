@@ -104,6 +104,43 @@ None.
 | Status icon      | present when `icon` is renderable; absent                           | Adds a non-color mark inside the dot.                                                                                                               | All tones                                 | absent   | `component:StatusDot` | Stable    | `false`, `true`, `null`, `undefined`, and `''` render no icon wrapper.                                                                      |
 | Tooltip          | present when `tooltip` is a non-empty string; absent                | Explains the status; a standalone dot is a focus stop whose tooltip hover, focus, or a tap shows; inside a control the host carries the text (FR5). | All tones                                 | absent   | `component:StatusDot` | Stable    | An empty string renders no tooltip.                                                                                                         |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: StatusDot
+cites: [FR1, FR4, AR1, AR3, AR4, FR6, ORD1, PR1, FR5]
+outcome:
+  role: image
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  dot: {}
+  status icon: {}
+props:
+  variant:
+    type: open-enum[success,warning,error,accent,neutral]
+    required: true
+    doc: Semantic color variant.
+  label:
+    type: string
+    required: true
+    doc: Accessible label surfaced via aria-label.
+  isPulsing:
+    type: boolean
+    default: false
+    doc: 'Enables a pulse animation; respects prefers-reduced-motion: reduce.'
+  tooltip:
+    type: string
+    doc: Tooltip text shown on hover to explain the status meaning.
+  icon:
+    type: content
+    doc: Optional icon rendered centered inside the dot, painted in currentColor (the variant's ink).
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Basis                           |

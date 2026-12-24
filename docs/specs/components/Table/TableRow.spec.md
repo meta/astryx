@@ -96,6 +96,25 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Parity   | odd; even               | A body row's stripe, counted from 1 over body rows: the first is `odd`. Core's own stripe paints `even` rows. | Body rows of a data-driven Table                 | —            | `component:TableRow` | Stable    | —                      |
 | Striped  | striped                 | A row of a Table with `isStriped` that is not a header row.                                                   | Body and footer rows of a Table with `isStriped` | not striped  | `component:TableRow` | Stable    | —                      |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TableRow
+cites: [FR1, AR1, AV1, FR3, FR4, FR5, ORD1, PR1]
+outcome:
+  role: row
+  name: visible-label
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [selected]
+parts:
+  root: {}
+props:
+  children: {type: content, required: true, doc: Row cell elements.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                   |

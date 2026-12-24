@@ -96,6 +96,75 @@ current family and architecture owners.
 | initial-focus request | eligible descendant, default title, native fallback | where focus begins after modal presentation                     | DialogHeader title when present | `component:Dialog` plus descendant owner | stable outcome |
 | invoking focus        | focusable external trigger, unavailable trigger     | context restored after close when still reachable               | restore when possible           | `component:Dialog`                       | stable outcome |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Dialog
+cites: [AV1, AV3, AV4, AR4]
+outcome:
+  role: dialog
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  dialog: {target: dialog, role: dialog, filled_by: children}
+  scrim: {target: dialog}
+props:
+  isOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  children: {type: content, doc: Dialog content.}
+  width:
+    type: length
+    default: 400
+    doc: Preferred width of the dialog in pixels or any CSS value. Standard dialogs clamp to their container and the dynamic viewport with spacing-token gutters so narrow viewports keep content on screen.
+  maxHeight:
+    type: length
+    default: 75dvh
+    doc: Maximum height of the dialog. Defaults to a dynamic viewport value so browser UI changes are reflected where supported.
+  position:
+    type: named(DialogPosition:record{start?:length,end?:length,top?:length,bottom?:length})
+    doc: Static position; centered when omitted.
+  variant:
+    type: enum[standard,fullscreen]
+    default: standard
+    doc: 'A preference: pairing may still choose another presentation.'
+  purpose:
+    type: enum[required,form,info]
+    default: info
+    doc: 'info: dismiss anywhere; form: back dismisses; required: only its actions close it.'
+  padding:
+    type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    doc: Padding rung on the spacing scale.
+  isInline:
+    type: boolean
+    default: false
+    doc: 'Web preview rendering: not a layer (FR5).'
+provides: {layer: true}
+offers:
+  presentation: [centered-modal, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [focus-region, conversation-turn]
+uses:
+  layer:
+    part: dialog
+    bind: {open: prop.isOpen, onOpenChange: prop.onOpenChange}
+axes:
+  - label: layer
+    role: layer
+    allow:
+      anchor: [center, unanchored]
+      modality: [modal]
+    rules:
+      - axis: modality
+        when: {always: true}
+        require: [modal]
+        why: A dialog is modal.
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                          | Draft review state |

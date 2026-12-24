@@ -131,6 +131,119 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Availability   | editable, read-only, disabled                                                                                               | Whether the value can change and submits.                                                                             | Always; disabled wins.                             | editable                  | `component:TextArea`  | Stable    | Not applicable.                  |
 | Touch keyboard | `enterKeyHint` (`EnterKeyHint`), `inputMode` (`InputMode`), `autoCapitalize` (`AutoCapitalize`), `hasAutoCorrect` (boolean) | The touch keyboard, its Return key label, capitalization, and correction, as `component:TextInput` FR16 defines them. | Always.                                            | unset: no attribute       | `component:TextArea`  | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TextArea
+cites:
+  - FR4
+  - FR5
+  - FR6
+  - FR8
+  - FR9
+  - FR10
+  - ORD1
+  - ORD2
+  - AR1
+  - AR2
+  - AR3
+  - AR4
+  - FR1
+  - PR1
+outcome:
+  role: text-box
+  name: visible-label
+  announces: [loading, status, counter]
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [disabled, readonly, required, invalid, busy]
+parts:
+  field: {}
+  control: {}
+  input: {}
+  counter: {filled_by: maxLength}
+  status-icon: {}
+  spinner: {}
+props:
+  label:
+    type: text
+    required: true
+    doc: Accessible name; Field renders it (hidden with isLabelHidden).
+  value: {type: string, required: true, doc: The owner's value (controlled).}
+  onChange:
+    type: callback(string preventable)
+    doc: Runs first with each committed edit; preventing it skips changeAction (FR3).
+  changeAction:
+    type: callback(string awaitable)
+    doc: Async change; the field shows the proposed value until it settles.
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: Control size; inherits the nearest size, else md.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, inert, dimmed.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Focusable and submitted; never changes (FR8).
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Busy: aria-busy and a spinner (FR4).'
+  placeholder: {type: text, doc: Hint text; never the name.}
+  labelTooltip: {type: text, doc: A Tooltip on the label.}
+  startIcon: {type: icon, doc: A decorative icon before the text.}
+  statusVariant:
+    type: enum[attached,detached,tooltip]
+    default: attached
+    doc: Where the status message shows.
+  hasAutoFocus: {type: boolean, default: false, doc: Focus on mount.}
+  enterKeyHint:
+    type: enum[enter,done,go,next,previous,search,send]
+    doc: The on-screen keyboard's Enter label.
+  inputMode:
+    type: enum[none,text,tel,url,email,numeric,decimal,search]
+    doc: Which on-screen keyboard to show.
+  autoCapitalize:
+    type: enum[off,none,on,sentences,words,characters]
+    doc: On-screen keyboard capitalization.
+  hasAutoCorrect:
+    type: boolean
+    doc: Autocorrect on or off; unset leaves the platform's.
+  hasSpellCheck: {type: boolean, doc: Spell check on or off.}
+  rows: {type: integer, default: 3, doc: Visible lines.}
+  maxLength:
+    type: integer
+    doc: Counts user-perceived characters; warns, never blocks (FR5).
+  htmlMaxLength:
+    type: number
+    class: web
+    doc: Native maxlength, passed through (FR14).
+  _use: field
+offers:
+  text-entry:
+    - physical-keys
+    - scan-keyboard
+    - touch-keyboard
+    - dictation
+    - character-wheel
+    - handwriting
+    - grid-keyboard
+    - handoff
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  reason-tip:
+    part: field
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes:
+  - {label: text entry, role: text-entry}
+  - {label: focus, role: focus-indication}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                 |

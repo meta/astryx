@@ -104,6 +104,60 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Content      | label; description; icon; end content          | Visible identification of the option, in reading order.           | Every row                                 | label    | row through Item                  | stable    | `label` is required by the public type.                  |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle; events | Extends the row root while preserving its role and checked state. | Every row                                 | omitted  | public component API              | stable    | `role`, `aria-checked`, and `tabIndex` are not accepted. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuRadioItem
+cites: [FR1, FR3, FR4, FR6, FR7, AR1, AR2, ORD1, AV1, FR5, ORD2, ORD3, PR1]
+outcome:
+  role: menu-item-radio
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [checked, disabled]
+parts:
+  root: {}
+props:
+  value:
+    type: string
+    required: true
+    doc: The value this item represents within its group.
+  label:
+    type: content
+    required: true
+    doc: Primary label text identifying the option.
+  description:
+    type: content
+    doc: Secondary description text displayed below the label.
+  icon:
+    type: icon
+    doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether this individual radio item is disabled.
+  endContent:
+    type: content
+    doc: Content to render after the label and description, such as a badge or metadata.
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  menu:
+    part: root
+    bind: {kind: 'const:text:radio', isDisabled: prop.isDisabled}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Basis                                                                |

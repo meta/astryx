@@ -134,6 +134,104 @@ Item props (`label`, `aria-label`, `description`, `endContent`, `isChecked`,
 `onCheck`, item `isDisabled`, `isLoading`, and item pass-through) are concepts
 of `component:CheckboxListItem`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CheckboxList
+cites:
+  - FR1
+  - FR2
+  - FR4
+  - FR9
+  - FR10
+  - AR1
+  - AR2
+  - AR4
+  - AV1
+  - FR6
+  - FR15
+  - FR16
+  - FR17
+  - ORD3
+  - PR1
+  - FR14
+  - FR7
+  - ORD1
+  - ORD2
+outcome:
+  role: group
+  name: visible-label
+  described_by: visible-label
+  reachable: never
+  sequential: choices
+  states: [disabled, invalid]
+parts:
+  root: {}
+  group: {}
+  group label: {}
+  description:
+    marks: [describes]
+  options list: {}
+  option row: {}
+  checkbox: {}
+  option label: {}
+  option description: {}
+  end content: {}
+  spinner: {}
+  status message: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Label text for the checkbox group (always rendered for accessibility).
+  children: {type: content, required: true, doc: CheckboxListItem elements.}
+  value:
+    type: list[string]
+    doc: The currently selected values (collection mode).
+  onChange:
+    type: callback(list[string])
+    doc: Callback fired when the selected values change.
+  changeAction:
+    type: callback(list[string] awaitable)
+    doc: Async action on change with optimistic updates.
+  density:
+    type: named(ListDensity:enum[compact,balanced,spacious])
+    default: balanced
+    doc: Spacing density for list items.
+  hasDividers:
+    type: boolean
+    default: false
+    doc: Whether to show dividers between items.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether all checkbox items are disabled.
+  isReadOnly:
+    type: boolean
+    default: false
+    doc: Whether all checkbox items are read-only.
+  _use: field
+uses:
+  pending-membership:
+    part: options list
+    bind: {}
+  reason-tip:
+    part: root
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+```
+
+### Pending membership module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: pending-membership
+ports:
+  value: {type: 'list[number]', doc: 'The collection value, as option indices.'}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                                                                                            |

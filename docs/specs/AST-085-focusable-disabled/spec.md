@@ -123,6 +123,21 @@ non-operable control. No component renders the native `disabled` attribute.
   browser checks; FR5 needs accessibility-tree evidence. Spoken output follows
   `spec:AST-009` only when a claim depends on it.
 
+### Reason tip module block
+
+The disabled reason a component composes, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events the tip takes.
+
+```astryx
+module: reason-tip
+parts:
+  host: {}
+ports:
+  isDisabled: {type: boolean, doc: The isDisabled the component binds.}
+  reason: {type: string, doc: The reason; empty counts as none.}
+  tapOpens: {type: boolean, doc: A tap reveals it too (ComplexSelector FR13).}
+events: {hover: host, dismiss-key: host, activate: host}
+```
+
 ## Current-state impact
 
 - `family:buttons` FR3 changes from "MAY use focusable `aria-disabled`" to

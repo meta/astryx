@@ -77,6 +77,35 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Content source | default layout; `item.element` | Whether the item's own element replaces the layout. | Every result   | default layout | component | stable    | `item.element` wins.   |
 | Availability   | enabled; disabled              | Whether the content is dimmed.                      | Default layout | enabled        | component | stable    | Not applicable.        |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TypeaheadItem
+cites: [FR1, AV1, FR2, FR3, PR1, AR1]
+outcome:
+  role: option
+  name: own
+  reachable: when-enabled
+  sequential: read-then-actions
+  states: [selected, disabled]
+parts:
+  root: {}
+props:
+  item:
+    type: host-data
+    required: true
+    doc: The search result item to render.
+  icon: {type: content, doc: Icon or avatar to display before the label.}
+  description: {type: string, doc: Description text displayed below the label.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether this item is visually disabled.
+  group: {type: string, doc: This prop has no effect.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                            | Basis                                                                    |

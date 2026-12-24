@@ -106,6 +106,91 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Wrap      | `nowrap`, `wrap`, `wrap-reverse`                                                                                  | Flex wrapping.                                                    | All stacks                                | unset (`nowrap`)                              | `component:Stack` | Stable    | TypeScript rejects other values.                                                                                                                                                       |
 | Item size | `static`, `fill`                                                                                                  | StackItem neither grows nor shrinks, or grows to fill.            | StackItem                                 | `static`                                      | `component:Stack` | Stable    | TypeScript rejects other values.                                                                                                                                                       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Stack
+cites: [FR1, AR1, AV1, FR2, FR3, FR4, FR5, FR6, FR7, ORD1, ORD2, ORD3, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  stack container: {}
+  item: {}
+  content: {}
+props:
+  direction:
+    type: enum[vertical,horizontal]
+    default: vertical
+    doc: Direction of the stack layout.
+  gap:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: 'Spacing step (number literal): 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10.'
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inner padding on all sides, using the spacing scale.
+  paddingInline:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline (horizontal) padding.
+  paddingInlineStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline-start padding, using the spacing scale (left in LTR, right in RTL).
+  paddingInlineEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline-end padding, using the spacing scale (right in LTR, left in RTL).
+  paddingBlock:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block (vertical) padding.
+  paddingBlockStart:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block-start (top) padding, using the spacing scale.
+  paddingBlockEnd:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Block-end (bottom) padding, using the spacing scale.
+  isScrollable:
+    type: boolean
+    default: false
+    doc: 'Enables scrollable overflow (overflow: auto).'
+  width:
+    type: named(SizeValue:length)
+    class: web
+    doc: Width of the stack container.
+  height:
+    type: named(SizeValue:length)
+    class: web
+    doc: Height of the stack container.
+  maxWidth:
+    type: named(SizeValue:length)
+    class: web
+    doc: Maximum width of the stack container.
+  minHeight:
+    type: named(SizeValue:length)
+    class: web
+    doc: Minimum height of the stack container.
+  hAlign:
+    type: enum[start,center,end,between,around,evenly,stretch]
+    doc: Horizontal alignment.
+  vAlign:
+    type: enum[start,center,end,between,around,evenly,stretch]
+    doc: Vertical alignment.
+  justify:
+    type: enum[end,start,center,between,around,evenly]
+    doc: Main-axis alignment alias.
+  align:
+    type: enum[end,start,center,stretch]
+    doc: Cross-axis alignment alias.
+  wrap:
+    type: enum[nowrap,wrap,wrap-reverse]
+    default: nowrap
+    doc: Flex wrap behavior.
+  children: {type: content, doc: Stack content.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                | Basis                    |

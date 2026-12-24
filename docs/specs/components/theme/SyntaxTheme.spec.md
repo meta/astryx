@@ -78,6 +78,28 @@ No known implementation gap.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SyntaxTheme
+cites: [FR1, AR1, FR2, PR1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  theme:
+    type: named(SyntaxThemeDefinition:record{name:string,tokens:named(SyntaxThemeTokenMap:host-data)})
+    required: true
+    doc: 'Syntax highlighting theme: a preset from @astryxdesign/core/theme/syntax or a custom theme created with defineSyntaxTheme().'
+  children: {type: content, required: true, doc: Content subtree.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                            | Basis                    |

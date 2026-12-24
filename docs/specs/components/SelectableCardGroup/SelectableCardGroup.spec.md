@@ -100,6 +100,63 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Disabled    | off, on                                   | Every member is disabled; the group's target reflects it. | Always.                                         | off              | `component:SelectableCardGroup` | Stable    | Not applicable.                                                          |
 | Form name   | a string                                  | The name the group's value submits under in a form.       | Always.                                         | a generated name | `component:SelectableCardGroup` | Stable    | Not applicable.                                                          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: SelectableCardGroup
+cites: [FR1, AR2, AV1, FR5, FR7, FR9, ORD3, PR1, AR3, ORD2]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+  states: [disabled]
+parts:
+  root: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: The group's visible label and accessible name.
+  type:
+    type: enum[single,multiple]
+    default: single
+    doc: '`single`: a radio group with one value.'
+  value:
+    type: union[string,list[string]]
+    class: web
+    required: true
+    doc: The chosen value (`single`, `null` while none is chosen) or values (`multiple`).
+  onChange:
+    type: callback(union[string,list[string]])
+    class: web
+    required: true
+    doc: Called with the chosen value (`single`) or the new list of values (`multiple`).
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Hides the label visually; it still names the group.
+  description: {type: string, doc: 'Helper text under the label, linked to the group.'}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables every card; they stay focusable and announce disabled.
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: '`horizontal` wraps the cards in rows; `vertical` stacks them.'
+  children:
+    type: content
+    required: true
+    doc: SelectableCard cards, each with a `value` in place of isSelected and onChange.
+uses:
+  card-toggle:
+    part: root
+    bind: {groupDisabled: prop.isDisabled}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Basis                                                                         |

@@ -107,6 +107,71 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `SnapPagingOptions`       | `{pages?: 'view' \| 'item'}`          | Options for the hook. `pages` sets what one flick moves (FR7). A field is added only by a current record                          | —                                         | `{pages: 'view'}`         | `component:Carousel` | stable    | TypeScript rejects unknown fields and values |
 | Edge scroll button        | available, run out                    | Whether content remains in that button's direction                                                                                | Both edges when the carousel overflows    | —                         | `component:Carousel` | stable    | not applicable                               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Carousel
+cites: [FR1, FR5, FR6, FR8, FR9, FR10, FR2, FR3]
+outcome:
+  role: region
+  name: label-prop
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  scroll container: {}
+  items: {}
+  fade edges: {}
+  navigation buttons: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Carousel items rendered in a horizontal scroll container.
+  gap:
+    type: number-set[0,0.5,1,1.5,2,3,4]
+    default: 1
+    doc: Gap between items using the spacing token scale.
+  hasButtons:
+    type: boolean
+    default: true
+    doc: Show prev/next navigation buttons when content is scrollable.
+  hasEdgeFade:
+    type: boolean
+    default: true
+    doc: Show a gradient edge-fade mask when content overflows, signalling that more items exist off-screen.
+  hasLoop:
+    type: boolean
+    default: false
+    doc: 'Wrap-around scrolling: next at the end scrolls to the start, prev at the start scrolls to the end.'
+  hasSnap:
+    type: union[boolean,host-data]
+    default: false
+    doc: Snap each child to the start edge.
+  padding:
+    type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])
+    doc: Inline padding inside the scroll container, with matching scroll-padding so snap points align to the content edge.
+  label:
+    type: string
+    default: Carousel
+    doc: Names the carousel region for assistive technology, such as "Featured products".
+uses:
+  edge-handoff:
+    part: root
+    bind: {}
+```
+
+### Edge handoff module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: edge-handoff
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                               | Draft review state |

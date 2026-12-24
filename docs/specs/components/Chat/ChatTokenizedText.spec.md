@@ -98,6 +98,49 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Token form   | structured Badge config; custom render function | Selects delegated Badge content or caller-rendered content.               | Matching non-empty values                 | none     | caller and delegated component      | Stable    | Type-invalid forms are rejected.     |
 | Root surface | ref; supported DOM/data/ARIA/class/style/xstyle | Extends the inline root without replacing its owned target.               | Every render                              | omitted  | `architecture:public-component-api` | Stable    | Unsupported inputs stay unsupported. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatTokenizedText
+cites:
+  - FR1
+  - FR3
+  - AR1
+  - AR2
+  - AR3
+  - AV1
+  - AV2
+  - AV3
+  - FR2
+  - FR4
+  - FR5
+  - ORD1
+  - ORD2
+  - ORD3
+  - ORD4
+  - PR1
+  - PR2
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  tokenized text: {}
+  rendered token: {}
+props:
+  children:
+    type: string
+    required: true
+    doc: The plain text message containing serialized token values.
+  tokens:
+    type: list[named(ChatComposerToken:host-data)]
+    doc: Token definitions using the same type as composer input.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                          | Basis                                               |

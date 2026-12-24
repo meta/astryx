@@ -106,6 +106,45 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TabMenu
+cites: [FR1, FR2, FR3, FR4, FR5, AR1, AV1, ORD1, FR7]
+outcome:
+  role: button
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded]
+parts:
+  root: {}
+  label text: {filled_by: label}
+  indicator: {}
+  menu: {}
+  heading: {}
+  option: {filled_by: options}
+  check: {}
+props:
+  label:
+    type: text
+    required: true
+    doc: Names the trigger when no option is selected, and the menu and its heading (FR2, FR4).
+  options:
+    type: list[host-data]
+    required: true
+    doc: 'The menu''s options: value, label, optional icon (FR4).'
+uses:
+  listbox:
+    part: menu
+    bind: {}
+  useMenuPress:
+    part: menu
+    bind: {}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                    |

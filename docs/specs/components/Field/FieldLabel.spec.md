@@ -96,6 +96,102 @@ This table is a review projection; the body below is authoritative.
 | supporting description | absent; rendered node with optional explicit ID | Keeps supporting content separate from the accessible name and available for description.                                                              | Both label modes.                         | absent         | `component:FieldLabel` | released  | Missing ID leaves association to the caller.                                                                                         |
 | description activation | forwarding; non-forwarding                      | For one control, noninteractive description clicks mirror native-label activation.                                                                     | Single mode only.                         | forwarding     | `component:FieldLabel` | released  | Group mode and interactive descendants do not forward.                                                                               |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: FieldLabel
+cites:
+  - FR1
+  - FR2
+  - FR3
+  - FR4
+  - FR9
+  - AR1
+  - AR2
+  - AR3
+  - AR5
+  - AV1
+  - AV2
+  - FR6
+  - FR7
+  - FR8
+  - ORD2
+  - PR1
+  - AV3
+  - AR4
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Label text, always rendered for accessibility.
+  inputID:
+    type: string
+    class: web
+    required: true
+    doc: ID of the input this label is for.
+  labelID: {type: string, doc: ID applied to the label element itself.}
+  isGroupLabel:
+    type: boolean
+    class: web
+    default: false
+    doc: Render a span that can name a group instead of a native label for one control.
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Visually hide the label and description while keeping both available to assistive technology.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Use disabled label presentation for the associated control.
+  isOptional:
+    type: boolean
+    default: false
+    doc: Show the localized optional indicator unless it matches FormLayout's default optionality.
+  isRequired:
+    type: boolean
+    default: false
+    doc: Show the localized required indicator unless it matches FormLayout's default optionality.
+  labelIcon:
+    type: icon
+    doc: Icon before the label text; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  labelTooltip:
+    type: string
+    doc: Help text for an info button after the label, named "About {label}".
+  description:
+    type: content
+    doc: Supporting content displayed below the label and kept separate from the control's accessible name.
+  descriptionID:
+    type: string
+    doc: ID applied to the supporting description for caller-owned `aria-describedby` wiring.
+reads: {form-layout: true}
+uses:
+  description-forward:
+    part: root
+    bind: {}
+```
+
+### Description forward module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: description-forward
+ports:
+  group: {type: boolean, doc: The label names a group of controls.}
+  control:
+    type: enum[click,focus,none]
+    doc: What the associated control supports; the host reports it.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                  |

@@ -121,6 +121,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Tooltip | name (default); custom string; none                                                                                                                                                                            | Text revealed on hover and keyboard focus.                             | All roots                                        | name     | `component:Avatar` | Stable    | A blank name or blank string shows no tooltip. |
 | Status  | node or absent                                                                                                                                                                                                 | Corner content, typically an AvatarStatusDot.                          | All roots and shapes                             | absent   | `component:Avatar` | Stable    | A falsy value renders no status slot.          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Avatar
+cites: [FR1, FR2, FR4, AR1, ORD1, AR6, AV2, FR9, PR1, FR5]
+outcome:
+  role: image
+  name: label-prop
+  reachable: when not(all(unset prop:href; unset prop:on-click; not(all(set prop:name; unset prop:in_group))))
+  sequential: read-then-actions
+parts:
+  root: {}
+  photo: {}
+  initials: {}
+  default icon: {}
+  status dot: {}
+props:
+  src: {type: string, doc: Primary image source URL.}
+  fallbackSrc: {type: string, doc: Fallback image when primary fails.}
+  name: {type: string, doc: User name for initials and alt text.}
+  alt: {type: string, doc: Alt text (falls back to name).}
+  size:
+    type: union[enum[xsm,sm,md,lg,xl],number-set[16,20,24,28,32,36,40,48,60,64,72,96,128,144,180]]
+    default: md
+    doc: 'Avatar size: named sizes are ''xsm'' (20px), ''sm'' (24px), ''md'' (36px), ''lg'' (48px), and ''xl'' (128px); numeric sizes must be one of the pixel values listed in the type. Inside an AvatarGroup, the group''s size always overrides this prop, including when the group uses its default size.'
+  shape:
+    type: named(AvatarShape:enum[circle,rounded,square])
+    default: circle
+    doc: Shape variant of the avatar.
+  status: {type: content, doc: Corner content for status indicators.}
+  tooltip:
+    type: union[boolean,string]
+    default: true
+    doc: Tooltip shown on hover and keyboard focus.
+  href:
+    type: string
+    doc: When set, the avatar renders as an interactive link (`<a>` or a custom link component) pointing here.
+  onClick: {type: callback( preventable), doc: Click handler.}
+reads:
+  avatar-group: {inGroup: in_group}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                    |

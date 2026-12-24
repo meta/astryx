@@ -84,6 +84,37 @@ Consumer migration instructions belong in consumer docs and release notes.
 | disabled appearance | enabled, disabled                       | Mirrors the owning control's disabled presentation without creating semantics.                                                                                | All states.                               | enabled            | `component:CheckboxIndicator` | stable                                    | boolean only                                       |
 | replacement content | shallow renderable or empty             | Replaces both built-in marks when `isRenderable(children)` returns true. React elements and containers take this branch even when descendants render nothing. | All states.                               | built-in mark path | `component:CheckboxIndicator` | stable; empty-container policy open (OQ1) | unsupported values follow React rendering behavior |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: CheckboxIndicator
+cites: [FR1, FR2, FR3, FR5, FR6, AR1, FR4, ORD1, PR1]
+outcome:
+  role: presentation
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+  chrome (checkbox, radio): {}
+  state mark: {}
+props:
+  state:
+    type: enum[unchecked,checked,indeterminate]
+    required: true
+    doc: Which state to draw.
+  size: {type: 'enum[sm,md]', default: md, doc: 'Control size: 20px or 24px.'}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Whether the owning control is disabled.
+  children:
+    type: content
+    doc: Rendered inside the chrome INSTEAD of the state mark when the shallow `isRenderable(children)` check accepts the value.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                              |

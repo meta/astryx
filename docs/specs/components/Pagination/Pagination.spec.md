@@ -123,6 +123,132 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Page links | off, on                                              | The Button controls are links to each page's URL.     | On with `getPageHref`; a disabled or unavailable control stays a button.   | off         | `component:Pagination` | Stable    | A rejected URL renders inertly (`family:navigation-destinations`).  |
 | Size       | `sm`, `md`                                           | Control size.                                         | Always.                                                                    | `md`        | `component:Pagination` | Stable    | TypeScript rejects other values.                                    |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Pagination
+cites:
+  - FR1
+  - FR5
+  - FR6
+  - FR7
+  - FR8
+  - FR12
+  - FR13
+  - AR1
+  - AR2
+  - AR3
+  - AR4
+  - AV2
+  - FR4
+  - FR14
+  - FR15
+  - FR16
+  - FR17
+  - FR19
+  - FR20
+  - ORD2
+  - PR1
+  - FR11
+  - FR18
+outcome:
+  role: navigation
+  name: label-prop
+  announces: [pagination.page]
+  reachable: never
+  sequential: adjust
+  states: [disabled]
+parts:
+  root: {}
+  first: {}
+  previous: {}
+  pages: {}
+  ellipsis: {}
+  readout: {}
+  next: {}
+  last: {}
+  dots:
+    role: radioGroup
+    element: {'is prop:variant dots': generic}
+  page input:
+    element: {'is prop:variant input': generic}
+  page size selector:
+    element: {'set prop:pageSizeOptions': generic}
+props:
+  page:
+    type: integer
+    required: true
+    doc: The current page, from 1 (controlled).
+  onChange: {type: callback(number), doc: Runs with the page chosen (FR6).}
+  changeAction:
+    type: callback(number awaitable)
+    doc: Async change; the chosen page shows until it settles.
+  totalItems: {type: integer, doc: Items in the collection.}
+  totalPages: {type: integer, doc: Pages in the collection (wins over totalItems).}
+  hasMore:
+    type: boolean
+    default: false
+    doc: More pages after this one, count unknown.
+  pageSize: {type: integer, doc: Items per page.}
+  variant:
+    type: enum[pages,count,compact,dots,input,none]
+    default: pages
+    doc: What shows between Previous and Next.
+  pageLabel: {type: text, doc: The page box's label (input variant).}
+  hasFirstLast: {type: boolean, default: false, doc: First and Last buttons.}
+  step:
+    type: integer
+    default: 1
+    doc: Previous and Next move this many pages.
+  siblingCount:
+    type: integer
+    default: 1
+    doc: Page numbers on each side of the current one.
+  size: {type: 'enum[sm,md]', default: md, doc: Control size.}
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Blocks every change; controls stay focusable (FR13).
+  label: {type: text, doc: Names the landmark; else "Pagination".}
+  getPageHref:
+    type: function(number,number->string)
+    doc: Page controls become links (FR16).
+  pageSizeOptions: {type: 'list[number]', doc: A page-size selector (FR11).}
+  onPageSizeChange: {type: callback(number), doc: Runs with the chosen page size.}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  page-size:
+    part: page size selector
+    bind: {}
+axes:
+  - label: activation
+    role: activation
+    allow:
+      confirmation: [no-confirm]
+      select-on: [on-activate]
+  - {label: press feedback, role: press-feedback}
+  - {label: focus, role: focus-indication}
+```
+
+### Page size module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: page-size
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                                                    |

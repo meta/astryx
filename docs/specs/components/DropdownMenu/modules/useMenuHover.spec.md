@@ -119,6 +119,30 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `popoverId`        | a popup's DOM id, or absent           | present makes the trigger the panel's native invoker, exempting it from light dismiss; the hook then cancels the invoker's own toggle | absent                     | `architecture:layer-runtime`        | stable    |
 | integration shape  | full, or pointer-only                 | a consumer takes the whole model, or takes hover intent plus `confirmHoverOpen` and keeps its own press and keyboard handling         | full                       | `module:DropdownMenu/useMenuHover`  | stable    |
 
+### Contract module block
+
+This module's contract, in the vocabulary of `architecture:component-contracts`: the ports a component binds and the host events it takes.
+
+```astryx
+module: useMenuHover
+parts:
+  host: {}
+ports:
+  showDelay: {type: number, doc: Milliseconds before a hover opens (FR1).}
+  hideDelay:
+    type: number
+    doc: Milliseconds before leaving closes a hover-opened surface (FR2).
+  clickGuardMs:
+    type: number
+    doc: A press this soon after a hover-open pins instead of closing (FR4).
+  onOpenChange: {type: callback(boolean), doc: The onOpenChange the component binds.}
+events: {hover: host, activate: host, dismiss-key: host, 'key:arrows': host}
+timers:
+  hover-show: {after: prop.showDelay, fires: show}
+  hover-hide: {after: prop.hideDelay, fires: hide}
+  click-guard: {after: prop.clickGuardMs, fires: guard-end}
+```
+
 ## Behavioral contract
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                       | Basis                                                                                 | Draft review state |

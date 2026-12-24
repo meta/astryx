@@ -81,6 +81,51 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the consumer props.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: LayerProvider
+cites: [FR1, AV1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: Application subtree that can use the shared layer context.
+  toast:
+    type: named(LayerToastConfig:record{position?:enum[topEnd,topStart,bottomEnd,bottomStart],maxVisible?:number,inset?:record{top?:number,bottom?:number,start?:number,end?:number}})
+    doc: Toast viewport configuration.
+  inset:
+    type: named(LayerInset:record{blockStart?:union[number,string],blockEnd?:union[number,string],inlineStart?:union[number,string],inlineEnd?:union[number,string]})
+    class: web
+    doc: 'A persistent bar floating over a viewport edge, declared once: blockStart, blockEnd, inlineStart, inlineEnd as pixel numbers or CSS lengths.'
+uses:
+  layer-provider:
+    part: root
+    bind: {toast: prop.toast, inset: prop.inset}
+```
+
+### Layer provider module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: layer-provider
+ports:
+  toast: {type: host-data, doc: The toast the component binds.}
+  inset:
+    type: named(LayerInset:record{blockStart?:length,blockEnd?:length,inlineStart?:length,inlineEnd?:length})
+    doc: The inset the component binds.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                              |

@@ -100,6 +100,90 @@ Consumer props, content modes, and presentation policy remain documented in
 | --------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------- | ----------------------- | --------- | -------------------------------- |
 | Trigger element | `div`, `span`           | What the Trigger area renders as: a block, or an inline wrapper so a reference inside prose can own a context menu without breaking the text flow. | Both presentations                        | `div`   | `component:ContextMenu` | stable    | An unknown value reads as `div`. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ContextMenu
+cites: [FR1, FR2, FR3, FR9, FR11, AR1, AV1, ORD1, FR6, FR10, PR1]
+outcome:
+  role: menu
+  name: label-prop
+  reachable: when-enabled
+  sequential: choices
+parts:
+  root: {}
+  trigger area: {}
+  pointer menu surface: {}
+  pointer action row: {}
+  touch sheet frame: {}
+  touch menu surface: {}
+  touch action list: {}
+  touch action row: {}
+props:
+  children:
+    type: content
+    required: true
+    doc: 'The trigger area: right-click on this content to open the menu.'
+  items:
+    type: list[named(DropdownMenuOption:host-data)]
+    doc: Data-driven menu entries.
+  menuContent: {type: content, doc: Custom JSX menu content for compound mode.}
+  menuWidth: {type: length, default: 160px, doc: Custom menu width.}
+  size:
+    type: enum[sm,md,lg]
+    default: md
+    doc: 'Size of menu items: controls padding density.'
+  label:
+    type: string
+    default: Context menu
+    doc: Accessible name for the menu surface, announced when it opens.
+  onOpenChange:
+    type: callback(boolean)
+    doc: Callback fired when the menu opens or closes.
+  presentation:
+    type: named(AdaptivePresentation:enum[popover,bottom-sheet,adaptive])
+    default: popover
+    doc: Presentation policy.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: When true, right-click shows the native browser context menu instead.
+  triggerAs:
+    type: enum[div,span]
+    class: web
+    default: div
+    doc: The element the trigger wrapper renders as.
+provides:
+  menu: {menuSize: size}
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+uses:
+  layer:
+    part: pointer menu surface
+    bind: {}
+  menu:
+    part: pointer menu surface
+    bind: {}
+  context-trigger:
+    part: trigger area
+    bind: {isDisabled: prop.isDisabled}
+```
+
+### Context trigger module block
+
+The context request this component owns and ListItem composes, in the vocabulary of `architecture:component-contracts`: a context request opens the element's menu, and focus returns on close.
+
+```astryx
+module: context-trigger
+ports:
+  popover: {type: boolean, doc: 'presentation: ''popover'': no lift.'}
+  isDisabled: {type: boolean, doc: The isDisabled the component binds.}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Basis                                                                        |

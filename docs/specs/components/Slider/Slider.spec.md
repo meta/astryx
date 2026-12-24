@@ -121,6 +121,119 @@ pointer drags a thumb (FR7), without adding or changing a component prop or
 value domain. Consumer props,
 modes, states, and usage remain documented in `Slider.doc.mjs`.
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: Slider
+cites: [AR1, FR4]
+outcome:
+  role: slider
+  name: label-prop
+  described_by: visible-label
+  actions: [increment, decrement]
+  sequential: adjust
+  states: [disabled, invalid]
+parts:
+  field label: {filled_by: label}
+  required mark: {}
+  optional mark: {}
+  track: {target: slider-track}
+  fill: {target: slider-control}
+  marks: {target: slider-control}
+  thumb: {target: slider-thumb}
+  value display: {}
+  description:
+    filled_by: description
+    marks: [describes]
+  status message: {filled_by: status}
+  required description: {}
+  disabled reason: {filled_by: disabledMessage}
+props:
+  label: {type: text, required: true, doc: Accessible name.}
+  min: {type: number, default: 0, doc: Minimum value.}
+  max: {type: number, default: 100, doc: Maximum value.}
+  step:
+    type: number
+    default: 1
+    doc: Values snap to steps; a page step is ten steps.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Focusable, exposed disabled, ignores input.
+  valueDisplay:
+    type: enum[tooltip,text,none]
+    default: tooltip
+    doc: How the current value is displayed; the tooltip is a Tooltip use.
+  orientation:
+    type: enum[horizontal,vertical]
+    default: horizontal
+    doc: The track's axis.
+  formatValue:
+    type: function(number->text)
+    doc: 'Returns the value text: shown, exposed as the value text and spoken (portable formats: number, percent, duration, unit).'
+  marks:
+    type: list[named(SliderMark:record{value:number,label?:text})]
+    doc: Tick marks with optional labels.
+  minStepsBetweenThumbs:
+    type: number
+    default: 0
+    doc: 'Range mode (a pair value): steps the two thumbs keep apart.'
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: The label stays the accessible name but does not show.
+  description: {type: text, doc: Help text; the accessible description.}
+  isRequired:
+    type: boolean
+    default: false
+    doc: A value is required; marked and exposed as required.
+  isOptional:
+    type: boolean
+    default: false
+    doc: Marked optional (never with isRequired).
+  status:
+    type: named(InputStatus:record{type:enum[warning,error,success],message?:string})
+    doc: Validation status and message; error exposes the input as invalid.
+  labelTooltip: {type: text, doc: 'More about the label, in a Tooltip.'}
+  disabledMessage: {type: text, doc: 'Why the input is disabled, in a Tooltip.'}
+  value:
+    type: named(SliderValue:union[number,tuple[number,number]])
+    required: true
+    doc: The owner's value (controlled); a pair is range mode.
+  onChange:
+    type: callback(named(SliderValue:union[number,tuple[number,number]]))
+    doc: Each proposed value during an interaction.
+  onChangeEnd:
+    type: callback(named(SliderValue:union[number,tuple[number,number]]))
+    doc: Once per interaction, with the value the owner rendered.
+reads: {input-group: true, form-layout: true}
+offers:
+  value-adjustment:
+    - assistive-adjust
+    - drag-by-travel
+    - rotary
+    - step-keys
+    - engage-then-step
+    - page-keys
+    - spoken-set
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+  tip-trigger: [tip-hover-focus, tip-hover, tip-focus, tip-always, tip-described-only]
+  tip-presentation: [tip-overlay, tip-inline, tip-announced]
+uses:
+  reason-tip:
+    part: field label
+    bind: {isDisabled: prop.isDisabled, reason: prop.disabledMessage}
+axes:
+  - {label: value, role: value-adjustment}
+  - {label: focus, role: focus-indication}
+  - label: tooltip
+    role: tooltip
+    allow:
+      tip-touch: ['off']
+```
+
 ## Behavioral and layout contract
 
 | ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                                                                                                       | Review state                                                                                    |

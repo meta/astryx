@@ -141,6 +141,129 @@ component-local concepts; each keeps its released default.
 | Row destination       | `href` (+ `target`, `rel`) on an action item                       | The row's act is navigation: the row itself is the link (`family:navigation-destinations`).                                                                                                      | Pointer action row and Touch action row, compound and data mode | none (an action row) | `component:DropdownMenu` | stable    | Blocked schemes follow the family rule; a disabled row has none. |
 | Sub-menu presentation | `presentation` on a sub-menu row: `flyout`, `drill-in`, `adaptive` | Whether a sub-menu opens beside its row or replaces the menu's rows with its own and a Back row, in the same box. `adaptive` drills in when a compact touch display opened the menu.             | Pointer presentation, compound and data mode                    | `adaptive`           | `component:DropdownMenu` | stable    | An unknown value reads as `adaptive`.                            |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenu
+cites:
+  - AV1
+  - AR4
+  - FR5
+  - FR8
+  - FR11
+  - FR12
+  - FR13
+  - FR16
+  - FR17
+  - FR25
+  - AR3
+  - AR6
+  - FR10
+  - ORD1
+outcome:
+  role: menu
+  name: visible-label
+  reachable: when-enabled
+  sequential: choices
+  states: [expanded]
+parts:
+  dropdown-menu: {role: menu, filled_by: children}
+  trigger:
+    marks: [labels]
+  item: {}
+  section-heading: {}
+  divider: {}
+  close-control: {}
+props:
+  button:
+    type: named(DropdownMenuButtonProps:host-data)
+    default: '{ label: ''Menu'' }'
+    doc: The trigger Button's props; its label names the menu.
+  renderTrigger:
+    type: function(named(DropdownMenuTriggerProps:record{ref:callback(host-data),id:string,onClick:callback(host-data),onClickCapture:callback(host-data),onPointerDown:callback(host-data),onContextMenu:callback(host-data),onKeyDown:callback(host-data),onFocus:callback(host-data)})->content)
+    class: web
+    doc: Any control as the trigger (FR9).
+  items:
+    type: list[named(DropdownMenuOption:host-data)]
+    doc: 'Rows: actions, links, checkboxes, radios, sub-menus, sections.'
+  presentation:
+    type: open-enum[popover,bottom-sheet,adaptive]
+    doc: popover, bottom-sheet, or adaptive (sheet when compact under a coarse pointer).
+  isMenuOpen: {type: boolean, doc: Controlled open state.}
+  onOpenChange:
+    type: callback(boolean)
+    doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
+  menuWidth:
+    type: length
+    doc: Minimum width for the popover presentation. Length values may grow for content; intrinsic and CSS-wide keywords select the preferred inline size. Every form is capped to the available viewport space. Defaults to matching the trigger width up to that cap.
+  menuMaxHeight:
+    type: number
+    doc: Caps the pointer menu; the viewport cap still applies (FR7).
+  header:
+    type: content
+    doc: 'Content above the rows and outside the menu itself — a filter field, a toggle. A menu holds only its rows, so a control that is not a row goes here or in `footer`, never among the rows. It keeps its own keys and presses. With a header or footer the popover is a modal dialog around the menu: Tab and Shift+Tab move through the header, the menu and the footer and wrap at either end, and Escape closes. The bottom sheet shows it above the actions.'
+  footer:
+    type: content
+    doc: Content below the rows and outside the menu itself — a "Create" button. Tab from the menu moves into it, and Tab past its last control wraps to the start of the dialog (see `header`). The bottom sheet shows it below the actions.
+  placement:
+    type: enum[above,below,start,end]
+    default: below
+    doc: Preferred side; the runtime flips and slides.
+  alignment:
+    type: enum[start,center,end]
+    default: start
+    doc: Alignment with the anchor.
+  onClick:
+    type: callback()
+    doc: Callback fired for accepted trigger activation. The trailing click from the same press that light-dismissed the menu is ignored.
+  hasChevron:
+    type: boolean
+    default: true
+    doc: Shows a trailing chevron on a labeled trigger button. An icon-only trigger (`button.isIconOnly`) never shows it, and `button.endContent` replaces it.
+  children:
+    type: content
+    doc: 'Compound-mode menu content: DropdownMenuItem, DropdownMenuDivider, DropdownMenuSubMenu (a flyout on a laptop, a drilled-in view with a Back row on a phone), and the selectable items. Mutually exclusive with `items`.'
+provides: {menu: true}
+offers:
+  presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]
+  dismissal: [back-input, outside-press, close-control]
+  focus-scope: [menu-scope, focus-region, conversation-turn]
+uses:
+  layer:
+    part: dropdown-menu
+    bind: {open: prop.isMenuOpen, onOpenChange: prop.onOpenChange}
+  useMenuPress:
+    part: dropdown-menu
+    bind: {}
+axes:
+  - label: layer
+    role: layer
+    allow:
+      anchor: [trigger, edge, unanchored]
+      modality: [non-modal, modal]
+```
+
+### Menu module block
+
+The menu row model this record owns (FR12, FR17), in the vocabulary of `architecture:component-contracts`: one highlight, keys and typeahead move it, activation acts. DropdownMenu's rows, its sub-menus, MoreMenu and ContextMenu compose it.
+
+```astryx
+module: menu
+parts:
+  host: {}
+ports:
+  kind: {type: 'enum[item,checkbox,radio]', doc: The row's kind.}
+  isDisabled: {type: boolean, doc: The isDisabled the component binds.}
+  checked: {type: boolean, doc: A checkbox or radio row's state.}
+  closeOnSelect: {type: boolean, doc: Activation closes the menu.}
+  destructive: {type: boolean, doc: The destructive the component binds.}
+  index: {type: integer, doc: The row's index (the host knows it).}
+  onAction: {type: callback(string), doc: The acted row's id.}
+events: {activate: host, hover: host}
+```
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Basis                                                                          |

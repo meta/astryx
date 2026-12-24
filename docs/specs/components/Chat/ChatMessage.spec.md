@@ -109,6 +109,40 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `density`    | `compact`; `balanced`; `spacious`; omitted                | Selects gaps and becomes descendant message context.                                    | every sender                              | inherited | component/list context | stable    | closed union; rejected by types |
 | root surface | `ref`; DOM/data/ARIA props; `className`/`style`/`xstyle`  | Extends the message article.                                                            | every sender                              | omitted   | public component API   | stable    | n/a                             |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: ChatMessage
+cites: [FR1, FR2, FR3, FR4, FR6, AR1, AR3, AR2, AV1, AV2, FR7, ORD2, PR1, PR2]
+outcome:
+  role: article
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  sender:
+    type: named(ChatMessageSender:enum[user,assistant,system])
+    required: true
+    doc: 'Who sent this message: controls alignment and layout.'
+  children:
+    type: content
+    required: true
+    doc: 'Free-form content: bubbles, asset lists, tool calls, images.'
+  avatar: {type: content, doc: Avatar element rendered beside the message.}
+  name:
+    type: content
+    doc: Sender name rendered above the message body; it labels the message.
+  metadata: {type: content, doc: Metadata rendered below the message body.}
+  density:
+    type: named(ChatDensity:enum[compact,balanced,spacious])
+    default: balanced
+    doc: Visual density.
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                   | Basis                                                                  |

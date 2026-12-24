@@ -133,6 +133,117 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Empty search  | `ReactNode`                                            | What a panel shows while the search matches none of its options.      | While a search is active.                       | `'No results'` | `spec:AST-056`           | Stable    | Not applicable.                                                       |
 | Disabled      | off, on                                                | Every action and the search field are unavailable but focusable.      | Always.                                         | off            | `component:TransferList` | Stable    | Not applicable.                                                       |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: TransferList
+cites: [FR1, AV1, PR1, FR9, ORD2, AR3]
+outcome:
+  role: group
+  name: visible-label
+  reachable: never
+  sequential: read-then-actions
+  states: [disabled]
+parts:
+  root: {}
+  search: {}
+  selected and available sections: {}
+  row actions: {}
+  reorder hint: {}
+  bulk actions: {}
+  live announcements: {}
+props:
+  label:
+    type: string
+    required: true
+    doc: Accessible name for the complete transfer control.
+  isLabelHidden:
+    type: boolean
+    default: false
+    doc: Visually hides the control label while retaining its accessible name.
+  description: {type: string, doc: Supporting guidance shown below the control label.}
+  options:
+    type: list[host-data]
+    class: web
+    required: true
+    doc: Complete option pool with optional metadata, grouping, transfer constraints, and reorder constraints.
+  value:
+    type: list[host-data]
+    required: true
+    doc: Selected option values in display order.
+  onChange:
+    type: callback(list[host-data])
+    required: true
+    doc: Called immediately after a permitted option is added, removed, or bulk changed.
+  selectedLabel:
+    type: string
+    default: Selected
+    doc: Heading and accessible name for the selected list.
+  availableLabel:
+    type: string
+    default: Available
+    doc: Heading and accessible name for the available list.
+  hasSearch:
+    type: boolean
+    default: false
+    doc: Shows a shared search field that filters both lists by label, description and group.
+  isDisabled:
+    type: boolean
+    default: false
+    doc: Disables every transfer, reorder, Clear, Add all and search control.
+  searchLabel: {type: string, doc: Accessible label for the shared search field.}
+  searchPlaceholder:
+    type: string
+    default: Search...
+    doc: Placeholder shown in the shared search field.
+  reorderable:
+    type: host-data
+    class: web
+    doc: 'Makes the selected options reorderable through a handle on each row: pass the object createReorderable makes.'
+  hasSelectAll:
+    type: boolean
+    default: false
+    doc: Shows Add all for transfer-enabled available options.
+  hasClear:
+    type: boolean
+    default: false
+    doc: Shows Clear for transfer-enabled selected options; transfer-disabled values remain selected.
+  renderOption:
+    type: function(host-data->content)
+    class: web
+    doc: Customizes row content without replacing built-in actions and constraints.
+  selectedEmptyText:
+    type: string
+    default: No selected options
+    doc: Message shown when the selected list is empty.
+  availableEmptyText:
+    type: string
+    default: No available options
+    doc: Message shown when every option has been selected.
+  emptySearchText:
+    type: content
+    default: No results
+    doc: Shown in a list while the search matches none of its options.
+uses:
+  transfer-actions:
+    part: row actions
+    bind: {}
+  focus-rescue:
+    part: root
+    bind: {}
+```
+
+### Transfer actions module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: transfer-actions
+ports: {}
+```
+
 ## Behavioral and layout contract
 
 Draft requirements identify their basis so observed code is not mistaken for an

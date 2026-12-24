@@ -87,6 +87,50 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Mode     | `dark`, `light`, `auto`, `off` | The surface the subtree sits on, measured, or no marker.  | Every MediaTheme.                         | required | `component:MediaTheme` | Stable    | TypeScript rejects other values. |
 | Fallback | `dark`, `light`                | The side `auto` uses when the surface cannot be measured. | `auto` only.                              | `dark`   | `component:MediaTheme` | Stable    | TypeScript rejects other values. |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: MediaTheme
+cites: [FR1, AR1, AV1, FR2, PR1, ORD1]
+outcome:
+  role: generic
+  name: unnamed
+  reachable: never
+  sequential: read-then-actions
+parts:
+  root: {}
+props:
+  mode:
+    type: named(MediaThemeMode:enum[dark,light,auto,off])
+    required: true
+    doc: 'Surface luminance context: dark for content over dark backgrounds (light text, white-tinted interactions), light for content over light backgrounds (dark text, black-tinted interactions), auto to decide from the painted surface (no media context when the ambient text already reads on the surface at 3:1, otherwise the side that reads better), and off to turn it off explicitly. The element renders either way, so a surface can switch contexts without remounting children.'
+  fallback:
+    type: enum[dark,light]
+    default: dark
+    doc: 'Which side auto uses when the surface cannot be measured: during SSR, on the first client frame, and whenever the backdrop is not knowable from CSS, most often a background-image, whose pixels need sampling (useImageMode) rather than a computed style. Ignored unless mode is auto.'
+  children:
+    type: content
+    required: true
+    doc: Content to render with inverted token context.
+uses:
+  media-mode:
+    part: root
+    bind: {mode: prop.mode, fallback: prop.fallback}
+```
+
+### Media mode module block
+
+The behavior this component composes, in the vocabulary of `architecture:component-contracts`: the ports its contract binds and the host events the module takes. Only this component uses it.
+
+```astryx
+module: media-mode
+ports:
+  mode: {type: 'enum[auto,dark,light]', doc: The mode the component binds.}
+  fallback: {type: 'enum[dark,light]', doc: The fallback the component binds.}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Basis                    |

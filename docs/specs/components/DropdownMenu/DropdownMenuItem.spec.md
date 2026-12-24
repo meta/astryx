@@ -99,6 +99,68 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Visual state | default; destructive; hover; focus; press; disabled | Paints row meaning and interaction state without changing menuitem semantics.           | Pointer row                 | default | component                       | stable    | Unknown variants are rejected by the public type.                   |
 | Root surface | ref; DOM/data/ARIA; class/style/xstyle/events       | Extends the row root while preserving component-owned role and keyboard state.          | Every pointer row           | omitted | public component API            | stable    | Accepted inputs compose; owned role/tab stop remain fixed.          |
 
+### Contract block
+
+This record's contract, in the vocabulary of `architecture:component-contracts`. `pnpm check:contracts` validates it.
+
+```astryx
+component: DropdownMenuItem
+cites: [FR1, FR2, FR5, FR7, AR1, AR2, ORD1, AV1, AV3, FR6, ORD2, PR1, FR3]
+outcome:
+  role: menu-item
+  name: visible-label
+  reachable: when-enabled
+  sequential: confirm
+  states: [disabled]
+parts:
+  root: {}
+  row: {}
+  content: {}
+props:
+  icon:
+    type: icon
+    doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
+  label: {type: content, required: true, doc: Primary label text.}
+  description:
+    type: content
+    doc: Secondary description text displayed below the label.
+  onClick: {type: callback( preventable), doc: Callback when the item is selected.}
+  href: {type: string, doc: Address the row navigates to.}
+  isDisabled: {type: boolean, default: false, doc: Whether the row is unavailable.}
+  endContent:
+    type: content
+    doc: Non-interactive content rendered after the label and description.
+  hasCloseOnSelect:
+    type: boolean
+    default: true
+    doc: Whether activating the item closes the menu.
+  variant:
+    type: enum[default,destructive]
+    default: default
+    doc: Visual variant.
+reads:
+  menu: {closeMenu: close_menu, isCompactTouch: compact_touch, menuSize: size}
+offers:
+  activation: [direct-press, focus-activate, spoken-name]
+  press-feedback:
+    - hover-overlay+press-overlay
+    - press-overlay
+    - press-invert
+    - activate-flash
+    - earcon
+  focus-indication: [focus-ring-on-keys, focus-invert, no-focus-indication]
+uses:
+  menu:
+    part: root
+    bind:
+      kind: const:text:item
+      isDisabled: prop.isDisabled
+      closeOnSelect: prop.hasCloseOnSelect
+  destination:
+    part: root
+    bind: {inMenu: 'const:true', isLink: prop.href}
+```
+
 ## Behavioral and layout contract
 
 | ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                 | Basis                                                              |
