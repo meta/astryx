@@ -439,6 +439,8 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
       setOwnFocus(next);
     }
     onFocusDateChange?.(next);
+    // Reported with the page itself, so the surface fits the new month's reserve in the same update.
+    reportReserveFor(next, rowHeight);
   };
 
   const marks = React.useMemo(() => {
@@ -456,18 +458,27 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
     addMonths(focusMonth, index),
   );
   const lastMonth = months[months.length - 1] ?? focusMonth;
-  // Variable rows in a floating surface (a date field's popover): the week rows these months do not show are reported as
-  // the surface's reserve, so it is placed for the tallest month (six rows at this text size) from the start and paging
-  // never outgrows its side. Stacked or side by side, the sum is a reserve that always holds.
+  // A floating surface places a variable-row calendar for six rows. The calendar reports the rows it does not show as the
+  // surface's reserve. With several months, the sum always covers the tallest one.
   const reportReserve = React.useContext(FloatingReserveContext);
-  const missingRows = hasVariableRowCount
-    ? months.reduce(
-        (sum, month) =>
-          sum + (6 - monthGrid(month, weekStartsOn as WeekStart, true).length),
-        0,
-      )
-    : 0;
+  const missingRowsFrom = (first: string) =>
+    hasVariableRowCount
+      ? Array.from({length: numberOfMonths}, (_, index) =>
+          addMonths(first, index),
+        ).reduce(
+          (sum, month) =>
+            sum +
+            (6 - monthGrid(month, weekStartsOn as WeekStart, true).length),
+          0,
+        )
+      : 0;
+  const reportReserveFor = (first: string, height: number) => {
+    if (reportReserve !== null && height > 0) {
+      reportReserve(missingRowsFrom(first) * height);
+    }
+  };
   const [rowHeight, setRowHeight] = React.useState(0);
+  // Reported from the row's own layout, so it reaches the surface in the update of the surface's first layout.
   const onRowLayout =
     reportReserve !== null && hasVariableRowCount
       ? (event: LayoutChangeEvent) => {
@@ -475,9 +486,11 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
           setRowHeight(previous =>
             Math.abs(previous - height) < 0.5 ? previous : height,
           );
+          reportReserveFor(focusMonth, height);
         }
       : undefined;
-  const reserve = missingRows * rowHeight;
+  const reserve = missingRowsFrom(focusMonth) * rowHeight;
+  // A month changed from outside (a controlled focusDate) is reported after it renders.
   React.useEffect(() => {
     reportReserve?.(reserve);
   }, [reportReserve, reserve]);

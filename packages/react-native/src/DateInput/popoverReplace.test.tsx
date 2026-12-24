@@ -10,12 +10,14 @@ import {Dimensions, StyleSheet, Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {renderWithTheme, themedElement} from '../../test/render';
-import {findAllByRole} from '../../test/tree';
+import {findAllByRole, findByTestID} from '../../test/tree';
 import {CalendarView} from '../Calendar/internal/CalendarView';
 import {FloatingReserveContext} from '../internal/floatingReserve';
 import {LayerFrameContext} from '../Layer/internal/context';
 import {LayerProvider} from '../Layer/LayerProvider';
 import {FloatingSurface} from '../Popover/internal/anchored';
+import {Popover} from '../Popover/Popover';
+import {Button} from '../Button/Button';
 import {fitPanel} from '../Popover/internal/fit';
 import {DateInput} from './DateInput';
 
@@ -275,5 +277,169 @@ describe('date popover: placed for the tallest month, chosen again when its room
     // The panel ends above the bounds' bottom (less the margin), not at the hidden field's top.
     expect(fit.top + 400).toBeLessThanOrEqual(700 - 8);
     expect(fit.anchorTop).toBe(692);
+  });
+
+  it.each(['row first', 'surface first'])(
+    'the reserve reaches the surface in the update of its first layout (%s): it is never placed without it',
+    order => {
+      // Room below 298, above 438: 400 dp alone fits above; with one 60 dp week row in reserve it fits neither side.
+      const anchor = {x: 16, y: 450, width: 368, height: 40};
+      const onNoSideFits = jest.fn();
+      const onPlaced = jest.fn();
+      const element = themedElement(
+        <LayerFrameContext.Provider value={FRAME}>
+          <FloatingSurface
+            anchor={anchor}
+            inLayer
+            placement="below"
+            alignment="start"
+            padding={8}
+            testID="surface"
+            capsContent
+            keepsSide
+            a11y={{}}
+            onTouchStart={() => undefined}
+            onPlaced={onPlaced}
+            onNoSideFits={onNoSideFits}>
+            <CalendarView
+              value="2026-03-21"
+              onChange={() => undefined}
+              hasVariableRowCount
+            />
+          </FloatingSurface>
+        </LayerFrameContext.Provider>,
+      );
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(element);
+      });
+      trees.push(tree);
+      const isDay = (node: ReactTestInstance) =>
+        /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel));
+      const row = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          findAllByRole(node, 'button').filter(isDay).length === 7,
+      )[0]!;
+      const host = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' && node.props.testID === 'surface',
+      )[0]!;
+      const rowLayout = () =>
+        row.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 60}},
+        });
+      const surfaceLayout = () =>
+        host.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 400}},
+        });
+      act(() => {
+        if (order === 'row first') {
+          rowLayout();
+          surfaceLayout();
+        } else {
+          surfaceLayout();
+          rowLayout();
+        }
+      });
+      expect(onPlaced).not.toHaveBeenCalled();
+      expect(onNoSideFits).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('a date field inside a compact popover: its calendar opened as a sheet reports no reserve to the outer popover, which stays where it is', () => {
+    const {height: H} = Dimensions.get('window');
+    // The outer popover's trigger leaves 220 dp below it: its 200 dp content fits there; 200 + a week row would not.
+    const outerTop = H - 8 - 4 - 40 - 220;
+    const tree = renderWithTheme(
+      <LayerProvider id="layers">
+        <Popover
+          id="outer"
+          label="Form"
+          content={
+            <DateInput
+              label="Due date"
+              value="2026-03-21"
+              onChange={() => undefined}
+              presentation="popover"
+            />
+          }>
+          <Button label="Open form" variant="secondary" />
+        </Popover>
+      </LayerProvider>,
+    );
+    trees.push(tree);
+    const stubAll = (root: ReactTestInstance, y: number) => {
+      for (const node of root.findAll(
+        candidate =>
+          candidate.instance != null &&
+          typeof (candidate.instance as {measureInWindow?: unknown})
+            .measureInWindow === 'function',
+      )) {
+        (node.instance as {measureInWindow: Measure}).measureInWindow = cb =>
+          cb(16, y, 300, 40);
+      }
+    };
+    const popovers = () =>
+      tree.root.findAll(
+        node => (node.type as {name?: string}).name === 'Popover',
+      );
+    stubAll(popovers()[0]!, outerTop);
+    const wrapper = findByTestID(tree.root, 'outer');
+    act(() =>
+      wrapper.props.onTouchStart({
+        nativeEvent: {pageX: 20, pageY: outerTop + 10, touches: [{}]},
+      }),
+    );
+    act(() => wrapper.props.onTouchEnd({nativeEvent: {}}));
+    const surfaces = () =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          typeof node.props.onTouchStart === 'function' &&
+          StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+          StyleSheet.flatten(node.props.style)?.borderRadius !== undefined,
+      );
+    act(() =>
+      surfaces()[0]!.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 200}},
+      }),
+    );
+    const outerStyle = () => StyleSheet.flatten(surfaces()[0]!.props.style);
+    const placedTop = outerStyle().top;
+    expect(placedTop).toBe(outerTop + 40 + 4);
+    // The date field inside: mid-window, its calendar fits neither side and opens as the sheet.
+    const inner = popovers()[1]!;
+    stubAll(inner, Math.round(H / 2) - 20);
+    act(() => inner.props.onOpenChange(true));
+    act(() =>
+      surfaces()[1]!.props.onLayout({
+        nativeEvent: {
+          layout: {x: 0, y: 0, width: 300, height: Math.round(H * 0.7)},
+        },
+      }),
+    );
+    expect(
+      tree.root.findAll(node => (node.type as unknown) === 'Modal'),
+    ).toHaveLength(1);
+    // The sheet's calendar lays out its week rows (a row measures itself only where a surface listens for a reserve).
+    const isDay = (node: ReactTestInstance) =>
+      /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel));
+    for (const row of tree.root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        typeof node.props.onLayout === 'function' &&
+        findAllByRole(node, 'button').filter(isDay).length === 7,
+    )) {
+      act(() =>
+        row.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+        }),
+      );
+    }
+    expect(surfaces()).toHaveLength(1);
+    expect(outerStyle().top).toBe(placedTop);
   });
 });

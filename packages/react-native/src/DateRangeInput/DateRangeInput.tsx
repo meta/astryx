@@ -37,6 +37,7 @@ import {
   useDatePresentation,
 } from '../Calendar/internal/presentation';
 import {Popover} from '../Popover/Popover';
+import {SwitchesWhileOpenContext} from '../internal/floatingReserve';
 import {
   clampISO,
   compareISO,
@@ -367,19 +368,21 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
     ) : null;
   const field =
     surface === 'popover' ? (
-      <Popover
-        label={label}
-        presentation="popover"
-        placement="below"
-        alignment="start"
-        isOpen={isOpen && editable}
-        onOpenChange={next => setOpen(next && editable)}
-        isEnabled={editable}
-        // The field keeps the row's width, as it does without the popover (the Popover's trigger hugs by default).
-        triggerWidth="fill"
-        content={content}>
-        {box}
-      </Popover>
+      <SwitchesWhileOpenContext.Provider value>
+        <Popover
+          label={label}
+          presentation="popover"
+          placement="below"
+          alignment="start"
+          isOpen={isOpen && editable}
+          onOpenChange={next => setOpen(next && editable)}
+          isEnabled={editable}
+          // The field keeps the row's width, as it does without the popover (the Popover's trigger hugs by default).
+          triggerWidth="fill"
+          content={content}>
+          {box}
+        </Popover>
+      </SwitchesWhileOpenContext.Provider>
     ) : (
       box
     );
