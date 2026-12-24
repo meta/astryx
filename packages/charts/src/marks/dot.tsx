@@ -15,7 +15,7 @@ import type {
   ColorAccessor,
   ChartValueFormat,
 } from '../types';
-import {registerDotGeometry} from '../pointPick';
+import {registerPointDot} from '../pointMode';
 import {pointFill} from '../markColor';
 import {xPixel} from '../utils';
 
@@ -128,6 +128,6 @@ export function dot(dataKey: string, options: DotOptions = {}): SeriesDef {
     },
   };
 
-  registerDotGeometry(seriesDef, {radius, surface: 'svg'});
+  registerPointDot(seriesDef, {radius, surface: 'svg'});
   return seriesDef;
 }
