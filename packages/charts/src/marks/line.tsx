@@ -17,6 +17,7 @@ import {
   resolveLinePoints,
   type CurveType,
 } from './linePath';
+import {resolveStrokeWidth} from './strokeWidth';
 
 export type {CurveType};
 
@@ -42,11 +43,7 @@ export interface LineOptions {
 export function line(dataKey: string, options: LineOptions = {}): SeriesDef {
   const color = options.color;
   const curve = options.curve ?? 'linear';
-  const strokeWidth =
-    typeof options.strokeWidth === 'number' &&
-    Number.isFinite(options.strokeWidth)
-      ? Math.max(0, options.strokeWidth)
-      : 2;
+  const strokeWidth = resolveStrokeWidth(options.strokeWidth);
   const dots = options.dots ?? false;
   const dotRadius = 3;
 
