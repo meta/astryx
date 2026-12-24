@@ -43,6 +43,9 @@ references:
   "paths": [
     "packages/charts/src/ChartTooltip.tsx",
     "packages/charts/src/pointPick.ts",
+    "packages/charts/src/pointMode.tsx",
+    "packages/charts/src/marks/pointModeHook.ts",
+    "packages/charts/src/cardPlacement.ts",
     "packages/charts/src/Chart.tsx",
     "packages/charts/src/tooltip.ts",
     "packages/charts/src/marks/dot.tsx",
@@ -86,6 +89,9 @@ highlight's appearance stay uncontracted.
   follows `module:ChartTooltip/touchInput`
 - Compatibility class: a disclosed break of `dotGLInteractive`'s
   `renderTooltip` on the canary package (DEC-4); no other API change
+- Package copies: a dot factory from a copy whose dot factories do not install
+  point mode is on an older protocol version (FR9). Its series are not
+  dot-family series, so they get x-group selection
 - Migration decision: DEC-4
 
 Consumer migration instructions belong in consumer docs and release notes.

@@ -99,7 +99,10 @@ lifecycle re-checks INV1–INV5 and the pick oracle in
 ## Owning code
 
 - `packages/charts/src/pointPick.ts` — the registry, eligibility and the
-  exact index (INV1, INV3).
+  exact index (INV1, INV3). The registry key is version 2: a dot factory
+  both registers geometry and installs point mode. A copy whose factories
+  only register geometry uses version 1, so its dots are not dot-family
+  series here.
 - `packages/charts/src/ChartContext.ts` — the private series and input-type
   channel's shape (INV2).
 - `packages/charts/src/pointMode.tsx` — the point mode that the dot
