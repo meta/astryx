@@ -54,6 +54,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Pagination/Pagination.generated';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 registerEnglishFallback(english);
 
@@ -618,9 +619,11 @@ export function Pagination({
   // click that focuses it -- we select that dot's page. handleDotsRovingFocus
   // keeps the roving tab stop in sync. The current page is skipped so tabbing
   // into the group is a no-op.
-  const handleDotsFocus = (e: React.FocusEvent) => {
+  const handleDotsFocus = (e: React.FocusEvent<HTMLElement>) => {
     handleDotsRovingFocus(e);
-    if (isDisabled) {
+    // In a toolbar the arrow keys only move focus, through the dots and out to
+    // the toolbar's next control. Space, Enter or a click selects (onClick).
+    if (isDisabled || enclosingToolbar(e.currentTarget) != null) {
       return;
     }
     const focused = (e.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -833,8 +836,19 @@ export function Pagination({
                   // maintains it as focus and the active page move.
                   tabIndex={isActive ? 0 : -1}
                   // Focus selects the page (handleDotsFocus). The click focuses
-                  // the dot, with the ring the last input calls for.
-                  onClick={e => focusForLastInput(e.currentTarget)}
+                  // the dot, with the ring the last input calls for. In a
+                  // toolbar focus does not select, so the click (and Space or
+                  // Enter) does.
+                  onClick={e => {
+                    focusForLastInput(e.currentTarget);
+                    if (
+                      !isDisabled &&
+                      !isActive &&
+                      enclosingToolbar(e.currentTarget) != null
+                    ) {
+                      handlePageChange(i + 1);
+                    }
+                  }}
                   // A press must not choose a page before release. Sliding off
                   // takes it back. So the press does not focus the dot.
                   onMouseDown={e => e.preventDefault()}

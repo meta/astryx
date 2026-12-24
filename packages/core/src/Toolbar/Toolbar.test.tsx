@@ -781,33 +781,47 @@ describe('Toolbar', () => {
     expect(buttons[0]).toHaveFocus();
   });
   describe('a control with arrow keys of its own inside the toolbar', () => {
-    function View() {
+    function View({onChange}: {onChange?: (value: string) => void}) {
       const [value, setValue] = useState('list');
       return (
-        <SegmentedControl label="View" value={value} onChange={setValue}>
+        <SegmentedControl
+          label="View"
+          value={value}
+          onChange={next => {
+            onChange?.(next);
+            setValue(next);
+          }}>
           <SegmentedControlItem label="List" value="list" />
           <SegmentedControlItem label="Grid" value="grid" />
           <SegmentedControlItem label="Board" value="board" />
         </SegmentedControl>
       );
     }
-    function Sections() {
+    function Sections({onChange}: {onChange?: (value: string) => void}) {
       const [value, setValue] = useState('overview');
       return (
-        <TabList value={value} onChange={setValue}>
+        <TabList
+          value={value}
+          onChange={next => {
+            onChange?.(next);
+            setValue(next);
+          }}>
           <Tab label="Overview" value="overview" />
           <Tab label="Activity" value="activity" />
         </TabList>
       );
     }
-    function Pages() {
+    function Pages({onChange}: {onChange?: (page: number) => void}) {
       const [page, setPage] = useState(2);
       return (
         <Pagination
           page={page}
           totalPages={3}
           variant="dots"
-          onChange={setPage}
+          onChange={next => {
+            onChange?.(next);
+            setPage(next);
+          }}
         />
       );
     }
@@ -826,21 +840,24 @@ describe('Toolbar', () => {
       }
     }
 
-    it.each([
-      ['SegmentedControl', <View key="nested" />],
-      ['TabList', <Sections key="nested" />],
-      ['dots Pagination', <Pages key="nested" />],
-    ])(
-      'the arrow keys pass through a %s to the controls on both sides',
-      async (_name, nested) => {
+    const NESTED = [
+      ['SegmentedControl', View],
+      ['TabList', Sections],
+      ['dots Pagination', Pages],
+    ] as const;
+
+    it.each(NESTED)(
+      'the arrow keys pass through a %s to the controls on both sides, selecting nothing',
+      async (_name, Nested) => {
         const user = userEvent.setup();
+        const onChange = vi.fn();
         render(
           <Toolbar
             label="Actions"
             startContent={
               <>
                 <Button label="Back" />
-                {nested}
+                <Nested onChange={onChange} />
                 <Button label="Share" />
               </>
             }
@@ -862,18 +879,81 @@ describe('Toolbar', () => {
         share.focus();
         await pressUntilFocused(user, '{ArrowLeft}', back);
         expect(back).toHaveFocus();
+        expect(onChange).not.toHaveBeenCalled();
       },
     );
 
-    it('Home and End stay in a SegmentedControl, which owns them', async () => {
+    it.each(NESTED)(
+      'under right-to-left the arrow keys pass through a %s both ways, selecting nothing',
+      async (_name, Nested) => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <div dir="rtl">
+            <Toolbar
+              label="Actions"
+              startContent={
+                <>
+                  <Button label="Back" />
+                  <Nested onChange={onChange} />
+                  <Button label="Share" />
+                </>
+              }
+            />
+          </div>,
+        );
+        const back = screen.getByRole('button', {name: 'Back'});
+        const share = screen.getByRole('button', {name: 'Share'});
+
+        back.focus();
+        await pressUntilFocused(user, '{ArrowLeft}', share);
+        expect(share).toHaveFocus();
+        await pressUntilFocused(user, '{ArrowRight}', back);
+        expect(back).toHaveFocus();
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(NESTED)(
+      'in a vertical toolbar ArrowDown and ArrowUp pass through a %s both ways, selecting nothing',
+      async (_name, Nested) => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <Toolbar
+            label="Actions"
+            orientation="vertical"
+            startContent={
+              <>
+                <Button label="Back" />
+                <Nested onChange={onChange} />
+                <Button label="Share" />
+              </>
+            }
+          />,
+        );
+        const back = screen.getByRole('button', {name: 'Back'});
+        const share = screen.getByRole('button', {name: 'Share'});
+
+        back.focus();
+        await pressUntilFocused(user, '{ArrowDown}', share);
+        expect(share).toHaveFocus();
+        await pressUntilFocused(user, '{ArrowUp}', back);
+        expect(back).toHaveFocus();
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('Home and End stay in a SegmentedControl, which owns them, and select nothing', async () => {
       const user = userEvent.setup();
+      const onChange = vi.fn();
       render(
         <Toolbar
           label="Actions"
           startContent={
             <>
               <Button label="Back" />
-              <View />
+              <View onChange={onChange} />
             </>
           }
           endContent={<Button label="Settings" />}
@@ -886,6 +966,25 @@ describe('Toolbar', () => {
 
       await user.keyboard('{Home}');
       expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('Home and End in dots Pagination select no page', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Toolbar
+          label="Actions"
+          startContent={<Pages onChange={onChange} />}
+        />,
+      );
+
+      screen.getByRole('radio', {name: 'Page 2'}).focus();
+      await user.keyboard('{End}');
+      expect(screen.getByRole('radio', {name: 'Page 3'})).toHaveFocus();
+      await user.keyboard('{Home}');
+      expect(screen.getByRole('radio', {name: 'Page 1'})).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it('a Slider keeps the arrow keys that change its value', async () => {
@@ -922,15 +1021,152 @@ describe('Toolbar', () => {
       expect(slider).toHaveAttribute('aria-valuenow', '51');
     });
 
-    it('a SegmentedControl still selects the segment an arrow lands on', async () => {
+    it.each(['{ }', '{Enter}'])(
+      'in a SegmentedControl an arrow moves focus without selecting, and %s selects',
+      async key => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <Toolbar
+            label="Actions"
+            startContent={<View onChange={onChange} />}
+          />,
+        );
+
+        screen.getByRole('radio', {name: 'List'}).focus();
+        await user.keyboard('{ArrowRight}');
+        const grid = screen.getByRole('radio', {name: 'Grid'});
+        expect(grid).toHaveFocus();
+        expect(grid).not.toBeChecked();
+        expect(onChange).not.toHaveBeenCalled();
+
+        await user.keyboard(key);
+        expect(grid).toBeChecked();
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('grid');
+      },
+    );
+
+    it.each(['{ }', '{Enter}'])(
+      'in dots Pagination an arrow moves focus without choosing a page, and %s chooses it',
+      async key => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <Toolbar
+            label="Actions"
+            startContent={<Pages onChange={onChange} />}
+          />,
+        );
+
+        screen.getByRole('radio', {name: 'Page 2'}).focus();
+        await user.keyboard('{ArrowRight}');
+        const third = screen.getByRole('radio', {name: 'Page 3'});
+        expect(third).toHaveFocus();
+        expect(third).not.toBeChecked();
+        expect(onChange).not.toHaveBeenCalled();
+
+        await user.keyboard(key);
+        expect(third).toBeChecked();
+        expect(onChange).toHaveBeenCalledExactlyOnceWith(3);
+      },
+    );
+
+    it('a click selects a segment and a page dot in a toolbar', async () => {
       const user = userEvent.setup();
-      render(<Toolbar label="Actions" startContent={<View />} />);
+      const onView = vi.fn();
+      const onPage = vi.fn();
+      render(
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <View onChange={onView} />
+              <Pages onChange={onPage} />
+            </>
+          }
+        />,
+      );
 
-      screen.getByRole('radio', {name: 'List'}).focus();
+      await user.click(screen.getByRole('radio', {name: 'Board'}));
+      expect(onView).toHaveBeenCalledExactlyOnceWith('board');
+      await user.click(screen.getByRole('radio', {name: 'Page 1'}));
+      expect(onPage).toHaveBeenCalledExactlyOnceWith(1);
+    });
+
+    it.each([
+      ['a popover', {popover: 'manual'}],
+      ['a dialog', null],
+    ] as const)(
+      'in %s the toolbar opened, the arrows still wrap and select',
+      async (_where, popoverProps) => {
+        const user = userEvent.setup();
+        const onView = vi.fn();
+        const onPage = vi.fn();
+        const content = (
+          <>
+            <View onChange={onView} />
+            <Pages onChange={onPage} />
+          </>
+        );
+        render(
+          <Toolbar
+            label="Actions"
+            startContent={
+              <>
+                <Button label="Back" />
+                {popoverProps != null ? (
+                  <div {...popoverProps}>{content}</div>
+                ) : (
+                  <dialog open>{content}</dialog>
+                )}
+              </>
+            }
+          />,
+        );
+
+        screen.getByRole('radio', {name: 'Grid', hidden: true}).focus();
+        await user.keyboard('{ArrowRight}');
+        expect(onView).toHaveBeenLastCalledWith('board');
+        await user.keyboard('{ArrowRight}');
+        expect(
+          screen.getByRole('radio', {name: 'List', hidden: true}),
+        ).toHaveFocus();
+        expect(onView).toHaveBeenLastCalledWith('list');
+
+        screen.getByRole('radio', {name: 'Page 3', hidden: true}).focus();
+        await user.keyboard('{ArrowRight}');
+        expect(
+          screen.getByRole('radio', {name: 'Page 1', hidden: true}),
+        ).toHaveFocus();
+        expect(onPage).toHaveBeenLastCalledWith(1);
+      },
+    );
+
+    it('outside a toolbar the arrows still wrap and select', async () => {
+      const user = userEvent.setup();
+      const onView = vi.fn();
+      const onPage = vi.fn();
+      render(
+        <>
+          <View onChange={onView} />
+          <Pages onChange={onPage} />
+        </>,
+      );
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
       await user.keyboard('{ArrowRight}');
+      expect(onView).toHaveBeenLastCalledWith('board');
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+      expect(onView).toHaveBeenLastCalledWith('list');
+      await user.keyboard('{ArrowLeft}');
+      expect(screen.getByRole('radio', {name: 'Board'})).toHaveFocus();
+      expect(onView).toHaveBeenLastCalledWith('board');
 
-      expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
-      expect(screen.getByRole('radio', {name: 'Grid'})).toBeChecked();
+      screen.getByRole('radio', {name: 'Page 3'}).focus();
+      await user.keyboard('{ArrowRight}');
+      expect(screen.getByRole('radio', {name: 'Page 1'})).toHaveFocus();
+      expect(onPage).toHaveBeenLastCalledWith(1);
     });
   });
 });

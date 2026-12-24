@@ -22,6 +22,7 @@ import {useCallback, useRef} from 'react';
 import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput} from '../utils/focusReturn';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 /**
  * Navigation orientation for a linear list.
@@ -65,6 +66,7 @@ export interface UseListFocusOptions {
    * `role="toolbar"`'s row (not one in a popover or dialog the toolbar holds)
    * does not wrap on the toolbar's arrow keys: at its first and last item it
    * leaves the key unconsumed, so the toolbar moves focus to its next control.
+   * The element with `role="toolbar"` is expected to handle its own arrow keys.
    * @default true
    */
   wrap?: boolean;
@@ -426,10 +428,8 @@ function isToolbarKey(list: HTMLElement | null, key: string): boolean {
   if (list == null || list.matches('[role="toolbar"]')) {
     return false;
   }
-  const owner = list.parentElement?.closest(
-    '[role="toolbar"], [popover], dialog',
-  );
-  if (owner == null || owner.getAttribute('role') !== 'toolbar') {
+  const owner = enclosingToolbar(list);
+  if (owner == null) {
     return false;
   }
   return owner.getAttribute('aria-orientation') === 'vertical'
@@ -880,9 +880,9 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         focusPage(-1);
       } else {
         let target: number;
-        // A list inside a toolbar is part of the toolbar's row. At the list's
-        // edge the key is the toolbar's: the list neither wraps nor consumes
-        // it, so the toolbar moves focus to its next control.
+        // A list in a toolbar's row (not in a popover or dialog the toolbar
+        // opened) yields the toolbar's arrow key at its edge: it neither wraps
+        // nor consumes the key, so the toolbar moves focus to its next control.
         const isInToolbarRow = isToolbarKey(listRef.current, e.key);
         const wrapsHere = wrap && !isInToolbarRow;
         if (isNext) {
