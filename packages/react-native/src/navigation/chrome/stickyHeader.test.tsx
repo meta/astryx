@@ -5,7 +5,14 @@
  * hosts and a scripted chrome scroll source — not what a device draws.
  */
 import React from 'react';
-import {Animated, FlatList, StyleSheet, Text, View} from 'react-native';
+import {
+  Animated,
+  FlatList,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../../platform/src/testing';
@@ -483,5 +490,112 @@ describe('the accessibility order under a pinned sticky header', () => {
     act(() => source.scrollY.setValue(-116));
     act(() => jest.advanceTimersByTime(100));
     expect(accessibilityOrder(tree).length).toBe(1 + ROWS.length);
+  });
+
+  it('a SectionList: the pinned section header stays, the rows under it leave, and the section headers still below it stay', () => {
+    const SECTIONS = ['A', 'B', 'C'].map(name => ({
+      title: `header ${name}`,
+      data: [1, 2, 3].map(n => `${name}${n}`),
+    }));
+    function Sections() {
+      const scroll = useScreenScrollProps();
+      return (
+        <SectionList
+          {...scroll}
+          sections={SECTIONS}
+          initialNumToRender={20}
+          keyExtractor={item => item}
+          renderItem={({item}) => <Text>{item}</Text>}
+          renderSectionHeader={({section}: {section: {title: string}}) => (
+            <Text>{section.title}</Text>
+          )}
+          stickySectionHeadersEnabled
+          renderScrollComponent={(props: object) => (
+            <StickyScrollView {...props} />
+          )}
+        />
+      );
+    }
+    const S = createStack<{Sections: undefined}>();
+    const tree = mount(
+      themedElement(
+        <NavigationRoot>
+          <S.Navigator render="system">
+            <S.Screen name="Sections" component={Sections} />
+          </S.Navigator>
+        </NavigationRoot>,
+      ),
+    );
+    const key = tree.root
+      .findAll(
+        n =>
+          typeof n.props.testID === 'string' &&
+          n.props.testID.startsWith('astryx-stack-screen:'),
+      )[0]!
+      .props.testID.split(':')[1];
+    act(() =>
+      hosts.screenInsets(key, {top: 116, right: 0, bottom: 34, left: 0}),
+    );
+    // Each section: a 40 pt header, then three 100 pt rows (340 pt in all). A header's wrapper reports its list position;
+    // its cell, inside the wrapper, reports the wrapper's top (0), as React Native lays a sticky header out.
+    const wrappers = tree.root
+      .findAllByType(ScreenStickyHeader)
+      .map(sticky =>
+        sticky.find(
+          n =>
+            typeof n.type === 'string' &&
+            typeof n.props.onLayout === 'function',
+        ),
+      );
+    expect(wrappers.length).toBe(3);
+    SECTIONS.forEach((section, s) => {
+      act(() =>
+        wrappers[s]!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: s * 340, width: 390, height: 40}},
+        }),
+      );
+      act(() =>
+        cellOf(tree.root, section.title).props.onLayout?.({
+          nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 40}},
+        }),
+      );
+      section.data.forEach((row, r) =>
+        act(() =>
+          cellOf(tree.root, row).props.onLayout?.({
+            nativeEvent: {
+              layout: {
+                x: 0,
+                y: s * 340 + 40 + r * 100,
+                width: 390,
+                height: 100,
+              },
+            },
+          }),
+        ),
+      );
+    });
+    const source = peekKeyedChromeScroll(key);
+    // Header A pins about 200 pt into section A; B and C are still below it.
+    act(() => source.scrollY.setValue(84));
+    act(() => jest.advanceTimersByTime(100));
+    const edge = translateOf(wrappers[0]!) + 40;
+    expect(translateOf(wrappers[1]!)).toBe(0);
+    const order = accessibilityOrder(tree);
+    expect(order).toContain('header A');
+    expect(order).toContain('header B');
+    expect(order).toContain('header C');
+    const coveredA = SECTIONS[0]!.data.filter(
+      (_, r) => 40 + r * 100 + 100 <= edge,
+    );
+    expect(coveredA.length).toBeGreaterThan(0);
+    coveredA.forEach(row => expect(order).not.toContain(row));
+    expect(order).toEqual([
+      'header A',
+      ...SECTIONS[0]!.data.filter(row => !coveredA.includes(row)),
+      'header B',
+      ...SECTIONS[1]!.data,
+      'header C',
+      ...SECTIONS[2]!.data,
+    ]);
   });
 });

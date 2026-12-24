@@ -57,9 +57,15 @@ describe('createStickyCover', () => {
     cover.publish(b, 500); // unchanged: no notice
     cover.publish(b, null);
     expect(cover.pinned()).toBe(a);
+    // A pushed-off header (below the furthest edge) that stops holding one: the edge stays, its own row needs a notice.
+    const c = {};
+    cover.publish(c, 100);
+    expect(cover.holds(c)).toBe(true);
+    cover.publish(c, null);
+    expect(cover.holds(c)).toBe(false);
     cover.publish(a, null);
     expect(cover.pinned()).toBeNull();
-    expect(seen).toEqual([300, 500, 300, null]);
+    expect(seen).toEqual([300, 500, 300, 300, 300, null]);
     off();
   });
 });
@@ -88,12 +94,14 @@ describe('ScreenCell', () => {
     act(() => cover.publish(header, 180));
     expect(hidden(cellHost(tree, 'row'))).toBe(true);
     act(() => cover.publish(header, null));
+    expect(hidden(cellHost(tree, 'row'))).toBe(false);
   });
 
-  it("the pinned header's own row is never hidden, a header it pushed off is, and outside a stack screen nothing is", () => {
+  it("the pinned header's own row is never hidden, a header it pushed off is, a header below it is not, and outside a stack screen nothing is", () => {
     const cover = createStickyCover();
     const pinned = {};
     const pushedOff = {};
+    const below = {};
     const tree = mount(
       <>
         <StickyCoverContext.Provider value={cover}>
@@ -107,13 +115,24 @@ describe('ScreenCell', () => {
               <Text>section</Text>
             </ScreenCell>
           </StickyHeaderRowContext.Provider>
+          <StickyHeaderRowContext.Provider value={below}>
+            <ScreenCell style={{}}>
+              <Text>later section</Text>
+            </ScreenCell>
+          </StickyHeaderRowContext.Provider>
         </StickyCoverContext.Provider>
         <ScreenCell style={{}}>
           <Text>plain</Text>
         </ScreenCell>
       </>,
     );
-    for (const label of ['earlier section', 'section', 'plain']) {
+    // A sticky cell lies inside its header: React Native reports it at the header's top (0), whatever its list position.
+    for (const label of [
+      'earlier section',
+      'section',
+      'later section',
+      'plain',
+    ]) {
       act(() =>
         cellHost(tree, label).props.onLayout({
           nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 40}},
@@ -124,6 +143,11 @@ describe('ScreenCell', () => {
     act(() => cover.publish(pinned, 1000));
     expect(hidden(cellHost(tree, 'section'))).toBe(false);
     expect(hidden(cellHost(tree, 'earlier section'))).toBe(true);
+    // Below the pin line: it publishes no edge, so it stays although its cell reports y 0.
+    expect(hidden(cellHost(tree, 'later section'))).toBe(false);
     expect(hidden(cellHost(tree, 'plain'))).toBe(false);
+    // The pushed-off header scrolls back below the pinned one: it publishes no edge and comes back.
+    act(() => cover.publish(pushedOff, null));
+    expect(hidden(cellHost(tree, 'earlier section'))).toBe(false);
   });
 });

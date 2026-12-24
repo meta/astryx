@@ -398,9 +398,10 @@ export type ScreenScrollProps = {
  * of what covers the content — the native bar's edge as a large title collapses, the header search row while it shows, a
  * drawn header — through `StickyHeaderComponent` (React Native's own pins at the scroll view's frame top, under the bars);
  * a `StickyHeaderComponent` of your own after the spread wins. While one is pinned, a FlatList or SectionList row it
- * covers in full is out of the accessibility order (`CellRendererComponent`, so TalkBack and VoiceOver go from the
- * header to the first row in view); a `CellRendererComponent` of your own after the spread wins, and keeps covered rows
- * in the order. The pull-to-refresh spinner is offset by drawn top chrome
+ * covers in full, every row above it and a section header it pushed off are out of the accessibility order
+ * (`CellRendererComponent`, so TalkBack and VoiceOver go from the header to the first row in view); section headers
+ * below the pinned one stay. A `CellRendererComponent` of your own after the spread wins, and keeps covered rows in the
+ * order. The pull-to-refresh spinner is offset by drawn top chrome
  * that stays put on a pull (`progressViewOffset`): a drawn header on both platforms, and on Android the search row too.
  * On iOS the search row moves down with the pull and UIKit draws the spinner above the large title (simulator, iOS
  * 26.2), so the row adds nothing there.

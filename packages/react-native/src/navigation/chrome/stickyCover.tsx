@@ -4,9 +4,11 @@
  * and the rows above it lie under the bars or above the screen. They are still on screen to TalkBack and VoiceOver,
  * which order them by their layout: a swipe passes every covered row before it reaches the header. While a screen
  * sticky header is pinned, each list row that ends at or above the header's bottom edge, and every row above it, leaves
- * the accessibility order: a header the pinned one pushed off included, the pinned header's own row never. A row the
- * header covers in part stays in the order whole (its covered parts too), and nothing changes while no header is pinned
- * or after the list unmounts.
+ * the accessibility order. A sticky header's own row is judged by its header instead (its cell lies inside the header,
+ * so its layout is the header's, not the list's): it leaves the order only while that header holds an edge and is not
+ * the pinned one, that is, the pinned header pushed it off; the pinned header and the headers still below it stay. A
+ * row the header covers in part stays in the order whole (its covered parts too), and nothing changes while no header
+ * is pinned or after the list unmounts.
  *
  * ScreenStickyHeader publishes its pinned bottom edge (in the list's content coordinates) to the screen's cover;
  * ScreenCell, the list cell renderer the screen scroll props give a FlatList or SectionList, reads it. A plain
@@ -28,6 +30,8 @@ export type StickyCover = {
   bottom: () => number | null;
   /** The header whose edge that is (the pinned one), or null. */
   pinned: () => object | null;
+  /** Whether a header holds an edge now: it is pinned, or the pinned one pushed it off. */
+  holds: (header: object) => boolean;
   subscribe: (listener: () => void) => () => void;
 };
 
@@ -39,11 +43,14 @@ export function createStickyCover(): StickyCover {
   const notify = () => listeners.forEach(listener => listener());
   return {
     publish: (header, bottom) => {
+      // Whether the header starts or stops holding an edge: its own row's state reads that, whatever the pinned edge does.
+      const held = edges.has(header);
       if (bottom === null) {
         edges.delete(header);
       } else {
         edges.set(header, bottom);
       }
+      const holdChanged = held !== edges.has(header);
       let next: number | null = null;
       let owner: object | null = null;
       for (const [key, edge] of edges) {
@@ -52,7 +59,7 @@ export function createStickyCover(): StickyCover {
           owner = key;
         }
       }
-      if (next === furthest && owner === pinned) {
+      if (next === furthest && owner === pinned && !holdChanged) {
         return;
       }
       furthest = next;
@@ -61,6 +68,7 @@ export function createStickyCover(): StickyCover {
     },
     bottom: () => furthest,
     pinned: () => pinned,
+    holds: header => edges.has(header),
     subscribe: listener => {
       listeners.add(listener);
       return () => {
@@ -74,7 +82,7 @@ export function createStickyCover(): StickyCover {
 export const StickyCoverContext = React.createContext<StickyCover | null>(null);
 StickyCoverContext.displayName = 'AstryxStickyCoverContext';
 
-/** The sticky header a row is inside (its cover token), or null: only the pinned header's own row is never covered. */
+/** The sticky header a row is inside (its cover token), or null: a header's row is judged by its header, not its layout. */
 export const StickyHeaderRowContext = React.createContext<object | null>(null);
 StickyHeaderRowContext.displayName = 'AstryxStickyHeaderRowContext';
 
@@ -116,8 +124,8 @@ export function ScreenCell({
     if (cover === null || frame.current === null) {
       return false;
     }
-    if (header !== null && cover.pinned() === header) {
-      return false;
+    if (header !== null) {
+      return cover.holds(header) && cover.pinned() !== header;
     }
     const {top, height} = frame.current;
     return isCoveredRow(top, height, cover.bottom());
