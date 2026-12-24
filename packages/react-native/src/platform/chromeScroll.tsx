@@ -496,31 +496,34 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       offset: valueIsExact() ? readOffset() : null,
     });
   };
+  // The offset a scroll view that takes over the source is at, when it is known: a list's own reported offset, else the
+  // offset it left at. Null when unknown, or when its native scroll view was replaced (now, `fresh`, or while another view
+  // fed the source): the new view is at its top, and the list's metrics keep the old view's offset until it scrolls.
+  const takeOver = (node: unknown, fresh = false): number | null => {
+    if (node === null || typeof node !== 'object') {
+      return null;
+    }
+    const left = leftAt.get(node);
+    leftAt.delete(node);
+    if (fresh || (left !== undefined && left.host !== scrollHostOf(node))) {
+      const metrics = listMetricsOf(node);
+      if (metrics !== null) {
+        staleMetrics.set(node, metrics);
+      }
+      return null;
+    }
+    return reportedListOffset(node) ?? left?.offset ?? null;
+  };
   // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping). `fresh`: the
   // instance replaced its native scroll view, which starts at its top; what the old view reported or left at is not its.
   const attach = (node: unknown, fresh = false) => {
     // A list that comes back is where it was. The chrome and sticky headers must match it before its next scroll event.
     // No finger is on it.
-    const isObject = node !== null && typeof node === 'object';
-    const left = isObject ? leftAt.get(node) : undefined;
-    if (isObject) {
-      leftAt.delete(node);
-    }
-    // Its native scroll view was replaced (now, or while another view fed the source): the new view is at its top.
-    const replaced =
-      fresh || (left !== undefined && left.host !== scrollHostOf(node));
-    if (replaced && isObject) {
-      const metrics = listMetricsOf(node);
-      if (metrics !== null) {
-        staleMetrics.set(node, metrics);
-      }
-    }
-    const reported = replaced ? null : reportedListOffset(node);
-    const kept = replaced ? null : (left?.offset ?? null);
-    const start = reported ?? kept ?? 0;
+    const known = takeOver(node, fresh);
+    const start = known ?? 0;
     scrollY.setValue(start);
     offset = start;
-    seeded = reported !== null || kept !== null;
+    seeded = known !== null;
     touching = false;
     dragging = false;
     coasting = false;
@@ -601,18 +604,21 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     }
     attach(node);
   };
-  // A list that takes over starts the value at its own reported offset. Another scroll view keeps the value until its
-  // first scroll event.
+  // A scroll view that takes over starts the value at its own offset when it is known (takeOver). Otherwise the value
+  // stays until its first scroll event.
   const scrollPropsRef = (node: unknown) => {
     const previous = current;
+    if (previous !== null && previous !== node) {
+      remember(previous);
+    }
     recordRef(node);
     if (node === null || node === undefined || node === previous) {
       return;
     }
-    const reported = reportedListOffset(node);
-    if (reported !== null) {
-      scrollY.setValue(reported);
-      offset = reported;
+    const known = takeOver(node);
+    if (known !== null) {
+      scrollY.setValue(known);
+      offset = known;
       seeded = true;
     }
   };

@@ -347,6 +347,39 @@ describe('StrictMode', () => {
     attach.mockRestore();
   });
 
+  it('through scrollProps too: a list whose native scroll view is replaced while another list feeds the source is not read at the old offset', () => {
+    const valueNow = () =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    let host: object = {__nativeTag: 7};
+    const list = {
+      getNativeScrollRef: () => host,
+      _listRef: {_scrollMetrics: {offset: 3100, visibleLength: 700}},
+    };
+    const other = {
+      getNativeScrollRef: () => ({__nativeTag: 20}),
+      _listRef: {_scrollMetrics: {offset: 0, visibleLength: 700}},
+    };
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(3100);
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(other);
+    expect(valueNow()).toBe(0);
+    // While the other list feeds the source, this one replaces its native scroll view (a refresh control comes or goes).
+    host = {__nativeTag: 8};
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(0);
+    // Its next scroll replaces the metrics: from then on it is read where it is.
+    list._listRef._scrollMetrics = {offset: 640, visibleLength: 700};
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(other);
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(640);
+    source.scrollProps.ref(null);
+  });
+
   it('a list whose native scroll view is replaced while another list feeds the source comes back at 0', () => {
     const attach = jest
       .spyOn(Animated, 'attachNativeEvent')
