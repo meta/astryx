@@ -171,7 +171,7 @@ type Input = {pointerType: string; buttons?: number; pressure?: number};
 const MOUSE: Input = {pointerType: 'mouse'};
 
 function move(layer: Element, x: number, y: number, input: Input = MOUSE) {
-  // A touch or a pen in contact selects from its press (touchInput FR1), so
+  // A touch or a pen in contact selects from its press, not from a move, so
   // a contact move here presses first.
   const buttons = input.buttons ?? 0;
   const contact =
@@ -593,8 +593,8 @@ describe('point mode and x-group switching', () => {
     move(pointerLayer, aRow1.x, aRow1.y, {pointerType: 'touch'});
     expect(cardOpen()).toBe(true);
     rerender(chart('right'));
-    // A leave during a touch keeps its selection (touchInput FR3); a cancel
-    // ends it.
+    // The leave that follows a lift keeps a touch selection; a cancel ends
+    // it.
     fireEvent.pointerLeave(pointerLayer);
     expect(cardOpen()).toBe(true);
     fireEvent.pointerCancel(pointerLayer, {pointerType: 'touch'});

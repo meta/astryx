@@ -26,7 +26,7 @@ import {
   afterEach,
   type Mock,
 } from 'vitest';
-import {render, act, within, fireEvent, cleanup} from '@testing-library/react';
+import {render, act, within, fireEvent} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
 import {timeBarTint} from './timeBars';
@@ -2028,25 +2028,6 @@ describe('ChartTooltip touch input', () => {
     Array.from(svg.querySelectorAll('rect')).filter(
       r => r.getAttribute('fill') !== 'transparent' && !r.closest('defs'),
     ).length;
-
-  it('styles only the plot layer for touch gestures, and only while a tooltip takes them', () => {
-    // jsdom computes no touch-action, so compare classes: the touch style is
-    // the only class a tooltip adds, and it goes on the plot layer's box.
-    const classes = (el: Element | null) =>
-      new Set((el?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean));
-    const layerBox = (svg: SVGSVGElement) =>
-      svg.querySelector('rect[fill="transparent"]')?.closest('div') ?? null;
-    const plain = renderChart({tooltip: undefined}).svg;
-    const plainRoot = classes(plain);
-    const plainBox = classes(layerBox(plain));
-    cleanup();
-    const withTooltip = renderChart().svg;
-    expect(classes(withTooltip)).toEqual(plainRoot);
-    const box = classes(layerBox(withTooltip));
-    const added = [...box].filter(name => !plainBox.has(name));
-    expect(added.length).toBeGreaterThan(0);
-    expect([...plainBox].every(name => box.has(name))).toBe(true);
-  });
 
   describe('start', () => {
     it('selects the column under a press, with no move', () => {

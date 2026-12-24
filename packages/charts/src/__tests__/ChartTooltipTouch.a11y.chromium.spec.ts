@@ -67,6 +67,16 @@ async function openStory(page: Page): Promise<Plot> {
   };
 }
 
+/** Adds a spacer past the viewport's right edge, so the page pans sideways. */
+async function widenPage(page: Page) {
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.width = '300vw';
+    spacer.style.height = '1px';
+    document.body.append(spacer);
+  });
+}
+
 async function touch(
   cdp: CDPSession,
   type: 'touchStart' | 'touchMove' | 'touchEnd',
@@ -180,9 +190,7 @@ test('a sideways swipe on an axis pans the page; on the plot it scrubs', async (
 }) => {
   const {cdp, card, at} = await openStory(page);
   // A page wider than the viewport, so a sideways swipe can pan it.
-  await page.evaluate(() => {
-    document.body.style.minWidth = '300vw';
-  });
+  await widenPage(page);
   const plot = at('Mar');
   await touch(cdp, 'touchStart', plot);
   for (let i = 1; i <= 10; i += 1) {
@@ -199,14 +207,74 @@ test('a sideways swipe on an axis pans the page; on the plot it scrubs', async (
   if (box == null) {
     throw new Error('no plot box');
   }
-  // The bottom axis's labels, below the plot.
-  const axis = {x: box.x + box.width - 20, y: box.y + box.height + 12};
-  await touch(cdp, 'touchStart', axis);
+  // The bottom axis's labels, below the plot, inside the viewport.
+  const axis = {x: box.x + 60, y: box.y + box.height + 12};
+  await touch(cdp, 'touchStart', {x: axis.x + 200, y: axis.y});
   for (let i = 1; i <= 10; i += 1) {
-    await touch(cdp, 'touchMove', {x: axis.x - i * 20, y: axis.y});
+    await touch(cdp, 'touchMove', {x: axis.x + 200 - i * 20, y: axis.y});
   }
-  await touch(cdp, 'touchEnd', {x: axis.x - 200, y: axis.y});
+  await touch(cdp, 'touchEnd', {x: axis.x, y: axis.y});
   await expect
     .poll(() => page.evaluate(() => window.scrollX))
     .toBeGreaterThan(50);
+});
+
+test('a sideways swipe on a chart with no tooltip pans the page', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=charts-marks-bar--stacked&viewMode=story`,
+  );
+  const layer = page.locator('svg rect[fill="transparent"]').first();
+  await expect(layer).toBeVisible();
+  await widenPage(page);
+  const box = await layer.boundingBox();
+  if (box == null) {
+    throw new Error('no plot box');
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const start = {
+    x: box.x + Math.min(box.width, 300) - 20,
+    y: box.y + box.height / 2,
+  };
+  await touch(cdp, 'touchStart', start);
+  for (let i = 1; i <= 10; i += 1) {
+    await touch(cdp, 'touchMove', {x: start.x - i * 20, y: start.y});
+  }
+  await touch(cdp, 'touchEnd', {x: start.x - 200, y: start.y});
+  await expect
+    .poll(() => page.evaluate(() => window.scrollX))
+    .toBeGreaterThan(50);
+});
+
+test('a two-finger pinch on the plot zooms the page and ends the selection', async ({
+  page,
+}) => {
+  const {cdp, card, at} = await openStory(page);
+  const center = at('Mar');
+  await touch(cdp, 'touchStart', center);
+  await expect(card).toContainText('Mar');
+  // A second finger joins, and both spread apart.
+  const pair = (spread: number) => [
+    {x: center.x - spread, y: center.y, id: 0},
+    {x: center.x + spread, y: center.y, id: 1},
+  ];
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: pair(10),
+  });
+  for (let spread = 20; spread <= 120; spread += 10) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: pair(spread),
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1))
+    .toBeGreaterThan(1);
+  await expect(card).toBeHidden();
 });
