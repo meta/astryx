@@ -485,6 +485,15 @@ describe('RichTextEditorSelectionToolbar', () => {
     expect(shortcut.defaultPrevented).toBe(false);
   });
 
+  it('shares the link plugin setting with a swizzled copy, which carries its own copy of the module', async () => {
+    const original = await import('./internal/namedPlugins');
+    vi.resetModules();
+    // A second instance of the module, as a swizzled copy loads its own.
+    const copy = await import('./internal/namedPlugins');
+    expect(copy).not.toBe(original);
+    expect(copy.LinkPluginOnContext).toBe(original.LinkPluginOnContext);
+  });
+
   it('leaves Cmd/Ctrl+K to RichTextEditorToolbar beside it', async () => {
     const editor = await renderEditor({toolbar: <RichTextEditorToolbar />});
     await seed(editor);

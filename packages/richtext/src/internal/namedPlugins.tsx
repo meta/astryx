@@ -14,6 +14,7 @@
 import {
   createContext,
   Fragment,
+  type Context,
   isValidElement,
   type ReactElement,
   type ReactNode,
@@ -67,11 +68,24 @@ export function isBuiltInPluginOff(
 
 /**
  * Whether the editor's link plugin runs. RichTextEditor provides it around the
- * plugins it adds. A swizzled copy of a plugin carries its own copy of this
- * module, so it reads the default, `true`.
+ * plugins it adds. The context lives under a versioned key in the realm, one
+ * per React, so a swizzled plugin with its own copy of this module reads the
+ * editor's value. Core's shared-context helper is not on a public Core entry.
  */
-export const LinkPluginOnContext = createContext(true);
-LinkPluginOnContext.displayName = 'LinkPluginOnContext';
+export const LinkPluginOnContext: Context<boolean> = (() => {
+  const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
+  const key = Symbol.for('@astryxdesign/richtext/context/LinkPluginOn/v1');
+  const existing = realm[key];
+  const byReact =
+    existing instanceof WeakMap
+      ? (existing as WeakMap<typeof createContext, Context<boolean>>)
+      : new WeakMap<typeof createContext, Context<boolean>>();
+  realm[key] ??= byReact;
+  const SharedContext = byReact.get(createContext) ?? createContext(true);
+  SharedContext.displayName = 'LinkPluginOnContext';
+  byReact.set(createContext, SharedContext);
+  return SharedContext;
+})();
 
 /**
  * Plugin JSX as given, or every named entry whose key does not name a
