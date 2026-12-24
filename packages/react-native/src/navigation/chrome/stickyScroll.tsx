@@ -24,6 +24,7 @@ import {useChromeScroll} from '../../platform/chromeScroll';
 import {isIOS} from '../../platform/constants';
 import {useScreenBaseInsets} from '../core/insets';
 import {useScrollTargetFed} from './scrollTarget';
+import {StickyCoverContext, createStickyCover} from './stickyCover';
 
 export type StickyScroll =
   Animated.AnimatedInterpolation<number> | Animated.AnimatedAddition;
@@ -172,9 +173,12 @@ export function ScreenStickyProvider({
     () => (travel ? stickyBaseNode(travel, largeTravel) : null),
     [travel, largeTravel],
   );
+  const [cover] = React.useState(createStickyCover);
   return (
     <StickyScrollContext.Provider value={value}>
-      {children}
+      <StickyCoverContext.Provider value={cover}>
+        {children}
+      </StickyCoverContext.Provider>
     </StickyScrollContext.Provider>
   );
 }

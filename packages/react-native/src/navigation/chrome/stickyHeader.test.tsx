@@ -323,3 +323,165 @@ describe('a screen whose scroll target moves between two lists', () => {
     off();
   });
 });
+
+describe('the accessibility order under a pinned sticky header', () => {
+  // React Native's ScrollView wraps each sticky child in StickyHeaderComponent; the test renderer's ScrollView does not.
+  function StickyScrollView({
+    children,
+    stickyHeaderIndices = [],
+    StickyHeaderComponent,
+    ...rest
+  }: {
+    children?: React.ReactNode;
+    stickyHeaderIndices?: number[];
+    StickyHeaderComponent?: typeof ScreenStickyHeader;
+  }) {
+    const own = React.useRef(new Animated.Value(0)).current;
+    const items = React.Children.toArray(children);
+    return (
+      <View {...rest}>
+        {items.map((child, index) =>
+          StickyHeaderComponent && stickyHeaderIndices.includes(index) ? (
+            <StickyHeaderComponent
+              key={`sticky-${index}`}
+              scrollAnimatedValue={own}
+              nextHeaderLayoutY={undefined}
+              onLayout={() => undefined}
+              inverted={false}
+              scrollViewHeight={undefined}>
+              {child as React.ReactElement}
+            </StickyHeaderComponent>
+          ) : (
+            child
+          ),
+        )}
+      </View>
+    );
+  }
+  const ROWS = Array.from({length: 12}, (_, i) => `row ${i}`);
+  function Feed() {
+    const scroll = useScreenScrollProps();
+    return (
+      <FlatList
+        {...scroll}
+        data={ROWS}
+        initialNumToRender={ROWS.length}
+        keyExtractor={row => row}
+        renderItem={({item}) => <Text>{item}</Text>}
+        ListHeaderComponent={<Text>feed switch</Text>}
+        stickyHeaderIndices={[0]}
+        renderScrollComponent={(props: object) => (
+          <StickyScrollView {...props} />
+        )}
+      />
+    );
+  }
+  // What TalkBack and VoiceOver reach, in order: text not inside a subtree hidden from assistive technology.
+  function accessibilityOrder(tree: ReactTestRenderer): string[] {
+    const out: string[] = [];
+    const walk = (node: ReactTestInstance | string) => {
+      if (typeof node === 'string') {
+        return;
+      }
+      if (
+        node.props.importantForAccessibility === 'no-hide-descendants' ||
+        node.props.accessibilityElementsHidden === true
+      ) {
+        return;
+      }
+      if (
+        (node.type as unknown) === 'Text' &&
+        typeof node.props.children === 'string'
+      ) {
+        out.push(node.props.children);
+        return;
+      }
+      node.children.forEach(walk);
+    };
+    walk(tree.root);
+    return out;
+  }
+  // The host view around a row that reports its layout (React Native's cell, or the screen's cell renderer).
+  function cellOf(tree: ReactTestInstance, label: string): ReactTestInstance {
+    let node: ReactTestInstance | null = tree.find(
+      n => (n.type as unknown) === 'Text' && n.props.children === label,
+    );
+    while (
+      node !== null &&
+      !(
+        typeof node.type === 'string' &&
+        typeof node.props.onFocusCapture === 'function'
+      )
+    ) {
+      node = node.parent;
+    }
+    return node!;
+  }
+
+  it('while the header is pinned, rows fully under it leave the order: a swipe goes header -> first row in view; unpinned, nothing changes', () => {
+    const S = createStack<{Feed: undefined}>();
+    const tree = mount(
+      themedElement(
+        <NavigationRoot>
+          <S.Navigator render="system">
+            <S.Screen name="Feed" component={Feed} />
+          </S.Navigator>
+        </NavigationRoot>,
+      ),
+    );
+    const key = tree.root
+      .findAll(
+        n =>
+          typeof n.props.testID === 'string' &&
+          n.props.testID.startsWith('astryx-stack-screen:'),
+      )[0]!
+      .props.testID.split(':')[1];
+    act(() =>
+      hosts.screenInsets(key, {top: 116, right: 0, bottom: 34, left: 0}),
+    );
+    const sticky = tree.root.findByType(ScreenStickyHeader);
+    const headerHost = sticky.find(
+      n => typeof n.type === 'string' && typeof n.props.onLayout === 'function',
+    );
+    act(() =>
+      headerHost.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 60}},
+      }),
+    );
+    ROWS.forEach((row, i) =>
+      act(() =>
+        cellOf(tree.root, row).props.onLayout?.({
+          nativeEvent: {
+            layout: {x: 0, y: 60 + i * 100, width: 390, height: 100},
+          },
+        }),
+      ),
+    );
+    const source = peekKeyedChromeScroll(key);
+    // At rest: every row is in the order after the header.
+    expect(accessibilityOrder(tree).slice(0, 3)).toEqual([
+      'feed switch',
+      'row 0',
+      'row 1',
+    ]);
+    // Scrolled deep: the header pins (its value travels past its layout), and the rows above its bottom are under it.
+    act(() => source.scrollY.setValue(450));
+    act(() => jest.advanceTimersByTime(100));
+    const order = accessibilityOrder(tree);
+    expect(order[0]).toBe('feed switch');
+    expect(order[1]).not.toBe('row 0');
+    // The first row after the header is the first one that ends below the header's pinned bottom edge.
+    const translation = translateOf(headerHost);
+    expect(translation).toBeGreaterThan(0);
+    const pinnedBottom = 60 + translation;
+    const firstInView = ROWS.findIndex(
+      (_, i) => 60 + i * 100 + 100 > pinnedBottom,
+    );
+    expect(order[1]).toBe(`row ${firstInView}`);
+    expect(order.length).toBe(1 + ROWS.length - firstInView);
+    // Back at the top: unpinned, every row comes back.
+    act(() => source.scrollY.setValue(-116));
+    act(() => jest.advanceTimersByTime(100));
+    expect(accessibilityOrder(tree).length).toBe(1 + ROWS.length);
+  });
+});

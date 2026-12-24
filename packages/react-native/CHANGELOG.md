@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Rows under a pinned sticky header leave the accessibility order.** On a stack screen, a FlatList or SectionList
+  that spreads the screen scroll props pins its sticky header under the bars; the rows scrolled under it stayed on
+  screen to TalkBack and VoiceOver, so a swipe passed every covered row between the header and the first row in view.
+  While the header is pinned, a row it covers in full is now out of the accessibility order (the screen scroll props'
+  new `CellRendererComponent`); a row it covers in part stays, and nothing changes while no header is pinned. A
+  `CellRendererComponent` of your own after the spread wins. A plain ScrollView's children are not covered. No app
+  change is needed.
 - **On a phone, a drawn popover that fits neither side of its trigger but fits the window opens as the bottom
   sheet.** On a compact window (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar
   included) whose whole content fits neither above nor below its trigger, but fits the window, now presents that
