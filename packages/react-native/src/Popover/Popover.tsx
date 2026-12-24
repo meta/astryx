@@ -185,9 +185,9 @@ export function Popover({
         : null;
   }
   wasOpen.current = open;
-  // On a compact window, content that fits neither side moves to the bottom sheet as it opens. A popover whose owner keeps
-  // its content's state (SwitchesWhileOpenContext: a date field) also moves later, when its room shrinks or it grows; the
-  // content remounts there. Any other popover already on screen stays a popover and slides.
+  // On a compact window, content that fits neither side moves to the bottom sheet as it opens. A date field's popover
+  // (SwitchesWhileOpenContext) also moves later, when its room shrinks or its content grows. The content remounts there.
+  // Any other popover already on screen stays a popover and slides.
   const switchesWhileOpen = React.useContext(SwitchesWhileOpenContext);
   const [noSideSheet, setNoSideSheet] = React.useState(false);
   if (!open && noSideSheet) {

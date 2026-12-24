@@ -18,10 +18,10 @@ export const FloatingReserveContext = React.createContext<
 FloatingReserveContext.displayName = 'AstryxFloatingReserveContext';
 
 /**
- * True around a Popover whose content keeps its state across a remount (DateInput, DateRangeInput: the shown month and
- * the value live in the field). On a compact window such a popover moves to the bottom sheet whenever no side holds it,
- * also while it is open; any other popover chooses the sheet only as it opens. The Popover resets it for its own
- * trigger and content.
+ * True around a Popover whose content keeps its state across a remount (DateInput, DateTimeInput, DateRangeInput: the
+ * shown month and the value live in the field). On a compact window such a popover moves to the bottom sheet whenever
+ * no side holds it, also while it is open; any other popover chooses the sheet only as it opens. The Popover resets it
+ * for its own trigger and content.
  */
 export const SwitchesWhileOpenContext = React.createContext(false);
 SwitchesWhileOpenContext.displayName = 'AstryxSwitchesWhileOpenContext';

@@ -244,6 +244,38 @@ export function FloatingSurface({
     },
     [],
   );
+  // The extra height the content may still take (a calendar's week rows not shown yet): the fit counts it from the start,
+  // so the content never outgrows the side it was placed on.
+  // Once placed, a larger reserve waits for the surface's next measured size: it is reported as the calendar pages to a
+  // shorter month, before the surface has measured that month, and fitted with the taller size it would count a row twice.
+  const [reserve, setReserve] = React.useState(0);
+  const reserveNow = React.useRef(0);
+  const pendingReserve = React.useRef<number | null>(null);
+  const placedNow = React.useRef(false);
+  const applyReserve = React.useCallback((extra: number) => {
+    pendingReserve.current = null;
+    const next = Math.max(0, extra);
+    if (Math.abs(reserveNow.current - next) < 0.5) {
+      return;
+    }
+    reserveNow.current = next;
+    setReserve(next);
+  }, []);
+  const reportReserve = React.useCallback(
+    (extra: number) => {
+      if (placedNow.current && extra > reserveNow.current + 0.5) {
+        pendingReserve.current = extra;
+        return;
+      }
+      applyReserve(extra);
+    },
+    [applyReserve],
+  );
+  const applyPendingReserve = React.useCallback(() => {
+    if (pendingReserve.current !== null) {
+      applyReserve(pendingReserve.current);
+    }
+  }, [applyReserve]);
   const onLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
       const {width, height: boxHeight} = event.nativeEvent.layout;
@@ -255,9 +287,10 @@ export function FloatingSurface({
           ? previous
           : {width, height};
       });
+      applyPendingReserve();
       reportLaidOut();
     },
-    [reportLaidOut, measuredHeight],
+    [reportLaidOut, measuredHeight, applyPendingReserve],
   );
   const onContentLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
@@ -272,17 +305,10 @@ export function FloatingSurface({
           ? previous
           : {width: previous.width, height};
       });
+      applyPendingReserve();
     },
-    [measuredHeight],
+    [measuredHeight, applyPendingReserve],
   );
-  // The extra height the content may still take (a calendar's week rows not shown yet): the fit counts it from the start,
-  // so the content never outgrows the side it was placed on.
-  const [reserve, setReserve] = React.useState(0);
-  const reportReserve = React.useCallback((extra: number) => {
-    setReserve(previous =>
-      Math.abs(previous - extra) < 0.5 ? previous : Math.max(0, extra),
-    );
-  }, []);
   const naturalCallback = React.useRef(onNaturalHeight);
   naturalCallback.current = onNaturalHeight;
   const naturalHeight = size ? size.height + reserve : undefined;
@@ -381,6 +407,7 @@ export function FloatingSurface({
   placedCallback.current = onPlaced;
   React.useEffect(
     () => {
+      placedNow.current = isPlaced;
       if (!isPlaced) {
         laidOut.current = 'idle';
         return undefined;

@@ -442,4 +442,108 @@ describe('date popover: placed for the tallest month, chosen again when its room
     expect(surfaces()).toHaveLength(1);
     expect(outerStyle().top).toBe(placedTop);
   });
+
+  it('paging from a six-week month to a five-week one (May to June 2026) keeps a tight popover below its field: the larger reserve waits for the shorter month to be measured', () => {
+    // Room below 298: May's six rows measure 290 and fit; June's five rows measure 246 plus one 44 dp row in reserve.
+    const anchor = {x: 16, y: 450, width: 368, height: 40};
+    const placed = surface(
+      anchor,
+      <CalendarView
+        value="2026-05-15"
+        onChange={() => undefined}
+        hasVariableRowCount
+      />,
+    );
+    const root = trees[trees.length - 1]!.root;
+    const isDay = (node: ReactTestInstance) =>
+      /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel));
+    const firstRow = () =>
+      root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          findAllByRole(node, 'button').filter(isDay).length === 7,
+      )[0]!;
+    act(() => {
+      firstRow().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+      });
+    });
+    placed.layout(290);
+    expect(placed.style()).toMatchObject({top: 494});
+    act(() => nextMonth(root).props.onClick());
+    // Before June is measured, the surface keeps its side.
+    expect(placed.style()).toMatchObject({top: 494});
+    act(() => {
+      firstRow().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+      });
+    });
+    placed.layout(246);
+    expect(placed.style()).toMatchObject({top: 494});
+    expect(placed.style().maxHeight).toBeUndefined();
+  });
+
+  it('DateInput mid-window, paged from May to June 2026 where six rows just fit below: it stays a popover', () => {
+    const {height: H} = Dimensions.get('window');
+    const fieldTop = Math.round(H / 2) - 20;
+    const roomBelow = H - 8 - (fieldTop + 40 + 4);
+    const tree = renderWithTheme(
+      <LayerProvider id="layers">
+        <DateInput
+          label="Due date"
+          value="2026-05-15"
+          onChange={() => undefined}
+          presentation="popover"
+        />
+      </LayerProvider>,
+    );
+    trees.push(tree);
+    const popover = tree.root.findAll(
+      node => (node.type as {name?: string}).name === 'Popover',
+    )[0]!;
+    for (const node of popover.findAll(
+      candidate =>
+        candidate.instance != null &&
+        typeof (candidate.instance as {measureInWindow?: unknown})
+          .measureInWindow === 'function',
+    )) {
+      (node.instance as {measureInWindow: Measure}).measureInWindow = cb =>
+        cb(16, fieldTop, 300, 40);
+    }
+    act(() => popover.props.onOpenChange(true));
+    const placedSurface = () =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          typeof node.props.onTouchStart === 'function' &&
+          StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+          StyleSheet.flatten(node.props.style)?.borderRadius !== undefined,
+      )[0];
+    const isDay = (node: ReactTestInstance) =>
+      /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel));
+    const firstRow = () =>
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          findAllByRole(node, 'button').filter(isDay).length === 7,
+      )[0]!;
+    act(() => {
+      firstRow().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+      });
+      placedSurface()!.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 300, height: roomBelow - 2}},
+      });
+    });
+    const modals = () =>
+      tree.root.findAll(node => (node.type as unknown) === 'Modal');
+    expect(modals()).toHaveLength(0);
+    expect(placedSurface()).toBeDefined();
+    act(() => nextMonth(tree.root).props.onClick());
+    expect(modals()).toHaveLength(0);
+    expect(placedSurface()).toBeDefined();
+  });
 });
