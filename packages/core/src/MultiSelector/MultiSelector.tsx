@@ -1178,7 +1178,10 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       controlClassName,
       controlStyle,
     },
-    {hasCallerControl: renderTrigger != null},
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: renderTrigger != null}
+      : undefined,
   );
   const t = useComponentTranslator();
   const formatListParts = useListPartsFormatter();

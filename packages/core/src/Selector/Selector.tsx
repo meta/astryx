@@ -1328,7 +1328,10 @@ export function Selector<T extends SelectorOptionType>(
       controlClassName,
       controlStyle,
     },
-    {hasCallerControl: hasCallerTrigger},
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: hasCallerTrigger}
+      : undefined,
   );
   const {
     isRequired: isEffectivelyRequired,
