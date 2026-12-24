@@ -25,22 +25,30 @@ import {
   PARAMS as ROUNDNESS_PARAMS,
   resolveRoundnessParams,
   roundness,
+  strokesOf,
 } from './roundness';
+import type {StrokeData} from './strokeGraph';
 import type {ExactPath, Morph} from '../format/types';
 
 /** Set-level parameters: one flat table; each morph reads its own names. */
 export type SetParams = Readonly<Record<string, number>>;
 
-/** A morph: (paths, its own parameters, the set's parameters) -> paths. */
+/**
+ * A morph: (paths, its own parameters, the set's parameters, the stored
+ * stroke data of these paths) -> paths.
+ */
 export type MorphFn = (
   paths: readonly ExactPath[],
   params: Readonly<Record<string, number>>,
   setParams?: SetParams,
+  strokes?: StrokeData,
 ) => ExactPath[];
 
 /** How one variant is stored. */
 export interface VariantRecord {
   exact?: ExactPath[];
+  /** Stroke data of `exact`, from `strokesOf`. */
+  strokes?: StrokeData;
   morphs?: Morph[];
   delta?: Uint8Array;
 }
@@ -111,11 +119,11 @@ export const MORPHS: Readonly<Record<string, MorphFn>> = {
       own(FILL_PARAMS, setParams),
     ),
   // Restyles the corners and line ends. Apply it to a drawing before size.
-  roundness: (paths, params, setParams) =>
-    roundness(
-      paths,
-      resolveRoundnessParams(own(ROUNDNESS_PARAMS, setParams), params),
-    ),
+  // Without stored stroke data it computes them, which is slow.
+  roundness: (paths, params, setParams, strokes) => {
+    const P = resolveRoundnessParams(own(ROUNDNESS_PARAMS, setParams), params);
+    return roundness(paths, strokes ?? strokesOf(paths, P), P);
+  },
   // Scales the 24px drawing to px, then modulates by delta (px per side at
   // the target size) inside a px frame. The output is in px coordinates.
   size: (paths, params, setParams) => {
@@ -202,6 +210,7 @@ export function materialize(
         ]
       : [['weight', {delta: deltaForWeight(weightValue, P)}]];
   const morphs = v ? (v.morphs ?? []) : key === anchorKey ? [] : dflt;
+  const drawn = variants[sourceKey];
   let out: ExactPath[] = src;
   morphs.forEach(([name, params]) => {
     const fn = Object.prototype.hasOwnProperty.call(MORPHS, name)
@@ -210,7 +219,9 @@ export function materialize(
     if (!fn) {
       throw new Error('unknown morph: ' + name);
     }
-    out = fn(out, params ?? {}, o.params);
+    // The stored stroke data describe the drawn source, not a morphed one.
+    const strokes = out === drawn?.exact ? drawn.strokes : undefined;
+    out = fn(out, params ?? {}, o.params, strokes);
   });
   if (v && v.delta) {
     return {paths: decode(v.delta, out, src), source: 'delta', size};

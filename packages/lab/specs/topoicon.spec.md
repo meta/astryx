@@ -139,20 +139,33 @@ invariant says otherwise.
 - **INV12 — Roundness.** The roundness morph restyles corners and line ends of
   a drawing's exact paths. The default parameters return the drawing
   unchanged, and the renderer draws every glyph at its authored corners. One
-  centreline radius `r` per stroke corner drives both edges: at stroke width
-  `w` the outer radius is `r + w/2` and the inner radius is
-  `max(0, r − w/2)`. The parameters for the corner radius, the join and the
-  line ends are separate. With no radius and no round join, a corner that
-  turns `miterTurn` (100°) or less is fully sharp, and a narrower point grows
-  at most `tipLimit` (1u) past its drawn tip. No tip leaves the frame. A
-  drawing whose bounding box grows shrinks to its original box and keeps its
-  stroke width; a box that does not grow is not scaled. Circles, domes, pill
-  ends and scallops keep their curves, and a dot becomes a square only when
-  line ends are fully square. The number of parts and holes stays the same.
-  In a drawing of strokes, nodes minus edges of the stroke graph equals parts
-  minus holes.
+  centreline radius `r` per stroke corner drives both edges. `cornerScale`
+  is `k`, and the stroke width is `w`.
+  - Sharper corners (`k` below 1): the outer radius is `k·r + k·w/2` and the
+    inner radius is `max(0, k·r − w/2)`. At 0, a corner that turns
+    `miterTurn` (100°) or less is fully sharp, and a narrower point grows at
+    most `tipLimit` (1u) past its drawn tip. No tip leaves the frame.
+    Generated sharp corners are the default; a drawn sharp variant overrides
+    them.
+  - Softer corners (`k` above 1): radii stay concentric. The two edges of a
+    stroke corner, and other corners with the same arc centre and direction,
+    form one group. Every radius in a group grows by `r·(k − 1)`, or by less
+    when one member has no room on its sides. A sharp inner edge starts from
+    the outer radius less `w`, and is round only above 0.
+  - Line ends have their own parameter, which does not change corners. A dot
+    becomes a square only when line ends are fully square. Circles, domes,
+    pill ends and scallops keep their curves.
+  - A drawing whose bounding box grows shrinks to its original box and keeps
+    its stroke width; a box that does not grow is not scaled. The number of
+    parts and holes stays the same.
+  - The morph takes the drawing's stored stroke data as an input. The data
+    are plain JSON: the stroke width, and the line ends of each contour. In a
+    drawing of strokes, nodes minus edges of the stroke graph equals parts
+    minus holes.
+
   INV12 limit: line ends cut out of a solid, such as the check in a filled
   badge, keep their drawn shape.
+
 - **INV13 — Small sizes keep every part.** Below 24px the drawing grows about
   its centre (×1.2 at 12px, ×1.143 at 16px, ×1.111 at 20px, linear between)
   and stops at the frame on its long axis. Every part is kept; a part
@@ -260,7 +273,7 @@ Paths are under `packages/lab/src/topoicon/`.
 | INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
 | INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
 | INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
-| INV12      | `strokeGraph.test.ts`, `roundness.test.ts`                            | An unpaired stroke or a lost part             |
+| INV12      | `strokeGraph.test.ts`, `roundness.test.ts`                            | An unpaired stroke or arcs off one centre     |
 | INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
 | INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
 | INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |

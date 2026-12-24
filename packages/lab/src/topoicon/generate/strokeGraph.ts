@@ -3,8 +3,9 @@
 /**
  * @file strokeGraph.ts
  * @input Exact SVG paths of a stroke drawing stored as outlines
- * @output Exports `outlineLoops`, `strokeGraph`, `eulerHolds`, the graph's
- *   parameters and the vector helpers of the roundness modules
+ * @output Exports `outlineLoops`, `strokeGraph`, `strokeDataOf`,
+ *   `eulerHolds`, the graph's parameters and the vector helpers of the
+ *   roundness modules
  * @position Internal to Lab, build time only; read by cornerFeatures.ts
  *
  * An outline of a stroke drawing is a planar map. Each contour is a face.
@@ -388,6 +389,25 @@ export interface StrokeGraph {
   holes: number;
   /** Sides without exactly one partner. 0 means that every stroke is known. */
   unpaired: number;
+}
+
+/** What the roundness morph reads of one contour. Lengths are SVG units along it. */
+export interface ContourStrokes {
+  /** Where each line end starts and stops, from the start of the contour. */
+  ends: Array<[number, number]>;
+  /** Share of the contour that is the side of a stroke. */
+  strokeShare: number;
+}
+
+/**
+ * The part of the stroke graph that a morph needs, as plain JSON data. The
+ * graph is slow to compute, so store this next to the drawing.
+ */
+export interface StrokeData {
+  /** The stroke width, or null when the drawing has no stroke. */
+  width: number | null;
+  /** One entry per contour, in the order of the drawing's path data. */
+  contours: ContourStrokes[];
 }
 
 interface Edge {
@@ -776,6 +796,27 @@ export function strokeGraph(
     holes,
     unpaired: sides.filter(isUnpaired).length,
   };
+}
+
+/** The stored form of the graph of `loops`. */
+export function strokeDataOf(
+  loops: readonly OutlineLoop[],
+  graph: StrokeGraph,
+): StrokeData {
+  const contours = loops.map((_, i): ContourStrokes => ({
+    ends: [],
+    strokeShare: graph.sides
+      .filter(s => s.loop === i)
+      .reduce((n, s) => n + s.share, 0),
+  }));
+  if (!graph.unpaired) {
+    graph.nodes.forEach(({degree, sectors: [{from, to}]}) => {
+      if (degree === 1 && from.loop === to.loop) {
+        contours[from.loop].ends.push([from.to, to.from]);
+      }
+    });
+  }
+  return {width: graph.width, contours};
 }
 
 /** Euler's formula for a stroke drawing: vertices minus edges is parts minus holes. */

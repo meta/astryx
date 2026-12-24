@@ -2,15 +2,22 @@
 
 /**
  * @file roundness.ts
- * @input A drawing's exact paths and the roundness parameters
- * @output Exports `roundness`, `prepareRoundness`, `applyRoundness` and the
- *   parameter table
+ * @input A drawing's exact paths, its stored stroke data and the roundness
+ *   parameters
+ * @output Exports `roundness`, `strokesOf`, `prepareRoundness`,
+ *   `applyRoundness` and the parameter table
  * @position Internal to Lab, build time only; the `roundness` morph of the
  *   variant build
  *
  * Restyles the corners and line ends of a stroke drawing stored as outlines.
  * One centreline radius r per stroke corner gives both edges: the outer edge
- * gets r plus half the stroke, the inner edge r minus half the stroke.
+ * gets r plus half the stroke, the inner edge r minus half the stroke. The
+ * half stroke of the outer edge shrinks with the corner, so a corner can
+ * become sharp. When corners get softer, all corners around one centre move
+ * by the same amount, so their radii stay concentric.
+ *
+ * The stroke graph is slow. `strokesOf` computes what the morph needs of it
+ * once; the morph takes that as an input.
  * Circles, domes, pill ends and scallops keep their curves.
  */
 
@@ -37,10 +44,12 @@ import {
   distance,
   flattenSegment,
   outlineLoops,
+  strokeDataOf,
   strokeGraph,
   sub,
   unit,
   type OutlineLoop,
+  type StrokeData,
 } from './strokeGraph';
 import type {Bounds} from './geometry';
 import type {ExactPath, Point} from '../format/types';
@@ -59,14 +68,7 @@ export const PARAMS = {
     default: 1,
     min: 0,
     max: 3,
-    doc: 'Multiplier on the centreline radius of every stroke corner. 0 = no radius.',
-  },
-  joinRound: {
-    type: 'number',
-    default: 1,
-    min: 0,
-    max: 1,
-    doc: 'Share of half the stroke width that the outer edge of a corner adds to the centreline radius. 1 = a round join; 0 = a mitered join.',
+    doc: 'Multiplier on the centreline radius of every stroke corner. 0 = sharp; above 1 = softer.',
   },
   endRound: {
     type: 'number',
@@ -157,14 +159,26 @@ export interface PreparedRoundness {
   drawing: DrawingFeatures;
 }
 
+/** Computes the stroke data of a drawing. Slow: store the result. Only the graph parameters matter here. */
+export function strokesOf(
+  paths: readonly ExactPath[],
+  params?: RoundnessParams,
+): StrokeData {
+  const loops = outlineLoops(paths);
+  return strokeDataOf(
+    loops,
+    strokeGraph(loops, params ?? resolveRoundnessParams()),
+  );
+}
+
 /** Finds the corners and line ends once. Only the detection parameters matter here. */
 export function prepareRoundness(
   paths: readonly ExactPath[],
+  strokes: StrokeData,
   params?: RoundnessParams,
 ): PreparedRoundness {
   const P = params ?? resolveRoundnessParams();
-  const loops = outlineLoops(paths);
-  return {paths, drawing: findFeatures(loops, strokeGraph(loops, P), P)};
+  return {paths, drawing: findFeatures(outlineLoops(paths), strokes, P)};
 }
 
 // ----------------------------------------------------------------- radii
@@ -192,39 +206,39 @@ function tipRadius(c: Corner, radius: number, P: RoundnessParams): number {
   return Math.max(radius, c.radius - room / reach);
 }
 
-/** The new outline radius of a corner, before the room on its sides is known. */
-function targetRadius(
+/** The drawn centreline radius of the stroke corner that `c` is an edge of. */
+function centrelineRadius(c: Corner, strokeWidth: number): number {
+  const half = (c.width ?? strokeWidth) / 2;
+  const outer = c.turn > 0 ? c : c.mate;
+  if (outer) {
+    return Math.max(0, outer.radius - half);
+  }
+  return c.radius > 0 ? c.radius + half : 0;
+}
+
+/** The radius of a corner that gets sharper: cornerScale below 1. */
+function sharperRadius(
   c: Corner,
   strokeWidth: number,
   P: RoundnessParams,
 ): number {
-  if (P.cornerScale === 1 && P.joinRound === 1) {
-    return c.radius;
-  }
   const half = (c.width ?? strokeWidth) / 2;
-  const outer = c.turn > 0 ? c : c.mate;
-  const drawn =
-    outer && outer.radius > 0
-      ? Math.max(0, outer.radius - half)
-      : c.turn < 0 && c.radius > 0
-        ? c.radius + half
-        : 0;
-  const centreline = drawn * P.cornerScale;
-  if (c.turn < 0) {
-    return Math.max(0, centreline - half);
-  }
-  return tipRadius(c, centreline + Math.min(half, c.radius) * P.joinRound, P);
+  const centreline = centrelineRadius(c, strokeWidth) * P.cornerScale;
+  return c.turn > 0
+    ? tipRadius(c, centreline + Math.min(half, c.radius) * P.cornerScale, P)
+    : Math.min(c.radius, Math.max(0, centreline - half));
 }
 
 /**
- * Limits the radii so that two corners on one straight side do not overlap.
- * Each corner may use half of the side, and what the other one leaves free.
+ * The longest tangent of each corner, so that two corners on one straight
+ * side do not overlap. Each corner may use half of the side, and what the
+ * other one does not want. A sharp junction wants nothing.
  */
-function limitToSides(
+function roomOnSides(
   features: readonly Feature[],
-  radii: Map<Corner, number>,
+  wanted: ReadonlyMap<Corner, number>,
+  room: Map<Corner, number>,
 ): void {
-  const room = new Map<Corner, number>();
   const n = features.length;
   features.forEach((x, i) => {
     if (!x.side) {
@@ -239,62 +253,98 @@ function limitToSides(
       if (!c) {
         return;
       }
+      let share = drawn;
       // A curved side keeps what the drawing uses; it cannot be cut shorter.
-      const taken = other ? tangentLength(other, radii.get(other) ?? 0) : 0;
-      const share = x.line
-        ? Math.max(other ? free / 2 : free, free - taken, drawn)
-        : drawn;
+      if (x.line) {
+        const used = other ? tangentLength(other, other.radius) : 0;
+        const wants = other ? tangentLength(other, wanted.get(other) ?? 0) : 0;
+        share = Math.max(Math.min(free / 2, free - used), free - wants, drawn);
+      }
       room.set(c, Math.min(room.get(c) ?? Infinity, share));
     };
     limit(first, second, first?.after ?? 0);
     limit(second, first, second?.before ?? 0);
   });
-  room.forEach((max, c) => {
-    const r = radii.get(c) ?? 0;
-    if (tangentLength(c, r) > max + 1e-6) {
-      // The drawn radius fits, also where the fitted tip says that it does not.
-      const fit = max / Math.tan(Math.abs(c.turn) / 2);
-      radii.set(c, Math.max(fit, Math.min(r, c.radius)));
-    }
-  });
 }
 
 /**
- * Gives both edges of a stroke corner the smaller of their centreline radii
- * when one of them has no room to grow, so the stroke keeps its width.
+ * The radii of softer corners: cornerScale above 1. Every radius in a group
+ * grows together, so the arcs keep one centre. The member with the
+ * least room limits that amount for the whole group.
  */
-function matchEdges(
-  corners: readonly Corner[],
-  radii: Map<Corner, number>,
-  targets: ReadonlyMap<Corner, number>,
+function softerRadii(
+  {loops, groups, strokeWidth}: DrawingFeatures,
   P: RoundnessParams,
-): void {
-  corners.forEach(outer => {
-    const inner = outer.mate;
-    if (outer.turn <= 0 || !inner || outer.width === null) {
-      return;
-    }
-    const half = outer.width / 2;
-    const join = half * P.joinRound;
-    const ro = radii.get(outer) ?? 0;
-    const ri = radii.get(inner) ?? 0;
-    const innerIsLimited = ri < (targets.get(inner) ?? 0) - 1e-6;
-    const centreline = Math.min(ro - join, innerIsLimited ? ri + half : ro);
-    if (ro > outer.radius) {
-      radii.set(outer, Math.max(outer.radius, centreline + join));
-    }
-    if (ri > inner.radius) {
-      // The inner edge grows no more than the centreline does.
-      const growth = centreline - Math.max(0, outer.radius - half);
-      radii.set(
-        inner,
-        Math.max(
-          inner.radius,
-          Math.min(ri, centreline - half, inner.radius + growth),
-        ),
-      );
+): Map<Corner, number> {
+  // The outer edge of these strokes is a dome, so the inner edge does not grow alone.
+  const alone = new Set(
+    loops.flatMap(({loop, knockout, features}) =>
+      loop.hole && !knockout
+        ? (features?.flatMap(f =>
+            f.corner && !f.corner.mate ? f.corner : [],
+          ) ?? [])
+        : [],
+    ),
+  );
+  // An arc centre is radius / cos(turn / 2) from the tip. The two edges turn a
+  // little differently in stored loops, so the same shift of the centre needs
+  // this share of the growth.
+  const leads = groups.map(group =>
+    group.reduce((a, b) => (b.offsetRadius > a.offsetRadius ? b : a)),
+  );
+  const share = (c: Corner, i: number): number =>
+    Math.cos(c.turn / 2) / Math.cos(leads[i].turn / 2);
+  const radiiFor = (growth: readonly number[]): Map<Corner, number> =>
+    new Map(
+      groups.flatMap((group, i) =>
+        group.map((c): [Corner, number] => [
+          c,
+          growth[i] > 0
+            ? Math.max(0, c.offsetRadius + growth[i] * share(c, i))
+            : c.radius,
+        ]),
+      ),
+    );
+  const wanted = groups.map((group, i) =>
+    group.every(c => alone.has(c))
+      ? 0
+      : centrelineRadius(leads[i], strokeWidth) * (P.cornerScale - 1),
+  );
+  // The room of every contour comes first: a group can span several contours.
+  const room = new Map<Corner, number>();
+  const wantedRadii = radiiFor(wanted);
+  loops.forEach(({features}) => {
+    if (features) {
+      roomOnSides(features, wantedRadii, room);
     }
   });
+  const most = (c: Corner): number =>
+    (room.get(c) ?? Infinity) / Math.tan(Math.abs(c.turn) / 2) - c.offsetRadius;
+  return radiiFor(
+    groups.map((group, i) =>
+      Math.max(
+        0,
+        Math.min(wanted[i], ...group.map(c => most(c) / share(c, i))),
+      ),
+    ),
+  );
+}
+
+/** The new outline radius of every corner. */
+export function cornerRadii(
+  drawing: DrawingFeatures,
+  P: RoundnessParams,
+): Map<Corner, number> {
+  return P.cornerScale > 1
+    ? softerRadii(drawing, P)
+    : new Map(
+        drawing.corners.map(c => [
+          c,
+          P.cornerScale === 1
+            ? c.radius
+            : sharperRadius(c, drawing.strokeWidth, P),
+        ]),
+      );
 }
 
 // -------------------------------------------------------------- contours
@@ -669,30 +719,11 @@ export function applyRoundness(
   params?: RoundnessParams,
 ): ExactPath[] {
   const P = params ?? resolveRoundnessParams();
-  if (P.cornerScale === 1 && P.joinRound === 1 && P.endRound === 1) {
+  if (P.cornerScale === 1 && P.endRound === 1) {
     return paths.map(p => ({...p}));
   }
-  const {loops, corners, strokeWidth} = drawing;
-  const targets = new Map(
-    corners.map(c => [c, targetRadius(c, strokeWidth, P)]),
-  );
-  const radii = new Map(targets);
-  loops.forEach(({loop, knockout, features}) => {
-    if (!features) {
-      return;
-    }
-    if (loop.hole && !knockout) {
-      // The outer edge of this stroke is a dome, so the inner edge does not grow alone.
-      features.forEach(({corner}) => {
-        if (corner && !corner.mate) {
-          const r = radii.get(corner) ?? 0;
-          radii.set(corner, Math.min(r, corner.radius));
-        }
-      });
-    }
-    limitToSides(features, radii);
-  });
-  matchEdges(corners, radii, targets, P);
+  const {loops, strokeWidth} = drawing;
+  const radii = cornerRadii(drawing, P);
   const rings = loops
     .filter(l => l.loop.hole && !l.features)
     .map(l => centreOf(boundsOf(pointsOf(l.loop.segs))));
@@ -724,11 +755,12 @@ export function applyRoundness(
   });
 }
 
-/** The roundness morph: `applyRoundness(prepareRoundness(paths, params), params)`. */
+/** The roundness morph. `strokes` is the stored result of `strokesOf(paths)`. */
 export function roundness(
   paths: readonly ExactPath[],
+  strokes: StrokeData,
   params?: RoundnessParams,
 ): ExactPath[] {
   const P = params ?? resolveRoundnessParams();
-  return applyRoundness(prepareRoundness(paths, P), P);
+  return applyRoundness(prepareRoundness(paths, strokes, P), P);
 }

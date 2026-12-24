@@ -14,15 +14,19 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 
-import {parse} from './modulate';
+import {cornerCentre} from './cornerFeatures';
+import {arcCenter, parse} from './modulate';
 import {
   PARAMS,
   applyRoundness,
+  cornerRadii,
   prepareRoundness,
   resolveRoundnessParams,
-  roundness,
+  roundness as morph,
+  strokesOf,
   type PreparedRoundness,
   type RoundnessParamName,
+  type RoundnessParams,
 } from './roundness';
 import {flattenSegment, outlineLoops, strokeGraph} from './strokeGraph';
 import {MORPHS, materialize} from './variantBuild';
@@ -32,8 +36,11 @@ import type {ExactPath, Loop, Point} from '../format/types';
 
 const ROUND = {cornerScale: 1.75};
 const CRISP = {cornerScale: 0.35};
-const SHARP = {cornerScale: 0, joinRound: 0, endRound: 0};
+const SHARP = {cornerScale: 0, endRound: 0};
 const LEVELS = {round: ROUND, crisp: CRISP, sharp: SHARP};
+
+const roundness = (paths: ExactPath[], params: RoundnessParams) =>
+  morph(paths, strokesOf(paths), params);
 
 interface Drawing {
   id: string;
@@ -49,7 +56,7 @@ const DRAWINGS: Drawing[] = [
     exactPathsOf(file, variant).map(({name, paths}) => ({
       id: `${set} ${variant} ${name}`,
       paths,
-      prepared: prepareRoundness(paths),
+      prepared: prepareRoundness(paths, strokesOf(paths)),
     })),
   ),
 );
@@ -261,29 +268,30 @@ describe('roundness: corners', () => {
     expect(
       arcRadii(roundness(FRAME, resolveRoundnessParams({cornerScale: 1.5}))),
     ).toEqual([4, 2]);
-    // r = 2 * 0.25 = 0.5: the inner edge has no radius left.
+    // r = 0.5 and the outer edge adds a quarter of half the stroke. The
+    // inner edge has no radius left.
     expect(
       arcRadii(roundness(FRAME, resolveRoundnessParams({cornerScale: 0.25}))),
-    ).toEqual([1.5]);
-    // Without a round join the outer edge has the centreline radius.
-    expect(
-      arcRadii(
-        roundness(
-          FRAME,
-          resolveRoundnessParams({cornerScale: 0.25, joinRound: 0}),
-        ),
-      ),
-    ).toEqual([0.5]);
+    ).toEqual([0.75]);
+  });
+
+  it('corners do not depend on the line ends', () => {
+    for (const cornerScale of [0, 0.5, 1.5]) {
+      const [a, b] = [0, 1].map(endRound =>
+        roundness(FRAME, resolveRoundnessParams({cornerScale, endRound})),
+      );
+      expect(a).toEqual(b);
+    }
   });
 
   it('uses the stroke width of the drawing: 1.5 for Heroicons', () => {
     const d = drawing('heroicons outline folder-plus');
     expect(d.prepared.drawing.strokeWidth).toBeCloseTo(1.5, 1);
-    // With no centreline radius left, a round join is half a stroke.
-    const [w, h] = size(d.paths);
-    const joins = arcRadii(styled(d, {cornerScale: 0}));
-    expect([w, h].every(v => v > 0)).toBe(true);
-    expect(Math.max(...joins)).toBeLessThan(0.85);
+    for (const c of d.prepared.drawing.corners) {
+      if (c.width !== null) {
+        expect(c.width).toBeCloseTo(1.5, 0);
+      }
+    }
   });
 
   it('a right-angled corner becomes fully sharp', () => {
@@ -359,6 +367,132 @@ describe('roundness: corners', () => {
   });
 });
 
+describe('roundness: softer corners', () => {
+  const SOFT = [1.1, 1.25, 1.5, 1.75, 2.5, 3];
+
+  it.each(SOFT)('%s keeps the arcs of a group around one centre', scale => {
+    let pairs = 0;
+    for (const d of DRAWINGS) {
+      const radii = cornerRadii(
+        d.prepared.drawing,
+        resolveRoundnessParams({cornerScale: scale}),
+      );
+      for (const [first, ...others] of d.prepared.drawing.groups) {
+        for (const c of others) {
+          const [a, b] = [first, c].map(x => radii.get(x) ?? 0);
+          if (!(a > 0 && b > 0)) {
+            continue;
+          }
+          pairs++;
+          // Stored loops are rounded, so two arcs can start slightly apart.
+          const apart = (ra: number, rb: number): Point => {
+            const [p, q] = [
+              cornerCentre(first, ra).centre,
+              cornerCentre(c, rb).centre,
+            ];
+            return [p[0] - q[0], p[1] - q[1]];
+          };
+          const now = apart(a, b);
+          const drawn = apart(first.offsetRadius, c.offsetRadius);
+          expect(
+            Math.hypot(now[0] - drawn[0], now[1] - drawn[1]),
+            d.id,
+          ).toBeLessThan(0.05);
+        }
+      }
+    }
+    expect(pairs).toBeGreaterThan(200);
+  });
+
+  it.each(['calendar', 'lock', 'credit-card', 'smartphone'])(
+    '%s: every inner arc of the output has the centre of an outer one',
+    name => {
+      const d = drawing('lucide outline ' + name);
+      for (const cornerScale of SOFT) {
+        let at: Point = [0, 0];
+        const arcs = parse(styled(d, {cornerScale})[0].d).flatMap(s => {
+          const from = at;
+          at = s.kind === 'Z' ? at : s.end;
+          const centre = s.kind === 'A' ? arcCenter(from, s) : null;
+          return s.kind === 'A' && centre
+            ? [{inner: s.arc.sweep === 0, cx: centre[0], cy: centre[1]}]
+            : [];
+        });
+        const inner = arcs.filter(a => a.inner);
+        expect(inner.length).toBeGreaterThan(0);
+        for (const a of inner) {
+          expect(
+            arcs.some(
+              b => !b.inner && Math.hypot(a.cx - b.cx, a.cy - b.cy) < 0.05,
+            ),
+            `${name} at ${cornerScale}`,
+          ).toBe(true);
+        }
+      }
+    },
+  );
+
+  it('one edge without room limits the whole group', () => {
+    // The outer edge is 10 wide and has room for a radius of 5. The inner
+    // edge is 6 wide, so it stops at 3 and holds the outer one at 4.
+    const small: ExactPath[] = [
+      {
+        rule: 'evenodd',
+        d: 'M10 7h4a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3zM11 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2z',
+      },
+    ];
+    expect(
+      arcRadii(roundness(small, resolveRoundnessParams({cornerScale: 3}))),
+    ).toEqual([4, 3]);
+  });
+
+  it('a sharp inner edge starts to round when its virtual radius passes zero', () => {
+    // Outer radius 1.5, stroke 2: the inner edge starts at -0.5.
+    const frame: ExactPath[] = [
+      {
+        rule: 'evenodd',
+        d: 'M3.5 2h17a1.5 1.5 0 0 1 1.5 1.5v17a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 20.5v-17A1.5 1.5 0 0 1 3.5 2zM4 4v16h16V4z',
+      },
+    ];
+    const at = (cornerScale: number) =>
+      arcRadii(roundness(frame, resolveRoundnessParams({cornerScale})));
+    expect(at(1.5)).toEqual([1.75]);
+    expect(at(3)).toEqual([2.5, 0.5]);
+  });
+
+  it('a sharp junction leaves the whole side to its neighbour', () => {
+    // The bar of calendar meets the frame above the bottom corners.
+    const d = drawing('lucide outline calendar');
+    const radii = cornerRadii(
+      d.prepared.drawing,
+      resolveRoundnessParams(ROUND),
+    );
+    const outer = d.prepared.drawing.corners.filter(
+      c => c.turn > 0 && c.mate && c.radius > 2,
+    );
+    expect(outer.length).toBe(4);
+    for (const c of outer) {
+      expect(radii.get(c)).toBeCloseTo(4.5, 1);
+    }
+  });
+});
+
+describe('roundness: stored stroke data', () => {
+  it('survives JSON and gives the same result', () => {
+    for (const d of DRAWINGS.slice(0, 20)) {
+      const stored = JSON.parse(JSON.stringify(strokesOf(d.paths)));
+      expect(
+        morph(d.paths, stored, resolveRoundnessParams(SHARP)),
+        d.id,
+      ).toEqual(styled(d, SHARP));
+    }
+  });
+
+  it('refuses the data of another drawing', () => {
+    expect(() => morph(FRAME_AND_LINE, strokesOf(FRAME))).toThrow(/contours/);
+  });
+});
+
 describe('roundness: curves', () => {
   it.each([
     'lucide outline circle',
@@ -404,7 +538,7 @@ describe('roundness: line ends', () => {
     expect(arcRadii([ends[1]])).toEqual([]);
     const corners = roundness(
       FRAME_AND_LINE,
-      resolveRoundnessParams({cornerScale: 0, joinRound: 0}),
+      resolveRoundnessParams({cornerScale: 0}),
     );
     expect(corners[0]).not.toEqual(FRAME_AND_LINE[0]);
     expect(corners[1]).toEqual(FRAME_AND_LINE[1]);
@@ -464,14 +598,36 @@ describe('roundness: the variant build', () => {
     const sharp = materialize(
       {variants: {...icon.variants, sharp: {morphs}}},
       {style: 'sharp'},
-      {params: {cornerScale: 0, joinRound: 1, strokePer100: 0.25}},
+      {params: {cornerScale: 0, strokePer100: 0.25}},
     );
     expect(sharp.source).toBe('generated');
     expect(arcRadii(sharp.paths)).toEqual([4, 2]);
     expect(
-      arcRadii(MORPHS.roundness(FRAME, {}, {cornerScale: 0})),
+      arcRadii(MORPHS.roundness(FRAME, {}, {cornerScale: 1.5})),
       'the set value applies',
-    ).toEqual([1]);
+    ).toEqual([4, 2]);
+  });
+
+  it('reads the stroke data stored with the drawn source, on that source only', () => {
+    // Data with a wrong number of contours show whether the morph reads them.
+    const wrong = {width: 2, contours: []};
+    const build = (morphs: Array<[string, Record<string, number>]>) =>
+      materialize(
+        {
+          variants: {
+            outline: {exact: FRAME, strokes: wrong},
+            soft: {morphs},
+          },
+        },
+        {style: 'soft'},
+      );
+    expect(() => build([['roundness', ROUND]])).toThrow(/contours/);
+    expect(() =>
+      build([
+        ['weight', {delta: 0.1}],
+        ['roundness', ROUND],
+      ]),
+    ).not.toThrow();
   });
 
   it('declares every parameter; unknown names are refused; values are clamped', () => {

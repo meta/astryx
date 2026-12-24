@@ -2,7 +2,7 @@
 
 /**
  * @file cornerFeatures.ts
- * @input Outline loops and their stroke graph
+ * @input Outline loops and the stored data of their stroke graph
  * @output Exports `findFeatures` (the sides, corners, line ends and cut
  *   corners of each contour) and the detection parameters
  * @position Internal to Lab, build time only; read by roundness.ts
@@ -35,7 +35,7 @@ import {
   turnBetween,
   unit,
   type OutlineLoop,
-  type StrokeGraph,
+  type StrokeData,
 } from './strokeGraph';
 import type {Point} from '../format/types';
 
@@ -226,6 +226,13 @@ export const DETECT_PARAMS = {
     max: 2,
     doc: 'Largest difference between the stroke widths on the two sides of a corner.',
   },
+  centreTolerance: {
+    type: 'number',
+    default: 0.3,
+    min: 0,
+    max: 2,
+    doc: 'Corners in one direction share a centre when their arc centres are this close.',
+  },
   minCounterShare: {
     type: 'number',
     default: 0.3,
@@ -273,6 +280,12 @@ export interface Corner {
   after: number;
   /** The drawn radius; 0 for two sides that meet at a point. */
   radius: number;
+  /**
+   * The radius that moves with the centreline radius. It is the drawn one,
+   * but a sharp inner edge has the outer radius less the stroke width, which
+   * is negative: it starts to round once this passes zero.
+   */
+  offsetRadius: number;
   turn: number;
   /** The same stroke corner on the other side of the ink. */
   mate: Corner | null;
@@ -326,6 +339,8 @@ export interface LoopFeatures {
 export interface DrawingFeatures {
   loops: LoopFeatures[];
   corners: Corner[];
+  /** Every corner once: corners whose arcs share a centre are one group. */
+  groups: Corner[][];
   /** Stroke width that applies where a corner has no mate. */
   strokeWidth: number;
 }
@@ -695,12 +710,18 @@ function bendCorner(
   const x = features[i];
   const p = at(features, i - 1);
   const n = at(features, i + 1);
-  const turn = Math.abs(x.turn);
-  if (turn < D.minCornerTurn * DEG || turn > D.maxCornerTurn * DEG) {
-    return null;
-  }
   const a = p.line ? p.b : x.a;
   const b = n.line ? n.a : x.b;
+  // The bend can start or end at an angle to its side; the corner is between the sides.
+  const signed = turnBetween(a, b);
+  const turn = Math.abs(signed);
+  if (
+    Math.sign(signed) !== Math.sign(x.turn) ||
+    turn < D.minCornerTurn * DEG ||
+    turn > D.maxCornerTurn * DEG
+  ) {
+    return null;
+  }
   const [before, after] = meet(x.p0, a, x.p1, b);
   if (!(before > 0 && after > 0)) {
     return null;
@@ -730,7 +751,8 @@ function bendCorner(
     before,
     after,
     radius,
-    turn: x.turn,
+    offsetRadius: radius,
+    turn: signed,
     mate: null,
     width: null,
   };
@@ -839,33 +861,66 @@ function pairCorners(
     if (c.mate) {
       c.width = c.mate.width = width;
       c.mate.mate = c;
+      if (c.mate.radius === 0) {
+        c.mate.offsetRadius = Math.min(0, c.radius - width);
+      }
     }
   });
+}
+
+/** The centre of a corner's arc, and the direction from it to the tip. */
+export function cornerCentre(
+  c: Corner,
+  radius: number,
+): {centre: Point; out: Point} {
+  const out = unit(sub(c.a, c.b));
+  return {centre: along(c.tip, out, -radius / Math.cos(c.turn / 2)), out};
+}
+
+/** Groups the two edges of each stroke corner, and corners in one direction with the same arc centre. */
+function groupCorners(corners: readonly Corner[], D: DetectParams): Corner[][] {
+  const groups: Corner[][] = [];
+  const isRound = (c: Corner): boolean => c.radius > 0 || c.mate !== null;
+  corners.forEach(c => {
+    const {centre, out} = cornerCentre(c, c.offsetRadius);
+    const joins = (e: Corner): boolean => {
+      if (e.mate === c) {
+        return true;
+      }
+      const other = cornerCentre(e, e.offsetRadius);
+      return (
+        isRound(c) &&
+        isRound(e) &&
+        dot(out, other.out) > PARALLEL_COS &&
+        Math.abs(Math.abs(c.turn) - Math.abs(e.turn)) < SMOOTH_TURN &&
+        distance(centre, other.centre) < D.centreTolerance
+      );
+    };
+    const own = groups.filter(g => g.some(joins));
+    own.forEach(g => groups.splice(groups.indexOf(g), 1));
+    groups.push([...own.flat(), c]);
+  });
+  return groups;
 }
 
 /** Finds the sides, corners, line ends and cut corners of a drawing. */
 export function findFeatures(
   loops: readonly OutlineLoop[],
-  graph: StrokeGraph,
+  strokes: StrokeData,
   D: DetectParams,
 ): DrawingFeatures {
-  const graphWidth = graph.width ?? 0;
-  const ends = loops.map((): Array<[number, number]> => []);
-  if (!graph.unpaired) {
-    graph.nodes.forEach(({degree, sectors: [{from, to}]}) => {
-      if (degree === 1 && from.loop === to.loop) {
-        ends[from.loop].push([from.to, to.from]);
-      }
-    });
+  if (strokes.contours.length !== loops.length) {
+    throw new Error(
+      `stroke data has ${strokes.contours.length} contours, the drawing has ${loops.length}`,
+    );
   }
+  const graphWidth = strokes.width ?? 0;
   const found = loops.map((loop, i): LoopFeatures => {
-    const share = graph.sides
-      .filter(s => s.loop === i)
-      .reduce((n, s) => n + s.share, 0);
+    const {ends, strokeShare} = strokes.contours[i];
     return {
       loop,
-      knockout: loop.hole && share < D.minCounterShare,
-      features: featuresOf(loop, ends[i], graphWidth, D),
+      knockout: loop.hole && strokeShare < D.minCounterShare,
+      features: featuresOf(loop, ends, graphWidth, D),
     };
   });
   const lines = found.flatMap(l => l.features?.filter(f => f.line) ?? []);
@@ -891,6 +946,7 @@ export function findFeatures(
             before: 0,
             after: 0,
             radius: 0,
+            offsetRadius: 0,
             turn,
             mate: null,
             width: null,
@@ -931,6 +987,7 @@ export function findFeatures(
   return {
     loops: found,
     corners,
+    groups: groupCorners(corners, D),
     strokeWidth: median(widths) ?? graphWidth,
   };
 }
