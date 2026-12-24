@@ -1106,7 +1106,6 @@ export function Tokenizer<T extends SearchableItem>({
       ? joinAriaIDs(fieldLabelId, ariaLabelledByProp)
       : undefined;
   const inputRef = useRef<HTMLInputElement>(null);
-  const isWritingBackRef = useRef(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -1787,27 +1786,18 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
-  // Takes the delimited values out of `text`, the input's text after an edit.
-  // They become tokens under handleAdd's create rules. What follows the last
-  // delimiter stays in the input. A single-line input turns a line break into
-  // a space, so values do too. Returns false when `text` has no delimiter.
-  const splitIntoTokens = (input: HTMLInputElement, text: string) => {
-    if (isWritingBackRef.current) {
-      return false;
-    }
-    const segments =
-      hasCreate && delimiters != null && !isDisabled
-        ? splitOnDelimiters(text, delimiters)
-        : null;
+  // The delimited values become tokens under handleAdd's create rules; the
+  // last segment stays in the input. A single-line input turns a line break
+  // into a space, so values do too. Returns false when nothing splits.
+  const commitSegments = (
+    input: HTMLInputElement,
+    segments: string[] | null | undefined,
+  ) => {
     if (segments == null) {
       return false;
     }
     const values = segments.map(segment => segment.replace(/\r\n?|\n/g, ' '));
-    // The write-back fires an input event, which must not split the
-    // remainder again: a pasted line break that became a space would.
-    isWritingBackRef.current = true;
     setInputValue(input, values.pop() ?? '');
-    isWritingBackRef.current = false;
     const seen = new Set(selectedLabels);
     const created: T[] = [];
     for (const segment of values) {
@@ -1839,6 +1829,19 @@ export function Tokenizer<T extends SearchableItem>({
       queueMicrotask(() => announce(message));
     }
     return true;
+  };
+  const splits = hasCreate && delimiters != null && !isDisabled;
+  // A typed edit splits only at the delimiter that ends at the caret, so the
+  // text before it stays one value. Only a pasted line break the input
+  // flattened leaves a delimiter (a space) inside it, so a space rejoins it.
+  const splitTyped = (input: HTMLInputElement) => {
+    const caret = input.selectionStart ?? input.value.length;
+    const before = splits
+      ? splitOnDelimiters(input.value.slice(0, caret), delimiters)
+      : null;
+    if (before?.pop() === '') {
+      commitSegments(input, [before.join(' '), input.value.slice(caret)]);
+    }
   };
   // The input's text with `inserted` over its selection.
   const withInserted = (input: HTMLInputElement, inserted: string) =>
@@ -2208,15 +2211,15 @@ export function Tokenizer<T extends SearchableItem>({
                     onInput={composeEventHandlers(
                       rest.onInput,
                       (event: React.FormEvent<HTMLInputElement>) => {
-                        const {inputType, isComposing} =
-                          event.nativeEvent as InputEvent;
-                        // A paste splits in onPaste, from its own text; its
-                        // input event carries text the input has flattened.
-                        if (!isComposing && inputType !== 'insertFromPaste') {
-                          splitIntoTokens(
-                            event.currentTarget,
-                            event.currentTarget.value,
-                          );
+                        // Only typing splits here. A paste splits in
+                        // onPaste from its own text, a deletion splits
+                        // nothing, and the split's own write-back and an
+                        // input method's text carry no typed delimiter.
+                        if (
+                          (event.nativeEvent as InputEvent).inputType ===
+                          'insertText'
+                        ) {
+                          splitTyped(event.currentTarget);
                         }
                       },
                     )}
@@ -2224,11 +2227,15 @@ export function Tokenizer<T extends SearchableItem>({
                       rest.onPaste,
                       (event: React.ClipboardEvent<HTMLInputElement>) => {
                         if (
-                          splitIntoTokens(
+                          splits &&
+                          commitSegments(
                             event.currentTarget,
-                            withInserted(
-                              event.currentTarget,
-                              event.clipboardData.getData('text'),
+                            splitOnDelimiters(
+                              withInserted(
+                                event.currentTarget,
+                                event.clipboardData.getData('text'),
+                              ),
+                              delimiters,
                             ),
                           )
                         ) {
@@ -2239,10 +2246,7 @@ export function Tokenizer<T extends SearchableItem>({
                     onCompositionEnd={composeEventHandlers(
                       rest.onCompositionEnd,
                       (event: React.CompositionEvent<HTMLInputElement>) => {
-                        splitIntoTokens(
-                          event.currentTarget,
-                          event.currentTarget.value,
-                        );
+                        splitTyped(event.currentTarget);
                       },
                     )}
                     anchorRef={wrapperRef}

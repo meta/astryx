@@ -74,6 +74,30 @@ function paste(text: string) {
   fireEvent.paste(input(), {clipboardData: {getData: () => text}});
 }
 
+// Types each character at the caret as a browser does: the value changes,
+// the caret moves past it, then an `insertText` input event fires. It writes
+// through the native setter, so the field's own write-back stays in place.
+function typeText(text: string) {
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set;
+  for (const data of text) {
+    const field = input();
+    const caret = field.selectionStart ?? field.value.length;
+    setValue?.call(
+      field,
+      field.value.slice(0, caret) + data + field.value.slice(caret),
+    );
+    field.setSelectionRange(caret + 1, caret + 1);
+    act(() => {
+      field.dispatchEvent(
+        new InputEvent('input', {bubbles: true, inputType: 'insertText', data}),
+      );
+    });
+  }
+}
+
 function labels(items: SearchableItem[]): string[] {
   return items.map(item => item.label);
 }
@@ -85,9 +109,8 @@ function politeRegion(): HTMLElement | null {
 describe('Tokenizer delimiters', () => {
   it('creates a token when a comma is typed, and keeps the text after it', async () => {
     const onChange = vi.fn();
-    const user = userEvent.setup();
     render(<Field delimiters={[',']} onChange={onChange} />);
-    await user.type(input(), 'apple,ban');
+    typeText('apple,ban');
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(labels(onChange.mock.calls[0][0])).toEqual(['apple']);
     expect(onChange.mock.calls[0][1]).toMatchObject({
@@ -99,9 +122,8 @@ describe('Tokenizer delimiters', () => {
 
   it('splits on a delimiter that a RegExp matches', async () => {
     const onChange = vi.fn();
-    const user = userEvent.setup();
     render(<Field delimiters={/[;|]/} onChange={onChange} />);
-    await user.type(input(), 'red;blue|');
+    typeText('red;blue|');
     expect(onChange.mock.calls.map(([items]) => labels(items))).toEqual([
       ['red'],
       ['red', 'blue'],
@@ -156,6 +178,22 @@ describe('Tokenizer delimiters', () => {
     });
     expect(onChange).not.toHaveBeenCalled();
     expect(input().value).toBe('red green');
+  });
+
+  it('splits typed text only at the delimiter just typed, so a pasted remainder stays one value', async () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[' ']} onChange={onChange} />);
+    act(() => paste('red green\nblue'));
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['red']);
+    expect(input().value).toBe('green blue');
+    // A letter after the remainder splits nothing.
+    typeText('x');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(input().value).toBe('green bluex');
+    // The typed delimiter commits the text before it as one value.
+    typeText(' ');
+    expect(labels(onChange.mock.calls[1][0])).toEqual(['red', 'green bluex']);
+    expect(input().value).toBe('');
   });
 
   it('makes one token per line of a pasted spreadsheet column', () => {
@@ -226,9 +264,8 @@ describe('Tokenizer delimiters', () => {
   });
 
   it('announces a token that a typed delimiter adds', async () => {
-    const user = userEvent.setup();
     render(<Field delimiters={[',']} />);
-    await user.type(input(), 'kiwi,');
+    typeText('kiwi,');
     await waitFor(() => {
       expect(politeRegion()?.textContent).toBe('Added kiwi');
     });
@@ -236,7 +273,6 @@ describe('Tokenizer delimiters', () => {
 
   it('skips a value that is already a token id, as Enter does', async () => {
     const onChange = vi.fn();
-    const user = userEvent.setup();
     render(
       <Field
         delimiters={[',']}
@@ -244,7 +280,7 @@ describe('Tokenizer delimiters', () => {
         onChange={onChange}
       />,
     );
-    await user.type(input(), 'js,');
+    typeText('js,');
     expect(onChange).not.toHaveBeenCalled();
     expect(input().value).toBe('');
   });
