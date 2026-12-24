@@ -13,6 +13,7 @@
  */
 
 import {useState, type ComponentProps} from 'react';
+import {renderToString} from 'react-dom/server';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -513,7 +514,7 @@ describe('RadioList', () => {
       expect(radios[2]).toHaveFocus();
     });
 
-    it('skips disabled radios when choosing the deterministic tab stop', () => {
+    it('keeps disabled radios in the deterministic tab stop', () => {
       render(
         <>
           <button type="button">before</button>
@@ -526,13 +527,12 @@ describe('RadioList', () => {
         </>,
       );
       const outside = screen.getByText('before');
-      const optionB = screen.getByLabelText('Option B');
       const optionC = screen.getByLabelText('Option C');
-      // A middle enabled radio (C) entered from outside is normalized to the
-      // first *enabled* radio (B) — the disabled Option A is skipped.
+      // A middle radio (C) entered from outside is normalized to the first
+      // radio (A): a disabled radio stays focusable (spec:AST-085 FR1).
       outside.focus();
       optionC.focus();
-      expect(optionB).toHaveFocus();
+      expect(screen.getByLabelText('Option A')).toHaveFocus();
     });
 
     it('keeps focus on a middle radio that a pointer press focuses', () => {
@@ -1650,15 +1650,77 @@ describe('RadioList record contract', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('pins native disabled on an individually disabled radio of a disabled group (RadioListItem FR6 gap)', () => {
+  it('keeps an individually disabled radio focusable and aria-disabled (RadioListItem FR6)', () => {
+    const onChange = vi.fn();
     render(
-      <RadioList label="Plan" value="free" onChange={() => {}} isDisabled>
+      <RadioList label="Plan" value="free" onChange={onChange}>
         <RadioListItem label="Free" value="free" />
         <RadioListItem label="Pro" value="pro" isDisabled />
       </RadioList>,
     );
-    expect(screen.getByRole('radio', {name: 'Free'})).not.toBeDisabled();
-    expect(screen.getByRole('radio', {name: 'Pro'})).toBeDisabled();
+    const pro = screen.getByRole('radio', {name: 'Pro'});
+    expect(pro).not.toBeDisabled();
+    expect(pro).toHaveAttribute('aria-disabled', 'true');
+    pro.focus();
+    expect(pro).toHaveFocus();
+    fireEvent.click(pro);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not block a form when every option of a required group is disabled', () => {
+    const {container} = render(
+      <form>
+        <RadioList
+          label="Plan"
+          htmlName="plan"
+          value=""
+          onChange={() => {}}
+          isRequired>
+          <RadioListItem label="Free" value="free" isDisabled />
+          <RadioListItem label="Pro" value="pro" isDisabled />
+        </RadioList>
+      </form>,
+    );
+    expect(container.querySelector('form')!.checkValidity()).toBe(true);
+  });
+
+  it('leaves a checked disabled option out of the form in server-rendered HTML', () => {
+    const host = document.createElement('form');
+    host.innerHTML = renderToString(
+      <RadioList label="Plan" htmlName="plan" value="pro" onChange={() => {}}>
+        <RadioListItem label="Free" value="free" />
+        <RadioListItem label="Pro" value="pro" isDisabled />
+      </RadioList>,
+    );
+    const pro = host.querySelector<HTMLInputElement>('input[value="pro"]')!;
+    expect(pro).toHaveAttribute('form', '');
+    expect([...new FormData(host).keys()]).toEqual([]);
+  });
+
+  it('keeps the radios in one form group again once a disabled option is no longer checked', () => {
+    function Plan({value}: {value: string}) {
+      return (
+        <form>
+          <RadioList
+            label="Plan"
+            htmlName="plan"
+            value={value}
+            onChange={() => {}}>
+            <RadioListItem label="Free" value="free" />
+            <RadioListItem label="Pro" value="pro" isDisabled />
+          </RadioList>
+        </form>
+      );
+    }
+    const {container, rerender} = render(<Plan value="pro" />);
+    const form = container.querySelector('form')!;
+    const radios = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    );
+    expect(radios.map(radio => radio.form)).toEqual([null, null]);
+    rerender(<Plan value="free" />);
+    expect(radios.map(radio => radio.form)).toEqual([form, form]);
+    expect([...new FormData(form).entries()]).toEqual([['plan', 'free']]);
   });
 
   it('submits no value for a disabled option or a group disabled without a reason (FR5)', () => {
