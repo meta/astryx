@@ -12,6 +12,7 @@
  */
 
 import {parse as parsePath} from '../../../../../../../../packages/lab/src/topoicon/generate/modulate';
+import {readColor} from './cssColor';
 
 /** An SVG matrix: `[a, b, c, d, e, f]`. */
 export type Matrix = [number, number, number, number, number, number];
@@ -57,6 +58,7 @@ export const LIMITS = {
 
 const FRAME = 24;
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
 const GROUPS = new Set(['g', 'a']);
@@ -75,21 +77,59 @@ const NOT_PAINTED = new Set([
   'linearGradient',
   'radialGradient',
   'view',
+  // One with content is refused before.
+  'style',
 ]);
 const REFUSED: Readonly<Record<string, string>> = {
   text: 'it has text, which needs a font',
-  image: 'it has a bitmap image',
   use: 'it repeats a shape with <use>',
-  style: 'it has a style sheet',
-  script: 'it has a script',
-  foreignObject: 'it has embedded HTML',
   svg: 'it has an SVG inside the SVG',
   switch: 'it has a <switch>',
+};
+/** Refused also where nothing is painted: these can change the rest. */
+const REFUSED_ANYWHERE: Readonly<Record<string, string>> = {
+  script: 'it has a script',
+  image: 'it has a bitmap image',
+  foreignObject: 'it has embedded HTML',
+  link: 'it has a style sheet',
   animate: 'it is animated',
+  animateColor: 'it is animated',
   animateTransform: 'it is animated',
   animateMotion: 'it is animated',
   set: 'it is animated',
+  discard: 'it is animated',
 };
+/** CSS properties that move or change a shape, with the values that do not. */
+const REFUSED_STYLES: ReadonlyArray<
+  readonly [name: string, reason: string, plain: readonly string[]]
+> = [
+  ...['transform', 'translate', 'rotate', 'scale', 'offset', 'offset-path'].map(
+    name => [name, 'it has a CSS transform', ['none']] as const,
+  ),
+  ['zoom', 'it has a CSS transform', ['1', '100%', 'normal']],
+  ...['mask-image', '-webkit-mask', '-webkit-mask-image'].map(
+    name => [name, 'it has a mask', ['none']] as const,
+  ),
+  ['-webkit-clip-path', 'it has a clip path', ['none']],
+  ['mix-blend-mode', 'it blends its colours', ['normal']],
+  ['marker', 'it has line markers', ['none']],
+  ['all', 'it resets its style', []],
+  ['content-visibility', 'it hides a part with CSS', ['visible', 'auto']],
+];
+/** Plain CSS lengths need a unit here. As attributes they do not. */
+const GEOMETRY = new Set([
+  'x',
+  'y',
+  'width',
+  'height',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+]);
+/** Attributes that are no CSS property. */
+const ONLY_ATTRIBUTES = new Set(['x1', 'y1', 'x2', 'y2']);
 
 /** Properties that children take from their parent, with their first values. */
 const INHERITED = {
@@ -116,9 +156,14 @@ const INHERITED_NAMES = Object.keys(INHERITED) as InheritedName[];
 const NUMBER = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi;
 const ONE_LENGTH = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?(?:px)?$/i;
 
+const ONE_SHARE = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%)?$/i;
+
 function refuse(reason: string): never {
   throw new RefusedSvg(reason);
 }
+
+const quoted = (name: string, value: string): string =>
+  `${name}="${value.slice(0, 20)}"`;
 
 const isNone = (value: string | null | undefined): boolean =>
   !value || value === 'none';
@@ -129,10 +174,13 @@ function lengthOf(value: string, name: string): number {
   const length = ONE_LENGTH.test(value.trim()) ? parseFloat(value) : NaN;
   return Number.isFinite(length)
     ? length
-    : refuse(`${name}="${value.slice(0, 20)}" is not a plain number`);
+    : refuse(`${quoted(name, value)} is not a plain number`);
 }
 
 function numbersOf(text: string): number[] {
+  if (/[^\s,]/.test(text.replace(NUMBER, ' '))) {
+    refuse('a list of numbers is not valid');
+  }
   const numbers = (text.match(NUMBER) ?? []).map(Number);
   return numbers.every(Number.isFinite)
     ? numbers
@@ -140,12 +188,22 @@ function numbersOf(text: string): number[] {
 }
 
 function opacityOf(value: string): number {
-  const opacity = value.trim().endsWith('%')
-    ? parseFloat(value) / 100
-    : Number(value);
-  return Number.isFinite(opacity)
-    ? Math.min(1, Math.max(0, opacity))
-    : refuse('an opacity is not a number');
+  const [, number, unit] = ONE_SHARE.exec(value.trim()) ?? [];
+  return number === undefined
+    ? refuse('an opacity is not a number')
+    : Math.min(1, Math.max(0, Number(number) / (unit ? 100 : 1)));
+}
+
+/** One of the words that a property can have. */
+function wordOf<T extends string>(
+  value: string,
+  name: string,
+  words: readonly T[],
+): T {
+  return (
+    words.find(word => word === value.toLowerCase()) ??
+    refuse(`${quoted(name, value)} is not known`)
+  );
 }
 
 function multiply(m: Matrix, n: Matrix): Matrix {
@@ -207,14 +265,37 @@ function transformOf(text: string): Matrix {
 /** The style attribute as a map. It is stronger than the attributes. */
 function styleOf(element: Element): Map<string, string> {
   const style = new Map<string, string>();
-  for (const part of (element.getAttribute('style') ?? '').split(';')) {
+  const important = new Set<string>();
+  const text = (element.getAttribute('style') ?? '').replace(
+    /\/\*[^]*?(?:\*\/|$)/g,
+    ' ',
+  );
+  for (const part of text.split(';')) {
     const colon = part.indexOf(':');
-    if (colon > 0) {
-      const value = part.slice(colon + 1).replace(/!\s*important/i, '');
-      style.set(part.slice(0, colon).trim().toLowerCase(), value.trim());
+    const name = part.slice(0, Math.max(0, colon)).trim().toLowerCase();
+    const value = part.slice(colon + 1).replace(/!\s*important\s*$/i, '');
+    const isImportant = value.length < part.length - colon - 1;
+    if (name.includes('\\')) {
+      refuse('its style has an escaped name');
+    }
+    if (!name || !value.trim() || (important.has(name) && !isImportant)) {
+      continue;
+    }
+    style.set(name, value.trim());
+    if (isImportant) {
+      important.add(name);
     }
   }
   return style;
+}
+
+function checkStyle(style: ReadonlyMap<string, string>): void {
+  for (const [name, reason, plain] of REFUSED_STYLES) {
+    const value = style.get(name);
+    if (value && !plain.includes(value.toLowerCase())) {
+      refuse(reason);
+    }
+  }
 }
 
 type Read = (name: string) => string | null;
@@ -222,51 +303,37 @@ type Read = (name: string) => string | null;
 function paintOf(read: Read, parent: Paint): Paint {
   const paint = {...parent};
   for (const name of INHERITED_NAMES) {
-    const value = read(name)?.trim();
-    if (value && value !== 'inherit') {
+    const value = read(name)?.trim() ?? '';
+    const word = value.toLowerCase();
+    if (word === 'initial') {
+      paint[name] = INHERITED[name];
+    } else if (
+      value &&
+      !['inherit', 'unset'].includes(word) &&
+      !(name === 'color' && word === 'currentcolor')
+    ) {
       paint[name] = value;
     }
   }
   return paint;
 }
 
-const NAMED_COLORS: Readonly<Record<string, string>> = {
-  black: '#000000',
-  white: '#ffffff',
-};
-
 /** One spelling per colour, or null for no paint. */
 function colorOf(value: string, paint: Paint): string | null {
-  const color = value.toLowerCase();
-  if (color === 'currentcolor') {
-    return paint.color.toLowerCase() === 'currentcolor'
-      ? NAMED_COLORS.black
-      : colorOf(paint.color, paint);
-  }
-  if (color === 'none' || color === 'transparent') {
+  const word = value.toLowerCase();
+  if (word === 'none') {
     return null;
   }
-  if (color.includes('url(')) {
+  if (word.includes('url(')) {
     return refuse('it paints with a gradient or a pattern');
   }
-  if (/^#[0-9a-f]{3,4}$/.test(color)) {
-    return colorOf(color.replace(/[0-9a-f]/g, '$&$&'), paint);
+  const text = word === 'currentcolor' ? paint.color : value;
+  const color =
+    readColor(text) ?? refuse(`the colour "${text.slice(0, 30)}" is not known`);
+  if (color.alpha === 0) {
+    return null;
   }
-  if (/^#[0-9a-f]{8}$/.test(color)) {
-    const alpha = color.slice(7);
-    if (alpha === '00') {
-      return null;
-    }
-    return alpha === 'ff'
-      ? color.slice(0, 7)
-      : refuse('it has see-through paint');
-  }
-  const rgb = /^rgb\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*\)$/.exec(color);
-  if (rgb) {
-    const hex = rgb.slice(1).map(v => (+v).toString(16).padStart(2, '0'));
-    return `#${hex.join('')}`;
-  }
-  return NAMED_COLORS[color] ?? color;
+  return color.alpha === 1 ? color.hex : refuse('it has see-through paint');
 }
 
 // ----------------------------------------------------------------- shapes
@@ -391,19 +458,28 @@ function pathOf(element: Element, read: Read): string | null {
 
 function strokeOf(paint: Paint): Stroke | null {
   const width = lengthOf(paint['stroke-width'], 'stroke-width');
-  if (width <= 0) {
+  if (width < 0) {
+    refuse('its stroke width is below zero');
+  }
+  if (width === 0) {
     return null;
   }
-  const dashes = paint['stroke-dasharray'];
-  if (!isNone(dashes) && numbersOf(dashes).some(v => v > 0)) {
+  // Only a list of zeros is the same as no dashes.
+  if (!/^(?:none|[0.,\s]*)$/i.test(paint['stroke-dasharray'])) {
     refuse('it has dashed strokes');
   }
-  const cap = paint['stroke-linecap'];
-  const join = paint['stroke-linejoin'];
   return {
     width,
-    cap: cap === 'round' || cap === 'square' ? cap : 'butt',
-    join: join === 'round' || join === 'bevel' ? join : 'miter',
+    cap: wordOf(paint['stroke-linecap'], 'stroke-linecap', [
+      'butt',
+      'round',
+      'square',
+    ]),
+    join: wordOf(paint['stroke-linejoin'], 'stroke-linejoin', [
+      'miter',
+      'round',
+      'bevel',
+    ]),
     miterLimit: Math.max(1, lengthOf(paint['stroke-miterlimit'], 'miterlimit')),
   };
 }
@@ -442,9 +518,10 @@ function clipsNothing(root: Element, reference: string, box: Box): boolean {
     clip?.children.length !== 1 ||
     rect?.localName !== 'rect' ||
     clip.hasAttribute('clipPathUnits') ||
-    [clip, rect].some(
-      element =>
-        element.hasAttribute('clip-path') || element.hasAttribute('style'),
+    [clip, rect].some(element =>
+      ['clip-path', 'style', 'display', 'visibility'].some(name =>
+        element.hasAttribute(name),
+      ),
     )
   ) {
     return false;
@@ -466,6 +543,46 @@ function clipsNothing(root: Element, reference: string, box: Box): boolean {
     x + number('width') >= box[0] + box[2] &&
     y + number('height') >= box[1] + box[3]
   );
+}
+
+/** Refuses what can change the drawing from anywhere in the file. */
+function checkFile(file: Document): void {
+  for (const node of file.childNodes) {
+    if (node.nodeName === 'xml-stylesheet') {
+      refuse('it has a style sheet');
+    }
+  }
+  for (const {namespaceURI, localName, textContent} of file.querySelectorAll(
+    '*',
+  )) {
+    if (namespaceURI !== SVG_NAMESPACE && namespaceURI !== HTML_NAMESPACE) {
+      continue;
+    }
+    if (Object.hasOwn(REFUSED_ANYWHERE, localName)) {
+      refuse(REFUSED_ANYWHERE[localName]);
+    }
+    if (
+      localName === 'style' &&
+      textContent?.replace(/\/\*[^]*?\*\//g, '').trim()
+    ) {
+      refuse('it has a style sheet');
+    }
+  }
+}
+
+/** A file can ask for a stretched or cut picture when its size has another shape. */
+function checkAspect(root: Element, box: Box): void {
+  const [width, height] = ['width', 'height'].map(name =>
+    parseFloat(root.getAttribute(name) ?? ''),
+  );
+  if (
+    /none|slice/.test(root.getAttribute('preserveAspectRatio') ?? '') &&
+    width > 0 &&
+    height > 0 &&
+    Math.abs((width * box[3]) / (height * box[2]) - 1) > 0.001
+  ) {
+    refuse('its size has another shape than its viewBox');
+  }
 }
 
 function checkReach(d: string, matrix: Matrix): void {
@@ -513,7 +630,9 @@ export function readSvg(text: string): SvgDrawing {
   if (file.getElementsByTagName('*').length > LIMITS.elements) {
     refuse('it has too many elements');
   }
+  checkFile(file);
   const box = viewBoxOf(root);
+  checkAspect(root, box);
   const scale = FRAME / Math.max(box[2], box[3]);
   const [width, height] = [box[2] * scale, box[3] * scale];
   const [left, top] = [(FRAME - width) / 2, (FRAME - height) / 2];
@@ -543,12 +662,31 @@ export function readSvg(text: string): SvgDrawing {
       refuse(REFUSED[name]);
     }
     const style = styleOf(element);
-    const read: Read = property =>
-      style.get(property) ?? element.getAttribute(property);
-    if (read('display') === 'none' || opacityOf(read('opacity') ?? '1') === 0) {
+    const read: Read = property => {
+      const styled = ONLY_ATTRIBUTES.has(property)
+        ? undefined
+        : style.get(property);
+      if (styled && GEOMETRY.has(property) && Number(styled)) {
+        refuse(`the style ${quoted(property, styled)} has no unit`);
+      }
+      return styled ?? element.getAttribute(property);
+    };
+    const display = read('display')?.trim().toLowerCase() ?? '';
+    const opacity = opacityOf(read('opacity') || '1');
+    if (display === 'none' || opacity === 0) {
       return;
     }
-    if (opacityOf(read('opacity') ?? '1') < 1) {
+    if (display === 'contents' || display.includes('(')) {
+      refuse(`${quoted('display', display)} is not known`);
+    }
+    if (
+      element.hasAttribute('systemLanguage') ||
+      element.hasAttribute('requiredExtensions')
+    ) {
+      refuse('it shows a part only in some programs');
+    }
+    checkStyle(style);
+    if (opacity < 1) {
       refuse('it has see-through paint');
     }
     if (!isNone(read('mask'))) {
@@ -562,7 +700,6 @@ export function readSvg(text: string): SvgDrawing {
       refuse('it has a clip path');
     }
     if (
-      style.has('transform') ||
       read('transform-origin') ||
       (isRoot && element.hasAttribute('transform'))
     ) {
@@ -586,7 +723,13 @@ export function readSvg(text: string): SvgDrawing {
     for (const child of element.children) {
       visit(child, paint, matrix, depth + 1);
     }
-    if (paint.visibility !== 'visible') {
+    if (
+      wordOf(paint.visibility, 'visibility', [
+        'visible',
+        'hidden',
+        'collapse',
+      ]) !== 'visible'
+    ) {
       return;
     }
     const d = plainPath(outline);
@@ -647,9 +790,10 @@ export function readSvg(text: string): SvgDrawing {
       matrix,
       fill: !hasFill
         ? null
-        : paint['fill-rule'] === 'evenodd'
-          ? 'evenodd'
-          : 'nonzero',
+        : wordOf<'nonzero' | 'evenodd'>(paint['fill-rule'], 'fill-rule', [
+            'nonzero',
+            'evenodd',
+          ]),
       stroke,
     });
   };

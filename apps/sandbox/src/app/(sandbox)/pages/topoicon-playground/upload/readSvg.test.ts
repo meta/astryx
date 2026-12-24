@@ -11,6 +11,7 @@ import {LIMITS, readSvg} from './readSvg';
 
 const svg = (body: string, attributes = 'viewBox="0 0 24 24"'): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" ${attributes}>${body}</svg>`;
+const PATH = '<path d="M0 0h9v9z"/>';
 const shapeOf = (body: string, attributes?: string) =>
   readSvg(svg(body, attributes)).shapes[0];
 
@@ -127,16 +128,86 @@ describe('readSvg: shapes', () => {
     }
   });
 
+  it('takes an empty style sheet and the metadata of other programs', () => {
+    const {shapes} = readSvg(
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:i="urn:i" viewBox="0 0 24 24">
+        <i:view zoom="2"/><metadata><i:style>a</i:style></metadata>
+        <defs><style/><style type="text/css"> /* none */ </style></defs>
+        <path d="M4 12h16" style="fill:none;stroke:#000;stroke-width:2;stroke-dasharray:none;marker:none;mix-blend-mode:normal;-inkscape-stroke:none;display:inline"/>
+      </svg>`,
+    );
+    expect(shapes).toMatchObject([{fill: null, stroke: {width: 2}}]);
+  });
+
+  it('reads a style as a browser does', () => {
+    const ring = {fill: null, stroke: {width: 2}};
+    for (const style of [
+      '/* a */ fill:none; stroke-width:2',
+      'fill:none!important; fill:red; stroke-width:2px',
+      'fill:NONE; stroke-width:2; stroke-linecap:; r:8px',
+    ]) {
+      expect(
+        shapeOf(`<circle r="4" stroke="#000" style="${style}"/>`),
+        style,
+      ).toMatchObject(ring);
+    }
+    const line = (style: string) =>
+      shapeOf(
+        `<g stroke-linecap="round"><path d="M0 0h9" stroke="#000" style="stroke-linecap:${style}"/></g>`,
+      ).stroke?.cap;
+    expect(['SQUARE', 'unset', 'inherit', 'initial'].map(line)).toEqual([
+      'square',
+      'round',
+      'round',
+      'butt',
+    ]);
+    expect(shapeOf('<line x2="9" stroke="#000" style="x2:3"/>').d).toBe(
+      'M0 0L9 0',
+    );
+  });
+
+  it('takes see-through paint only where nothing shows', () => {
+    const clear = [
+      'rgba(0,0,0,0)',
+      'rgb(0 0 0 / 0%)',
+      'hsla(0,0%,0%,0)',
+      'hsl(0 0% 0% / 0)',
+      '#0000',
+    ];
+    const {shapes} = readSvg(
+      svg(clear.map(v => `<path d="M0 0h9v9z" fill="${v}"/>`).join('') + PATH),
+    );
+    expect(shapes).toHaveLength(1);
+  });
+
   it('takes several spellings of one colour', () => {
     const {shapes} = readSvg(
       svg(`<path d="M0 0h1v1z"/><path d="M0 0h1v1z" fill="currentColor"/>
         <path d="M0 0h1v1z" fill="#000"/><path d="M0 0h1v1z" fill="rgb(0,0,0)"/>`),
     );
     expect(shapes).toHaveLength(4);
+    const greens = [
+      'lime',
+      'LIME',
+      '#0f0',
+      '#00ff00ff',
+      'rgb(0 255 0)',
+      'rgba(0%, 100%, 0%, 1)',
+      'rgb(0 255 0 / 100%)',
+      'hsl(120, 100%, 50%)',
+      'hsl(120deg 100% 50% / 1)',
+      'hsla(-240,100%,50%,1)',
+    ];
+    expect(
+      readSvg(
+        svg(greens.map(v => `<path d="M0 0h9v9z" fill="${v}"/>`).join('')),
+      ).shapes,
+    ).toHaveLength(greens.length);
   });
 });
 
-const PATH = '<path d="M0 0h9v9z"/>';
+const RING = '.a{fill:none;stroke:#000;stroke-width:2px}';
+const CLASSED = '<circle class="a" cx="12" cy="12" r="8"/>';
 
 describe('readSvg: refused', () => {
   it.each([
@@ -144,7 +215,21 @@ describe('readSvg: refused', () => {
     ['bitmap', `${PATH}<image href="a.png"/>`],
     ['<use>', `<defs><path id="a" d="M0 0h1"/></defs><use href="#a"/>`],
     ['style sheet', `<style>path{fill:none}</style>${PATH}`],
+    ['style sheet', `<defs><style>${RING}</style></defs>${CLASSED}`],
+    ['style sheet', `<symbol><style>${RING}</style></symbol>${CLASSED}`],
+    [
+      'style sheet',
+      `<metadata><style media="print"><![CDATA[${RING}]]></style></metadata>${CLASSED}`,
+    ],
+    [
+      'style sheet',
+      `<style xmlns="http://www.w3.org/1999/xhtml">${RING}</style>${CLASSED}`,
+    ],
     ['script', `<script>alert(1)</script>${PATH}`],
+    ['script', `<defs><script>alert(1)</script></defs>${PATH}`],
+    ['bitmap', `<defs><pattern><image/></pattern></defs>${PATH}`],
+    ['embedded HTML', `<clipPath><foreignObject/></clipPath>${PATH}`],
+    ['animated', `<defs><set href="#a" attributeName="fill"/></defs>${PATH}`],
     ['embedded HTML', `${PATH}<foreignObject/>`],
     ['animated', '<path d="M0 0h9v9z"><animate attributeName="d"/></path>'],
     ['SVG inside', `<svg>${PATH}</svg>`],
@@ -157,6 +242,26 @@ describe('readSvg: refused', () => {
     ['see-through', '<path d="M0 0h9v9z" opacity=".5"/>'],
     ['see-through', '<path d="M0 0h9v9z" fill-opacity="20%"/>'],
     ['see-through', '<path d="M0 0h9v9z" fill="#00000080"/>'],
+    ...[
+      'rgba(0,0,0,.5)',
+      'rgba(0, 0, 0, 50%)',
+      'rgb(0 0 0 / .5)',
+      'rgb(0% 0% 0% / 20%)',
+      'hsla(0,0%,0%,.5)',
+      'hsl(0 0% 0% / 20%)',
+      '#0008',
+    ].map(color => ['see-through', `<path d="M0 0h9v9z" fill="${color}"/>`]),
+    ['see-through', '<g color="#0008" fill="currentColor"><circle r="4"/></g>'],
+    ...[
+      'var(--a)',
+      'color-mix(in srgb, red, blue)',
+      'nnone',
+      'rgb(1 2)',
+      'rgb(0, 0, 0 / 1)',
+      'hsl(0 0 0)',
+      '#12345',
+      'canvastext',
+    ].map(color => ['is not known', `<path d="M0 0h9" stroke="${color}"/>`]),
     ['one colour', `${PATH}<path d="M0 0h9v9z" fill="#fff"/>`],
     ['dashed', '<path d="M0 0h9" stroke="#000" stroke-dasharray="2 1"/>'],
     ['markers', '<path d="M0 0h9" stroke="#000" marker-end="url(#a)"/>'],
@@ -170,9 +275,40 @@ describe('readSvg: refused', () => {
     ['path data', '<path d="M0 0h"/><path d="M0 0L1"/>'],
     ['path data', '<path d="M0 0X1 1"/>'],
     ['path data', '<path d="L1 1"/>'],
+    ['clip path', '<g style="-webkit-clip-path: circle(4px)"><path/></g>'],
+    ['mask', '<g style="mask-image: none, url(#a)"><path/></g>'],
+    ['blends', '<g style="mix-blend-mode: difference"><path/></g>'],
+    ['CSS transform', '<path d="M0 0h9v9z" style="rotate: 45deg"/>'],
+    ['CSS transform', '<path d="M0 0h9v9z" style="scale: 2"/>'],
+    ['markers', '<path d="M0 0h9" style="marker: url(#a)"/>'],
+    ['resets', '<path d="M0 0h9" style="all: initial"/>'],
+    ['escaped', '<path d="M0 0h9" style="f\\69ll: none"/>'],
+    ['has no unit', '<circle r="4" style="r: 8"/>'],
+    ['plain number', '<path d="M0 0h9" stroke="red" stroke-width="1em"/>'],
+    ['below zero', '<path d="M0 0h9" stroke="red" stroke-width="-1"/>'],
+    [
+      'is not known',
+      '<path d="M0 0h9" stroke="red" style="stroke-linecap: var(--a)"/>',
+    ],
+    ['is not known', '<path d="M0 0h9v9z" style="fill-rule: var(--a)"/>'],
+    ['is not known', '<circle r="4" style="display: contents"/>'],
+    ['some programs', '<path d="M0 0h9v9z" systemLanguage="xx"/>'],
+    ['list of numbers', '<polygon points="1,2 x 3,4"/>'],
+    ['list of numbers', '<path d="M0 0h9v9z" transform="rotate(45deg)"/>'],
     ['paints nothing', '<path d="M0 0h9v9z" fill="none"/>'],
   ])('says why: %s', (reason, body) => {
     expect(() => readSvg(svg(body))).toThrow(reason);
+  });
+
+  it('refuses what works from outside the drawing', () => {
+    expect(() =>
+      readSvg(`<?xml-stylesheet href="a.css"?>${svg(PATH)}`),
+    ).toThrow('style sheet');
+    const stretched = 'viewBox="0 0 24 24" width="48" height="24"';
+    expect(() =>
+      readSvg(svg(PATH, `${stretched} preserveAspectRatio="none"`)),
+    ).toThrow('another shape');
+    expect(readSvg(svg(PATH, stretched)).shapes).toHaveLength(1);
   });
 
   it('refuses files that are not SVG', () => {

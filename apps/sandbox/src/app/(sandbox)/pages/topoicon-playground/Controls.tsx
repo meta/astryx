@@ -94,7 +94,7 @@ function Choice<T extends string>({
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (value: T) => void;
   help?: string;
-  /** `hug` gives long labels more room than short ones. */
+  /** `hug` is small and gives long labels more room than short ones. */
   layout?: 'fill' | 'hug';
 }) {
   return (
@@ -103,6 +103,7 @@ function Choice<T extends string>({
       <SegmentedControl
         label={label}
         layout={layout}
+        size={layout === 'hug' ? 'sm' : undefined}
         value={value}
         onChange={next => {
           const option = options.find(([id]) => id === next);
