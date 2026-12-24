@@ -37,6 +37,12 @@ const INLINE_SHORTFALL = 'min(0px, (100% - 44px) / 2)';
 // helper call. StyleX cannot evaluate that call.
 const BAND = {
   isolation: {default: null, '@media (pointer: coarse)': 'isolate'},
+  // The band reaches past its host. Layout containment makes that reach ink
+  // overflow, so the band adds no scrollable overflow: a scroll area whose
+  // content fits does not scroll because of a band at its end. The contained
+  // box has no baseline of its own, so on touch a labelled Button in a
+  // baseline row aligns by its box, not its text.
+  contain: {default: null, '@media (pointer: coarse)': 'layout'},
   '::after': {
     content: {default: null, '@media (pointer: coarse)': '""'},
     position: {default: null, '@media (pointer: coarse)': 'absolute'},
