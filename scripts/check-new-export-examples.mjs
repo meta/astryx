@@ -23,8 +23,9 @@ const git = (...args) =>
 
 /**
  * What a commit holds for the check: Core's source files, its `exports` keys,
- * the hook names `hooks/index.ts` exports, and every name a Core docs file
- * declares (its file name and each `name:` in it).
+ * the hook names `hooks/index.ts` exports, and the page names its docs files
+ * give: each file's name, and each `name:` followed by the `displayName:` that
+ * every docs page entry carries (anatomy parts and props have none).
  */
 export function coreAt(ref) {
   const files = git(
@@ -44,13 +45,17 @@ export function coreAt(ref) {
   const declared = git(
     'grep',
     '-h',
-    '-o',
+    '-A1',
     '-E',
     'name: *[\'"](use[A-Z]|[A-Z])[A-Za-z0-9]*[\'"]',
     ref,
     '--',
     ...docs,
-  );
+  )
+    .split('\n')
+    .filter((line, index, lines) => /displayName:/.test(lines[index + 1] ?? ''))
+    .map(line => /name: *['"]([A-Za-z0-9]+)['"]/.exec(line)?.[1])
+    .filter(Boolean);
   const names = [
     ...docs.map(file =>
       file
@@ -58,9 +63,7 @@ export function coreAt(ref) {
         .pop()
         .replace(/\.doc\.mjs$/, ''),
     ),
-    ...declared
-      .split('\n')
-      .map(line => line.replace(/^.*name: *['"]|['"]$/g, '')),
+    ...declared,
   ];
   return {
     names: new Set(names.map(name => name.replace(/^XDS/, ''))),
@@ -70,11 +73,26 @@ export function coreAt(ref) {
   };
 }
 
+/** Core files that git finds renamed from a base file, at their new paths. */
+export function renamedSince(base) {
+  const out = git(
+    'diff',
+    '-M',
+    '--diff-filter=R',
+    '--name-only',
+    base,
+    'HEAD',
+    '--',
+    'packages/core/src',
+  );
+  return new Set(out.split('\n').filter(Boolean));
+}
+
 /**
  * New Core components and hooks with no docs page, or whose page shows no
  * example: a hook needs a live one, a component a live or a setup one. A page
- * is new when its docs file is new and no docs file at the base declares its
- * name, so a moved or renamed docs file is not a new page; a component entry `./Name` with its own
+ * is new when its docs file is new (not renamed from a base file) and no docs
+ * file at the base gives its name, so a moved or renamed page is not new; a component entry `./Name` with its own
  * `Name/Name.tsx` and a hook `hooks/index.ts` exports are new when the base
  * lacks them.
  */
@@ -82,7 +100,12 @@ export function missingExamples(index, base, head) {
   const pages = index.packages?.[CORE] ?? {};
   const missing = [];
   for (const [name, page] of Object.entries(pages)) {
-    if (page.doc == null || base.files.has(page.doc) || base.names.has(name))
+    if (
+      page.doc == null ||
+      base.files.has(page.doc) ||
+      base.names.has(name) ||
+      head.renamed?.has(page.doc)
+    )
       continue;
     if (page.live === 0 && (page.isHook || page.setup === 0)) {
       missing.push({name, kind: page.isHook ? 'hook' : 'component'});
@@ -111,7 +134,10 @@ export function missingExamples(index, base, head) {
 function main(argv) {
   const arg = flag => argv[argv.indexOf(flag) + 1];
   const index = JSON.parse(fs.readFileSync(arg('--index'), 'utf8'));
-  const missing = missingExamples(index, coreAt(arg('--base')), coreAt('HEAD'));
+  const missing = missingExamples(index, coreAt(arg('--base')), {
+    ...coreAt('HEAD'),
+    renamed: renamedSince(arg('--base')),
+  });
   for (const m of missing)
     console.log(
       `::error title=Docsite example::${m.kind} ${m.name} is new in ${CORE} and ${m.noPage ? 'has no docs page' : 'its docsite page shows no example'}. Add a docs entry if it has none, and a live example block that names it in exampleFor${m.kind === 'component' ? ', or a setup example in its doc' : ''}.`,

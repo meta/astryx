@@ -602,11 +602,13 @@ the rest:
   INV34 limit: the check
   reads the docsite generator's Core pages at the head, each with the docs file
   it comes from, and treats a page as new when that docs file does not exist at
-  the base and no docs file at the base declares its name. It also asks for a page for a new `exports` entry `./Name` that has
+  the base, git does not find it renamed from a base file, and no docs page at
+  the base has its name. It also asks for a page for a new `exports` entry `./Name` that has
   its own `Name/Name.tsx`, and for a hook newly exported from `hooks/index.ts`.
   It does not see a second component added inside an existing entry, a hook
-  exported from a component's own entry, or a new page that reuses a name a
-  docs file at the base declares; review checks those.
+  exported from a component's own entry, a new page that reuses the name of a
+  base page, or a new page in a file git finds renamed from a base file; review
+  checks those.
 
 ## Path applicability
 

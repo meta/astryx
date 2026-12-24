@@ -66,6 +66,20 @@ describe('missingExamples, a moved docs file', () => {
   });
 });
 
+describe('missingExamples, a renamed page', () => {
+  it('passes a page whose docs file git reports as renamed, though its name is new', () => {
+    const pages = index({
+      TableRows: page('src/Table/TableRows.doc.mjs', false, 0, 0),
+    });
+    const base = core({
+      files: ['src/Table/TableBody.doc.mjs'],
+      names: ['TableBody'],
+    });
+    const head = {...core(), renamed: new Set(['src/Table/TableRows.doc.mjs'])};
+    expect(missingExamples(pages, base, head)).toEqual([]);
+  });
+});
+
 describe('missingExamples, an export with no docs page', () => {
   it('reports a new component entry with its own Name/Name.tsx and no page, and skips other new entries', () => {
     const head = core({
