@@ -281,7 +281,7 @@ work.
   first keydown acts, and the keydowns the keyboard repeats while it stays down
   do not act again. Arrow keys and typing still repeat. `family:buttons` FR13
   is the buttons family's form of this rule, and a pointer menu's rows and its
-  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in Selector and MultiSelector (the list opens, picks and closes in turn) and Tokenizer (each repeat adds a token); in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: SelectableCard (a checkbox card toggles), TreeList rows, CodeBlock's collapse header, Chat's tool-call rows and composer drawer toggle, Lightbox zoom, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
+  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: SelectableCard (a checkbox card toggles), TreeList rows, CodeBlock's collapse header, Chat's tool-call rows and composer drawer toggle, Lightbox zoom, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
 
 ## Allowed variation
 
