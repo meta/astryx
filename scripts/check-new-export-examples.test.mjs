@@ -8,7 +8,11 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {missingExamples, withoutIndex} from './check-new-export-examples.mjs';
+import {
+  addedWithoutIndex,
+  missingExamples,
+  withoutIndex,
+} from './check-new-export-examples.mjs';
 
 const index = pages => ({packages: {'@astryxdesign/core': pages}});
 const page = (doc, isHook, live, setup) => ({doc, isHook, live, setup});
@@ -63,6 +67,22 @@ describe('withoutIndex', () => {
       withoutIndex("if (args.includes('--example-index-only'))").code,
     ).toBe(1);
     expect(withoutIndex(null).code).toBe(1);
+  });
+});
+
+describe('addedWithoutIndex', () => {
+  it('names a new docs page and skips a renamed one', () => {
+    const base = core({
+      files: ['src/Table/TableBody.doc.mjs'],
+      names: ['TableBody'],
+    });
+    const head = {
+      ...core({
+        files: ['src/Fancy/Fancy.doc.mjs', 'src/Table/TableRows.doc.mjs'],
+      }),
+      renamed: new Set(['src/Table/TableRows.doc.mjs']),
+    };
+    expect(addedWithoutIndex(base, head)).toEqual(['Fancy']);
   });
 });
 

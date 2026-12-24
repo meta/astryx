@@ -134,8 +134,9 @@ export function missingExamples(index, base, head) {
 
 /**
  * What the check does without an example index: a branch whose docsite
- * generator predates the index passes with a notice, because merging `main`
- * runs the check; any other branch fails, because the index step broke.
+ * generator predates the index passes with a notice unless it adds a Core
+ * page, entry or hook (main() then asks for a merge of `main`); any other
+ * branch fails, because the index step broke.
  */
 export function withoutIndex(generatorSource) {
   return generatorSource != null &&
@@ -150,6 +151,22 @@ export function withoutIndex(generatorSource) {
       };
 }
 
+/** New Core names a branch adds, read without an index: docs pages, entries, hooks. */
+export function addedWithoutIndex(base, head) {
+  const pages = [...head.files]
+    .filter(file => file.endsWith('.doc.mjs') && !base.files.has(file))
+    .filter(file => !head.renamed?.has(file))
+    .map(file =>
+      file
+        .split('/')
+        .pop()
+        .replace(/\.doc\.mjs$/, ''),
+    )
+    .filter(name => !base.names.has(name.replace(/^XDS/, '')));
+  const exports = missingExamples({}, base, head).map(m => m.name);
+  return [...new Set([...pages, ...exports])];
+}
+
 function generatorAt(ref) {
   try {
     return git('show', `${ref}:apps/docsite/scripts/generate-data.mjs`);
@@ -162,8 +179,19 @@ function main(argv) {
   const arg = flag => argv[argv.indexOf(flag) + 1];
   if (!fs.existsSync(arg('--index'))) {
     const {code, line} = withoutIndex(generatorAt(arg('--head')));
-    console.log(line);
-    return code;
+    const added =
+      code === 0
+        ? addedWithoutIndex(coreAt(arg('--base')), {
+            ...coreAt('HEAD'),
+            renamed: renamedSince(arg('--base')),
+          })
+        : [];
+    console.log(
+      added.length
+        ? `::error title=Docsite example::This branch predates the docsite example check and adds ${added.join(', ')} to ${CORE}. Merge main to run the check.`
+        : line,
+    );
+    return added.length ? 1 : code;
   }
   const index = JSON.parse(fs.readFileSync(arg('--index'), 'utf8'));
   const missing = missingExamples(index, coreAt(arg('--base')), {
