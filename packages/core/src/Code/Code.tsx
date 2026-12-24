@@ -36,9 +36,10 @@ const styles = stylex.create({
     paddingInline: spacingVars['--spacing-1'],
     paddingBlock: spacingVars['--spacing-0'],
     borderRadius: radiusVars['--radius-inner'],
-    // Prevent code from breaking parent layout
-    overflowWrap: 'break-word',
-    wordBreak: 'break-word',
+    // A long token breaks so it cannot widen its paragraph.
+    wordBreak: 'normal',
+    overflowWrap: 'anywhere',
+    '--_astryx-text-overflow-wrap': 'anywhere',
   },
 });
 
@@ -112,6 +113,9 @@ export function Code({
   return (
     <code
       ref={ref}
+      // Code keeps its own direction inside right-to-left text; a caller can
+      // still pass another dir.
+      dir="ltr"
       {...props}
       {...mergeProps(
         themeProps('code', {color, size}),

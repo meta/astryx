@@ -6,7 +6,9 @@
  * @file useMenuPress.ts
  * @input The menu root, its trigger, the enabled-row selector, and callbacks
  *   for opening, highlighting, activating and dismissing
- * @output useMenuPress, the marker attributes and the activation mark
+ * @output useMenuPress, useMenuPressInternal for DropdownMenu and its sheet, the marker
+ *   attributes, the activation mark and elementAtMenuPoint (internal: the
+ *   point lookup a caller's hitTest builds on)
  * @position Core hook for DropdownMenu, ContextMenu, DropdownMenuSubMenu,
  *   Selector, MenuBottomSheetActionList and the navigation menus. The
  *   transition table lives in menuPressGesture.ts.
@@ -27,6 +29,7 @@ import {
   type RefObject,
 } from 'react';
 import {currentGesture} from '../Layer/gestureCounter';
+import {useCommittedRef} from './useCommittedRef';
 import {isInputShield} from '../Layer/inputHold';
 import {
   IDLE_MENU_PRESS,
@@ -46,6 +49,7 @@ import {LONG_PRESS_DURATION_MS} from '../motion/uikit/longPress';
 import {DELAYS_CONTENT_TOUCHES_MS} from '../motion/uikit/scroll';
 import {isInsideScrollView} from '../utils/scrollView';
 import {edgeAutoscroll} from '../utils/edgeAutoscroll';
+import {subscribeInput} from '../utils/inputStream';
 import {focusForLastInput} from '../utils/focusReturn';
 import {useInteractionModalityTrackingFor} from '../utils/interactionModality';
 import {
@@ -96,8 +100,12 @@ const TRIGGER_TOLERANCE: LongPressTolerance = {
   moveCancelPx: MENU_PRESS_TRIGGER_DRIFT_PX,
 };
 
-/** What the trigger half reads and drives of the model. */
-interface MenuTriggerContext {
+/**
+ * What the trigger half reads and drives of the model.
+ *
+ * @internal
+ */
+export interface MenuTriggerContext {
   readonly optionsRef: RefObject<{
     isEnabled?: boolean;
     onTriggerPress?: (pointerType: MenuPressPointerType) => boolean;
@@ -110,6 +118,8 @@ interface MenuTriggerContext {
   // argument as mutating it.
   /** Marks the gesture whose long press opened the menu. */
   readonly setTriggerGesture: (gesture: number | null) => void;
+  /** Records the press the model takes on the trigger, for its click. */
+  readonly setTriggerPress: (pointerType: MenuPressPointerType) => void;
   /**
    * This render's two hold detectors, in a scroll view or not; the model
    * keeps the one the live press uses.
@@ -147,6 +157,41 @@ const FOCUSABLE_ROW_SELECTOR =
 const INNER_CONTROL_SELECTOR = 'a[href], button, [tabindex]';
 
 let isModelActivation = false;
+
+/**
+ * The element under a viewport point, as a menu's press resolves it. Internal:
+ * the hooks entry point does not export it. A Core menu's `hitTest` calls it
+ * first, so that a hit test keeps the menu's own lookup. `doc` must have
+ * `elementFromPoint`.
+ */
+export function elementAtMenuPoint(
+  menu: HTMLElement | null,
+  doc: Document,
+  x: number,
+  y: number,
+): Element | null {
+  // Hit-test in the menu's own tree: inside a shadow root the document
+  // answers with the shadow host, never the row under the pointer.
+  const tree = menu?.getRootNode();
+  const scope: Pick<Document, 'elementFromPoint' | 'elementsFromPoint'> =
+    tree != null &&
+    tree !== doc &&
+    typeof (tree as ShadowRoot).elementFromPoint === 'function'
+      ? (tree as ShadowRoot)
+      : doc;
+  const element = scope.elementFromPoint(x, y);
+  if (isInputShield(element) && typeof scope.elementsFromPoint === 'function') {
+    // An input hold's shield covers the viewport while the menu enters. It
+    // keeps new input away, but the press in flight still reaches the row
+    // under it. So the hit test sees through that shield only.
+    return (
+      scope
+        .elementsFromPoint(x, y)
+        .find(candidate => !isInputShield(candidate)) ?? null
+    );
+  }
+  return element;
+}
 
 /**
  * Whether a menu row activation dispatched by the press model is in flight.
@@ -207,7 +252,8 @@ export interface UseMenuPressOptions {
   /**
    * Resolve the element under a viewport point. Defaults to
    * `elementFromPoint` on the menu's own document or shadow root, falling back
-   * to the event target where the document lacks it (jsdom). A test seam.
+   * to the event target where the document lacks it (jsdom). A bottom sheet
+   * passes one that also maps a row's icon, padding or end content to the row.
    */
   hitTest?: (x: number, y: number) => Element | null;
   /**
@@ -240,6 +286,13 @@ interface MenuPressConfig extends UseMenuPressOptions {
    * the content-touch delay.
    */
   isInScrollView?: (control: Element) => boolean;
+  /**
+   * Whether a press that starts on `target` belongs to a control there. The
+   * model leaves such a press alone: it tracks nothing, acts on nothing and
+   * swallows no click, so the control handles its own press. A bottom sheet
+   * passes one for the controls in a row's content.
+   */
+  ownsPress?: (target: Element) => boolean;
 }
 
 export interface UseMenuPressReturn {
@@ -280,6 +333,75 @@ function handoffPosition(
 
 function normalizePointerType(type: string): MenuPressPointerType | null {
   return type === 'mouse' || type === 'touch' || type === 'pen' ? type : null;
+}
+
+/**
+ * Starts the model's trigger press for `native`, by the trigger's rules: an
+ * enabled, idle model, the primary button, no Control-click (the context
+ * menu's on macOS), and no pointer the model ignores. A mouse press steps the
+ * model at once, which opens the menu. Returns the press's pointer type, or
+ * null when the model takes no press. For a finger or a pen, the caller then
+ * starts its hold.
+ *
+ * @internal The trigger's pointerdown calls it, and so does a menu that
+ * takes a mouse press already down at its show.
+ */
+export function startTriggerPress(
+  ctx: MenuTriggerContext,
+  native: PointerEvent,
+): MenuPressPointerType | null {
+  const {isEnabled = true} = ctx.optionsRef.current;
+  if (ctx.takeIgnoredPointer(native.pointerId)) {
+    return null;
+  }
+  if (!isEnabled || ctx.gestureRef.current.phase !== 'idle') {
+    return null;
+  }
+  const pointerType = normalizePointerType(native.pointerType);
+  if (pointerType == null || native.button !== 0) {
+    return null;
+  }
+  if (pointerType === 'mouse' && native.ctrlKey) {
+    return null;
+  }
+  ctx.setTriggerPress(pointerType);
+  if (pointerType === 'mouse') {
+    ctx.attach(native.pointerId);
+    ctx.setLastPointerEvent(native);
+    ctx.step(triggerDown(pointerType), native);
+  }
+  return pointerType;
+}
+
+/** The press model's input for a press that begins on the trigger. */
+function triggerDown(pointerType: MenuPressPointerType) {
+  return {
+    type: 'down',
+    target: 'trigger',
+    pointerType,
+    row: null,
+    time: Date.now(),
+  } as const;
+}
+
+/**
+ * The touch that a pointer's touchstart started. WebKit gives the touch the
+ * pointer's id. Chromium gives it its own id, so a lone changed touch is the
+ * pointer's. Several changed touches, none with the pointer's id, name no
+ * touch.
+ */
+function touchOfPointer(
+  changed: TouchList | undefined,
+  pointerId: number,
+): Touch | null {
+  if (changed == null) {
+    return null;
+  }
+  const touches = Array.from(changed);
+  return (
+    touches.find(touch => touch.identifier === pointerId) ??
+    (touches.length === 1 ? touches[0] : null)
+  );
 }
 
 function isRowFocusable(row: HTMLElement): boolean {
@@ -372,9 +494,31 @@ interface ResolvedPoint {
  * ```
  */
 export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
-  // The touch model is the hook's own: an untyped caller's `touchModel` does
-  // not reach the model.
-  const {touchModel: _touchModel, ...publicOptions} = input as MenuPressConfig;
+  return useMenuPressInternal(input).press;
+}
+
+/**
+ * For DropdownMenu (internal): useMenuPress's calls, and the pointer type of
+ * the press on the trigger that the click reaching it comes from. That is
+ * null when the model took no press on the trigger in this gesture: the
+ * keyboard, or a press it ignores.
+ */
+export function useMenuPressInternal(
+  input: UseMenuPressOptions,
+  {ownsPress}: Pick<MenuPressConfig, 'ownsPress'> = {},
+): {
+  press: UseMenuPressReturn;
+  triggerClickPointerType: () => MenuPressPointerType | null;
+  /** The trigger half's context, for a menu that drives its press model. */
+  triggerContext: MenuTriggerContext;
+} {
+  // The touch model and `ownsPress` are the hook's own: an untyped caller's
+  // `touchModel` or `ownsPress` does not reach the model.
+  const {
+    touchModel: _touchModel,
+    ownsPress: _ownsPress,
+    ...publicOptions
+  } = input as MenuPressConfig;
   // An unset delay follows UIMenu for a finger on every device, with its
   // scroll-view wait. A set one keeps the released wait.
   const options: MenuPressConfig = {
@@ -382,15 +526,17 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
     touchModel:
       publicOptions.longPressDelayMs === undefined ? 'uikit' : 'pointer',
     isInScrollView: isInsideScrollView,
+    ownsPress,
   };
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const optionsRef = useCommittedRef(options);
   // The highlight, and the hover focus of the rows in this menu, follow the
   // last input, which this tracks for the menu's own document.
   useInteractionModalityTrackingFor(options.menuRef);
 
   const gestureRef = useRef<MenuPressState<HTMLElement>>(IDLE_MENU_PRESS);
   const pointerIdRef = useRef<number | null>(null);
+  const touchIdentifierRef = useRef<number | null>(null);
+  const touchTargetRef = useRef<EventTarget | null>(null);
   const detachRef = useRef<(() => void) | null>(null);
   // `useLongPress` detects the held finger, as in ContextMenu, so the hold
   // time and the movement tolerance have one home. A ref holds the handle,
@@ -431,6 +577,10 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
   );
   const lastPointerEventRef = useRef<PointerEvent | null>(null);
   const triggerGestureRef = useRef<number | null>(null);
+  const triggerPressRef = useRef<{
+    gesture: number;
+    pointerType: MenuPressPointerType;
+  } | null>(null);
   // The second pointer that ended a gesture must not start the next one.
   const ignoredPointerIdRef = useRef<number | null>(null);
 
@@ -440,7 +590,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       optionsRef.current.triggerRef?.current?.ownerDocument ??
       document
     );
-  }, []);
+  }, [optionsRef]);
 
   const resolvePoint = useCallback(
     (event: PointerEvent): ResolvedPoint => {
@@ -451,28 +601,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       if (hitTest != null) {
         element = hitTest(event.clientX, event.clientY);
       } else if (typeof doc.elementFromPoint === 'function') {
-        // Hit-test in the menu's own tree: inside a shadow root the document
-        // answers with the shadow host, never the row under the pointer.
-        const tree = menu?.getRootNode();
-        const scope: Pick<Document, 'elementFromPoint' | 'elementsFromPoint'> =
-          tree != null &&
-          tree !== doc &&
-          typeof (tree as ShadowRoot).elementFromPoint === 'function'
-            ? (tree as ShadowRoot)
-            : doc;
-        element = scope.elementFromPoint(event.clientX, event.clientY);
-        if (
-          isInputShield(element) &&
-          typeof scope.elementsFromPoint === 'function'
-        ) {
-          // An input hold's shield covers the viewport while the menu enters.
-          // It keeps new input away, but the press in flight still reaches the
-          // row under it. So the hit test sees through that shield only.
-          element =
-            scope
-              .elementsFromPoint(event.clientX, event.clientY)
-              .find(candidate => !isInputShield(candidate)) ?? null;
-        }
+        element = elementAtMenuPoint(menu, doc, event.clientX, event.clientY);
       } else {
         element = event.target instanceof Element ? event.target : null;
       }
@@ -491,7 +620,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       }
       return {row, isInMenu, isOnTrigger};
     },
-    [getDocument],
+    [getDocument, optionsRef],
   );
 
   const stopAutoscroll = useCallback(() => {
@@ -570,49 +699,47 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         focusForLastInput(target, {preventScroll: true});
       }
     },
-    [getDocument],
+    [getDocument, optionsRef],
   );
 
-  const activate = useCallback((row: HTMLElement, release: PointerEvent) => {
-    // Every click this dispatches passes the shared click guard.
-    withoutClickGuard(() => {
-      const {onActivate} = optionsRef.current;
-      isModelActivation = true;
-      try {
-        if (onActivate != null) {
-          onActivate(row, release);
-          return;
+  const activate = useCallback(
+    (row: HTMLElement, release: PointerEvent) => {
+      // Every click this dispatches passes the shared click guard.
+      withoutClickGuard(() => {
+        const {onActivate} = optionsRef.current;
+        isModelActivation = true;
+        try {
+          if (onActivate != null) {
+            onActivate(row, release);
+            return;
+          }
+          // The row acts as its own click would. `detail: 0` marks a dispatched
+          // activation, as a keyboard's does, so the click guard lets it pass.
+          // The button and the modifiers are the release's.
+          row.dispatchEvent(
+            new MouseEvent('click', {
+              bubbles: true,
+              cancelable: true,
+              composed: true,
+              detail: 0,
+              button: release.button,
+              clientX: release.clientX,
+              clientY: release.clientY,
+              screenX: release.screenX,
+              screenY: release.screenY,
+              ctrlKey: release.ctrlKey,
+              shiftKey: release.shiftKey,
+              altKey: release.altKey,
+              metaKey: release.metaKey,
+            }),
+          );
+        } finally {
+          isModelActivation = false;
         }
-        // The row acts as its own click would. `detail: 0` marks a dispatched
-        // activation, as a keyboard's does, so the click guard lets it pass.
-        // The button and the modifiers are the release's.
-        row.dispatchEvent(
-          new MouseEvent('click', {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            detail: 0,
-            button: release.button,
-            clientX: release.clientX,
-            clientY: release.clientY,
-            screenX: release.screenX,
-            screenY: release.screenY,
-            ctrlKey: release.ctrlKey,
-            shiftKey: release.shiftKey,
-            altKey: release.altKey,
-            metaKey: release.metaKey,
-          }),
-        );
-      } finally {
-        isModelActivation = false;
-      }
-    });
-  }, []);
-
-  // Declared before `step` so the mutual recursion through refs type-checks.
-  const stepRef = useRef<
-    (event: MenuPressInput<HTMLElement>, native?: PointerEvent) => void
-  >(() => {});
+      });
+    },
+    [optionsRef],
+  );
 
   const applyEffect = useCallback(
     (
@@ -648,6 +775,9 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
           armClickGuard(doc, {
             staysInstalled: true,
             cancelsTouchEnd: native?.pointerType === 'touch',
+            touchIdentifier: touchIdentifierRef.current ?? undefined,
+            touchTarget: touchTargetRef.current ?? undefined,
+            staysArmedAfterTouchEnd: true,
           });
           if (native != null) {
             activate(effect.row, native);
@@ -679,6 +809,9 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
             armClickGuard(doc, {
               staysInstalled: true,
               cancelsTouchEnd: native?.pointerType === 'touch',
+              touchIdentifier: touchIdentifierRef.current ?? undefined,
+              touchTarget: touchTargetRef.current ?? undefined,
+              staysArmedAfterTouchEnd: true,
             });
           }
           if (effect.dismiss) {
@@ -688,7 +821,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         }
       }
     },
-    [activate, endGesture, getDocument, highlight, stopAutoscroll],
+    [activate, endGesture, getDocument, highlight, optionsRef, stopAutoscroll],
   );
 
   const step = useCallback(
@@ -699,7 +832,8 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
     },
     [applyEffect],
   );
-  stepRef.current = step;
+  // The trigger context is built once, so it calls `step` through this ref.
+  const stepRef = useCommittedRef(step);
 
   const getScroller = useCallback((): HTMLElement | null => {
     const {getScroller: custom, menuRef} = optionsRef.current;
@@ -711,7 +845,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       return null;
     }
     return menu.scrollHeight > menu.clientHeight + 1 ? menu : null;
-  }, []);
+  }, [optionsRef]);
 
   const updateAutoscroll = useCallback(
     (event: PointerEvent) => {
@@ -751,7 +885,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
           const last = lastPointerEventRef.current;
           if (last != null) {
             const point = resolvePoint(last);
-            stepRef.current(
+            step(
               {
                 type: 'move',
                 row: point.row,
@@ -765,7 +899,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       };
       autoscroll.update();
     },
-    [autoscroll, getScroller, resolvePoint, stopAutoscroll],
+    [autoscroll, getScroller, resolvePoint, step, stopAutoscroll],
   );
 
   const attach = useCallback(
@@ -774,7 +908,22 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       const doc = getDocument();
       const view = doc.defaultView;
       pointerIdRef.current = pointerId;
+      touchIdentifierRef.current = null;
+      touchTargetRef.current = null;
 
+      // The touchstart after this pointerdown names the touch. So the guard
+      // at the lift cancels only that touch's touchend, also on the node the
+      // touch began on.
+      let stopTouchStart: (() => void) | null = null;
+      if (view != null) {
+        stopTouchStart = subscribeInput(view, 'touchstart', event => {
+          stopTouchStart?.();
+          stopTouchStart = null;
+          const named = touchOfPointer(event.changedTouches, pointerId);
+          touchIdentifierRef.current = named?.identifier ?? null;
+          touchTargetRef.current = named?.target ?? null;
+        });
+      }
       const onMove = (event: PointerEvent) => {
         if (event.pointerId !== pointerIdRef.current) {
           return;
@@ -789,12 +938,12 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
             y: event.clientY,
           });
           if (isPending === false) {
-            stepRef.current({type: 'cancel'});
+            step({type: 'cancel'});
           }
           return;
         }
         const point = resolvePoint(event);
-        stepRef.current(
+        step(
           {
             type: 'move',
             row: point.row,
@@ -814,7 +963,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
           return;
         }
         const point = resolvePoint(event);
-        stepRef.current(
+        step(
           {
             type: 'up',
             row: point.row,
@@ -833,20 +982,20 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         if (event.pointerId !== pointerIdRef.current) {
           return;
         }
-        stepRef.current({type: 'cancel'});
+        step({type: 'cancel'});
       };
       const onOtherPointerDown = (event: PointerEvent) => {
         // Any press ends a withdrawn gesture: its finger lifted where the
         // page could not see it, and the new press's click must act.
         if (gestureRef.current.phase === 'withdrawn') {
-          stepRef.current({type: 'cancel'});
+          step({type: 'cancel'});
           return;
         }
         // A second pointer ends the gesture: two fingers are a pinch or a
         // scroll, never a pick.
         if (event.pointerId !== pointerIdRef.current) {
           ignoredPointerIdRef.current = event.pointerId;
-          stepRef.current({type: 'cancel'});
+          step({type: 'cancel'});
         }
       };
       const onBlur = () => {
@@ -855,7 +1004,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         // these listeners until its release. That release acts on nothing, and
         // its click is swallowed. A mouse press ends as a cancel and keeps its
         // click.
-        stepRef.current({type: 'withdraw'});
+        step({type: 'withdraw'});
       };
 
       doc.addEventListener('pointermove', onMove, true);
@@ -864,6 +1013,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       doc.addEventListener('pointerdown', onOtherPointerDown, true);
       view?.addEventListener('blur', onBlur);
       detachRef.current = () => {
+        stopTouchStart?.();
         doc.removeEventListener('pointermove', onMove, true);
         doc.removeEventListener('pointerup', onUp, true);
         doc.removeEventListener('pointercancel', onCancel, true);
@@ -871,7 +1021,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         view?.removeEventListener('blur', onBlur);
       };
     },
-    [getDocument, resolvePoint, updateAutoscroll],
+    [getDocument, optionsRef, resolvePoint, step, updateAutoscroll],
   );
 
   // `touch-action` was decided when the finger landed; the page must not
@@ -892,10 +1042,8 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
   }, [getDocument]);
 
   // The trigger half below drives the model through this stable context.
-  const installRef = useRef(installTouchMovePreventer);
-  installRef.current = installTouchMovePreventer;
-  const attachRef = useRef(attach);
-  attachRef.current = attach;
+  const installRef = useCommittedRef(installTouchMovePreventer);
+  const attachRef = useCommittedRef(attach);
   const holdDetectorsRef = useRef<{
     plain: LongPressDetectorHandlers;
     scroller: LongPressDetectorHandlers;
@@ -905,6 +1053,9 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
     gestureRef,
     setTriggerGesture: gesture => {
       triggerGestureRef.current = gesture;
+    },
+    setTriggerPress: pointerType => {
+      triggerPressRef.current = {gesture: currentGesture(), pointerType};
     },
     setHoldDetectors: detectors => {
       holdDetectorsRef.current = detectors;
@@ -967,6 +1118,9 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       if (target?.closest(MENU_PRESS_ROOT_SELECTOR) !== menu) {
         return;
       }
+      if (target != null && optionsRef.current.ownsPress?.(target) === true) {
+        return;
+      }
       if (pointerType !== 'mouse') {
         // Cancelling pointerdown stops the compatibility mouse events that a
         // finger fires at its landing row when it lifts. That mousedown would
@@ -989,7 +1143,7 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
         native,
       );
     },
-    [attach, resolvePoint, step],
+    [attach, optionsRef, resolvePoint, step],
   );
 
   const isTriggerClickFromPress = useCallback((): boolean => {
@@ -998,6 +1152,14 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       triggerGestureRef.current === currentGesture()
     );
   }, []);
+
+  const triggerClickPointerType =
+    useCallback((): MenuPressPointerType | null => {
+      const press = triggerPressRef.current;
+      return press != null && press.gesture === currentGesture()
+        ? press.pointerType
+        : null;
+    }, []);
 
   const cancel = useCallback(() => {
     // The host closed the menu under the gesture: end it with no effect of
@@ -1064,32 +1226,13 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
 
   const handleTriggerPointerDown = useCallback(
     (event: React.PointerEvent<HTMLElement>) => {
-      const {isEnabled = true} = ctx.optionsRef.current;
-      if (ctx.takeIgnoredPointer(event.pointerId)) {
-        return;
-      }
-      if (!isEnabled || ctx.gestureRef.current.phase !== 'idle') {
-        return;
-      }
-      const pointerType = normalizePointerType(event.pointerType);
-      if (pointerType == null || event.button !== 0) {
-        return;
-      }
-      if (pointerType === 'mouse' && event.ctrlKey) {
-        // Control-click is the context menu's on macOS.
-        return;
-      }
       const native = event.nativeEvent;
-      const down = {
-        type: 'down',
-        target: 'trigger',
-        pointerType,
-        row: null,
-        time: Date.now(),
-      } as const;
-      const isUikitFinger =
-        pointerType !== 'mouse' &&
-        ctx.optionsRef.current.touchModel === 'uikit';
+      const pointerType = startTriggerPress(ctx, native);
+      if (pointerType == null || pointerType === 'mouse') {
+        return;
+      }
+      const down = triggerDown(pointerType);
+      const isUikitFinger = ctx.optionsRef.current.touchModel === 'uikit';
       // Only the touch model waits differently inside a scroll view, so only
       // it asks the probe.
       const inScrollView =
@@ -1107,13 +1250,11 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
       }
       ctx.attach(native.pointerId);
       ctx.setLastPointerEvent(native);
-      if (pointerType !== 'mouse') {
-        ctx.startHold(
-          inScrollView ? 'scroller' : 'plain',
-          {x: native.clientX, y: native.clientY},
-          TRIGGER_TOLERANCE,
-        );
-      }
+      ctx.startHold(
+        inScrollView ? 'scroller' : 'plain',
+        {x: native.clientX, y: native.clientY},
+        TRIGGER_TOLERANCE,
+      );
       ctx.step(down, native);
     },
     [ctx, fireLongPress],
@@ -1138,5 +1279,12 @@ export function useMenuPress(input: UseMenuPressOptions): UseMenuPressReturn {
     }),
     [handleTriggerPointerDown, handleTriggerContextMenu],
   );
-  return useMemo(() => ({...surface, triggerProps}), [surface, triggerProps]);
+  const press = useMemo(
+    () => ({...surface, triggerProps}),
+    [surface, triggerProps],
+  );
+  return useMemo(
+    () => ({press, triggerClickPointerType, triggerContext}),
+    [press, triggerClickPointerType, triggerContext],
+  );
 }

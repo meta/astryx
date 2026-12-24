@@ -434,8 +434,7 @@ function defaultNow(): number {
  * Under Reduced Motion, a held lens still follows the pointer: that is direct
  * movement, not a transition. Nothing else chases, travels, lifts or scales.
  * The lens fades in at the new segment while ::after, painted with the old
- * surface, fades out in place. With a fine pointer under Reduce Motion, a change shows
- * through the theme's transition.
+ * surface, fades out in place, on every pointer.
  */
 export class SegmentedSelectionMotion {
   private track: HTMLElement | null = null;
@@ -527,10 +526,25 @@ export class SegmentedSelectionMotion {
   attachTrack(element: HTMLElement | null): void {
     if (element !== this.track) {
       this.settle();
+      this.animator.attach(null);
+      this.after.attach(null);
     }
     this.track = element;
-    this.animator.attach(element);
-    this.after.attach(element);
+  }
+
+  /**
+   * Attaches the animators to the track at its first selection change or
+   * press. An attach holds the ::after's resting opacity with an animation,
+   * and a new animation resolves style. So the commit that mounts the control
+   * attaches nothing.
+   */
+  private engage(): void {
+    const track = this.track;
+    if (track == null || this.animator.element === track) {
+      return;
+    }
+    this.animator.attach(track);
+    this.after.attach(track);
   }
 
   /** True while the lens carries the selected surface. */
@@ -569,6 +583,7 @@ export class SegmentedSelectionMotion {
     if (this.track !== track) {
       return;
     }
+    this.engage();
     const origin = this.segmentFor(track, from);
     const destination = this.segmentFor(track, to);
     const isTouchCommit = this.committed === to;
@@ -594,12 +609,6 @@ export class SegmentedSelectionMotion {
         }
         this.reaim(track, destination);
       }
-      return;
-    }
-    if (!this.slidesChanges()) {
-      // A fine pointer under Reduce Motion: the theme's transition shows the
-      // change.
-      this.settle();
       return;
     }
     if (destination == null) {
@@ -628,19 +637,12 @@ export class SegmentedSelectionMotion {
   }
 
   /**
-   * Whether a change of value slides the lens. A fine pointer under Reduce
-   * Motion leaves the change to the theme's transition.
-   */
-  private slidesChanges(): boolean {
-    return this.isPresenting || this.animator.reducedMotion() === 'off';
-  }
-
-  /**
    * A press landed on `origin`, the segment the action-group tracker resolved
    * for it (null: none). It reads the track's geometry and title faces once.
    * Under Reduced Motion a finger's release cross-fades.
    */
   begin(track: HTMLElement, origin: HTMLElement | null, isFinger = true): void {
+    this.engage();
     const segments = segmentsOf(track);
     const boxOf = boxesIn(track);
     const boxes = new Map(segments.map(segment => [segment, boxOf(segment)]));
@@ -911,8 +913,7 @@ export class SegmentedSelectionMotion {
     // moves once it has run, on the box the destination has then. A held
     // lens settles there; a tap (or a drag that started elsewhere) slides
     // there from the selected segment.
-    // A fine pointer under Reduce Motion moves only a held lens.
-    if (isHeld || (selected != null && this.slidesChanges())) {
+    if (isHeld || selected != null) {
       this.pending = {
         destination,
         box,
@@ -1363,8 +1364,7 @@ export class SegmentedSelectionMotion {
 
   /**
    * The lens settles on `segment`, at its resting size. Under Reduced Motion
-   * a finger's release (`touchRelease`) cross-fades on any primary pointer. A
-   * mouse's or a pen's lands at once under a fine one.
+   * every release cross-fades, on every pointer.
    */
   private moveLensTo(
     segment: HTMLElement,
@@ -1429,9 +1429,8 @@ export class SegmentedSelectionMotion {
    * Under Reduced Motion, the lens lands on `segment` and fades in there, as
    * an animator entrance. The surface on screen fades out in place on the
    * same clock. That surface is the lens when it was carried, else `from`'s
-   * resting surface. The animator decides whether anything fades. On a fine
-   * pointer, both change at once unless a touch released the change
-   * (`touchRelease`).
+   * resting surface. The animator decides whether anything fades: under Reduce
+   * Motion both fade, on every pointer.
    */
   private crossFadeTo(
     segment: HTMLElement,
@@ -1630,14 +1629,14 @@ export function useSegmentedSelectionMotion(
   isTracking: boolean,
 ): {
   readonly selection: SegmentedSelection;
-  /** The radiogroup's callback ref: it attaches the animators to the node. */
+  /** The radiogroup's callback ref: it gives the motion the node. */
   readonly attachTrack: RefCallback<HTMLElement>;
 } {
   const [motion] = useState(() => new SegmentedSelectionMotion());
   const previousValueRef = useRef(value);
-  // The lens is the radiogroup's own pseudo-elements. The animators attach to
-  // it while the touch presentation applies or while a press can drag it,
-  // which any pointer can.
+  // The lens is the radiogroup's own pseudo-elements. The motion holds the
+  // radiogroup while the touch presentation applies or while a press can drag
+  // it, which any pointer can.
   const isEnabled = isPresenting || isTracking;
 
   // Syncs the lens animators with the pointer presentation: a flip hands any
@@ -1663,8 +1662,8 @@ export function useSegmentedSelectionMotion(
   // the pointer, through that segment's click.
   const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
 
-  // The animators attach to the radiogroup while enabled. The lens aims at
-  // boxes measured when its motion began, so a resize hands the surface back.
+  // The motion holds the radiogroup while enabled. The lens aims at boxes
+  // measured when its motion began, so a resize hands the surface back.
   const attachTrack = useCallback(
     (track: HTMLElement | null) => {
       if (track == null || !isEnabled) {

@@ -14,7 +14,8 @@
  *   neither motion does Layout or Paint per frame. Reduce Motion
  *   cross-fades, opacity only, in 200 ms or less. A mouse keeps the layer's
  *   own entrance. A tap, a pan or a pinch while it grows does nothing but a
- *   pinch's zoom. Storyboards.
+ *   pinch's zoom. It grows from where it meets its trigger, after a flip and
+ *   when it overlaps the trigger. Storyboards.
  * @position Evidence for Popover's touch presentation; the model itself is
  *   unit-tested in popoverSurfaceMotion.test.ts
  */
@@ -101,12 +102,6 @@ interface Box {
   height: number;
 }
 
-/** When the touch hit areas' new insets were written and drawn, epoch ms. */
-interface HitAreaInsets {
-  written: number;
-  drawn: number;
-}
-
 interface OpenStory {
   driver: TouchDriver;
   trigger: Locator;
@@ -117,9 +112,12 @@ interface OpenStory {
   triggerBox: Box;
 }
 
-async function openDefault(page: Page): Promise<OpenStory> {
+async function openDefault(page: Page, css?: string): Promise<OpenStory> {
   await installLongTaskLog(page);
   await openStory(page, storybook(), 'core-popover--default');
+  if (css != null) {
+    await page.addStyleTag({content: css});
+  }
   const driver = await touchDriver(page);
   const trigger = page.getByRole('button', {name: 'Settings'});
   const triggerBox = await trigger.boundingBox();
@@ -260,8 +258,8 @@ async function logScaleStarts(page: Page) {
 }
 
 /**
- * The rendering proof's motions: 1.2 s each, set on the layer and its exit
- * copy, which the dismissal clones from it.
+ * Motions of 1.2 s each for the proofs that need many frames, set on the layer
+ * and its exit copy, which the dismissal clones from it.
  */
 const LONG_MOTIONS =
   '[popover]:has(.astryx-popover) { --duration-medium-min: 1200ms; --duration-exit: 1200ms; }';
@@ -337,47 +335,6 @@ async function contentPromotions(layer: Locator): Promise<string[]> {
         );
     }),
   );
-}
-
-/**
- * Logs each time the content's touch hit areas take new insets: when the
- * style write runs, and when the next frame has drawn, epoch ms. The mutation
- * observer reads no layout, and its one frame callback runs before any window
- * that waits for it.
- */
-async function logHitAreaInsets(page: Page) {
-  await page.evaluate(() => {
-    const log: HitAreaInsets[] = [];
-    Object.defineProperty(window, '__popoverHitAreaInsets', {value: log});
-    const isInsets = (style: string | null) =>
-      style?.includes('--astryx-hit-inset-') ?? false;
-    new MutationObserver(records => {
-      if (
-        !records.some(
-          record =>
-            isInsets(record.oldValue) ||
-            isInsets((record.target as Element).getAttribute('style')),
-        )
-      ) {
-        return;
-      }
-      const entry = {
-        written: performance.timeOrigin + performance.now(),
-        drawn: 0,
-      };
-      log.push(entry);
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          entry.drawn = performance.timeOrigin + performance.now();
-        }),
-      );
-    }).observe(document.body, {
-      attributes: true,
-      attributeFilter: ['style'],
-      attributeOldValue: true,
-      subtree: true,
-    });
-  });
 }
 
 /** The static copy the dismissal plays on. */
@@ -498,6 +455,139 @@ test('the presentation grows out of the trigger on the theme\u2019s entrance tok
     );
   }
 });
+
+/**
+ * The surface's presented scale and its `transform-origin`, in px, at each
+ * time of its held growth.
+ */
+async function sampleGrowth(locator: Locator, times: ReadonlyArray<number>) {
+  return locator.evaluate((element, ts) => {
+    const held =
+      (window as unknown as {__harnessHeld?: Animation[]}).__harnessHeld ?? [];
+    if (held.length === 0) {
+      throw new Error('sampleGrowth: no held animations');
+    }
+    return ts.map(t => {
+      for (const animation of held) {
+        const end = Number(
+          animation.effect?.getComputedTiming().endTime ?? Infinity,
+        );
+        animation.currentTime = Math.min(t, end - 0.5);
+      }
+      const style = getComputedStyle(element);
+      const [sx, sy = sx] =
+        style.scale === 'none' ? [1, 1] : style.scale.split(' ').map(Number);
+      const [ox, oy] = style.transformOrigin
+        .split(' ')
+        .map(value => parseFloat(value));
+      return {t, sx, sy, ox, oy};
+    });
+  }, times);
+}
+
+// The story root pinned so the trigger has no room below it.
+const AT_BOTTOM =
+  '#storybook-root { position: fixed !important; inset: auto; margin: 0 !important; bottom: 12px; left: 16px; }';
+// The story root pinned so a layer forced over the trigger fits the page.
+const AT_MIDDLE =
+  '#storybook-root { position: fixed !important; inset: auto; margin: 0 !important; top: 280px; left: 140px; }';
+// The story root pinned so a layer forced beside the trigger fits the page.
+const AT_LEFT =
+  '#storybook-root { position: fixed !important; inset: auto; margin: 0 !important; top: 280px; left: 0; }';
+
+/**
+ * Pins the open layer at `left`, `top` in the viewport. No anchored layer
+ * lands over its trigger on its own, so the overlap cases place it there.
+ */
+async function placeLayer(page: Page, left: number, top: number) {
+  await page.addStyleTag({
+    content: `[popover]:has(.astryx-popover) { position-area: none !important; position-try-fallbacks: none !important; inset: auto !important; left: ${left}px !important; top: ${top}px !important; margin: 0 !important; }`,
+  });
+}
+
+const LANDINGS = [
+  {name: 'flipped above its trigger', side: 'above', root: AT_BOTTOM},
+  {name: 'over its trigger\u2019s center', side: 'over', root: AT_MIDDLE},
+  {
+    name: 'a few pixels over its trigger\u2019s side',
+    side: 'right',
+    root: AT_LEFT,
+  },
+] as const;
+
+for (const landing of LANDINGS) {
+  test(`a popover ${landing.name} grows from where it meets its trigger`, async ({
+    page,
+  }) => {
+    const story = await openDefault(page, landing.root);
+    const trigger = story.triggerBox;
+    const center = {
+      x: trigger.x + trigger.width / 2,
+      y: trigger.y + trigger.height / 2,
+    };
+    // The default story's popover is 280 x 229.
+    if (landing.side === 'over') {
+      await placeLayer(page, center.x - 140, center.y - 100);
+    } else if (landing.side === 'right') {
+      await placeLayer(page, trigger.x + trigger.width - 4, center.y - 115);
+    }
+    await openWithTap(story);
+    await waitForRest(story.surface);
+    const final = await story.surface.boundingBox();
+    if (final == null) {
+      throw new Error('no popover box');
+    }
+    await page.keyboard.press('Escape');
+    await expect(story.trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(exitCopyOf(page)).toHaveCount(0);
+    await openHeldWhileGrowing(page, story);
+    const samples = await sampleGrowth(story.surface, [0, 60, 120]);
+    await releaseAnimations(page, {finish: true});
+
+    const viewport = page.viewportSize();
+    expect(viewport).not.toBeNull();
+    expect(final.x).toBeGreaterThanOrEqual(0);
+    expect(final.x + final.width).toBeLessThanOrEqual(viewport?.width ?? 0);
+    const inside = {x: center.x - final.x, y: center.y - final.y};
+    let origin: {x: number; y: number};
+    if (landing.side === 'above') {
+      expect(final.y + final.height).toBeLessThanOrEqual(trigger.y);
+      origin = {
+        x: Math.min(final.width, Math.max(0, inside.x)),
+        y: final.height,
+      };
+    } else if (landing.side === 'over') {
+      expect(inside.x).toBeGreaterThan(0);
+      expect(inside.x).toBeLessThan(final.width);
+      expect(inside.y).toBeGreaterThan(0);
+      expect(inside.y).toBeLessThan(final.height);
+      origin = inside;
+    } else {
+      expect(final.x).toBeLessThan(trigger.x + trigger.width);
+      expect(final.x).toBeGreaterThan(trigger.x + trigger.width - 8);
+      origin = {x: 0, y: inside.y};
+    }
+    for (const sample of samples) {
+      expect(
+        Math.abs(sample.ox - origin.x),
+        JSON.stringify(sample),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(sample.oy - origin.y),
+        JSON.stringify(sample),
+      ).toBeLessThanOrEqual(1);
+    }
+    const [start] = samples;
+    if (landing.side === 'over') {
+      // No side to lengthen along: it only scales.
+      expect(start.sx).toBeCloseTo(start.sy, 3);
+    } else if (landing.side === 'right') {
+      expect(start.sx).toBeLessThan(start.sy);
+    } else {
+      expect(start.sy).toBeLessThan(start.sx);
+    }
+  });
+}
 
 test('the dismissal shrinks back into the trigger on the theme\u2019s exit tokens, on screen through the light dismiss', async ({
   page,
@@ -687,7 +777,6 @@ test('the presentation and the dismissal do no Layout or Paint per frame', async
   // reads every animation each frame, so the windows come from when each
   // scale animation starts.
   await story.trigger.focus();
-  await logHitAreaInsets(page);
   let opened = 0;
   let closed = 0;
   let present = 0;
@@ -704,40 +793,20 @@ test('the presentation and the dismissal do no Layout or Paint per frame', async
     },
     {keepEvents: true},
   );
-  const insets = await page.evaluate(() => [
-    ...(window as unknown as {__popoverHitAreaInsets: HitAreaInsets[]})
-      .__popoverHitAreaInsets,
-  ]);
   // Each window starts 400 ms in, after the focus ring, and ends one frame
-  // before its curve does. Each motion's start also measures the content's
-  // touch hit areas: layout reads, then a style write. A stalled machine can
-  // delay that past 400 ms and spread it over frames, a few controls each. So
-  // a window starts no sooner than the frame that draws the last of those
-  // insets. A page frame callback makes Chromium lay out this anchored layer
-  // every frame. So these zeros also show that no frame loop runs here,
-  // Popover's own included.
-  for (const [name, action, base, ms] of [
-    ['present', opened, present, entrance.ms],
-    ['dismiss', closed, dismiss, exit.ms],
+  // before its curve does. A page frame callback makes Chromium lay out this
+  // anchored layer every frame. So these zeros also show that no frame loop
+  // runs here, Popover's own included.
+  for (const [name, base, ms] of [
+    ['present', present, entrance.ms],
+    ['dismiss', dismiss, exit.ms],
   ] as const) {
     const end = base + ms - 20;
-    // A write that lands before the previous one has drawn belongs to the
-    // same pass.
-    let drawn = 0;
-    for (const entry of insets) {
-      if (entry.written < action || entry.written >= end) {
-        continue;
-      }
-      if (drawn !== 0 && entry.written > drawn) {
-        break;
-      }
-      drawn = Math.max(drawn, entry.drawn);
-    }
-    const from = Math.max(base + WINDOW_START_MS, drawn);
+    const from = base + WINDOW_START_MS;
     // A late setup leaves too short a window to judge, so it fails by name.
     expect(
       end - from,
-      `${name}: the hit areas drew ${Math.round(from - base)} ms in, too late to leave a window`,
+      `${name}: the window starts ${Math.round(from - base)} ms in, too late to leave one`,
     ).toBeGreaterThanOrEqual(MIN_WINDOW_MS);
     const during = countBetween(trace, from, end);
     // On failure, every rendering event of the window, in ms after its
@@ -904,15 +973,14 @@ test('the task that opens it lays out no more than a mouse opening does: the pre
 });
 
 /**
- * The frames the compositor presents while `body` runs and for `ms` after it,
- * in order. Each says whether the frame was presented with content missing: a
- * tile not yet rasterized. It reads the compositor's own record of each frame
+ * The frames the compositor presents while `body` runs, in order. Each says
+ * whether the frame was presented with content missing: a tile not yet
+ * rasterized. It reads the compositor's own record of each frame
  * (`PipelineReporter`), so it is Chromium-only.
  */
 async function presentedFrames(
   page: Page,
   body: () => Promise<unknown>,
-  ms: number,
 ): Promise<{sequence: number; missingContent: boolean}[]> {
   const cdp = await page.context().newCDPSession(page);
   const events: {name: string; ph?: string; args?: Record<string, unknown>}[] =
@@ -936,7 +1004,6 @@ async function presentedFrames(
     },
   });
   await body();
-  await page.waitForTimeout(ms);
   await cdp.send('Tracing.end');
   await complete;
   await cdp.detach();
@@ -971,18 +1038,25 @@ for (const tapOutside of [false, true]) {
       browserName !== 'chromium',
       'the compositor frame record is Chromium-only',
     );
+    await logScaleStarts(page);
     const story = await openDefault(page);
     const outside = outsidePoint(page);
-    const frames = await presentedFrames(
-      page,
-      async () => {
-        await story.driver.tap(story.center);
-        if (tapOutside) {
-          await story.driver.tap(outside);
-        }
-      },
-      700,
-    );
+    // The growth runs 1.2 s here, so a loaded machine still presents five
+    // frames of it.
+    await page.addStyleTag({content: LONG_MOTIONS});
+    const entrance = await themeTiming(story.layer, POPOVER_ENTRANCE_TOKENS);
+    expect(entrance.ms).toBe(1200);
+    const frames = await presentedFrames(page, async () => {
+      const opened = await pageNow(page);
+      await story.driver.tap(story.center);
+      if (tapOutside) {
+        await story.driver.tap(outside);
+      }
+      // The record ends on the growth's own clock, not on a fixed wait after
+      // the tap. A busy machine can start the growth late, after a fixed
+      // wait has already ended the record.
+      await waitPastScaleStart(page, opened, entrance.ms + 150);
+    });
     // Chromium does not draw a layer at opacity 0. A growth that started
     // there showed its first frames without its content.
     const first = frames.slice(0, 5);

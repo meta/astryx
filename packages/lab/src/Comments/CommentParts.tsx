@@ -66,7 +66,7 @@ import type {
   CommentVersion,
   CommentActivityEvent,
 } from './types';
-import {LoadingMessage} from '../LoadingMessage';
+import {LoadingMessage} from '../internal/LoadingMessage';
 import {useStatusAnnouncement} from '../useStatusAnnouncement';
 
 /** The 28px avatar column every comment row, reply, and event aligns to. */
@@ -615,7 +615,7 @@ export function AuthorName({
 
 function CommentAvatar({user}: {user: CommentUser}) {
   const t = useTranslator();
-  const logo = user.avatarUrl?.trim();
+  const logo = user.src?.trim();
   if (user.kind === 'agent' && logo != null && logo !== '') {
     return (
       <Thumbnail
@@ -769,10 +769,10 @@ export function HistoryDialog({
               isBusy={history.isLoading}
               message={t('@astryx.comments.historyLoading')}
             />
-            {/* The shared channel is not exposed while a native modal is open
-                (spec:AST-086), so a failure here is delivered by a persistent
-                alert slot inside the dialog. The slot is mounted empty and the
-                Banner is added to it (FR3). */}
+            {/* The shared channel is not available while a native modal is
+                open (spec:AST-086). A persistent alert slot inside the dialog
+                delivers the failure. The slot mounts empty, and the Banner
+                renders into it (FR3). */}
             <div role="alert">
               {!history.isLoading && history.error != null && (
                 <Banner

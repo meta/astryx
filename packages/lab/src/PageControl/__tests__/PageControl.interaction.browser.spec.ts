@@ -21,7 +21,7 @@ import {
   armHold,
   blockMainThread,
   BUSY_PROOF_LOOKAROUND_MS,
-  busyWindowProof,
+  type BusyRun,
   CONTROL_RGB,
   drag,
   FRAME_STARVATION_MS,
@@ -30,6 +30,7 @@ import {
   MARKER_RGB,
   releaseAnimations,
   openStory,
+  pooledBusyProof,
   startBusyControl,
   startScreencast,
   touchDriver,
@@ -39,6 +40,7 @@ import {
   withStorybook,
 } from '@astryxdesign/interaction-harness';
 import {jogInterval} from '../pageControlModel';
+import {holdBegin, type HeldClock, type TimerTask} from './holdBegin';
 
 const storybook = withStorybook(test);
 
@@ -47,46 +49,16 @@ const PITCH = 17.67;
 /** A full-size dot's scale: the 9.67 px indicator on its 10 px box. */
 const DOT_SCALE = 0.967;
 /**
- * Frames of the slide the busy proof must judge inside its block. The slide
- * is a 190 ms spring that shows about five frames of travel there.
+ * Frames of the slide the busy proof must judge inside each block. The slide
+ * is a 190 ms spring that shows about five frames of travel there, one above
+ * this floor. A loaded runner draws one fewer. So the proof judges
+ * `BUSY_SLIDES` slides as one pool, and each judged slide holds this floor.
  */
 const MIN_JUDGED_FRAMES = 4;
-/** UIPageControl's interaction delay, ms. */
-const HOLD_MS = 155;
+/** The one-slot slides the busy proof judges as one pool. */
+const BUSY_SLIDES = 3;
 /** One frame at 60 Hz, ms. */
 const FRAME_MS = 1000 / 60;
-/** WebKit's page clocks keep whole milliseconds. */
-const CLOCK_SLOP_MS = 2;
-
-/** A timer the page ran, on the page's clock. */
-interface TimerTask {
-  id: number;
-  delay: number;
-  due: number;
-  ranAt: number | null;
-  scheduledAt: number;
-  /** The timer task that set it, if any. */
-  parentId: number | null;
-}
-
-/** What the held-finger proof records on the page, on the page's clock. */
-interface HeldClock {
-  /** The landing's pointer and touch event timeStamps. */
-  landings: number[];
-  /** When the page dispatched the landing, on the same clock. */
-  dispatchedAt: number;
-  /** The timer task that runs now. */
-  task: TimerTask | null;
-  timers: TimerTask[];
-  frames: number[];
-  flip: {
-    at: number;
-    task: TimerTask | null;
-    /** The pointer or touch event being dispatched at the commit, if any. */
-    input: {type: string; timeStamp: number} | null;
-    fadedAt: number | null;
-  } | null;
-}
 
 /**
  * Opens a PageControl story. The phone projects have a coarse primary
@@ -247,16 +219,11 @@ test('a tap just above the control, inside its 44 px hit area, steps a page', as
   const {slider, driver} = await open(page);
   expect(await valueNow(slider)).toBe(3);
   // The 25.67 px tall control grows about 9 px past each edge.
-  await expect
-    .poll(() =>
-      slider.evaluate(
-        el =>
-          Number.parseFloat(
-            el.style.getPropertyValue('--astryx-hit-inset-top'),
-          ) || 0,
-      ),
-    )
-    .toBeGreaterThan(8);
+  expect(
+    await slider.evaluate(
+      el => -Number.parseFloat(getComputedStyle(el, '::after').top) || 0,
+    ),
+  ).toBeGreaterThan(8);
   const box = await slider.boundingBox();
   if (box == null) {
     throw new Error('no control');
@@ -560,32 +527,11 @@ test('a held finger shows the platter, the pressed overlay, and dims the other i
   if (flip == null) {
     throw new Error('The held look never showed.');
   }
-  // The hold begins where the gesture arena learns its deadline has passed.
-  // That is the hold timer's own task, or the one 0 ms task the arena sets
-  // after the deadline when that timer ran late. It is also any input dated
-  // after the deadline that the page dispatches first. The look commits there.
-  const task = flip.task;
-  const parent = clock.timers.find(timer => timer.id === task?.parentId);
-  // The deadline is 155 ms after the landing, as the gesture arena dates it.
-  // The arena's clock never runs back, so a busy page that dispatches the
-  // landing late can date it as late as that dispatch.
-  const earliest = Math.min(...clock.landings) + HOLD_MS;
-  const latest = Math.max(clock.dispatchedAt, ...clock.landings) + HOLD_MS;
-  const holdTimer =
-    task != null &&
-    task.delay === 0 &&
-    parent != null &&
-    task.scheduledAt >= earliest
-      ? parent
-      : task;
-  const isHoldTimer =
-    holdTimer != null &&
-    holdTimer.due >= earliest - CLOCK_SLOP_MS &&
-    holdTimer.due <= latest + CLOCK_SLOP_MS;
-  const isLateInput =
-    !isHoldTimer &&
-    flip.input != null &&
-    flip.input.timeStamp >= earliest - CLOCK_SLOP_MS;
+  const {task, parent, earliest, holdTimer, isLateInput} = holdBegin(
+    clock,
+    flip,
+  );
+  const isHoldTimer = holdTimer != null;
   expect(
     isHoldTimer || isLateInput,
     `the held look commits where the hold begins: landing ${JSON.stringify(clock.landings)}, dispatched at ${clock.dispatchedAt}, commit task ${JSON.stringify(task)}, its parent ${JSON.stringify(parent ?? null)}, input ${JSON.stringify(flip.input)}`,
@@ -1346,7 +1292,7 @@ test('busy main thread: a window slide finishes on time through a 600 ms block',
   const {slider, driver} = await open(page, 'lab-pagecontrol--many-pages');
   const strip = slider.locator(':scope > *').first();
   // A chip on the strip between two dots, above them: the window shows it
-  // before and after the slide, and no dot's scale reaches it. The strip's
+  // before and after the slides, and no dot's scale reaches it. The strip's
   // translate makes it the chip's containing block, so the chip moves with it.
   await strip.evaluate(
     (el, {left, rgb}) => {
@@ -1357,53 +1303,77 @@ test('busy main thread: a window slide finishes on time through a 600 ms block',
     },
     {left: 23.5 * PITCH - 6, rgb: MARKER_RGB},
   );
-  // Before the slide, so the control is on the compositor first.
+  // Before the slides, so the control is on the compositor first.
   await startBusyControl(page);
-  const cast = await startScreencast(page);
-  // The page blocks once the old dot's fade has run a frame, just before the
-  // slide starts on its own start time. A round trip from here would start
-  // the block later in the slide, or after it.
-  const blocking = blockMainThread(page, 600, {during: strip});
-  const current = await indicatorCenter(slider, 25);
-  await driver.tap({x: current.x + 12, y: current.y});
-  const busy = await blocking;
-  await waitForRest(strip);
-  // Where the slide ends, read from the page once it rests.
-  const settledAt = await strip.evaluate(el => {
-    const chip = el.querySelector('[data-harness-marker-chip]') as Element;
-    return chip.getBoundingClientRect().x;
-  });
-  const frames = await cast.stop();
-  // Only the frames the proof reads are decoded, each once for both colors.
-  const [tracked, control] = await trackMarkers(
-    page,
-    frames.filter(f => f.t <= busy.to + BUSY_PROOF_LOOKAROUND_MS),
-    {colors: [MARKER_RGB, CONTROL_RGB]},
-  );
-  const proof = busyWindowProof(tracked, busy, {
+  const runs: BusyRun[] = [];
+  const restsAt: number[] = [];
+  // Each tap on the current indicator's trailing side moves one page and
+  // slides the window one slot: pages 26 to 29.
+  for (let slide = 0; slide < BUSY_SLIDES; slide++) {
+    const cast = await startScreencast(page);
+    // The page blocks once the old dot's fade has run a frame, just before
+    // the slide starts on its own start time. A round trip from here would
+    // start the block later in the slide, or after it.
+    const blocking = blockMainThread(page, 600, {during: strip});
+    const current = await indicatorCenter(slider, 25 + slide);
+    await driver.tap({x: current.x + 12, y: current.y});
+    const busy = await blocking;
+    await waitForRest(strip);
+    // Where the slide ends, read from the page once it rests.
+    restsAt.push(
+      await strip.evaluate(el => {
+        const chip = el.querySelector('[data-harness-marker-chip]') as Element;
+        return chip.getBoundingClientRect().x;
+      }),
+    );
+    const frames = await cast.stop();
+    // Only the frames the proof reads are decoded, each once for both colors.
+    const [tracked, control] = await trackMarkers(
+      page,
+      frames.filter(f => f.t <= busy.to + BUSY_PROOF_LOOKAROUND_MS),
+      {colors: [MARKER_RGB, CONTROL_RGB]},
+    );
+    // Each slide ends one slot further on. Measured from its own rest,
+    // every slide ends at 0, so the pool's one `settledAt` is where the
+    // page read each slide at rest.
+    const rest = restsAt[slide];
+    runs.push({
+      tracked: tracked.map(f =>
+        f.box == null ? f : {...f, box: {...f.box, x: f.box.x - rest}},
+      ),
+      control,
+      window: busy,
+    });
+  }
+  const proof = pooledBusyProof(runs, {
     axis: 'x',
     settledWithinSteps: 2,
-    settledAt,
+    settledAt: 0,
     minJudgedFrames: MIN_JUDGED_FRAMES,
-    control,
+    minRunFrames: MIN_JUDGED_FRAMES,
   });
-  // The compositor carried the slide to the next slot during the block. It
+  // The compositor carried each slide to the next slot during its block. It
   // moved on every frame, and a frame inside the block shows it at rest.
   expect(proof.verdict.failures, proof.summary).toEqual([]);
-  expect(proof.monotonic, proof.summary).toBe(true);
-  const atRest = tracked.find(
-    f =>
-      f.box != null &&
-      f.t >= busy.from &&
-      f.t <= busy.to &&
-      Math.abs(f.box.x - settledAt) <= 1,
-  );
-  expect(atRest, proof.summary).toBeDefined();
+  for (const [slide, run] of runs.entries()) {
+    if (!proof.judged[slide]) {
+      continue;
+    }
+    expect(proof.runs[slide]?.monotonic, proof.summary).toBe(true);
+    const atRest = run.tracked.find(
+      f =>
+        f.box != null &&
+        f.t >= run.window.from &&
+        f.t <= run.window.to &&
+        Math.abs(f.box.x) <= 1,
+    );
+    expect(atRest, proof.summary).toBeDefined();
+  }
   expect(
     await strip.evaluate(el =>
       Number.parseFloat(getComputedStyle(el).translate),
     ),
-  ).toBeCloseTo(-19 * PITCH, 0);
+  ).toBeCloseTo(-21 * PITCH, 0);
 });
 
 test('on an Android phone (no -webkit-touch-callout) a finger scrubs: one touch model, no platform idiom', async ({

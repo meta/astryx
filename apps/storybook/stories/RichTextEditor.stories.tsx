@@ -2,6 +2,7 @@
 
 import {useId, useRef, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import * as stylex from '@stylexjs/stylex';
 import {
   RichTextEditor,
   RichTextView,
@@ -9,13 +10,30 @@ import {
   editorStateJSONToMarkdown,
   RichTextEditorToolbar,
   RichTextEditorAutoLinkPlugin,
+  RichTextEditorLinkPopoverPlugin,
+  RichTextEditorSelectionToolbar,
+  RichTextEditorTablePlugin,
   type RichTextEditorRef,
 } from '@astryxdesign/richtext';
 import type {EditorState} from 'lexical';
+import {
+  $createTableCellNode,
+  $createTableNode,
+  $createTableRowNode,
+  TableCellHeaderStates,
+  TableCellNode,
+  TableNode,
+  TableRowNode,
+} from '@lexical/table';
 import {objectiveC} from '@astryxdesign/core/CodeBlock/languages/objective-c';
 import {thrift} from '@astryxdesign/core/CodeBlock/languages/thrift';
 import {BOLD_STAR, ITALIC_STAR, UNORDERED_LIST} from '@lexical/markdown';
-import {$getRoot} from 'lexical';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  createEditor,
+} from 'lexical';
 import {
   LONG_DOCUMENT_COPIES,
   MarkdownParitySandbox,
@@ -27,6 +45,13 @@ import {
 import {MarkdownPluginsImportExport as MarkdownPluginsImportExportStory} from './RichTextEditor.markdownPluginsImportExport';
 import {MarkdownPluginsSandbox} from './RichTextEditor.markdownPlugins';
 import {RichTextEditorPlayground} from './RichTextEditor.playground';
+
+const styles = stylex.create({
+  // Room above the toolbar for the link popover, which opens above it.
+  roomAbove: {
+    paddingBlockStart: 120,
+  },
+});
 
 const meta: Meta<typeof RichTextEditor> = {
   title: 'RichText/RichTextEditor',
@@ -41,7 +66,6 @@ const meta: Meta<typeof RichTextEditor> = {
     isDisabled: {control: 'boolean'},
     isRequired: {control: 'boolean'},
     isOptional: {control: 'boolean'},
-    hasMarkdownShortcuts: {control: 'boolean'},
     hasAutoFocus: {control: 'boolean'},
     maxLength: {control: 'number'},
     minHeight: {
@@ -162,6 +186,54 @@ export const WithLinks: Story = {
     // baked into the node). No extra plugin needed.
     toolbar: <RichTextEditorToolbar />,
   },
+  // The link popover opens above the toolbar when there is room.
+  decorators: [
+    Story => (
+      <div {...stylex.props(styles.roomAbove)}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/**
+ * The toolbar at the top of the page, with no room above it: the link
+ * popover flips below the toolbar.
+ */
+export const WithLinksNoRoomAbove: Story = {
+  args: {
+    label: 'Notes',
+    isLabelHidden: true,
+    placeholder:
+      'Select text and press the Link button (or Cmd/Ctrl+K) to add a link…',
+    toolbar: <RichTextEditorToolbar />,
+  },
+  parameters: {layout: 'fullscreen'},
+};
+
+export const WithLinkPopoverPlugin: Story = {
+  args: {
+    label: 'Notes',
+    defaultValue: markdownToEditorStateJSON(
+      'Read [the release notes](https://example.com/docs/release-notes) before you upgrade, and keep [the guide](https://example.com/guide) open.',
+    ),
+    toolbar: <RichTextEditorToolbar />,
+    // Click in a link, or arrow into it, to show its popover. Cmd-click
+    // (Ctrl-click off Apple platforms) opens a link in a new tab.
+    plugins: <RichTextEditorLinkPopoverPlugin />,
+  },
+};
+
+export const WithLinkPopoverPluginInWideTable: Story = {
+  args: {
+    label: 'Notes',
+    defaultValue: markdownToEditorStateJSON(
+      '| Reference | Area | Owner | Status | Notes |\n| --- | --- | --- | --- | --- |\n| [the release notes](https://example.com/docs/release-notes) | Layout | Design systems | Shipped | Waiting on the final review of the release notes |',
+    ),
+    toolbar: <RichTextEditorToolbar />,
+    // A link in a wide table: the popover follows the table's own scroll.
+    plugins: <RichTextEditorLinkPopoverPlugin />,
+  },
 };
 
 export const WithAutoLink: Story = {
@@ -171,6 +243,18 @@ export const WithAutoLink: Story = {
     toolbar: <RichTextEditorToolbar />,
     // Auto-linkify typed/pasted URLs + emails (open in a new tab).
     plugins: <RichTextEditorAutoLinkPlugin />,
+  },
+};
+
+/**
+ * Formatting beside selected text, from the `plugins` slot. Alt+F10 (⌥F10)
+ * moves focus into it and Escape returns to the selection.
+ */
+export const WithSelectionToolbar: Story = {
+  args: {
+    label: 'Notes',
+    placeholder: 'Type, then select some words to format them…',
+    plugins: <RichTextEditorSelectionToolbar />,
   },
 };
 
@@ -302,6 +386,40 @@ export const WithInitialValue: Story = {
   args: {
     label: 'Notes',
     defaultValue: SEED,
+  },
+};
+
+/**
+ * A table, through RichText's own table plugin as the `table` entry of named
+ * plugins. Tab keeps its editor meaning, arrow keys move between cells, and a
+ * wide table scrolls inside its own region.
+ */
+export const WithTable: Story = {
+  args: {
+    label: 'Plan',
+    defaultValue: markdownToEditorStateJSON(
+      [
+        '| Step | Owner | Due |',
+        '| :--- | :--- | :--- |',
+        '| Draft | Ana | Monday |',
+        '| Review | Ben | Wednesday |',
+      ].join('\n'),
+    ),
+    plugins: {table: <RichTextEditorTablePlugin />},
+  },
+};
+
+/**
+ * A seeded document with an English paragraph and a paragraph of digits only.
+ * Each block takes the direction of its own text from the first frame; the
+ * digits have none, so they follow the page.
+ */
+export const MixedDirectionSeed: Story = {
+  args: {
+    label: 'Notes',
+    defaultValue: markdownToEditorStateJSON(
+      'An English paragraph.\n\n123 — 456',
+    ),
   },
 };
 
@@ -714,6 +832,103 @@ export const CodeLanguageModules: Story = {
       <div data-testid="unlisted">
         <RichTextView value={THRIFT_FENCE} />
       </div>
+    </div>
+  ),
+};
+
+const DIGIT_TASKS = markdownToEditorStateJSON('- [ ] 2026\n- [x] 2027');
+
+/**
+ * A read-only view whose task items hold only digits. Text with no strongly
+ * directional character follows the document direction, so the checkboxes
+ * sit at the inline start in both directions.
+ */
+export const ViewDigitTasks: Story = {
+  name: 'View: digit-only task items',
+  render: () => (
+    <div style={{maxWidth: 520}}>
+      <RichTextView value={DIGIT_TASKS} />
+    </div>
+  ),
+};
+
+/**
+ * Serialized state for a table with merged cells, as content made outside
+ * RichText can hold it: "Ada" spans two rows and "Grace Hopper" spans two
+ * columns.
+ */
+const MERGED_TABLE = (() => {
+  const editor = createEditor({
+    nodes: [TableNode, TableRowNode, TableCellNode],
+    onError(error: Error) {
+      throw error;
+    },
+  });
+  const rows: Array<Array<[text: string, colSpan: number, rowSpan: number]>> = [
+    [
+      ['Name', 1, 1],
+      ['Family name', 1, 1],
+      ['Notes', 1, 1],
+    ],
+    [
+      ['Ada', 1, 2],
+      ['Lovelace', 1, 1],
+      ['Wrote the first published program', 1, 1],
+    ],
+    [
+      ['Byron', 1, 1],
+      ['Her family name at birth', 1, 1],
+    ],
+    [
+      ['Grace Hopper', 2, 1],
+      ['Built an early compiler', 1, 1],
+    ],
+  ];
+  editor.update(
+    () => {
+      const table = $createTableNode();
+      rows.forEach((cells, rowIndex) => {
+        const row = $createTableRowNode();
+        for (const [text, colSpan, rowSpan] of cells) {
+          const cell = $createTableCellNode(
+            rowIndex === 0
+              ? TableCellHeaderStates.ROW
+              : TableCellHeaderStates.NO_STATUS,
+            colSpan,
+          );
+          cell.setRowSpan(rowSpan);
+          cell.append($createParagraphNode().append($createTextNode(text)));
+          row.append(cell);
+        }
+        table.append(row);
+      });
+      $getRoot().clear().append(table);
+    },
+    {discrete: true},
+  );
+  return JSON.stringify(editor.getEditorState().toJSON());
+})();
+
+/**
+ * Content made elsewhere can hold merged table cells. The editor and the view
+ * keep them; `RichTextEditorTablePlugin` with `hasCellMerge={false}` splits
+ * each into single cells. Markdown has no merged cells, so the export below
+ * writes a merged cell's content in its top-left cell and leaves the cells it
+ * covers empty.
+ */
+export const MergedTableCells: Story = {
+  render: () => (
+    <div style={{display: 'grid', gap: 16, maxWidth: 560}}>
+      <RichTextEditor label="Default" defaultValue={MERGED_TABLE} />
+      <RichTextEditor
+        label="hasCellMerge={false}"
+        defaultValue={MERGED_TABLE}
+        plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}
+      />
+      <RichTextView value={MERGED_TABLE} />
+      <pre style={{margin: 0, whiteSpace: 'pre-wrap'}}>
+        {editorStateJSONToMarkdown(MERGED_TABLE)}
+      </pre>
     </div>
   ),
 };

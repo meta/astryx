@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {ReactNode} from 'react';
+import type {ThemeSource} from '../theme/useTheme';
 
 /** Toast status type. Controls color scheme. */
 export type ToastType = 'info' | 'error';
@@ -59,7 +60,10 @@ export interface ToastOptions {
    * @default 'overwrite'
    */
   collisionBehavior?: ToastCollisionBehavior;
-  /** Callback fired when the toast is removed. */
+  /**
+   * Called once when the toast is dismissed, with the reason. A toast that a
+   * `uniqueID` overwrite replaces is not dismissed and reports nothing.
+   */
   onHide?: (reason: ToastDismissReason) => void;
 }
 
@@ -106,4 +110,17 @@ export interface ToastEntry {
    * toast's, so the card updates in place and focus inside it stays.
    */
   rowKey?: string;
+  /**
+   * The Theme the toast was shown from, when the fallback viewport draws it.
+   * The fallback viewport sits outside the app's tree. The row draws the
+   * toast under this Theme and follows its changes.
+   * @internal
+   */
+  callerTheme?: ThemeSource;
+  /**
+   * The plain fallback already announced the toast while the viewport did not
+   * load, so the viewport shows it without announcing it again.
+   * @internal
+   */
+  isAnnounced?: boolean;
 }

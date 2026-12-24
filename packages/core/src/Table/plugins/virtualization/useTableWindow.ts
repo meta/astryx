@@ -6,14 +6,16 @@
  * @file useTableWindow.ts
  * @input Parent-admitted data/keys, parent-owned shared geometry source and DOM refs
  * @output Table's admission into the shared list window, logical-position
- *   column widths and mounted-row diagnostics
+ *   column widths and mounted-row diagnostics, reading cells by column
+ *   position beside column spacers
  * @position Table's adapter over the private list-windowing hook
  *   (`virtualization/useListWindow`); DOM refs are effect resources, with no
  *   owned observation
  */
-import {useMemo, useRef, useState, type RefObject} from 'react';
+import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 import {useDevWarningPerMessage} from '../../../hooks/useDevWarning';
+import {createDevWarnings} from '../../../utils/devWarning';
 import {
   calculateListWindow,
   isPositiveFinite,
@@ -25,11 +27,20 @@ import {
   type ListWindowGeometry,
   type ListWindowGeometrySource,
 } from '../../../virtualization/useListWindow';
-import {
-  getTableVirtualizationConfig,
-  type TableVirtualizationCapability,
-  type UseTableRowsVirtualizationConfig,
+import type {
+  TableVirtualizationCapability,
+  UseTableRowsVirtualizationConfig,
 } from './useTableRowsVirtualization';
+import {
+  getCellAtColumn,
+  getCellColumnIndex,
+  getTableVirtualizationConfig,
+} from '../../tableColumnWindowing';
+
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+const UNBOUNDED_PARENT_MESSAGE =
+  "Every row is mounted because the Table's scroll area is as tall as all of its rows. Give the Table's parent a height so windowing can bound them.";
 
 export type TableWindowGeometry = ListWindowGeometry;
 export type TableWindowGeometrySource = ListWindowGeometrySource;
@@ -101,16 +112,21 @@ function areWidthsEqual(
   return true;
 }
 
+/** The font and the chrome around the text in a logical-position cell. */
+interface LogicalPositionMetrics {
+  font: string;
+  spacing: number;
+  chrome: number;
+}
+
 /**
- * The column width that fits `text` in a logical-position cell, at the cell's
- * own font, padding and density. It reads computed styles and canvas text
- * metrics only, so it adds no layout read and no DOM write. Undefined when it
- * cannot be measured.
+ * The font, letter spacing, padding and borders of a logical-position cell.
+ * It reads computed styles only, so it adds no layout read and no DOM write.
+ * Undefined when the cell has no text or no resolved font.
  */
-function measureLogicalPositionWidth(
+function readLogicalPositionMetrics(
   cell: HTMLTableCellElement,
-  text: string,
-): number | undefined {
+): LogicalPositionMetrics | undefined {
   const view = cell.ownerDocument.defaultView;
   if (view == null) {
     return undefined;
@@ -137,10 +153,6 @@ function measureLogicalPositionWidth(
     .filter(part => part !== '')
     .concat(style.fontFamily)
     .join(' ');
-  const textWidth = measureText(font, text);
-  if (textWidth === undefined || !(textWidth > 0)) {
-    return undefined;
-  }
   const spacing =
     style.letterSpacing === 'normal' ? 0 : readPixels(style.letterSpacing);
   // Padding and borders between the text and the column edge.
@@ -156,6 +168,21 @@ function measureLogicalPositionWidth(
       readPixels(box.paddingRight) +
       readPixels(box.borderLeftWidth) +
       readPixels(box.borderRightWidth);
+  }
+  return {font, spacing, chrome};
+}
+
+/**
+ * The column width that fits `text` at the given metrics, from canvas text
+ * metrics. Undefined when the text cannot be measured.
+ */
+function getLogicalPositionWidth(
+  {font, spacing, chrome}: LogicalPositionMetrics,
+  text: string,
+): number | undefined {
+  const textWidth = measureText(font, text);
+  if (textWidth === undefined || !(textWidth > 0)) {
+    return undefined;
   }
   return Math.ceil(textWidth + spacing * text.length + chrome + 1);
 }
@@ -211,7 +238,11 @@ function getContentViolation(
   row: HTMLTableRowElement,
   logicalPositionColumns: ReadonlySet<number>,
 ): string | undefined {
-  for (const [columnIndex, cell] of Array.from(row.cells).entries()) {
+  for (const cell of Array.from(row.cells)) {
+    const columnIndex = getCellColumnIndex(cell);
+    if (columnIndex === undefined) {
+      continue;
+    }
     if (logicalPositionColumns.has(columnIndex) && hasClippedRowNumber(cell)) {
       return 'Mounted row-number content exceeds the column width.';
     }
@@ -378,16 +409,19 @@ export function useTableWindow<T>({
           },
     [config],
   );
-  const hasValidConfig =
-    declared !== undefined &&
-    calculateListWindow({
-      rowCount: data.length,
-      rowHeight: declared.rowHeight,
-      viewportHeight: declared.initialViewportHeight,
-      scrollTop: 0,
-      startOffset: 0,
-      isMeasured: false,
-    }) !== null;
+  // The first window, which the server and first client also mount.
+  const seedPlan =
+    declared === undefined
+      ? null
+      : calculateListWindow({
+          rowCount: data.length,
+          rowHeight: declared.rowHeight,
+          viewportHeight: declared.initialViewportHeight,
+          scrollTop: 0,
+          startOffset: 0,
+          isMeasured: false,
+        });
+  const hasValidConfig = seedPlan !== null;
   const isRejected =
     violation?.data === data &&
     violation.keys === keys &&
@@ -399,6 +433,7 @@ export function useTableWindow<T>({
     keys.length === data.length &&
     data.length > 0;
   const [positionWidths, setPositionWidths] = useState(EMPTY_POSITION_WIDTHS);
+  const positionMetricsRef = useRef(new Map<number, LogicalPositionMetrics>());
   const validationRef = useRef<ValidationState | null>(null);
   useDevWarningPerMessage(
     'Table',
@@ -428,6 +463,61 @@ export function useTableWindow<T>({
     viewport,
     focusContainer: body,
   });
+
+  // A parent with no height and a sized parent with room for every row both
+  // show every row; the effect below tells them apart.
+  const showsEveryRow =
+    plan != null &&
+    seedPlan != null &&
+    data.length > seedPlan.end &&
+    snapshot.isMeasured &&
+    isPositiveFinite(snapshot.viewportHeight) &&
+    snapshot.viewportHeight + 1 >= snapshot.startOffset + plan.totalHeight;
+  const [warnings] = useState(createDevWarnings);
+  // Effect: synchronizes the development console with the scroll area's
+  // committed layout. Not a callback, ref callback or CSS because the read
+  // must follow the shared scroll geometry's committed height, which no event
+  // or ref callback sees, and render must not read layout. It reruns when the
+  // measured height changes, since a sized parent can lose its height while
+  // every row still shows.
+  useEffect(() => {
+    // Development diagnostic: only a scroll area as tall as what its content
+    // box holds means the parent gives no height. A sized parent at least a
+    // pixel taller than its content, inside any horizontal scrollbar, leaves
+    // space below. A parent that clips the Load more row scrolls.
+    const area = viewport.current;
+    // The content box useScrollableArea renders inside the scroll area.
+    const content = area?.firstElementChild as HTMLElement | null | undefined;
+    const first = content?.firstElementChild;
+    const last = content?.lastElementChild;
+    if (
+      process.env.NODE_ENV === 'production' ||
+      !showsEveryRow ||
+      area == null ||
+      content == null ||
+      first == null ||
+      last == null ||
+      content.offsetHeight === 0
+    ) {
+      return;
+    }
+    // Measure from the first held box to the last. The content box can
+    // stretch to a sized area, as the loading plugin's grid does. Round
+    // that one length once, as clientHeight is: rounding each box would add
+    // up their halves. Rects include ancestor transforms and clientHeight
+    // does not. The content box's own two heights give the scale. The scroll
+    // area's would include a horizontal scrollbar, which can be a fraction of
+    // a pixel thick under display scaling.
+    const scale = content.getBoundingClientRect().height / content.offsetHeight;
+    const held = Math.round(
+      (last.getBoundingClientRect().bottom -
+        first.getBoundingClientRect().top) /
+        scale,
+    );
+    if (held === area.clientHeight) {
+      warnings('Table', UNBOUNDED_PARENT_MESSAGE);
+    }
+  }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
 
   const totalHeight = plan?.totalHeight ?? 0;
   const revision = snapshot.revision;
@@ -482,11 +572,20 @@ export function useTableWindow<T>({
         state.isPositionWidthMeasured = true;
         const next = new Map<number, number>();
         for (const index of logicalPositionColumns) {
-          const cell = row.cells[index];
-          const width =
+          // A column windowed out keeps the font and padding last read from
+          // it, so its width still fits the current row count.
+          const cell = getCellAtColumn(row, index);
+          const metrics =
             cell == null
-              ? undefined
-              : measureLogicalPositionWidth(cell, String(data.length));
+              ? positionMetricsRef.current.get(index)
+              : readLogicalPositionMetrics(cell);
+          if (cell != null && metrics !== undefined) {
+            positionMetricsRef.current.set(index, metrics);
+          }
+          const width =
+            metrics === undefined
+              ? positionWidths.get(index)
+              : getLogicalPositionWidth(metrics, String(data.length));
           if (width !== undefined) {
             next.set(index, width);
           }

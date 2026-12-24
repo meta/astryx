@@ -13,6 +13,7 @@ import {
 } from '@astryxdesign/core/Layout';
 import {Button} from '@astryxdesign/core/Button';
 import {Heading} from '@astryxdesign/core/Heading';
+import {Section} from '@astryxdesign/core/Section';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -1148,4 +1149,51 @@ export const MobilePresentationBottomSheet: Story = {
       },
     },
   },
+};
+
+/**
+ * A DialogHeader placed directly in a Dialog, in a Section inside one, and in
+ * a Layout header slot. All three put the title and the close action at the
+ * same distance from the surface edge.
+ */
+export const HeaderPlacements: Story = {
+  render: () => (
+    <HStack gap={4} align="start">
+      <Dialog
+        isOpen
+        isInline
+        onOpenChange={() => {}}
+        width={360}
+        data-testid="direct">
+        <DialogHeader title="Direct child" onOpenChange={() => {}} />
+        <Text>Content after the header.</Text>
+      </Dialog>
+      <Dialog
+        isOpen
+        isInline
+        onOpenChange={() => {}}
+        width={360}
+        data-testid="section">
+        <Section padding={4}>
+          <DialogHeader title="In a Section" onOpenChange={() => {}} />
+          <Text>Content after the header.</Text>
+        </Section>
+      </Dialog>
+      <Dialog
+        isOpen
+        isInline
+        onOpenChange={() => {}}
+        width={360}
+        data-testid="slot">
+        <Layout
+          header={<DialogHeader title="Layout slot" onOpenChange={() => {}} />}
+          content={
+            <LayoutContent>
+              <Text>Content after the header.</Text>
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+    </HStack>
+  ),
 };

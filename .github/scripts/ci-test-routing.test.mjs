@@ -3,7 +3,7 @@
 /**
  * @file ci-test-routing.test.mjs
  *
- * The contract between `vitest.config.ts` and the CI jobs that run it, in both
+ * The contract between `vitest.config.mts` and the CI jobs that run it, in both
  * workflows that run the suite. FR23 must run after the other UI workers exit
  * so its helper-overhead measurement does not compete with unrelated tests.
  *
@@ -32,6 +32,9 @@ import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {matrixFor} from './ci-matrix.mjs';
 import componentPackages from '../../scripts/component-packages.cjs';
+import runnerLabels from './lib/runner-labels.cjs';
+
+const {labelsOf} = runnerLabels;
 
 const {COMPONENT_PACKAGE_NAMES} = componentPackages;
 
@@ -40,7 +43,7 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 /** The `name:` of every project declared in the root Vitest config. */
 function declaredProjects() {
-  return [...read('vitest.config.ts').matchAll(/^\s*name:\s*'([^']+)'/gm)].map(
+  return [...read('vitest.config.mts').matchAll(/^\s*name:\s*'([^']+)'/gm)].map(
     match => match[1],
   );
 }
@@ -58,6 +61,7 @@ const KNOWN_RUNNERS = new Set([
   'ubuntu-24.04-arm',
   'ubuntu-slim',
   'ubuntu-latest',
+  '4-core-ubuntu',
 ]);
 
 const WORKFLOWS = {
@@ -165,7 +169,7 @@ describe.each(Object.entries(WORKFLOWS))(
       );
       // The benchmark is the `perf` project's only file, and `ui` excludes it.
       // No other project sets a group, so `perf` starts after all of them.
-      const config = read('vitest.config.ts');
+      const config = read('vitest.config.mts');
       const projectBlock = name => {
         const start = config.indexOf(`name: '${name}',`);
         return config.slice(start, config.indexOf("name: '", start + 1));
@@ -194,7 +198,31 @@ describe.each(Object.entries(WORKFLOWS))(
       if (graphScoped) {
         expect(share.run.trim()).toBe(
           [
-            'if [ "$LAB_ONLY" = true ]; then',
+            '# Fail open, but loud: a leg whose own scope disagrees with',
+            "# ui-test-list's mode follows the mode, as every leg does, and says",
+            '# so, once.',
+            'if [ "$MODE" = list ]; then',
+            '  if [ "$LAB_ONLY" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '  elif [ "$LEG_SCOPED" != true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope fell back to the full suite, but ui-test-list decided the list, so this leg runs its share of that list, as every leg does. Check this leg's scope step."`,
+            '  fi',
+            '  # One run covers the tests the change reaches and the tests no',
+            '  # module graph relates to it: guards that read sources, and tests',
+            '  # that load a changed package from its build (by name or its',
+            '  # dist/). ui-test-list built that list once, for every leg, so',
+            '  # every leg splits the same list; a leg without it fails rather',
+            '  # than split a different one. Vitest runs',
+            '  # directly, each path its own argument: a package script joins',
+            '  # them into one shell string, which Linux caps at 128 KiB.',
+            '  mapfile -t TESTS < "$RUNNER_TEMP/ui-test-list/ui-tests.txt"',
+            '  if [ "${#TESTS[@]}" -gt 0 ]; then',
+            `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project ui --passWithNoTests ${SHARD_ARG} "\${TESTS[@]}"`,
+            '  fi',
+            'elif [ "$MODE" = lab ]; then',
+            '  if [ "$LAB_ONLY" != true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope is not Lab-only, but ui-test-list decided Lab-only, so this leg runs its share of the Lab tests, as every leg does. Check this leg's scope step."`,
+            '  fi',
             '  # A change only to the Lab package runs every Lab test across the',
             '  # same legs, and the guards below as any scoped run does',
             '  # (spec:AST-030 FR26).',
@@ -208,56 +236,56 @@ describe.each(Object.entries(WORKFLOWS))(
             '  if [ "${#GUARDS[@]}" -gt 0 ]; then',
             `    .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests ${SHARD_ARG} "\${GUARDS[@]}"`,
             '  fi',
-            'elif [ "$SCOPED" = true ]; then',
-            `  .github/scripts/run-named.sh "Tests the change reaches" -- pnpm test:ui --changed=HEAD^1 --passWithNoTests ${SHARD_ARG}`,
-            '  # Tests no module graph relates to the change run too: guards',
-            '  # that read sources, and tests that load a changed package from',
-            '  # its build (by name or its dist/).',
-            '  # The list goes through a file so a failing lister fails the step.',
-            '  # The guard run leaves out the tests the run above already ran, so',
-            '  # no test runs twice. Every leg splits the same reduced list, so a',
-            '  # leg that cannot list them fails rather than split a different one.',
-            '  .github/scripts/run-named.sh "List the tests the first run ran" -- pnpm exec vitest list --project ui --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/already-run.json"',
-            '  .github/scripts/run-named.sh "List the tests that read source files" --stdout "$RUNNER_TEMP/fs-guards.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --already-run "$RUNNER_TEMP/already-run.json"',
-            '  mapfile -t GUARDS < "$RUNNER_TEMP/fs-guards.txt"',
-            '  if [ "${#GUARDS[@]}" -gt 0 ]; then',
-            `    .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:ui --passWithNoTests ${SHARD_ARG} "\${GUARDS[@]}"`,
-            '  fi',
             'else',
+            '  # ui-test-list decided the full suite, or gave no mode.',
+            '  if [ "$LAB_ONLY" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope says Lab-only, but ui-test-list decided the full suite (mode: '\${MODE}'), so every leg runs every UI test. Check ui-test-list's scope step."`,
+            '  elif [ "$LEG_SCOPED" = true ]; then',
+            `    echo "::warning title=UI legs follow ui-test-list::This leg's own scope is scoped, but ui-test-list decided the full suite (mode: '\${MODE}'), so every leg runs every UI test. Check ui-test-list's scope and list steps."`,
+            '  fi',
             `  pnpm test:ui ${SHARD_ARG}`,
             'fi',
           ].join('\n'),
         );
-        expect(share.env.SCOPED).toBe(
-          "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
-        );
-        // The Node lane runs the same scoped share, guards included.
+        // ui-test-list decides once, for every leg, what the legs run.
+        expect(share.env.MODE).toBe('${{ needs.ui-test-list.outputs.mode }}');
+        // The Node lane runs its scoped tests and guards in one run, so its
+        // duration legs balance both lists together.
         const node = workflow.jobs['test-node'].steps.find(
           step => step.name === 'Run this shard of the Node tests',
         );
         expect(node.run.trim()).toBe(
           [
+            "started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')",
+            'VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))',
+            'export VITEST_SHARD_WATCHDOG_SECONDS',
+            'WATCHDOG=(--reporter=default --reporter=github-actions --reporter=./scripts/vitest-shard-watchdog.mjs)',
             'if [ "$SCOPED" = true ]; then',
-            `  .github/scripts/run-named.sh "Tests the change reaches" -- pnpm test:node --changed=HEAD^1 --passWithNoTests ${SHARD_ARG}`,
-            '  # Tests no module graph relates to the change run too: guards',
-            '  # that read sources, and tests that load a changed package from',
-            '  # its build (by name or its dist/).',
-            '  # The list goes through a file so a failing lister fails the step.',
-            '  # The guard run leaves out the tests the run above already ran, so',
-            '  # no test runs twice. Every leg splits the same reduced list, so a',
-            '  # leg that cannot list them fails rather than split a different one.',
-            '  .github/scripts/run-named.sh "List the tests the first run ran" -- pnpm exec vitest list --project node --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/already-run.json"',
-            '  .github/scripts/run-named.sh "List the tests that read source files" --stdout "$RUNNER_TEMP/fs-guards.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --already-run "$RUNNER_TEMP/already-run.json"',
-            '  mapfile -t GUARDS < "$RUNNER_TEMP/fs-guards.txt"',
-            '  if [ "${#GUARDS[@]}" -gt 0 ]; then',
-            `    .github/scripts/run-named.sh "Tests that read source files" -- pnpm test:node --passWithNoTests ${SHARD_ARG} "\${GUARDS[@]}"`,
+            '  # One run covers the tests the change reaches and the tests no',
+            '  # module graph relates to it: guards that read sources, and tests',
+            '  # that load a changed package from its build (by name or its',
+            '  # dist/). In one run the legs balance both lists by recorded',
+            '  # time, so a slow changed test does not land on top of a full',
+            '  # share of guards.',
+            '  # The lists go through files so a failing lister fails the step.',
+            '  # Every leg splits the same list, so a leg that cannot list the',
+            '  # tests fails rather than split a different one. Vitest runs',
+            '  # directly, each path its own argument: a package script joins',
+            '  # them into one shell string, which Linux caps at 128 KiB.',
+            '  .github/scripts/run-named.sh "List the tests the change reaches" -- pnpm exec vitest list --project node --changed=HEAD^1 --filesOnly --passWithNoTests --json="$RUNNER_TEMP/reached.json"',
+            '  .github/scripts/run-named.sh "List the tests to run" --stdout "$RUNNER_TEMP/node-tests.txt" -- node .github/scripts/fs-guard-tests.mjs --changed HEAD^1 --reached "$RUNNER_TEMP/reached.json"',
+            '  mapfile -t TESTS < "$RUNNER_TEMP/node-tests.txt"',
+            '  if [ "${#TESTS[@]}" -gt 0 ]; then',
+            `    .github/scripts/run-named.sh "Tests the change reaches and tests that read source files" -- pnpm exec vitest run --project node --passWithNoTests ${SHARD_ARG} "\${WATCHDOG[@]}" "\${TESTS[@]}"`,
             '  fi',
             'else',
-            `  pnpm test:node ${SHARD_ARG}`,
+            `  pnpm test:node ${SHARD_ARG} "\${WATCHDOG[@]}"`,
             'fi',
           ].join('\n'),
         );
-        expect(node.env.SCOPED).toBe(share.env.SCOPED);
+        expect(node.env.SCOPED).toBe(
+          "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+        );
       } else {
         expect(share.run.trim()).toBe(`pnpm test:ui ${SHARD_ARG}`);
       }
@@ -268,7 +296,7 @@ describe.each(Object.entries(WORKFLOWS))(
       // The core benchmark is not a Lab test (spec:AST-030 FR26).
       expect(isolated.if).toBe(
         share.if
-          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true'`
+          ? `matrix.shard == 1 && ${share.if} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`
           : 'matrix.shard == 1',
       );
     });
@@ -281,9 +309,22 @@ describe.each(Object.entries(WORKFLOWS))(
         expect(vitestLanes).toEqual(['test-ui', 'test-node']);
         for (const lane of vitestLanes) {
           const job = workflow.jobs[lane];
-          const legs = job.strategy?.matrix?.shard;
-          expect(Array.isArray(legs), `${lane} has no shard matrix`).toBe(true);
+          const shard = job.strategy?.matrix?.shard;
+          if (typeof shard === 'string') {
+            // Planned Node legs are as many as the workflow's planning job
+            // gives (ci.yml's room, the Main workflow's main-commit), which
+            // numbers them 1..n (vitest-node-legs.test.mjs); the fallback is
+            // the widest matrix.
+            expect(shard).toMatch(
+              /^\$\{\{ fromJSON\(needs\.(room|main-commit)\.outputs\.node-shards \|\| '\[[\d, ]+\]'\) \}\}$/,
+            );
+          } else {
+            expect(Array.isArray(shard), `${lane} has no shard matrix`).toBe(
+              true,
+            );
+          }
           // Legs are numbered 1..n exactly once, so --shard i/n covers all n.
+          const legs = matrixFor(shard, 'workflow_dispatch');
           expect(legs).toEqual(
             Array.from({length: legs.length}, (_, index) => index + 1),
           );
@@ -360,11 +401,12 @@ describe.each(Object.entries(WORKFLOWS))(
 
     it('runs every lane on a known runner label', () => {
       for (const job of [...lanes, 'test']) {
-        const label = workflow.jobs[job]['runs-on'];
-        expect(
-          KNOWN_RUNNERS.has(label),
-          `${job} uses unknown runner label "${label}"`,
-        ).toBe(true);
+        for (const label of labelsOf(workflow.jobs[job])) {
+          expect(
+            KNOWN_RUNNERS.has(label),
+            `${job} uses unknown runner label "${label}"`,
+          ).toBe(true);
+        }
       }
     });
 
@@ -408,25 +450,31 @@ describe('Vitest scoping for shared infrastructure the module graph reaches (spe
     workflow.jobs[job].steps.find(step => step.name === name).env.SCOPED;
 
   it('scopes the UI and Node Vitest lanes by vitest_full_suite', () => {
-    for (const [job, name] of [
-      ['test-ui', 'Run this shard of the UI tests'],
-      ['test-node', 'Run this shard of the Node tests'],
-    ]) {
-      expect(scopedEnv(job, name)).toBe(
-        "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
-      );
-    }
+    expect(scopedEnv('test-node', 'Run this shard of the Node tests')).toBe(
+      "${{ github.event_name == 'pull_request' && steps.scope.outputs.vitest_full_suite == 'false' }}",
+    );
+    // The UI legs follow ui-test-list's one decision (its mode), which
+    // lists a pull request whose vitest_full_suite is false.
+    expect(
+      workflow.jobs['test-ui'].steps.find(
+        step => step.name === 'Run this shard of the UI tests',
+      ).env.MODE,
+    ).toBe('${{ needs.ui-test-list.outputs.mode }}');
   });
 
   it('keeps every other owner on full_suite', () => {
     const text = read('.github/workflows/ci.yml');
-    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(2);
+    // test-node's scoped run, ui-test-list's decision to list test-ui's
+    // scoped tests once, and test-ui's own scope, which a leg compares with
+    // that decision to warn when they disagree.
+    expect(text.match(/outputs\.vitest_full_suite/g)).toHaveLength(3);
     expect(text).toContain("steps.scope.outputs.full_suite == 'false'");
   });
 });
 
 describe('ci.yml pr-a11y browser specs', () => {
   const steps = load('ci.yml').jobs['pr-a11y-specs'].steps;
+  const planSteps = load('ci.yml').jobs['pr-a11y-plan'].steps;
   const run = steps.find(
     step => step.name === 'Run browser accessibility specs',
   );
@@ -437,7 +485,7 @@ describe('ci.yml pr-a11y browser specs', () => {
   // Specs are discovered, never listed: a step naming one spec file is the
   // per-test workflow edit this lane exists to avoid.
   it('names no spec file in any step', () => {
-    for (const step of steps) {
+    for (const step of [...planSteps, ...steps]) {
       expect(step.run ?? '', step.name).not.toMatch(
         /\.spec\.(ts|tsx|js|mjs)\b/,
       );
@@ -445,15 +493,13 @@ describe('ci.yml pr-a11y browser specs', () => {
   });
 
   it("runs the merge commit's runner against the PR head", () => {
-    const count = steps.find(
+    const count = planSteps.find(
       step => step.name === "Count this run's accessibility legs",
     );
-    expect(run.if).toBe(
-      "(!cancelled()) && steps.scope.outputs.has_components == 'true' && steps.legs.outputs.runs == 'true'",
-    );
+    expect(run.if).toBe("(!cancelled()) && env.RUNS == 'true'");
     // The merge commit the steps come from, not the PR's recorded base, which
-    // can lag main and predate the runner. The count step selects; the run
-    // step runs that leg's share with the same runner.
+    // can lag main and predate the runner. The plan's count step selects; each
+    // leg's run step runs its share with the same runner.
     for (const step of [count, run]) {
       expect(step.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
       expect(step.env.PR_TITLE).toBe('${{ github.event.pull_request.title }}');
@@ -464,9 +510,11 @@ describe('ci.yml pr-a11y browser specs', () => {
     expect(count.run).toContain(
       'git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"',
     );
-    expect(count.run).toContain(
-      '--share-out "$RUNNER_TEMP/a11y-leg-share.json"',
-    );
+    // The plan hands each leg its share through its outputs.
+    expect(count.run).not.toContain('--share-out');
+    expect(
+      steps.find(step => step.name === "Write this leg's share").run,
+    ).toContain('"$RUNNER_TEMP/a11y-leg-share.json"');
     expect(run.run).toContain(
       'git show "$WORKFLOW_SHA:.github/scripts/a11y-pr-contracts.mjs" > "$runner"',
     );
@@ -479,9 +527,7 @@ describe('ci.yml pr-a11y browser specs', () => {
   });
 
   it('uploads every spec receipt in one head-bound artifact per leg', () => {
-    expect(upload.if).toBe(
-      "(!cancelled()) && steps.scope.outputs.has_components == 'true' && steps.legs.outputs.runs == 'true'",
-    );
+    expect(upload.if).toBe("(!cancelled()) && env.RUNS == 'true'");
     expect(upload.with.name).toBe(
       'pr-a11y-evidence-${{ needs.build-storybook.outputs.short_hash }}-${{ matrix.leg }}',
     );
@@ -519,7 +565,7 @@ describe('ci.yml RTL package sharding', () => {
       [
         'a11y-dependent-audits-plan',
         'pr-a11y-guards',
-        'pr-a11y-specs',
+        'pr-a11y-plan',
         'pr-component-a11y-contracts',
         'pr-interaction-webkit',
         'pr-rtl',
@@ -779,7 +825,7 @@ describe('full component typechecks', () => {
 
   it('keeps the previous list for a head that predates pnpm typecheck', () => {
     const step = load('ci.yml').jobs.typecheck.steps.find(
-      candidate => candidate.name === 'Typecheck every package',
+      candidate => candidate.name === 'Typecheck the packages in scope',
     );
     expect(step.env.WORKFLOW_SHA).toBe('${{ github.sha }}');
     expect(step.run).toContain(
@@ -992,7 +1038,9 @@ describe('heavy lanes outside their component scope (spec:AST-030 FR9)', () => {
     "(steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')";
   const gates = {
     'pr-a11y-guards': "steps.scope.outputs.has_components == 'true'",
-    'pr-a11y-specs': "steps.scope.outputs.has_components == 'true'",
+    'pr-a11y-plan': "steps.scope.outputs.has_components == 'true'",
+    // A leg runs only with a share, and outside the scope the plan has none.
+    'pr-a11y-specs': "env.RUNS == 'true'",
     'pr-rtl-shard': RTL,
     'pr-visual': "steps.visual-scope.outputs.has_stable_visual == 'true'",
   };

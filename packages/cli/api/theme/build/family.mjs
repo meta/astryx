@@ -43,18 +43,22 @@ export function resolveThemeFamily(members) {
         `Theme "${member.theme.name}" has an invalid normalized parent.`,
       );
     }
-    const parentName = parent?.name ?? null;
-    if (parentName && !byName.has(parentName)) {
-      throw new Error(
-        `Theme "${member.theme.name}" is missing selected ancestor "${parentName}".`,
-      );
-    }
+    // A member whose base is not selected is a root: the family's one root
+    // may extend a base of its own (a package theme), which its resolved
+    // values carry, as its standalone build does.
+    const selectedParent = parent?.name ?? null;
+    const parentName =
+      selectedParent && byName.has(selectedParent) ? selectedParent : null;
     if (parentName && parent !== byName.get(parentName).sourceTheme) {
       throw new Error(
         `Theme "${member.theme.name}" does not extend the selected "${parentName}" source.`,
       );
     }
-    return {...member, parentName};
+    return {
+      ...member,
+      parentName,
+      unselectedBase: parentName ? null : selectedParent,
+    };
   });
   const resolved = new Map(
     withParents.map(member => [member.theme.name, member]),
@@ -75,6 +79,13 @@ export function resolveThemeFamily(members) {
   for (const member of withParents) visit(member);
   const roots = withParents.filter(member => member.parentName === null);
   if (roots.length !== 1) {
+    // A member whose base is not selected, beside another root, misses that
+    // ancestor: named so, with the base it extends.
+    const missing = roots.find(member => member.unselectedBase);
+    if (roots.length > 1 && missing)
+      throw new Error(
+        `Theme "${missing.theme.name}" is missing selected ancestor "${missing.unselectedBase}": a family has one root, and only the root may extend a theme the family does not select. Select "${missing.unselectedBase}" too, or build "${missing.theme.name}" on its own.`,
+      );
     throw new Error(
       `A theme family must have exactly one selected root; found ${roots.length}.`,
     );
@@ -107,7 +118,13 @@ const themeSelector = name => `[data-astryx-theme=${JSON.stringify(name)}]`;
 /** @param {string[]} names */
 const familyScopeSelector = names =>
   `:where(${names.map(themeSelector).join(', ')})`;
-/** @param {string} rule @returns {{open: number, close: number}} */
+/**
+ * Where a rule's block opens and closes, or null when it cannot be read: a
+ * selector that leaves a parenthesis, quote or comment open (the build warns
+ * it at its line) hides the brace.
+ * @param {string} rule
+ * @returns {{open: number, close: number} | null}
+ */
 function ruleBounds(rule) {
   let open = -1;
   let depth = 0;
@@ -149,13 +166,62 @@ function ruleBounds(rule) {
       return {open, close: index};
     }
   }
-  throw new Error('Theme compiler emitted a malformed rule.');
+  return null;
 }
-/** @param {string} rule */
+/** Joins the preludes of an at-rule and the rule it wraps. */
+const NESTED = '\u0001';
+/**
+ * The rule an at-rule wraps when its block holds exactly one rule, as
+ * `@media (hover: hover)` wraps a theme's `:hover` rule, or null.
+ * @param {string} selector @param {string} body
+ */
+function wrappedRule(selector, body) {
+  if (!selector.startsWith('@')) return null;
+  const inner = body.trim();
+  const bounds = ruleBounds(inner);
+  if (!bounds || inner.slice(bounds.close + 1).trim()) return null;
+  return inner;
+}
+/**
+ * A rule's selector, with the preludes of the at-rules around it joined by
+ * NESTED, or null when the rule cannot be read.
+ * @param {string} rule
+ * @returns {string | null}
+ */
+function selectorChain(rule) {
+  const bounds = ruleBounds(rule);
+  if (!bounds) return null;
+  const selector = rule.slice(0, bounds.open).trim();
+  const inner = wrappedRule(
+    selector,
+    rule.slice(bounds.open + 1, bounds.close),
+  );
+  if (!inner) return selector;
+  const chain = selectorChain(inner);
+  return chain === null ? null : `${selector}${NESTED}${chain}`;
+}
+/**
+ * A rule's declarations, keyed for factoring, or null when the rule cannot
+ * be read. A rule an at-rule wraps is read through the at-rule.
+ * @param {string} rule
+ * @returns {Array<{key: string, declaration: string, selector: string}> | null}
+ */
 function declarationEntries(rule) {
-  const {open, close} = ruleBounds(rule);
+  const bounds = ruleBounds(rule);
+  if (!bounds) return null;
+  const {open, close} = bounds;
   const selector = rule.slice(0, open).trim();
   const body = rule.slice(open + 1, close);
+  const inner = wrappedRule(selector, body);
+  if (inner) {
+    const entries = declarationEntries(inner);
+    return entries === null
+      ? null
+      : entries.map(entry => ({
+          ...entry,
+          selector: `${selector}${NESTED}${entry.selector}`,
+        }));
+  }
   /** @type {string[]} */
   const declarations = [];
   let start = 0;
@@ -206,8 +272,7 @@ function declarationEntries(rule) {
       start = index + 1;
     }
   }
-  if (body.slice(start).trim())
-    throw new Error('Theme compiler emitted an unterminated declaration.');
+  if (body.slice(start).trim()) return null;
   const counts = new Map();
   return declarations
     .map(declaration => {
@@ -218,16 +283,21 @@ function declarationEntries(rule) {
     })
     .map(entry => ({...entry, selector}));
 }
-/** @param {string[]} rules */
+/**
+ * A member's rules, keyed for factoring, or null when one cannot be read.
+ * @param {string[]} rules
+ */
 function ruleEntries(rules) {
   const counts = new Map();
-  return rules.map(rule => {
-    const {open} = ruleBounds(rule);
-    const selector = rule.slice(0, open).trim();
+  const entries = [];
+  for (const rule of rules) {
+    const selector = selectorChain(rule);
+    if (selector === null) return null;
     const occurrence = counts.get(selector) ?? 0;
     counts.set(selector, occurrence + 1);
-    return {key: `${selector}\0${occurrence}`, rule, selector};
-  });
+    entries.push({key: `${selector}\0${occurrence}`, rule, selector});
+  }
+  return entries;
 }
 /** @param {Array<Array<{key: string}>>} sequences @param {string} _description @returns {string[] | null} */
 function orderedKeys(sequences, _description) {
@@ -288,7 +358,11 @@ function renderDeclarations(items) {
     const declarations = block.declarations
       .map(value => `    ${value}`)
       .join('\n');
-    return `@scope (${familyScopeSelector(block.names)}) to (${THEME_SCOPE_TO}) {\n  ${block.selector} {\n${declarations}\n  }\n}`;
+    const preludes = block.selector.split(NESTED);
+    const selector = preludes.pop();
+    const open = preludes.map(prelude => `  ${prelude} {\n`).join('');
+    const close = preludes.map(() => '\n  }').join('');
+    return `@scope (${familyScopeSelector(block.names)}) to (${THEME_SCOPE_TO}) {\n${open}  ${selector} {\n${declarations}\n  }${close}\n}`;
   });
 }
 /** @param {any[]} members @param {string} field */
@@ -302,7 +376,14 @@ function completeMemberRules(members, field) {
 }
 /** @param {any[]} members @param {string} field */
 function factorRules(members, field) {
-  const ruleSequences = members.map(member => ruleEntries(member.css[field]));
+  const read = members.map(member => ruleEntries(member.css[field]));
+  // A rule this reader cannot split is no rule to share: each member keeps
+  // its own rules whole, as its single build writes them.
+  if (read.some(sequence => !sequence))
+    return completeMemberRules(members, field);
+  const ruleSequences = /** @type {NonNullable<(typeof read)[number]>[]} */ (
+    read
+  );
   const ruleMaps = ruleSequences.map(
     sequence => new Map(sequence.map(entry => [entry.key, entry])),
   );
@@ -311,10 +392,15 @@ function factorRules(members, field) {
   const ruleOrder = orderedKeys(ruleSequences, 'rule');
   if (!ruleOrder) return completeMemberRules(members, field);
   for (const ruleKey of ruleOrder) {
-    const declarations = ruleMaps.map(map => {
+    const parsed = ruleMaps.map(map => {
       const rule = map.get(ruleKey);
       return rule ? declarationEntries(rule.rule) : [];
     });
+    if (parsed.some(sequence => !sequence))
+      return completeMemberRules(members, field);
+    const declarations = /** @type {NonNullable<(typeof parsed)[number]>[]} */ (
+      parsed
+    );
     const declarationMaps = declarations.map(
       sequence => new Map(sequence.map(entry => [entry.key, entry])),
     );
@@ -406,8 +492,10 @@ function colorSchemeSections(members) {
   return [...groups].reduce((result, [css, names]) => {
     const identities = familyScopeSelector(names), top = `${identities}:not(:where([data-astryx-theme] [data-astryx-theme]))`;
     const active = (/** @type {string} */ selector) => `${selector}${identities},\n${selector}:where(:not([data-astryx-theme])):has(${top})`;
-    result.base.push(`@scope (${identities}) to (${THEME_SCOPE_TO}) {\n  :where(:scope:not([data-theme]):not(html[data-theme] *)) { color-scheme: light dark; }\n  :where(:scope:not([data-theme]):is(html[data-theme="light"] *)) { color-scheme: light; }\n  :where(:scope:not([data-theme]):is(html[data-theme="dark"] *)) { color-scheme: dark; }\n}`);
-    result.themed.push(css.replace(':root', active(':root')).replace('html[data-theme="light"]', active('html[data-theme="light"]')).replace('html[data-theme="dark"]', active('html[data-theme="dark"]')));
+    // A member follows the page's scheme, as a standalone theme does: only a
+    // mode the page forces on html pins it.
+    result.base.push(`@scope (${identities}) to (${THEME_SCOPE_TO}) {\n  :where(:scope:not([data-theme]):is(html[data-theme="light"] *)) { color-scheme: light; }\n  :where(:scope:not([data-theme]):is(html[data-theme="dark"] *)) { color-scheme: dark; }\n}`);
+    result.themed.push(css.replace('html[data-theme="light"]', active('html[data-theme="light"]')).replace('html[data-theme="dark"]', active('html[data-theme="dark"]')));
     return result;
   }, /** @type {{base: string[], themed: string[]}} */ ({base: [], themed: []}));
 }
@@ -431,7 +519,19 @@ export function generateFamilyCSS(members) {
     ...factorSections(members, 'adaptation'),
     ...factorSections(members, 'onMedia'),
   ].filter(Boolean);
+  // Each member's page scheme, the two-mode rule written once.
+  const rootSchemes = [
+    ...new Set(members.map(member => member.css.rootScheme).filter(Boolean)),
+  ].map(rule => `  ${rule}`);
+  // A mode the page forces still wins over a member's root rule, on a page
+  // whose main theme is outside the family too.
+  if (rootSchemes.length > 0)
+    themed.unshift(
+      '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }',
+    );
   const parts = [];
+  if (rootSchemes.length > 0)
+    parts.push(`@layer reset {\n${rootSchemes.join('\n')}\n}`);
   if (prose.length > 0) parts.push(`@layer reset {\n${prose.join('\n\n')}\n}`);
   const base = [root.css.base, ...schemes.base].filter(Boolean);
   if (base.length > 0)

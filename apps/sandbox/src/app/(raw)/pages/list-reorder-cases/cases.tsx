@@ -15,8 +15,9 @@ import {useMemo, useState} from 'react';
 import {createReorderable} from '@astryxdesign/core';
 import {Card} from '@astryxdesign/core/Card';
 import {List, ListItem} from '@astryxdesign/core/List';
-import {TransferList} from '@astryxdesign/lab';
-import type {TransferListOption} from '@astryxdesign/lab';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {TransferList} from '@astryxdesign/core/TransferList';
+import type {TransferListOption} from '@astryxdesign/core/TransferList';
 import type {ListReorderCaseId} from './caseIds';
 
 const MAILBOXES = [
@@ -70,16 +71,17 @@ function ReorderableList({hasSwipeActions}: {hasSwipeActions: boolean}) {
           description={
             hasSwipeActions ? `Archive swipes: ${archived}` : undefined
           }
-          swipeActions={
+          swipe={
             hasSwipeActions
-              ? {
+              ? createSwipe({
                   trailing: [
                     {
+                      id: 'archive',
                       label: 'Archive',
                       onActivate: () => setArchived(count => count + 1),
                     },
                   ],
-                }
+                })
               : undefined
           }
         />

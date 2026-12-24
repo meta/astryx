@@ -17,6 +17,7 @@ import {
 } from './index';
 import type {BreadcrumbMenuDividerProps, BreadcrumbMenuOption} from './index';
 import {LinkProvider} from '../Link/LinkProvider';
+import {LAYER_CLEARANCE_PROPERTY} from '../Layer/layerSlideRules';
 import {AppShellMobileContext} from '../AppShell/AppShellMobileContext';
 import {
   SideNavRenderContext,
@@ -432,6 +433,34 @@ describe('BreadcrumbItem in the AppShell mobile drawer', () => {
     expect(calls).toEqual(['onClick', 'close']);
   });
 
+  it('a modified click on a crumb link leaves the drawer open', () => {
+    const {closeMobileNav} = renderInDrawer(
+      <>
+        <BreadcrumbItem href="#/projects">Projects</BreadcrumbItem>
+        <BreadcrumbItem isCurrent>Detail</BreadcrumbItem>
+      </>,
+    );
+    fireEvent.click(screen.getByRole('link', {name: 'Projects'}), {
+      ctrlKey: true,
+    });
+    expect(closeMobileNav).not.toHaveBeenCalled();
+  });
+
+  it('a modified click that the crumb onClick cancels still closes the drawer', () => {
+    const {closeMobileNav} = renderInDrawer(
+      <>
+        <BreadcrumbItem href="#/projects" onClick={e => e.preventDefault()}>
+          Projects
+        </BreadcrumbItem>
+        <BreadcrumbItem isCurrent>Detail</BreadcrumbItem>
+      </>,
+    );
+    fireEvent.click(screen.getByRole('link', {name: 'Projects'}), {
+      ctrlKey: true,
+    });
+    expect(closeMobileNav).toHaveBeenCalledTimes(1);
+  });
+
   it('a crumb button calls onClick and then closes the drawer', () => {
     const {calls} = renderInDrawer(
       <>
@@ -542,6 +571,32 @@ describe('BreadcrumbItem menu', () => {
     const trigger = screen.getByRole('button', {name: 'Teams'});
     expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it("the opening key's auto-repeat does not activate the highlighted item", async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Breadcrumbs>
+        <BreadcrumbItem href="/">Home</BreadcrumbItem>
+        <BreadcrumbItem
+          menu={[
+            {label: 'Design', onClick},
+            {label: 'Data', onClick: vi.fn()},
+          ]}>
+          Teams
+        </BreadcrumbItem>
+      </Breadcrumbs>,
+    );
+    screen.getByRole('button', {name: /Teams/}).focus();
+    await user.keyboard('{Enter>}');
+    const first = screen.getAllByRole('menuitem', {hidden: true})[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyUp(first, {key: 'Enter'});
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('labels the menu from non-string trigger content', async () => {
@@ -689,6 +744,24 @@ describe('BreadcrumbItem menu', () => {
     );
     expect(onDesign).toHaveBeenCalledTimes(1);
     expect(HTMLElement.prototype.hidePopover).toHaveBeenCalled();
+  });
+
+  it('gives its menu layer a clearance from the crumb, so the entrance has room to slide', async () => {
+    const user = userEvent.setup();
+    render(
+      <Breadcrumbs>
+        <BreadcrumbItem menu={[{label: 'Design'}]}>Teams</BreadcrumbItem>
+        <BreadcrumbItem isCurrent>Overview</BreadcrumbItem>
+      </Breadcrumbs>,
+    );
+    await user.click(screen.getByRole('button', {name: 'Teams'}));
+    const layer = screen
+      .getByRole('menu', {hidden: true})
+      .closest<HTMLElement>('[popover]');
+    expect(layer).not.toBeNull();
+    expect(layer?.style.getPropertyValue(LAYER_CLEARANCE_PROPERTY)).not.toBe(
+      '',
+    );
   });
 
   it('supports the composed children form', async () => {

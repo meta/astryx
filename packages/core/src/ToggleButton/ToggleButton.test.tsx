@@ -24,6 +24,16 @@ import {
 // ToggleButton — Standalone
 // =============================================================================
 
+describe('ToggleButton held Enter', () => {
+  it('cancels the auto-repeated keydowns so a held key is one press', () => {
+    render(<ToggleButton label="Bold" />);
+    const button = screen.getByRole('button');
+
+    expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(false);
+  });
+});
+
 describe('ToggleButton', () => {
   describe('elevation', () => {
     it('reflects the elevation prop as a theme attribute', () => {
@@ -568,6 +578,60 @@ describe('ToggleButton', () => {
         expect.anything(),
       );
     });
+  });
+
+  describe('size', () => {
+    it('is md for a standalone toggle with no size', () => {
+      render(<ToggleButton label="Bold" />);
+      expect(screen.getByRole('button', {name: 'Bold'})).toHaveAttribute(
+        'data-size',
+        'md',
+      );
+    });
+
+    it("takes its group's size when it sets none", () => {
+      render(
+        <ToggleButtonGroup
+          label="View"
+          value={null}
+          onChange={() => {}}
+          size="lg">
+          <ToggleButton label="List" value="list" />
+        </ToggleButtonGroup>,
+      );
+      expect(screen.getByRole('button', {name: 'List'})).toHaveAttribute(
+        'data-size',
+        'lg',
+      );
+    });
+
+    it("keeps its own size over its group's", () => {
+      render(
+        <ToggleButtonGroup
+          label="View"
+          value={null}
+          onChange={() => {}}
+          size="lg">
+          <ToggleButton label="List" value="list" size="sm" />
+        </ToggleButtonGroup>,
+      );
+      expect(screen.getByRole('button', {name: 'List'})).toHaveAttribute(
+        'data-size',
+        'sm',
+      );
+    });
+  });
+
+  it('is named by its label when children supply the visible content', () => {
+    render(
+      <ToggleButton label="Toggle bold" isPressed={false}>
+        Custom content
+      </ToggleButton>,
+    );
+    expect(screen.getByRole('button', {name: 'Toggle bold'})).toHaveAttribute(
+      'aria-label',
+      'Toggle bold',
+    );
   });
 });
 

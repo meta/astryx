@@ -54,7 +54,7 @@ describe('contexts shared by a swizzled copy and the package', () => {
 
   it("the package's English context resolves a copy's English", async () => {
     const pkg = await freshInstance(
-      async () => import('../i18n/InternationalizationContext'),
+      async () => import('../i18n/translatingContext'),
     );
     const copy = await freshInstance(
       async () => import('../i18n/englishFallback'),
@@ -223,10 +223,11 @@ describe('every Core context is registered under a versioned key', () => {
           /\bcreate(?:Shared|LayerScoped)Context\b(?:<[\s\S]*?>)?\(\s*'([^']+)',\s*\d+\s*,/g,
         ),
       ];
-      // Every call names its key and version; imports name the factory too.
+      // Every call names its key and version; imports and named re-exports
+      // (an internal entry) name the factory too.
       const imports = (
         text.match(
-          /import[^;]*\bcreate(?:Shared|LayerScoped)Context\b[^;]*;/g,
+          /import[^;]*\bcreate(?:Shared|LayerScoped)Context\b[^;]*;|export\s*\{[^}]*\bcreate(?:Shared|LayerScoped)Context\b[^}]*\}\s*from\b/g,
         ) ?? []
       ).length;
       expect(keyed.length, path.relative(SRC, file)).toBe(
@@ -240,7 +241,23 @@ describe('every Core context is registered under a versioned key', () => {
       }
     }
     expect(owners.size).toBeGreaterThan(0);
-    const shared = [...owners].filter(([, files]) => files.length > 1);
+    // A key can have a second declaring file only when the shared-identity
+    // baseline lists that slot for exactly those files.
+    const baseline = JSON.parse(
+      fs.readFileSync(
+        path.resolve(SRC, '../../../scripts/shared-identity.baseline.json'),
+        'utf-8',
+      ),
+    ) as {sharedSlots?: Record<string, {files: string[]}>};
+    const listedFiles = (key: string) =>
+      (baseline.sharedSlots?.[`@astryxdesign/core/context/${key}`]?.files ?? [])
+        .map(file => path.relative('packages/core/src', file))
+        .sort();
+    const shared = [...owners].filter(
+      ([key, files]) =>
+        files.length > 1 &&
+        JSON.stringify([...files].sort()) !== JSON.stringify(listedFiles(key)),
+    );
     expect(shared).toEqual([]);
   });
 });

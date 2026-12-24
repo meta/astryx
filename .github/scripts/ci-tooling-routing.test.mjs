@@ -18,7 +18,8 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
-import {ungated} from './ci-pr-gate.mjs';
+import {ungated, withoutReportGate} from './ci-pr-gate.mjs';
+import {isCheckoutRetry} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -33,7 +34,7 @@ const BROAD_ONLY =
   "steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'";
 // The Build package's contracts skip a Lab-only change too (spec:AST-030
 // FR26); the Node lane runs its scoped share and guards.
-const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true'`;
+const BROAD_NOT_LAB = `${BROAD_ONLY} && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'`;
 
 // The Build package's test directory: an opt-in test there (one that runs only
 // with an `ASTRYX_*=1` switch) must run in test-build, with its switch set.
@@ -351,10 +352,16 @@ describe('Node-tooling CI routing', () => {
     expect(ungated(ci.jobs['test-build'].if)).toBe(
       "github.event_name != 'workflow_dispatch'",
     );
+    // Two parts, each inside ten minutes on its runner: the Build package's
+    // contracts, and the vibe-tests fixtures that share its Playwright setup.
+    expect(ci.jobs['test-build'].strategy).toEqual({
+      'fail-fast': false,
+      matrix: {part: ['contracts', 'fixtures']},
+    });
     expect(
       step(ci.jobs['test-build'], 'Run Build package contracts'),
     ).toMatchObject({
-      if: BROAD_NOT_LAB,
+      if: `${BROAD_NOT_LAB} && steps.part.outputs.run == 'true' && matrix.part == 'contracts'`,
       run: 'pnpm test:build',
     });
     // The Build package's owner keeps its contracts. The list lives once, in
@@ -376,33 +383,56 @@ describe('Node-tooling CI routing', () => {
         packageScripts: JSON.parse(read('packages/build/package.json')).scripts,
       }),
     ).toEqual([]);
-    // The vibe-tests fixtures share test-build's Playwright runner.
+    // The vibe-tests fixtures run in test-build's fixtures part.
     for (const name of [
       'Verify canonical setup compositions',
       'Verify guest fixture contrast',
     ]) {
-      expect(step(ci.jobs['test-build'], name).if).toBe(BROAD_NOT_LAB);
+      expect(step(ci.jobs['test-build'], name).if).toBe(
+        `${BROAD_NOT_LAB} && steps.part.outputs.run == 'true' && matrix.part == 'fixtures'`,
+      );
     }
     // No size-base job: Main keeps the merge base's sizes, and build-storybook
     // builds the base only when Main kept no record.
     expect(ci.jobs['size-base']).toBeUndefined();
+    // The contract reuses the Core build the job made in an earlier step: it
+    // builds Core only when that build is missing or older than its sources.
     expect(rootScripts['test:theme-family'].split(' && ')).toEqual([
-      'pnpm -F @astryxdesign/core build',
+      'node scripts/core-build-if-stale.mjs',
       'pnpm -F @astryxdesign/sandbox generate:theme-family',
       'node .github/scripts/theme-family-cascade.js',
     ]);
+    expect(rootScripts['test:theme-family']).not.toMatch(
+      /@astryxdesign\/core build|clean-dist/,
+    );
+    expect(read('scripts/core-build-if-stale.mjs')).toContain(
+      'await ensureCoreBuiltForRun();',
+    );
+    const contractSteps = ci.jobs['node-browser-contracts'].steps.map(
+      each => each.name,
+    );
+    expect(contractSteps.indexOf('Build core package')).toBeGreaterThan(-1);
+    expect(contractSteps.indexOf('Build core package')).toBeLessThan(
+      contractSteps.indexOf('Run the theme-family contract'),
+    );
     const familyCommands = new Map([
       [
         'Install Playwright for theme-family contract',
         'npx playwright install chromium',
       ],
-      ['Run the theme-family contract', 'pnpm test:theme-family'],
+      [
+        'Run the theme-family contract',
+        // Bounded by the time the job's limit leaves, less a minute.
+        'timeout "$left" pnpm test:theme-family',
+      ],
     ]);
     for (const [name, command] of familyCommands) {
-      const ownerStep = step(ci.jobs['test-node'], name);
-      // One leg of the sharded Node lane owns the theme-family contract.
-      expect(ownerStep.if).toBe(`matrix.shard == 1 && ${BROAD_ONLY}`);
-      expect(ownerStep.run).toBe(command);
+      const ownerStep = step(ci.jobs['node-browser-contracts'], name);
+      // The Node browser contracts job owns the theme-family contract.
+      expect(ownerStep.if).toBe(BROAD_ONLY);
+      if (command.startsWith('timeout'))
+        expect(ownerStep.run).toContain(command);
+      else expect(ownerStep.run).toBe(command);
       expect(step(ci.jobs['test-build'], name)).toBeUndefined();
     }
   });
@@ -438,7 +468,10 @@ describe('Node-tooling CI routing', () => {
         candidate.name === 'Skip heavy work for a specialized lane' ||
         candidate.name === 'Skip typechecks for a specialized lane' ||
         candidate.name === 'Lab-only: Lab tests + Storybook build' ||
-        candidate.name === 'Lab-only: typecheck Lab and its stories'
+        candidate.name === 'Lab-only: typecheck Lab and its stories' ||
+        // A checkout's second try and stop carry its own condition
+        // (ci-checkout-timeout.test.mjs).
+        isCheckoutRetry(candidate)
       ) {
         continue;
       }
@@ -458,13 +491,28 @@ describe('Node-tooling CI routing', () => {
       'heavy-ci',
       'release-bump',
       'test-ui',
+      'repo-checks',
       'test-node',
+      'node-browser-contracts',
+      'swizzle-proof-scope',
+      'swizzle-proof',
       'test-build',
       'test-native-swift',
+      'test-react-native',
+      'test-react-native-ios',
+      'test-react-native-android',
       'pr-interaction',
       'pr-interaction-webkit',
       'pr-component-a11y-contracts',
+      'a11y-dependent-audits-plan',
       'pr-a11y-dependent-audits',
+      // Read for its visual_blocks and visual_block_reason outputs and its
+      // result when it ends undecided (spec:AST-030 FR12).
+      'pr-visual',
+      'no-new-effects',
+      // A removed or newly required public API needs a [breaking] Changeset; a
+      // skip passes (changeset-coverage.test.mjs).
+      'breaking-changeset',
     ]);
     expect(ci.jobs.build.needs).toEqual([
       'room',
@@ -480,9 +528,10 @@ describe('Node-tooling CI routing', () => {
       'pull-requests': 'read',
     });
     // A release-branch pull request is spec-only, but its join still runs to
-    // require the release bump's own validation.
-    expect(testJoin.if).toBe(
-      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true'",
+    // require the release bump's own validation; so does a change only to the
+    // recorded Node test times, which the Node leg plan's check gates.
+    expect(withoutReportGate(testJoin.if)).toBe(
+      "steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true'",
     );
     expect(testJoin.env).toMatchObject({
       RELEASE_BUMP: '${{ steps.scope.outputs.release_bump }}',
@@ -491,9 +540,19 @@ describe('Node-tooling CI routing', () => {
       SPEC_ONLY: '${{ steps.scope.outputs.spec_only }}',
       TOOLING_ONLY: '${{ steps.scope.outputs.tooling_only }}',
       TEST_UI_RESULT: '${{ needs.test-ui.result }}',
+      REPO_CHECKS_RESULT: '${{ needs.repo-checks.result }}',
       TEST_NODE_RESULT: '${{ needs.test-node.result }}',
+      NODE_BROWSER_CONTRACTS_RESULT:
+        '${{ needs.node-browser-contracts.result }}',
+      SWIZZLE_PROOF_SCOPE_RESULT: '${{ needs.swizzle-proof-scope.result }}',
+      SWIZZLE_PROOF_MODE: '${{ needs.swizzle-proof-scope.outputs.mode }}',
+      SWIZZLE_PROOF_RESULT: '${{ needs.swizzle-proof.result }}',
       TEST_BUILD_RESULT: '${{ needs.test-build.result }}',
       TEST_NATIVE_SWIFT_RESULT: '${{ needs.test-native-swift.result }}',
+      TEST_REACT_NATIVE_RESULT: '${{ needs.test-react-native.result }}',
+      TEST_REACT_NATIVE_IOS_RESULT: '${{ needs.test-react-native-ios.result }}',
+      TEST_REACT_NATIVE_ANDROID_RESULT:
+        '${{ needs.test-react-native-android.result }}',
       PR_INTERACTION_RESULT: '${{ needs.pr-interaction.result }}',
       PR_INTERACTION_WEBKIT_RESULT: '${{ needs.pr-interaction-webkit.result }}',
       PR_COMPONENT_A11Y_CONTRACTS_RESULT:
@@ -607,38 +666,41 @@ describe('Node-tooling CI routing', () => {
       true,
       '::warning title=Merge base not built::Building the merge base failed or timed out; the API changes are not compared.',
     ],
-  ])('collects a merge base that %s', (_label, marker, needSizes, kept, message) => {
-    const wait = step(
-      ci.jobs['build-storybook'],
-      "Wait for the merge base's sizes",
-    );
-    expect(wait.env.NEED_SIZES).toBe(
-      "${{ steps.component-download.outcome != 'success' }}",
-    );
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'base-build-'));
-    try {
-      fs.mkdirSync(path.join(root, '.component-size-base'));
-      fs.writeFileSync(
-        path.join(root, '.component-size-base/component-size.json'),
-        '{}',
+  ])(
+    'collects a merge base that %s',
+    (_label, marker, needSizes, kept, message) => {
+      const wait = step(
+        ci.jobs['build-storybook'],
+        "Wait for the merge base's sizes",
       );
-      fs.writeFileSync(path.join(root, 'base-build.log'), 'log\n');
-      fs.writeFileSync(path.join(root, marker), '');
-      const out = execFileSync('bash', ['-e', '-c', wait.run], {
-        cwd: root,
-        encoding: 'utf8',
-        env: {...process.env, NEED_SIZES: needSizes},
-      });
-      expect(out).toContain(message);
-      expect(
-        fs.existsSync(
+      expect(wait.env.NEED_SIZES).toBe(
+        "${{ steps.component-download.outcome != 'success' }}",
+      );
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'base-build-'));
+      try {
+        fs.mkdirSync(path.join(root, '.component-size-base'));
+        fs.writeFileSync(
           path.join(root, '.component-size-base/component-size.json'),
-        ),
-      ).toBe(kept);
-    } finally {
-      fs.rmSync(root, {recursive: true, force: true});
-    }
-  });
+          '{}',
+        );
+        fs.writeFileSync(path.join(root, 'base-build.log'), 'log\n');
+        fs.writeFileSync(path.join(root, marker), '');
+        const out = execFileSync('bash', ['-e', '-c', wait.run], {
+          cwd: root,
+          encoding: 'utf8',
+          env: {...process.env, NEED_SIZES: needSizes},
+        });
+        expect(out).toContain(message);
+        expect(
+          fs.existsSync(
+            path.join(root, '.component-size-base/component-size.json'),
+          ),
+        ).toBe(kept);
+      } finally {
+        fs.rmSync(root, {recursive: true, force: true});
+      }
+    },
+  );
 
   it("compares the merge base's API surface from main's kept record, or from a base built for its sizes", () => {
     const main = load('.github/workflows/deploy.yml');
@@ -659,7 +721,8 @@ describe('Node-tooling CI routing', () => {
     expect(keep.with).toMatchObject({
       name: 'api-surface-main-${{ needs.main-commit.outputs.sha }}',
       path: 'api-surface/',
-      'retention-days': 14,
+      // breaking-changeset reads the latest release's cut commit too.
+      'retention-days': 90,
     });
     const mainNames = main.jobs.typecheck.steps.map(entry => entry.name);
     expect(
@@ -788,10 +851,9 @@ describe('Node-tooling CI routing', () => {
       // them the API changes report the CLI as unknown.
       const {builds} = runBaseBuild({needApi: true, changed});
       expect(builds).toContain('-F @astryxdesign/cli sync:api-types');
-      // A theme still builds only when its own directory changes.
-      expect(builds.includes('-F ./packages/themes/neutral/ build')).toBe(
-        changed.includes('packages/themes/neutral'),
-      );
+      // A theme builds when its own directory or a shared report input
+      // (Core and the CLI among them) changes, as the API report counts it.
+      expect(builds).toContain('-F ./packages/themes/neutral/ build');
     },
   );
 
@@ -860,12 +922,6 @@ if (args[0] === '--surface') {
       const root = fs.mkdtempSync(path.join(os.tmpdir(), 'api-changes-'));
       try {
         fs.mkdirSync(path.join(root, 'scripts/api-report'), {recursive: true});
-        fs.mkdirSync(path.join(root, '.github/scripts'), {recursive: true});
-        fs.writeFileSync(
-          path.join(root, '.github/scripts/merge-base.sh'),
-          'echo abc123\n',
-        );
-        fs.chmodSync(path.join(root, '.github/scripts/merge-base.sh'), 0o755);
         fs.writeFileSync(
           path.join(root, 'scripts/api-report/cli.mjs'),
           stubCli({supported, surfaceWrites}),
@@ -884,7 +940,8 @@ if (args[0] === '--surface') {
         const out = execFileSync('bash', ['-e', '-c', report.run], {
           cwd: root,
           encoding: 'utf8',
-          env: {...process.env, BASE_REF: 'main'},
+          // The merge base build-storybook's own step found.
+          env: {...process.env, BASE_SHA: 'abc123'},
         });
         expect(JSON.parse(out.trim().split('\n').at(-1))).toEqual([
           '--changes',

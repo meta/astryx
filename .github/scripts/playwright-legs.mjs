@@ -58,6 +58,29 @@ export const DURATIONS = path.join(
 );
 
 /**
+ * The record's key for the interaction spec files git tracked when the record
+ * was last refreshed (interaction-record-refresh.mjs writes it).
+ */
+export const RECORDED_SPECS = 'interaction-specs-at-record';
+
+/**
+ * The interaction spec files the timing-coverage floor counts: those the
+ * record knew when it was refreshed. A spec added since has no time yet and
+ * is costed at the mean time a test until the next refresh times it, so a
+ * pull request that adds a spec never has to edit the record. A record
+ * without the list counts every spec.
+ * @param {string[]} specs the interaction spec files git tracks now
+ * @param {Record<string, unknown>} durations the record
+ * @returns {string[]}
+ */
+export function floorSpecs(specs, durations) {
+  const known = durations[RECORDED_SPECS];
+  if (!Array.isArray(known)) return specs;
+  const set = new Set(known);
+  return specs.filter(file => set.has(file));
+}
+
+/**
  * Splits `files` into `legs` lists of about equal estimated time, with the
  * shared duration splitter: slowest first, each onto the leg with the least
  * time so far. A file with no recorded time counts the median recorded time.
@@ -162,8 +185,9 @@ export function estimateSeconds(
 }
 
 /**
- * Reads a spec's test count from the repository at `source`'s HEAD. A spec
- * that cannot be read stops the leg: one leg guessing while another reads
+ * Reads a spec's test count from the checkout at `source`. The scope checkout
+ * holds every interaction spec, so a read never fetches over the network. A
+ * spec that cannot be read stops the leg: one leg guessing while another reads
  * would count different legs and leave a share of the proofs to no leg.
  */
 export function testsReader(source) {
@@ -171,13 +195,10 @@ export function testsReader(source) {
     if (!source) return 0;
     let text;
     try {
-      text = execFileSync('git', ['-C', source, 'show', `HEAD:${file}`], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      text = fs.readFileSync(path.join(source, file), 'utf8');
     } catch (error) {
       throw new Error(
-        `cannot read ${file} from ${source} to count its tests: ${String(error.stderr ?? error.message).trim()}`,
+        `cannot read ${file} from ${source} to count its tests: ${error.message}`,
       );
     }
     return countTests(text);
@@ -662,7 +683,7 @@ function legs(args) {
   };
   if (!key || !Number.isInteger(leg) || leg < 1)
     throw new Error(
-      'usage: legs --key <times key> --leg <i> --listed <file> [--source <git dir>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
+      'usage: legs --key <times key> --leg <i> --listed <file> [--source <checkout folder>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
     );
   const specs = file =>
     fs.readFileSync(file, 'utf8').split('\n').filter(isInteractionSpec);
@@ -869,7 +890,8 @@ function record(args) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [command, ...args] = process.argv.slice(2);
   try {

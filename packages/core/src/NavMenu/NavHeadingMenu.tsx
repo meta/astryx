@@ -22,12 +22,14 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {themeProps} from '../utils/themeProps';
 import {
   NavHeadingDismissContext,
   NavHeadingMenuContext,
+  NavHeadingMenuHostContext,
   useNavHeadingCloseContext,
   type NavHeadingMenuSize,
 } from './NavMenuContext';
@@ -118,6 +120,9 @@ export function NavHeadingMenu({
   // A heading whose menu items do not close it on selection (an expanded
   // SideNavHeading) still lets a mouse released outside dismiss it.
   const dismissMenu = use(NavHeadingDismissContext)?.dismiss;
+  // Inside a heading's named menu, this element is only a wrapper: one menu
+  // holds the items, as WAI-ARIA requires.
+  const isInHeadingMenu = use(NavHeadingMenuHostContext);
 
   const {listRef, handleKeyDown, focusItem} = useInternalListFocus({
     itemSelector: ROW_SELECTOR,
@@ -126,8 +131,8 @@ export function NavHeadingMenu({
   });
 
   // A press that slides across the rows acts on the row it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: ENABLED_ITEM_SELECTOR,
@@ -164,8 +169,9 @@ export function NavHeadingMenu({
       if (e.key === 'Enter' || e.key === ' ') {
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
-          e.preventDefault();
-          focused.click();
+          if (takeMenuActivationKey(e)) {
+            focused.click();
+          }
           return;
         }
       }
@@ -234,7 +240,7 @@ export function NavHeadingMenu({
             ENABLED_ITEM_SELECTOR,
           ),
         )}
-        role="menu"
+        role={isInHeadingMenu ? 'none' : 'menu'}
         onKeyDownCapture={handleMenuKeyDownCapture}
         onKeyDown={handleMenuKeyDown}>
         {children}

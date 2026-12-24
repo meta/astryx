@@ -46,6 +46,7 @@ import {
   collectThemingVars,
   targetsByKey,
 } from './theming-targets.mjs';
+import {compareText} from '../text/compare-text.mjs';
 
 const coreDir = /** @type {string} */ (findCoreDir(process.cwd()));
 const coreSrc = path.join(coreDir, 'src');
@@ -153,7 +154,7 @@ describe('collectThemingTargets', () => {
 
   it('is sorted by key, so a diff of two runs is readable', async () => {
     const keys = (await enumerated).map(t => t.key);
-    expect(keys).toEqual([...keys].sort((a, b) => a.localeCompare(b)));
+    expect(keys).toEqual([...keys].sort((a, b) => compareText(a, b)));
   });
 
   // The listing and `theme build`'s override validation read this one
@@ -341,7 +342,7 @@ describe('collectThemingVars', () => {
     const names = (await enumeratedVars).map(v => v.name);
     expect(names.length).toBeGreaterThan(0);
     expect(names.every(n => !n.startsWith('--_'))).toBe(true);
-    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    expect(names).toEqual([...names].sort((a, b) => compareText(a, b)));
     expect(names).toEqual([...new Set(names)]);
   });
 
@@ -364,9 +365,10 @@ describe('collectThemingVars', () => {
     /** @type {string[]} */
     const unread = [];
     for (const v of await enumeratedVars) {
-      const read = sourcesIn(v.dir).some(f =>
-        fs.readFileSync(f, 'utf-8').includes(`var(${v.name}`),
-      );
+      const read = sourcesIn(v.dir).some(f => {
+        const text = fs.readFileSync(f, 'utf-8');
+        return text.includes(`var(${v.name}`) || text.includes(`['${v.name}']`);
+      });
       if (!read) unread.push(`${v.component}: nothing reads var(${v.name})`);
     }
     expect(

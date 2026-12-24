@@ -39,17 +39,21 @@ import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 import {durationVars, easeVars, spacingVars} from '../theme/tokens.stylex';
 
 // The layer runtime writes the side a shown anchored layer landed on. It
-// writes a step toward the trigger on each axis (-1, 0 or 1), and the
-// scale's origin. Each fallback is the placement's own side, used when
-// nothing is written.
+// writes a step toward the trigger on each axis (-1, 0 or 1) and the scale's
+// origin. It also writes the room to the trigger, which caps the step. Each
+// fallback is the placement's own side, used when nothing is written.
 const ENTER_X = '--_astryx-layer-enter-x';
 const ENTER_Y = '--_astryx-layer-enter-y';
 const ENTER_ORIGIN = '--_astryx-layer-enter-origin';
+const ENTER_GAP = '--_astryx-layer-enter-gap';
+// One step: the spacing token, or the room to the trigger when that is less.
+// Without a written gap, the step is the token.
+const STEP = `min(${spacingVars['--spacing-2']}, var(${ENTER_GAP}, ${spacingVars['--spacing-2']}))`;
 
 const enterBelow = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, 0) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, -1) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, 0) * ${STEP}), calc(var(${ENTER_Y}, -1) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -57,7 +61,7 @@ const enterBelow = stylex.keyframes({
 const enterAbove = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, 0) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, 1) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, 0) * ${STEP}), calc(var(${ENTER_Y}, 1) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -65,7 +69,7 @@ const enterAbove = stylex.keyframes({
 const enterEnd = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, -1) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, 0) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, -1) * ${STEP}), calc(var(${ENTER_Y}, 0) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -73,7 +77,7 @@ const enterEnd = stylex.keyframes({
 const enterStart = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, 1) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, 0) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, 1) * ${STEP}), calc(var(${ENTER_Y}, 0) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -86,7 +90,7 @@ const enterStart = stylex.keyframes({
 const enterEndRtl = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, 1) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, 0) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, 1) * ${STEP}), calc(var(${ENTER_Y}, 0) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -94,7 +98,7 @@ const enterEndRtl = stylex.keyframes({
 const enterStartRtl = stylex.keyframes({
   from: {
     opacity: 0,
-    transform: `translate(calc(var(${ENTER_X}, -1) * ${spacingVars['--spacing-2']}), calc(var(${ENTER_Y}, 0) * ${spacingVars['--spacing-2']})) scale(0.95)`,
+    transform: `translate(calc(var(${ENTER_X}, -1) * ${STEP}), calc(var(${ENTER_Y}, 0) * ${STEP})) scale(0.95)`,
   },
   to: {opacity: 1, transform: 'translate(0, 0) scale(1)'},
 });
@@ -114,8 +118,7 @@ const fadeIn = stylex.keyframes({
 const animationBase = {
   animationDuration: {
     default: durationVars['--duration-fast-max'],
-    '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-      reducedMotionFadeConsts.duration,
+    '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.duration,
   },
   animationTimingFunction: easeVars['--ease-standard'],
   animationFillMode: 'backwards' as const,
@@ -131,27 +134,22 @@ const animationBase = {
  * for easy lookup: `layerAnimations[placement]`.
  *
  * Under `prefers-reduced-motion: reduce` each entry drops its travel and
- * scale. Under a finger (the primary pointer is coarse) the layer fades in,
- * opacity only, in 200 ms on easeInOut: on a touch screen Reduce Motion
- * replaces motion with a cross-fade rather than a jump; under any other
- * pointer it appears at once.
+ * scale. The layer fades in, opacity only, in 200 ms on easeInOut, on every
+ * pointer: Reduce Motion replaces motion with a cross-fade rather than a
+ * jump.
  */
 export const layerAnimations = stylex.create({
   below: {
     animationName: {
       default: enterBelow,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
   above: {
     animationName: {
       default: enterAbove,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
@@ -159,9 +157,7 @@ export const layerAnimations = stylex.create({
     animationName: {
       default: enterEnd,
       ':is([dir="rtl"] *)': enterEndRtl,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
@@ -169,9 +165,7 @@ export const layerAnimations = stylex.create({
     animationName: {
       default: enterStart,
       ':is([dir="rtl"] *)': enterStartRtl,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },

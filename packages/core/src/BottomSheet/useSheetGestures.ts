@@ -33,10 +33,11 @@
 // writes the resting values after each commit, so a settle animates from
 // where the finger left the sheet.
 //
-// A resting sheet re-resolves its detent by index on a resize, an
+// A resting sheet re-resolves its detent by index on a real resize, an
 // orientation change, or new snap points, and re-anchors without animating.
 // The pixels change meaning when the viewport changes, but the chosen stop
-// does not.
+// does not. Hosts that ignore browser-chrome-only resizes keep their resolver
+// on the same viewport snapshot, so this hook has no geometry to change.
 //
 // On touch, the body hands the gesture to the sheet when every scroller under
 // the finger is at the edge that the pull opposes (see scrollChainUnder). A
@@ -64,18 +65,21 @@ import {
   type UIEvent as ReactUIEvent,
 } from 'react';
 
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {TAP_WOBBLE} from '../gestures/tapWobble';
 import {VelocityTracker} from '../gestures/VelocityTracker';
 import {resolveSnapPoint} from '../motion/resolveSnapPoint';
 import {rubberBand} from '../motion/rubberBand';
 import {scroll} from '../motion/uikit/scroll';
 import {sheet} from '../motion/uikit/sheet';
+import {touchActionAllowsPan} from '../utils/scrollView';
 import {
   computeDetentOffsets,
   peekOffsetFor,
   resolveSettleOffset,
   scrimOpacityForOffset,
 } from './snapOffsets';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 /**
  * The stops a sheet of a given height rests at: offsets from fully-open in px,
@@ -143,14 +147,14 @@ const DRAG_PROMOTION_SLOP = 8;
 // Short haptic tick on detent settle where supported. iOS Safari doesn't
 // expose navigator.vibrate, so this is a no-op there; skipped under
 // reduced-motion.
-function hapticTick(): void {
+function hapticTick(sheet: Element | null): void {
   if (
     typeof navigator === 'undefined' ||
     typeof navigator.vibrate !== 'function'
   ) {
     return;
   }
-  if (prefersReducedMotion()) {
+  if (reducesMotion(sheet)) {
     return;
   }
   navigator.vibrate(8);
@@ -263,6 +267,26 @@ export function isInsideNestedLayer(
     }
   }
   return false;
+}
+
+/**
+ * Whether the content between `target` and the body leaves no one-finger pan
+ * to the browser, as a menu whose rows fit does with `pinch-zoom`. A pan
+ * recognizer leaves such a touch to that content. Content that allows a pan
+ * on either axis (`pan-x` on the date pickers' month scroller) does not
+ * count, nor do the body and the sheet's own surfaces above it.
+ */
+export function leavesNoPan(
+  target: EventTarget | null,
+  body: HTMLElement,
+): boolean {
+  if (!(target instanceof Element) || target === body) {
+    return false;
+  }
+  return (
+    !touchActionAllowsPan(target, 'x', body) &&
+    !touchActionAllowsPan(target, 'y', body)
+  );
 }
 
 /**
@@ -383,8 +407,8 @@ export interface UseSheetGesturesOptions {
    * Resolver for candidate visible detent heights in px below the fully open
    * visible height. Called at the start of each drag, and again whenever the
    * viewport changes while the sheet rests, so the detents track the window
-   * (rotation, a resized desktop window, collapsing browser chrome). The fully
-   * open height is always the tallest detent. Omit for a single-height sheet
+   * (rotation and a resized desktop window). The fully open height is always
+   * the tallest detent. Omit for a single-height sheet
    * (a drag then only dismisses or springs back).
    *
    * Keep the identity stable: a new function is read as new stops, and
@@ -528,13 +552,6 @@ export interface UseSheetGesturesResult {
   settledLayoutOffset: number;
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) {
-    return false;
-  }
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 /**
  * Drag + snap machinery for the bottom sheet. Returns props to spread on the
  * grab handle and the sliding surface, plus live drag state. A slow drag
@@ -627,6 +644,12 @@ export function useSheetGestures({
   const scrollPreservationInsetRef = useRef(0);
   const settlingLayoutOffsetRef = useRef<number | null>(null);
   const pendingScrollPreservationInsetRef = useRef<number | null>(null);
+  // What a settle in flight computes its landing inset from. A resize that
+  // moves the settle's detent computes the inset again from the same basis.
+  const settleInsetBasisRef = useRef<{
+    baseLayoutOffset: number;
+    naturalEndGap: number;
+  } | null>(null);
   const offscreenBlockEndInsetRef = useRef(offscreenBlockEndInset);
   offscreenBlockEndInsetRef.current = Math.max(0, offscreenBlockEndInset);
   const recordSettledLayoutOffset = useCallback((offset: number) => {
@@ -650,6 +673,7 @@ export function useSheetGestures({
     // not start a second transition. The layouts have identical visible
     // geometry, so reconcile them with transitions disabled for one frame.
     setIsScrollAreaReconciling(true);
+    settleInsetBasisRef.current = null;
     settlingLayoutOffsetRef.current = null;
     setSettlingLayoutOffset(null);
     const pendingInset = pendingScrollPreservationInsetRef.current;
@@ -676,14 +700,16 @@ export function useSheetGestures({
       if (
         shouldAnimate &&
         Math.abs(renderedOffset - targetOffset) > 0.5 &&
-        !prefersReducedMotion()
+        !reducesMotion(sheetElRef.current)
       ) {
         pendingScrollPreservationInsetRef.current = targetInset;
+        settleInsetBasisRef.current = {baseLayoutOffset, naturalEndGap};
         settlingLayoutOffsetRef.current = layoutOffset;
         setSettlingLayoutOffset(layoutOffset);
         return;
       }
       pendingScrollPreservationInsetRef.current = null;
+      settleInsetBasisRef.current = null;
       settlingLayoutOffsetRef.current = null;
       setSettlingLayoutOffset(null);
       // Released on the detent, so there is no travel left to animate — but
@@ -710,12 +736,8 @@ export function useSheetGestures({
   const isOpenRef = useRef(isOpen);
   isOpenRef.current = isOpen;
 
-  // The resolver is refreshed during render, not with the callbacks below: the
-  // layout effect that re-anchors on a change to it runs BEFORE passive
-  // effects, so a resolver parked in one would still be the previous set of
-  // stops by the time the re-anchor read it.
-  const snapHeightsRef = useRef(snapHeights);
-  snapHeightsRef.current = snapHeights;
+  // It is current before any layout effect, so the re-anchor reads the new stops.
+  const snapHeightsRef = useCommittedRef(snapHeights);
   const onTravelStartRef = useRef(onTravelStart);
   onTravelStartRef.current = onTravelStart;
 
@@ -884,18 +906,21 @@ export function useSheetGestures({
   // viewport before comparing the candidate visible heights; otherwise every
   // snap point lands that many px too low. Snap heights are resolved lazily so
   // they track the viewport.
-  const resolveDetents = useCallback((height: number): SheetDetents => {
-    const visibleSheetHeight = visibleHeightForOffset(
-      height,
-      0,
-      offscreenBlockEndInsetRef.current,
-    );
-    const offsets = computeDetentOffsets(
-      visibleSheetHeight,
-      snapHeightsRef.current?.() ?? [],
-    );
-    return {offsets, peekOffset: peekOffsetFor(offsets, visibleSheetHeight)};
-  }, []);
+  const resolveDetents = useCallback(
+    (height: number): SheetDetents => {
+      const visibleSheetHeight = visibleHeightForOffset(
+        height,
+        0,
+        offscreenBlockEndInsetRef.current,
+      );
+      const offsets = computeDetentOffsets(
+        visibleSheetHeight,
+        snapHeightsRef.current?.() ?? [],
+      );
+      return {offsets, peekOffset: peekOffsetFor(offsets, visibleSheetHeight)};
+    },
+    [snapHeightsRef],
+  );
 
   // The fully open height right now. At a resizing detent the element has a
   // stale pixel height. So drop the inline height, measure, and put it back in
@@ -920,15 +945,12 @@ export function useSheetGestures({
   // half-height sheet shows 75% of a shorter window, or a peek slides past the
   // whole window while the dialog stays modal. So re-resolve the same detent
   // by index and re-anchor without animating, because the geometry moved, not
-  // the finger.
+  // the finger. A settle in flight keeps moving, toward the same detent in the
+  // new geometry.
   const reanchorToSettledDetent = useCallback(() => {
     // A closed sheet re-anchors on its way back open; a live drag re-measures
-    // on its own, and a settle in flight owns the layout until it lands.
-    if (
-      !isOpenRef.current ||
-      dragStateRef.current != null ||
-      settlingLayoutOffsetRef.current != null
-    ) {
+    // on its own.
+    if (!isOpenRef.current || dragStateRef.current != null) {
       return;
     }
     const height = measureFullyOpenHeight();
@@ -957,15 +979,38 @@ export function useSheetGestures({
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- corrects settled geometry from a measurement
     setSheetHeight(height);
     settledDetentIndexRef.current = index;
-    prepareScrollAreaSettle(
-      baseLayoutOffset,
-      target,
-      targetLayoutOffset,
-      target,
-      baseLayoutOffset,
-      naturalEndGapFor(bodyNodeRef.current),
-      false,
-    );
+    const settleInsetBasis = settleInsetBasisRef.current;
+    const settlingLayoutOffset = settlingLayoutOffsetRef.current;
+    // The settle keeps its layout split until it lands. Below that split the
+    // sheet can rise only as far as the reserve below the screen. A target
+    // higher than that lifts the sheet off the screen's bottom edge.
+    const canRetargetSettle =
+      settlingLayoutOffset != null &&
+      settleInsetBasis != null &&
+      target - settlingLayoutOffset >= -offscreenBlockEndInsetRef.current;
+    if (canRetargetSettle) {
+      // Only the settle's end point moves. The transform turns toward the
+      // new target from where the sheet is now. The landing swaps in the new
+      // layout offset.
+      pendingScrollPreservationInsetRef.current = preservationInsetForOffset(
+        settleInsetBasis.baseLayoutOffset,
+        targetLayoutOffset,
+        settleInsetBasis.naturalEndGap,
+      );
+    } else {
+      // At rest, or when a retarget would lift the sheet, the sheet takes
+      // the new detent at once.
+      prepareScrollAreaSettle(
+        settleInsetBasis?.baseLayoutOffset ?? baseLayoutOffset,
+        target,
+        targetLayoutOffset,
+        target,
+        settlingLayoutOffset ?? baseLayoutOffset,
+        settleInsetBasis?.naturalEndGap ??
+          naturalEndGapFor(bodyNodeRef.current),
+        false,
+      );
+    }
     recordSettledLayoutOffset(targetLayoutOffset);
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- corrects settled geometry from a measurement
     setSettledOffset(target);
@@ -1007,10 +1052,11 @@ export function useSheetGestures({
     };
   }, [isOpen, reanchorToSettledDetent]);
 
-  // The other input to the same geometry: the snap points themselves. A host
-  // that swaps them while the sheet rests has moved the stops out from under
-  // it, exactly as a rotation does, so re-anchor the same way. Skipped on the
-  // first run — the sheet is already anchored to the detents it opened with.
+  // New snap points move the stops, as a rotation does, so re-anchor.
+  // The host writes the new reserve in the render after a resize. So the
+  // resize listener measures the old reserve. Re-anchor again once the new
+  // one is written. The first run does nothing: the sheet is already
+  // anchored to the detents it opened with.
   const hasAnchoredSnapHeightsRef = useRef(false);
   useLayoutEffect(() => {
     if (!hasAnchoredSnapHeightsRef.current) {
@@ -1018,7 +1064,7 @@ export function useSheetGestures({
       return;
     }
     reanchorToSettledDetent();
-  }, [reanchorToSettledDetent, snapHeights]);
+  }, [reanchorToSettledDetent, snapHeights, offscreenBlockEndInset]);
 
   // The one write a finger sample costs: the sheet's compositor transform,
   // on the element, with no render between the input and the paint. The
@@ -1187,7 +1233,7 @@ export function useSheetGestures({
           scrimOpacityForOffset(target, offsets, dismissOffset, peekOffset),
         );
         if (target !== baseOffset) {
-          hapticTick();
+          hapticTick(sheetElRef.current);
         }
       };
 
@@ -1406,7 +1452,6 @@ export function useSheetGestures({
         // In the dismiss zone: no magnet, so it doesn't fight a drag-to-close.
         next = raw;
       } else {
-        // Between detents: magnetically ease toward a nearby one.
         next = magnetize(raw, offsets);
       }
       // Dragging above the base restores the full layout height below the
@@ -1611,7 +1656,6 @@ export function useSheetGestures({
     // armed at `touchstart`. That drag never cancelled the native scroll, so
     // it has to yield again if the finger comes back down.
     promotedAtContentEnd: boolean;
-    // Null while no hold is set.
     releaseContentHold: (() => void) | null;
     // The finger's positions since it landed, for the release velocity of a
     // drag that this touch begins.
@@ -1687,7 +1731,11 @@ export function useSheetGestures({
       // content while the finger is still down (see onTouchMove). A touch
       // inside a layer this sheet hosts is that layer's, never tracked here.
       releaseContentHold(touchDragRef.current);
-      if (!touch || isInsideNestedLayer(event.target, body)) {
+      if (
+        !touch ||
+        isInsideNestedLayer(event.target, body) ||
+        leavesNoPan(event.target, body)
+      ) {
         touchDragRef.current = null;
         return;
       }
@@ -2002,12 +2050,12 @@ export function useSheetGestures({
         // Gated on the sheet being up: suppression must not outlive the sheet
         // it was suppressing for. The host swaps the panel to its closing
         // state in whatever frame the dismissal lands, and a stale `none`
-        // would apply to that transform too, cutting the exit. Reduced motion
-        // is the panel's own stylesheet's to honor (its transform transition
-        // collapses under the preference), not an inline `none` here: the
-        // shorthand would also silence the panel's opacity transition, the
-        // reduced-motion cross-fade on a coarse pointer.
-        transition:
+        // would apply to that transform too, cutting the exit. The panel's
+        // stylesheet honors reduced motion: its transform transition collapses
+        // under the preference. An inline `none` shorthand here would also
+        // stop the opacity cross-fade. The longhand keeps a caller's
+        // transition timing.
+        transitionProperty:
           isOpen && (isDragging || isScrollAreaReconciling)
             ? 'none'
             : undefined,

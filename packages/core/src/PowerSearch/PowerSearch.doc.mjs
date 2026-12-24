@@ -54,7 +54,7 @@ export const docs = {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text shown when no filters are selected.',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'hasAutoFocus',
@@ -96,14 +96,14 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon to display at the start of the input, before any filter tokens. Forwarded to the internal Tokenizer. Accepts a semantic icon name, an SVG icon component, or a ReactNode directly.',
+        'Icon to display at the start of the input, before any filter tokens; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element. Forwarded to the internal Tokenizer.',
       slotElements: [{__element: 'Icon', props: {icon: 'search', size: 'sm'}}],
     },
     {
       name: 'statusVariant',
-      type: "'attached' | 'detached'",
+      type: "'attached' | 'detached' | 'tooltip'",
       description:
-        'How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing.',
+        'How the status message is placed relative to the input. attached overlaps directly below the input (bordered treatment); detached floats below as a separate element with spacing; tooltip reveals the message in an info-tip button.',
       default: "'attached'",
     },
     {
@@ -130,7 +130,7 @@ export const docs = {
       name: 'menuWidth',
       type: 'number',
       description:
-        'Width in pixels for the main field/search menu. Does not affect field value editors.',
+        'Width in pixels for the main field/search menu; it never shrinks below the input width. Does not affect field value editors.',
     },
     {
       name: 'popoverSaveButtonLabel',
@@ -169,20 +169,14 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size of the search input and tokens.',
+      description: 'Size of the search input and tokens. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
-      name: 'menuWidth',
-      type: 'number',
+      name: 'components',
+      type: 'PowerSearchComponents',
       description:
-        'Maximum width for the operator/value dropdown menu in pixels.',
-    },
-    {
-      name: 'maxOperatorMenuItems',
-      type: 'number',
-      description:
-        'Maximum number of items displayed in the operator dropdown.',
+        "Per-type overrides for the filter token and the filter editor. Keys are operator value types, such as 'string', 'enum' or 'date_absolute'. An entry's Token replaces the token for filters of that type, and its Editor replaces the editor content. An override can render the exported PowerSearchToken and PowerSearchFilterEditor; with no override, PowerSearch renders its own token.",
     },
     {
       name: 'tokenOverflowBehavior',
@@ -217,8 +211,50 @@ export const docs = {
   ],
   examples: [
     {
+      label: 'Suggest complete filters from a typed value',
+      code: `import type {PowerSearchConfig} from '@astryxdesign/core/PowerSearch';
+
+// isValueOnlyMatchAllowed: typing "fiction" with no field label offers
+// "Genre is Fiction", and typing "jane" asks the owner source and offers
+// "Owner is any of Jane Doe". A field shows at most three such rows. A field
+// with more ends with "More Genre matching 'fiction'", which opens Genre's
+// editor. An editor that searches, such as the owner's, opens on the text.
+const config: PowerSearchConfig = {
+  name: 'Books',
+  fields: [
+    {
+      key: 'genre',
+      label: 'Genre',
+      operators: [
+        {
+          key: 'is',
+          label: 'is',
+          value: {type: 'enum', values: genres},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+    {
+      key: 'owner',
+      label: 'Owner',
+      operators: [
+        {
+          key: 'is_any_of',
+          label: 'is any of',
+          value: {type: 'entity_list', searchSource: peopleSource},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+  ],
+};
+<PowerSearch config={config} filters={filters} onChange={setFilters} />`,
+    },
+    {
       label: 'Keep the popover on every device',
-      code: `const [filters, setFilters] = useState([]);
+      code: `import type {PowerSearchFilter} from '@astryxdesign/core/PowerSearch';
+
+const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
 <PowerSearch
   config={config}
   filters={filters}
@@ -272,9 +308,88 @@ export const docs = {
       ],
     },
   },
+  components: [
+    {
+      name: "PowerSearchToken",
+      displayName: "PowerSearch Token",
+      description:
+        "The exported filter token: a pill that shows the filter's field and operator, then its value in bold (in a locale whose token message is not the label, a space, then the value, the full text as one label). Render it from a custom `components.Token` override to start from a working token. Its action and remove buttons are named by all the text it shows. PowerSearch's own token, used for a filter type with no override, is a separate implementation: it writes some values differently (a number with no grouping or units, \"...\" for a cut value, \"{n} items\" for a long list of people), keeps focus where it is during a press, shows a single person's photo, follows PowerSearch's `size`, and says that it opens the editor.",
+      props: [
+        {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
+        {name: "filter", type: "PowerSearchFilter", description: "The filter the token shows.", required: true},
+        {name: "field", type: "PowerSearchField", description: "The filter field.", required: true},
+        {name: "operator", type: "PowerSearchOperator", description: "The filter operator.", required: true},
+        {name: "maxLength", type: "number", description: "The token's text budget (PowerSearch's maxTokenLength). The value gets what is left after the field and operator labels, and at least 10 characters: a longer text, choice, absolute date, date range or one-item list ends in \"…\"; a list whose text is longer, or a choice list under an operator that is not a choice list with two or more items, reads as its count.", required: true},
+        {name: "onClick", type: "() => void", description: "Called when the token is activated. PowerSearch passes its edit handler, which opens the editor, or applies a filter whose operator takes no value; it passes it only for a filter a person can edit. Without it the token has no action."},
+        {name: "onRemove", type: "() => void", description: "Removes the filter. PowerSearch passes it when it passes onClick; without it the token has no remove button."},
+        {name: "isDisabled", type: "boolean", description: "Whether the token is disabled: its action and remove buttons stay focusable and do nothing. PowerSearch passes no onClick or onRemove while it is disabled."},
+        {name: "timezoneID", type: "string", description: "The zone the field reads date values in; see PowerSearch timezoneID."},
+      ],
+    },
+    {
+      name: "PowerSearchFilterEditor",
+      displayName: "PowerSearch Filter Editor",
+      description:
+        "The built-in filter editor's controls: field, operator and value controls with save and cancel. Render it from a custom `components.Editor` override to reuse them. PowerSearch's `maxOperatorMenuItems` and a typed opening query do not reach it.",
+      props: [
+        {name: "config", type: "PowerSearchConfig", description: "The search configuration.", required: true},
+        {name: "filter", type: "PartialFilter", description: "The filter being created or edited.", required: true},
+        {name: "mode", type: "'create' | 'edit'", description: "Whether the editor creates a filter or edits one. Only edit offers Delete, and not when read-only.", required: true},
+        {name: "onSave", type: "(filter: PowerSearchFilter | null) => void", description: "Called with the saved filter, or with null when Delete removes it.", required: true},
+        {name: "onCancel", type: "() => void", description: "Called when Cancel, or Escape pressed inside the editor, leaves it without saving.", required: true},
+        {name: "saveButtonLabel", type: "string", description: "Label of the save button.", default: "'Apply' (localized)"},
+        {name: "isReadOnly", type: "boolean", description: "Whether the filter is read-only: the field, operator and value controls are disabled and Delete does not show.", default: "false"},
+        {name: "timezoneID", type: "string", description: "The zone the field reads date values in. PowerSearch passes its own timezoneID.", default: "the UTC day for a date-only value; the viewer's zone for a date and time"},
+      ],
+    },
+  ],
   usage: {
     description:
-      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead.',
+      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host `data-*` attributes, `data-testid` included, reach the primary control: the combobox input in the popover presentation and the trigger button in the sheet presentation. The exported `PowerSearchToken` and `PowerSearchFilterEditor`, which a `components.Token` or `components.Editor` override can render, pass them to the token and the editor root.',
+    anatomy: [
+      {
+        name: 'Label',
+        required: false,
+        description:
+          "Names the search field for assistive technology. Defaults to the localized 'Search' and is visually hidden unless isLabelHidden is false.",
+      },
+      {
+        name: 'Filter tokens',
+        required: false,
+        description:
+          'One token per filter, reading field, operator and value. Activating a token opens its editor, except for an operator that takes no value. A remove button follows it unless the field is read-only or disabled, or the filter is read-only.',
+      },
+      {
+        name: 'Search input',
+        required: true,
+        description:
+          'The combobox after the tokens. Typing lists fields, field-and-operator pairs and value matches. Choosing a field opens the editor; a value match or an operator that takes no value adds the filter at once.',
+      },
+      {
+        name: 'Filter editor',
+        required: false,
+        description:
+          'A popover that picks the operator and the value and applies them. For a built-in token it opens as a dialog named by the token text.',
+      },
+      {
+        name: 'Clear all',
+        required: false,
+        description:
+          'Removes every editable filter and keeps read-only ones. Shows while hasClear is set, the field is neither read-only nor disabled, and an editable filter exists.',
+      },
+      {
+        name: 'End content',
+        required: false,
+        description:
+          'The result count, endContent and the status icon, at the end of the field.',
+      },
+      {
+        name: 'Sheet trigger and sheets',
+        required: false,
+        description:
+          'In the bottom-sheet presentation the field is one button with display-only tokens. It opens the Filters sheet when a filter exists or the field is read-only, otherwise the Add filter sheet; a value step opens above them.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -365,7 +480,7 @@ export const docsZh = {
       name: 'placeholder',
       type: 'string',
       description: '未选择过滤器时显示的占位文本。',
-      default: "'Search...'",
+      default: "'Search…'",
     },
     {
       name: 'hasAutoFocus',
@@ -395,7 +510,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the search is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the input focusable via aria-disabled (input stays blocked). Use this instead of wrapping a disabled PowerSearch in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明搜索被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让输入框保持可聚焦（输入仍被阻止）。请用它代替用 Tooltip 包裹禁用的 PowerSearch：禁用的控件会吞掉外层 Tooltip 需要的悬停事件。',
     },
     {
       name: 'status',
@@ -406,13 +521,13 @@ export const docsZh = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        '在输入框开头（筛选 token 之前）显示的图标，转发给内部的 Tokenizer。接受语义图标名称、SVG 图标组件或直接传入 ReactNode。',
+        '在输入框开头（筛选 token 之前）显示的图标，转发给内部的 Tokenizer；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
     },
     {
       name: 'statusVariant',
-      type: "'attached' | 'detached'",
+      type: "'attached' | 'detached' | 'tooltip'",
       description:
-        '状态消息相对于输入框的放置方式。attached 直接叠加在输入框下方（带边框处理）；detached 作为独立元素浮于下方并留有间距。',
+        '状态消息相对于输入框的放置方式。attached 直接叠加在输入框下方（带边框处理）；detached 作为独立元素浮于下方并留有间距；tooltip 在状态图标的提示气泡中显示消息。',
       default: "'attached'",
     },
     {
@@ -438,7 +553,8 @@ export const docsZh = {
     {
       name: 'menuWidth',
       type: 'number',
-      description: '主字段/搜索菜单的像素宽度。不影响字段值编辑器。',
+      description:
+        '主字段/搜索菜单的像素宽度，不会小于输入框宽度。不影响字段值编辑器。',
     },
     {
       name: 'popoverSaveButtonLabel',
@@ -472,8 +588,30 @@ export const docsZh = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '搜索输入框和标记的尺寸。',
+      description: '搜索输入框和标记的尺寸。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
+    },
+    {
+      name: 'components',
+      type: 'PowerSearchComponents',
+      description:
+        "按值类型覆盖筛选标记和筛选编辑器。键为运算符的值类型，例如 'string'、'enum' 或 'date_absolute'。条目的 Token 替换该类型筛选的标记，Editor 替换编辑器内容。覆盖可以渲染导出的 PowerSearchToken 和 PowerSearchFilterEditor；没有覆盖时，PowerSearch 渲染自己的标记。",
+    },
+    {
+      name: 'tokenOverflowBehavior',
+      type: "'none' | 'unfocusedInline' | 'unfocusedLayer'",
+      description: '容器过窄时标记如何溢出。转发给 Tokenizer。',
+      default: "'none'",
+    },
+    {
+      name: 'onFocus',
+      type: '(e: React.FocusEvent) => void',
+      description: '焦点进入搜索输入框时触发。',
+    },
+    {
+      name: 'onBlur',
+      type: '(e: React.FocusEvent) => void',
+      description: '焦点离开搜索输入框时触发。',
     },
     {
       name: 'xstyle',
@@ -491,6 +629,49 @@ export const docsZh = {
   usage: {
     description:
       'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead.',
+    anatomy: [
+      {
+        name: '标签',
+        required: false,
+        description:
+          '为辅助技术命名搜索字段。默认为本地化的「搜索」，除非 isLabelHidden 为 false，否则在视觉上隐藏。',
+      },
+      {
+        name: '筛选标记',
+        required: false,
+        description:
+          '每个筛选一个标记，显示字段、运算符和值。激活标记会打开其编辑器（不取值的运算符除外）。除非字段为只读或已禁用，或筛选为只读，标记后带有移除按钮。',
+      },
+      {
+        name: '搜索输入框',
+        required: true,
+        description:
+          '标记之后的组合框。输入时列出字段、字段与运算符组合以及值匹配。选择字段会打开编辑器；选择值匹配或不取值的运算符会直接添加筛选。',
+      },
+      {
+        name: '筛选编辑器',
+        required: false,
+        description:
+          '用于选择运算符和值并应用的弹出层。编辑内置标记时，它是以标记文本命名的对话框。',
+      },
+      {
+        name: '全部清除',
+        required: false,
+        description:
+          '移除所有可编辑筛选并保留只读筛选。设置 hasClear、字段既非只读也未禁用且存在可编辑筛选时显示。',
+      },
+      {
+        name: '末尾内容',
+        required: false,
+        description: '字段末尾的结果数量、endContent 和状态图标。',
+      },
+      {
+        name: '面板触发按钮和面板',
+        required: false,
+        description:
+          '在底部面板呈现中，字段是一个显示只读标记的按钮。存在筛选或字段为只读时它打开「筛选」面板，否则打开「添加筛选」面板；取值步骤在其上方打开。',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -514,6 +695,41 @@ export const docsZh = {
       },
     ],
   },
+  components: [
+    {
+      name: 'PowerSearchToken',
+      displayName: 'PowerSearch Token',
+      description:
+        '导出的筛选标记：先显示筛选条件的字段和运算符，再以粗体显示值（在标记消息不是“标签、空格、值”这一形式的语言中，整段文本作为一个标签显示）。在自定义 `components.Token` 覆盖中渲染它，可从一个可用的标记开始。它的操作按钮和移除按钮以它显示的全部文本命名。PowerSearch 在没有覆盖的值类型上渲染自己的标记，那是另一套实现：部分值的写法不同（数字不分组、不带单位，截断的值以“...”结尾，人员列表过长时显示为“{n} items”），按下时焦点保持不动，单个人员会显示头像，跟随 PowerSearch 的 `size`，并表明它会打开编辑器。',
+      props: [
+        {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
+        {name: 'filter', type: 'PowerSearchFilter', description: '标记显示的筛选条件。', required: true},
+        {name: 'field', type: 'PowerSearchField', description: '筛选字段。', required: true},
+        {name: 'operator', type: 'PowerSearchOperator', description: '筛选运算符。', required: true},
+        {name: 'maxLength', type: 'number', description: '标记的文本长度预算（PowerSearch 的 maxTokenLength）。值使用扣除字段和运算符标签后剩余的长度，至少 10 个字符：更长的文本、选项、绝对日期、日期范围或单项列表以“…”结尾；文本更长的列表，或运算符不是选项列表时含两项及以上的选项列表，显示为数量。', required: true},
+        {name: 'onClick', type: '() => void', description: '激活标记时调用。PowerSearch 传入它的编辑处理函数：打开编辑器，或直接应用运算符不需要值的筛选条件；它只为可编辑的筛选条件传入。没有它时标记没有操作。'},
+        {name: 'onRemove', type: '() => void', description: '移除筛选条件。PowerSearch 在传入 onClick 时传入它；没有它时标记没有移除按钮。'},
+        {name: 'isDisabled', type: 'boolean', description: '标记是否禁用：操作按钮和移除按钮仍可获得焦点，但不执行任何操作。PowerSearch 禁用时不传入 onClick 或 onRemove。'},
+        {name: 'timezoneID', type: 'string', description: '字段读取日期值所用的时区；见 PowerSearch 的 timezoneID。'},
+      ],
+    },
+    {
+      name: 'PowerSearchFilterEditor',
+      displayName: 'PowerSearch Filter Editor',
+      description:
+        '内置筛选编辑器的控件：字段、运算符和值控件，以及保存和取消。在自定义 `components.Editor` 覆盖中渲染它可复用这些控件。PowerSearch 的 `maxOperatorMenuItems` 和输入的初始查询不会传给它。',
+      props: [
+        {name: 'config', type: 'PowerSearchConfig', description: '搜索配置。', required: true},
+        {name: 'filter', type: 'PartialFilter', description: '正在创建或编辑的筛选条件。', required: true},
+        {name: 'mode', type: "'create' | 'edit'", description: '编辑器是创建筛选条件还是编辑已有条件。只有 edit 提供删除，只读时除外。', required: true},
+        {name: 'onSave', type: '(filter: PowerSearchFilter | null) => void', description: '以保存的筛选条件调用；删除时以 null 调用。', required: true},
+        {name: 'onCancel', type: '() => void', description: '通过取消，或在编辑器内按 Escape，不保存而离开编辑器时调用。', required: true},
+        {name: 'saveButtonLabel', type: 'string', description: '保存按钮的标签。', default: "'Apply'（本地化）"},
+        {name: 'isReadOnly', type: 'boolean', description: '禁用字段、运算符和值控件，并隐藏删除。', default: 'false'},
+        {name: 'timezoneID', type: 'string', description: '字段读取日期值所用的时区。PowerSearch 传入它自己的 timezoneID。', default: '仅日期的值按 UTC 日；日期和时间按查看者的时区'},
+      ],
+    },
+  ],
 };
 
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
@@ -522,7 +738,50 @@ export const docsDense = {
     'Structured filter bar where each token represents filter (field+operator+value). Users select fields from typeahead dropdown, configure operators+values in edit popover, manage filters as removable tokens.',
   usage: {
     description:
-      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead.',
+      'PowerSearch is a structured filter bar where each token represents a field, operator, and value. Use it for complex multi-dimensional filtering when users need to combine multiple search criteria. For simple single-field search, use a text input instead. Host data-* attrs (data-testid incl.) reach the primary control: combobox input (popover) or trigger button (sheet); PowerSearchToken/PowerSearchFilterEditor pass them to token/editor root.',
+    anatomy: [
+      {
+        name: 'Label',
+        required: false,
+        description:
+          "Field name for AT; default localized 'Search', visually hidden.",
+      },
+      {
+        name: 'Filter tokens',
+        required: false,
+        description:
+          'field+operator+value; opens editor (not for no-value operators); remove button unless field read-only/disabled or filter read-only.',
+      },
+      {
+        name: 'Search input',
+        required: true,
+        description:
+          'Combobox listing fields, field+operator pairs, value matches; a field opens the editor, a value match or no-value operator adds at once.',
+      },
+      {
+        name: 'Filter editor',
+        required: false,
+        description:
+          'Popover picking operator+value; a dialog named by token text when editing a built-in token.',
+      },
+      {
+        name: 'Clear all',
+        required: false,
+        description:
+          'hasClear on an editable field; removes editable filters, keeps read-only.',
+      },
+      {
+        name: 'End content',
+        required: false,
+        description: 'Result count, endContent, status icon.',
+      },
+      {
+        name: 'Sheet trigger and sheets',
+        required: false,
+        description:
+          'bottom-sheet: one button w/ display-only tokens; opens Filters (a filter exists or read-only) or Add filter; value step above.',
+      },
+    ],
     bestPractices: [
       {
         guidance: true,
@@ -561,15 +820,18 @@ export const docsDense = {
     isDisabled: 'Disables entire component.',
     status: 'Validation status object w/ type + optional message.',
     startIcon:
-      'Icon at input start, before filter tokens. Forwarded to internal Tokenizer.',
+      'Icon at input start, before filter tokens. Forwarded to internal Tokenizer; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     statusVariant:
-      'How status message is placed: attached overlaps below input; detached floats below w/ spacing.',
+      'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip shows on status icon.',
     maxTokenLength: 'Max char length for filter value display in tokens.',
     maxOperatorMenuItems:
       'Max suggestions in string/entity value typeaheads; excludes main field search + enum menus.',
     maxSearchResults:
       'Max ranked results for a non-empty query; excludes value editors.',
-    menuWidth: 'Main field/search menu width in pixels.',
+    menuWidth:
+      'Main field/search menu width in pixels; never narrower than the input. Excludes value editors.',
+    components:
+      'Per-value-type Token/Editor overrides, e.g. {enum: {Token}}. An override can render the exported PowerSearchToken, PowerSearchFilterEditor; with none, PowerSearch renders its own token.',
     popoverSaveButtonLabel: 'Label for save button in edit popover.',
     timezoneID:
       'IANA zone a date-only value reads and writes in; unset, its UTC day. Dates show in the provider calendar.',
@@ -579,10 +841,47 @@ export const docsDense = {
       'Content at end of input row. Useful for action buttons or controls.',
     resultCount:
       'Result count matching current filters. Number formatted as "N results"; string displayed as-is.',
-    size: 'Search input+token size.',
+    size: 'Search input+token size; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     xstyle:
       'StyleX styles for layout customization. Must be stylex.create() value.',
     presentation:
       "'adaptive' (default: sheet on compact touch, else popover; SSR/hydration render popover) | 'popover' (tokenizer field + editor popover, every device) | 'bottom-sheet' (one trigger with display-only tokens + stacked Filters / Add filter / value sheets; rows remove inline; Clear all confirms, keeps read-only; list values via Tokenizer's sheet). Sheet: menuWidth/tokenOverflowBehavior inert (dev warning). presentation=\"popover\" keeps the popover on every device.",
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
+    tokenOverflowBehavior: 'how tokens overflow a narrow container; forwarded to Tokenizer',
+    onFocus: 'focus enters the search input',
+    onBlur: 'focus leaves the search input',
   },
+  components: [
+    {
+      name: 'PowerSearchToken',
+      description:
+        "exported filter token (field and operator, then the value in bold; one full-text label where the locale's token message is not 'label, space, value'); render it from a custom components.Token override; action and remove buttons are named by all its text; PowerSearch's own token is separate (numbers with no grouping or units, '...' cut, '{n} items' for a long list of people, keeps focus on press, a single person's photo, follows size, says it opens the editor)",
+      propDescriptions: {
+        config: 'the search config',
+        filter: 'the filter the token shows',
+        field: 'the filter field',
+        operator: 'the filter operator',
+        maxLength: 'text budget (maxTokenLength); value gets the rest after the labels, min 10; text, choice, absolute date, range or one-item list ends in "…"; a longer list of two or more items, or a choice list under a non-list operator from two items, reads as a count',
+        onClick: 'token activated; PowerSearch passes its edit handler (opens the editor, or applies a no-value filter) for an editable filter only',
+        onRemove: 'removes the filter; passed with onClick',
+        isDisabled: 'buttons stay focusable and inert; PowerSearch passes no onClick/onRemove while disabled',
+        timezoneID: 'zone the field reads dates in; see PowerSearch timezoneID',
+      },
+    },
+    {
+      name: 'PowerSearchFilterEditor',
+      description:
+        'built-in filter editor controls (field, operator, value + save/cancel); render from a custom components.Editor override to reuse them; maxOperatorMenuItems and the typed opening query do not reach it',
+      propDescriptions: {
+        config: 'the search config',
+        filter: 'the filter being created or edited',
+        mode: 'create or edit; only edit offers Delete, unless read-only',
+        onSave: 'called with the saved filter, or null on Delete',
+        onCancel: 'Cancel, or Escape inside the editor, left without saving',
+        saveButtonLabel: "save button label; default localized 'Apply'",
+        isReadOnly: 'disables field, operator and value controls; hides Delete',
+        timezoneID: "zone the field reads dates in; PowerSearch passes its own; default UTC day (date-only), viewer's zone (date and time)",
+      },
+    },
+  ],
 };

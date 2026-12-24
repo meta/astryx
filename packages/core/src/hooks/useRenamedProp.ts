@@ -8,11 +8,11 @@
  * @output The value to use, with development warnings for the overlap
  * @position Core deprecation utility for the overlap of a prop rename. It is
  *   not in hooks/index.ts, because that barrel is public and a new public hook
- *   needs admission (AST-002). Import it by path.
+ *   needs admission. Import it by path.
  */
 
 // A released prop is a public promise. So a rename ships the replacement
-// first and keeps the old name working for an overlap (AST-017). The new name
+// first and keeps the old name working for an overlap. The new name
 // wins when both are set, and development says so. Production behavior does
 // not change.
 

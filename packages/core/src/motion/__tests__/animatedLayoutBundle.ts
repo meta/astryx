@@ -15,6 +15,8 @@ export {
   holdLayoutExit,
   holdLayoutSwap,
   layoutStartFor,
+  layoutStartReaderFor,
+  paintedSurface,
   playLayoutChange,
   playLayoutEdge,
   playLayoutSwap,

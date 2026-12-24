@@ -41,10 +41,15 @@ import type {
   TextDisplay,
 } from '../theme/types';
 import {useLinkComponent} from './useLinkComponent';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -64,6 +69,10 @@ registerEnglishFallback(english);
 const styles = stylex.create({
   base: {
     display: 'inline-flex',
+    // The root stops at its container, and the label below can shrink. Thus
+    // a label with no break opportunity, such as a bare URL, wraps inside the
+    // line and does not push past it.
+    maxWidth: '100%',
     alignItems: 'center',
     gap: spacingVars['--spacing-0-5'],
     fontFamily: 'inherit',
@@ -84,12 +93,15 @@ const styles = stylex.create({
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
   },
-  // A truncating label needs a box that stops at its container: an
-  // inline-flex root otherwise grows to its whole text, so its Text never
-  // overflows and draws no ellipsis (`component:Link` FR6, `component:Text`
-  // FR4).
+  // A truncating root may shrink below its label's length inside a flex row,
+  // so its Text overflows and draws an ellipsis (`component:Link` FR6,
+  // `component:Text` FR4).
   truncating: {
-    maxWidth: '100%',
+    minWidth: 0,
+  },
+  // A flex item's min-width defaults to its longest word; zero lets the label
+  // shrink to the root, so its text wraps.
+  label: {
     minWidth: 0,
   },
   /**
@@ -162,8 +174,10 @@ const linkColorStyles = stylex.create({
   accent: {
     color: {
       default: colorVars['--color-text-accent'],
+      // Read with a fallback, never set here: a container or a theme sets
+      // --link-hover-color on an ancestor or the link, and the link takes it.
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': `color-mix(in srgb, ${colorVars['--color-text-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
+        '@media (hover: hover)': `var(--link-hover-color, color-mix(in srgb, ${colorVars['--color-text-accent']}, ${colorVars['--color-tint-hover']} 15%))`,
       },
     },
   },
@@ -311,6 +325,8 @@ function disabledAnchorProps(onKeyDown?: LinkKeyDownHandler) {
   } as const;
 }
 
+const getLinkFocusTarget = focusTargetWithin('.astryx-link');
+
 // The native button keeps its own role.
 function disabledButtonProps(onKeyDown?: LinkKeyDownHandler) {
   return {
@@ -372,6 +388,9 @@ export function Link({
   const newTabLabel = newTabLabelFromProps ?? t('@astryx.link.newTab');
   const LinkComponent = useLinkComponent(as);
   const role = useInteractiveRole({href, onClick, isDisabled});
+  const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
+    getFocusTarget: getLinkFocusTarget,
+  });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(
     isExternalLink ? '_blank' : targetFromProps,
@@ -389,7 +408,7 @@ export function Link({
     use(TextClampContext) && display === 'inline' && maxLines === 0;
 
   // The reflected theme attributes win over a caller's same-named `data-*`, so
-  // theme targeting always sees the real value (public-component-api INV5).
+  // theme targeting always sees the real value.
   const reflectedAttributes = themeDataAttributes({color});
   // For a color the root paints, the label inherits it, so the label, the
   // underline, and the icon keep one color at rest and on hover, whatever a
@@ -399,12 +418,14 @@ export function Link({
   const sharedContent = (
     <>
       <Text
+        ref={contentRef}
         type={type}
         size={size}
         weight={weight}
         color={labelColor}
         display={display}
-        maxLines={maxLines}>
+        maxLines={maxLines}
+        xstyle={styles.label}>
         {children}
       </Text>
       {isExternalWithIcon && (
@@ -419,6 +440,13 @@ export function Link({
         </>
       )}
     </>
+  );
+  // Every Link renders a control (an anchor or a button), so content inside it
+  // is inside that control.
+  const hostedContent = (
+    <InteractiveHostContext value={true}>
+      {sharedContent}
+    </InteractiveHostContext>
   );
 
   let linkElement: React.ReactElement;
@@ -452,7 +480,7 @@ export function Link({
         {...props}
         {...reflectedAttributes}
         {...(isDisabled ? disabledButtonProps(props.onKeyDown) : null)}>
-        {sharedContent}
+        {hostedContent}
       </button>
     );
   } else if (isDisabled) {
@@ -466,7 +494,6 @@ export function Link({
       <a
         ref={ref as React.Ref<HTMLAnchorElement>}
         aria-label={label || undefined}
-        tabIndex={0}
         {...mergeProps(
           themeProps('link', {color}),
           focusOutlineProps.focusVisible(
@@ -483,9 +510,10 @@ export function Link({
           style,
         )}
         {...props}
+        tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
-        {sharedContent}
+        {hostedContent}
       </a>
     );
   } else {
@@ -518,7 +546,7 @@ export function Link({
         )}
         {...props}
         {...reflectedAttributes}>
-        {sharedContent}
+        {hostedContent}
       </LinkComponent>
     );
   }

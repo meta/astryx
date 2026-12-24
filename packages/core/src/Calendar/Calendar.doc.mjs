@@ -80,6 +80,18 @@ export const docs = {
         description: 'One day in the grid; the control a date is picked with.',
       },
       {
+        name: 'Range band',
+        required: false,
+        description:
+          'The band behind the days of a selected range, rounded at its first and last day.',
+      },
+      {
+        name: 'Range preview band',
+        required: false,
+        description:
+          'The band behind the days a hover would select, before the range is picked.',
+      },
+      {
         name: 'Selected day',
         required: false,
         description:
@@ -112,8 +124,8 @@ export const docs = {
     },
     {
       name: 'onChange',
-      type: 'Function',
-      description: 'Selection callback.',
+      type: '((value: ISODateString, valueAsDate: Date) => void) | ((value: DateRange) => void)',
+      description: 'Selection callback. Single mode passes the ISO date string and the same date as a Date. Range mode passes the range as {start, end} ISO date strings.',
     },
     {
       name: 'numberOfMonths',
@@ -247,6 +259,8 @@ function PersianMonth() {
         className: 'astryx-calendar-day',
         states: ['selected', 'today', 'disabled', 'in-range', 'marker'],
       },
+      {className: 'astryx-calendar-range', states: ['start', 'end']},
+      {className: 'astryx-calendar-range-preview', states: ['start', 'end']},
     ],
   },
 };
@@ -314,7 +328,7 @@ export const docsZh = {
       type: 'ISODateString | DateRange',
       description: '非受控默认值。',
     },
-    {name: 'onChange', type: 'Function', description: '选择回调函数。'},
+    {name: 'onChange', type: '((value: ISODateString, valueAsDate: Date) => void) | ((value: DateRange) => void)', description: '选择回调函数。single 模式传入 ISO 日期字符串和对应的 Date 对象。range 模式传入 {start, end} 形式的 ISO 日期字符串范围。'},
     {
       name: 'numberOfMonths',
       type: '1 | 2',
@@ -405,6 +419,8 @@ export const docsZh = {
         className: 'astryx-calendar-day',
         states: ['selected', 'today', 'disabled', 'in-range', 'marker'],
       },
+      {className: 'astryx-calendar-range', states: ['start', 'end']},
+      {className: 'astryx-calendar-range-preview', states: ['start', 'end']},
     ],
   },
 };
@@ -453,7 +469,7 @@ export const docsDense = {
     mode: 'selection mode',
     value: 'controlled selected value',
     defaultValue: 'uncontrolled default value',
-    onChange: 'selection callback',
+    onChange: 'selection callback; single: (isoDate, Date); range: ({start, end})',
     numberOfMonths: 'months to display',
     min: 'minimum selectable date',
     max: 'maximum selectable date',

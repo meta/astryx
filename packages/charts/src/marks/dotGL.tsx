@@ -11,7 +11,7 @@
 
 import {useRef, useEffect, useMemo, useState} from 'react';
 import type {SeriesDef, ResolvedPoint} from '../types';
-import type {ScaleBand} from 'd3-scale';
+import {xPixel} from '../utils';
 import {
   hexToGL,
   getWebGLContext,
@@ -22,7 +22,9 @@ import {
   registerContextLossHandlers,
   loseContext,
   POINT_SIZE_COMPENSATION,
+  glStaticColor,
 } from '../webgl';
+import {attachOverlayCanvas, registerDotGeometry} from '../pointPick';
 
 export interface DotGLOptions {
   color: string;
@@ -75,6 +77,7 @@ function DotGLCanvas({
   opacity,
   width,
   height,
+  seriesDef,
 }: {
   resolved: ResolvedPoint[];
   color: string;
@@ -82,6 +85,7 @@ function DotGLCanvas({
   opacity: number;
   width: number;
   height: number;
+  seriesDef: SeriesDef;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const glRef = useRef<WebGLRenderingContext | null>(null);
@@ -129,6 +133,18 @@ function DotGLCanvas({
       detach?.();
     };
   }, [width, height]);
+
+  const hasArea = width > 0 && height > 0;
+  // Effect: the point pick's overlay registry. A new definition for this slot
+  // re-registers the canvas without moving it in the overlay stack. A plot
+  // with no area mounts no canvas, so the canvas registers once it mounts.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !hasArea) {
+      return;
+    }
+    return attachOverlayCanvas(seriesDef, canvas);
+  }, [seriesDef, hasArea]);
 
   // Draw. The context, program, and buffer are created lazily once and reused;
   // only vertex data + uniforms are re-uploaded per redraw.
@@ -211,6 +227,10 @@ function DotGLCanvas({
       programRef.current = null;
       bufferRef.current = null;
       locsRef.current = null;
+      // A context lost on purpose stays lost, and the canvas would hand it
+      // back. If the effects run again on this instance (StrictMode, a
+      // hidden and shown Activity), they mount a fresh canvas instead.
+      canvasRef.current = null;
     };
   }, []);
 
@@ -233,10 +253,11 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
   const size = options.size ?? 6;
   const opacity = options.opacity ?? 0.8;
 
-  return {
+  const seriesDef: SeriesDef = {
     type: 'dotGL',
     key: dataKey,
     dataKeys: [dataKey],
+    color: glStaticColor(color),
     layout: {},
 
     resolve(ctx) {
@@ -244,15 +265,9 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
-        let px: number;
-        if ('bandwidth' in xScale) {
-          px =
-            ((xScale as ScaleBand<string>)(String(d[xKey])) ?? 0) +
-            (xScale as ScaleBand<string>).bandwidth() / 2;
-        } else {
-          px = xScale(d[xKey] as number);
-        }
-        const v = typeof d[dataKey] === 'number' ? (d[dataKey] as number) : 0;
+        const px = xPixel(d, xKey, xScale);
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
         points.push({px, py: yScale(v), py0: yScale(0), dataIndex: i});
       }
       return points;
@@ -267,8 +282,11 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
           opacity={opacity}
           width={ctx.width}
           height={ctx.height}
+          seriesDef={seriesDef}
         />
       );
     },
   };
+  registerDotGeometry(seriesDef, {radius: size / 2, surface: 'webgl-overlay'});
+  return seriesDef;
 }

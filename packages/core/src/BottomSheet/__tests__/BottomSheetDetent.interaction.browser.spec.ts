@@ -43,12 +43,10 @@ import {
   frames,
   freezePageOn,
   holdAnimations,
-  installLongTaskLog,
   installPageFreeze,
   installTimerGate,
   markElement,
   openStory,
-  readLongTasks,
   readRelease,
   releaseAnimations,
   releaseVelocity,
@@ -77,12 +75,6 @@ import {resolveSnapPoint} from '../../motion/resolveSnapPoint';
 import {sheet as uikitSheet} from '../../motion/uikit/sheet';
 
 const storybook = withStorybook(test);
-
-// How far the dismissing flick's release, as WebKit stamps its touches on
-// arrival, may stray from the script's before the play fails by name. 2,000
-// px/s from tall, 160 px of travel: the 0.1 s projection passes half above
-// 1,409 px/s, so the sheet dismisses.
-const DISMISS_FLICK_TOLERANCE = 0.29;
 
 // Core counts a release as a flick only after the drag moved more than this,
 // px.
@@ -207,7 +199,6 @@ interface OpenSheet {
 }
 
 async function openSheet(page: Page): Promise<OpenSheet> {
-  await installLongTaskLog(page);
   await openStory(page, storybook(), 'core-bottomsheet--snap-points');
   const driver = await touchDriver(page);
   const trigger = page.getByRole('button', {name: 'Open nearby places'});
@@ -267,37 +258,40 @@ test('a slow drag follows the finger and settles on the nearest detent', async (
   const tops: number[] = [];
   let moves = 0;
   let restingTop = NaN;
-  const started = Date.now();
-  await driver.play(script, {
-    onEvent: async step => {
-      if (step.type !== 'touchMove') {
-        return;
-      }
-      // Read right away (moves are paced at 60 Hz), and once more after the
-      // last move has been presented: the finger rests 150 ms before lifting.
-      tops.push(await sheetTop(sheet));
-      if (moves++ === lastMove) {
-        await frames(page, 1);
-        restingTop = await sheetTop(sheet);
-      }
-    },
-  });
+  const dragAndSettle = async () => {
+    await driver.play(script, {
+      onEvent: async step => {
+        if (step.type !== 'touchMove') {
+          return;
+        }
+        // Read right away (moves are paced at 60 Hz), and once more after
+        // the last move has been presented: the finger rests 150 ms before
+        // lifting.
+        tops.push(await sheetTop(sheet));
+        if (moves++ === lastMove) {
+          await frames(page, 1);
+          restingTop = await sheetTop(sheet);
+        }
+      },
+    });
+    await waitForRest(sheet);
+  };
+  // No long task from the gesture or the settle. A trace counts the main
+  // thread's own time in each task, which a loaded runner cannot stretch;
+  // the Long Tasks API counts wall time. Traces are Chromium's, so only
+  // Chromium checks this; the drag and the settle hold in both engines.
+  const longTasks =
+    browserName === 'chromium'
+      ? (await traceRendering(page, dragAndSettle)).longTasks
+      : await dragAndSettle().then(() => []);
   // The sheet tracked the finger: monotonic, and 1:1 once out of the
   // starting detent's 40 px magnet.
   expect(tops.every((top, i) => i === 0 || top >= tops[i - 1] - 0.5)).toBe(
     true,
   );
   expect(restingTop).toBeCloseTo(tallTop + dy, 0);
-  await waitForRest(sheet);
   expect(await sheetTop(sheet)).toBeCloseTo(halfTop, 0);
-  // No long task from the gesture or the settle (the story's own load is
-  // excluded). Only Chromium has the Long Tasks API, so only Chromium can
-  // check this; the drag and the settle above hold in both engines.
-  if (browserName === 'chromium') {
-    expect(await readLongTasks(page, {from: started, to: Date.now()})).toEqual(
-      [],
-    );
-  }
+  expect(longTasks).toEqual([]);
 });
 
 test('a downward flick dismisses the sheet', async ({page}) => {
@@ -308,10 +302,10 @@ test('a downward flick dismisses the sheet', async ({page}) => {
     hz: 120,
   });
   expect(releaseVelocity(script).y).toBeCloseTo(2000, -1);
-  await driver.play(script, {
-    pacing: 'spacing',
-    releaseTolerance: DISMISS_FLICK_TOLERANCE,
-  });
+  // The claim is the sheet's answer to a 2,000 px/s throw, so the page reads
+  // the script's times in every engine. From tall, 160 px of travel, the
+  // 0.1 s projection passes half above 1,409 px/s.
+  await driver.play(script, {pacing: 'spacing', scriptedStamps: true});
   await expect(page.getByRole('dialog', {name: 'Nearby places'})).toBeHidden();
 });
 

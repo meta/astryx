@@ -27,6 +27,7 @@ import yaml from 'yaml';
 
 import {ungated} from './ci-pr-gate.mjs';
 import {isInteractionSpec, selectProofs} from './playwright-legs.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const ci = yaml.parse(
@@ -94,7 +95,7 @@ describe('WebKit interaction proof routing', () => {
     expect(chromium.if).toContain(nightly);
     expect(webkit.if).toBe(chromium.if.replace(nightly, weekly));
     expect(ungated(webkit.if)).toBe(
-      "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.admission.outputs.full != 'true'",
+      "(github.event_name != 'workflow_dispatch' || inputs.operation == 'webkit-weekly' && needs.webkit-weekly-request.result == 'success') && always() && !cancelled() && needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true' && needs.admission.outputs.full != 'true'",
     );
     // Admission too: the Storybook build starts beside it (spec:AST-030 FR16).
     expect(webkit.needs).toEqual([
@@ -114,13 +115,15 @@ describe('WebKit interaction proof routing', () => {
 
   it('decides its own scope first, skips visibly, and gates every later step on it', () => {
     // The scope action first; the leg planner shares the checkout.
-    expect(webkit.steps[0].with['sparse-checkout'].trim().split('\n')[0]).toBe(
-      '.github/actions/test-scope',
-    );
+    expect(
+      webkit.steps[0].with['sparse-checkout'].trim().split('\n'),
+    ).toContain('/.github/actions/test-scope/');
     expect(decide(webkit).uses).toBe(
       './.test-scope/.github/actions/test-scope',
     );
-    expect(webkit.steps.indexOf(decide(webkit))).toBe(1);
+    expect(withoutCheckoutRetries(webkit.steps).indexOf(decide(webkit))).toBe(
+      1,
+    );
     expect(decide(webkit).with).toMatchObject({
       'outside-pull-request':
         "${{ inputs.operation == 'webkit-weekly' && 'run' || 'skip' }}",
@@ -139,11 +142,14 @@ describe('WebKit interaction proof routing', () => {
       'Require a leg for every share',
     ]);
     // Every step after the leg count also waits for this leg to have a share.
-    const counted = webkit.steps.indexOf(
+    // A checkout's second try and stop carry its own condition
+    // (ci-checkout-timeout.test.mjs).
+    const scoped = withoutCheckoutRetries(webkit.steps);
+    const counted = scoped.indexOf(
       step(webkit, "Count this run's WebKit legs"),
     );
     const share = "steps.legs.outputs.runs == 'true'";
-    for (const [index, candidate] of webkit.steps.entries()) {
+    for (const [index, candidate] of scoped.entries()) {
       if (index < 2 || guards.has(candidate.name)) continue;
       const gate = index <= counted ? applies : `${applies} && ${share}`;
       // Only the hint and the evidence upload run after a failed step, and
@@ -197,7 +203,7 @@ describe('WebKit interaction proof routing', () => {
     const specs = execFileSync(
       'git',
       ['ls-files', '*.interaction.browser.spec.ts'],
-      {cwd: root, encoding: 'utf8'},
+      {maxBuffer: 1 << 28, cwd: root, encoding: 'utf8'},
     )
       .split('\n')
       .filter(Boolean);
@@ -561,7 +567,7 @@ describe('WebKit interaction proof routing', () => {
 
   it('runs nothing for everything else, including components with no interaction spec', () => {
     for (const untouched of [
-      'packages/core/src/Selector/useSelectorPresentation.ts',
+      'packages/core/src/Badge/Badge.tsx',
       'packages/core/src/utils/focusReturn.ts',
       'packages/core/src/internal/focus.ts',
       'packages/core/locales/en.json',

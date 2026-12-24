@@ -16,6 +16,11 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {requireNatively} from '../../../test-utils/native-require.mjs';
+import {firstSentence} from '../../../foundation/text/string-utils.mjs';
+import {
+  getCliInvocation,
+  prefixCliCommands,
+} from '../../../foundation/env/package-manager.mjs';
 
 const require = requireNatively(import.meta.url);
 /** @type {typeof import('../../../api/search/search.mjs')} */
@@ -30,6 +35,11 @@ const {runCli} = require('../../../test-utils/run-cli.mjs');
 const {
   linkThisCliAsProjectCli,
 } = require('../../../test-utils/release-fixtures.mjs');
+/** @type {typeof import('../../../test-utils/icon-set-fixture.mjs')} */
+const {
+  glyphsData,
+  writeIconPackage,
+} = require('../../../test-utils/icon-set-fixture.mjs');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Run against the monorepo root so @astryxdesign/core is discoverable.
@@ -148,7 +158,7 @@ describe(
     });
 
     it('--type theme returns only themes, each with the command that adds it', async () => {
-      const {data} = await search('warm', {...OPTS, type: 'theme'});
+      const {data} = await search('restrained', {...OPTS, type: 'theme'});
       expect(data.results.map(r => r.name)).toContain('neutral');
       for (const r of data.results) {
         expect(r.domain).toBe('theme');
@@ -247,6 +257,31 @@ describe(
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('No results');
     });
+
+    it(
+      'points a no-match query to the listing of the --type domain',
+      async () => {
+        const run = getCliInvocation(REPO_ROOT);
+        const cases = [
+          ['component', 'component --list'],
+          ['hook', 'hook --list'],
+          ['template', 'template'],
+          ['doc', 'docs'],
+          ['theme', 'theme list'],
+        ];
+        for (const [type, command] of cases) {
+          const r = await runCli(
+            ['search', 'zzqqxx_no_match', '--type', type],
+            REPO_ROOT,
+          );
+          expect(r.status, type).toBe(0);
+          expect(r.stdout, type).toContain(
+            `Try a broader term, or browse: ${run} ${command}\n`,
+          );
+        }
+      },
+      90_000,
+    );
 
     it(
       'takes every word after `search` as one query',
@@ -383,15 +418,58 @@ describe(
           for (const [key, value] of Object.entries(result)) {
             if (value == null || value === '') continue;
             const label = `${result.domain} ${result.name}: ${key}`;
-            expect(printsField(verbose, key, value), label).toBe(true);
+            // Readiness shows as the kind's tag, only on an unready template.
+            if (key === 'isReady') {
+              const kind = value ? result.kind : `${result.kind} (not ready)`;
+              expect(printsField(plain, 'kind', kind), label).toBe(true);
+              continue;
+            }
+            // Text shows a description's commands with the project's
+            // command, as docs text does; JSON keeps them bare.
+            const run = getCliInvocation(REPO_ROOT);
+            /** @param {unknown} v */
+            const asText = v =>
+              key === 'description' ? prefixCliCommands(String(v), run) : v;
+            expect(printsField(verbose, key, asText(value)), label).toBe(true);
             if (key !== 'score' && key !== 'reason') {
-              expect(printsField(plain, key, value), label).toBe(true);
+              // The plain view keeps the first sentence of a description.
+              const shown =
+                key === 'description' ? asText(firstSentence(value)) : value;
+              expect(printsField(plain, key, shown), label).toBe(true);
             }
           }
         }
       }
       expect(domains).toEqual(new Set(SEARCH_DOMAINS));
     }, 90_000);
+
+    it('keeps the first sentence of a description; --verbose and --json keep it whole', async () => {
+      const args = ['search', 'toast'];
+      const env = JSON.parse(
+        (await runCli(['--json', ...args], REPO_ROOT)).stdout,
+      );
+      const plain = (await runCli(args, REPO_ROOT)).stdout;
+      const verbose = (await runCli([...args, '--verbose'], REPO_ROOT)).stdout;
+      const flat = (/** @type {string} */ s) => s.replace(/\s+/g, ' ').trim();
+      const long = env.data.results.find(
+        (/** @type {{description?: string}} */ r) =>
+          r.description && firstSentence(r.description) !== flat(r.description),
+      );
+      expect(
+        long,
+        'a result with a description of more than one sentence',
+      ).toBeDefined();
+      const first = firstSentence(long.description);
+      const second = firstSentence(flat(long.description).slice(first.length));
+      expect(plain).toMatch(
+        new RegExp(
+          `^description:\\s+${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+          'm',
+        ),
+      );
+      expect(plain).not.toContain(second.slice(0, 30));
+      expect(verbose).toContain(second.slice(0, 30));
+    });
 
     it('--verbose exits 0 and prints import/match detail', async () => {
       // Regression: the boolean verbose flag was named --detail, which collided
@@ -496,9 +574,13 @@ describe(
         expect(text.stderr).toMatch(
           /^astryx: components, hooks, and templates were not searched: /mu,
         );
+        // With nothing found, it points at the docs, not the component list.
+        const miss = await runCli(['search', 'zzqqxx_no_match'], empty);
+        expect(miss.status).toBe(0);
+        expect(miss.stdout).toMatch(/browse: .* docs\n/u);
         // A themes-only search needs no core, like a docs-only one.
         const themes = await runCli(
-          ['--json', 'search', 'warm', '--type', 'theme'],
+          ['--json', 'search', 'restrained', '--type', 'theme'],
           empty,
         );
         expect(themes.status).toBe(0);
@@ -520,3 +602,64 @@ describe(
   },
   SCAN_TIMEOUT,
 );
+
+describe('search text — the icons block', () => {
+  /**
+   * A project with Core and the given icon-set packages installed.
+   * @param {string} dir
+   * @param {string[]} names the packages, each shipping a set named `glyphs`
+   */
+  function writeProject(dir, names) {
+    const scope = path.join(dir, 'node_modules', '@astryxdesign');
+    fs.mkdirSync(scope, {recursive: true});
+    fs.symlinkSync(
+      path.join(REPO_ROOT, 'packages', 'core'),
+      path.join(scope, 'core'),
+      'dir',
+    );
+    /** @type {Record<string, string>} */
+    const dependencies = {'@astryxdesign/core': '*'};
+    for (const name of names) {
+      dependencies[name] = '1.0.0';
+      writeIconPackage(path.join(dir, 'node_modules', ...name.split('/')), {
+        name,
+        set: 'glyphs',
+        data: {...glyphsData(), module: name},
+      });
+    }
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'app', private: true, dependencies}),
+    );
+  }
+
+  it(
+    'labels a set two packages ship with its package, and one set by its name alone',
+    async () => {
+      const root = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'astryx-search-text-icons-'),
+      );
+      try {
+        const one = path.join(root, 'one');
+        writeProject(one, ['@acme/glyphs']);
+        const single = await runCli(['search', 'trash', 'icon'], one);
+        expect(single.stdout.trimEnd().split('\n').slice(-2)).toEqual([
+          'Icons (1)',
+          "trash (glyphs): import {TrashIcon} from '@acme/glyphs';",
+        ]);
+
+        const two = path.join(root, 'two');
+        writeProject(two, ['@acme/glyphs', '@other/glyphs']);
+        const twin = await runCli(['search', 'trash', 'icon'], two);
+        expect(twin.stdout.trimEnd().split('\n').slice(-3)).toEqual([
+          'Icons (2)',
+          "trash (@acme/glyphs/glyphs): import {TrashIcon} from '@acme/glyphs';",
+          "trash (@other/glyphs/glyphs): import {TrashIcon} from '@other/glyphs';",
+        ]);
+      } finally {
+        fs.rmSync(root, {recursive: true, force: true});
+      }
+    },
+    SCAN_TIMEOUT * 4,
+  );
+});

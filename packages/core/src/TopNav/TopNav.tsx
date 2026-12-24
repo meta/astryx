@@ -16,18 +16,26 @@
  * - /packages/cli/assets/templates/blocks/components/TopNav/ (showcase blocks)
  */
 
-import type {ReactNode} from 'react';
+import {use, type ReactNode} from 'react';
+import {
+  AppShellDrawerFocusContext,
+  type AppShellDrawerFocus,
+} from '../AppShell/appShellDrawerFocus';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {cutText} from '../utils/textDirection';
 import {spacingVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils';
 import {TopNavSlotContext} from './TopNavContext';
-import {useTopNavRenderMode} from './TopNavRenderContext';
+import {
+  useTopNavRenderMode,
+  useTopNavUnreadRegionStyle,
+} from './TopNavRenderContext';
 import {useTopNavMobileContent} from './TopNavMobileContentContext';
 import {Divider} from '../Divider/Divider';
-import {MobileNav} from '../MobileNav/MobileNav';
-import {MobileNavToggle} from '../MobileNav/MobileNavToggle';
+import {MobileNavDrawer, MobileNavToggle} from '../MobileNav/MobileNavToggle';
 import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
+import {ActivityWrapper} from '../AppShell/appShellActivity';
 import {themeProps} from '../utils/themeProps';
 import {
   registerEnglishFallback,
@@ -35,6 +43,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TopNav/TopNav.generated';
 import {isRenderable} from '../utils/isRenderable';
+import {markTopNavType} from './topNavDrawerItems';
 
 registerEnglishFallback(english);
 
@@ -133,18 +142,34 @@ const styles = stylex.create({
     flex: '0 1 auto',
     minWidth: 0,
   },
+  // Plain text has no box that can clip it. This box clips it to one line,
+  // so the bar keeps its height.
+  mobileBarHeadingText: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  // The end content keeps its full width while the heading can yield.
+  // It is never wider than the bar. A fluid end item then narrows,
+  // so the toggle stays on screen.
   mobileBarEnd: {
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
     flexShrink: 0,
     marginInlineStart: 'auto',
+    maxWidth: '100%',
   },
   // Drawer mode — vertical list of nav items
   drawerItems: {
     display: 'flex',
     flexDirection: 'column',
     gap: spacingVars['--spacing-0-5'],
+  },
+  // The items of a hidden top nav stay mounted in the drawer, keeping state.
+  drawerItemsHidden: {
+    display: 'none',
   },
   drawerDivider: {
     marginBlock: spacingVars['--spacing-2'],
@@ -228,7 +253,9 @@ export function TopNav({
   const t = useComponentTranslator();
   const label = labelFromProps ?? t('@astryx.topNav.landmarkLabel');
   const renderMode = useTopNavRenderMode();
-  const mobileContent = useTopNavMobileContent();
+  const unreadRegionStyle = useTopNavUnreadRegionStyle() ?? undefined;
+  const mobile = useTopNavMobileContent();
+  const mobileContent = mobile?.content;
   const {hasAutoToggle} = useAppShellMobile();
   const resolvedStartContent = startContent ?? children;
   // The layout flags use the same test as the slots they gate.
@@ -236,8 +263,26 @@ export function TopNav({
   const hasStartContent = isRenderable(resolvedStartContent);
   const hasMobileContent = isRenderable(mobileContent);
   const hasCollapsibleContent = hasStartContent || hasCenterContent;
-  // Show mobile toggle when there's ANY drawer content — own items OR SideNav via context
-  const hasMobileDrawerContent = hasCollapsibleContent || hasMobileContent;
+  const isOwnContentHidden = !!mobile?.isOwnContentHidden;
+  const isContentHidden = !!mobile?.isContentHidden;
+  // Show the mobile toggle only for drawer content still visible: its own
+  // items, or the SideNav passed in through context, unless hidden.
+  const showsOwnItems = hasCollapsibleContent && !isOwnContentHidden;
+  const showsMobileContent = hasMobileContent && !isContentHidden;
+  const hasMobileDrawerContent = showsOwnItems || showsMobileContent;
+  // A drawer with nothing visible closes, and its menu button is gone, so
+  // focus goes to main.
+  const drawerFocus = use(AppShellDrawerFocusContext);
+  // MobileNav reads this through a committed ref, so a new object on each
+  // render re-runs nothing.
+  const ownDrawerFocus: AppShellDrawerFocus | null =
+    drawerFocus == null
+      ? null
+      : {
+          ...drawerFocus,
+          isDrawerEmpty: () =>
+            !hasMobileDrawerContent || drawerFocus.isDrawerEmpty(),
+        };
 
   // =========================================================================
   // Mobile bar mode — heading + endContent + toggle, hide nav items.
@@ -258,7 +303,11 @@ export function TopNav({
         )}
         {...props}>
         {isRenderable(heading) && (
-          <div {...stylex.props(styles.mobileBarHeading)}>{heading}</div>
+          <div {...stylex.props(styles.mobileBarHeading)}>
+            {typeof heading === 'string' || typeof heading === 'number'
+              ? cutText(heading, styles.mobileBarHeadingText)
+              : heading}
+          </div>
         )}
         <div {...stylex.props(styles.mobileBarEnd)}>
           {endContent}
@@ -279,22 +328,33 @@ export function TopNav({
     }
 
     return (
-      <MobileNav header={heading}>
-        {hasCollapsibleContent && (
-          <div {...stylex.props(styles.drawerItems)}>
-            {resolvedStartContent}
-            {centerContent}
-          </div>
-        )}
-        {hasCollapsibleContent && hasMobileContent && (
-          <Divider xstyle={styles.drawerDivider} />
-        )}
-        {hasMobileContent && (
-          <div {...stylex.props(styles.drawerExtraContent)}>
-            {mobileContent}
-          </div>
-        )}
-      </MobileNav>
+      <AppShellDrawerFocusContext value={ownDrawerFocus}>
+        <MobileNavDrawer
+          header={isOwnContentHidden ? undefined : heading}
+          isOpen={hasMobileDrawerContent && undefined}>
+          {hasCollapsibleContent && (
+            <div
+              {...stylex.props(
+                styles.drawerItems,
+                isOwnContentHidden && styles.drawerItemsHidden,
+              )}
+              inert={isOwnContentHidden || undefined}>
+              <ActivityWrapper mode={isOwnContentHidden ? 'hidden' : 'visible'}>
+                {resolvedStartContent}
+                {centerContent}
+              </ActivityWrapper>
+            </div>
+          )}
+          {showsOwnItems && showsMobileContent && (
+            <Divider xstyle={styles.drawerDivider} />
+          )}
+          {hasMobileContent && (
+            <div {...stylex.props(styles.drawerExtraContent)}>
+              {mobileContent}
+            </div>
+          )}
+        </MobileNavDrawer>
+      </AppShellDrawerFocusContext>
     );
   }
 
@@ -324,7 +384,7 @@ export function TopNav({
         )}
         {hasStartContent && (
           <TopNavSlotContext value="start">
-            <div {...stylex.props(styles.startContent)}>
+            <div {...stylex.props(styles.startContent, unreadRegionStyle)}>
               {resolvedStartContent}
             </div>
           </TopNavSlotContext>
@@ -332,7 +392,9 @@ export function TopNav({
       </div>
       {hasCenterContent && (
         <TopNavSlotContext value="center">
-          <div {...stylex.props(styles.centerContent)}>{centerContent}</div>
+          <div {...stylex.props(styles.centerContent, unreadRegionStyle)}>
+            {centerContent}
+          </div>
         </TopNavSlotContext>
       )}
       {hasCenterContent ? (
@@ -351,3 +413,4 @@ export function TopNav({
 }
 
 TopNav.displayName = 'TopNav';
+markTopNavType(TopNav);

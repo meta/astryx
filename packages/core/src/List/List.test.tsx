@@ -10,8 +10,10 @@
  */
 
 import {createRef, useRef} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi} from 'vitest';
 import {cleanup, render, screen} from '@testing-library/react';
+import {createSwipe} from '../Swipe/createSwipe';
 import userEvent from '@testing-library/user-event';
 import {rulesDeclaredFor} from '../__tests__/pressState';
 import {swipeLayerLoaded} from '../Item/__tests__/swipeLayerLoaded';
@@ -53,7 +55,7 @@ function touchGatedRules(el: Element): {touch: string[]; other: string[]} {
 import {List} from './List';
 import {ListItem} from './ListItem';
 import {ListMarkerScope} from './ListContext';
-import {HIT_INSET_PROPERTIES} from '../utils/hitArea';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useAnimatedLayout} from '../hooks/useAnimatedLayout';
 
 describe('List', () => {
@@ -548,38 +550,32 @@ describe('List', () => {
     for (const text of ['Pressable', 'Link']) {
       const {touch, other} = touchGatedRules(row(text));
       const layer = afterRules(touch).join('\n');
-      // Positioned past the row by the measured insets, clipped to the band
-      // outside the row's own box, and painting nothing.
+      // Positioned past the row, below the row's content, painting nothing.
       expect(layer).toContain('position: absolute');
-      expect(layer).toMatch(/clip-path: polygon\(evenodd/);
-      // One inset per side, in physical order: top, right, bottom, left.
-      const offset = (side: keyof typeof HIT_INSET_PROPERTIES) =>
-        `calc\\(\\(var\\(${HIT_INSET_PROPERTIES[side]}, ?0px\\) \\+ var\\(--_hit-border-${side}, ?0px\\)\\) \\* -1\\)`;
-      expect(layer).toMatch(
-        new RegExp(
-          `inset: ${offset('top')} ${offset('right')} ${offset('bottom')} ${offset('left')}`,
-        ),
-      );
-      // Above the rows after it, so a later row does not hit-test over the
-      // band; painting nothing.
-      expect(layer).toMatch(/z-index: 1/);
+      expect(layer).toMatch(/z-index: -1/);
+      // Each side grows toward 44 px and no further than its own room; the
+      // block end grows from past the row's divider.
+      for (const side of ['block-start', 'block-end']) {
+        expect(layer).toContain(`var(--_hit-room-${side})`);
+      }
+      expect(layer).toContain('var(--_hit-border-block-end');
       expect(layer).not.toMatch(
         /[{;]\s*(?:background|border|box-shadow|outline)[\w-]*\s*:/,
       );
-      // The row itself takes no z-index: it stays no stacking context.
+      // The row is its own stacking context under a finger, so the band sits
+      // below its content and the content keeps its taps.
       expect(
-        touch.filter(
+        touch.some(
           rule =>
             !rule.slice(0, rule.indexOf('{')).includes('::') &&
-            rule.includes('z-index'),
+            rule.includes('isolation: isolate'),
         ),
-      ).toEqual([]);
-      // At rest the row's stacking stays as it was: a rule that isolates the
-      // row is keyed on a press.
-      for (const rule of touch.filter(r => r.includes('isolation'))) {
-        expect(rule.slice(0, rule.indexOf('{'))).toContain(
-          '[data-astryx-press',
-        );
+      ).toBe(true);
+      // The List sets half its gap as the room between rows.
+      for (const name of (
+        stylex.props(touchHitAreaStyles.member).className ?? ''
+      ).split(/\s+/)) {
+        expect(row(text).classList).toContain(name);
       }
       // With a mouse: no pseudo-element.
       expect(afterRules(other)).toEqual([]);
@@ -785,7 +781,29 @@ describe('List', () => {
     );
     const item = container.querySelector('.astryx-item');
     expect(item).not.toHaveAttribute('aria-selected');
-    expect(item).toHaveAttribute('aria-current', 'true');
+    // The marker sits on the row's button, the element that takes focus.
+    expect(item).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('button', {current: true})).toHaveTextContent(
+      'Selected',
+    );
+  });
+
+  it("moves a caller's aria-current to the row's focusable element", () => {
+    const {container} = render(
+      <List>
+        <ListItem label="Inbox" aria-current="page" href="/inbox" />
+        <ListItem label="Drafts" aria-current="page" onClick={() => {}} />
+      </List>,
+    );
+    for (const item of container.querySelectorAll('.astryx-item')) {
+      expect(item).not.toHaveAttribute('aria-current');
+    }
+    expect(screen.getByRole('link', {current: 'page'})).toHaveTextContent(
+      'Inbox',
+    );
+    expect(screen.getByRole('button', {current: 'page'})).toHaveTextContent(
+      'Drafts',
+    );
   });
 
   it('applies neither aria-selected nor aria-current when not selected', () => {
@@ -1205,10 +1223,58 @@ function DelegateSwipeRow() {
           Open
         </button>
       }
-      swipeActions={{trailing: [{label: 'Archive', onActivate: () => {}}]}}
+      swipeActions={{
+        trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+      }}
     />
   );
 }
+
+describe('ListItem passthrough', () => {
+  const callerStyles = stylex.create({
+    uncounted: {counterIncrement: 'none'},
+  });
+
+  it('forwards ref to its <li>, in a List and outside one', () => {
+    for (const inList of [true, false]) {
+      const ref = createRef<HTMLLIElement>();
+      const row = <ListItem ref={ref} label="Row" onClick={() => {}} />;
+      const {container} = render(inList ? <List>{row}</List> : row);
+      expect(ref.current).toBe(container.querySelector('li'));
+      cleanup();
+    }
+  });
+
+  it('merges className and style onto the row beside its list-item and item targets', () => {
+    const {container} = render(
+      <List>
+        <ListItem label="Row" className="consumer" style={{maxWidth: 320}} />
+      </List>,
+    );
+    const row = container.querySelector('li')!;
+    expect(row).toHaveClass('astryx-list-item', 'astryx-item', 'consumer');
+    expect(row.style.maxWidth).toBe('320px');
+  });
+
+  it("applies xstyle after the row's own styles, so a caller's value for the same property wins", () => {
+    const {container} = render(
+      <List listStyle="disc">
+        <ListItem label="First" xstyle={callerStyles.uncounted} />
+        <ListItem label="Second" />
+      </List>,
+    );
+    const counters = (row: Element) =>
+      rulesDeclaredFor(row)
+        .map(rule => rule.replace(/\s+/g, ''))
+        .filter(rule => rule.includes('counter-increment:'));
+    const [first, second] = [...container.querySelectorAll('li')];
+    expect(counters(first).length).toBeGreaterThan(0);
+    expect(counters(first).every(rule => rule.includes(':none'))).toBe(true);
+    expect(counters(second).some(rule => rule.includes('astryx-list'))).toBe(
+      true,
+    );
+  });
+});
 
 describe('List and swipe actions', () => {
   it('clips the rows in the inline axis with clip, never hidden, so a row dragged aside paints no further than the list', () => {
@@ -1256,65 +1322,46 @@ describe('List and swipe actions', () => {
     expect(other.join('\n')).toMatch(/isolation: isolate/);
   });
 
-  it('under a finger, raises a swipeable interactive row above the rows after it: it is a stacking context, so its touch band’s own z-index orders only inside it', () => {
+  it('under a finger, raises no row, swipeable or not: each band reaches only half the gap toward the next row, below its own content', () => {
     render(
       <List>
         <ListItem
           label="Swipeable"
           onClick={() => {}}
-          swipeActions={{trailing: [{label: 'Archive', onActivate: () => {}}]}}
+          swipeActions={{
+            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+          }}
         />
         <ListItem label="Pressable" onClick={() => {}} />
-        <ListItem
-          label="Static"
-          swipeActions={{trailing: [{label: 'Archive', onActivate: () => {}}]}}
-        />
-        <ListItem
-          label="Empty sides"
-          onClick={() => {}}
-          swipeActions={{leading: [], trailing: []}}
-        />
         <DelegateSwipeRow />
       </List>,
     );
     const row = (text: string) => screen.getByText(text).closest('li')!;
-    const rowZ = (el: Element) => {
-      const {touch, other} = touchGatedRules(el);
-      const own = (rules: string[]) =>
-        rules.filter(
-          rule =>
-            !rule.slice(0, rule.indexOf('{')).includes('::') &&
-            rule.includes('z-index:'),
+    for (const text of ['Swipeable', 'Pressable', 'Delegate']) {
+      const {touch, other} = touchGatedRules(row(text));
+      // The only raise is an update's travelling one, while a row slides
+      // across other rows.
+      for (const rule of [...touch, ...other].filter(
+        each =>
+          !each.slice(0, each.indexOf('{')).includes('::') &&
+          /z-index: [1-9]/.test(each),
+      )) {
+        expect(rule.slice(0, rule.indexOf('{'))).toContain(
+          '[data-astryx-travelling]',
         );
-      return {touch: own(touch), other: own(other)};
-    };
-    const swipeable = rowZ(row('Swipeable'));
-    expect(swipeable.touch.join('\n')).toMatch(/z-index: 1/);
-    // With a mouse there is no band: the row's only z-index is an update's
-    // travelling raise, while it slides across other rows.
-    for (const rule of swipeable.other) {
-      expect(rule.slice(0, rule.indexOf('{'))).toContain(
-        '[data-astryx-travelling]',
-      );
+      }
     }
-    // A row that is no stacking context needs no raise (its band's own
-    // z-index orders it), and a swipeable row with no band gets none.
-    expect(rowZ(row('Pressable')).touch).toEqual([]);
-    expect(rowZ(row('Static')).touch).toEqual([]);
-    // Item serves no swipe actions on a row with no entry on either side. Nor
-    // does it on a row whose press goes to a control inside it. Neither row is
-    // a stacking context, so neither is raised.
-    expect(rowZ(row('Empty sides')).touch).toEqual([]);
-    expect(rowZ(row('Delegate')).touch).toEqual([]);
   });
 
-  it('raises nothing in a ListItem outside a List, where nothing isolates it: its touch band and a swipeable row take no z-index', () => {
+  it('raises nothing in a ListItem outside a List: its touch band and a swipeable row take no raise', () => {
     render(
       <ul>
         <ListItem
           label="Outside"
           onClick={() => {}}
-          swipeActions={{trailing: [{label: 'Archive', onActivate: () => {}}]}}
+          swipeActions={{
+            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+          }}
         />
       </ul>,
     );
@@ -1325,25 +1372,51 @@ describe('List and swipe actions', () => {
         .filter(rule => rule.slice(0, rule.indexOf('{')).includes('::after'))
         .join('\n'),
     ).toContain('position: absolute');
-    // But nothing it draws rises: not the band, not the row. A rule keyed on
-    // a press is left out, since it orders layers only inside the pressed row.
+    // But nothing it draws rises: the band sits below the row's content, and
+    // the row takes no raise. A rule keyed on a press is left out, since it
+    // orders layers only inside the pressed row.
     expect(
       touch.filter(
         rule =>
-          rule.includes('z-index') &&
+          /z-index: [1-9]/.test(rule) &&
           !rule.slice(0, rule.indexOf('{')).includes('[data-astryx-press'),
       ),
     ).toEqual([]);
   });
 
-  it('passes swipeActions and swipeBehavior through to the row unchanged', async () => {
+  it('passes swipe through to the row unchanged', () => {
+    render(
+      <List>
+        <ListItem
+          label="A"
+          data-testid="row"
+          swipe={createSwipe({
+            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+            swipeBehavior: 'commit',
+          })}
+        />
+      </List>,
+    );
+    const row = screen.getByTestId('row');
+    expect(row.tagName).toBe('LI');
+    expect(row.parentElement).toBe(screen.getByRole('list'));
+    // Commit: presentational, at the row's first render.
+    expect(row.querySelector('[data-swipe-panel="trailing"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+  });
+
+  it('passes the deprecated swipeActions and swipeBehavior through to the row unchanged (spec:AST-057 DEP-0017)', async () => {
     render(
       <List>
         <ListItem
           label="A"
           data-testid="row"
           swipeBehavior="commit"
-          swipeActions={{trailing: [{label: 'Archive', onActivate: () => {}}]}}
+          swipeActions={{
+            trailing: [{id: 'archive', label: 'Archive', onActivate: () => {}}],
+          }}
         />
       </List>,
     );
