@@ -36,8 +36,8 @@ This table is a review projection; the body below is authoritative.
 
 ## Purpose
 
-A theme changes how every icon looks — weight, fill, size, colour roles,
-pixel style, motion — without a separate drawing for each
+A theme changes how every icon looks — weight, fill, size, roundness, colour
+roles, pixel style, motion — without a separate drawing for each
 combination. A designer draws only what the transforms cannot derive. The
 library also keeps the cost low: shipping every variant of an icon costs
 about what one default SVG of it costs.
@@ -62,12 +62,18 @@ about what one default SVG of it costs.
   (pixel grid), (4) optical size and live area, (5) modifiers,
   (6) frame containment, (7) grid fit, (8) colour roles and animation. A
   transform is a pure function of a master and its parameters.
+- **Stroke graph.** An outline of a stroke drawing is a planar map. Each
+  contour is a face, and two contour runs one stroke width apart are the two
+  sides of one edge. A node of degree 1 is a line end, degree 2 a bend and
+  degree 3 or more a junction. A dot or a solid counts as one node. The
+  stroke width is the most common distance across the ink.
 - **Where transforms run.** Emitting a stored or cached path runs on every
   render. Weight, size, filled weight and badges run once per glyph and
   theme through a shared cache. The cache key holds every render option; a
   request with an option the key does not know renders without the cache.
-  Slash placement, disc corners, the pixel grid and morph preparation run
-  at build time and ship as paths.
+  Slash placement, disc corners, the pixel grid, roundness and morph
+  preparation run at build time and ship as paths. IconNext does not load
+  the stroke graph or the roundness morph.
 
 ## Boundaries and invariants
 
@@ -130,8 +136,45 @@ invariant says otherwise.
   override which holes fill. In a filled variant, knockouts widen with weight
   like strokes, dot knockouts keep their size, and counters keep their
   minimum aperture.
-- **INV12 — No roundness.** Roundness is not supported: the renderer draws
-  every glyph at its authored corners.
+- **INV12 — Roundness.** The roundness morph restyles corners and line ends of
+  a drawing's exact paths. The default parameters return the drawing
+  unchanged, and the renderer draws every glyph at its authored corners. One
+  centreline radius `r` per stroke corner drives both edges. `cornerScale`
+  is `k`, and the stroke width is `w`.
+  - Sharper corners (`k` below 1): the outer radius is `k·r + k·w/2` and the
+    inner radius is `max(0, k·r − w/2)`. At 0, a corner that turns
+    `miterTurn` (100°) or less is fully sharp, and a narrower point grows at
+    most `tipLimit` (1u) past its drawn tip. No tip leaves the frame.
+    Generated sharp corners are the default; a drawn sharp variant overrides
+    them.
+  - A corner of a hole without an edge across the ink gets sharper only while
+    the ink ahead of it keeps the stroke width. A drawing that would still
+    gain or lose a part or a hole stops at the sharpest setting, in steps of
+    0.1, that keeps them all.
+  - A corner that runs under another stroke, such as the end of a calendar's
+    header line, shows only a part of its arc. The part that shows and the
+    other edge of the stroke prove the corner, and it then follows the same
+    rules as a corner that shows whole.
+  - Softer corners (`k` above 1): radii stay concentric. The two edges of a
+    stroke corner, and other corners with the same arc centre and direction,
+    form one group. Every radius in a group grows by `r·(k − 1)`, or by less
+    when one member has no room on its sides. A sharp inner edge starts from
+    the outer radius less `w`, and is round only above 0.
+  - Line ends have their own parameter, which does not change corners. A dot
+    becomes a square only when line ends are fully square. Circles, domes,
+    pill ends and scallops keep their curves.
+  - A drawing whose bounding box grows shrinks to its original box and keeps
+    its stroke width; a box that does not grow is not scaled. The number of
+    parts and holes stays the same.
+  - The morph takes the drawing's stored stroke data as an input. The data
+    are plain JSON: the stroke width, the line ends of each contour and the
+    sharpest safe setting. The width is measured or given, never assumed. In a
+    drawing of strokes, nodes minus edges of the stroke graph equals parts
+    minus holes.
+
+  INV12 limit: line ends cut out of a solid, such as the check in a filled
+  badge, keep their drawn shape.
+
 - **INV13 — Small sizes keep every part.** Below 24px the drawing grows about
   its centre (×1.2 at 12px, ×1.143 at 16px, ×1.111 at 20px, linear between)
   and stops at the frame on its long axis. Every part is kept; a part
@@ -208,7 +251,10 @@ Paths are under `packages/lab/src/topoicon/`.
 - `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
   transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
-  modulation, point deltas and the fill morph; `iconSet.ts`, `axes.ts`,
+  modulation, point deltas and the fill morph; `strokeGraph.ts`,
+  `cornerFeatures.ts`, `topology.ts` and `roundness.ts`: the stroke graph, the
+  corners and line ends of a contour, the count of parts and holes, and the
+  roundness morph; `iconSet.ts`, `axes.ts`,
   `glyphTypes.ts`, `iconCache.ts` and `themeEntries.ts`: icon sets, typed
   axes and the render cache; `colorRoles.ts`, `pixel.ts`, `modifiers.ts`,
   `modifierRaster.ts` and `masterLint.ts`: colour roles, the pixel grid,
@@ -237,6 +283,7 @@ Paths are under `packages/lab/src/topoicon/`.
 | INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
 | INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
 | INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
+| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `roundness.test.ts`        | An unpaired stroke or arcs off one centre     |
 | INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
 | INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
 | INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |

@@ -110,7 +110,6 @@ import {
   type FieldInputBaseProps,
   type FieldPartStyleProps,
 } from '../Field/fieldParts';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -543,10 +542,6 @@ const selectAllSizeStyles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
   },
 });
-
-const RENDER_TRIGGER_PARTS_MESSAGE =
-  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-  'no Field box or control box renders. Style the control you render instead.';
 
 const STATUS_ICON_MAP: Record<MultiSelectorStatusType, IconName> = {
   warning: 'warning',
@@ -1173,21 +1168,21 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
-  const {rest, container} = useFieldInputStyling('MultiSelector', restProps, {
-    containerXstyle,
-    containerClassName,
-    containerStyle,
-  });
-  useDevWarning(
+  const {rest, container} = useFieldInputStyling(
     'MultiSelector',
-    RENDER_TRIGGER_PARTS_MESSAGE,
-    renderTrigger != null &&
-      (containerXstyle != null ||
-        containerClassName != null ||
-        containerStyle != null ||
-        controlXstyle != null ||
-        controlClassName != null ||
-        controlStyle != null),
+    restProps,
+    {
+      containerXstyle,
+      containerClassName,
+      containerStyle,
+      controlXstyle,
+      controlClassName,
+      controlStyle,
+    },
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: renderTrigger != null}
+      : undefined,
   );
   const t = useComponentTranslator();
   const formatListParts = useListPartsFormatter();

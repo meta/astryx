@@ -25,6 +25,7 @@ import {CheckboxListItem} from './CheckboxListItem';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
 import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -186,6 +187,59 @@ describe('CheckboxList', () => {
     // row does not paint.
     expect(screen.getByTestId('ham')).not.toHaveAttribute('data-selected');
     expect(screen.getByTestId('egg')).not.toHaveAttribute('data-selected');
+  });
+
+  it('puts the checkbox-list-item target on every painted choice row, and only there (FR20)', () => {
+    render(
+      <>
+        <CheckboxList label="Toppings" value={['cheese']} onChange={() => {}}>
+          <CheckboxListItem
+            label="Cheese"
+            value="cheese"
+            data-testid="grouped"
+          />
+          <CheckboxListItem
+            label="Olives"
+            value="olives"
+            isDisabled
+            data-testid="disabled"
+          />
+        </CheckboxList>
+        <CheckboxListItem
+          label="Alone"
+          isChecked={false}
+          onCheck={() => {}}
+          data-testid="standalone"
+        />
+        <List>
+          <ListItem
+            label="Task"
+            startContent={
+              <CheckboxInput
+                label="Done"
+                isLabelHidden
+                value={false}
+                onChange={() => {}}
+              />
+            }
+            data-testid="ordinary"
+          />
+        </List>
+      </>,
+    );
+    const grouped = screen.getByTestId('grouped');
+    expect(grouped).toHaveClass('astryx-checkbox-list-item');
+    expect(grouped).toHaveClass('astryx-list-item');
+    expect(grouped).toHaveAttribute('data-selected', 'selected');
+    const disabled = screen.getByTestId('disabled');
+    expect(disabled).toHaveClass('astryx-checkbox-list-item');
+    expect(disabled).toHaveAttribute('data-disabled', 'disabled');
+    expect(screen.getByTestId('standalone')).toHaveClass(
+      'astryx-checkbox-list-item',
+    );
+    expect(screen.getByTestId('ordinary')).not.toHaveClass(
+      'astryx-checkbox-list-item',
+    );
   });
 
   it('renders with label', () => {

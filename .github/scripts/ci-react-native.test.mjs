@@ -168,6 +168,7 @@ describe('React Native routing', () => {
 
     it(`${id}: always reports behind the pull-request gate, on its runner only when its leg applies`, () => {
       expect(job.needs).toEqual([
+        'room',
         'admission',
         'heavy-ci',
         'react-native-runner',
@@ -194,21 +195,19 @@ describe('React Native routing', () => {
 
     it(`${id}: fails closed when CI admission refused the run or the runner cannot be decided`, () => {
       expect(job.steps[0].name).toBe(GUARDS[0]);
-      expect(job.steps[0].if).toBe(
-        "needs.admission.result == 'failure' || needs.admission.result == 'skipped'",
-      );
+      expect(job.steps[0].if).toBe("needs.admission.outputs.go != 'true'");
       expect(job.steps[0].run).toContain('exit 1');
       const decided = step(job, GUARDS[1]);
       expect(decided.if).toBe(
-        "needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'",
+        "needs.admission.outputs.go == 'true' && needs.react-native-runner.result != 'success'",
       );
       expect(decided.run).toContain('exit 1');
-      const evaluate = (condition, admission, decidedRunner) =>
+      const evaluate = (condition, go, decidedRunner) =>
         Function(
           'needs',
           `return (${condition});`,
         )({
-          admission: {result: admission},
+          admission: {outputs: {go}},
           'react-native-runner': {result: decidedRunner},
         });
       const asJs = condition =>
@@ -219,11 +218,10 @@ describe('React Native routing', () => {
       // The runner failed, was cancelled or skipped behind a stopped run: the
       // leg fails rather than skipping.
       for (const result of ['failure', 'cancelled', 'skipped'])
-        expect(evaluate(asJs(decided.if), 'success', result), result).toBe(
-          true,
-        );
-      expect(evaluate(asJs(decided.if), 'success', 'success')).toBe(false);
-      expect(evaluate(asJs(decided.if), 'failure', 'skipped')).toBe(false);
+        expect(evaluate(asJs(decided.if), 'true', result), result).toBe(true);
+      expect(evaluate(asJs(decided.if), 'true', 'success')).toBe(false);
+      // Not admitted: the refusal step says why instead.
+      expect(evaluate(asJs(decided.if), undefined, 'skipped')).toBe(false);
     });
 
     it(`${id}: skips its work inside the job when its leg does not apply`, () => {

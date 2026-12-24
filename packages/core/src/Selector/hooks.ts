@@ -24,7 +24,6 @@ import {isImeKeyEvent} from '../utils/ime';
 import type {RefObject} from 'react';
 import type {SelectorOptionData} from './types';
 import {isShortcutChord} from '../utils/typeaheadMatch';
-import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 
 // The selected row renders one optical pixel below the closed trigger label at
 // the same mathematical center, so compensate before viewport clamping.
@@ -218,6 +217,11 @@ interface UseComboboxOptions<T extends ComboboxOption> {
    */
   onSearchSeed?: (char: string) => void;
   listboxId: string;
+  /**
+   * The listbox's accessible name. `getListboxProps` returns it as the
+   * listbox's `aria-label`, so the caller writes no ARIA to name the list.
+   */
+  label?: string;
 }
 
 // The options Selector's own trigger passes: those of the public hook, and
@@ -254,10 +258,11 @@ interface ComboboxFieldProps {
   onKeyDown: (event: React.KeyboardEvent) => void;
 }
 
-/** Spread onto the caller's listbox, which the caller names. */
+/** Spread onto the caller's listbox. */
 interface ComboboxListboxProps {
   id: string;
   role: 'listbox';
+  'aria-label'?: string;
   onMouseDown: (event: React.MouseEvent) => void;
 }
 
@@ -348,6 +353,7 @@ export function useComboboxInternal<
   onClear,
   onSearchSeed,
   listboxId,
+  label,
 }: UseComboboxInternalOptions<T>): UseComboboxInternalResult<T> {
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
@@ -495,8 +501,10 @@ export function useComboboxInternal<
         // caller's useTypeahead claims it before this handler ever runs.
         // falls through
         case 'Enter':
-          // A held key auto-repeats: only its first press opens or picks.
-          if (!takeMenuActivationKey(e)) {
+          e.preventDefault();
+          if (e.repeat) {
+            // A held key acts once. Its auto-repeat picks no option and does
+            // not open or close the list.
             break;
           }
           if (isOpen && !isListShown) {
@@ -569,9 +577,7 @@ export function useComboboxInternal<
           // only handle the closed non-search case with a clearable value.
           if (!hasSearch && !isOpen && onClear != null && value != null) {
             e.preventDefault();
-            if (!e.repeat) {
-              onClear();
-            }
+            onClear();
           }
           break;
 
@@ -681,7 +687,8 @@ export function useComboboxInternal<
           // Only a pick stops the field's own Enter (a send, a newline).
           const item =
             highlightedIndex >= 0 ? selectableItems[highlightedIndex] : null;
-          if (item != null && !item.disabled && takeMenuActivationKey(e)) {
+          if (item != null && !item.disabled) {
+            e.preventDefault();
             selectItem(item);
           }
           break;
@@ -732,10 +739,12 @@ export function useComboboxInternal<
     (): ComboboxListboxProps => ({
       id: listboxId,
       role: 'listbox',
+      // Without a label, a caller's own `aria-label` beside the spread stays.
+      ...(label != null ? {'aria-label': label} : null),
       // A press anywhere in the list keeps focus in the field (FR6).
       onMouseDown: event => event.preventDefault(),
     }),
-    [listboxId],
+    [listboxId, label],
   );
 
   const getOptionProps = useCallback(

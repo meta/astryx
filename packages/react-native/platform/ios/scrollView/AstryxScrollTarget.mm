@@ -37,7 +37,38 @@ static BOOL AstryxCarriesNativeID(UIView *view, NSString *nativeID)
   return [view isKindOfClass:RCTViewComponentView.class] && [((RCTViewComponentView *)view).nativeId isEqualToString:nativeID];
 }
 
+// BEGIN AstryxScrollTargetRule (pure C: packages/react-native/platform/src/__tests__/scrollTargetRule.test.ts compiles it)
+/**
+ * Whether a held target is still the target: the React view that matched the id (`owner`: the list itself, or a View
+ * with the id around it) still carries the id, still holds the held scroll view, and has the React tag it had when
+ * it was found. The engine recycles views: a list's view mounted again for another list keeps the object and gets a new
+ * tag. A held target that is still live is never searched for again.
+ */
+static bool AstryxScrollTargetStillHeld(bool ownerCarriesID, bool ownerStandsForHeld, long foundTag, long ownerTag)
+{
+  return ownerCarriesID && ownerStandsForHeld && foundTag == ownerTag;
+}
+
+/** Whether a scroll view found again is a change from the held one: another view, or the same view under a React view
+ *  with another tag (a recycled view, now another list's). */
+static bool AstryxScrollTargetChanged(bool sameScrollView, long heldTag, long tag)
+{
+  return !sameScrollView || heldTag != tag;
+}
+// END AstryxScrollTargetRule
+
 @implementation AstryxScrollTargetResolver
+
++ (BOOL)isScrollView:(UIScrollView *)scrollView heldForOwner:(UIView *)owner nativeID:(NSString *)nativeID ownerTag:(NSInteger)ownerTag
+{
+  if (scrollView == nil || owner == nil || nativeID.length == 0) return NO;
+  return AstryxScrollTargetStillHeld(AstryxCarriesNativeID(owner, nativeID), [scrollView isDescendantOfView:owner], (long)ownerTag, (long)owner.tag);
+}
+
++ (BOOL)isChangeFrom:(UIScrollView *)held heldTag:(NSInteger)heldTag to:(UIScrollView *)found tag:(NSInteger)tag
+{
+  return AstryxScrollTargetChanged(held == found, (long)heldTag, (long)tag);
+}
 
 + (UIScrollView *)scrollViewOfView:(UIView *)view
 {
@@ -103,6 +134,7 @@ static BOOL AstryxCarriesNativeID(UIView *view, NSString *nativeID)
   __weak UIView *_host;
   __weak UIScrollView *_scrollView;
   __weak UIView *_owner;
+  NSInteger _ownerTag;
   void (^_onChange)(UIScrollView *_Nullable, UIScrollView *_Nullable);
   BOOL _resolveScheduled;
 }
@@ -138,7 +170,8 @@ static BOOL AstryxCarriesNativeID(UIView *view, NSString *nativeID)
   if (host == nil || host.window == nil || scrollView == nil || scrollView.window != host.window) return NO;
   if (_nativeID.length > 0) {
     UIView *owner = _owner;
-    if (owner == nil || owner.window != host.window || !AstryxCarriesNativeID(owner, _nativeID)) return NO;
+    if (owner == nil || owner.window != host.window) return NO;
+    if (![AstryxScrollTargetResolver isScrollView:scrollView heldForOwner:owner nativeID:_nativeID ownerTag:_ownerTag]) return NO;
   }
   return YES;
 }
@@ -165,6 +198,7 @@ static BOOL AstryxCarriesNativeID(UIView *view, NSString *nativeID)
   UIScrollView *found = [AstryxScrollTargetResolver resolveNativeID:_nativeID fromView:host owner:&owner];
   UIScrollView *previous = _scrollView;
   _owner = owner;
+  _ownerTag = owner.tag;
   if (found == previous) return;
   _scrollView = found;
   _onChange(previous, found);

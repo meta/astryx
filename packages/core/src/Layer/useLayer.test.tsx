@@ -45,6 +45,17 @@ import {preserveAnimations} from './preserveAnimations';
 import {postAdjustLayer} from './postAdjust';
 import {observeResize} from '../utils/sharedResizeObserver';
 import {getAnchorClearFallbacks} from './layerSlideRules';
+import {layerFlipTactics} from './layerViewportFallbacks.stylex';
+
+// The flip tactics, as the default (every engine but Chromium before 135)
+// gives them.
+const withFlips = (list: string) =>
+  list
+    .replace(
+      String(layerFlipTactics.standard),
+      'flip-block, flip-inline, flip-block flip-inline,',
+    )
+    .replace(String(layerFlipTactics.clear), 'flip-block,');
 import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
 import {typeScaleVars} from '../theme/tokens.stylex';
 import type {
@@ -309,7 +320,12 @@ describe('useLayer identity', () => {
 describe('getPositionTryFallbacks (issue #3671, spec:AST-059 FR4)', () => {
   it('gives every layer the flips, then the named slide on the same side and on the opposite side', () => {
     for (const placement of ['above', 'below', 'start', 'end'] as const) {
+      // The flips come from the engine-gated variable, never as literal
+      // tactics (Chrome 133 crashes on a tactic).
       expect(getPositionTryFallbacks(placement)).toBe(
+        `${layerFlipTactics.standard} --astryx-layer-slide-${placement}-same, --astryx-layer-slide-${placement}-opposite`,
+      );
+      expect(withFlips(getPositionTryFallbacks(placement))).toBe(
         `flip-block, flip-inline, flip-block flip-inline, --astryx-layer-slide-${placement}-same, --astryx-layer-slide-${placement}-opposite`,
       );
     }
@@ -361,7 +377,7 @@ describe('getPositionTryFallbacks (issue #3671, spec:AST-059 FR4)', () => {
 
   it('produces well-formed, duplicate-free lists of five options with flips first for every placement', () => {
     for (const placement of ['above', 'below', 'start', 'end'] as const) {
-      const items = getPositionTryFallbacks(placement).split(', ');
+      const items = withFlips(getPositionTryFallbacks(placement)).split(', ');
       expect(items.slice(0, 3)).toEqual([
         'flip-block',
         'flip-inline',
@@ -2952,7 +2968,7 @@ describe('useLayer context positioning', () => {
         <Harness placement="below" alignment="start" />,
       );
       expect(style).toContain(
-        'position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline',
+        `position-try-fallbacks: ${layerFlipTactics.standard} --astryx-layer-slide-below-same`,
       );
     });
   });
@@ -3928,10 +3944,10 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
 
   it('lists the other block side at its own size, then beside the trigger, and only then each block side sized to its room', () => {
     expect(getAnchorClearFallbacks('above')).toBe(
-      'flip-block, --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-above, --astryx-layer-fit-below',
+      `${layerFlipTactics.clear} --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-above, --astryx-layer-fit-below`,
     );
     expect(getAnchorClearFallbacks('below')).toBe(
-      'flip-block, --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above',
+      `${layerFlipTactics.clear} --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above`,
     );
     // Side placements already slide along the block axis at full height.
     expect(getAnchorClearFallbacks('start')).toBe('');
@@ -3939,7 +3955,7 @@ describe('a layer that keeps its anchor clear (spec:AST-059 FR4)', () => {
     // Chromium tries no more than five options.
     for (const placement of ['above', 'below'] as const) {
       expect(
-        getAnchorClearFallbacks(placement).split(', ').length,
+        withFlips(getAnchorClearFallbacks(placement)).split(', ').length,
       ).toBeLessThanOrEqual(5);
     }
   });
