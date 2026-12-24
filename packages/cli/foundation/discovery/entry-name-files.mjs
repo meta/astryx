@@ -73,9 +73,9 @@ function walkUntil(dir, visit) {
  * The folded names Core's files and folders give, each with a top folder of
  * `src` that holds one, as lines ({@link nameLines}) of `<kind><name>\t<top>`:
  * kind `t` for a `.tsx` stem (a component), `o` for a `.doc.mjs` stem (a
- * hook), `d` for a folder name (a component). A file directly in `src` is
- * under the top folder `''`, and a top folder under its own name. A folded
- * name holds no white space, so a tab ends it.
+ * hook or doc-only component), `d` for a folder name (a component). A file
+ * directly in `src` is under the top folder `''`, and a top folder under its
+ * own name. A folded name holds no white space, so a tab ends it.
  * @param {import('../fs/kept-tree.mjs').TreeFolder[]} folders the tree of
  *   Core's `src`, without `node_modules` (./name-roots.mjs skipCoreFolder)
  * @returns {string | string[]}
@@ -128,8 +128,9 @@ function topsAfter(lines, prefix) {
 
 /**
  * Which Core entries can fold to `wanted`. Every Core component takes its
- * name from a `.tsx` file (without an `XDS` prefix) or a folder, and every
- * hook from its doc's file name, so a name no such file carries is neither.
+ * name from a `.tsx` file (without an `XDS` prefix), a folder, or its own
+ * `.doc.mjs` file, and every hook from its doc's file name, so a name no such
+ * file carries is neither.
  * @param {string | string[]} index Core's names ({@link coreNameLines})
  * @param {string} wanted a folded name
  * @returns {{component: boolean, hook: boolean, componentTops: Set<string>, hookTops: Set<string>}}
@@ -137,13 +138,15 @@ function topsAfter(lines, prefix) {
  *   folders of `src` that hold such a file or folder
  */
 export function coreFilesNaming(index, wanted) {
+  const docTops = topsAfter(index, `o${wanted}\t`);
   const componentTops = new Set([
     ...topsAfter(index, `t${wanted}\t`),
     ...topsAfter(index, `txds${wanted}\t`),
     ...topsAfter(index, `d${wanted}\t`),
+    ...docTops,
   ]);
   const hookTops = new Set([
-    ...topsAfter(index, `o${wanted}\t`),
+    ...docTops,
     ...topsAfter(index, `ouse${wanted}\t`),
   ]);
   return {
