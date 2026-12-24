@@ -168,11 +168,6 @@ const styles = stylex.create({
     opacity: 0.06,
     pointerEvents: 'none',
   },
-  cellTint: {
-    fill: colorVars['--color-tint-hover'],
-    opacity: 0.06,
-    pointerEvents: 'none',
-  },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -1382,13 +1377,7 @@ export function ChartTooltip({
                 height,
               ),
             )}>
-            <rect
-              x={cellBox.x}
-              y={cellBox.y}
-              width={cellBox.width}
-              height={cellBox.height}
-              {...stylex.props(styles.cellTint)}
-            />
+            <HoverTint {...cellBox} />
           </svg>,
           portalTarget,
         )

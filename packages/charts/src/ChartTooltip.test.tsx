@@ -1020,6 +1020,10 @@ describe('ChartTooltip cell mode', () => {
       const {harness} = renderCells();
       harness.dispatch(at(250, 150));
       expect(tints()).toEqual([[200.5, 100.5, 99, 99]]);
+      // The cell tint is square, as the painted cell is.
+      const rect = document.querySelector('svg[aria-hidden="true"] rect')!;
+      expect(rect.hasAttribute('rx')).toBe(false);
+      expect(rect.hasAttribute('ry')).toBe(false);
     });
 
     it('draws no tint with hoverIndicator off', () => {
