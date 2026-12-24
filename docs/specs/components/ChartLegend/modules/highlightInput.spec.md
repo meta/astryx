@@ -55,8 +55,9 @@ Inside Chart, the legend is how a reader points at a series. This module owns
 the hover and keyboard input on legend items that starts and ends the chart's
 legend highlight sources, the roving focus among the items, their focus ring
 and their semantics while they take focus. Chart holds the highlight and
-paints it (`module:Chart/seriesHighlight`). Which items show, their order,
-layout and list semantics belong to `component:ChartLegend`.
+paints it (`module:Chart/seriesHighlight`). Which items show, their order and
+list semantics belong to `component:ChartLegend`; each item's spacing and label
+style belong to `module:ChartLegend/itemLayout`.
 
 ## Compatibility and migration
 
@@ -77,8 +78,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Does not own / non-goals**
 
-- Aggregate legend items, order, layout and list semantics — owned by
-  `component:ChartLegend`.
+- Aggregate legend items, order and list semantics — owned by
+  `component:ChartLegend`; each item's spacing and label style — owned by
+  `module:ChartLegend/itemLayout`.
 - The highlight state, its targets, how sources combine and how the plot
   paints it — owned by `module:Chart/seriesHighlight`.
 - Selection, filtering, or visibility controls, such as a click that toggles
@@ -129,8 +131,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Parent and system relationships
 
-- `component:ChartLegend` owns the items, their order, layout and list
-  semantics; this module adds input to those items inside Chart.
+- `component:ChartLegend` owns the items, their order and list semantics, and
+  `module:ChartLegend/itemLayout` each item's spacing and label style; this
+  module adds input to those items inside Chart.
 - `module:Chart/seriesHighlight` owns the highlight state and ORD1; FR1–FR3
   are the legend's sources for it.
 - `architecture:interaction-modality` INV1 separates keyboard focus from the
