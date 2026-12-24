@@ -15,7 +15,7 @@
  */
 
 import {use, useRef, type ReactNode} from 'react';
-import {TableScrollContainerContext} from './TableScrollContainerContext';
+import {TableOwnContext} from './TableOwnContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -188,7 +188,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const scrollContainer = use(TableScrollContainerContext);
+  const scrollContainer = use(TableOwnContext)?.scrollContainer;
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.

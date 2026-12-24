@@ -5,7 +5,7 @@ import type React from 'react';
 import type {ReactNode} from 'react';
 import {use} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {TableScrollContainerContext} from './TableScrollContainerContext';
+import {TableOwnContext} from './TableOwnContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
@@ -39,7 +39,7 @@ export function TableHeader({
       {...mergeProps(
         themeProps('table-header'),
         stylex.props(
-          use(TableScrollContainerContext) != null &&
+          use(TableOwnContext)?.scrollContainer != null &&
             stickyHeaderStyles.section,
           xstyle,
         ),
