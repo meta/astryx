@@ -542,6 +542,92 @@ describe('planTimeLabels', () => {
     expect(labels.map(label => label.text)).toEqual(['ABC\u2026']);
   });
 
+  it('collapses a run of ellipses at the cut, and keeps them in uncut text', () => {
+    const cut = planTimeLabels(
+      evenInput(months(12, 1), MONTH, 600, {
+        truncate: 5,
+        formatTick: () => 'ABC\u2026\u2026 DEF',
+      }),
+    );
+    expect(cut.map(label => label.text)).toEqual(['ABC\u2026']);
+    const uncut = planTimeLabels(
+      evenInput(months(12, 1), MONTH, 600, {
+        formatTick: () => 'ABC\u2026\u2026 DEF',
+      }),
+    );
+    expect(uncut.map(label => label.text)).toEqual(['ABC\u2026\u2026 DEF']);
+  });
+
+  it('cuts generated text without a bare ellipsis, an ellipsis run or a lost character', () => {
+    // Seeded strings with leading and repeated ellipses, bidi and format
+    // controls, zero-width characters, combining marks and line breaks.
+    const pieces = [
+      'A',
+      'b',
+      'W',
+      '1',
+      ' ',
+      '\u2026',
+      '\u2026',
+      '\u061C',
+      '\u200F',
+      '\u200E',
+      '\u200B',
+      '\u2066',
+      '\u2069',
+      '\uFEFF',
+      '\u0301',
+      '\u0634',
+      '\u0661',
+      '-',
+      '.',
+      '\n',
+    ];
+    let seed = 20261224;
+    const random = () =>
+      (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const drawsGlyph = (text: string) =>
+      text.replace(/[\s\p{Cc}\p{Cf}\p{Mn}\p{Me}\u2026]/gu, '') !== '';
+    let fallbacks = 0;
+    for (let i = 0; i < 2000; i++) {
+      let text =
+        random() < 0.3 ? '\u2026'.repeat(1 + Math.floor(random() * 3)) : '';
+      const size = 1 + Math.floor(random() * 14);
+      for (let k = 0; k < size; k++) {
+        text += pieces[Math.floor(random() * pieces.length)];
+      }
+      const truncate =
+        random() < 0.4 ? 1 + Math.floor(random() * 8) : undefined;
+      const [label] = planTimeLabels(
+        evenInput([Date.UTC(2024, 0, 1)], DAY, 6 + random() * 90, {
+          insetStart: 0,
+          insetEnd: 0,
+          truncate,
+          formatTick: () => text,
+        }),
+      );
+      if (!label) {
+        continue;
+      }
+      const drawn = text.replace(/\n/g, ' ');
+      const context = JSON.stringify({text, truncate, out: label.text});
+      expect(label.fullText, context).toBe(text);
+      if (!label.shortened) {
+        expect(label.text, context).toBe(drawn);
+        continue;
+      }
+      const kept = label.text.slice(0, -1);
+      expect(label.text.endsWith('\u2026'), context).toBe(true);
+      expect(kept.endsWith('\u2026'), context).toBe(false);
+      expect(drawn.startsWith(kept), context).toBe(true);
+      if (truncate === undefined) {
+        fallbacks++;
+        expect(drawsGlyph(kept), context).toBe(true);
+      }
+    }
+    expect(fallbacks).toBeGreaterThan(100);
+  });
+
   it('keeps the original wording as the full text of a cut label', () => {
     const labels = planTimeLabels(
       evenInput(months(12, 1), MONTH, 600, {
@@ -612,6 +698,49 @@ describe('planTimeLabels', () => {
         }),
       ),
     ).toEqual([]);
+  });
+
+  it('shows no label when the kept characters are only an ellipsis', () => {
+    expect(
+      planTimeLabels(
+        evenInput([Date.UTC(2024, 0, 1)], DAY, 34, {
+          insetStart: 0,
+          insetEnd: 0,
+          formatTick: () => '\u2026Monthly sales',
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('shows no label when the kept characters are only a bidi mark or a zero-width space', () => {
+    // -12345 as ar-EG number formatting writes it: U+061C, then the minus
+    // sign and Arabic-Indic digits.
+    const arabic = '\u061C-\u0661\u0662\u066C\u0663\u0664\u0665';
+    for (const text of [arabic, '\u200FSales', '\u200BSales']) {
+      expect(
+        planTimeLabels(
+          evenInput([Date.UTC(2024, 0, 1)], DAY, 29.5, {
+            insetStart: 0,
+            insetEnd: 0,
+            formatTick: () => text,
+          }),
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps a bidi mark in a shortened label that has visible text', () => {
+    const labels = planTimeLabels(
+      // The tick sits mid-plot with 2 px edge gaps: 46 px of room. The mark
+      // (12 px), A and B (9.36 px each) and the ellipsis (13.2 px) take
+      // 43.92 px; the space after B (3 px) would pass 46 px.
+      evenInput([Date.UTC(2024, 0, 1)], DAY, 50, {
+        insetStart: 0,
+        insetEnd: 0,
+        formatTick: () => '\u200FAB Monthly sales',
+      }),
+    );
+    expect(labels.map(label => label.text)).toEqual(['\u200FAB\u2026']);
   });
 
   it('shows no label when one character and the ellipsis do not fit', () => {

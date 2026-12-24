@@ -46,10 +46,21 @@ import type {ChartValueFormat} from './types';
 
 const ELLIPSIS = '\u2026';
 
-/** `kept` and one ellipsis, without a second one when `kept` ends in one. */
+/** `kept` cut text and one ellipsis: a run of ellipses at the cut becomes one. */
 function withOneEllipsis(kept: string): string {
-  return kept.endsWith(ELLIPSIS) ? kept : kept + ELLIPSIS;
+  return kept.replace(TRAILING_ELLIPSES, '') + ELLIPSIS;
 }
+const TRAILING_ELLIPSES = /\u2026+$/u;
+
+/**
+ * Whether `text` has a character that draws a glyph other than an ellipsis.
+ * Spaces, format controls (such as bidi marks) and combining marks alone do
+ * not count. The drawn text keeps them.
+ */
+function hasVisibleContent(text: string): boolean {
+  return text.replace(NOT_CONTENT, '') !== '';
+}
+const NOT_CONTENT = /[\s\p{Cc}\p{Cf}\p{Mn}\p{Me}\u2026]/gu;
 const LINE_BREAKS = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/g;
 
 type Granularity =
@@ -525,10 +536,10 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     if (!fitted || !fitted.isShortened) {
       return [];
     }
-    // The kept characters must draw a glyph, so the label is never only an
-    // ellipsis.
+    // The kept characters must draw a glyph other than an ellipsis, so the
+    // label is never only an ellipsis.
     const prefix = fitted.text.slice(0, -ELLIPSIS.length);
-    if (prefix.trim() === '') {
+    if (!hasVisibleContent(prefix)) {
       return [];
     }
     const text = withOneEllipsis(prefix);
