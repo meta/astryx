@@ -222,15 +222,17 @@ export function scrollTargetId(key: string): string {
   return `astryx-scroll-${key}`;
 }
 
+type ListMetrics = {offset?: unknown; visibleLength?: unknown};
+
 /**
- * A list's own last scroll offset, from its scroll metrics. Null for a scroll view that is no list, or a list that has
- * not laid out.
+ * A list's own scroll metrics, which hold its last scroll offset. Null for a scroll view that is no list, or a list that
+ * has not laid out. The list replaces the object on each scroll event.
  */
-function reportedListOffset(node: unknown): number | null {
+function listMetricsOf(node: unknown): (ListMetrics & {offset: number}) | null {
   if (node === null || typeof node !== 'object') {
     return null;
   }
-  type Metrics = {offset?: unknown; visibleLength?: unknown};
+  type Metrics = ListMetrics;
   type List = {_scrollMetrics?: Metrics};
   const n = node as List & {
     _listRef?: List | null;
@@ -249,7 +251,7 @@ function reportedListOffset(node: unknown): number | null {
   ) {
     return null;
   }
-  return metrics.offset;
+  return metrics as ListMetrics & {offset: number};
 }
 
 /**
@@ -467,8 +469,19 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       // No measure: the caller keeps what it had.
     }
   };
-  // Offsets of scroll views that left this source. Only exact readings are kept.
-  const leftAt = new WeakMap<object, number>();
+  // Scroll views that left this source: their native host then, and their offset when the reading was exact (else null).
+  const leftAt = new WeakMap<object, {host: unknown; offset: number | null}>();
+  // A list whose native scroll view was replaced keeps the old view's offset in its metrics until the new view scrolls,
+  // which replaces the metrics object. These are the objects that hold such an old offset.
+  const staleMetrics = new WeakMap<object, object>();
+  // A list's own last scroll offset, unless it still holds an old native view's offset.
+  const reportedListOffset = (node: unknown): number | null => {
+    const metrics = listMetricsOf(node);
+    if (metrics === null || staleMetrics.get(node as object) === metrics) {
+      return null;
+    }
+    return metrics.offset;
+  };
   const valueIsExact = () =>
     !USE_NATIVE_DRIVER ||
     valueListener !== null ||
@@ -478,29 +491,36 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     if (node === null || typeof node !== 'object') {
       return;
     }
-    if (valueIsExact()) {
-      leftAt.set(node, readOffset());
-    } else {
-      leftAt.delete(node);
-    }
+    leftAt.set(node, {
+      host: scrollHostOf(node),
+      offset: valueIsExact() ? readOffset() : null,
+    });
   };
   // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping). `fresh`: the
   // instance replaced its native scroll view, which starts at its top; what the old view reported or left at is not its.
   const attach = (node: unknown, fresh = false) => {
     // A list that comes back is where it was. The chrome and sticky headers must match it before its next scroll event.
     // No finger is on it.
-    if (fresh && node !== null && typeof node === 'object') {
+    const isObject = node !== null && typeof node === 'object';
+    const left = isObject ? leftAt.get(node) : undefined;
+    if (isObject) {
       leftAt.delete(node);
     }
-    const reported = fresh ? null : reportedListOffset(node);
-    const kept =
-      fresh || node === null || typeof node !== 'object'
-        ? undefined
-        : leftAt.get(node);
+    // Its native scroll view was replaced (now, or while another view fed the source): the new view is at its top.
+    const replaced =
+      fresh || (left !== undefined && left.host !== scrollHostOf(node));
+    if (replaced && isObject) {
+      const metrics = listMetricsOf(node);
+      if (metrics !== null) {
+        staleMetrics.set(node, metrics);
+      }
+    }
+    const reported = replaced ? null : reportedListOffset(node);
+    const kept = replaced ? null : (left?.offset ?? null);
     const start = reported ?? kept ?? 0;
     scrollY.setValue(start);
     offset = start;
-    seeded = reported !== null || kept !== undefined;
+    seeded = reported !== null || kept !== null;
     touching = false;
     dragging = false;
     coasting = false;
