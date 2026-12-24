@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {Toolbar} from './Toolbar';
 import {Button} from '../Button/Button';
+import {Selector} from '../Selector/Selector';
 import {MoreMenu} from '../MoreMenu';
 import {
   paddingBlockStyles,
@@ -419,7 +420,7 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
   });
 
-  it('arrow keys reach a disabled Button, which stays inert and keeps its tab stop', async () => {
+  it('arrow keys reach a disabled Button, which stays inert', async () => {
     const user = userEvent.setup();
     const onCut = vi.fn();
     render(
@@ -487,6 +488,35 @@ describe('Toolbar', () => {
     expect(copy).toHaveAttribute('tabindex', '-1');
     await user.tab({shift: true});
     expect(screen.getByRole('button', {name: 'before'})).toHaveFocus();
+  });
+
+  it('enters on the first enabled control, not on a disabled Selector that renders its own tab stop', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Format"
+          startContent={
+            <>
+              <Button label="Bold" />
+              <Button label="Italic" />
+              <Selector
+                label="Font"
+                isLabelHidden
+                isDisabled
+                options={['Sans', 'Serif']}
+                value="Sans"
+                onChange={() => {}}
+              />
+            </>
+          }
+        />
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Bold'})).toHaveFocus();
   });
 
   it('passes over a natively disabled button, which cannot take focus', async () => {
