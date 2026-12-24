@@ -335,7 +335,7 @@ export function HoverCard({
         </Text>
       ) : (
         <CentreTapContext.Provider
-          value={keepsCentreTap || (touchEnabled && touchTrigger === 'tap')}>
+          value={keepsCentreTap || (touchEnabled && touchTrigger === 'always')}>
           {children}
         </CentreTapContext.Provider>
       )}

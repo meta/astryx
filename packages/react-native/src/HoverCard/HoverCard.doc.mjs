@@ -83,13 +83,13 @@ export default {
     },
     {
       name: "focusTrigger",
-      type: "'auto' | 'always' | 'never'",
+      type: "'auto' | 'always' | 'none'",
       description: "auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a member of a focus group opens when focus reaches it.",
       default: "'auto'",
     },
     {
       name: "touchTrigger",
-      type: "'auto' | 'tap' | 'none'",
+      type: "'auto' | 'always' | 'none'",
       description: "auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; a disabled control that stays focusable performs none, so a tap on it opens its reason.",
       default: "'auto'",
     },
@@ -168,7 +168,7 @@ import {Button, Heading, HoverCard, Text} from '@astryxdesign/react-native';
 import {Button, HoverCard, Text} from '@astryxdesign/react-native';
 
 <HoverCard
-  touchTrigger="tap"
+  touchTrigger="always"
   content={<Text>Shared with 4 people.</Text>}
   isOpen={false}
   onOpenChange={setIsOpen}

@@ -174,8 +174,10 @@ export const docsDense = {
       "position relative to trigger. logical: start/end follow the popover's inherited direction (RTL mirrors).",
     alignment:
       "alignment along placement axis. logical: start/end follow the popover's inherited direction (RTL mirrors).",
-    delay: 'show delay in ms, from the first pointer move over the trigger; skipped while a hover-opened tooltip in the same document is still open and keyboard focus has not reached it.',
-    hideDelay: 'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
+    delay:
+      'show delay in ms, from the first pointer move over the trigger; skipped while a hover-opened tooltip in the same document is still open and keyboard focus has not reached it.',
+    hideDelay:
+      'hide delay after mouse/focus leave in ms. 0 still waits 100 ms so the pointer can reach the tooltip; larger replaces it.',
     focusTrigger:
       'when focus opens tooltip; auto = focus on the trigger, or inside a trigger focusable when focus arrives; always = the trigger or inside it; none = no focus (deprecated never the same, DEP-0020; astryx upgrade rewrites it).',
     touchTrigger:
