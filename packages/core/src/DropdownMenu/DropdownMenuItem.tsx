@@ -54,7 +54,6 @@ import {menuPressLitRowStyle} from '../privateAttributes/menuPressLit.stylex';
 import {focusMenuItemOnHover} from './menuItemHover';
 import {isModifiedClick, keepDisabledRowUnfocused} from './menuItemRoles';
 import {themeProps} from '../utils/themeProps';
-import {menuLeadingColumnStyles} from './menuLeadingColumn.stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
 import {menuRowSizeStyles} from './menuRowSize.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -303,7 +302,6 @@ export function DropdownMenuItem({
         focusOutlineStyles.focusVisible,
         menuItemStyles.root,
         menuRowCornerStyles.root,
-        menuLeadingColumnStyles.row,
         menuPressLitRowStyle,
         menuRowSizeStyles[menuSize],
         isDestructive && menuItemStyles.destructive,

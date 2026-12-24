@@ -4,10 +4,11 @@
 /**
  * @file DropdownMenuLeadingColumn.a11y.chromium.spec.ts
  * @input The `Core/DropdownMenu` MixedLeadingColumns story in a built Storybook
- * @output Real-engine proof that icon rows and choice rows align their labels
- *   on one edge in mixed menus, plain rows keep row padding, icon-only menus
- *   and nested submenus stay independent, RTL mirrors cleanly, and coarse
- *   pointers leave icon slots at their own width.
+ * @output Real-engine proof that, at every menu size, a checkbox or radio
+ *   row's label starts on the same edge as an icon row's, in any menu and its
+ *   submenus, with rows of one height; that right to left mirrors it; and that
+ *   under a coarse pointer the indicator sits at the row's end inside its
+ *   padding.
  * @position Run with `pnpm test:a11y-contract`.
  */
 
@@ -72,6 +73,24 @@ async function labelStartOffset(
   );
 }
 
+// A row icon is 16px and the row's inline padding and gap are 8px each, so a
+// label after an icon or an indicator starts 32px in; a plain row's label
+// starts at the row padding.
+const ICON_EDGE = 32;
+const PLAIN_EDGE = 8;
+
+async function openMenu(page: Page, name: string): Promise<Locator> {
+  await page.getByRole('button', {name}).click();
+  const menu = page.getByRole('menu', {name});
+  await expect(menu).toBeVisible();
+  await settle(page);
+  return menu;
+}
+
+async function rowHeight(row: Locator): Promise<number> {
+  return row.evaluate(el => el.getBoundingClientRect().height);
+}
+
 let storybook: StaticServer;
 test.beforeAll(async () => {
   storybook = await serveStorybook(
@@ -82,95 +101,49 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-test('mixed md popover aligns icon and submenu row labels with checkbox and radio labels while plain rows stay at row padding', async ({
-  page,
-}) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
-    {waitUntil: 'load'},
-  );
-  await page.getByRole('button', {name: 'Mixed md'}).click();
+for (const size of ['sm', 'md', 'lg'] as const) {
+  test(`${size}: icon, checkbox and radio labels start on one edge, with rows of one height`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
+      {waitUntil: 'load'},
+    );
+    const menu = await openMenu(page, `Mixed ${size}`);
 
-  const menu = page.getByRole('menu', {name: 'Mixed md'});
-  await expect(menu).toBeVisible();
-  await settle(page);
+    const exportRow = menu.getByRole('menuitem', {name: 'Export CSV'});
+    const printRow = menu.getByRole('menuitem', {name: 'Print'});
+    const checkboxRow = menu.getByRole('menuitemcheckbox', {
+      name: 'Show archived',
+    });
+    const radioRow = menu.getByRole('menuitemradio', {name: 'Number'});
 
-  const exportRow = menu.getByRole('menuitem', {name: 'Export CSV'});
-  const printRow = menu.getByRole('menuitem', {name: 'Print'});
-  const checkboxRow = menu.getByRole('menuitemcheckbox', {
-    name: 'Show archived',
+    expect(await labelStartOffset(exportRow, 'Export CSV')).toBe(ICON_EDGE);
+    expect(await labelStartOffset(checkboxRow, 'Show archived')).toBe(
+      ICON_EDGE,
+    );
+    expect(await labelStartOffset(radioRow, 'Number')).toBe(ICON_EDGE);
+    expect(await labelStartOffset(printRow, 'Print')).toBe(PLAIN_EDGE);
+
+    // The 20px indicator overhangs the label's line, so its row stays as
+    // tall as an action row.
+    const actionHeight = await rowHeight(exportRow);
+    expect(await rowHeight(printRow)).toBe(actionHeight);
+    expect(await rowHeight(checkboxRow)).toBe(actionHeight);
+    expect(await rowHeight(radioRow)).toBe(actionHeight);
+
+    // The indicator is 20px at every menu size.
+    const indicatorSize = await checkboxRow.evaluate(el => {
+      const box = el
+        .querySelector('.astryx-checkbox-indicator')
+        ?.getBoundingClientRect();
+      return box ? [box.width, box.height] : null;
+    });
+    expect(indicatorSize).toEqual([20, 20]);
   });
-  const radioRow = menu.getByRole('menuitemradio', {name: 'Number'});
-  const submenuRow = menu.getByRole('menuitem', {name: 'More'});
+}
 
-  const [exportStart, printStart, checkboxStart, radioStart, submenuStart] =
-    await Promise.all([
-      labelStartOffset(exportRow, 'Export CSV'),
-      labelStartOffset(printRow, 'Print'),
-      labelStartOffset(checkboxRow, 'Show archived'),
-      labelStartOffset(radioRow, 'Number'),
-      labelStartOffset(submenuRow, 'More'),
-    ]);
-
-  expect(checkboxStart).toBeGreaterThan(32);
-  expect(exportStart).toBe(checkboxStart);
-  expect(radioStart).toBe(checkboxStart);
-  expect(submenuStart).toBe(checkboxStart);
-  expect(printStart).toBe(8);
-
-  // Verify the 16px icon is centered inside the widened start slot.
-  const iconCenterDelta = await exportRow.evaluate(el => {
-    const svg = el.querySelector('svg');
-    const slot = svg?.parentElement;
-    if (!svg || !slot) {
-      return -1;
-    }
-    const svgRect = svg.getBoundingClientRect();
-    const slotRect = slot.getBoundingClientRect();
-    const svgCenter = svgRect.left + svgRect.width / 2;
-    const slotCenter = slotRect.left + slotRect.width / 2;
-    return Math.abs(svgCenter - slotCenter);
-  });
-  expect(iconCenterDelta).toBeLessThanOrEqual(1);
-});
-
-test('mixed sm popover aligns icon row labels with sm choice rows', async ({
-  page,
-}) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
-    {waitUntil: 'load'},
-  );
-  await page.getByRole('button', {name: 'Mixed sm'}).click();
-
-  const menu = page.getByRole('menu', {name: 'Mixed sm'});
-  await expect(menu).toBeVisible();
-  await settle(page);
-
-  const exportStart = await labelStartOffset(
-    menu.getByRole('menuitem', {name: 'Export CSV'}),
-    'Export CSV',
-  );
-  const printStart = await labelStartOffset(
-    menu.getByRole('menuitem', {name: 'Print'}),
-    'Print',
-  );
-  const checkboxStart = await labelStartOffset(
-    menu.getByRole('menuitemcheckbox', {name: 'Show archived'}),
-    'Show archived',
-  );
-  const radioStart = await labelStartOffset(
-    menu.getByRole('menuitemradio', {name: 'Number'}),
-    'Number',
-  );
-
-  expect(checkboxStart).toBe(36);
-  expect(exportStart).toBe(checkboxStart);
-  expect(radioStart).toBe(checkboxStart);
-  expect(printStart).toBe(8);
-});
-
-test('icon-only menu keeps 16px icon column and nested submenus stay independent', async ({
+test('submenus keep the same edge, whatever rows the parent menu holds', async ({
   page,
 }) => {
   await page.goto(
@@ -178,55 +151,82 @@ test('icon-only menu keeps 16px icon column and nested submenus stay independent
     {waitUntil: 'load'},
   );
 
-  // Parent has only icons, while its submenu has a checkbox row.
-  await page.getByRole('button', {name: 'Icons only'}).click();
-  const iconsOnlyMenu = page.getByRole('menu', {name: 'Icons only'});
-  await expect(iconsOnlyMenu).toBeVisible();
+  // A parent with choice rows opens a submenu with only an icon row.
+  const mixedMenu = await openMenu(page, 'Mixed md');
+  const moreRow = mixedMenu.getByRole('menuitem', {name: 'More'});
+  expect(await labelStartOffset(moreRow, 'More')).toBe(ICON_EDGE);
+  await moreRow.hover();
+  const moreMenu = page.getByRole('menu', {name: 'More'});
+  await expect(moreMenu).toBeVisible();
   await settle(page);
-
-  const iconsOnlyStart = await labelStartOffset(
-    iconsOnlyMenu.getByRole('menuitem', {name: 'Export CSV'}),
-    'Export CSV',
-  );
-  expect(iconsOnlyStart).toBe(32);
-
-  const filterTrigger = iconsOnlyMenu.getByRole('menuitem', {name: 'Filter'});
-  await filterTrigger.hover();
-  const filterSubmenu = page.getByRole('menu', {name: 'Filter'});
-  await expect(filterSubmenu).toBeVisible();
-  await settle(page);
-
-  const iconsOnlyStartWithSubmenu = await labelStartOffset(
-    iconsOnlyMenu.getByRole('menuitem', {name: 'Export CSV'}),
-    'Export CSV',
-  );
-  expect(iconsOnlyStartWithSubmenu).toBe(32);
-
+  expect(
+    await labelStartOffset(
+      moreMenu.getByRole('menuitem', {name: 'Rename'}),
+      'Rename',
+    ),
+  ).toBe(ICON_EDGE);
   await page.keyboard.press('Escape');
-  await expect(filterSubmenu).toBeHidden();
+  await expect(moreMenu).toBeHidden();
   await page.keyboard.press('Escape');
-  await expect(iconsOnlyMenu).toBeHidden();
+  await expect(mixedMenu).toBeHidden();
 
-  // Parent has choice rows, while its submenu has only an icon row.
-  await page.getByRole('button', {name: 'Mixed md'}).click();
-  const mixedMenu = page.getByRole('menu', {name: 'Mixed md'});
-  await expect(mixedMenu).toBeVisible();
+  // A parent with only icon rows opens a submenu with a checkbox row.
+  const iconsMenu = await openMenu(page, 'Icons only');
+  const exportRow = iconsMenu.getByRole('menuitem', {name: 'Export CSV'});
+  expect(await labelStartOffset(exportRow, 'Export CSV')).toBe(ICON_EDGE);
+  await iconsMenu.getByRole('menuitem', {name: 'Filter'}).hover();
+  const filterMenu = page.getByRole('menu', {name: 'Filter'});
+  await expect(filterMenu).toBeVisible();
   await settle(page);
-
-  const moreTrigger = mixedMenu.getByRole('menuitem', {name: 'More'});
-  await moreTrigger.hover();
-  const submenu = page.getByRole('menu', {name: 'More'});
-  await expect(submenu).toBeVisible();
-  await settle(page);
-
-  const submenuIconStart = await labelStartOffset(
-    submenu.getByRole('menuitem', {name: 'Rename'}),
-    'Rename',
-  );
-  expect(submenuIconStart).toBe(32);
+  expect(
+    await labelStartOffset(
+      filterMenu.getByRole('menuitemcheckbox', {name: 'Only open'}),
+      'Only open',
+    ),
+  ).toBe(ICON_EDGE);
+  expect(await labelStartOffset(exportRow, 'Export CSV')).toBe(ICON_EDGE);
 });
 
-test('coarse pointer moves choice markers to inline end and keeps icon rows at 16px column', async ({
+test('right to left: icon, checkbox and radio labels start on one edge', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
+    {waitUntil: 'load'},
+  );
+  const menu = await openMenu(page, 'Mixed RTL');
+
+  expect(
+    await labelStartOffset(
+      menu.getByRole('menuitem', {name: 'Export CSV'}),
+      'Export CSV',
+      'rtl',
+    ),
+  ).toBe(ICON_EDGE);
+  expect(
+    await labelStartOffset(
+      menu.getByRole('menuitemcheckbox', {name: 'Show archived'}),
+      'Show archived',
+      'rtl',
+    ),
+  ).toBe(ICON_EDGE);
+  expect(
+    await labelStartOffset(
+      menu.getByRole('menuitemradio', {name: 'Number'}),
+      'Number',
+      'rtl',
+    ),
+  ).toBe(ICON_EDGE);
+  expect(
+    await labelStartOffset(
+      menu.getByRole('menuitem', {name: 'Print'}),
+      'Print',
+      'rtl',
+    ),
+  ).toBe(PLAIN_EDGE);
+});
+
+test('coarse pointer: the indicator sits at the row end inside its padding', async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -239,62 +239,30 @@ test('coarse pointer moves choice markers to inline end and keeps icon rows at 1
     `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
     {waitUntil: 'load'},
   );
-  await page.getByRole('button', {name: 'Mixed md'}).click();
+  const menu = await openMenu(page, 'Mixed md');
 
-  const menu = page.getByRole('menu', {name: 'Mixed md'});
-  await expect(menu).toBeVisible();
-  await settle(page);
+  const checkboxRow = menu.getByRole('menuitemcheckbox', {
+    name: 'Show archived',
+  });
+  expect(
+    await labelStartOffset(
+      menu.getByRole('menuitem', {name: 'Export CSV'}),
+      'Export CSV',
+    ),
+  ).toBe(ICON_EDGE);
+  expect(await labelStartOffset(checkboxRow, 'Show archived')).toBe(PLAIN_EDGE);
 
-  const exportStart = await labelStartOffset(
-    menu.getByRole('menuitem', {name: 'Export CSV'}),
-    'Export CSV',
-  );
-  const checkboxStart = await labelStartOffset(
-    menu.getByRole('menuitemcheckbox', {name: 'Show archived'}),
-    'Show archived',
-  );
-  expect(exportStart).toBe(32);
-  expect(checkboxStart).toBe(8);
+  const endGap = await checkboxRow.evaluate(el => {
+    const indicator = el.querySelector('.astryx-checkbox-indicator');
+    if (!indicator) {
+      return null;
+    }
+    const row = el.getBoundingClientRect();
+    const box = indicator.getBoundingClientRect();
+    const paddingEnd = parseFloat(getComputedStyle(el).paddingInlineEnd);
+    return Math.round(row.right - paddingEnd - box.right);
+  });
+  expect(endGap).toBe(0);
 
   await context.close();
-});
-
-test('RTL mixed menu aligns icon and choice row labels on the inline-start edge', async ({
-  page,
-}) => {
-  await page.goto(
-    `${storybook.origin}/iframe.html?id=${STORY_ID}&viewMode=story`,
-    {waitUntil: 'load'},
-  );
-  await page.getByRole('button', {name: 'Mixed RTL'}).click();
-
-  const menu = page.getByRole('menu', {name: 'Mixed RTL'});
-  await expect(menu).toBeVisible();
-  await settle(page);
-
-  const exportStart = await labelStartOffset(
-    menu.getByRole('menuitem', {name: 'Export CSV'}),
-    'Export CSV',
-    'rtl',
-  );
-  const printStart = await labelStartOffset(
-    menu.getByRole('menuitem', {name: 'Print'}),
-    'Print',
-    'rtl',
-  );
-  const checkboxStart = await labelStartOffset(
-    menu.getByRole('menuitemcheckbox', {name: 'Show archived'}),
-    'Show archived',
-    'rtl',
-  );
-  const radioStart = await labelStartOffset(
-    menu.getByRole('menuitemradio', {name: 'Number'}),
-    'Number',
-    'rtl',
-  );
-
-  expect(checkboxStart).toBeGreaterThan(32);
-  expect(exportStart).toBe(checkboxStart);
-  expect(radioStart).toBe(checkboxStart);
-  expect(printStart).toBe(8);
 });

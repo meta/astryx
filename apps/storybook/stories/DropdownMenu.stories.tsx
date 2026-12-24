@@ -1181,6 +1181,29 @@ export const MixedLeadingColumns: Story = {
         </DropdownMenu>
 
         <DropdownMenu
+          button={{label: 'Mixed lg', size: 'lg'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>
+
+        <DropdownMenu
           button={{label: 'Icons only', size: 'md'}}
           presentation="popover"
           {...args}>
@@ -1230,7 +1253,7 @@ export const MixedLeadingColumns: Story = {
     docs: {
       description: {
         story:
-          'Menus that mix icon rows with checkbox or radio rows share one leading column edge on fine pointers, keep plain rows at row padding, keep icon-only menus and nested submenus independent, and leave icon slots at their own width under a coarse pointer.',
+          "At every menu size, a checkbox or radio row's 20px indicator takes a 16px row icon's space, so its label starts on the same edge as an icon row's, in any menu and its submenus. Plain rows keep row padding. Under a coarse pointer the indicator sits at the row's end.",
       },
     },
   },
