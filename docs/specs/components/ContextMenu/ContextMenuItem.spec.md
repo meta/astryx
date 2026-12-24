@@ -87,7 +87,7 @@ props:
   icon:
     type: icon
     doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
-  label: {type: content, doc: Primary label text.}
+  label: {type: content, required: true, doc: Primary label text.}
   description:
     type: content
     doc: Secondary description text displayed below the label.

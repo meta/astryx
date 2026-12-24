@@ -223,9 +223,11 @@ props:
     doc: 'Deprecated with BottomSheetSwitcher: give each step its own standalone sheet with isOpen instead. Still works as released: the unique ID of this sheet inside a BottomSheetSwitcher, which opens it when activeSheet matches; omit isOpen and onOpenChange when sheetId is used.'
   label:
     type: text
+    required: true
     doc: Accessible label for the sheet. Required; the sheet has no built-in heading to derive a name from.
   children:
     type: content
+    required: true
     doc: Sheet content in a scrollable area. The named body is keyboard reachable while overflowing. Forward Tab entry may move directly to the first native link or button; input controls, composite widgets, and nested scroll areas retain the body stop. Shift+Tab from a delegated first child skips the body. Fitting content adds no body stop. The internal observed content box preserves block flow and percentage heights. If it includes a text-entry control that can bring up the mobile keyboard, use height='tall' and keep the sheet fully expanded while editing.
   padding:
     type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]

@@ -184,9 +184,10 @@ parts:
     marks: [describes]
 props:
   label: {type: text, required: true, doc: Names the field.}
-  value: {type: number, doc: 'The committed number, or empty (controlled).'}
+  value: {type: number, required: true, doc: 'The committed number, or empty (controlled).'}
   onChange:
     type: callback(number)
+    required: true
     doc: Each committed number (a step commits at once).
   min: {type: number, doc: The lowest number.}
   max: {type: number, doc: The highest number.}
@@ -201,7 +202,7 @@ props:
     type: boolean
     default: false
     doc: A clear button while there is a value (FR8).
-  isWheelEnabled: {type: boolean, default: false, doc: The wheel steps the focused field.}
+  isWheelEnabled: {type: boolean, default: true, doc: The wheel steps the focused field.}
   isReadOnly:
     type: boolean
     default: false

@@ -141,9 +141,10 @@ parts:
   empty: {}
   footer: {}
 props:
-  isOpen: {type: boolean, doc: Controlled open state.}
+  isOpen: {type: boolean, required: true, doc: Controlled open state.}
   onOpenChange:
     type: callback(boolean)
+    required: true
     doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
   searchSource:
     type: host-data

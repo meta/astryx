@@ -176,6 +176,7 @@ props:
     doc: The selected segment's value (controlled).
   onChange:
     type: callback(string)
+    required: true
     doc: Runs with the value of the segment chosen.
   label: {type: text, required: true, doc: Names the group (not shown).}
   size:
@@ -191,7 +192,7 @@ props:
     default: false
     doc: Focusable, exposed disabled, inert, dimmed.
   disabledMessage: {type: text, doc: Why it is disabled; shown on hover and focus.}
-  children: {type: content, doc: The SegmentedControlItem segments.}
+  children: {type: content, required: true, doc: The SegmentedControlItem segments.}
 provides:
   choice: {size: size}
 uses:

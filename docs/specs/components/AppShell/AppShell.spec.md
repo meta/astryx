@@ -230,6 +230,7 @@ parts:
 props:
   children:
     type: content
+    required: true
     doc: Main content area, rendered inside a <main> element.
   contentPadding:
     type: named(SpacingStep:number-set[0,0.5,1,1.5,2,3,4,5,6,8,10])

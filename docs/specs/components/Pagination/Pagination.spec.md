@@ -181,7 +181,7 @@ props:
     type: integer
     required: true
     doc: The current page, from 1 (controlled).
-  onChange: {type: callback(number), doc: Runs with the page chosen (FR6).}
+  onChange: {type: callback(number), required: true, doc: Runs with the page chosen (FR6).}
   changeAction:
     type: callback(number awaitable)
     doc: Async change; the chosen page shows until it settles.

@@ -154,7 +154,7 @@ parts:
   send button: {}
   status: {}
 props:
-  onSubmit: {type: callback(string), doc: The trimmed draft (FR1).}
+  onSubmit: {type: callback(string), required: true, doc: The trimmed draft (FR1).}
   onStop:
     type: callback()
     doc: Called when the user requests to stop generation.

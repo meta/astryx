@@ -147,7 +147,7 @@ props:
     type: enum[start,end]
     default: end
     doc: The items' chevron default (FR6).
-  children: {type: content, doc: The Collapsible items.}
+  children: {type: content, required: true, doc: The Collapsible items.}
 axes: []
 ```
 

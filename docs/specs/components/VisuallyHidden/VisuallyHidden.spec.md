@@ -105,6 +105,7 @@ parts:
 props:
   children:
     type: content
+    required: true
     doc: Content exposed to assistive technology while hidden from sight.
 ```
 

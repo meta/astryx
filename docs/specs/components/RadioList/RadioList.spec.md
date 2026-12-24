@@ -156,8 +156,9 @@ props:
     doc: The chosen option's value; empty for none (controlled).
   onChange:
     type: callback(string)
+    required: true
     doc: Runs once with the value of the option chosen (FR3).
-  children: {type: content, doc: The RadioListItem options.}
+  children: {type: content, required: true, doc: The RadioListItem options.}
   orientation:
     type: enum[vertical,horizontal]
     default: vertical

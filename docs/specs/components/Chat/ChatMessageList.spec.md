@@ -144,6 +144,7 @@ parts:
 props:
   children:
     type: content
+    required: true
     doc: 'Message elements: typically ChatMessage or ChatSystemMessage.'
   emptyState: {type: content, doc: Content shown when the list has no messages.}
   scrollToTopAction:

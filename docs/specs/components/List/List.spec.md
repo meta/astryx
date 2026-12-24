@@ -170,7 +170,7 @@ parts:
   header: {filled_by: header}
   rows: {filled_by: children}
 props:
-  children: {type: content, doc: The ListItem rows.}
+  children: {type: content, required: true, doc: The ListItem rows.}
   density:
     type: enum[compact,balanced,spacious]
     default: balanced

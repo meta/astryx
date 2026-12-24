@@ -131,7 +131,7 @@ props:
   href:
     type: destination
     doc: Where the link goes; without it the Link is a button or text.
-  children: {type: content, doc: Visible content.}
+  children: {type: content, required: true, doc: Visible content.}
   label: {type: text, doc: Accessible name instead of the content (FR9).}
   isExternalLink:
     type: boolean

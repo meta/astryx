@@ -139,7 +139,7 @@ props:
     required: true
     doc: The trigger's label; names the button.
   children: {type: content, doc: The content it reveals.}
-  defaultIsOpen: {type: boolean, default: false, doc: Open at first (uncontrolled).}
+  defaultIsOpen: {type: boolean, default: true, doc: Open at first (uncontrolled).}
   isOpen: {type: boolean, doc: Open or closed (controlled).}
   isDisabled:
     type: boolean

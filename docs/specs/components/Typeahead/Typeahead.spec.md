@@ -144,8 +144,8 @@ parts:
 props:
   label: {type: text, required: true, doc: Accessible name of the combobox.}
   searchSource: {type: host-data, required: true, doc: Where results come from.}
-  value: {type: host-data, doc: The selected item (controlled).}
-  onChange: {type: callback(host-data), doc: Called when the selection changes.}
+  value: {type: host-data, required: true, doc: The selected item (controlled).}
+  onChange: {type: callback(host-data), required: true, doc: Called when the selection changes.}
   placeholder: {type: text, doc: Input placeholder text.}
   hasEntriesOnFocus:
     type: boolean

@@ -96,14 +96,14 @@ props:
     type: string
     required: true
     doc: The selected tab's value (controlled).
-  onChange: {type: callback(string), doc: Runs with the value of the tab chosen.}
+  onChange: {type: callback(string), required: true, doc: Runs with the value of the tab chosen.}
   onReselect:
     type: callback(string)
     doc: Runs with the selected tab's value when it is chosen again.
   moreValue:
     type: string
     doc: The value of a More tab that holds the tabs past the bar's room.
-  children: {type: content, doc: The TabBarItem entries.}
+  children: {type: content, required: true, doc: The TabBarItem entries.}
 reads:
   scroll-edge: {scrollingDown: minimized}
 uses:

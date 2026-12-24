@@ -149,7 +149,7 @@ parts:
   body: {}
   actions: {}
 props:
-  children: {type: content, doc: The trigger.}
+  children: {type: content, required: true, doc: The trigger.}
   content: {type: content, required: true, doc: Hover card content.}
   placement:
     type: named(LayerPlacement:enum[above,below,start,end])

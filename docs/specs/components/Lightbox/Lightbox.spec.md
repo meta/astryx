@@ -153,9 +153,10 @@ parts:
   caption: {}
   counter: {}
 props:
-  isOpen: {type: boolean, doc: Controlled open state.}
+  isOpen: {type: boolean, required: true, doc: Controlled open state.}
   onOpenChange:
     type: callback(boolean)
+    required: true
     doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
   media:
     type: list[named(LightboxMedia:record{src:string,alt:text,caption?:text,type?:enum[image,video]})]
@@ -169,7 +170,7 @@ props:
     default: 0
     doc: Initial image index in gallery mode for uncontrolled usage.
   onIndexChange: {type: callback(number), doc: The person paged to another item.}
-  hasZoom: {type: boolean, default: true, doc: false turns off zoom (FR13).}
+  hasZoom: {type: boolean, default: false, doc: false turns off zoom (FR13).}
   hasAutoPlay:
     type: boolean
     doc: Automatically start video playback when a video media item is shown.

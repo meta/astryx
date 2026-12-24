@@ -107,14 +107,14 @@ parts:
   label/content: {}
   checkbox marker: {}
 props:
-  label: {type: content, doc: Primary label text identifying the item.}
+  label: {type: content, required: true, doc: Primary label text identifying the item.}
   description:
     type: content
     doc: Secondary description text displayed below the label.
   icon:
     type: icon
     doc: Icon to display before the label; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.
-  value: {type: boolean, doc: Whether the item is checked.}
+  value: {type: boolean, required: true, doc: Whether the item is checked.}
   onChange:
     type: callback(boolean)
     doc: Callback fired with the next checked state when the item is toggled.

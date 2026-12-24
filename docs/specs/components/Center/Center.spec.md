@@ -161,7 +161,7 @@ props:
     type: boolean
     default: false
     doc: Use inline-flex (useful for text/icons).
-  children: {type: content, doc: Content to center.}
+  children: {type: content, required: true, doc: Content to center.}
 ```
 
 ## Behavioral and layout contract

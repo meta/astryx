@@ -144,7 +144,7 @@ parts:
 props:
   header: {type: content, doc: Header area (typically SideNavHeading).}
   topContent: {type: content, doc: 'Content below the header, e.g., a create button.'}
-  children: {type: content, doc: Navigation sections and items.}
+  children: {type: content, required: true, doc: Navigation sections and items.}
   footer: {type: content, doc: Footer area above the icon bar.}
   footerIcons: {type: content, doc: Footer icon bar.}
   collapsible:

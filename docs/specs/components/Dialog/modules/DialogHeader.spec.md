@@ -116,6 +116,7 @@ parts:
 props:
   title:
     type: content
+    required: true
     doc: Dialog title, rendered inside the focusable h2 (receives focus on open; its text content labels the dialog via aria-labelledby unless the Dialog has an explicit aria-label/aria-labelledby). Keep it inline, non-interactive, and non-empty.
   subtitle: {type: content, doc: Subtitle below the title.}
   onOpenChange:
@@ -126,7 +127,7 @@ props:
   endContentEdgeCompensation:
     type: enum[inline,block,all]
     doc: Selects compensation axes for the end-content slot.
-  hasDivider: {type: boolean, default: true, doc: Adds border at the bottom edge.}
+  hasDivider: {type: boolean, default: false, doc: Adds border at the bottom edge.}
 reads: {layer: true}
 ```
 

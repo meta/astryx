@@ -94,7 +94,7 @@ parts:
 props:
   title: {type: string, required: true, doc: Section title.}
   subtitle: {type: string, doc: Section subtitle.}
-  children: {type: content, doc: Section items.}
+  children: {type: content, required: true, doc: Section items.}
   endContent:
     type: content
     doc: 'Content at the inline end of the section header, after the title: on the right in a left-to-right layout, on the left in a right-to-left one.'

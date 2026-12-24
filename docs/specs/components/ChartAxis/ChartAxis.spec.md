@@ -106,8 +106,8 @@ props:
   maxTicks: {type: number, doc: maxTicks.}
   truncate: {type: number, doc: Characters a tick label keeps before an ellipsis.}
   showAxisLine: {type: boolean, default: true, doc: showAxisLine.}
-  showTicks: {type: boolean, default: true, doc: showTicks.}
-  animated: {type: boolean, default: false, doc: animated.}
+  showTicks: {type: boolean, default: false, doc: showTicks.}
+  animated: {type: boolean, default: true, doc: animated.}
 ```
 
 ## Behavioral and layout contract

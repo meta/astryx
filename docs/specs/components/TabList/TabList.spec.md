@@ -192,7 +192,7 @@ props:
     type: string
     required: true
     doc: The selected tab's value (controlled).
-  onChange: {type: callback(string), doc: Runs with the value of the tab activated.}
+  onChange: {type: callback(string), required: true, doc: Runs with the value of the tab activated.}
   size:
     type: enum[sm,md,lg]
     default: md
@@ -210,7 +210,7 @@ props:
     type: enum[auto,scroll,visible]
     default: auto
     doc: What a strip wider than its box does.
-  children: {type: content, doc: The Tab entries.}
+  children: {type: content, required: true, doc: The Tab entries.}
   role:
     type: string
     class: web
