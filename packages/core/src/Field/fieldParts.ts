@@ -109,7 +109,8 @@ const CONTAINER_WITHOUT_FIELD_MESSAGE =
 export interface FieldInputStylingOptions {
   /**
    * The caller renders the control (`renderTrigger`), so no Field box or
-   * control box renders and `container*` and `control*` have no effect.
+   * control box renders. Pass the `control*` props too: any `container*` or
+   * `control*` prop then warns once, because neither box renders.
    */
   hasCallerControl?: boolean;
 }
@@ -122,9 +123,6 @@ export interface FieldInputStylingOptions {
  * development. Returns the `container*` props to forward to Field only when a
  * Field box renders, and warns once when they are passed where none does.
  * `control*` props are the caller's to apply to the control box directly.
- * Pass them too when the input can render a caller's control
- * (`options.hasCallerControl`): then any `container*` or `control*` warns
- * once, because neither box renders.
  *
  * @example
  * ```
