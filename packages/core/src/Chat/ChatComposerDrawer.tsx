@@ -319,7 +319,9 @@ export function ChatComposerDrawer({
           onKeyDown={e => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              toggle();
+              if (!e.repeat) {
+                toggle();
+              }
             }
           }}>
           <div
