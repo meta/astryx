@@ -368,3 +368,92 @@ export const AllPixelColumns: Story = {
     );
   },
 };
+
+const lockedColumns: TableColumn<User>[] = [
+  {key: 'name', header: 'Name', width: pixel(120)},
+  {key: 'email', header: 'Email', width: pixel(160)},
+  {key: 'role', header: 'Role', width: pixel(120)},
+  {
+    key: 'isLocked',
+    header: 'Locked',
+    width: pixel(80),
+    resizable: false,
+    renderCell: user => (user.isLocked ? 'Yes' : 'No'),
+  },
+];
+
+export const WithLockedColumn: Story = {
+  render: () => {
+    const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
+      {},
+    );
+
+    const resizePlugin = useTableColumnResize<User>({
+      columnWidths,
+      columns: lockedColumns as TableColumn<Record<string, unknown>>[],
+      onColumnResizeEnd: updates => {
+        setColumnWidths(prev => ({...prev, ...updates}));
+      },
+    });
+
+    return (
+      <div style={{width: 600}}>
+        <p
+          style={{
+            marginBottom: 8,
+            fontSize: 14,
+            color: 'var(--color-text-secondary)',
+          }}>
+          Locked sets resizable to false. It has no handle, and it keeps its
+          width while the other columns resize.
+        </p>
+        <Table
+          data={users}
+          columns={lockedColumns}
+          idKey="id"
+          plugins={{columnResize: resizePlugin}}
+        />
+      </div>
+    );
+  },
+};
+
+const savedViews: Record<string, Record<string, number>> = {
+  A: {name: 120, email: 160, role: 120},
+  B: {name: 180, email: 120, role: 100},
+};
+
+export const SavedViewsWithLockedColumn: Story = {
+  render: () => {
+    const [columnWidths, setColumnWidths] = useState(savedViews.A);
+
+    const resizePlugin = useTableColumnResize<User>({
+      columnWidths,
+      columns: lockedColumns as TableColumn<Record<string, unknown>>[],
+      onColumnResizeEnd: updates => {
+        setColumnWidths(prev => ({...prev, ...updates}));
+      },
+    });
+
+    return (
+      <div style={{width: 600}}>
+        <div style={{display: 'flex', gap: 8, marginBottom: 8}}>
+          {Object.entries(savedViews).map(([name, widths]) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => setColumnWidths(widths)}>
+              View {name}
+            </button>
+          ))}
+        </div>
+        <Table
+          data={users}
+          columns={lockedColumns}
+          idKey="id"
+          plugins={{columnResize: resizePlugin}}
+        />
+      </div>
+    );
+  },
+};
