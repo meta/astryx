@@ -18,6 +18,7 @@ import type {
 } from '../types';
 import type {ScaleBand} from 'd3-scale';
 import {pointFill} from '../markColor';
+import {GROUP_GUTTER} from '../barSpacing';
 
 export type {ColorAccessor};
 
@@ -145,7 +146,7 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
       const bw = bandScale.bandwidth();
 
       if (groupInfo && groupInfo.count > 0) {
-        const gutter = bw * 0.05;
+        const gutter = bw * GROUP_GUTTER;
         const totalGutters = gutter * (groupInfo.count - 1);
         // Clamp: with many groups in a narrow band, gutters can exceed the band
         // and drive the raw width negative — a negative width mirrors the path.

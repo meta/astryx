@@ -10,14 +10,8 @@
  *   read it on a time axis
  */
 
+import {CATEGORY_PADDING, GROUP_GUTTER, TINT_PAD} from './barSpacing';
 import {timeInstant} from './timeScale';
-
-/** The padding an ordinary category band takes on each side, as a share of its step. */
-export const CATEGORY_PADDING = 0.2;
-/** The gutter between bars of one group, as a share of the group width. */
-export const GROUP_GUTTER = 0.05;
-/** How far the hover tint reaches past a group on each side, in CSS pixels. */
-export const TINT_PAD = 8;
 
 /**
  * The distinct instants of the rows that take part in the bar width budget:

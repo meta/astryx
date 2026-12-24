@@ -79,6 +79,7 @@ import {
   type PointCandidate,
   type PointIndex,
 } from './pointPick';
+import {TINT_PAD} from './barSpacing';
 
 export type ChartTooltipPlacement = 'auto' | 'right' | 'left' | 'top';
 
@@ -924,7 +925,7 @@ export function ChartTooltip({
     if (hasBars && isBandScale(xScale)) {
       const x = xScale(String(xv)) ?? 0;
       const bw = xScale.bandwidth();
-      const pad = 8;
+      const pad = TINT_PAD;
       const rectX = Math.max(0, x - pad);
       const rectRight = Math.min(width, x + bw + pad);
       const rectWidth = rectRight - rectX;

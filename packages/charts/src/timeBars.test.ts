@@ -10,7 +10,9 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {scaleBand} from 'd3-scale';
+import {scaleBand, type ScaleBand} from 'd3-scale';
+import {computeLayout} from './layout';
+import {bar} from './marks/bar';
 import {
   barInGroup,
   barInstants,
@@ -83,9 +85,38 @@ describe('smallestGap', () => {
   });
 });
 
+describe('spacing shared with category bars', () => {
+  it('gives evenly spaced time bars the category band width and group split', () => {
+    // The category path computes this through Chart's layout and the bar
+    // mark; a path with its own spacing value would differ here.
+    const a = bar('a', {group: 'g'});
+    const b = bar('b', {group: 'g'});
+    const rows = Array.from({length: 6}, (_, i) => ({x: `c${i}`, a: 1, b: 2}));
+    const layout = computeLayout({
+      data: rows,
+      xKey: 'x',
+      series: [a, b],
+      width: 600,
+      height: 100,
+    });
+    const band = layout.xScale as ScaleBand<string>;
+    const instants = rows.map((_, i) => t0 + i * DAY);
+    const {groupWidth} = timeBarBudget({
+      instants,
+      domain: [instants[0], instants[5]],
+      width: 600,
+      overhang: 0,
+    });
+    expect(groupWidth).toBeCloseTo(band.bandwidth(), 9);
+    const [pa, pb] = [a, b].map(s => layout.resolved.get(s._uid ?? '')![0].px);
+    const first = barInGroup(groupWidth, 0, 2);
+    const second = barInGroup(groupWidth, 1, 2);
+    expect(pb - pa).toBeCloseTo(second.offset - first.offset, 9);
+  });
+});
+
 describe('timeBarBudget', () => {
   it.each([
-    [6, 600],
     [12, 317],
     [2, 1000],
   ])(
@@ -127,7 +158,8 @@ describe('timeBarBudget', () => {
   });
 
   it('reserves the larger overhang instead of adding it', () => {
-    // A 3-day slot reserve of 0.6 * 600 / 2.2 = 163.6 px would beat a dot;
+    // The 1-day slot reserve, 0.6 * 600 / 2.2 = 163.6 px, would beat a
+    // smaller overhang;
     // here a 200 px overhang wins and the slot shrinks to fit.
     const {inset, groupWidth} = timeBarBudget({
       instants: [t0, t0 + DAY],
