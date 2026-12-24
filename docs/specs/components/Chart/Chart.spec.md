@@ -23,6 +23,7 @@ modules:
     module:Chart/barShape,
     module:Chart/heatmapCells,
     module:Chart/referenceLine,
+    module:Chart/stackLabel,
     module:Chart/timeScale,
     module:Chart/trendLine,
     module:Chart/utilityMarks,

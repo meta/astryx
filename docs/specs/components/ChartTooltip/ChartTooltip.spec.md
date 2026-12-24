@@ -23,6 +23,7 @@ modules:
     module:ChartTooltip/touchInput,
     module:ChartTooltip/hoverTint,
     module:ChartTooltip/cardStyle,
+    module:ChartTooltip/stackSections,
   ]
 families: []
 design_specs: []
