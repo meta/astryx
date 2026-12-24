@@ -135,6 +135,14 @@ static bool AstryxTabsDragExpands(double *from, double y, double slop, bool inve
   return furthest - toward > slop;
 }
 
+/** Whether the selected tab's page, shown again (a settled push or pop) or given a new scroll view (its screen's scroll
+ *  target moved to another list, or the list re-mounted), shows the whole bar: when that scroll view rests at its top
+ *  (`y` within 1 pt of `-adjustedTop`). Scrolled, the bar stays as it is. No scroll view: nothing to follow. */
+static bool AstryxTabsShowsBarForPage(bool hasScrollView, double y, double adjustedTop)
+{
+  return hasScrollView && y <= -adjustedTop + 1;
+}
+
 /** Whether replacing a screen's controller would replace its tab: the screen has a tab and UIKit already asked that
  *  tab's provider for the controller the screen has now (recorded by the provider — reading UITab.viewController would
  *  call the provider). The first build (no tab, or one UIKit has not asked) installs a stack directly. */
@@ -1523,14 +1531,15 @@ static NSArray *AstryxSortedTabButtons(NSArray *buttons, BOOL vertical)
   }
 }
 
-/** A tab's stack settled a transition: its top screen (and scroll view) may be new; a page shown at its top shows the
- *  whole bar (UIKit leaves the bar as the covering page left it). */
+/** A tab's stack settled a transition, or the tab's page took another scroll view (its scroll target moved to another
+ *  list, or the list re-mounted): the scroll view to follow may be new; a page shown at its top shows the whole bar
+ *  (UIKit leaves the bar as the covering page, or the scroll view it followed before, left it). */
 - (void)tabStackDidShow:(AstryxTabScreenSurfaceView *)screen
 {
   if (screen == nil || screen != _selectedScreen) return;
   [self observeSelectedScrollView];
   UIScrollView *scrollView = _observedScrollView;
-  if (scrollView != nil && scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top + 1) [self expandTabBar];
+  if (AstryxTabsShowsBarForPage(scrollView != nil, scrollView.contentOffset.y, scrollView.adjustedContentInset.top)) [self expandTabBar];
 }
 
 /** Expands a minimized bar: UIKit has no call for it, but `never` expands it, and the resting behaviour returns after
