@@ -74,19 +74,30 @@ async function touch(
     ([kind, y, isCancelable]) => {
       const card = document.querySelector('#card') as HTMLElement;
       const box = card.getBoundingClientRect();
-      const point = new Touch({
+      const init = {
         identifier: 1,
         target: card,
         clientX: box.left + 20,
         clientY: box.top + 20 + y,
-      });
-      const event = new TouchEvent(kind, {
-        bubbles: true,
-        cancelable: isCancelable,
-        touches: [point],
-        targetTouches: [point],
-        changedTouches: [point],
-      });
+      };
+      let event: Event;
+      try {
+        const point = new Touch(init);
+        event = new TouchEvent(kind, {
+          bubbles: true,
+          cancelable: isCancelable,
+          touches: [point],
+          targetTouches: [point],
+          changedTouches: [point],
+        });
+      } catch {
+        // WebKit has no Touch constructor. A plain event carries the touch
+        // lists that the hold reads, and layout stays real.
+        event = new Event(kind, {bubbles: true, cancelable: isCancelable});
+        for (const list of ['touches', 'targetTouches', 'changedTouches']) {
+          Object.defineProperty(event, list, {value: [init]});
+        }
+      }
       card.dispatchEvent(event);
       return event.defaultPrevented;
     },
