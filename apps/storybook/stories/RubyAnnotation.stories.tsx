@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {RubyAnnotation} from '@astryxdesign/core/RubyAnnotation';
+import {RubyAnnotation} from '@astryxdesign/lab';
 import {Text} from '@astryxdesign/core/Text';
 
 const meta: Meta<typeof RubyAnnotation> = {
-  title: 'Core/RubyAnnotation',
+  title: 'Lab/RubyAnnotation',
   component: RubyAnnotation,
   tags: ['autodocs'],
 };

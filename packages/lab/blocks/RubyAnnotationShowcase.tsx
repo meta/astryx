@@ -2,7 +2,7 @@
 
 'use client';
 
-import {RubyAnnotation} from '@astryxdesign/core/RubyAnnotation';
+import {RubyAnnotation} from '@astryxdesign/lab';
 import {Stack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 

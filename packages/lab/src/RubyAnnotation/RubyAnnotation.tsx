@@ -2,24 +2,23 @@
 
 /**
  * @file RubyAnnotation.tsx
- * @input Uses React, StyleX, theme tokens
+ * @input Uses React, StyleX, and Astryx core theme tokens/utilities
  * @output Exports RubyAnnotation component, RubySegment, RubyAnnotationProps, segmentsToText
- * @position Core implementation; text-family primitive for ruby annotation
+ * @position Lab implementation; consumed by packages/lab/src/index.ts
  *
  * SYNC: When modified, update:
- * - /packages/core/src/RubyAnnotation/index.ts
- * - /packages/core/src/RubyAnnotation/RubyAnnotation.doc.mjs
+ * - /packages/lab/src/RubyAnnotation/index.ts
+ * - /packages/lab/src/RubyAnnotation/RubyAnnotation.doc.mjs
  * - /apps/storybook/stories/RubyAnnotation.stories.tsx
- * - /packages/cli/assets/templates/blocks/components/RubyAnnotation/
+ * - /packages/lab/blocks/RubyAnnotationShowcase.tsx
  */
 
 import type React from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {BaseProps} from '../BaseProps';
-import {mergeProps} from '../utils/mergeProps';
-import {themeProps} from '../utils/themeProps';
-import {typographyVars} from '../theme/tokens.stylex';
-import {colorStyles} from '../Text/text.stylex';
+import type {BaseProps} from '@astryxdesign/core';
+import {colorStyles} from '@astryxdesign/core/Text/text.stylex';
+import {typographyVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {mergeProps, themeProps} from '@astryxdesign/core/utils';
 
 // A browser without `round()` keeps the exact size.
 const ROUND = '@supports (width: round(1px, 1px))';

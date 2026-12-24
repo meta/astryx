@@ -549,11 +549,6 @@
       "types": "./dist/Resizable/index.d.ts",
       "default": "./dist/Resizable/index.js"
     },
-    "./RubyAnnotation": {
-      "source": "./src/RubyAnnotation/index.ts",
-      "types": "./dist/RubyAnnotation/index.d.ts",
-      "default": "./dist/RubyAnnotation/index.js"
-    },
     "./ScrollableArea": {
       "source": "./src/ScrollableArea/index.ts",
       "types": "./dist/ScrollableArea/index.d.ts",

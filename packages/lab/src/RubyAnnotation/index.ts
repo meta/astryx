@@ -3,8 +3,8 @@
 /**
  * @file index.ts
  * @input Imports RubyAnnotation component and types
- * @output Exports public API for @astryxdesign/core RubyAnnotation
- * @position Component entry point; re-exported by /packages/core/src/index.ts
+ * @output Exports RubyAnnotation component, segmentsToText, and related types
+ * @position Component entry point; re-exported by /packages/lab/src/index.ts
  */
 
 export {RubyAnnotation, segmentsToText} from './RubyAnnotation';
