@@ -2,51 +2,108 @@
 
 'use client';
 
-import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  ChartSwatch,
+  bar,
+  useChartColors,
+  type TooltipSeriesValue,
+} from '@astryxdesign/charts';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
 
 const data = [
   {
     product: 'Sneakers',
-    online: 64,
-    store: 30,
-    previousOnline: 49,
-    previousStore: 24,
+    '2025 Online': 49,
+    '2025 In-store': 24,
+    '2026 Online': 64,
+    '2026 In-store': 30,
   },
   {
     product: 'Jackets',
-    online: 54,
-    store: 26,
-    previousOnline: 34,
-    previousStore: 46,
+    '2025 Online': 34,
+    '2025 In-store': 46,
+    '2026 Online': 54,
+    '2026 In-store': 26,
   },
   {
     product: 'Bags',
-    online: 36,
-    store: 27,
-    previousOnline: 29,
-    previousStore: 26,
+    '2025 Online': 29,
+    '2025 In-store': 26,
+    '2026 Online': 36,
+    '2026 In-store': 27,
   },
 ];
 
+const years = [
+  {year: '2025', online: '2025 Online', store: '2025 In-store'},
+  {year: '2026', online: '2026 Online', store: '2026 In-store'},
+];
+
+// The default card lists four rows. This one groups them by year, with the
+// default card's text styles and swatches.
+function YearTooltip(
+  product: unknown,
+  rows: TooltipSeriesValue[],
+  online: string,
+  store: string,
+) {
+  const rowFor = (key: string) => rows.find(row => row.key === key);
+  return (
+    <VStack gap={2}>
+      <Text type="body" weight="semibold">
+        {String(product)}
+      </Text>
+      {years.map(({year, ...keys}) => (
+        <VStack key={year} gap={1}>
+          <Text type="supporting" weight="semibold" color="primary">
+            {year}
+          </Text>
+          {(
+            [
+              ['Online', online, rowFor(keys.online)],
+              ['In-store', store, rowFor(keys.store)],
+            ] as const
+          ).map(([channel, color, row]) => (
+            <HStack key={channel} gap={2} vAlign="center">
+              <ChartSwatch color={color} variant="square" />
+              <Text type="supporting">{channel}</Text>
+              <Text type="supporting" weight="semibold">
+                {row?.formattedValue ?? 'No data'}
+              </Text>
+            </HStack>
+          ))}
+        </VStack>
+      ))}
+    </VStack>
+  );
+}
+
 export default function GroupedStackedBarChart() {
+  // Color by channel, the same in both years, so readers compare each channel
+  // across years. The legend lists the channels once.
+  const [online, store] = useChartColors().categorical(2);
   const series = [
-    bar('previousOnline', {
-      label: '2025 Online',
+    bar('2025 Online', {
+      color: online,
       group: 'years',
       stack: 'previous',
     }),
-    bar('previousStore', {
-      label: '2025 In-store',
+    bar('2025 In-store', {
+      color: store,
       group: 'years',
       stack: 'previous',
     }),
-    bar('online', {
-      label: '2026 Online',
+    bar('2026 Online', {
+      color: online,
       group: 'years',
       stack: 'current',
     }),
-    bar('store', {
-      label: '2026 In-store',
+    bar('2026 In-store', {
+      color: store,
       group: 'years',
       stack: 'current',
     }),
@@ -66,8 +123,15 @@ export default function GroupedStackedBarChart() {
           <ChartAxis position="bottom" />
         </>
       }
-      legend
-      tooltip
+      legend={{
+        items: [
+          {label: 'Online', color: online, type: 'bar'},
+          {label: 'In-store', color: store, type: 'bar'},
+        ],
+      }}
+      tooltip={{
+        render: (product, rows) => YearTooltip(product, rows, online, store),
+      }}
       series={series}
     />
   );

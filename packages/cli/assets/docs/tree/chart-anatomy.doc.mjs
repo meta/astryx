@@ -194,7 +194,7 @@ export const docs = {
           rows: [
             [
               'Items',
-              'Show one item per data series, in plot order, each pairing a key with the series name as real text and a color swatch. Use the same names as the tooltip and the table: **one name per series** (see "Recommended" under "What every chart needs" in {@link generic:what-every-chart-needs}).',
+              'Show one item per data series, in plot order, each pairing a key with the series name as real text and a color swatch. Use the same names as the tooltip and the table: **one name per series** (see "Recommended" under "What every chart needs" in {@link generic:what-every-chart-needs}). A grouped and stacked chart is the exception: its legend lists each segment once, such as Online, the group labels name each group, such as 2025, and the tooltip and the table name both, such as 2025 Online.',
             ],
             [
               'Swatches',
