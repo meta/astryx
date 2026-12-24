@@ -2429,7 +2429,13 @@ export function Selector<T extends SelectorOptionType>(
         ? ('dialog' as const)
         : ('listbox' as const),
     'aria-expanded': isExpanded,
-    'aria-controls': isListboxReferable ? listboxId : undefined,
+    // In the sheet, `aria-haspopup` announces the sheet's dialog, so a
+    // caller's control names that dialog rather than the listbox inside it.
+    'aria-controls': !isListboxReferable
+      ? undefined
+      : hasCallerTrigger && surface.activePresentation === 'bottom-sheet'
+        ? sheetDialogId
+        : listboxId,
     'aria-readonly': isEffectivelyReadOnly || undefined,
     'aria-activedescendant':
       !isEffectivelyReadOnly &&
@@ -2449,12 +2455,6 @@ export function Selector<T extends SelectorOptionType>(
     const triggerProps = {
       ...triggerSharedProps,
       ...triggerStateProps,
-      // In the sheet, `aria-haspopup` announces the sheet's dialog, so the
-      // control names that dialog rather than the listbox inside it.
-      'aria-controls':
-        isListboxReferable && surface.activePresentation === 'bottom-sheet'
-          ? sheetDialogId
-          : triggerStateProps['aria-controls'],
       ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
       // A press starts loading the touch sheet's code before the caller's own
       // handler runs, as on the built-in trigger's box.
