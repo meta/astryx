@@ -248,7 +248,8 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
+      description:
+        'Size variant for the selector. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -276,6 +277,12 @@ export const docs = {
       type: 'string',
       description:
         'The HTML name attribute for form submissions. Renders a hidden input carrying the selected value, like a native select.',
+    },
+    {
+      name: 'renderTrigger',
+      type: '(props: SelectorRenderTriggerProps) => ReactNode',
+      description:
+        "Render your own control, such as a filter-bar pill, as the only opener, instead of the selector's field and trigger. Spread the given props (ref, id, onClick, onKeyDown, onFocus, and the role, aria-* state and name the built-in trigger has in the same state) onto one element: it opens the list, the list anchors to it, its accessible name is the one the built-in trigger has with the same props (for example `label` with its Required or Optional marker), and focus returns to it when the list closes on a pick, Escape or a press outside it, while it is in the document (Tab and Shift+Tab move focus on). `description`, the status message, the clear action, the spinner and the chevron do not render, and `container*` and `control*` have no effect; `htmlName` still submits the value. Hover and pressed paint are yours: style the open state from `[aria-expanded='true']` on your control. A pressed look keyed to `:active` is not a substitute, because `:active` does not behave the same under a finger.",
     },
     {
       name: 'disabledMessage',
@@ -373,7 +380,8 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the selector trigger; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description:
+        "Icon displayed at the start of the selector trigger; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'isLoading',
@@ -401,9 +409,9 @@ export const docs = {
     },
     {
       name: 'ref',
-      type: 'Ref<HTMLButtonElement>',
+      type: 'Ref<HTMLElement>',
       description:
-        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox.',
+        'Ref to the trigger button, which shows the value and carries the accessible name. The trigger is also the combobox, except with hasSearch on a selector that is not read-only, where the search input in the open list is the combobox. With renderTrigger, the ref receives the control you render.',
     },
     {
       name: 'containerXstyle',
