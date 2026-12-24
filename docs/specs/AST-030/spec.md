@@ -162,7 +162,7 @@ they are separately named.
   (FR16, `test` only). The job prints the reason as a notice and fails no step,
   so the required name has no result at that head. It stays expected, and
   merging stays blocked. A required context fails only when a step that ran
-  failed. A specialized lane skips owned steps inside those jobs; it
+  failed. The jobs that stop a run for a full CI (FR16) or a superseded head, `room`, `admission` and `ci-full`, follow the same rule: each prints the reason as a notice and exits without failing, and the heavy jobs run only when `admission` reports `go`, so a stopped run shows no failed check. A specialized lane skips owned steps inside those jobs; it
   does not remove historical required contexts. Any owned lane failure MUST fail
   its join. Required lint does not compare main's package declaration with the newest
   stable release; AST-017 assigns prerelease ordering to the canary publisher and keeps
