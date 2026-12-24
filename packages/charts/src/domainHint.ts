@@ -23,8 +23,8 @@ export interface DomainHint {
   readonly lo: number;
   readonly hi: number;
   /**
-   * The ends in the order the mark reads them, when the order matters: a time
-   * axis drops both for an invalid first end and only its own for a second.
+   * The ends in the order the mark reads them. A time axis drops both ends
+   * when the first is invalid, and only the second when the second is invalid.
    */
   readonly ends?: readonly [first: number, second?: number];
 }
