@@ -97,6 +97,14 @@ export {
   type TourMissingAnchorBehavior,
 } from './Tour';
 
+// RubyAnnotation — pinyin, zhuyin, or furigana readings above their characters
+export {
+  RubyAnnotation,
+  segmentsToText,
+  type RubyAnnotationProps,
+  type RubySegment,
+} from './RubyAnnotation';
+
 // Stat — experimental KPI/metric display
 export {
   Stat,

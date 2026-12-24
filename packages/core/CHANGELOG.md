@@ -1,5 +1,120 @@
 # @astryxdesign/core
 
+# 0.7.35
+
+#### New Features
+
+- BaseTypeahead: a new optional `label` prop names the input for a direct caller that shows no visible label, so the bare combobox no longer needs a hand-written `aria-label`. A composed owner's visible label, passed through `aria-labelledby`, still names the input instead; Typeahead and Tokenizer are unchanged.
+- Who changes on upgrade: a theme that sets `--color-border` and not `--color-border-control`, including a seed-generated theme whose author sets the border. Such a theme now gets a control edge that matches its border: text fields, checkboxes and radios use the theme's own border color instead of the control edge they had before. This holds at the theme root, on `onDark` and `onLight` surfaces and in adaptation rules that set the border, and for a theme generated from a color seed, or extending one, whose author sets the border. A control edge the theme sets, or inherits through `extends`, still wins. A theme that sets neither token keeps its control edge: Core's, or its color seed's computed edge. A border built from the control edge (for example a `color-mix()` of `var(--color-border-control)`) leaves the control edge as it was. An adaptation rule whose border could refer to `--color-border-control`, alone or with another rule, keeps the theme root's control edge wherever it matches; set `--color-border-control` in that rule to give it its own edge. A theme that wants Core's control edge with its own border sets `--color-border-control`.
+- In Neutral, selected Item, ListItem, TreeList, and Command Palette labels change from regular (400) to semibold (600). Item and ListItem descriptions inherit the same weight. Checked CheckboxListItem and RadioListItem labels stay regular, including checkbox items used on their own in a List. The checkmark or radio dot shows the checked state. Selected task rows and rows with a separate checkbox still use semibold. The soft selected fill, Table, and other shipped themes are unchanged.
+  Core exposes the `checkbox-list-item` theme target on built-in checkbox choice rows, including standalone rows. They keep the existing `item` and `list-item` targets.
+
+  To keep the previous regular weight, extend `neutralTheme`. Set `fontWeight: 'var(--font-weight-normal)'` in `components.item.selected[':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))']`, `components['tree-list-item-label'].selected`, and `components['command-palette-item'].selected`.
+
+- Adds `--radius-data-key`, the corner radius of a filled chart data key: the 8 × 8 px square that names a series in a chart legend or tooltip. Its Core value is `2px`, and the theme's radius multiplier does not scale it, so the multiplier never turns the key into a circle. A theme can set it through `tokens`, and `astryx docs tokens` and the theme template list it. Swift code that builds `RadiusTokens` by hand passes the new `dataKey:` argument.
+- New messages for the RichText link popover plugin: `@astryx.richTextEditor.linkPopover.label`, `.openInNewTab`, and `.edit`. The descriptions of `link.urlPlaceholder`, `link.invalidUrl` and `link.remove` now mention the plugin, and `link.cancel` and `link.update` now name the shared link form; their messages are unchanged.
+- New message for the RichText selection toolbar: `@astryx.richTextEditor.selectionToolbar.label`, "Selected text", the toolbar's accessible name.
+- SelectableCard takes `labelField`: a TextInput or TextArea that takes the label's place, as in a "Something else" option. The card's `label` names it and is its placeholder; focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked; a printable key on the card's radio or checkbox moves into it and ↑ at its start moves back (↑ leaves an email field only when it's empty, since an email field reports no caret); the card's control is described by what was typed, except in a password field; and both the card's value and the text submit. Inside a `labelField`, TextInput and TextArea show no Field label, description, counter, over-limit state or status of their own, and warn once in development when given a status. A caller's `aria-labelledby` on the field follows the card's label.
+- Selector: `renderTrigger` renders your own control, such as a filter-bar pill, as the selector's only opener, as MultiSelector and ComplexSelector already allow. The control gets the role, popup state and name the built-in trigger has in the same state, opens and anchors the list, and gets focus back when the list closes on a pick, Escape or a press outside it, while it is in the document.
+- Table: `tableAccessibilityGrid` is the grid module for the `accessibility` prop. `accessibility={tableAccessibilityGrid}` turns a flat data table into a grid that people move through with the keyboard: the body rows share one Tab stop; Up and Down move between rows; Home, End and the Page keys jump; the inline-end arrow moves into a row's buttons, links and checkboxes, the inline-start arrow moves back through the row's controls to the row, and Escape moves to the row. The table's role becomes `grid`, and the controls the grid can reach in the body's data rows (in the light DOM, and in open shadow roots present when their row mounts or changes) leave the Tab order while the module is active; controls in a closed shadow root or in a shadow root attached later, and an empty-state message, keep their own. With `useTableSelection`, the grid carries `aria-multiselectable="true"` and each unselected selectable row `aria-selected="false"`. Enter and Space on a row reach the row's other handlers, with no default prevented. The module needs an `idKey` that gives every row a unique key; it checks the keys privately, so row keys and their status do not change. `accessibility={null}` keeps the native table. Without unique keys, and with tree rows, row expansion, grouped rows, row windowing or a `role` of your own, the module does nothing and warns in development. Tables without a module render as before.
+- Thumbnail takes `htmlLoading` (`'eager' | 'lazy'`), passed to its image's native `loading` attribute, so a long list of thumbnails can load its images lazily. Left out, nothing changes.
+- useTooltip: returns `triggerProps` to spread on the trigger (`ref` and `aria-describedby`), and takes `clickTrigger: 'toggle'` for a trigger that is your own button. With it, a click pins the tooltip open and the next click closes it, and `triggerProps` also carries `aria-expanded` and that click; on a trigger that is not a native button, such as a custom icon element, it also gives the button role, one Tab stop, and Enter and Space as a click. A mouse or pen press on a showing preview keeps it open into the pin. While the tooltip is disabled (`isEnabled: false`), `triggerProps` carries only `ref` and `aria-describedby`; under a controlled `isOpen`, the click reports through `onShow` and `onHide` and you set `isOpen`. Hover and focus previews keep their behavior, and `describedBy`, `show()` and `hide()` stay.
+  ```tsx
+  import {Button} from '@astryxdesign/core/Button';
+  import {useTooltip} from '@astryxdesign/core/Tooltip';
+
+  function BillingHelp() {
+    const tooltip = useTooltip({clickTrigger: 'toggle'});
+    return (
+      <>
+        <Button
+          label="About billing"
+          variant="secondary"
+          {...tooltip.triggerProps}>
+          ?
+        </Button>
+        {tooltip.renderTooltip('Billed monthly, on the first day')}
+      </>
+    );
+  }
+  ```
+- `useCombobox` takes an optional `label` option that names the listbox: `getListboxProps` returns it as the listbox's `aria-label`, so a caller writes no ARIA to name the list. Without `label`, a caller's own `aria-label` beside the spread stays as before.
+
+#### Fixes
+
+- BottomSheet's named heights (`hug`, `capped`, `tall`) and a touch sheet's detents now follow the small viewport (`svh`), so an open sheet no longer changes height while a mobile browser's toolbar collapses or expands. A real resize, such as a rotation or a split screen, still resizes it.
+- A `BottomSheet` keeps the transition timing its caller sets through a drag, with longhands such as `transitionDuration`, with the `transition` shorthand, or with both. Before, a drag cleared a caller's longhands, and a caller's shorthand turned the drag's suppression off. React also no longer warns about the shorthand beside the longhands.
+- Button: on a device whose every pointer is coarse, such as a phone, a Button that renders a `<button>` takes no text selection, so a finger held on its label no longer selects it. Where a mouse, a trackpad or a pen exists, the label selects as before, and a Button rendered as a link keeps its selection. Text beside a Button still selects.
+- Button: keyboard focus on a Button with a cut-off label, when a Tooltip on the Button itself repeats the label and opens on focus, now opens one tooltip instead of two identical ones. A cut label under a Tooltip on the Button that is turned off, has `focusTrigger="never"`, or is held closed with `isOpen={false}` and no `onOpenChange`, and whose content differs from the label, now shows its full-label tooltip on keyboard focus.
+- In Chrome, a finger's press no longer changes the containing block of a Button's own pseudo-elements. With `position: static` and `transform: none` through `xstyle`, a Button's `::after` can cover a row as its tap target. In Chrome, that target now holds through a finger's press and its release, so a tap on the row outside the Button activates the Button again, where it did nothing, and the press tints the whole row, a press on the Button included. An ordinary Button in Chrome looks and responds as before.
+- `CodeBlock` highlights a bash or YAML comment only from a `#` that starts a word. A `#` inside a word, such as the fragment in `https://example.com/#top`, no longer paints the rest of the line as a comment.
+- ContextMenu: in Chromium, opening the menu with Shift+F10 or the Menu key places it at the trigger's bottom start corner (bottom-left, or bottom-right on a right-to-left page). Before, it opened at the middle of the focused element and covered the content there. A right-click and a finger's or a pen's long press still open the menu at the pointer.
+- DateInput and DateTimeInput save only text that is a date. Before, text that no date format matched went to the browser's own date parser, which invents or moves dates: `meeting 3` saved 1 March 2001, and `2026/04/31` saved 1 May. The field now keeps such text and shows its error. A date that ends in an ASCII digit and has a time in ASCII digits and colons after it, such as `11/9/2026 10:30 AM`, still saves on Enter or blur, as the date that was written: the time is ignored, and a zone after it, such as `Z`, `GMT+1` or `EST`, no longer moves the date. Some other text that the browser's parser read is no longer a date, such as `due Nov 9, 2026` and `10:30 Nov 9, 2026`. `parseDateInput` from `@astryxdesign/core/utils` is unchanged.
+- Field, Switch and CheckboxInput: a visible description now renders through Text (`type="supporting"`, `data-color="secondary"`), so a theme reaches it on Text's target (`components.text`, for example `type:supporting` or `color:secondary`), as it already reaches the description beside a horizontal label. Before, a theme could reach the description only by its `id` or its position. With a published theme the description keeps its font, size, line height and colour, because each one's type scale already gives supporting text this font, size and line height, and a word longer than the description's width now wraps instead of overflowing; a theme with its own `text` rules for `type:supporting` or `color:secondary` now styles these descriptions too. A hidden description is unchanged.
+  Reported by @duytbp.
+- In Chromium browsers before 135 (Chrome, Edge and others), opening a menu, popover, select list, tooltip or context menu that has to flip to fit on screen no longer crashes the tab, as it did in Chrome 133 for Android. Those browsers now get the layer's named fallback positions without the flips, so the layer slides or stays in place instead. Two cases can still sit partly off screen there: a Popover whose trigger is at the end edge of the screen, and a Tooltip whose trigger is in the top end corner. Chromium 135 and later, Firefox and Safari keep exactly the same placement as before.
+- On a phone with the software keyboard up and the page panned (the browser scrolls the visible area to keep the focused field in view), a menu, list or popover that would run under the keyboard now ends 10 px above it and scrolls, as it does in a page that has not panned. Before, the cap measured the keyboard's top as if the page had not panned: a tall list opened below that line ran under the keyboard, and one above it was cut short by the pan's distance. Selector's default list is not covered yet: in a panned page it still ends short of the keyboard.
+- Lightbox's Close, Previous, Next and counter always sit on its translucent dark backing, with or without `hasZoom`, so they keep their contrast over any photo and look the same in every viewer.
+- ToggleButton takes its container's size, as Button does: a toggle uses its own `size`, then its ToggleButtonGroup's, then the nearest size provider's (such as a Toolbar's or ButtonGroup's), then `md`. A toggle with no size of its own or from its group now uses its container's size instead of `md`, so a toggle in a `size="sm"` toolbar or button group is now small. Set `size="md"` on the toggle or its group to keep the old size.
+- pnpm users no longer see an "Ignored build scripts" warning for @astryxdesign/core and @astryxdesign/cli: neither package runs a script at install any more, so nothing prints at install with any package manager. Installing the CLI still lists esbuild, which the CLI depends on. The setup reminder the CLI already shows, at most once a day per project, is unchanged. Projects that install only `@astryxdesign/core` no longer get an install-time setup line; the CLI's setup reminder and Core's README point to `astryx init`.
+- Outline: on a page whose `<html>` sets an overflow, such as `html { overflow-y: scroll }` or `html { overflow-x: hidden }`, the current heading now follows the page scroll, a link press with `offset` lands its heading below the fixed header, and `onNavigateEnd` fires when the scroll ends. The outline used to take `<html>` as its scroll container, but the page scroll reports to the window, so the current heading stayed on the first one and an `offset` landing overshot by the scroll position.
+- **What you need to do:** an individually disabled RadioList option no longer carries native `disabled`, so a `:disabled` CSS selector or a `toBeDisabled()` test assertion no longer matches it; use `[aria-disabled="true"]` or `toHaveAttribute('aria-disabled', 'true')` instead.
+  RadioList: an individually disabled option stays focusable with `aria-disabled="true"`, as options of a disabled group already do, so keyboard and screen-reader users can reach it and hear that it is unavailable. It still can't be selected and never submits its value, and a required group whose options are all disabled still does not block its form.
+
+  Reported by @azure-553.
+
+- `SegmentedControl` answers ArrowDown and ArrowUp, as the WAI-ARIA radio group pattern does: ArrowDown moves to the next enabled segment and ArrowUp to the previous, in document order, selecting it and wrapping at the ends, and its keyboard hint names all four arrows outside a `Toolbar`. Before, both keys did nothing, though each segment is announced as a radio button. ArrowLeft and ArrowRight are unchanged and still follow the visual direction. Inside a vertical `Toolbar`, ArrowDown and ArrowUp still move between the toolbar's controls.
+- Selector and MultiSelector ignore an auto-repeated Enter or Space keydown that would open the list or activate the highlighted option, as the menus do. Holding the key that opens Selector's list no longer picks the highlighted option, closes the list and opens it again. On MultiSelector a held key no longer toggles the highlighted option on and off, or fires an option action again. The `onKeyDown` handler that `useCombobox` and `useMultiCombobox` return follows the same rule; `getFieldProps` is unchanged.
+- DropdownMenu: in the bottom-sheet presentation, holding Enter on the trigger opens the sheet without activating its first row. Before, the auto-repeat of the held key reached the row that focus had moved to, so its `onClick` ran and the sheet closed.
+- Show one arrow-key hint when keyboard focus enters a TabList inside a Toolbar. One Escape now dismisses the hint without moving focus.
+- A caller's ARIA attributes on Switch, such as `aria-label`, now reach the switch input, except `aria-checked`, which is dropped, and the four states the switch sets itself (`aria-disabled`, `aria-busy`, `aria-required`, `aria-invalid`), where the switch's value wins. Before, every caller ARIA attribute other than `aria-labelledby` and `aria-describedby` landed on the field wrapper, where it named and described nothing, so an `aria-label` meant to rename the switch was ignored by assistive technology. A caller's `aria-checked` is dropped because the switch's native checked state reports on and off. A disabled Switch also no longer runs a caller's pointer, mouse or other event handlers (focus and blur excepted), as a natively disabled control runs none; before, only click and key handlers were withheld. The `isDisabled` docs now add that a disabled switch does not block a required form, the `disabledMessage` docs that its reason joins the switch description, and the `ref` docs that `ref` reaches the input.
+- `TabList`: with `role="tablist"`, every `aria-*` attribute a caller gives now goes to the tablist itself, except `aria-hidden` and `aria-orientation`, as `aria-label` and `aria-labelledby` already do. A caller's `aria-describedby` or `aria-description` now describes the tablist, so a screen reader reads it when focus enters the tabs. Before, these attributes stayed on the wrapper around the tabs, where they did not apply to the tablist. `aria-hidden` still hides the whole TabList, and TabList still drops `aria-orientation`, because the tablist is horizontal. The navigation pattern is unchanged.
+- Table: under keyboard focus, the grouped-rows toggle draws the theme's shared focus ring, like the tree table's toggles, instead of the browser's default outline. The ring sits inside the toggle's box, so the table's scroll region doesn't cut it off at the start edge.
+- TextArea: with `maxLength`, text no longer runs under the character counter at any scroll position. A strip in the field's background runs along the bottom with the counter on it, so lines scrolled into that space hide across their whole width, and the line with the caret stays above it. The field's height, the number of visible rows and the resize grip's corner are unchanged; in a field with a counter, the text ends a little earlier, so nothing shows beside the grip.
+- Timestamp's relative formats count months and years as calendar months, so an instant 360 to 364 days away reads "11 months", never "12 months", and June 25 seen on December 22 reads "5 months ago", not "6 months ago".
+- Toast: a toast dismissed just before a Dialog, modal Drawer or other modal opens or closes now finishes collapsing and unmounts. Before, it stayed as an invisible zero-height row: the notifications landmark stayed, F6 could focus its hidden dismiss button, and it held one of the `maxVisible` places.
+- A clickable `Token` passes a caller's `aria-label` to its inner button, so tokens with the same visible label (two "Invoice" chips) read as different buttons to screen readers. Before, the `aria-label` sat on the outer `span`, and every such button read only its visible label.
+  Reported by @duytbp and @rheatkhs.
+- Toolbar's arrow keys, Home and End now reach a disabled Button placed in a toolbar slot (a ButtonGroup inside a toolbar keeps its own arrow keys), so a keyboard user can land on it, hear that it is unavailable, and read the reason in its tooltip. The Button stays inert: Enter, Space and a click do nothing (#14167).
+- `useTreeFocus` (and so `TreeList`): with `hasRovingTabIndex`, a click or programmatic focus on an item now moves the tree's single tab stop to that item, instead of leaving `tabindex="0"` on the previous one. A host whose items are not `role="treeitem"` and passes its own `itemSelector` now gets its arrow keys too.
+- BaseTypeahead ignores an auto-repeated Enter keydown while its list is open, as the menus do. After a pick from its focus list, Tokenizer keeps the list open and moves the highlight. Holding Enter there added one result for every repeat. A held Enter now adds at most one.
+
+#### Performance
+
+- ContextMenu loads its menu, with its rows and their keyboard, pointer and dismissal handling, at the trigger's first intent: a mouse or pen that enters the trigger, a press, focus, or an open request. A page no longer loads that code with its first load; it loads when a mouse or pen enters a trigger, or when someone presses or focuses one. A Table whose cells have no actions loads none of the menu's rows or press handling. A right-click, long press or Shift+F10 made before the menu arrives opens it once, at the same point, when it does; when several triggers ask first, only the latest one's menu opens. If the menu fails to load, including a load that a hover, focus or press started, each right-click or long press on any ContextMenu of the page shows the browser's own menu and asks for the menu again; once a load succeeds, the next one opens it.
+- Toast: the swipe holds its touch with a small one-way touch hold on its card, so a page that shows toasts no longer loads the gesture system for it (about 24 KB gzip less on a toast-only page). The swipe feels the same, except that a pan recognizer an app attaches above the toast stack no longer ends it.
+
+#### Other Changes
+
+- ScrollableArea's scrollbar colors move into an internal style module, `@astryxdesign/core/internal/scrollbarPresentation.stylex`, which Lab's InfinityScrollbar also uses. Nothing an app sees changes; the entry is internal and outside the public API.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @AKnassa
+- @azure-553
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @duytbp
+- @emilyhorsman
+- @ernestt
+- @Guihakka2
+- @HelloOjasMutreja
+- @humbertovirtudes
+- @korkt-kim
+- @mangeshraut712
+- @marie-lucas
+- @oyobbeb
+- @rheatkhs
+- @ricardoyang00
+- @rubyycheung
+- @vjeux
+- @wbaha
+
+---
+
 # 0.7.34
 
 #### New Features

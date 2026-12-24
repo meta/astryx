@@ -755,6 +755,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-ruby-annotation",
+      "path": "components/lab/ruby-annotation",
+      "aliases": []
+    },
+    {
       "name": "component-lab-sankey-chart",
       "path": "components/lab/sankey-chart",
       "aliases": []
@@ -5605,6 +5610,11 @@
     {
       "name": "showcase-rich-text-editor-default",
       "path": "showcases/rich-text-editor/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-ruby-annotation-pinyin-and-furigana",
+      "path": "showcases/ruby-annotation/pinyin-and-furigana",
       "aliases": []
     },
     {
