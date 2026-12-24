@@ -51,3 +51,17 @@ export function xPixel(
   const value = continuousXValue(raw);
   return Number.isFinite(value) ? xScale(value) : NaN;
 }
+
+/**
+ * Runs `task` when the browser is idle, or on a 0 ms timer where
+ * `requestIdleCallback` is missing.
+ * @returns a function that cancels the task if it has not run
+ */
+export function whenIdle(task: () => void): () => void {
+  if (typeof window.requestIdleCallback === 'function') {
+    const handle = window.requestIdleCallback(task);
+    return () => window.cancelIdleCallback(handle);
+  }
+  const handle = window.setTimeout(task, 0);
+  return () => window.clearTimeout(handle);
+}
