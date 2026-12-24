@@ -122,19 +122,19 @@ in `Tooltip.doc.mjs`.
 | downstream       | In the deprecating release, Core's and React Native's docs, stories, templates, and examples teach only the new values (`spec:AST-017` FR29b)                                                                                                                                                                                                                                                                                                                                      |
 | transition       | no prior transition                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | state            | `proposed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| target plan      | `CLN-0036` in 0.8.0, the next minor release                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| target plan      | `CLN-0036`, no earlier than the next minor release                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ### CLN-0036 — Remove `never` and `tap` from the hover-layer trigger values
 
-| Field       | Value                                                                                                       |
-| ----------- | ----------------------------------------------------------------------------------------------------------- |
-| id          | `CLN-0036`                                                                                                  |
-| lifecycle   | `DEP-0020`                                                                                                  |
-| delta       | `focusTrigger` no longer accepts `never`, and `touchTrigger` and `LayerTouchTrigger` no longer accept `tap` |
-| replacement | `focusTrigger="none"` and `touchTrigger="always"`                                                           |
-| codemod     | 0.8.0's `astryx upgrade` runs DEP-0020's rewrite over any remaining site and marks what it cannot prove     |
-| rollback    | Restore the aliases from the final-patch baseline                                                           |
-| state       | `pending` — lands in 0.8.0, a declared minor, with its `[breaking]` Changeset                               |
+| Field       | Value                                                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| id          | `CLN-0036`                                                                                                              |
+| lifecycle   | `DEP-0020`                                                                                                              |
+| delta       | `focusTrigger` no longer accepts `never`, and `touchTrigger` and `LayerTouchTrigger` no longer accept `tap`             |
+| replacement | `focusTrigger="none"` and `touchTrigger="always"`                                                                       |
+| codemod     | The releasing version's `astryx upgrade` runs DEP-0020's rewrite over any remaining site and marks what it cannot prove |
+| rollback    | Restore the aliases from the final-patch baseline                                                                       |
+| state       | `pending` — lands no earlier than the next minor release, with its `[breaking]` Changeset                               |
 
 ### CLN-0028 — Remove the surface registry behind `hasInteractiveAncestor`
 
