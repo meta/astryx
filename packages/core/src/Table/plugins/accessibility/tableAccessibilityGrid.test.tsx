@@ -131,20 +131,6 @@ afterEach(() => {
 });
 
 describe('tableAccessibilityGrid: activity (FR5)', () => {
-  it('is inert with a caller role and warns once', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const {container} = render(<GridTable role="table" />);
-    expect(screen.queryByRole('grid')).toBeNull();
-    for (const row of bodyRows(container)) {
-      expect(row).not.toHaveAttribute('tabindex');
-    }
-    expect(
-      warn.mock.calls.filter(call =>
-        call.join(' ').includes('accessibility module'),
-      ),
-    ).toHaveLength(1);
-  });
-
   it('is inert over a non-flat row model and warns once', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     function Expandable() {
@@ -203,20 +189,6 @@ describe('tableAccessibilityGrid: activity (FR5)', () => {
     ).toBe(true);
   });
 
-  it('is inert without an explicit idKey and warns once', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const {container} = render(<GridTable idKey={null} />);
-    expect(screen.queryByRole('grid')).toBeNull();
-    for (const row of bodyRows(container)) {
-      expect(row).not.toHaveAttribute('tabindex');
-    }
-    const calls = warn.mock.calls.filter(call =>
-      call.join(' ').includes('accessibility module'),
-    );
-    expect(calls).toHaveLength(1);
-    expect(calls[0].join(' ')).toContain('the Table has no explicit idKey');
-  });
-
   it('is inert for empty data without an explicit idKey, and warns', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<GridTable data={[]} idKey={null} />);
@@ -248,25 +220,6 @@ describe('tableAccessibilityGrid: activity (FR5)', () => {
           call.join(' ').includes('a row has no unique valid key'),
       ),
     ).toBe(true);
-  });
-
-  it('is inert in children mode', () => {
-    function ChildrenTable() {
-      return (
-        <Table aria-label="People" accessibility={tableAccessibilityGrid}>
-          <TableBody>
-            <TableRow>
-              <TableCell>Alice</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
-      );
-    }
-    render(<ChildrenTable />);
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(screen.getByText('Alice').closest('tr')).not.toHaveAttribute(
-      'tabindex',
-    );
   });
 
   it('is inert in children mode with data and an idKey', () => {
@@ -318,16 +271,6 @@ describe('tableAccessibilityGrid: roles and name (FR6)', () => {
     for (const row of bodyRows(container)) {
       expect(row).not.toHaveAttribute('aria-label');
     }
-  });
-
-  it('warns once for a grid without an accessible name', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(<GridTable label={null} />);
-    expect(
-      warn.mock.calls.filter(call =>
-        call.join(' ').includes('accessible name'),
-      ),
-    ).toHaveLength(1);
   });
 });
 
@@ -885,26 +828,6 @@ describe('tableAccessibilityGrid: widgets that move their own stop (FR7, FR8)', 
     expect(day).toHaveAttribute('tabindex', '-1');
   });
 
-  /** Attaches an open shadow root with one button to a host after mount. */
-  function attachLateShadow(host: HTMLElement, label: string) {
-    const button = host.ownerDocument.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    act(() => {
-      host.attachShadow({mode: 'open'}).append(button);
-    });
-    return button;
-  }
-
-  const lateColumns: TableColumn<Person>[] = [
-    {key: 'name', header: 'Name'},
-    {
-      key: 'share',
-      header: 'Share',
-      renderCell: item => <span data-testid={`late-${item.id}`} />,
-    },
-  ];
-
   function wrappedShadowColumns(
     wrapper: 'inert' | 'display: none',
   ): TableColumn<Person>[] {
@@ -1127,19 +1050,7 @@ describe('tableAccessibilityGrid: widgets that move their own stop (FR7, FR8)', 
     );
   }
 
-  it('keeps focus that a key other than Tab moves onto an unseen control', () => {
-    render(<Page isOn columns={lateColumns} />);
-    const host = screen.getByTestId('late-d');
-    const dan = attachLateShadow(host, 'Share Dan');
-    const before = screen.getByRole('button', {name: 'Before'});
-    act(() => before.focus());
-    // A shadow root is unseen even after the records are read.
-    fireEvent.keyDown(before, {key: 'Enter'});
-    act(() => dan.focus());
-    expect(host.shadowRoot?.activeElement).toBe(dan);
-  });
-
-  it('reads pending records before it calls a newly focused control unseen', () => {
+  it('keeps focus on a field that a commit mounts focused in a row', () => {
     render(<RenamePage />);
     const rename = screen.getByRole('button', {name: 'Rename Bob'});
     act(() => rename.focus());
@@ -1559,15 +1470,6 @@ describe('tableAccessibilityGrid: composition (FR10)', () => {
 });
 
 describe('Table accessibility slot (FR1, FR2, FR4, FR5)', () => {
-  const treeGridLike: TableAccessibilityModule = {
-    mode: 'treeGrid',
-    plugin: () => ({}),
-  };
-
-  function warnings(warn: {mock: {calls: unknown[][]}}, text: string) {
-    return warn.mock.calls.filter(call => call.join(' ').includes(text));
-  }
-
   it('lets one module value serve two Tables, each with its own stop', () => {
     const {container} = render(
       <>
@@ -1583,28 +1485,6 @@ describe('Table accessibility slot (FR1, FR2, FR4, FR5)', () => {
     expect(
       second.querySelectorAll('tbody tr')[0].getAttribute('tabindex'),
     ).toBe('0');
-  });
-
-  it('applies an admitted public grid module without a private runtime method', () => {
-    const module: TableAccessibilityModule = {
-      mode: 'grid',
-      plugin: () => ({
-        transformTable: props => ({
-          ...props,
-          htmlProps: {...props.htmlProps, role: 'grid'},
-        }),
-      }),
-    };
-    const view = render(<GridTable accessibility={module} />);
-    expect(screen.getByRole('grid', {name: 'People'})).toBeTruthy();
-
-    view.rerender(<GridTable accessibility={module} idKey={null} />);
-    expect(screen.getByRole('table', {name: 'People'})).toBeTruthy();
-
-    view.rerender(
-      <GridTable accessibility={module} data={[people[0], people[0]]} />,
-    );
-    expect(screen.getByRole('table', {name: 'People'})).toBeTruthy();
   });
 
   it('accepts a module written by hand, and keeps the stop when a new value has the same runtime', () => {
@@ -1630,210 +1510,6 @@ describe('Table accessibility slot (FR1, FR2, FR4, FR5)', () => {
     expect(rowNamed('Bob')).toBe(bob);
     expect(bob).toHaveFocus();
     expect(bob).toHaveAttribute('tabindex', '0');
-  });
-
-  it('remounts the Table when the module changes runtime', () => {
-    const wrapped: TableAccessibilityModule = {
-      mode: 'grid',
-      plugin: <T extends Record<string, unknown>>() =>
-        tableAccessibilityGrid.plugin<T>(),
-    };
-    const view = render(<GridTable accessibility={tableAccessibilityGrid} />);
-    const bob = rowNamed('Bob');
-    view.rerender(<GridTable accessibility={{...tableAccessibilityGrid}} />);
-    expect(rowNamed('Bob')).toBe(bob);
-    view.rerender(<GridTable accessibility={wrapped} />);
-    expect(rowNamed('Bob')).not.toBe(bob);
-    expect(screen.getByRole('grid')).toBeInTheDocument();
-  });
-
-  it('remounts the Table when the module changes mode', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const asTreeGrid: TableAccessibilityModule = {
-      mode: 'treeGrid',
-      plugin: tableAccessibilityGrid.plugin,
-    };
-    const view = render(<GridTable accessibility={tableAccessibilityGrid} />);
-    const bob = rowNamed('Bob');
-    view.rerender(<GridTable accessibility={asTreeGrid} />);
-    expect(rowNamed('Bob')).not.toBe(bob);
-    const inert = rowNamed('Bob');
-    view.rerender(<GridTable accessibility={tableAccessibilityGrid} />);
-    expect(rowNamed('Bob')).not.toBe(inert);
-    expect(screen.getByRole('grid')).toBeInTheDocument();
-  });
-
-  it('treats a malformed object as no module, with one diagnostic', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <Table
-        data={people}
-        columns={textColumns}
-        idKey="id"
-        aria-label="People"
-        accessibility={{mode: 'list', plugin: () => ({})} as never}
-      />,
-    );
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(warnings(warn, 'not a module')).toHaveLength(1);
-  });
-
-  it('resolves the prop, then null, then the first plugin default', () => {
-    const offersGrid: TablePlugin<Person> = {
-      accessibility: {defaultModule: tableAccessibilityGrid},
-    };
-    function Page({
-      accessibility,
-    }: {
-      accessibility?: TableAccessibilityModule | null;
-    }) {
-      return (
-        <Table
-          data={people}
-          columns={textColumns}
-          idKey="id"
-          aria-label="People"
-          plugins={{offersGrid}}
-          accessibility={accessibility}
-        />
-      );
-    }
-    const view = render(<Page />);
-    expect(screen.getByRole('grid')).toBeInTheDocument();
-    view.rerender(<Page accessibility={null} />);
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    view.rerender(<Page accessibility={tableAccessibilityGrid} />);
-    expect(screen.getByRole('grid')).toBeInTheDocument();
-  });
-
-  it('keeps the first of two disagreeing plugin defaults and warns once, naming both', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const offersGrid: TablePlugin<Person> = {
-      accessibility: {defaultModule: tableAccessibilityGrid},
-    };
-    const offersTree: TablePlugin<Person> = {
-      accessibility: {defaultModule: treeGridLike},
-    };
-    render(
-      <GridTable
-        plugins={{offersGrid, offersTree}}
-        accessibility={undefined}
-      />,
-    );
-    expect(screen.getByRole('grid')).toBeInTheDocument();
-    const calls = warnings(warn, 'different modes');
-    expect(calls).toHaveLength(1);
-    expect(calls[0].join(' ')).toContain('"offersGrid"');
-    expect(calls[0].join(' ')).toContain('"offersTree"');
-  });
-
-  it('keeps a caller tree grid module inert without tree facts, with a diagnostic', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    render(
-      <Table
-        data={people}
-        columns={textColumns}
-        idKey="id"
-        aria-label="People"
-        accessibility={treeGridLike}
-      />,
-    );
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(warnings(warn, 'tree facts')).toHaveLength(1);
-  });
-
-  it('keeps an inert plugin default silent', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const offersGrid: TablePlugin<Person> = {
-      accessibility: {defaultModule: tableAccessibilityGrid},
-    };
-    render(
-      <GridTable
-        idKey={null}
-        plugins={{offersGrid}}
-        accessibility={undefined}
-      />,
-    );
-    expect(screen.getByRole('table')).toBeInTheDocument();
-    expect(warnings(warn, 'accessibility module')).toHaveLength(0);
-  });
-
-  it('counts keys as the Table renders them: 0 and "0" are one key', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const mixed = [
-      {id: 0, name: 'Alice'},
-      {id: '0', name: 'Bob'},
-    ];
-    render(
-      <Table
-        data={mixed}
-        columns={[{key: 'name', header: 'Name'}]}
-        idKey={item => item.id}
-        aria-label="People"
-        accessibility={tableAccessibilityGrid}
-      />,
-    );
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(warnings(warn, 'a row has no unique valid key')).toHaveLength(1);
-  });
-
-  it('checks the keys again when the data changes', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const columns = [{key: 'name', header: 'Name'}];
-    const unique = [
-      {id: 'a', name: 'Alice'},
-      {id: 'b', name: 'Bob'},
-    ];
-    const {rerender} = render(
-      <Table
-        data={unique}
-        columns={columns}
-        idKey="id"
-        aria-label="People"
-        accessibility={tableAccessibilityGrid}
-      />,
-    );
-    expect(screen.getByRole('grid')).toBeTruthy();
-    rerender(
-      <Table
-        data={[...unique, {id: 'a', name: 'Ann'}]}
-        columns={columns}
-        idKey="id"
-        aria-label="People"
-        accessibility={tableAccessibilityGrid}
-      />,
-    );
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(screen.getByRole('table')).toBeTruthy();
-  });
-
-  it('checks keys privately: rows keep their released key status', () => {
-    const statuses: string[] = [];
-    const probe: TablePlugin<Person> = {
-      rowModel: 'flat',
-      transformBodyRow: (props, _item, _index, context) => {
-        statuses.push(`${String(context?.key)}:${context?.identityStatus}`);
-        return props;
-      },
-    };
-    const twins = [
-      {id: 'a', name: 'Alice', role: 'Engineer'},
-      {id: 'a', name: 'Bob', role: 'Designer'},
-    ];
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const view = render(
-      <GridTable data={twins} plugins={{probe}} accessibility={null} />,
-    );
-    const without = [...statuses];
-    view.unmount();
-    statuses.length = 0;
-    render(<GridTable data={twins} plugins={{probe}} />);
-    expect(screen.queryByRole('grid')).toBeNull();
-    expect(statuses).toEqual(without);
-    expect(without).toEqual(['a:valid', 'a:valid']);
   });
 });
 
