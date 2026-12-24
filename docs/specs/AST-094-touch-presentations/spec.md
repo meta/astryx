@@ -926,8 +926,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   only claims empty space. A target marked as a grown hit input, such as a
   switch's, shows its parent's box. While the primary pointer is coarse, when
   a finger's, a pen's or a mouse's press begins, a press check reads the
-  pressed control's own box once. A finger that went down on that box keeps
-  the tap for the control, even when the control moves before the click. At
+  pressed control's own box once. When the control moves between the press
+  and the click and still gets the click, a finger that went down on that box
+  keeps the tap for the control. At
   the click, only when the finger landed on the control's band outside its
   box, the check reads the elements under the finger within the control's
   container, in one read. Where the finger is on another target's visible box, that target
@@ -1808,9 +1809,9 @@ respect.
 
 **Amended (pending the owner's decision):** the pressed control's own
 box is read when the press begins, and its neighbors' boxes at the click. So a
-control that moves between the press and the click, such as the Done button of
-List's reorder hint while the hint follows its moved row, keeps the tap the
-finger began on.
+control that moves between the press and the click and still gets the click,
+such as the Done button of List's reorder hint while the hint follows its moved
+row, keeps the tap the finger began on.
 The rule above holds in every other respect.
 
 ### DEC-34 — An owner pass is the last owner step, and no later merge voids it

@@ -10,8 +10,9 @@
  *   a target whose box is under or nearer the finger; `targetUnderFinger`,
  *   that choice, for a group that takes its members' presses
  * @position Core-internal hook for the coarse-only 44 px target, whose band
- *   is CSS (internal/touchHitArea.stylex.ts). It reads layout only at a click
- *   and keeps no module state, so copies of Core share nothing here.
+ *   is CSS (internal/touchHitArea.stylex.ts). It reads the pressed control's
+ *   box at a press and its neighbours' boxes at a click. It keeps no module
+ *   state, so copies of Core share nothing here.
  *   SYNC: internal/touchHitArea.stylex.ts and touchHitArea.test.tsx.
  */
 
@@ -255,8 +256,9 @@ function activate(target: HTMLElement | SVGElement): void {
 /**
  * Checks each tap on `host` until the returned function runs: a finger's, a
  * pen's or a mouse's, while the band exists. The press reads the host's box
- * once: a finger that went down on it keeps the tap for the host, even when
- * the host moves before the click, such as a hint that follows its anchor.
+ * once. A tap that starts on that box stays the host's while its click lands
+ * on the host. This holds after the host moves, such as a hint that follows
+ * its anchor.
  * At the click, `targetUnderFinger` may send a tap on the band on; a keyboard
  * or assistive-technology click (detail 0) goes through.
  */
