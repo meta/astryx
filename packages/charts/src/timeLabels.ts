@@ -423,6 +423,19 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
   const first = display[0];
   const last = display[display.length - 1];
   const interior = display.filter(index => index !== first && index !== last);
+
+  // An end that cannot fit alone drops only itself when the other labels fit
+  // within the cap in their final wording, and every label, worded as it
+  // would be with all of them printed, would fit apart from the dropped ends
+  // crossing the svg's edge. Only printed labels count against the cap.
+  const omitted = [first, last].filter(index => !fitsAlone(index));
+  if (omitted.length > 0 && couldFit(display)) {
+    const kept = display.filter(index => !omitted.includes(index));
+    const labels = kept.length > 0 ? tryRetained(kept) : null;
+    if (labels && fitsBesideDroppedEnds(labelsFor(display), omitted)) {
+      return labels;
+    }
+  }
   // Year steps longer than the window still count: a 5-year boundary can
   // fall inside a 4-year window. A step with no interior boundary drops out.
   const intervals = coarserSteps(step, 2 * DATE_RANGE_LIMIT);
@@ -463,6 +476,30 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
 
   function byOffset(a: number, b: number) {
     return offsets[a] - offsets[b];
+  }
+
+  /**
+   * Whether labels in display order keep the label gap and stay inside the
+   * svg, where only the `dropped` labels may cross its edge.
+   */
+  function fitsBesideDroppedEnds(
+    labels: readonly TimeLabel[],
+    dropped: readonly number[],
+  ): boolean {
+    let previousRight = -Infinity;
+    for (const {index, width} of labels) {
+      const left = offsets[index] - width / 2;
+      const right = offsets[index] + width / 2;
+      const crossesEdge = left < minX || right > maxX;
+      if (
+        (crossesEdge && !dropped.includes(index)) ||
+        left < previousRight + LABEL_GAP
+      ) {
+        return false;
+      }
+      previousRight = right;
+    }
+    return true;
   }
 
   /** Whether two labels keep the label gap between them, wherever they sit. */
