@@ -50,11 +50,18 @@ import {SurfaceContent} from '../Dialog/internal/SurfaceContent';
 import {IconButton} from '../IconButton/IconButton';
 import {
   AccessibilityFocusTargetContext,
+  lastActivation,
+  noteActivation,
   useAccessibilityFocus,
   useAccessibilityFocusReturn,
 } from '../internal/a11y';
 import {baseTargetProps} from '../internal/base';
 import {useLayerContext} from '../Layer/internal/context';
+import {chromeScrollReveal} from '../internal/chromeScrollReveal';
+import {useProvidedChromeScroll} from '../platform/chromeScroll';
+import {MIN_TOUCH_TARGET} from '../platform/constants';
+import {useInsets} from '../platform/insets';
+import {useRevealScrollerContext} from '../platform/keyboardReveal';
 import {useAssistiveTechnologyEnabled} from '../platform/useSystemSettings';
 import {spaceValue} from '../Stack/Stack.styles';
 import {TOOLTIP_TOUCH_SLOP} from '../Tooltip/Tooltip.styles';
@@ -173,7 +180,15 @@ export function Popover({
         : null;
   }
   wasOpen.current = open;
-  const isSheet = kind.current === 'sheet';
+  // On a compact window a popover whose content fits neither side of its trigger opens as the bottom sheet instead of
+  // sliding over the trigger, so the trigger stays in view. Decided as it opens, before the surface shows; a popover
+  // already on screen whose room shrinks (a bar returns) stays a popover and slides: switching then would move focus
+  // and the content mid-interaction.
+  const [noSideSheet, setNoSideSheet] = React.useState(false);
+  if (!open && noSideSheet) {
+    setNoSideSheet(false);
+  }
+  const isSheet = kind.current === 'sheet' || noSideSheet;
 
   // A field that owns this popover (a date field's calendar button) anchors it to the whole field in a layer.
   const anchorTarget = React.useContext(PopoverAnchorContext);
@@ -200,6 +215,7 @@ export function Popover({
     endMeasure(opening.current);
     opening.current = null;
   }, []);
+
   const nameNode = React.useRef<HostInstance | null>(null);
   const closeNode = React.useRef<HostInstance | null>(null);
   const reportClose = React.useCallback((node: HostInstance | null) => {
@@ -338,6 +354,8 @@ export function Popover({
       onTouchStart={markInside}
       onPlaced={onPlaced}
       onLaidOut={onLaidOut}
+      {...(compact && !isPlaced ? {onNoSideFits} : null)}
+      onNaturalHeight={onNaturalHeight}
       a11y={{
         role: 'dialog',
         accessibilityViewIsModal: isModal,
@@ -378,10 +396,46 @@ export function Popover({
     },
     [outerReport],
   );
+  // Focus returns to the trigger when the popover closes, and when the sheet it opened as closes (BottomSheet sends it
+  // to the same trigger, noted as its opener).
+  const sheetOpener = React.useRef<HostInstance | null>(null);
   useAccessibilityFocusReturn(
-    () => (srTrigger ? triggerRef.current : childNode.current),
-    open && !isSheet,
+    () =>
+      (srTrigger ? triggerRef.current : childNode.current) ??
+      sheetOpener.current,
+    open && (!isSheet || noSideSheet),
   );
+
+  // The sheet hugs the same content under its head and over the window's bottom inset. Its head is the handle strip
+  // (BottomSheet.styles `handle.strip`, space.s6) and the close row tucked up into it (a 44 dp target, `close.row`'s
+  // marginTop). Scrolling the trigger up by what the sheet takes keeps it in view above the sheet (a no-op where
+  // nothing scrolls).
+  // A screen whose scroll view takes useScreenScrollProps has no reveal provider: its chrome scroll source reveals.
+  const chromeSource = useProvidedChromeScroll();
+  const scroller =
+    useRevealScrollerContext() ?? chromeScrollReveal(chromeSource);
+  const naturalHeight = React.useRef(0);
+  const onNaturalHeight = React.useCallback((height: number) => {
+    naturalHeight.current = height;
+  }, []);
+  const windowBottom = useInsets().bottom;
+  const sheetRoom =
+    a.tokens.space.s6 +
+    (MIN_TOUCH_TARGET - (a.tokens.space.s6 - a.tokens.space.s1)) +
+    windowBottom +
+    styles.metrics.offset.gap;
+  const onNoSideFits = React.useCallback(() => {
+    // The sheet returns focus to the control noted last (BottomSheet's opener): the trigger.
+    sheetOpener.current =
+      (srTrigger ? triggerRef.current : childNode.current) ?? lastActivation();
+    noteActivation(sheetOpener.current);
+    opening.current = null;
+    setNoSideSheet(true);
+    const below = naturalHeight.current + sheetRoom;
+    anchor.ref.current?.measureInWindow((x, y, width, height) => {
+      void scroller?.reveal({x, y, width, height}, below);
+    });
+  }, [srTrigger, scroller, sheetRoom, anchor.ref]);
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === 'activate') {
       setOpen(!openRef.current);

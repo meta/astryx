@@ -11,6 +11,7 @@ export * from './barTint';
 export * from './barTitleMeasure';
 export * from './base';
 export * from './bottomBarAway';
+export * from './chromeScrollReveal';
 export * from './composites';
 export * from './composition';
 export * from './connectedGroup';

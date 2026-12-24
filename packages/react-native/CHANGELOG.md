@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **On a phone, a drawn popover that fits neither side of its trigger opens as the bottom sheet.** On a compact window
+  (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar included) whose whole content fits
+  neither above nor below its trigger now presents that content in the bottom sheet that `presentation="adaptive"`
+  uses there. The screen's scroll view moves the trigger up by what the sheet takes, so the trigger stays in view above
+  the sheet; this works for `ScreenScroll` and for a scroll view given `useScreenScrollProps` (through the screen's
+  chrome scroll source). The sheet returns focus to the trigger when it closes. Content that fits a side still opens
+  as a popover there, and a wide window still slides the popover over the trigger. Decided as it opens: a popover
+  already on screen whose room shrinks (a tab bar slides back) stays a popover, since switching then would move focus
+  and the content mid-interaction.
 - **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome
   scroll source to another list and back (a feed switch), the source started the scroll value at 0 for every list it
   took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,

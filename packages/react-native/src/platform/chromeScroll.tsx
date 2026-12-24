@@ -41,6 +41,8 @@ import {
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
+import {setChromeScrollReveal} from '../internal/chromeScrollReveal';
+import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -763,6 +765,32 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
   setChromeScrollRest(source, subscribeRest);
+  // So does the reveal (internal/chromeScrollReveal): it scrolls the recorded scroll view so a window rect and the room
+  // under it sit inside the scroll view's visible frame, as ScreenScroll's reveal scroller does.
+  setChromeScrollReveal(source, {
+    reveal: (rect, below) =>
+      new Promise<boolean>(resolve => {
+        const host = (
+          current === null ? null : (scrollHostOf(current) ?? current)
+        ) as {
+          measureInWindow?: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        } | null;
+        if (typeof host?.measureInWindow !== 'function') {
+          resolve(false);
+          return;
+        }
+        host.measureInWindow((_x, y, _width, height) => {
+          const shift = revealShift(rect, below, y, y + height);
+          if (shift <= 0 || !scrollTo(readOffset() + shift, true)) {
+            resolve(false);
+            return;
+          }
+          setTimeout(() => resolve(true), REVEAL_SETTLE_MS);
+        });
+      }),
+  });
   return source;
 }
 

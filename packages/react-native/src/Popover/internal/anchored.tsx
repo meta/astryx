@@ -118,6 +118,12 @@ export interface FloatingSurfaceProps {
    * its position, or, when the position did not move it (no new layout event), the next animation frame after placing.
    */
   onLaidOut?: (() => void) | undefined;
+  /**
+   * With `keepsSide`: called instead of sliding over the anchor when the content fits neither side. The surface stays
+   * unplaced (invisible), so its owner can present the content another way (Popover: the bottom sheet on a compact
+   * window).
+   */
+  onNoSideFits?: (() => void) | undefined;
   /** Grow and fade in from the anchor once placed (see the file comment); omitted, the surface just appears. */
   appear?: {readonly fromScale: number} | undefined;
   /** Called with the surface's natural (uncapped) height whenever it changes (a picker scrolls its field to fit it). */
@@ -171,6 +177,7 @@ export function FloatingSurface({
   nativeID,
   onPlaced,
   onLaidOut,
+  onNoSideFits,
   appear,
   onNaturalHeight,
   capsContent = false,
@@ -320,10 +327,22 @@ export function FloatingSurface({
   // A cap only where the content can scroll inside it; otherwise the clamped placement (whole content, may cover the anchor).
   const fit =
     fitted && (fitted.maxHeight === undefined || capsContent) ? fitted : null;
-  const placed =
-    tooltipPlaced && fit
+  // An owner that presents a content fitting neither side another way gets the call instead of a slid surface.
+  const defers = onNoSideFits !== undefined && fit?.slid === true;
+  const placed = defers
+    ? null
+    : tooltipPlaced && fit
       ? {left: tooltipPlaced.left, top: fit.top}
       : tooltipPlaced;
+  const noSideCallback = React.useRef(onNoSideFits);
+  noSideCallback.current = onNoSideFits;
+  // The fit comes from the content's layout and the layer frame, which arrive in separate updates; the owner hears the
+  // result after the commit that computed it.
+  React.useEffect(() => {
+    if (defers) {
+      noSideCallback.current?.();
+    }
+  }, [defers]);
   const maxHeight = fit?.maxHeight;
   capRef.current = maxHeight;
   const maxWidth = hang
