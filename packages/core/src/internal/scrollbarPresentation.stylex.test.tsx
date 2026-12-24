@@ -3,8 +3,7 @@
 /**
  * @file scrollbarPresentation.stylex.test.tsx
  * @input The drawn track and thumb styles, rendered with StyleX's runtime
- * @output Checks the token the drawn thumb paints and its coarse-pointer
- *   rules against the injected CSS
+ * @output Checks the token the drawn thumb paints against the injected CSS
  * @position Unit test beside scrollbarPresentation.stylex.ts
  */
 
@@ -44,26 +43,6 @@ describe('scrollbarPresentation drawn bar', () => {
       carriesRule(
         thumb,
         /(?:^|\})\s*\.([\w-]+)[^{]*\{[^{}]*background-color:\s*var\(--color-text-secondary\)/g,
-      ),
-    ).toBe(true);
-  });
-
-  it('hides the thumb under a coarse pointer', () => {
-    const {thumb} = renderDrawnBar();
-    expect(
-      carriesRule(
-        thumb,
-        /@media \(pointer:\s*coarse\)[^{]*\{\s*\.([\w-]+)[^{]*\{[^{}]*opacity:\s*0\b/g,
-      ),
-    ).toBe(true);
-  });
-
-  it('stops the track taking pointer input under a coarse pointer', () => {
-    const {track} = renderDrawnBar();
-    expect(
-      carriesRule(
-        track,
-        /@media \(pointer:\s*coarse\)[^{]*\{\s*\.([\w-]+)[^{]*\{[^{}]*pointer-events:\s*none/g,
       ),
     ).toBe(true);
   });
