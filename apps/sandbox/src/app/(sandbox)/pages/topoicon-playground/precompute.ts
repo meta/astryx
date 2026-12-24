@@ -55,15 +55,27 @@ function addInk(cells: Uint8Array, {d, rule}: ExactPath): void {
       segment.kind === 'Z' ? [segment.end] : flattenSegment(segment);
     return points.map((end, i) => [i ? points[i - 1] : segment.p0, end]);
   });
-  for (let row = 0; row < RASTER; row++) {
-    const y = (row + 0.5) * cell;
-    const crossings = edges
-      .filter(([a, b]) => a[1] > y !== b[1] > y)
-      .map(([a, b]) => ({
-        x: a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]),
-        way: b[1] > a[1] ? 1 : -1,
-      }))
-      .sort((a, b) => a.x - b.x);
+  const rows: Array<Array<{x: number; way: number}>> = Array.from(
+    {length: RASTER},
+    () => [],
+  );
+  for (const [a, b] of edges) {
+    const [top, bottom] = a[1] < b[1] ? [a[1], b[1]] : [b[1], a[1]];
+    // One row more on each side: the test below decides.
+    const first = Math.max(0, Math.floor(top / cell - 0.5) - 1);
+    const last = Math.min(RASTER - 1, Math.ceil(bottom / cell - 0.5) + 1);
+    for (let row = first; row <= last; row++) {
+      const y = (row + 0.5) * cell;
+      if (a[1] > y !== b[1] > y) {
+        rows[row].push({
+          x: a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]),
+          way: b[1] > a[1] ? 1 : -1,
+        });
+      }
+    }
+  }
+  for (const [row, crossings] of rows.entries()) {
+    crossings.sort((a, b) => a.x - b.x);
     let winding = 0;
     for (let i = 0; i + 1 < crossings.length; i++) {
       winding += rule === 'evenodd' ? 1 : crossings[i].way;

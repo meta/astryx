@@ -10,10 +10,17 @@
  *   them in workers. No file leaves the browser.
  */
 
+import type {DrawnStyle} from '../engine';
+import {modelBytes, MOST_FILE_BYTES, readModel} from './modelFile';
 import {strokeWidthIn} from './outline';
-import {groupFiles, type IconFiles, type PickedFile} from './pickFiles';
+import {
+  groupFiles,
+  modelFileIn,
+  type IconFiles,
+  type PickedFile,
+} from './pickFiles';
 import {LIMITS, readSvg, RefusedSvg, type SvgDrawing} from './readSvg';
-import type {IconJob, IconResult} from './convertIcon';
+import type {IconResult, ShapeJob} from './shapeIcon';
 import {
   addIcon,
   emptyLibrary,
@@ -21,6 +28,7 @@ import {
   snapshot,
   type UploadedLibrary,
 } from './uploadedLibrary';
+import {workerPool, type Outcome} from './workerPool';
 
 export interface FileNote {
   path: string;
@@ -45,8 +53,9 @@ export interface UploadProgress {
   leftOut: number;
 }
 
-const MOST_WORKERS = 4;
-/** One icon may take this long, in ms. Then its worker is replaced. */
+/** Workers for the Lab steps. pathkit-wasm has one worker of its own. */
+const MOST_WORKERS = 3;
+/** One step of one icon may take this long, in ms. Then its worker is replaced. */
 const TIME_LIMIT = 15_000;
 /** The page draws new icons this often, in ms. */
 const SHOW_EVERY = 400;
@@ -58,6 +67,23 @@ const pause = (): Promise<void> => new Promise(done => setTimeout(done));
 
 const NOT_JOINED = 'its shapes could not be joined into one outline';
 
+const TROUBLE = {
+  late: 'it took too long to convert',
+  crashed: 'the converter stopped on it',
+};
+
+/** An icon that is read. A drawing of a model file is an outline already. */
+interface ReadIcon {
+  name: string;
+  drawings: Partial<
+    Record<DrawnStyle, {path: string; from: SvgDrawing | string}>
+  >;
+  strokeWidth: number | null;
+}
+
+const reasonOf = (error: unknown): string =>
+  error instanceof RefusedSvg ? error.message : 'the browser could not read it';
+
 async function readFile({file}: PickedFile): Promise<SvgDrawing> {
   if (file.size > LIMITS.fileBytes) {
     throw new RefusedSvg(`it is larger than ${LIMITS.fileBytes / 1024} KB`);
@@ -65,7 +91,35 @@ async function readFile({file}: PickedFile): Promise<SvgDrawing> {
   return readSvg(await file.text());
 }
 
-type ReadIcon = Omit<IconJob, 'usualWidth'> & {files: IconFiles};
+/** Reads the icons of a TopoIcon file. */
+async function readModelIcons(
+  {path, file}: PickedFile,
+  refused: FileNote[],
+): Promise<ReadIcon[]> {
+  try {
+    if (file.size > MOST_FILE_BYTES) {
+      throw new RefusedSvg('it is too large');
+    }
+    const bytes = modelBytes(new Uint8Array(await file.arrayBuffer()));
+    const model = readModel(bytes);
+    refused.push(
+      ...model.refused.map(({name, reason}) => ({path: name, reason})),
+    );
+    return model.icons.map(({name, drawings, strokeWidth}) => ({
+      name,
+      strokeWidth,
+      drawings: Object.fromEntries(
+        Object.entries(drawings).map(([style, from]) => [
+          style,
+          {path: name, from},
+        ]),
+      ),
+    }));
+  } catch (error) {
+    refused.push({path, reason: reasonOf(error)});
+    return [];
+  }
+}
 
 /** Reads every file before the first conversion, to learn the usual stroke width. */
 async function readIcons(
@@ -77,13 +131,7 @@ async function readIcons(
     try {
       return file && (await readFile(file));
     } catch (error) {
-      refused.push({
-        path: file?.path ?? '',
-        reason:
-          error instanceof RefusedSvg
-            ? error.message
-            : 'the browser could not read it',
-      });
+      refused.push({path: file?.path ?? '', reason: reasonOf(error)});
       return null;
     }
   };
@@ -98,11 +146,16 @@ async function readIcons(
     // A filled drawing alone is an icon too.
     const first = outline ?? filled;
     if (first) {
+      const {path} = (outline ? files.outline : files.filled) ?? files.outline;
       ready.push({
         name: files.name,
-        outline: first,
-        filled: outline && filled,
-        files,
+        strokeWidth: strokeWidthIn(first),
+        drawings: {
+          outline: {path, from: first},
+          ...(outline &&
+            filled &&
+            files.filled && {filled: {path: files.filled.path, from: filled}}),
+        },
       });
     }
     if (performance.now() - since > SLICE) {
@@ -115,100 +168,38 @@ async function readIcons(
 
 function usualWidthOf(icons: readonly ReadIcon[]): number {
   const widths = icons
-    .flatMap(({outline}) => strokeWidthIn(outline) ?? [])
+    .flatMap(({strokeWidth}) => strokeWidth ?? [])
     .sort((a, b) => a - b);
   return widths[widths.length >> 1] ?? USUAL_STROKE;
 }
 
-/** Gives the jobs to workers, one at a time each. Resolves when all have an answer. */
-function runJobs(
-  jobs: readonly IconJob[],
-  signal: AbortSignal,
-  onResult: (index: number, result: IconResult | 'late') => void,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const running = new Set<Worker>();
-    const timers = new Set<ReturnType<typeof setTimeout>>();
-    let next = 0;
-    const stop = (settle: () => void): void => {
-      running.forEach(worker => worker.terminate());
-      running.clear();
-      timers.forEach(clearTimeout);
-      signal.removeEventListener('abort', cancel);
-      settle();
-    };
-    const cancel = (): void => stop(resolve);
-    const fail = (): void =>
-      stop(() => reject(new Error('The converter did not load')));
-
-    const start = (): void => {
-      const worker = new Worker(
-        new URL('./convert.worker.ts', import.meta.url),
-        {
-          type: 'module',
-        },
-      );
-      running.add(worker);
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let index = -1;
-      const endJob = (): void => {
-        if (timer !== undefined) {
-          clearTimeout(timer);
-          timers.delete(timer);
-        }
-      };
-      const retire = (): void => {
-        worker.terminate();
-        running.delete(worker);
-      };
-      const takeJob = (): void => {
-        if (next >= jobs.length) {
-          retire();
-          if (!running.size) {
-            stop(resolve);
-          }
-          return;
-        }
-        index = next++;
-        timer = setTimeout(() => {
-          endJob();
-          retire();
-          onResult(index, 'late');
-          start();
-        }, TIME_LIMIT);
-        timers.add(timer);
-        worker.postMessage(jobs[index]);
-      };
-      worker.onerror = fail;
-      worker.onmessage = ({
-        data,
-      }: MessageEvent<IconResult | 'ready' | 'failed'>) => {
-        if (!running.has(worker)) {
-          return;
-        }
-        if (data === 'failed') {
-          fail();
-          return;
-        }
-        if (data !== 'ready') {
-          endJob();
-          onResult(index, data);
-        }
-        takeJob();
-      };
-    };
-
-    signal.addEventListener('abort', cancel);
-    if (signal.aborted || !jobs.length) {
-      cancel();
-      return;
-    }
-    const cores = (navigator.hardwareConcurrency || 2) - 1;
-    const count = Math.min(jobs.length, MOST_WORKERS, Math.max(1, cores));
-    for (let i = 0; i < count; i++) {
-      start();
-    }
-  });
+/** The two steps of the conversion, each in its own workers. */
+function openConverter() {
+  const cores = (navigator.hardwareConcurrency || 2) - 1;
+  const outlines = workerPool<SvgDrawing, string | null>(
+    () =>
+      new Worker(new URL('./outline.worker.ts', import.meta.url), {
+        type: 'module',
+      }),
+    1,
+    TIME_LIMIT,
+  );
+  const shapes = workerPool<ShapeJob, IconResult>(
+    () =>
+      new Worker(new URL('./shape.worker.ts', import.meta.url), {
+        type: 'module',
+      }),
+    Math.min(MOST_WORKERS, Math.max(1, cores)),
+    TIME_LIMIT,
+  );
+  return {
+    outlines,
+    shapes,
+    close: () => {
+      outlines.close();
+      shapes.close();
+    },
+  };
 }
 
 /** Converts files and reports the icons as they are ready. */
@@ -217,16 +208,20 @@ export async function convertFiles(
   signal: AbortSignal,
   onProgress: (progress: UploadProgress) => void,
 ): Promise<void> {
-  const {icons, otherFiles, leftOut} = groupFiles(files);
+  const modelFile = modelFileIn(files);
+  const {icons, otherFiles, leftOut} = modelFile
+    ? {icons: [], otherFiles: files.length - 1, leftOut: 0}
+    : groupFiles(files);
   const refused: FileNote[] = [];
   const fixedCorners: string[] = [];
   let library = emptyLibrary();
   let done = 0;
+  let total = modelFile ? 1 : icons.length;
   const report = (status: UploadProgress['status']): void =>
     onProgress({
       status,
       done,
-      total: icons.length,
+      total,
       library: library.names.length ? snapshot(library) : null,
       refused: [...refused],
       fixedCorners: [...fixedCorners],
@@ -234,51 +229,102 @@ export async function convertFiles(
       leftOut,
     });
   report('converting');
-  const read = await readIcons(icons, refused, signal);
+  const read = modelFile
+    ? await readModelIcons(modelFile, refused)
+    : await readIcons(icons, refused, signal);
+  if (modelFile) {
+    total = Math.max(1, read.length);
+  }
   const usualWidth = usualWidthOf(read);
   library = emptyLibrary(usualWidth);
-  done = icons.length - read.length;
+  done = total - read.length;
   let shownAt = -Infinity;
+
+  const converter = openConverter();
+  /** The result of a step, or null with a note about the file. */
+  const resultOf = <Result>(
+    outcome: Outcome<Result>,
+    path: string,
+  ): Result | null => {
+    if ('result' in outcome) {
+      return outcome.result;
+    }
+    if (outcome.trouble !== 'closed') {
+      refused.push({path, reason: TROUBLE[outcome.trouble]});
+    }
+    return null;
+  };
+  const convert = async (icon: ReadIcon): Promise<void> => {
+    const {name, strokeWidth} = icon;
+    const drawings: ShapeJob['drawings'] = {};
+    for (const style of ['outline', 'filled'] as const) {
+      const drawing = icon.drawings[style];
+      if (!drawing) {
+        continue;
+      }
+      const {path, from} = drawing;
+      if (typeof from === 'string') {
+        drawings[style] = from;
+        continue;
+      }
+      const outcome = await converter.outlines.run(from);
+      const d = resultOf(outcome, path);
+      if (d) {
+        drawings[style] = d;
+      } else if ('result' in outcome) {
+        refused.push({path, reason: NOT_JOINED});
+      }
+      if (!d && style === 'outline') {
+        return;
+      }
+    }
+    const path = icon.drawings.outline?.path ?? name;
+    const shaped = resultOf(
+      await converter.shapes.run({name, drawings, strokeWidth, usualWidth}),
+      path,
+    );
+    if (!shaped) {
+      return;
+    }
+    for (const style of shaped.failed) {
+      refused.push({
+        path: icon.drawings[style]?.path ?? name,
+        reason: NOT_JOINED,
+      });
+    }
+    if (shaped.icon) {
+      addIcon(library, shaped.icon);
+      if (!shaped.icon.strokes.outline) {
+        fixedCorners.push(name);
+      }
+    }
+  };
+
+  signal.addEventListener('abort', converter.close);
+  if (signal.aborted) {
+    converter.close();
+  }
   try {
-    await runJobs(
-      read.map(({name, outline, filled}) => ({
-        name,
-        outline,
-        filled,
-        usualWidth,
-      })),
-      signal,
-      (index, result) => {
-        const {files: from, filled} = read[index];
-        done++;
-        if (result === 'late') {
-          refused.push({
-            path: from.outline.path,
-            reason: 'it took too long to convert',
-          });
-        } else {
-          for (const style of result.failed) {
-            const file =
-              style === 'filled' && filled ? from.filled : from.outline;
-            refused.push({path: file?.path ?? from.name, reason: NOT_JOINED});
-          }
-          if (result.icon) {
-            addIcon(library, result.icon);
-            if (!result.icon.strokes.outline) {
-              fixedCorners.push(result.icon.name);
-            }
-          }
+    await Promise.all(
+      read.map(async icon => {
+        await convert(icon);
+        if (signal.aborted) {
+          return;
         }
+        done++;
         if (performance.now() - shownAt > SHOW_EVERY) {
           shownAt = performance.now();
           report('converting');
         }
-      },
+      }),
     );
+    library = finishLibrary(library);
   } catch {
     report('failed');
     return;
+  } finally {
+    signal.removeEventListener('abort', converter.close);
+    converter.close();
   }
-  library = finishLibrary(library);
   report(signal.aborted ? 'cancelled' : 'done');
 }

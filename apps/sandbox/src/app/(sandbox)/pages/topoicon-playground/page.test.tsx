@@ -7,7 +7,7 @@
  * @position TopoIcon playground; the page with the converter in this thread
  */
 
-import {File} from 'node:buffer';
+import {Blob as NodeBlob, File} from 'node:buffer';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
@@ -16,7 +16,9 @@ import initPathKit from 'pathkit-wasm';
 import {act} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {convertIcon, type IconJob} from './upload/convertIcon';
+import {outlineOf} from './upload/outline';
+import type {SvgDrawing} from './upload/readSvg';
+import {shapeIcon, type ShapeJob} from './upload/shapeIcon';
 import TopoIconPlaygroundPage from './page';
 
 // This test project does not compile StyleX, and the test reads no style.
@@ -37,7 +39,7 @@ class LocalWorker {
   static made = 0;
   onmessage: ((event: {data: unknown}) => void) | null = null;
   isRunning = true;
-  constructor() {
+  constructor(readonly url: URL) {
     LocalWorker.made++;
     void kit.then(() => this.answer('ready'));
   }
@@ -46,16 +48,29 @@ class LocalWorker {
       act(() => this.onmessage?.({data}));
     }
   }
-  postMessage(job: IconJob) {
+  postMessage(job: SvgDrawing | ShapeJob) {
     const copy = structuredClone(job);
     // A new task for each job, so the page can answer between them.
-    setTimeout(async () => this.answer(convertIcon(await kit, copy)), 0);
+    setTimeout(async () => {
+      const {pathname} = this.url;
+      if ('drawings' in copy) {
+        expect(pathname).toMatch(/shape\.worker/);
+        this.answer({result: shapeIcon(copy)});
+      } else if (copy.shapes.length === CRASH) {
+        this.answer('crashed');
+      } else {
+        expect(pathname).toMatch(/outline\.worker/);
+        this.answer({result: outlineOf(await kit, copy)});
+      }
+    }, 0);
   }
   terminate() {
     this.isRunning = false;
   }
 }
 
+/** A drawing of this many shapes breaks the worker. */
+const CRASH = 7;
 const LINE = 'fill="none" stroke="currentColor" stroke-width="1.5"';
 const file = (name: string, body: string) =>
   new File(
@@ -110,11 +125,10 @@ const largeIcon = (name: string): string =>
   find('svg[role="img"]', name).innerHTML;
 
 // jsdom's own File has no text().
-async function choose(files: File[]) {
+async function choose(files: File[], label = 'SVG files') {
   await act(async () => root.render(<TopoIconPlaygroundPage />));
-  await settle(() => find('input', 'SVG files'));
-  expect(LocalWorker.made).toBe(0);
-  const input = find<HTMLInputElement>('input', 'SVG files');
+  await settle(() => find('input', label));
+  const input = find<HTMLInputElement>('input', label);
   Object.defineProperty(input, 'files', {value: files, configurable: true});
   await act(async () => {
     input.dispatchEvent(new Event('change', {bubbles: true}));
@@ -144,9 +158,12 @@ afterEach(async () => {
 });
 
 it('shows uploaded icons, moves their sliders and goes back to a library', async () => {
+  await act(async () => root.render(<TopoIconPlaygroundPage />));
+  await settle(() => find('input', 'SVG files'));
+  expect(LocalWorker.made).toBe(0);
   await choose(FILES);
   await settle(() => expect(text()).toContain('2 icons ready.'));
-  expect(text()).toContain('1 file not converted');
+  expect(text()).toContain('1 drawing not converted');
   expect(text()).toContain('words.svg: it has text, which needs a font');
   // The model of the first library is all that the page asked a server for.
   expect(requests).toHaveLength(1);
@@ -186,4 +203,77 @@ it('stops when the person cancels, and keeps the icons that are ready', async ()
   const ready = /Cancelled\. (\d+)/.exec(text())?.[1];
   expect(Number(ready)).toBeGreaterThan(0);
   expect(Number(ready)).toBeLessThan(60);
+});
+
+/** What the page saves when a button is pressed. */
+async function download(button: string): Promise<{name: string; file: File}> {
+  const blobs: Blob[] = [];
+  const names: string[] = [];
+  const revoked = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, {
+      createObjectURL: (blob: Blob) => `blob:${blobs.push(blob)}`,
+      revokeObjectURL: revoked,
+    }),
+  );
+  vi.stubGlobal('Blob', NodeBlob);
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      expect(this.href).toBe('blob:1');
+      names.push(this.download);
+    });
+  await press('button', button);
+  click.mockRestore();
+  await vi.waitFor(() => expect(revoked).toHaveBeenCalledWith('blob:1'), {
+    timeout: 3000,
+  });
+  return {name: names[0], file: new File([blobs[0] as NodeBlob], names[0])};
+}
+
+it('saves the icons and opens both files again, without a request', async () => {
+  await choose(FILES);
+  await settle(() => expect(text()).toContain('2 icons ready.'));
+  await press('button', 'ring');
+  const drawn = largeIcon('ring');
+  const source = await download('Download TopoIcon file');
+  const binary = await download('Download as binary');
+  expect([source.name, binary.name]).toEqual([
+    'topoicon-icons.ts',
+    'topoicon-icons.bin',
+  ]);
+  for (const {file} of [source, binary]) {
+    await act(async () => root.unmount());
+    root = createRoot(document.body.appendChild(document.createElement('div')));
+    await choose([file], 'TopoIcon file');
+    await settle(() => expect(text()).toContain('2 icons ready.'));
+    await press('button', 'ring');
+    expect(largeIcon('ring')).toBe(drawn);
+    const again = await download('Download as binary');
+    expect(await again.file.arrayBuffer()).toEqual(
+      await binary.file.arrayBuffer(),
+    );
+  }
+  expect(requests.every(request => /^GET .*\.bin/.test(request))).toBe(true);
+});
+
+it('says why a TopoIcon file does not open', async () => {
+  await choose([new File(['alert(1)'], 'icons.ts')], 'TopoIcon file');
+  await settle(() =>
+    expect(text()).toContain(
+      'icons.ts is not converted: it is not a TopoIcon file.',
+    ),
+  );
+});
+
+it('goes on after a drawing that stops the converter', async () => {
+  const dot = '<circle cx="12" cy="12" r="4"/>';
+  await choose([
+    file('a.svg', dot),
+    file('breaks.svg', dot.repeat(CRASH)),
+    file('c.svg', dot),
+  ]);
+  await settle(() => expect(text()).toContain('2 icons ready.'));
+  expect(text()).toContain('breaks.svg: the converter stopped on it');
 });

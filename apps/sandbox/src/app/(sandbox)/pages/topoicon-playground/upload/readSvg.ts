@@ -47,6 +47,8 @@ export const LIMITS = {
   fileBytes: 256 * 1024,
   /** Characters of path data in one file. */
   pathLength: 40_000,
+  /** Lines and curves of one drawing. */
+  segments: 4000,
   elements: 2000,
   depth: 40,
   /** How far from the frame a point may be, in frame units. */
@@ -316,6 +318,9 @@ function plainPath(d: string): string {
   if (segments[0]?.kind !== 'M') {
     refuse('its path data is not valid');
   }
+  if (segments.length > LIMITS.segments) {
+    refuse('it has too many curves');
+  }
   return segments
     .map(s => {
       const numbers =
@@ -515,6 +520,7 @@ export function readSvg(text: string): SvgDrawing {
   const shapes: Shape[] = [];
   const colors = new Set<string>();
   let pathLength = 0;
+  let segments = 0;
 
   const visit = (
     element: Element,
@@ -616,6 +622,10 @@ export function readSvg(text: string): SvgDrawing {
     pathLength += d.length;
     if (pathLength > LIMITS.pathLength) {
       refuse('its path data is too long');
+    }
+    segments += d.match(/[A-Z]/g)?.length ?? 0;
+    if (segments > LIMITS.segments) {
+      refuse('it has too many curves');
     }
     checkReach(d, matrix);
     if (

@@ -1,13 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file convertIcon.ts
- * @input The painted shapes of one icon and the pathkit-wasm module
- * @output Exports `convertIcon`: outlines, stroke data and fill choice
- * @position TopoIcon playground upload; the slow part, run in the worker
+ * @file shapeIcon.ts
+ * @input The outlines of one icon as path data
+ * @output Exports `shapeIcon`: packed drawings, stroke data and fill choice
+ * @position TopoIcon playground upload; the slow Lab steps, run in a worker
  */
 
-import type {PathKit} from 'pathkit-wasm';
 import {
   defaultFill,
   holes,
@@ -24,21 +23,23 @@ import {
   type Settings,
 } from '../engine';
 import {fillFor, strokesFor} from '../precompute';
-import {outlineOf, strokeWidthIn} from './outline';
-import type {SvgDrawing} from './readSvg';
+import {packDrawing, type PackedDrawing} from './encodeModel';
 import {
   addDrawing,
   addIcon,
+  withoutSpecks,
   emptyLibrary,
   type ConvertedIcon,
   type UploadedLibrary,
 } from './uploadedLibrary';
 
-/** One icon to convert. An icon always has an outline drawing. */
-export interface IconJob {
+/** One icon to prepare. An icon always has an outline drawing. */
+export interface ShapeJob {
   name: string;
-  outline: SvgDrawing;
-  filled: SvgDrawing | null;
+  /** Even-odd path data in the 24 unit frame. */
+  drawings: Partial<Record<DrawnStyle, string>>;
+  /** The stroke width where the file gives one. */
+  strokeWidth: number | null;
   /** The usual stroke width of the files, for an icon without strokes. */
   usualWidth: number;
 }
@@ -122,33 +123,34 @@ function canMorph(icon: ConvertedIcon, usualWidth: number): boolean {
   }
 }
 
-/** Converts one icon. */
-export function convertIcon(kit: PathKit, job: IconJob): IconResult {
-  const {name, outline, filled, usualWidth} = job;
+/** Prepares one icon. */
+export function shapeIcon(job: ShapeJob): IconResult {
+  const {name, usualWidth} = job;
   const library = emptyLibrary(usualWidth);
   const drawings: ConvertedIcon['drawings'] = {};
   const failed: DrawnStyle[] = [];
-  const draw = (style: DrawnStyle, drawing: SvgDrawing): void => {
-    const d = outlineOf(kit, drawing);
-    if (d && addDrawing(library, name, style, d)) {
-      drawings[style] = d;
+  for (const style of ['outline', 'filled'] as const) {
+    const d = job.drawings[style];
+    if (d === undefined) {
+      continue;
+    }
+    let packed: PackedDrawing | null;
+    try {
+      packed = packDrawing(withoutSpecks(d));
+    } catch {
+      packed = null;
+    }
+    if (packed) {
+      drawings[style] = packed;
+      addDrawing(library, name, style, packed);
     } else {
       failed.push(style);
     }
-  };
-  draw('outline', outline);
-  if (filled) {
-    draw('filled', filled);
   }
   if (!drawings.outline) {
     return {icon: null, failed};
   }
-  const {data, width} = readStrokes(
-    library,
-    name,
-    'outline',
-    strokeWidthIn(outline),
-  );
+  const {data, width} = readStrokes(library, name, 'outline', job.strokeWidth);
   const strokes: ConvertedIcon['strokes'] = {};
   if (data) {
     strokes.outline = data;

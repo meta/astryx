@@ -22,7 +22,7 @@ import type {
 } from '../../../../../../../../packages/lab/src/topoicon/format/types';
 import {RASTER, rasterize} from '../precompute';
 import {mergeCurves} from './mergeCurves';
-import type {Matrix, Shape, SvgDrawing} from './readSvg';
+import {LIMITS, type Matrix, type Shape, type SvgDrawing} from './readSvg';
 
 /** Enlargements to try. Another one can help where joining the shapes fails. */
 const SCALES = [64, 47, 101];
@@ -30,6 +30,26 @@ const SCALES = [64, 47, 101];
 const OVERHANG = 0.02;
 
 const round3 = (v: number): number => Math.round(v * 1000) / 1000 || 0;
+
+/** What Skia may return for one drawing. A usual icon has under 300 segments. */
+const MOST_OUTPUT = {characters: 4_000_000, segments: 50_000};
+/** The memory that the wasm module may take. A usual icon needs 16 MB. */
+const MOST_MEMORY = 256 * 1024 * 1024;
+
+/**
+ * Caps the memory of every wasm module in this thread. pathkit-wasm asks for
+ * more through this method only, and reports a failure when it gets none.
+ */
+export function limitMemory(most = MOST_MEMORY): void {
+  const {prototype} = WebAssembly.Memory;
+  const {grow} = prototype;
+  prototype.grow = function (this: WebAssembly.Memory, pages: number) {
+    if (this.buffer.byteLength + pages * 65_536 > most) {
+      throw new RangeError('The drawing needs too much memory');
+    }
+    return grow.call(this, pages);
+  };
+}
 
 const growthOf = ([a, b, c, d]: Matrix): number =>
   Math.sqrt(Math.abs(a * d - b * c));
@@ -59,11 +79,27 @@ const pointsOf = (s: Segment): Point[] =>
 const write = (s: Segment): string =>
   s.kind + pointsOf(s).flat().map(round3).join(' ');
 
-/** The segments of `path`, divided by `scale`. */
+/** The segments of `path`, divided by `scale`. Throws for output that is not a drawing. */
 function segmentsOf(path: SkPath, scale: number): Segment[] {
   const k = 1 / scale;
+  const text = path.toSVGString();
   // Skia returns lines and curves only, so a scale fits every number.
-  return parse(path.toSVGString()).map(s => {
+  if (
+    text.length > MOST_OUTPUT.characters ||
+    !/^[-+.\deMLQCZ, ]*$/.test(text)
+  ) {
+    throw new RangeError('Skia returned something else than an outline');
+  }
+  const segments = parse(text);
+  const isInReach = (p: Point): boolean =>
+    p.every(v => Math.abs(v) * k <= 2 * LIMITS.reach);
+  if (
+    segments.length > MOST_OUTPUT.segments ||
+    !segments.every(s => pointsOf(s).every(isInReach))
+  ) {
+    throw new RangeError('Skia returned an outline that is out of range');
+  }
+  return segments.map(s => {
     const small = ([x, y]: Point): Point => [x * k, y * k];
     const ends = {p0: small(s.p0), end: small(s.end)};
     return s.kind === 'C'

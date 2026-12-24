@@ -9,11 +9,18 @@
  * @position TopoIcon playground; below the library choice in the controls
  */
 
-import {useRef, useState, type DragEvent} from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type DragEvent,
+  type RefObject,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '@astryxdesign/core/Button';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {HStack} from '@astryxdesign/core/HStack';
+import {Link} from '@astryxdesign/core/Link';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
@@ -24,10 +31,16 @@ import {
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import type {UploadProgress} from './convertFiles';
+import {DownloadPanel} from './DownloadPanel';
 import {filesOfDrop, filesOfInput} from './pickFiles';
 import type {Upload} from './useUpload';
 
 const MOST_NOTES = 50;
+/**
+ * The build copies this file from the installed package: see vite.config.mts.
+ * The router puts the base path in front.
+ */
+const PATHKIT_LICENSE = '/licenses/pathkit-wasm.txt';
 
 const styles = stylex.create({
   drop: {
@@ -52,6 +65,10 @@ function summary(progress: UploadProgress): string {
   const ready = count(library?.names.length ?? 0, 'icon');
   if (status === 'failed') {
     return 'The converter did not load. Check the connection and try again.';
+  }
+  if (!library && progress.refused.length === 1) {
+    const [{path, reason}] = progress.refused;
+    return `${path} is not converted: ${reason}.`;
   }
   if (progress.total === 0) {
     return 'There are no SVG files in what you chose.';
@@ -96,6 +113,7 @@ export function UploadPanel({upload}: {upload: Upload}) {
   const {progress, start, cancel} = upload;
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
+  const model = useRef<HTMLInputElement>(null);
   const [isOver, setIsOver] = useState(false);
   const isBusy = progress?.status === 'converting';
 
@@ -104,15 +122,17 @@ export function UploadPanel({upload}: {upload: Upload}) {
     setIsOver(false);
     start(filesOfDrop(event.dataTransfer));
   };
-  const input = (isFolder: boolean) => (
+  const input = (
+    ref: RefObject<HTMLInputElement | null>,
+    label: string,
+    attributes: ComponentProps<'input'>,
+  ) => (
     <input
-      ref={isFolder ? folder : files}
+      {...attributes}
+      ref={ref}
       type="file"
-      multiple
       hidden
-      accept={isFolder ? undefined : '.svg,image/svg+xml'}
-      webkitdirectory={isFolder ? '' : undefined}
-      aria-label={isFolder ? 'Folder of SVG files' : 'SVG files'}
+      aria-label={label}
       onChange={({currentTarget}) => {
         const chosen = filesOfInput(currentTarget.files ?? []);
         // The same choice again must be a change too.
@@ -139,9 +159,9 @@ export function UploadPanel({upload}: {upload: Upload}) {
       <VStack gap={1}>
         <Text type="label">Your own icons</Text>
         <Text type="supporting" color="secondary">
-          Drop SVG files or a folder here. They stay in this browser: nothing
-          goes to a server. The page converts them for viewing only, and forgets
-          them when you reload.
+          Drop SVG files, a folder or a TopoIcon file here. They stay in this
+          browser: nothing goes to a server, and the page forgets them when you
+          reload. Use only icons that you have the right to use.
         </Text>
       </VStack>
       <HStack gap={2} wrap="wrap">
@@ -155,12 +175,24 @@ export function UploadPanel({upload}: {upload: Upload}) {
           size="sm"
           onClick={() => folder.current?.click()}
         />
+        <Button
+          label="Open a TopoIcon file"
+          size="sm"
+          onClick={() => model.current?.click()}
+        />
         {isBusy && (
           <Button label="Cancel" size="sm" variant="ghost" onClick={cancel} />
         )}
       </HStack>
-      {input(false)}
-      {input(true)}
+      {input(files, 'SVG files', {
+        multiple: true,
+        accept: '.svg,image/svg+xml',
+      })}
+      {input(folder, 'Folder of SVG files', {
+        multiple: true,
+        webkitdirectory: '',
+      })}
+      {input(model, 'TopoIcon file', {accept: '.ts,.js,.mjs,.bin'})}
       {isBusy && (
         <ProgressBar
           label="Converting icons"
@@ -176,7 +208,7 @@ export function UploadPanel({upload}: {upload: Upload}) {
       </Text>
       {progress && (
         <Notes
-          title={`${count(progress.refused.length, 'file')} not converted`}
+          title={`${count(progress.refused.length, 'drawing')} not converted`}
           lines={progress.refused.map(({path, reason}) => `${path}: ${reason}`)}
         />
       )}
@@ -186,6 +218,18 @@ export function UploadPanel({upload}: {upload: Upload}) {
           lines={progress.fixedCorners}
         />
       )}
+      {!isBusy && progress?.library?.bytes && (
+        <DownloadPanel
+          bytes={progress.library.bytes}
+          iconCount={progress.library.names.length}
+        />
+      )}
+      <Text type="supporting" color="secondary">
+        The converter uses PathKit.{' '}
+        <Link href={PATHKIT_LICENSE} isExternalLink type="supporting">
+          Licence of PathKit
+        </Link>
+      </Text>
     </VStack>
   );
 }

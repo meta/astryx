@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 
 /**
- * @file convertIcon.test.ts
+ * @file shapeIcon.test.ts
  * @position TopoIcon playground upload; from SVG text to an icon that morphs
  */
 
@@ -19,8 +19,9 @@ import {
   type Settings,
 } from '../engine';
 import {RASTER, rasterize} from '../precompute';
-import {convertIcon} from './convertIcon';
-import {readSvg} from './readSvg';
+import {limitMemory, outlineOf, strokeWidthIn} from './outline';
+import {readSvg, type SvgDrawing} from './readSvg';
+import {shapeIcon} from './shapeIcon';
 import {addIcon, emptyLibrary, finishLibrary} from './uploadedLibrary';
 
 let kit: PathKit;
@@ -36,10 +37,14 @@ const svg = (body: string, attributes = ''): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" ${attributes}>${body}</svg>`;
 
 function convert(outline: string, filled?: string) {
-  const {icon, failed} = convertIcon(kit, {
+  const drawing = readSvg(outline);
+  const {icon, failed} = shapeIcon({
     name: 'icon',
-    outline: readSvg(outline),
-    filled: filled ? readSvg(filled) : null,
+    drawings: {
+      outline: outlineOf(kit, drawing) ?? '',
+      ...(filled && {filled: outlineOf(kit, readSvg(filled)) ?? ''}),
+    },
+    strokeWidth: strokeWidthIn(drawing),
     usualWidth: 2,
   });
   const library = emptyLibrary();
@@ -63,7 +68,7 @@ function inkOf(source: string, change: Partial<Settings> = {}) {
   };
 }
 
-describe('convertIcon', () => {
+describe('outlineOf and shapeIcon', () => {
   it.each([
     ['path', '<path d="M4 4H20V20H4Z"/>', 128],
     ['rect', '<rect x="4" y="4" width="16" height="16"/>', 128],
@@ -196,22 +201,26 @@ describe('convertIcon', () => {
     const ring = svg(`<circle cx="12" cy="12" r="8" ${LINE}/>`);
     const {icon} = convert(ring, svg('<circle cx="12" cy="12" r="9"/>'));
     expect(icon?.fill?.overlap).toBeGreaterThan(0.97);
-    expect(icon?.drawings.filled).toMatch(/^M/);
+    expect(icon?.drawings.filled?.surfaces).toHaveLength(1);
   });
 
   it('merges the many short curves that joining makes', () => {
     const {icon} = convert(svg(`<circle cx="12" cy="12" r="8" ${LINE}/>`));
-    const curves = icon?.drawings.outline?.match(/[CQL]/g) ?? [];
-    expect(curves.length).toBeLessThanOrEqual(12);
+    const [ring] = icon?.drawings.outline?.surfaces ?? [];
+    expect(ring.holes).toHaveLength(1);
+    expect(ring.outer.segments.length).toBeLessThanOrEqual(6);
   });
 });
 
 it('keeps hostile names away from the prototype', () => {
   const {icon} = convert(svg('<circle cx="12" cy="12" r="9"/>'));
   const library = emptyLibrary();
-  for (const name of ['__proto__', 'constructor']) {
+  for (const name of ['toString', 'constructor']) {
     addIcon(library, {...icon!, name});
     expect(buildIcon(library, name, AS_DRAWN).ink).toMatch(/^M/);
+    expect(
+      buildIcon(finishLibrary(library), name, {...AS_DRAWN, weight: 700}).ink,
+    ).toMatch(/^M/);
   }
   expect(Object.keys(library.model.icons)).toHaveLength(2);
   expect(({} as Record<string, unknown>).variants).toBeUndefined();
@@ -226,4 +235,43 @@ it('shows an icon whose strokes the graph cannot read', () => {
       buildIcon(finishLibrary(library), 'icon', {...AS_DRAWN, ...change}).ink,
     ).toMatch(/^M/);
   }
+});
+
+describe('what Skia returns', () => {
+  const square: SvgDrawing = readSvg(svg('<path d="M4 4H20V20H4Z"/>'));
+  /** A kit whose outlines all have this path data. */
+  const returning = (text: string): PathKit => ({
+    ...kit,
+    NewPath: () =>
+      Object.assign(Object.create(kit.NewPath()), {
+        toSVGString: () => text,
+        delete: () => {},
+      }),
+    FromSVGString: d =>
+      Object.assign(Object.create(kit.FromSVGString(d)), {
+        toSVGString: () => text,
+        delete: () => {},
+      }),
+  });
+
+  it.each([
+    ['not a number', 'M0 0LNaN 5L5 5Z'],
+    ['far away', 'M0 0L9e30 5L5 5Z'],
+    ['other text', 'M0 0<script>'],
+    ['too many segments', `M0 0${'L1 1L0 0'.repeat(30_000)}`],
+  ])('is refused when it has %s', (_, text) => {
+    expect(() => outlineOf(returning(text), square)).toThrow(RangeError);
+  });
+
+  it('cannot take more memory than the limit', () => {
+    const {grow} = WebAssembly.Memory.prototype;
+    try {
+      limitMemory(4 * 65_536);
+      const memory = new WebAssembly.Memory({initial: 1, maximum: 100});
+      expect(memory.grow(3)).toBe(1);
+      expect(() => memory.grow(1)).toThrow(RangeError);
+    } finally {
+      WebAssembly.Memory.prototype.grow = grow;
+    }
+  });
 });

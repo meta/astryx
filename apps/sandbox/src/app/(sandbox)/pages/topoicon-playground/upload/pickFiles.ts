@@ -3,8 +3,9 @@
 /**
  * @file pickFiles.ts
  * @input What a person chose or dropped: files and folders
- * @output Exports `filesOfInput`, `filesOfDrop` and `groupFiles`, which finds
- *   the icons and joins the outline and filled drawings of one icon
+ * @output Exports `filesOfInput`, `filesOfDrop`, `modelFileIn` and
+ *   `groupFiles`, which finds the icons and joins the outline and filled
+ *   drawings of one icon
  * @position TopoIcon playground upload; reads names and paths, never contents
  */
 
@@ -73,7 +74,10 @@ export async function filesOfDrop(data: DataTransfer): Promise<PickedFile[]> {
     const entry = waiting.pop();
     if (entry?.isDirectory) {
       waiting.push(...(await childrenOf(entry as FileSystemDirectoryEntry)));
-    } else if (entry && isSvg(entry.name)) {
+    } else if (
+      entry &&
+      (isSvg(entry.name) || !entry.fullPath.includes('/', 1))
+    ) {
       const file = await new Promise<File>((resolve, reject) =>
         (entry as FileSystemFileEntry).file(resolve, reject),
       );
@@ -84,6 +88,16 @@ export async function filesOfDrop(data: DataTransfer): Promise<PickedFile[]> {
 }
 
 const isSvg = (path: string): boolean => /\.svg$/i.test(path);
+
+/** The TopoIcon file in a choice: one file with its ending, and no SVG file. */
+export function modelFileIn(files: readonly PickedFile[]): PickedFile | null {
+  const [found, ...more] = files.filter(({path}) =>
+    /\.(?:bin|js|mjs|ts)$/i.test(path),
+  );
+  return found && !more.length && !files.some(({path}) => isSvg(path))
+    ? found
+    : null;
+}
 
 /** Splits a path into the icon's name and the style that its ending or folder names. */
 function readPath(path: string): {
@@ -120,8 +134,10 @@ export function groupFiles(files: readonly PickedFile[]): {
     file,
     ...readPath(file.path),
   }));
-  const names = new Set<string>();
-  const nameFor = (stem: string, folder: string): string => {
+  // A model file cannot hold this name.
+  const names = new Set(['__proto__']);
+  const nameFor = (text: string, folder: string): string => {
+    const stem = text.replace(/\p{Surrogate}/gu, '\ufffd') || 'icon';
     let name = names.has(stem) && folder ? `${folder}/${stem}` : stem;
     for (let i = 2; names.has(name); i++) {
       name = `${stem} ${i}`;
