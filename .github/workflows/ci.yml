@@ -3004,7 +3004,7 @@ jobs:
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
-          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, its API delta was unavailable, or a new Core component or hook page shows no docsite example. Its log names each item and what to do (spec:AST-017 FR7, DEC-36; architecture:knowledge-contracts INV34)."
           exit 1
 
       - name: Require expected test-owner outcomes

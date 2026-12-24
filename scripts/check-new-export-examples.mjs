@@ -23,7 +23,8 @@ const git = (...args) =>
 
 /**
  * What a commit holds for the check: Core's source files, its `exports` keys,
- * and the hook names `hooks/index.ts` exports.
+ * the hook names `hooks/index.ts` exports, and every name a Core docs file
+ * declares (its file name and each `name:` in it).
  */
 export function coreAt(ref) {
   const files = git(
@@ -39,7 +40,30 @@ export function coreAt(ref) {
   const hooks = [...barrel.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap(
     m => m[1].match(/\buse[A-Z]\w*/g) ?? [],
   );
+  const docs = files.split('\n').filter(file => file.endsWith('.doc.mjs'));
+  const declared = git(
+    'grep',
+    '-h',
+    '-o',
+    '-E',
+    'name: *[\'"](use[A-Z]|[A-Z])[A-Za-z0-9]*[\'"]',
+    ref,
+    '--',
+    ...docs,
+  );
+  const names = [
+    ...docs.map(file =>
+      file
+        .split('/')
+        .pop()
+        .replace(/\.doc\.mjs$/, ''),
+    ),
+    ...declared
+      .split('\n')
+      .map(line => line.replace(/^.*name: *['"]|['"]$/g, '')),
+  ];
   return {
+    names: new Set(names.map(name => name.replace(/^XDS/, ''))),
     files: new Set(files.split('\n')),
     entries: new Set(Object.keys(pkg.exports ?? {})),
     hooks: new Set(hooks),
@@ -49,7 +73,8 @@ export function coreAt(ref) {
 /**
  * New Core components and hooks with no docs page, or whose page shows no
  * example: a hook needs a live one, a component a live or a setup one. A page
- * is new when its docs file is; a component entry `./Name` with its own
+ * is new when its docs file is new and no docs file at the base declares its
+ * name, so a moved or renamed docs file is not a new page; a component entry `./Name` with its own
  * `Name/Name.tsx` and a hook `hooks/index.ts` exports are new when the base
  * lacks them.
  */
@@ -57,7 +82,8 @@ export function missingExamples(index, base, head) {
   const pages = index.packages?.[CORE] ?? {};
   const missing = [];
   for (const [name, page] of Object.entries(pages)) {
-    if (page.doc == null || base.files.has(page.doc)) continue;
+    if (page.doc == null || base.files.has(page.doc) || base.names.has(name))
+      continue;
     if (page.live === 0 && (page.isHook || page.setup === 0)) {
       missing.push({name, kind: page.isHook ? 'hook' : 'component'});
     }

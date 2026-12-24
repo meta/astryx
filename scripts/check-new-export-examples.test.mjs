@@ -12,7 +12,8 @@ import {missingExamples} from './check-new-export-examples.mjs';
 
 const index = pages => ({packages: {'@astryxdesign/core': pages}});
 const page = (doc, isHook, live, setup) => ({doc, isHook, live, setup});
-const core = ({files = [], entries = [], hooks = []} = {}) => ({
+const core = ({files = [], entries = [], hooks = [], names = []} = {}) => ({
+  names: new Set(names),
   files: new Set(files),
   entries: new Set(entries),
   hooks: new Set(hooks),
@@ -49,6 +50,19 @@ describe('missingExamples', () => {
       },
     };
     expect(missingExamples(pages, core(), core())).toEqual([]);
+  });
+});
+
+describe('missingExamples, a moved docs file', () => {
+  it('passes a page whose docs file moved when the base declares its name', () => {
+    const pages = index({
+      TableBody: page('src/Table/body/TableBody.doc.mjs', false, 0, 0),
+    });
+    const base = core({
+      files: ['src/Table/TableBody.doc.mjs'],
+      names: ['TableBody'],
+    });
+    expect(missingExamples(pages, base, core())).toEqual([]);
   });
 });
 
