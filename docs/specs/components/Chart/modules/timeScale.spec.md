@@ -17,6 +17,9 @@ verified_by:
     packages/charts/src/ChartGrid.test.tsx,
     packages/charts/src/ChartTooltip.test.tsx,
     packages/charts/src/marks/marks.test.tsx,
+    packages/charts/src/timeScale.test.ts,
+    packages/charts/src/timeLabels.test.ts,
+    packages/charts/src/timeBars.test.ts,
   ]
 parent_component: component:Chart
 references:
@@ -47,7 +50,10 @@ references:
     "packages/charts/src/ChartAxis.tsx",
     "packages/charts/src/ChartGrid.tsx",
     "packages/charts/src/ChartTooltip.tsx",
-    "packages/charts/src/marks/bar.tsx"
+    "packages/charts/src/marks/bar.tsx",
+    "packages/charts/src/timeScale.ts",
+    "packages/charts/src/timeLabels.ts",
+    "packages/charts/src/timeBars.ts"
   ]
 }
 ```
