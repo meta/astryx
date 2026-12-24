@@ -157,9 +157,10 @@ invariant says otherwise.
     rules as a corner that shows whole.
   - Softer corners (`k` above 1): radii stay concentric outside the blend. The
     two edges of a stroke corner, and other corners with the same arc centre
-    and direction, form one group. Every radius in a group grows by `r·(k − 1)`, or by less
-    when one member has no room on its sides. A sharp inner edge starts from
-    the outer radius less `w`, and is round only above 0.
+    and direction, form one group. Every radius in a group grows by
+    `r·(k − 1)`, or by less when one member has no room on its sides. A sharp
+    inner edge starts from the outer radius less `w`, and is round only
+    above 0.
   - Over a change of `cornerBlend` (0.1) in `k` from 1, a drawn corner becomes
     its redrawn arc evenly, on both edges of the stroke together. Outside this
     blend, a redrawn corner is a true arc. A corner that a gap in the ink cuts
@@ -283,14 +284,14 @@ Paths are under `packages/lab/src/topoicon/`.
 
 ## Verification
 
-| Invariant  | Evidence                                                              | Failure signal                                |
-| ---------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
-| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
-| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
-| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `roundness.test.ts`        | An unpaired stroke or arcs off one centre     |
-| INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
-| INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
-| INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |
-| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts` | A part that fuses mid-tween                   |
-| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`        | A titled icon without a name                  |
+| Invariant  | Evidence                                                                            | Failure signal                                |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`                          | A re-encoded exact path or a delta over 0.02u |
+| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                                             | An undeclared axis type-checks                |
+| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`                        | A closed hole or a clipped variant            |
+| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `pathBlend.test.ts`, `roundness.test.ts` | An unpaired stroke or arcs off one centre     |
+| INV15      | `modifiers.test.ts`                                                                 | A sliver next to a knockout                   |
+| INV17      | `pixel.test.ts`                                                                     | A lost part or a closed counter               |
+| INV18      | `colorRoles.test.ts`                                                                | An authored role overridden                   |
+| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts`               | A part that fuses mid-tween                   |
+| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`                      | A titled icon without a name                  |
