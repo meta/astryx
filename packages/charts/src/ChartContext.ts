@@ -21,6 +21,27 @@ export function useChart(): ChartContext {
   return ctx;
 }
 
+export const ChartMixedSignYContext = createSharedContext(
+  'ChartMixedSignYContext',
+  1,
+  false,
+);
+
+export function useChartYAxisZero() {
+  const {height, yBandScale, yScale} = useChart();
+  const mixedSign = useContext(ChartMixedSignYContext);
+  const [start, end] = yScale.domain();
+  if (
+    yBandScale ||
+    height === 0 ||
+    Math.min(start, end) > 0 ||
+    Math.max(start, end) < 0
+  ) {
+    return null;
+  }
+  return {offset: yScale(0), mixedSign};
+}
+
 /**
  * The locale, calendar and "No data" text that Chart resolves for its value
  * text. ChartTooltip reads it, so the tooltip and the hidden data table of

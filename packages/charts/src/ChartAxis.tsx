@@ -49,7 +49,11 @@ import {
   type CategoryLabelPlan,
   type PlannedLabel,
 } from './categoryLabelFit';
-import {useChart} from './ChartContext';
+import {useChart, useChartYAxisZero} from './ChartContext';
+import {
+  zeroBaselineProps,
+  zeroBaselineStyles,
+} from './privateAttributes/chartZeroBaseline.stylex';
 import {
   ChartLabelRoomContext,
   sideBandCenters,
@@ -467,21 +471,31 @@ export function ChartAxis({
         ? `translate(${width},0)`
         : undefined;
 
-  // For the bottom axis, draw the axis line at y=0 when the domain spans
-  // negative values (so the axis line still represents zero, not the chart edge).
-  const axisLineY = (() => {
-    // Categorical y (e.g. heatmap rows): there is no meaningful zero, and the
-    // linear yScale is degenerate — anchor the bottom edge line to the plot edge
-    // so it frames the grid instead of cutting across the cells.
-    if (position !== 'bottom' || yBandScale) {
-      return 0;
-    }
-    const domain = yScale.domain();
-    if (domain[0] < 0 && domain[1] > 0) {
-      return yScale(0) - height;
-    }
-    return 0;
-  })();
+  // Below the top edge, the bottom axis can also be the zero guide.
+  // At the top edge, leave the bottom axis in its normal position.
+  const zero = useChartYAxisZero();
+  const lineAtZero =
+    zero != null &&
+    ((position === 'bottom' && zero.offset > 0) ||
+      (position === 'top' && zero.offset === 0));
+  const axisLineY =
+    position === 'bottom' && lineAtZero ? zero.offset - height : 0;
+  const axisLine = renderAxisLine && (
+    <line
+      x1={0}
+      x2={isHorizontal ? width : 0}
+      y1={isHorizontal ? axisLineY : 0}
+      y2={isHorizontal ? axisLineY : height}
+      {...(lineAtZero && zeroBaselineProps)}
+      {...stylex.props(
+        styles.axisLine,
+        lineAtZero &&
+          (zero.mixedSign
+            ? zeroBaselineStyles.mixedSignStroke
+            : zeroBaselineStyles.guideStroke),
+      )}
+    />
+  );
 
   const tickTransition = animated
     ? 'transform 150ms linear, opacity 150ms ease'
@@ -494,15 +508,7 @@ export function ChartAxis({
         transform={transform}
         role="group"
         aria-label={`${position} axis`}>
-        {renderAxisLine && (
-          <line
-            x1={0}
-            x2={isHorizontal ? width : 0}
-            y1={isHorizontal ? axisLineY : 0}
-            y2={isHorizontal ? axisLineY : height}
-            {...stylex.props(styles.axisLine)}
-          />
-        )}
+        {axisLine}
         {category.labels.some(label => label.text.trim() !== '') && (
           <g
             ref={probeRef}
@@ -550,15 +556,7 @@ export function ChartAxis({
           ? position
           : undefined,
       )}>
-      {renderAxisLine && (
-        <line
-          x1={0}
-          x2={isHorizontal ? width : 0}
-          y1={isHorizontal ? axisLineY : 0}
-          y2={isHorizontal ? axisLineY : height}
-          {...stylex.props(styles.axisLine)}
-        />
-      )}
+      {axisLine}
       {ticks.map(({value, offset, label}) => {
         // Key off the raw tick value, not the formatted label: distinct ticks
         // can format (or truncate) to the same string and would collide as keys.

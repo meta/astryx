@@ -70,7 +70,7 @@ export const docs = {
       name: 'horizontal',
       type: 'boolean',
       description:
-        'Whether to draw horizontal guides at continuous y ticks other than zero.',
+        'Whether to draw horizontal guides at continuous y ticks. A visible axis stroke at zero replaces the zero guide. When the plotted values extend above and below zero, the zero line stands out.',
       default: 'true',
     },
     {
