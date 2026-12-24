@@ -1745,7 +1745,7 @@ describe('ci admission', () => {
       id,
       endedAt,
       waited,
-      {jobs = 12, admission = 'success'} = {},
+      {jobs = 12, admission = 'success', turnedAway = false} = {},
     ) => ({
       id,
       status: 'in_progress',
@@ -1770,7 +1770,23 @@ describe('ci admission', () => {
               name: 'admission',
               status: 'completed',
               conclusion: admission,
-              steps: [],
+              // A pull-request run admission turned away at its longest wait
+              // ends in success: its stop step said why and failed nothing
+              // (spec:AST-030 FR7).
+              steps: turnedAway
+                ? [
+                    {
+                      name: 'Stop when CI is full at the longest wait',
+                      status: 'completed',
+                      conclusion: 'success',
+                    },
+                    {
+                      name: 'Admit the run',
+                      status: 'completed',
+                      conclusion: 'skipped',
+                    },
+                  ]
+                : [],
             },
         ...busy(jobs),
       ],
@@ -1865,6 +1881,9 @@ describe('ci admission', () => {
         startedRun(83, 9, 6),
         // A run CI was full for: its admission failed, so it never started.
         startedRun(84, 9, 12, {admission: 'failure'}),
+        // A pull-request run admission turned away: its admission succeeded
+        // without admitting it, so it never started either.
+        startedRun(87, 9, 12, {turnedAway: true}),
         // A main check that waited its longest.
         {...startedRun(85, 9, 15), event: 'workflow_dispatch'},
       ]);

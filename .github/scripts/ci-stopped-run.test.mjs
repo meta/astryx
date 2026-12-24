@@ -17,6 +17,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {AT_LIMIT_STOP_STEP} from '../actions/ci-admission/count.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const ci = yaml.parse(
@@ -204,6 +205,9 @@ describe('a pull-request run that CI stops (spec:AST-030 FR7, FR16)', () => {
     expect(go.id).toBe('go');
     expect(go.if).toBe("steps.rest.outputs.full != 'true'");
     expect(go.run).toBe('echo "go=true" >> "$GITHUB_OUTPUT"');
+    // The count reads this step to tell a run admission turned away, which
+    // ends in success, from one that started at its longest wait.
+    expect(admission.steps.at(-2).name).toBe(AT_LIMIT_STOP_STEP);
     // No job decides from admission's result, which succeeds for a run that
     // stopped.
     expect(
