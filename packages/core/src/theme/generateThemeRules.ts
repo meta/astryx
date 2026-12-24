@@ -161,14 +161,15 @@ const INVERTED = `[data-${dataAttrNamespace}-media="inverted"]`;
 const IN_DARK_SURFACE = `[data-${dataAttrNamespace}-media="dark"] *`;
 const IN_LIGHT_SURFACE = `[data-${dataAttrNamespace}-media="light"] *`;
 
-/**
- * A surface marked `inverted` takes the side its theme's fill takes on a light
- * page, and inside a dark surface the side it takes on a dark page.
- */
+/** Whether the theme writes side rules for a surface marked `inverted`. */
 function marksInverted(): boolean {
   return invertedSides?.light != null && invertedSides.dark != null;
 }
 
+/**
+ * A surface marked `inverted` takes the side its theme's fill takes on a light
+ * page, and inside a dark surface the side it takes on a dark page.
+ */
 function invertedAlias(side: MediaSide): string | null {
   if (!marksInverted() || invertedSides == null) {
     return null;
