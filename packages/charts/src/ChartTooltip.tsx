@@ -156,7 +156,7 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
-  hoverBand: {
+  hoverTint: {
     fill: colorVars['--color-tint-hover'],
     opacity: 0.06,
     pointerEvents: 'none',
@@ -258,25 +258,24 @@ function fitsOnRight(
   return rightX + cardWidth <= viewportWidth - margin;
 }
 
-/**
- * The tint rectangle that marks a hovered bar band. Its four corners are
- * quarter circles of the theme radius the chart resolves, capped at half the
- * rectangle's width and height and rounded down, as a bar's corners are.
- * Internal to Charts.
- */
-export function HoverBand({
-  x,
-  y,
-  width,
-  height,
-}: {
+interface TintBox {
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
-}) {
-  const {innerRadius} = useContext(ChartBarShapeContext);
-  const radius = cornerRadius(undefined, innerRadius, width, height);
+}
+
+/**
+ * The hover tint: a rectangle in the theme's hover tint color, which takes no
+ * pointer events. Square without a `radius`. Internal to Charts.
+ */
+export function HoverTint({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: TintBox & {readonly radius?: number}) {
   return (
     <rect
       x={x}
@@ -285,7 +284,23 @@ export function HoverBand({
       height={height}
       rx={radius}
       ry={radius}
-      {...stylex.props(styles.hoverBand)}
+      {...stylex.props(styles.hoverTint)}
+    />
+  );
+}
+
+/**
+ * The tint rectangle that marks a hovered bar band. Its four corners are
+ * quarter circles of the theme radius the chart resolves, capped at half the
+ * rectangle's width and height and rounded down, as a bar's corners are.
+ * Internal to Charts.
+ */
+export function HoverBand(box: TintBox) {
+  const {innerRadius} = useContext(ChartBarShapeContext);
+  return (
+    <HoverTint
+      {...box}
+      radius={cornerRadius(undefined, innerRadius, box.width, box.height)}
     />
   );
 }
