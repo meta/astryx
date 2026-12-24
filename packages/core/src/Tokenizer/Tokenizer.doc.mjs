@@ -946,6 +946,8 @@ export const docsDense = {
       "Fired on selection change. Change arg names affected item+type ('add'|'create'|'remove'; 'reorder' never emitted). Clear all and sheet Save report one change for several items (Clear all names the last removed); diff items vs previous value for all changes.",
     hasCreate:
       'Enable free-text token creation. Shows "Create" dropdown option for unmatched typed text.',
+    delimiters:
+      "w/ hasCreate, splits typed+pasted text into tokens: strings (longest first) or a RegExp. Line breaks split only if listed, else become spaces; pass [',', '\\n'] for a pasted spreadsheet column. Trims, skips empty+duplicate values, drops past maxEntries; text after the last delimiter stays. One onChange 'create' w/ items. Sheet does not split yet.",
     placeholder: 'Input placeholder. Only shown when no tokens selected.',
     maxEntries:
       'Max selections allowed. At limit the input is visually hidden but stays focusable; Backspace still removes the last token.',
