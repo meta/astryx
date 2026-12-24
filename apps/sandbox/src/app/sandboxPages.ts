@@ -353,6 +353,12 @@ export const categories: SandboxCategory[] = [
           'Every motion proposal as a working before-and-after, with the durations, curves and springs tunable live',
       },
       {
+        name: 'TopoIcon Playground',
+        href: '/pages/topoicon-playground/',
+        description:
+          'Change the size, weight, corners, line ends, fill, second colour and pixel grid of Lucide, Heroicons and Phosphor icons at once',
+      },
+      {
         name: 'Foundations',
         href: '/pages/doc-preview/',
         description:
