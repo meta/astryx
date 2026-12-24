@@ -1324,7 +1324,6 @@ function buildTimeBarGroups(
   if (!time || !series.some(s => s.type === 'bar')) {
     return null;
   }
-  const hasWidth = (time.barGroupWidth ?? 0) > 0;
   const pointsByRow = series.map(s => {
     const rows = new Map<number, ResolvedPoint>();
     for (const point of (s._uid && layout.resolved.get(s._uid)) || []) {
@@ -1338,6 +1337,7 @@ function buildTimeBarGroups(
     number,
     {
       center: number;
+      instant: number;
       rows: {index: number; hasBar: boolean}[];
       points: Map<number, ChartPointerEvent['nearest']>;
     }
@@ -1355,7 +1355,8 @@ function buildTimeBarGroups(
         continue;
       }
       if (s.type === 'bar') {
-        if (hasWidth && barPoint == null && isFinitePoint(point)) {
+        // A bar that draws nothing has no position (bar.tsx).
+        if (barPoint == null && isFinitePoint(point)) {
           barPoint = {...point, seriesKey: s._uid};
         }
       } else if (
@@ -1373,18 +1374,13 @@ function buildTimeBarGroups(
     const instant = timeInstant(data[index][xKey]);
     let group = byInstant.get(instant);
     if (!group) {
-      group = {center, rows: [], points: new Map()};
+      group = {center, instant, rows: [], points: new Map()};
       byInstant.set(instant, group);
     }
     group.rows.push({index, hasBar: barPoint != null});
     group.points.set(index, nearest);
   }
-  return [...byInstant].map(([instant, group]) => ({
-    center: group.center,
-    instant,
-    rows: group.rows,
-    points: group.points,
-  }));
+  return [...byInstant.values()];
 }
 
 /** The resolved point of the row the pointer selects: the nearest group's bar row first. */
