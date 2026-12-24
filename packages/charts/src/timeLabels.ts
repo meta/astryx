@@ -98,8 +98,8 @@ function fieldsFor(
   timeZone: string,
   calendar: CalendarSystem,
 ): DateTimeFields {
-  // Intl has no month names for the ISO 8601 calendar; its dates are
-  // Gregorian, so they are written with Gregorian names.
+  // ISO 8601 dates use the locale's Gregorian date pattern, as Core does.
+  // Week numbering does not affect labels.
   const options: DateTimeFields = {
     calendar: calendar === 'iso8601' ? 'gregory' : calendar,
     timeZone,
