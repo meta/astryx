@@ -138,25 +138,25 @@ function niceStep(span: number, count: number): number {
   return factor * power;
 }
 
-const STEP_TABLE: ReadonlyArray<readonly [TimeUnit, number, number]> = [
-  ['second', 1, SECOND],
-  ['second', 5, 5 * SECOND],
-  ['second', 15, 15 * SECOND],
-  ['second', 30, 30 * SECOND],
-  ['minute', 1, MINUTE],
-  ['minute', 5, 5 * MINUTE],
-  ['minute', 15, 15 * MINUTE],
-  ['minute', 30, 30 * MINUTE],
-  ['hour', 1, HOUR],
-  ['hour', 3, 3 * HOUR],
-  ['hour', 6, 6 * HOUR],
-  ['hour', 12, 12 * HOUR],
-  ['day', 1, DAY],
-  ['day', 2, 2 * DAY],
-  ['week', 1, WEEK],
-  ['month', 1, MONTH],
-  ['month', 3, 3 * MONTH],
-  ['year', 1, YEAR],
+const STEP_TABLE: ReadonlyArray<readonly [TimeUnit, number]> = [
+  ['second', 1],
+  ['second', 5],
+  ['second', 15],
+  ['second', 30],
+  ['minute', 1],
+  ['minute', 5],
+  ['minute', 15],
+  ['minute', 30],
+  ['hour', 1],
+  ['hour', 3],
+  ['hour', 6],
+  ['hour', 12],
+  ['day', 1],
+  ['day', 2],
+  ['week', 1],
+  ['month', 1],
+  ['month', 3],
+  ['year', 1],
 ];
 
 const UNIT_DURATION: Record<TimeUnit, number> = {
@@ -188,8 +188,11 @@ export function chooseTimeStep(
     return null;
   }
   const target = (hi - lo) / count;
+  const durations = STEP_TABLE.map(
+    ([unit, count]) => UNIT_DURATION[unit] * count,
+  );
   let i = 0;
-  while (i < STEP_TABLE.length && STEP_TABLE[i][2] <= target) {
+  while (i < durations.length && durations[i] <= target) {
     i++;
   }
   if (i === STEP_TABLE.length) {
@@ -203,7 +206,7 @@ export function chooseTimeStep(
       : {unit: 'millisecond', count: ms};
   }
   const [unit, n] =
-    target / STEP_TABLE[i - 1][2] < STEP_TABLE[i][2] / target
+    target / durations[i - 1] < durations[i] / target
       ? STEP_TABLE[i - 1]
       : STEP_TABLE[i];
   return {unit, count: n};
@@ -223,8 +226,8 @@ export function coarserSteps(step: TimeStep, spanMs: number): TimeStep[] {
       }
     }
   }
-  for (const [unit, count, duration] of STEP_TABLE) {
-    if (duration > own) {
+  for (const [unit, count] of STEP_TABLE) {
+    if (UNIT_DURATION[unit] * count > own) {
       steps.push({unit, count});
     }
   }
