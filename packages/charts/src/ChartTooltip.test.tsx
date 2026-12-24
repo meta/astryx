@@ -529,6 +529,117 @@ describe('ChartTooltip card', () => {
   });
 });
 
+/**
+ * The value a style rule that matches `el` declares for `property`. jsdom's
+ * computed style drops a `var()` from border shorthands, so the card's
+ * declarations are read from its rules.
+ */
+function declared(el: Element, property: string): string {
+  let value = '';
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (rule instanceof CSSStyleRule && el.matches(rule.selectorText)) {
+        value = rule.style.getPropertyValue(property) || value;
+      }
+    }
+  }
+  return value;
+}
+
+describe('ChartTooltip card style', () => {
+  const twoSeries = () => {
+    const profit = makeSeries({
+      key: 'profit',
+      dataKeys: ['profit'],
+      label: 'Profit',
+      _uid: '1:profit',
+    });
+    const harness = makeHarness({
+      resolved: new Map([
+        ['0:sales', SALES_POINTS],
+        ['1:profit', SALES_POINTS.map(p => ({...p, py: p.py + 30}))],
+      ]),
+    });
+    renderTooltip(harness, {series: [makeSeries(), profit]});
+    harness.dispatch(hoverAt(1));
+  };
+
+  function expectCardSurface(host: HTMLElement) {
+    const expected: Record<string, string> = {
+      'background-color': 'var(--color-background-surface)',
+      'border-width': '1px',
+      'border-style': 'solid',
+      'border-color': 'var(--color-border)',
+      'border-radius': 'var(--radius-container)',
+      'box-shadow': 'var(--shadow-med)',
+      // StyleX writes the block padding as physical top and bottom.
+      'padding-top': 'var(--spacing-3)',
+      'padding-bottom': 'var(--spacing-3)',
+      'padding-inline-start': 'var(--spacing-3)',
+      'padding-inline-end': 'var(--spacing-3)',
+    };
+    for (const [property, value] of Object.entries(expected)) {
+      expect(declared(host, property), property).toBe(value);
+    }
+  }
+
+  it('paints the surface card with an edge and pads it evenly', () => {
+    twoSeries();
+    expectCardSurface(layerHost());
+  });
+
+  it('keeps the card paint and padding around a custom render', () => {
+    const harness = makeHarness();
+    renderTooltip(harness, {render: () => <span>custom body</span>});
+    harness.dispatch(hoverAt(1));
+    expectCardSurface(layerHost());
+  });
+
+  it('puts the second spacing step between the title and the rows and between rows', () => {
+    twoSeries();
+    const title = within(card()).getByText('Feb');
+    const content = title.parentElement as HTMLElement;
+    const rows = content.children[1] as HTMLElement;
+    expect(getComputedStyle(content).rowGap).toBe('var(--spacing-2)');
+    expect(rows.children).toHaveLength(2);
+    expect(getComputedStyle(rows).rowGap).toBe('var(--spacing-2)');
+    expect(getComputedStyle(rows.children[0]).columnGap).toBe(
+      'var(--spacing-2)',
+    );
+  });
+
+  it('sets the title, label and value type of labelled rows', () => {
+    twoSeries();
+    const title = getComputedStyle(within(card()).getByText('Feb'));
+    expect(title.fontSize).toBe('var(--text-body-size)');
+    expect(title.lineHeight).toBe('var(--text-body-leading)');
+    expect(title.fontWeight).toBe('var(--font-weight-semibold)');
+    expect(title.color).toBe('var(--color-text-primary)');
+
+    const label = getComputedStyle(within(card()).getByText('Sales'));
+    expect(label.fontSize).toBe('var(--text-supporting-size)');
+    expect(label.fontWeight).toBe('var(--text-supporting-weight)');
+    expect(label.lineHeight).toBe('var(--text-supporting-leading)');
+    expect(label.color).toBe('var(--color-text-secondary)');
+
+    const value = getComputedStyle(within(card()).getByText('7'));
+    expect(value.fontSize).toBe('var(--text-supporting-size)');
+    expect(value.lineHeight).toBe('var(--text-supporting-leading)');
+    expect(value.fontWeight).toBe('var(--font-weight-semibold)');
+    expect(value.color).toBe('var(--color-text-secondary)');
+  });
+
+  it('draws the lone value of a one-series card at the regular supporting weight', () => {
+    const harness = makeHarness();
+    renderTooltip(harness);
+    harness.dispatch(hoverAt(1));
+    const value = getComputedStyle(within(card()).getByText('7'));
+    expect(value.fontSize).toBe('var(--text-supporting-size)');
+    expect(value.fontWeight).toBe('var(--text-supporting-weight)');
+    expect(value.color).toBe('var(--color-text-secondary)');
+  });
+});
+
 describe('ChartTooltip series without a value key', () => {
   const heatmap = () =>
     heatmapGL({

@@ -132,15 +132,15 @@ const styles = stylex.create({
   // Visual card chrome is applied to the Layer host. useLayer owns its fixed
   // positioning and browser top-layer promotion.
   card: {
-    backgroundColor: colorVars['--color-background-popover'],
+    backgroundColor: colorVars['--color-background-surface'],
     borderWidth: '1px',
     borderStyle: 'solid',
     borderColor: colorVars['--color-border'],
     borderRadius: radiusVars['--radius-container'],
     // Longhands match the Layer host's padding reset, so the card padding
     // still wins when each package ships its own prebuilt stylesheet.
-    paddingBlockStart: spacingVars['--spacing-2'],
-    paddingBlockEnd: spacingVars['--spacing-2'],
+    paddingBlockStart: spacingVars['--spacing-3'],
+    paddingBlockEnd: spacingVars['--spacing-3'],
     paddingInlineStart: spacingVars['--spacing-3'],
     paddingInlineEnd: spacingVars['--spacing-3'],
     boxShadow: shadowVars['--shadow-med'],
@@ -259,14 +259,14 @@ const DefaultTooltipContent = memo(function DefaultTooltipContent({
   labelRows: boolean;
 }) {
   return (
-    <VStack gap={1}>
+    <VStack gap={2}>
       <Text type="body" weight="semibold">
         {xText}
       </Text>
       {rows.length === 1 && !labelRows ? (
         <Text type="supporting">{rows[0].formattedValue}</Text>
       ) : (
-        <VStack gap={1}>
+        <VStack gap={2}>
           {rows.map((row, i) => (
             <HStack key={`${row.key}-${i}`} gap={2} vAlign="center">
               <ChartSwatch
