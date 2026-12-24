@@ -671,20 +671,19 @@ describe('Chart data summary', () => {
       .map(item => item.textContent);
 
   describe('the 100-cell cap', () => {
-    it.each([
-      [100, true],
-      [101, false],
-    ])('one column of %i rows: table %s', (count, hasTable) => {
+    // 101 rows of one column: 'skips the table when the dataset exceeds the
+    // size cutoff' above.
+    it('keeps the table for one column of 100 rows', () => {
       render(
         <Chart
-          data={rows(count, i => i)}
+          data={rows(100, i => i)}
           xKey="month"
           series={[bar('revenue')]}
         />,
       );
       reportWidth(600);
-      expect(screen.queryByRole('table') != null).toBe(hasTable);
-      expect(screen.queryByRole('list') != null).toBe(!hasTable);
+      expect(screen.queryByRole('table')).toBeInTheDocument();
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
     });
 
     it.each([
