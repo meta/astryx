@@ -99,8 +99,16 @@ export default defineConfig({
   // `use.reducedMotion` nor Chromium's `--force-prefers-reduced-motion` reaches
   // `matchMedia` in this Playwright version — both were measured returning
   // false. The specs call `holdMotionStill(page)` instead, which does work.
+  // A failing test keeps a Playwright trace (actions, DOM snapshots,
+  // console) next to its error-context.md, so a timeout shows the step that
+  // stalled. A passing test keeps none. The trace covers the test's own
+  // `page`, not a context the spec opens itself. The CI jobs that upload
+  // test-results/ on a failure carry it; nothing else changes.
   projects: [
-    {name: 'chromium', use: {...devices['Desktop Chrome']}},
+    {
+      name: 'chromium',
+      use: {...devices['Desktop Chrome'], trace: 'retain-on-failure'},
+    },
     {
       name: 'webkit',
       testMatch: [...WEBKIT_A11Y_SPEC_GLOBS],
