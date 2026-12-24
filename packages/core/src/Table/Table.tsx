@@ -31,6 +31,7 @@ import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
 import {TableContext} from './TableContext';
+import {TableScrollContainerContext} from './TableScrollContainerContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
@@ -140,7 +141,8 @@ export interface TableProps<
    * inside the height its parent's layout gives it. `'page'`: the page
    * scrolls the rows; a Table with a rows capability then renders every row.
    * With either, the header (and a footer) sticks to that container while it
-   * scrolls. While the columns overflow sideways, they stay in flow.
+   * scrolls. With `'page'`, while the columns overflow sideways, they stay
+   * in flow.
    * @default undefined
    */
   scrollContainer?: 'table' | 'page';
@@ -272,7 +274,7 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const scrollContainer = use(TableContext)?.scrollContainer;
+  const scrollContainer = use(TableScrollContainerContext);
   // With 'page' the page scrolls the rows, so a rows capability measures no
   // viewport of its own and renders every row.
   const hasBlockViewport =
@@ -347,24 +349,36 @@ function TableScrollWrapper({
 }
 
 /**
- * Focus that lands under the stuck header scrolls down until the focused
- * element sits below it. Browsers bring focus into view without knowing the
- * header covers part of the view.
+ * Focus that lands under the stuck header or footer scrolls until the
+ * focused element sits clear of it. Browsers bring focus into view without
+ * knowing the header and footer cover part of the view.
  */
 function keepClearOfStuckHeader(
   event: React.FocusEvent<HTMLDivElement>,
   scrollContainer: 'table' | 'page',
 ): void {
   const region = event.currentTarget;
-  const head = region.querySelector('table')?.tHead;
+  const table = region.querySelector('table');
   const target = event.target as Element;
-  if (head == null || head.contains(target) || target === region) {
+  // Focus in a layer a row opens, or on the region itself, is not a row's.
+  if (
+    table == null ||
+    target === region ||
+    target.closest('dialog, [popover]')
+  ) {
     return;
   }
-  const overlap =
-    head.getBoundingClientRect().bottom - target.getBoundingClientRect().top;
-  if (overlap > 0) {
-    (scrollContainer === 'table' ? region : window).scrollBy({top: -overlap});
+  const box = target.getBoundingClientRect();
+  const {tHead, tFoot} = table;
+  const under = tHead?.contains(target)
+    ? 0
+    : (tHead?.getBoundingClientRect().bottom ?? -Infinity) - box.top;
+  const over = tFoot?.contains(target)
+    ? 0
+    : box.bottom - (tFoot?.getBoundingClientRect().top ?? Infinity);
+  const by = under > 0 ? -under : over > 0 ? over : 0;
+  if (by !== 0) {
+    (scrollContainer === 'table' ? region : window).scrollBy({top: by});
   }
 }
 
@@ -425,17 +439,8 @@ function TableInner<T extends Record<string, unknown>>({
       hasHover,
       verticalAlign,
       textOverflow,
-      scrollContainer,
     }),
-    [
-      density,
-      dividers,
-      isStriped,
-      hasHover,
-      verticalAlign,
-      textOverflow,
-      scrollContainer,
-    ],
+    [density, dividers, isStriped, hasHover, verticalAlign, textOverflow],
   );
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
@@ -445,23 +450,25 @@ function TableInner<T extends Record<string, unknown>>({
   );
 
   return (
-    <TableContext value={contextValue}>
-      {/* A table nested in a body cell starts outside any body again. */}
-      <TableRowPlacementContext value={NOT_BODY_ROW}>
-        <TableNameContext value={tableName}>
-          <BaseTable<T>
-            ref={ref}
-            data={data}
-            columns={columns}
-            plugins={mergedPlugins}
-            textOverflow={textOverflowProp}
-            virtualization={virtualization}
-            scrollWrapper={TableScrollWrapper}
-            {...rest}
-          />
-        </TableNameContext>
-      </TableRowPlacementContext>
-    </TableContext>
+    <TableScrollContainerContext value={scrollContainer}>
+      <TableContext value={contextValue}>
+        {/* A table nested in a body cell starts outside any body again. */}
+        <TableRowPlacementContext value={NOT_BODY_ROW}>
+          <TableNameContext value={tableName}>
+            <BaseTable<T>
+              ref={ref}
+              data={data}
+              columns={columns}
+              plugins={mergedPlugins}
+              textOverflow={textOverflowProp}
+              virtualization={virtualization}
+              scrollWrapper={TableScrollWrapper}
+              {...rest}
+            />
+          </TableNameContext>
+        </TableRowPlacementContext>
+      </TableContext>
+    </TableScrollContainerContext>
   );
 }
 

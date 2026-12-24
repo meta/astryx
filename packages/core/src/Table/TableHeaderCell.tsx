@@ -14,7 +14,8 @@
  * - /packages/cli/assets/templates/blocks/components/Table/ (showcase blocks)
  */
 
-import {useRef, type ReactNode} from 'react';
+import {use, useRef, type ReactNode} from 'react';
+import {TableScrollContainerContext} from './TableScrollContainerContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -122,7 +123,7 @@ const headerDividerStyles = stylex.create({
 // each cell takes an opaque surface. Under collapsed borders a stuck cell's
 // border stays behind with the grid, so an inset shadow on the cell's own
 // surface draws the divider. The border keeps its width, so the layout does
-// not move, and a pinned cell draws no second divider.
+// not move. A pinned cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
   cell: {
     backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
@@ -187,6 +188,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
+  const scrollContainer = use(TableScrollContainerContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -252,7 +254,7 @@ export function TableHeaderCell({
         themeProps('table-header-cell', {density: ctx?.density}),
         stylex.props(
           ...mergeXStyle(cellStyles, xstyle),
-          ctx?.scrollContainer != null && stickyHeaderStyles.cell,
+          ctx != null && scrollContainer != null && stickyHeaderStyles.cell,
         ),
         incomingClassName,
         incomingStyle,

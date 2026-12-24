@@ -61,9 +61,11 @@ test('a Table without scrollContainer keeps its header in flow', async ({
   );
   await expect(page.getByRole('table').first()).toBeVisible();
   const position = await page
-    .getByRole('columnheader')
+    .getByRole('table')
     .first()
-    .evaluate(cell => getComputedStyle(cell).position);
+    .evaluate(
+      table => getComputedStyle((table as HTMLTableElement).tHead!).position,
+    );
   expect(position).toBe('static');
 });
 
@@ -235,3 +237,37 @@ for (const [id, name, scroller] of [
     expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
   });
 }
+
+test('with "table", focus that lands under the stuck footer scrolls clear of it', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--composed-in-panel',
+    'Composed services',
+  );
+  const target = page.getByRole('button', {name: 'Edit Service 12'});
+  // Put Service 12's row under the footer's place at the bottom.
+  await target.evaluate(element => {
+    const region = element.closest('[role="group"]');
+    if (region == null) {
+      throw new Error('No Scroll region');
+    }
+    region.scrollTop +=
+      element.getBoundingClientRect().bottom -
+      region.getBoundingClientRect().bottom +
+      8;
+  });
+  await page.getByRole('button', {name: 'Edit Service 11'}).focus();
+  await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
+  const footerTop = await page
+    .getByRole('table', {name: 'Composed services'})
+    .evaluate(
+      table => (table as HTMLTableElement).tFoot!.getBoundingClientRect().top,
+    );
+  const focusedBottom = await target.evaluate(
+    element => element.getBoundingClientRect().bottom,
+  );
+  expect(focusedBottom).toBeLessThanOrEqual(footerTop + 1);
+});

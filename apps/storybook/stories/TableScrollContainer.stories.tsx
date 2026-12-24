@@ -189,6 +189,7 @@ export const ComposedInPanel: StoryObj = {
               <TableRow>
                 <TableHeaderCell>Service</TableHeaderCell>
                 <TableHeaderCell>Owner</TableHeaderCell>
+                <TableHeaderCell>Action</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -196,6 +197,13 @@ export const ComposedInPanel: StoryObj = {
                 <TableRow key={service.id}>
                   <TableCell>{service.name}</TableCell>
                   <TableCell>{service.owner}</TableCell>
+                  <TableCell>
+                    <Button
+                      label={`Edit ${service.name}`}
+                      size="sm"
+                      variant="ghost"
+                    />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -203,6 +211,7 @@ export const ComposedInPanel: StoryObj = {
               <TableRow>
                 <TableCell>Total</TableCell>
                 <TableCell>{services.length} services</TableCell>
+                <TableCell />
               </TableRow>
             </TableFooter>
           </Table>

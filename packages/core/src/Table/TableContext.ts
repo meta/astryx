@@ -25,8 +25,6 @@ export interface TableContextValue {
   hasHover: boolean;
   verticalAlign: TableVerticalAlign;
   textOverflow: 'wrap' | 'truncate';
-  /** Where the rows scroll; set, the header and footer stick to it. */
-  scrollContainer?: 'table' | 'page';
 }
 
 export const TableContext = createLayerScopedContext<TableContextValue | null>(

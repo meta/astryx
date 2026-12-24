@@ -352,8 +352,8 @@ Consumer data, columns, props, module signatures and usage remain documented in
 - FR39 gap: only a `useScrollableArea` viewport publishes the scroll geometry
   row windowing reads, so no code measures the page, or a referenced element
   that is not a ScrollableArea viewport, for the window.
-- FR38 gap: under a ref, the header and footer stay in flow, because Table
-  does not yet take a ref.
+- FR38 gap: Table takes no ref, so a header or footer cannot stick to a
+  caller's scrolling element.
 - FR39 limit: a columns capability renders every column under a ref whose
   element also takes the inline axis; column windowing measured in that element
   is outside this record.
