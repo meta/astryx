@@ -13,7 +13,8 @@
  *   header cell stays above the pinned body cells, resizable columns'
  *   headers stick too, the region still hands wheel scrolling on to the
  *   page at its ends, a composed Table's header and footer stick, and focus
- *   that lands under the stuck header scrolls clear of it
+ *   that lands under the stuck header or footer scrolls clear of it, also in
+ *   a Table inside a dialog
  * @position Testing; runs in Chromium and WebKit
  */
 
@@ -270,4 +271,38 @@ test('with "table", focus that lands under the stuck footer scrolls clear of it'
     element => element.getBoundingClientRect().bottom,
   );
   expect(focusedBottom).toBeLessThanOrEqual(footerTop + 1);
+});
+
+test('with "table" inside a dialog, focus under the stuck header still scrolls clear of it', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1024, height: 700});
+  await page.goto(
+    `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--in-dialog&viewMode=story`,
+  );
+  await page.getByRole('button', {name: 'Open services'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const target = dialog.getByRole('button', {name: 'Open Service 10'});
+  await target.evaluate(element => {
+    const region = element.closest('[role="group"]');
+    if (region == null) {
+      throw new Error('No Scroll region');
+    }
+    region.scrollTop +=
+      element.getBoundingClientRect().top -
+      region.getBoundingClientRect().top -
+      8;
+  });
+  await dialog.getByRole('button', {name: 'Open Service 11'}).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(target).toBeFocused();
+  const headerBottom = await dialog
+    .getByRole('columnheader')
+    .first()
+    .evaluate(cell => cell.getBoundingClientRect().bottom);
+  const focusedTop = await target.evaluate(
+    element => element.getBoundingClientRect().top,
+  );
+  expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
 });

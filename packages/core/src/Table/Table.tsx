@@ -339,27 +339,24 @@ function TableScrollWrapper({
 
 /**
  * Focus that lands under the stuck header or footer scrolls until the
- * focused element sits clear of them. Browsers bring focus into view without
- * knowing the header and footer cover part of the view, so the element's
- * scroll margins take their heights for one nearest-edge scroll.
+ * focused element sits clear of them. Browsers bring focus into view but do
+ * not know that the header and footer cover part of it. The element's scroll
+ * margins take their heights for one nearest-edge scroll.
  */
 function keepClearOfStuckHeader(event: React.FocusEvent<HTMLDivElement>): void {
   const target = event.target as HTMLElement;
-  const table = event.currentTarget.querySelector('table');
-  // Focus on the region, in the header or footer, or in a layer a row
-  // opens, is not a row's.
-  if (
-    table == null ||
-    target === event.currentTarget ||
-    target.closest('thead, tfoot, dialog, [popover]')
-  ) {
-    return;
+  const region = event.currentTarget;
+  const table = region.querySelector('table');
+  // Focus on the region, in the header or footer, or in a layer a row opens,
+  // is not a row's. A layer around the whole Table contains the region.
+  const owner = target.closest('thead, tfoot, dialog, [popover]');
+  if (table && target !== region && owner?.contains(region) !== false) {
+    const {style} = target;
+    style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
+    style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
+    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    style.scrollMarginTop = style.scrollMarginBottom = '';
   }
-  const {style} = target;
-  style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
-  style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
-  target.scrollIntoView({block: 'nearest', inline: 'nearest'});
-  style.scrollMarginTop = style.scrollMarginBottom = '';
 }
 
 // =============================================================================

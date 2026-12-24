@@ -220,6 +220,9 @@ export function TableHeaderCell({
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
+    if (scrollContainer) {
+      cellStyles.push(stickyHeaderStyles.cell);
+    }
   }
 
   // The cell owns the context-menu wrapper so it controls how the menu
@@ -252,10 +255,7 @@ export function TableHeaderCell({
       {...props}
       {...mergeProps(
         themeProps('table-header-cell', {density: ctx?.density}),
-        stylex.props(
-          ...mergeXStyle(cellStyles, xstyle),
-          ctx != null && scrollContainer != null && stickyHeaderStyles.cell,
-        ),
+        stylex.props(...mergeXStyle(cellStyles, xstyle)),
         incomingClassName,
         incomingStyle,
       )}

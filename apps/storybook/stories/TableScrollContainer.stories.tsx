@@ -15,6 +15,7 @@ import {
   pixel,
 } from '@astryxdesign/core/Table';
 import {Button} from '@astryxdesign/core/Button';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -216,6 +217,33 @@ export const ComposedInPanel: StoryObj = {
             </TableFooter>
           </Table>
         </VStack>
+      </div>
+    );
+  },
+};
+
+/**
+ * A Table that scrolls its rows inside a Dialog: focus under its stuck
+ * header still scrolls clear of it.
+ */
+export const InDialog: StoryObj = {
+  render: function InDialogStory() {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <div style={{padding: 16}}>
+        <Button label="Open services" onClick={() => setIsOpen(true)} />
+        <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={560}>
+          <DialogHeader title="Services" onOpenChange={setIsOpen} />
+          <VStack height={360}>
+            <Table
+              aria-label="Services in a dialog"
+              data={services}
+              columns={narrowColumns}
+              idKey="id"
+              scrollContainer="table"
+            />
+          </VStack>
+        </Dialog>
       </div>
     );
   },
