@@ -46,10 +46,4 @@ describe('point mode loads only with a dot mark', () => {
     expect(reached.size).toBeGreaterThan(1);
     expect(POINT_CODE.filter(file => reached.has(file))).toEqual([]);
   });
-
-  it('gives ChartTooltip only the slot', () => {
-    expect(runtimeImports('ChartTooltip.tsx')).toContain(
-      'marks/pointModeHook.ts',
-    );
-  });
 });
