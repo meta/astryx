@@ -118,15 +118,13 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a scroll container the header sticks to it. Under collapsed borders a
-// stuck cell's border stays behind with the grid, so an inset shadow on the
-// cell's own surface draws the divider. The border keeps its width, so the
-// layout does not move, and a pinned cell draws no second divider.
+// With a scroll container the Header section sticks to it (TableHeader), so
+// each cell takes an opaque surface. Under collapsed borders a stuck cell's
+// border stays behind with the grid, so an inset shadow on the cell's own
+// surface draws the divider. The border keeps its width, so the layout does
+// not move, and a pinned cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
   cell: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 2,
     backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
@@ -254,8 +252,6 @@ export function TableHeaderCell({
         themeProps('table-header-cell', {density: ctx?.density}),
         stylex.props(
           ...mergeXStyle(cellStyles, xstyle),
-          // After plugin styles: a resizable column's header keeps its
-          // handle's containing block, since a stuck cell is positioned.
           ctx?.scrollContainer != null && stickyHeaderStyles.cell,
         ),
         incomingClassName,
