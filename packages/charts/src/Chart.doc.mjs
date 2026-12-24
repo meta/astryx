@@ -205,6 +205,19 @@ export const docs = {
         'Explicit x-domain for numeric scales, including an empty streaming window. Categorical scales ignore it.',
     },
     {
+      name: 'xScaleType',
+      type: "'time'",
+      description:
+        'Places each row at its instant, so the distance between rows follows elapsed time and the bottom axis ticks fall on days, months and years. x values are Date objects or epoch milliseconds; date strings are not parsed. Bars sit at their instants, as wide as category bars on the smallest gap between instants, so a missing period stays empty. Series with categorical rows, such as heatmapGL, draw nothing on a time axis. Without it, Chart picks the x scale from the data.',
+    },
+    {
+      name: 'xTimezoneID',
+      type: "'local' | 'UTC'",
+      description:
+        'The timezone of a time axis\'s tick boundaries and default tick text: the viewer\'s local timezone or UTC. The tooltip and data table text keep formatXValue. It does nothing without xScaleType="time".',
+      default: "'local'",
+    },
+    {
       name: 'grid',
       type: 'ReactNode',
       description:
@@ -370,6 +383,26 @@ const marginOrDash: ChartValueFormat = (value, locale) =>
   xKey="month"
   series={[line('margin', {label: 'Margin', formatValue: marginOrDash})]}
   tooltip
+/>;`,
+    },
+    {
+      label: 'Bars on a time axis',
+      code: `<Chart
+  data={[
+    {day: new Date(2024, 0, 1), visits: 120},
+    {day: new Date(2024, 0, 2), visits: 132},
+    {day: new Date(2024, 0, 5), visits: 101},
+  ]}
+  xKey="day"
+  xScaleType="time"
+  series={[bar('visits', {label: 'Visits'})]}
+  axes={
+    <>
+      <ChartAxis position="bottom" />
+      <ChartAxis position="left" />
+    </>
+  }
+  title="Daily visits"
 />;`,
     },
     {
