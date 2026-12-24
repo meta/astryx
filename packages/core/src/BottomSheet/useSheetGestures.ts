@@ -2049,12 +2049,12 @@ export function useSheetGestures({
         // Gated on the sheet being up: suppression must not outlive the sheet
         // it was suppressing for. The host swaps the panel to its closing
         // state in whatever frame the dismissal lands, and a stale `none`
-        // would apply to that transform too, cutting the exit. Reduced motion
-        // is the panel's own stylesheet's to honor (its transform transition
-        // collapses under the preference), not an inline `none` here: the
-        // shorthand would also silence the panel's opacity transition, the
-        // reduced-motion cross-fade.
-        transition:
+        // would apply to that transform too, cutting the exit. The panel's
+        // stylesheet honors reduced motion: its transform transition collapses
+        // under the preference. An inline `none` shorthand here would also
+        // stop the opacity cross-fade. The longhand keeps a caller's
+        // transition timing.
+        transitionProperty:
           isOpen && (isDragging || isScrollAreaReconciling)
             ? 'none'
             : undefined,

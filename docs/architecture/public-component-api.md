@@ -150,7 +150,7 @@ guidance owns the process used to propose and test APIs.
   `aria-label`, `aria-labelledby`, `aria-describedby` and other ARIA inputs reach
   the role element; the component's own state attributes, such as a native
   checkbox's checked state, stay its own. Component-owned accessibility and
-  behavior cannot be accidentally overwritten. INV5 gap: caller ARIA inputs still reach the root instead of the role element in ProgressBar (the `progressbar` inside it), ClickableCard (every ARIA input except `aria-current`, `aria-describedby`, `aria-expanded` and `aria-pressed`, which reach the hidden control), SelectableCard (the hidden input), ChatDictationButton (its Button), TreeList and TabList (inputs other than `aria-label` and `aria-labelledby`, which reach the tree or the tab strip), Token (the link of a link-and-remove token, and inputs other than its named ones on a clickable token's button), CheckboxListItem and RadioListItem (the row's checkbox or radio), MetadataList (ARIA other than its naming inputs, which reach the `dl`), Collapsible (its trigger button), Calendar (its day grid), CodeDiff (its table), Chart, and Lab's TabBar, CircularProgress, CodeEditor and LogStream.
+  behavior cannot be accidentally overwritten. INV5 gap: caller ARIA inputs still reach the root instead of the role element in ProgressBar (the `progressbar` inside it), ClickableCard (every ARIA input except `aria-current`, `aria-describedby`, `aria-expanded` and `aria-pressed`, which reach the hidden control), SelectableCard (the hidden input), ChatDictationButton (its Button), TreeList, TabList and Lab's TabBar (inputs other than `aria-label` and `aria-labelledby`, which reach the tree or the tab strip), Token (the link of a link-and-remove token, and inputs other than its named ones on a clickable token's button), CheckboxListItem and RadioListItem (inputs other than `aria-label`, which reaches the row's checkbox or radio), MetadataList (ARIA other than its naming inputs, which reach the `dl`), Collapsible (its trigger button), Calendar (its day grid), CodeDiff (its table), Chart, and Lab's CircularProgress, CodeEditor and LogStream.
 - **INV6 — Styling inputs combine.** `xstyle`, `className`, and `style` compose in
   their documented order instead of replacing one another. A family record may
   declare an exception to root styling inputs for its members, stating the
@@ -647,9 +647,8 @@ author `aria-*`, and each family moves it into Core:
   `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` doc has a caller name the listbox through `aria-label`,
-  and a caller with a button control write `role`, `aria-expanded`,
-  `aria-controls` and `aria-activedescendant` on it.
+- The `useCombobox` doc has a caller with a button control write `role`,
+  `aria-expanded`, `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
@@ -797,6 +796,10 @@ Known verification gaps:
   and `useResizable` `collapsible` and CodeBlock `isCollapsible`; Calendar
   `mode` and FileInput `isMultiple`; FileInput `mode`; Tokenizer and
   PowerSearch `tokenOverflowBehavior`; OverflowList `behavior`.
+- INV2, INV3: `useTooltip`'s `clickTrigger` is a new option that keeps the
+  input word of its siblings `focusTrigger` and `touchTrigger`
+  (`component:Tooltip` DEC-3), an exception to INV21a's rule that a new API
+  follows the current rules.
 - INV2: a shipped prop that names a concept with a word the system uses for
   another keeps its name until a minor renames it under INV9. Outline's
   `offset` is the distance below the top of its scroll root
