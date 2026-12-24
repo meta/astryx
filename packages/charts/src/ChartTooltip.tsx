@@ -66,6 +66,7 @@ import {
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, xPixel} from './utils';
 import {formatValueText} from './valueText';
+import {readHeatmapCells} from './marks/heatmapGL';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -325,6 +326,12 @@ export function ChartTooltip({
   const isPointChart = useMemo(
     () => pointModeContext != null && isPointModeChart(chartSeries),
     [pointModeContext, chartSeries],
+  );
+  // A heatmap encodes no position along y, so a chart that holds one draws no
+  // crosshair, band or hover dot: they would mark a place it does not hold.
+  const holdsHeatmap = useMemo(
+    () => chartSeries.some(s => readHeatmapCells(s) != null),
+    [chartSeries],
   );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
@@ -856,7 +863,7 @@ export function ChartTooltip({
         />
       );
     }
-    if (hoveredIndex == null) {
+    if (hoveredIndex == null || holdsHeatmap) {
       return null;
     }
     const elements: ReactNode[] = [];
@@ -888,13 +895,26 @@ export function ChartTooltip({
       );
     }
     return elements;
-  }, [showHoverDots, pointSeries, ringOverlay, hoveredIndex, series, resolved]);
+  }, [
+    showHoverDots,
+    pointSeries,
+    ringOverlay,
+    hoveredIndex,
+    holdsHeatmap,
+    series,
+    resolved,
+  ]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
   // visual idioms picked automatically based on the series mix.
   const hoverIndicatorElement = useMemo(() => {
-    if (!hoverIndicator || isPointActive || hoveredIndex == null) {
+    if (
+      !hoverIndicator ||
+      isPointActive ||
+      hoveredIndex == null ||
+      holdsHeatmap
+    ) {
       return null;
     }
     const hoveredDatum = data[hoveredIndex];
@@ -949,6 +969,7 @@ export function ChartTooltip({
     hoverIndicator,
     isPointActive,
     hoveredIndex,
+    holdsHeatmap,
     series,
     xScale,
     data,
