@@ -114,7 +114,7 @@ export const docs = {
       name: 'maxTicks',
       type: 'number',
       description:
-        'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay. On a time axis it is a ceiling: labels still fit on one line, thinned to calendar boundaries such as Mondays or quarters.',
+        'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay. On a time axis it is a ceiling: labels still fit on one line, thinned to calendar boundaries such as Mondays or quarters, and an end label that cannot fit is left out.',
     },
     {
       name: 'formatTick',
