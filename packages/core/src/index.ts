@@ -44,6 +44,7 @@ export * from './CheckboxList';
 export * from './Collapsible';
 export * from './RadioList';
 export * from './Resizable';
+export * from './RubyAnnotation';
 export * from './ScrollableArea';
 export * from './Divider';
 export * from './VisuallyHidden';
