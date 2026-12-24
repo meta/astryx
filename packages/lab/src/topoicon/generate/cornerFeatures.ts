@@ -11,7 +11,8 @@
  * them. A bend between two sides is a corner when one circle fits it. Line
  * ends come from the graph's degree 1 nodes. Domes, pill ends and scallops
  * are bends too, but no rule here makes them a corner, so they keep their
- * drawn curves.
+ * drawn curves. A corner whose arc runs under another stroke is found from
+ * the part that shows and from the other edge of its stroke.
  *
  * Stored loops are rounded to 0.1 units, so a fragment shorter than that has
  * no reliable direction. Everything between two long sides is read as one
@@ -307,6 +308,17 @@ export interface CutCorner {
   turn: number;
 }
 
+/**
+ * The side of another stroke that covers part of a corner, such as the side
+ * of a calendar over the end of its header line.
+ */
+export interface Cover {
+  /** The point where the arc and the covering stroke meet, on that stroke's edge. */
+  p: Point;
+  /** True when the covered part is at the end of the bend. */
+  atEnd: boolean;
+}
+
 /** One side or one bend of a contour. */
 export interface Feature {
   segs: Segment[];
@@ -323,6 +335,8 @@ export interface Feature {
   fitted: boolean;
   /** The corner that a bend is. */
   corner: Corner | null;
+  /** Set when only a part of the corner's arc is in the outline. */
+  cover: Cover | null;
   /** The corner at the end of a side that meets the next side at a point. */
   joint: Corner | null;
   cut: CutCorner | null;
@@ -681,6 +695,7 @@ function featuresOf(
         end: p.end,
         fitted: p.fitted,
         corner: null,
+        cover: null,
         joint: null,
         cut: null,
       });
@@ -822,6 +837,79 @@ function findCutCorner(
     radius: distance(tip, smoothPoint) / Math.tan(turn / 2),
     turn,
   };
+}
+
+/**
+ * The whole corner of a bend that ends at the side of another stroke. The
+ * hidden side of the corner is the far edge of that stroke.
+ */
+function findCoveredCorner(
+  x: Feature,
+  p: Feature,
+  n: Feature,
+  lines: readonly Feature[],
+  strokeWidth: number,
+  D: DetectParams,
+): {corner: Corner; cover: Cover} | null {
+  const limit = D.cutTurn * DEG;
+  const atEnd = Math.abs(turnBetween(x.b, n.a)) > limit;
+  if (x.turn < 0 || (atEnd && Math.abs(turnBetween(p.b, x.a)) > limit)) {
+    return null;
+  }
+  const side = atEnd ? p : n;
+  const stroke = atEnd ? n : p;
+  if (!side.line || !stroke.line) {
+    return null;
+  }
+  const smooth = atEnd ? x.p0 : x.p1;
+  const covered = atEnd ? x.p1 : x.p0;
+  let best: Corner | null = null;
+  let least = D.fitTolerance;
+  lines.forEach(y => {
+    const a = atEnd ? side.a : y.a;
+    const b = atEnd ? y.a : side.a;
+    const turn = turnBetween(a, b);
+    if (
+      dot(y.a, stroke.a) >= -PARALLEL_COS ||
+      Math.abs(cross(y.a, sub(covered, y.p0)) - strokeWidth) >
+        D.mateTolerance ||
+      turn < D.minCornerTurn * DEG ||
+      turn > D.maxCornerTurn * DEG
+    ) {
+      return;
+    }
+    const tip = along(y.p0, y.a, meet(y.p0, y.a, smooth, side.a)[0]);
+    const reach = dot(sub(tip, smooth), side.a) * (atEnd ? 1 : -1);
+    const radius = reach / Math.tan(turn / 2);
+    if (reach <= 0 || radius > D.maxCornerRadius) {
+      return;
+    }
+    const corner: Corner = {
+      tip,
+      a,
+      b,
+      before: reach,
+      after: reach,
+      radius,
+      offsetRadius: radius,
+      turn,
+      mate: null,
+      width: null,
+    };
+    // The arc touches the far edge, and the visible part of it is the bend.
+    const {centre} = cornerCentre(corner, radius);
+    const touch = dot(sub(centre, y.p0), y.a);
+    const error = Math.abs(distance(centre, covered) - radius);
+    if (
+      touch > -D.mateTolerance &&
+      touch < chord(y) + D.mateTolerance &&
+      error < least
+    ) {
+      least = error;
+      best = corner;
+    }
+  });
+  return best && {corner: best, cover: {p: covered, atEnd}};
 }
 
 /** Pairs the two sides of each stroke corner: they run in opposite directions, one stroke width apart. */
@@ -971,6 +1059,14 @@ export function findFeatures(
         Math.abs(turnBetween(x.b, n.a)) > D.cutTurn * DEG
       ) {
         x.cut = findCutCorner(x, p, n, lines, D);
+        const hidden = x.cut
+          ? null
+          : findCoveredCorner(x, p, n, lines, graphWidth, D);
+        if (hidden) {
+          x.corner = hidden.corner;
+          x.cover = hidden.cover;
+          corners.push(hidden.corner);
+        }
         return;
       }
       x.corner = bendCorner(features, i, graphWidth, D);
@@ -980,6 +1076,16 @@ export function findFeatures(
     });
   });
   pairCorners(corners, graphWidth, D);
+  // Only the other edge of the stroke proves that a covered corner exists.
+  found.forEach(({features}) => {
+    features?.forEach(x => {
+      if (x.cover && x.corner && !x.corner.mate) {
+        corners.splice(corners.indexOf(x.corner), 1);
+        x.corner = null;
+        x.cover = null;
+      }
+    });
+  });
   const widths = [
     ...corners.flatMap(c => (c.turn > 0 && c.width ? [c.width] : [])),
     ...found.flatMap(l => l.features?.flatMap(f => f.end || []) ?? []),

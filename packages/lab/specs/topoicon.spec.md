@@ -151,6 +151,10 @@ invariant says otherwise.
     the ink ahead of it keeps the stroke width. A drawing that would still
     gain or lose a part or a hole stops at the sharpest setting, in steps of
     0.1, that keeps them all.
+  - A corner that runs under another stroke, such as the end of a calendar's
+    header line, shows only a part of its arc. The part that shows and the
+    other edge of the stroke prove the corner, and it then follows the same
+    rules as a corner that shows whole.
   - Softer corners (`k` above 1): radii stay concentric. The two edges of a
     stroke corner, and other corners with the same arc centre and direction,
     form one group. Every radius in a group grows by `r·(k − 1)`, or by less
