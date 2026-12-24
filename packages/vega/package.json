@@ -65,7 +65,7 @@
     "@types/react": "^19.3.3",
     "tsup": "^8.3.0",
     "typescript": "^6.0.3",
-    "vega": "^6.4.2",
+    "vega": "^6.4.3",
     "vega-lite": "^6.5.0",
     "vega-util": "^2.1.1"
   }
