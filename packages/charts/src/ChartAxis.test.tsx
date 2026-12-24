@@ -1631,7 +1631,7 @@ describe('ChartAxis category label fit', () => {
   });
 });
 
-// ─── Time axis (module:Chart/timeScale FR4, FR5, FR8, FR9; spec:AST-115 FR17) ─
+// ─── Time axis ─────────────────────────────────────────────────────────────
 
 describe('ChartAxis on a time axis', () => {
   const T0 = Date.UTC(2024, 0, 1);

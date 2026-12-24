@@ -149,7 +149,7 @@ describe('ChartGrid', () => {
   });
 });
 
-// ─── Time axis (module:Chart/timeScale FR4) ─────────────────────────────────
+// ─── Time axis ─────────────────────────────────────────────────────────────
 
 describe('ChartGrid on a time axis', () => {
   const T0 = Date.UTC(2024, 0, 1);
