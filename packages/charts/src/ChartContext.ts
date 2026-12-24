@@ -6,6 +6,7 @@ import {useContext} from 'react';
 import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 import type {ChartContext, SeriesDef} from './types';
 import type {ValueTextContext} from './valueText';
+import type {TimeBarGroup} from './timeBars';
 
 // Each context is registered under a versioned name, so a swizzled copy of
 // Chart or ChartTooltip and the package reach each other's providers.
@@ -50,6 +51,8 @@ export interface ChartPointModeValue {
   readonly series: readonly SeriesDef[];
   /** Written by Chart before each dispatch; read by ChartTooltip's handler. */
   readonly inputRef: {current: ChartPointerInput | null};
+  /** A time axis's bar groups, from Chart's layout; absent on any other chart. */
+  readonly timeBarGroups?: readonly TimeBarGroup[] | null;
 }
 
 /**
