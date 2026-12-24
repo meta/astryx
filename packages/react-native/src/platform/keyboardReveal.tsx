@@ -14,6 +14,9 @@
  *   past the visible area's bottom — the keyboard's top or the scroll view's own bottom, whichever is higher — and never
  *   so far that the field's top passes the visible top (the scroll view's top plus `topInset`: the header under a
  *   transparent navigation bar). It resolves once the scroll has settled, so the caller can measure its field again.
+ * - `reveal(rect, below, target)` with the field's view scrolls only when the field measures against this scroll view:
+ *   a field outside its content leaves it alone. A modal surface clears the provider for its content
+ *   (internal/pageScrollCleared), so a field there reaches no scroller of the page under it.
  * - Reduce Motion: the scroll jumps instead of animating.
  * Render-model facts; what UIKit and Android do with the offset is the platform's.
  */
@@ -25,6 +28,7 @@ import type {
 } from 'react-native';
 import {keyboardFrame} from './keyboard';
 import {useMotion} from './useMotion';
+import {scrollHostOf} from '../../platform/src/nativeEvent';
 
 /** A rectangle in window coordinates: the platform's `Rect` (the safe-area module's, the same shape). */
 import type {Rect} from '../../platform/src/safeArea/types';
@@ -33,9 +37,26 @@ export type {Rect};
 export interface RevealScroller {
   /**
    * Scrolls so `rect` (window coordinates) and `below` dp under it sit above the keyboard; resolves true once a scroll
-   * settled, false when none was needed or possible.
+   * settled, false when none was needed or possible. With `target`, it scrolls only when the target measures against
+   * this scroll view.
    */
-  reveal(rect: Rect, below: number): Promise<boolean>;
+  reveal(
+    rect: Rect,
+    below: number,
+    target?: {
+      /** The field's host view (a View's ref): React Native's `measureLayout`. */
+      measureLayout(
+        relativeToNativeNode: unknown,
+        onSuccess: (
+          x: number,
+          y: number,
+          width: number,
+          height: number,
+        ) => void,
+        onFail?: () => void,
+      ): void;
+    },
+  ): Promise<boolean>;
 }
 
 const RevealScrollerContext = React.createContext<RevealScroller | null>(null);
@@ -135,7 +156,7 @@ export function useRevealScroller({
 
   const scroller = React.useMemo<RevealScroller>(
     () => ({
-      reveal: (rect, below) =>
+      reveal: (rect, below, target) =>
         new Promise<boolean>(resolve => {
           const view = scrollTarget(node.current);
           const keyboardTop = keyboardFrame().top;
@@ -143,25 +164,38 @@ export function useRevealScroller({
             resolve(false);
             return;
           }
-          view.measureInWindow((_x, y, _width, height) => {
-            const visibleBottom =
-              keyboardTop === null
-                ? y + height
-                : Math.min(y + height, keyboardTop);
-            const shift = revealShift(
-              rect,
-              below,
-              y + settings.current.topInset,
-              visibleBottom,
+          const scroll = () =>
+            view.measureInWindow((_x, y, _width, height) => {
+              const visibleBottom =
+                keyboardTop === null
+                  ? y + height
+                  : Math.min(y + height, keyboardTop);
+              const shift = revealShift(
+                rect,
+                below,
+                y + settings.current.topInset,
+                visibleBottom,
+              );
+              if (shift <= 0) {
+                resolve(false);
+                return;
+              }
+              const animated = !settings.current.reduced;
+              view.scrollTo?.({y: offset.current + shift, animated});
+              setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
+            });
+          if (target === undefined) {
+            scroll();
+            return;
+          }
+          // measureLayout fails for a target outside this scroll view's tree; then nothing scrolls.
+          try {
+            target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
+              resolve(false),
             );
-            if (shift <= 0) {
-              resolve(false);
-              return;
-            }
-            const animated = !settings.current.reduced;
-            view.scrollTo?.({y: offset.current + shift, animated});
-            setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
-          });
+          } catch {
+            resolve(false);
+          }
         }),
     }),
     [],

@@ -42,6 +42,11 @@ import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {
+  ChromeScrollContext,
+  setChromeScrollReveal,
+} from '../internal/chromeScrollReveal';
+import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
   setChromeScrollRest,
@@ -763,6 +768,33 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
   setChromeScrollRest(source, subscribeRest);
+  // The reveal also stays internal (internal/chromeScrollReveal). It scrolls the recorded scroll view so a window rect
+  // and the room under it sit inside the view's frame.
+  setChromeScrollReveal(
+    source,
+    (rect, below, animated) =>
+      new Promise<boolean>(resolve => {
+        const host = (
+          current === null ? null : (scrollHostOf(current) ?? current)
+        ) as {
+          measureInWindow?: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        } | null;
+        if (typeof host?.measureInWindow !== 'function') {
+          resolve(false);
+          return;
+        }
+        host.measureInWindow((_x, y, _width, height) => {
+          const shift = revealShift(rect, below, y, y + height);
+          if (shift <= 0 || !scrollTo(readOffset() + shift, animated)) {
+            resolve(false);
+            return;
+          }
+          setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
+        });
+      }),
+  );
   return source;
 }
 
@@ -822,9 +854,6 @@ function retain(source: ChromeScroll): () => void {
     }
   };
 }
-
-const ChromeScrollContext = React.createContext<ChromeScroll | null>(null);
-ChromeScrollContext.displayName = 'AstryxChromeScrollContext';
 
 /**
  * Windowed content that anchors its own part while it lies wholly above the visible rows (Markdown's groups): it moves
