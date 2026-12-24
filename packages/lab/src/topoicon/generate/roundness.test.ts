@@ -177,6 +177,43 @@ const size = (paths: readonly ExactPath[]): Point => {
   return [b.x1 - b.x0, b.y1 - b.y0];
 };
 
+const distanceToLoop = ([x, y]: Point, loop: Loop): number =>
+  Math.min(
+    ...loop.map((b, i) => {
+      const a = loop[(i || loop.length) - 1];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1);
+      const k = Math.max(0, Math.min(1, t));
+      return Math.hypot(a[0] + k * dx - x, a[1] + k * dy - y);
+    }),
+  );
+
+/** The farthest that an outline moves in one step of 0.01 between two settings of cornerScale. */
+function largestStep(
+  d: Drawing,
+  atWeight: number,
+  [from, to]: readonly [number, number],
+): number {
+  const outline = (percent: number): Loop[] =>
+    polygons(
+      weight(styled(d, {cornerScale: percent / 100}), deltaForWeight(atWeight)),
+    );
+  let largest = 0;
+  let before = outline(from);
+  for (let percent = from - 1; percent >= to; percent--) {
+    const after = outline(percent);
+    after.forEach((loop, i) => {
+      largest = Math.max(
+        largest,
+        ...loop.map(p => distanceToLoop(p, before[i])),
+        ...before[i].map(p => distanceToLoop(p, loop)),
+      );
+    });
+    before = after;
+  }
+  return largest;
+}
+
 const hasPoint = (paths: readonly ExactPath[], p: Point): boolean =>
   polygons(paths).some(l =>
     l.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.06),
@@ -313,6 +350,21 @@ describe('roundness: corners', () => {
             ).toBeLessThan(0.05);
           });
         });
+      }
+    },
+  );
+
+  it.each(['play', 'calendar', 'anchor', 'star'])(
+    'the corners of %s do not jump at another weight when they become points',
+    name => {
+      const d = drawing('lucide outline ' + name);
+      for (const w of [300, 700]) {
+        for (const range of [
+          [56, 44],
+          [4, 0],
+        ] as const) {
+          expect(largestStep(d, w, range), `${w} ${range}`).toBeLessThan(0.08);
+        }
       }
     },
   );

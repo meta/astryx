@@ -776,7 +776,7 @@ function changeWeight(
       parse(p.d).forEach(s => {
         if (s.kind === 'M') {
           contours.push([]);
-        } else if (s.kind !== 'Z') {
+        } else if (s.kind !== 'Z' && distance(s.p0, s.end) > 1e-5) {
           contours[contours.length - 1].push(s);
         }
       });
