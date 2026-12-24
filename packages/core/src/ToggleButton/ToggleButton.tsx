@@ -28,7 +28,6 @@ import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 import {Button, type ButtonSize} from '../Button';
 import {
   GROUP_PRESS_POINTERS,
-  PressGroupBandContext,
   PressGroupContext,
 } from '../hooks/pressGroupContext';
 import type {Elevation} from '../utils/types';
@@ -36,6 +35,7 @@ import {useToggleButtonGroup} from './ToggleButtonGroupContext';
 import type {BaseProps} from '../BaseProps';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {mergeProps} from '../utils/mergeProps';
+import {useSize} from '../SizeContext/SizeContext';
 
 // =============================================================================
 // Styles
@@ -157,8 +157,9 @@ export interface ToggleButtonProps extends BaseProps<HTMLButtonElement> {
   pressedChangeAction?: (isPressed: boolean) => void | Promise<void>;
 
   /**
-   * The size of the toggle button.
-   * When used inside ToggleButtonGroup, defaults to the group's size.
+   * The size of the toggle button. Without one, it takes its
+   * ToggleButtonGroup's size, then the nearest size provider's (such as a
+   * Toolbar's), then `md`.
    * @default 'md'
    */
   size?: ButtonSize;
@@ -285,7 +286,7 @@ export function ToggleButton({
     group && value != null
       ? group.selectedValues.has(value)
       : (isPressedProp ?? false);
-  const size = sizeProp ?? group?.size ?? 'md';
+  const size = useSize(sizeProp ?? group?.size, 'md');
   // Either source disabling this button is enough. `??` could not express that:
   // the group always supplies a boolean (its own prop defaults to false), so the
   // fallback never ran and an enabled group handed a member that had disabled
@@ -378,47 +379,42 @@ export function ToggleButton({
         ? GROUP_PRESS_POINTERS
         : null;
 
-  // The group's hit layer is the touch band of each toggle it tracks.
-  const isInGroupBand = group != null && groupPointers != null;
-
   return (
     <PressGroupContext value={groupPointers}>
-      <PressGroupBandContext value={isInGroupBand}>
-        <Button
-          ref={ref}
-          label={label}
-          variant="ghost"
-          size={size}
-          elevation={elevation}
-          isDisabled={isDisabled}
-          isLoading={isLoading}
-          isInterruptible
-          isIconOnly={isIconOnly}
-          icon={resolvedIcon}
-          tooltip={tooltip}
-          {...mergeProps(
-            themeProps('toggle-button', {
-              isPressed: isPressed ? 'true' : 'false',
-              elevation,
-              grouped: group != null ? 'grouped' : null,
-            }),
-            className,
-          )}
-          xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
-          style={style}
-          onClick={handleClick}
-          clickAction={clickAction}
-          {...props}
-          // The pressed state this component owns wins over a caller's
-          // same-named attributes.
-          aria-pressed={isPressed}
-          {...themeDataAttributes({
+      <Button
+        ref={ref}
+        label={label}
+        variant="ghost"
+        size={size}
+        elevation={elevation}
+        isDisabled={isDisabled}
+        isLoading={isLoading}
+        isInterruptible
+        isIconOnly={isIconOnly}
+        icon={resolvedIcon}
+        tooltip={tooltip}
+        {...mergeProps(
+          themeProps('toggle-button', {
             isPressed: isPressed ? 'true' : 'false',
             elevation,
-          })}>
-          {labelContent}
-        </Button>
-      </PressGroupBandContext>
+            grouped: group != null ? 'grouped' : null,
+          }),
+          className,
+        )}
+        xstyle={[isPressed ? pressedStyles.background : undefined, xstyle]}
+        style={style}
+        onClick={handleClick}
+        clickAction={clickAction}
+        {...props}
+        // The pressed state this component owns wins over a caller's
+        // same-named attributes.
+        aria-pressed={isPressed}
+        {...themeDataAttributes({
+          isPressed: isPressed ? 'true' : 'false',
+          elevation,
+        })}>
+        {labelContent}
+      </Button>
     </PressGroupContext>
   );
 }

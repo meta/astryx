@@ -1931,7 +1931,7 @@ describe('Toast native motion contract', () => {
     expect(screen.queryByText('Bubbled transition')).not.toBeInTheDocument();
   });
 
-  it('keeps reduced motion transitions eventful for exit cleanup', () => {
+  it('keeps reduced motion transitions eventful for exit cleanup, and fades the card', () => {
     const toastSource = readFileSync(
       'packages/core/src/Toast/Toast.tsx',
       'utf8',
@@ -1941,11 +1941,19 @@ describe('Toast native motion contract', () => {
       'utf8',
     );
 
+    // The card fades in place: opacity only, 200 ms.
     expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': 'opacity'",
+    );
+    expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
+    );
+    // The row still ends with an event, after the card's fade.
+    expect(viewportSource).toContain(
       "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
     );
     expect(viewportSource).toContain(
-      "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
     );
   });
 
@@ -2788,7 +2796,7 @@ describe('Toast swipe dismissal', () => {
     expect(onHide).toHaveBeenCalledWith('manual');
   });
 
-  it("ends the swipe when the gesture host leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
+  it("ends the swipe when the touch hold leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
     const restorePointer = onTouchScreen();
     onTestFinished(restorePointer);
     const {visualToast, onHide} = renderSwipeToast();
@@ -3056,7 +3064,7 @@ describe('Toast swipe dismissal', () => {
           .map(([type, listener]) => [type, listener]);
       const added = touchListeners(addListener);
       const removed = touchListeners(removeListener);
-      // The gesture host's own listener shows that the spies see the card.
+      // The touch hold's own listener shows that the spies see the card.
       expect(added.length).toBeGreaterThan(0);
       expect(removed).toHaveLength(added.length);
       expect(removed).toEqual(expect.arrayContaining(added));

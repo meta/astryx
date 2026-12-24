@@ -2,6 +2,61 @@
 
 ## Unreleased
 
+- **On a phone, a drawn popover that fits neither side of its trigger but fits the window opens as the bottom
+  sheet.** On a compact window (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar
+  included) whose whole content fits neither above nor below its trigger, but fits the window, now presents that
+  content in the bottom sheet that `presentation="adaptive"` uses there; content taller than the window stays a capped
+  popover that scrolls. The screen's scroll view moves the trigger up by what the sheet takes, so the trigger stays in
+  view above the sheet where the page can scroll that far; this works for `ScreenScroll` and for a scroll view given
+  `useScreenScrollProps` (through the screen's chrome scroll source), only for a trigger that measures against that
+  scroll view, and without animation under Reduce Motion. `RevealScroller.reveal` takes an optional third argument,
+  the field's view: with it, the scroll view moves only when the field measures against it. Content in a modal surface
+  (a drawn or native sheet, a dialog, an alert dialog, a command palette, a modal drawer, a lightbox, a full-screen
+  modal route) no longer sees the page's reveal scroller or chrome scroll source, so nothing in it scrolls the page
+  under it. Content that fits a side still opens as a popover there, and a wide window still slides the popover over the trigger. Decided as it
+  opens: a popover already on screen whose room shrinks (a tab bar slides back) stays a popover, since switching then
+  would move focus and the content mid-interaction.
+- **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome
+  scroll source to another list and back (a feed switch), the source started the scroll value at 0 for every list it
+  took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,
+  off screen, and the header and tab bar chrome read the top, until the list scrolled. The source now starts at the
+  offset the list last reported (a FlatList, SectionList or VirtualizedList), or for another scroll view the offset it
+  left at while the chrome read the value in JavaScript; a new list, or a list whose native scroll view was replaced and
+  has not scrolled since, starts at its top. No app change is needed.
+- **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
+  its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
+  header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
+  after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
+  scrolled list keeps the bar as it is. A first list that mounts after a push has settled, or a tab's first list, also
+  shows a minimized bar in full when it rests at its top. On every iOS version the navigation bar's large title and
+  scroll-edge appearance also follow the new list. Android is unchanged. No app change is needed.
+- **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
+  open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
+  stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides
+  back), and when neither side holds it, takes the roomier side and slides over the trigger by the shortfall, whole. It
+  scrolls only when its content is taller than the whole room between the bars (largest text, a small screen). On
+  Android, a drawn large-title `AppHeader` keeps reporting its expanded height after it collapses, so the screen's
+  insets do not jump; a layer host inside the screen now takes the collapsed rows' room, so a popover over a field low
+  on the screen fits above it. Other top chrome the screen reports keeps the room. On iOS the header keeps its height,
+  so its room is unchanged.
+- **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
+  hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
+  content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it
+  capped a date popover at the hidden bar's edge (four of a month's five week rows, a scroll indicator at rest). The bar
+  now reports when it is wholly away, the drawn tabs view passes that to its screens, and `useTabBarHeight()` returns 0
+  then; a layer host inside a screen takes that room too, while the screen's insets and inset chrome keep it. The room
+  counts as free only while nothing drawn stays above it: with an accessory docked above the bar, bottom chrome the
+  screen reports (a docked bar band) or an inner tab bar of its own, nothing changes. A popover already open re-fits
+  when the bar settles. With the bar
+  on screen, a popover that fits neither side opens on the roomier side and scrolls there, as before.
+- **On Android, Space or Enter on a keyboard-focused `Switch` toggles it.** The drawn switch's track took keyboard focus
+  but did not answer the keyboard's confirm keys: Space scrolled the page and Enter did nothing. The track is now
+  `focusable`, so Space, Enter, numpad Enter and DPAD centre toggle it once each, as on the web and the system switch. A
+  touch and a screen reader's activate toggle it as before. No app change is needed.
+- **On iOS, a fast drag across the `Switch` thumb toggles it every time.** UIKit can begin a fast pan only after the
+  finger has lifted; `DragSnapView` then counted no travel for the drag and the thumb settled back, so about one fast
+  drag in seven did not toggle. The view now keeps the touch-down point past the lift, so such a drag lands where it was
+  thrown, as when the pan begins first. Android is unaffected. No app change is needed.
 - **On iOS, the native presentation of DateInput, TimeInput, DateTimeInput and DateRangeInput opens from the Astryx
   field.** The field looks like the other inputs (the bordered box with the glyph and the formatted value, one press
   target, no text input and no keyboard) and opens a real UIDatePicker in the native sheet with Cancel and Done: the
@@ -64,6 +119,16 @@
   dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
   `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
   off) both keep their drawn swipe unchanged. No app change is needed.
+- **An open `Popover` or `DropdownMenu` follows its trigger when the screen or a library scroll view scrolls under
+  it.** An anchored surface measured its trigger when it opened, and again only when its layout changed or a sheet
+  around it settled. So a scroll with the surface open (a mouse wheel, a focus scroll) moved the trigger away and left
+  the surface where it was, sometimes over its own trigger. A screen's scroll view that feeds its chrome scroll source
+  (`ChromeScrollProvider`, every navigation screen's `ScreenScroll` or `useScreenScrollProps`) and the library's own
+  scroll views (`ScrollableArea`, `Table`, `TabList`, `TopNav`, `Carousel`, `CodeBlock`, Markdown's scrolled blocks)
+  now tell the anchored surfaces inside them when their scroll has come to rest, and the surface measures its trigger
+  again and moves with it. The library's scroll views take a scroll handler for this only while such a surface is
+  open. A scroll view an app renders itself that feeds no chrome scroll source sends no notice. No app change is
+  needed.
 - **An open `ContextMenu` on a `ChatMessageList` row follows its row when the list scrolls.** The drawn menu measured
   its area once, when it opened, so a scroll with the menu open (a mouse wheel, a focus scroll) moved the message away
   and left the menu where it was, over other messages. The list now tells anchored surfaces on its rows when a scroll

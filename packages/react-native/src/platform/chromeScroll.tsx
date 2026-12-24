@@ -17,8 +17,8 @@
  *     native event, which a plain ScrollView cannot take);
  *   - any scroll view (a plain ScrollView, FlatList, SectionList): `ref={scroll.scrollViewRef}` maps its native scroll
  *     event onto the value (Animated.attachNativeEvent), plus `{...scroll.boundsProps}` for its size.
- * One scroll view feeds a source at a time: a second one attached replaces the first (a development warning says so) and
- * the offset starts again from 0. The direction ('up' / 'down', past a slop) and whether the list is at its top are
+ * One scroll view feeds a source at a time: a second one attached replaces the first (a development warning says so), and
+ * the value starts at the new scroll view's own offset when it is known, else at 0. The direction ('up' / 'down', past a slop) and whether the list is at its top are
  * JavaScript state, only while something subscribes (`useChromeScrollState`), and change only at a turn; a bounce past
  * the bottom of the content (its size from `boundsProps`) is not a turn.
  *
@@ -34,13 +34,23 @@ import type {
   NativeSyntheticEvent,
   ScrollViewProps,
 } from 'react-native';
+import {
+  AnchorSettleContext,
+  composeSettleSource,
+} from '../internal/anchorSettle';
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {
+  ChromeScrollContext,
+  setChromeScrollReveal,
+} from '../internal/chromeScrollReveal';
+import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
   setChromeScrollRest,
+  subscribeChromeScrollRest,
 } from './internal/chromeScrollRest';
 
 export type ChromeScrollDirection = 'up' | 'down';
@@ -81,7 +91,7 @@ export interface ChromeScrollProps extends ChromeScrollBoundsProps {
   readonly onScroll: (...args: unknown[]) => void;
   readonly scrollEventThrottle: number;
   readonly nativeID: string;
-  /** Records the scroll view (for `scrollToTop`); it maps no event (the Animated `onScroll` does). */
+  /** Records the scroll view (for `scrollToTop`) and starts the value at a list's reported offset; it maps no event (the Animated `onScroll` does). */
   readonly ref: (node: unknown) => void;
 }
 
@@ -215,6 +225,38 @@ function warnNoHost(nativeID: string): void {
  */
 export function scrollTargetId(key: string): string {
   return `astryx-scroll-${key}`;
+}
+
+type ListMetrics = {offset?: unknown; visibleLength?: unknown};
+
+/**
+ * A list's own scroll metrics, which hold its last scroll offset. Null for a scroll view that is no list, or a list that
+ * has not laid out. The list replaces the object on each scroll event.
+ */
+function listMetricsOf(node: unknown): (ListMetrics & {offset: number}) | null {
+  if (node === null || typeof node !== 'object') {
+    return null;
+  }
+  type Metrics = ListMetrics;
+  type List = {_scrollMetrics?: Metrics};
+  const n = node as List & {
+    _listRef?: List | null;
+    _wrapperListRef?: {getListRef?: () => List | null | undefined} | null;
+  };
+  const list = n._scrollMetrics
+    ? n
+    : (n._listRef ?? n._wrapperListRef?.getListRef?.() ?? null);
+  const metrics = list?._scrollMetrics;
+  if (
+    !metrics ||
+    typeof metrics.offset !== 'number' ||
+    !Number.isFinite(metrics.offset) ||
+    typeof metrics.visibleLength !== 'number' ||
+    metrics.visibleLength <= 0
+  ) {
+    return null;
+  }
+  return metrics as ListMetrics & {offset: number};
 }
 
 /**
@@ -432,12 +474,61 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       // No measure: the caller keeps what it had.
     }
   };
-  // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping).
-  const attach = (node: unknown) => {
-    // A new scroll view starts at its top, with no finger on it.
-    scrollY.setValue(0);
-    offset = 0;
-    seeded = false;
+  // Scroll views that left this source: their native host then, and their offset when the reading was exact (else null).
+  const leftAt = new WeakMap<object, {host: unknown; offset: number | null}>();
+  // A list whose native scroll view was replaced keeps the old view's offset in its metrics until the new view scrolls,
+  // which replaces the metrics object. These are the objects that hold such an old offset.
+  const staleMetrics = new WeakMap<object, object>();
+  // A list's own last scroll offset, unless it still holds an old native view's offset.
+  const reportedListOffset = (node: unknown): number | null => {
+    const metrics = listMetricsOf(node);
+    if (metrics === null || staleMetrics.get(node as object) === metrics) {
+      return null;
+    }
+    return metrics.offset;
+  };
+  const valueIsExact = () =>
+    !USE_NATIVE_DRIVER ||
+    valueListener !== null ||
+    viewportValueListener !== null ||
+    restValueListener !== null;
+  const remember = (node: unknown) => {
+    if (node === null || typeof node !== 'object') {
+      return;
+    }
+    leftAt.set(node, {
+      host: scrollHostOf(node),
+      offset: valueIsExact() ? readOffset() : null,
+    });
+  };
+  // The offset a scroll view that takes over the source is at, when it is known: a list's own reported offset, else the
+  // offset it left at. Null when unknown, or when its native scroll view was replaced (now, `fresh`, or while another view
+  // fed the source): the new view is at its top, and the list's metrics keep the old view's offset until it scrolls.
+  const takeOver = (node: unknown, fresh = false): number | null => {
+    if (node === null || typeof node !== 'object') {
+      return null;
+    }
+    const left = leftAt.get(node);
+    leftAt.delete(node);
+    if (fresh || (left !== undefined && left.host !== scrollHostOf(node))) {
+      const metrics = listMetricsOf(node);
+      if (metrics !== null) {
+        staleMetrics.set(node, metrics);
+      }
+      return null;
+    }
+    return reportedListOffset(node) ?? left?.offset ?? null;
+  };
+  // Maps the host scroll view's native scroll event onto the value (or records the node without a mapping). `fresh`: the
+  // instance replaced its native scroll view, which starts at its top; what the old view reported or left at is not its.
+  const attach = (node: unknown, fresh = false) => {
+    // A list that comes back is where it was. The chrome and sticky headers must match it before its next scroll event.
+    // No finger is on it.
+    const known = takeOver(node, fresh);
+    const start = known ?? 0;
+    scrollY.setValue(start);
+    offset = start;
+    seeded = known !== null;
     touching = false;
     dragging = false;
     coasting = false;
@@ -491,9 +582,12 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     const node = attached.node;
     attached.detach();
     attached = null;
-    attach(node);
+    attach(node, true);
   };
   const scrollViewRef = (node: unknown) => {
+    if (attached !== null && attached.node !== node) {
+      remember(attached.node);
+    }
     recordRef(node);
     if (node === null || node === undefined) {
       attached?.detach();
@@ -514,6 +608,24 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       return;
     }
     attach(node);
+  };
+  // A scroll view that takes over starts the value at its own offset when it is known (takeOver). Otherwise the value
+  // stays until its first scroll event.
+  const scrollPropsRef = (node: unknown) => {
+    const previous = current;
+    if (previous !== null && previous !== node) {
+      remember(previous);
+    }
+    recordRef(node);
+    if (node === null || node === undefined || node === previous) {
+      return;
+    }
+    const known = takeOver(node);
+    if (known !== null) {
+      scrollY.setValue(known);
+      offset = known;
+      seeded = true;
+    }
   };
   const boundsProps: ChromeScrollBoundsProps = {
     onLayout: event => {
@@ -636,7 +748,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       onScroll,
       scrollEventThrottle: 16,
       nativeID,
-      ref: recordRef,
+      ref: scrollPropsRef,
       ...boundsProps,
     },
     getState: () => state,
@@ -656,6 +768,33 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
   setChromeScrollRest(source, subscribeRest);
+  // The reveal also stays internal (internal/chromeScrollReveal). It scrolls the recorded scroll view so a window rect
+  // and the room under it sit inside the view's frame.
+  setChromeScrollReveal(
+    source,
+    (rect, below, animated) =>
+      new Promise<boolean>(resolve => {
+        const host = (
+          current === null ? null : (scrollHostOf(current) ?? current)
+        ) as {
+          measureInWindow?: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        } | null;
+        if (typeof host?.measureInWindow !== 'function') {
+          resolve(false);
+          return;
+        }
+        host.measureInWindow((_x, y, _width, height) => {
+          const shift = revealShift(rect, below, y, y + height);
+          if (shift <= 0 || !scrollTo(readOffset() + shift, animated)) {
+            resolve(false);
+            return;
+          }
+          setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
+        });
+      }),
+  );
   return source;
 }
 
@@ -715,9 +854,6 @@ function retain(source: ChromeScroll): () => void {
     }
   };
 }
-
-const ChromeScrollContext = React.createContext<ChromeScroll | null>(null);
-ChromeScrollContext.displayName = 'AstryxChromeScrollContext';
 
 /**
  * Windowed content that anchors its own part while it lies wholly above the visible rows (Markdown's groups): it moves
@@ -841,9 +977,21 @@ export function ChromeScrollProvider({
   }
   const value = source ?? keyedSource ?? own.current!;
   React.useEffect(() => retain(value), [value]);
+  // An anchored surface in the scrolled content (an open Popover or menu) measures its trigger again each time the
+  // scroll comes to rest (the source's rest detector, which a mouse wheel's scroll also reaches).
+  const outerSettle = React.useContext(AnchorSettleContext);
+  const settle = React.useMemo(
+    () =>
+      composeSettleSource(outerSettle, listener =>
+        subscribeChromeScrollRest(value, listener),
+      ),
+    [outerSettle, value],
+  );
   return (
     <ChromeScrollContext.Provider value={value}>
-      {children}
+      <AnchorSettleContext.Provider value={settle}>
+        {children}
+      </AnchorSettleContext.Provider>
     </ChromeScrollContext.Provider>
   );
 }

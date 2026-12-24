@@ -18,9 +18,8 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales: on a touch screen
- * the dialog fades in where it lands, in 200 ms or less; with a mouse it
- * appears at once.
+ * Under reduced motion the entrance never travels or scales: on every pointer
+ * the dialog fades in where it lands, in 200 ms or less.
  *
  * Initial focus and the focus returned on close follow the last input. The
  * shared focus indicator hides after a pointer press and shows after a key
@@ -245,17 +244,17 @@ const styles = stylex.create({
     height: 'fit-content',
     overscrollBehavior: 'contain',
     opacity: 0,
-    // Under reduced motion on a touch screen the entrance is the shared
+    // Under reduced motion on every pointer the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
     // duration.
     // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
       default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
+      '@media (prefers-reduced-motion: reduce)': '200ms',
     },
     animationTimingFunction: {
       default: easeVars['--ease-standard'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         'cubic-bezier(0.42, 0, 0.58, 1)',
     },
     animationFillMode: 'backwards' as const,
@@ -267,14 +266,10 @@ const styles = stylex.create({
     display: 'flex',
     opacity: 1,
     // Under `prefers-reduced-motion: reduce` the dialog never travels or
-    // scales in: on a touch screen it fades in
-    // where it lands, and with a mouse it appears at once.
+    // scales in: on every pointer it fades in where it lands.
     animationName: {
       default: enterDirectional,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
+      '@media (prefers-reduced-motion: reduce)': enterFullscreen,
     },
   },
   // A dialog present on page load opens where it rests.
@@ -302,10 +297,7 @@ const styles = stylex.create({
   fullscreenOpen: {
     animationName: {
       default: enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
+      '@media (prefers-reduced-motion: reduce)': enterFullscreen,
     },
   },
   fullscreenSafeArea: {

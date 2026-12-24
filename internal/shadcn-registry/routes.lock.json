@@ -750,6 +750,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-rating",
+      "path": "components/lab/rating",
+      "aliases": []
+    },
+    {
       "name": "component-lab-sankey-chart",
       "path": "components/lab/sankey-chart",
       "aliases": []
@@ -1052,6 +1057,16 @@
       "aliases": []
     },
     {
+      "name": "component-richtext-rich-text-editor-link-popover-plugin",
+      "path": "components/richtext/rich-text-editor-link-popover-plugin",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-selection-toolbar",
+      "path": "components/richtext/rich-text-editor-selection-toolbar",
+      "aliases": []
+    },
+    {
       "name": "component-richtext-rich-text-editor-table-plugin",
       "path": "components/richtext/rich-text-editor-table-plugin",
       "aliases": []
@@ -1201,6 +1216,11 @@
     {
       "name": "component-table",
       "path": "components/table",
+      "aliases": []
+    },
+    {
+      "name": "component-table-accessibility-grid",
+      "path": "components/table-accessibility-grid",
       "aliases": []
     },
     {
@@ -3405,6 +3425,11 @@
       "aliases": []
     },
     {
+      "name": "example-table-accessibility-grid-keyboard-row-navigation",
+      "path": "examples/table-accessibility-grid/keyboard-row-navigation",
+      "aliases": []
+    },
+    {
       "name": "example-table-column-settings",
       "path": "examples/table/column-settings",
       "aliases": []
@@ -4023,6 +4048,11 @@
     {
       "name": "example-use-drag-to-snap-points-playing-card-on-three-places",
       "path": "examples/use-drag-to-snap-points/playing-card-on-three-places",
+      "aliases": []
+    },
+    {
+      "name": "example-use-entry-animation-mount-validation-notice",
+      "path": "examples/use-entry-animation/mount-validation-notice",
       "aliases": []
     },
     {

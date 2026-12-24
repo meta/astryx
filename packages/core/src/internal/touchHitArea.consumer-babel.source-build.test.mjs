@@ -103,8 +103,9 @@ describe('touchHitArea under an app Babel config', () => {
       /@media \(pointer: coarse\)\{[^}]*::after\{content:""\}/,
     );
     expect(css).toMatch(
-      /@media \(pointer: coarse\)\{[^}]*::before\{clip-path:polygon\(evenodd,/,
+      /@media \(pointer: coarse\)\{[^}]*\{isolation:isolate\}/,
     );
+    expect(css).toMatch(/:nth-last-child\(1 of :not\(\[popover\]\)/);
     expect(css).toBe(await packageCss());
   });
 });

@@ -49,6 +49,12 @@ export const docs = {
           "The theme's radio or checkbox at the card's start, before the content, hidden from assistive technology. `renderIndicator` draws another one, or none.",
       },
       {
+        name: 'Label field',
+        required: false,
+        description:
+          "With `labelField`, its TextInput or TextArea in the label's place, after the indicator and before the content.",
+      },
+      {
         name: 'Content',
         required: true,
         description: 'Children rendered inside the card.',
@@ -89,6 +95,12 @@ export const docs = {
       default: 'false',
     },
     {name: 'children', type: 'ReactNode', description: 'Card content.'},
+    {
+      name: 'labelField',
+      type: 'ReactElement',
+      description:
+        "A TextInput or TextArea that takes the label's place, as in a \"Something else\" option. The card's `label` names it and is its placeholder, and the field shows no status of its own: show the choice's status beside the group. Focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked, and the card's radio or checkbox is described by what was typed, except in a password field. A printable key on the card's control moves into it, and ↑ at its start moves back; ↑ leaves an email field only when it's empty, since an email field reports no caret. Both the card's value and the field's text submit.",
+    },
     {
       name: 'renderIndicator',
       type: '(props: SelectableCardIndicatorProps, details: SelectableCardIndicatorDetails) => ReactNode',
@@ -145,6 +157,13 @@ export const docs = {
         description:
           "Colour of the ::after interaction overlay for the hover and mouse states: transparent at rest, the hover overlay token on hover (hover-capable pointers), the pressed overlay token while a mouse holds `:active`. A press the touch press controller paints (`data-astryx-press`) is the overlay's image instead, at the press's strength, and the colour yields to it. Set on the card element by its own interaction arms.",
         default: 'transparent',
+        private: true,
+      },
+      {
+        name: '--_label-field-trim-end',
+        description:
+          'Whether a one-line labelField gives back the lower half of its extra height: `1` when the card has no content under the field, so the card is as tall as one with a label. Set on the label field part by the card.',
+        default: '0',
         private: true,
       },
     ],
@@ -245,6 +264,8 @@ export const docsDense = {
     value:
       'joins the card group around it: the group owns selection, input type, disabled default',
     isDisabled: 'disables card; a disabled group disables every member card',
+    labelField:
+      'TextInput|TextArea in the label place; named by label; focus/typing picks the card; Tab only while picked; no own status',
     renderIndicator:
       'draws the start indicator from (props {state, isDisabled}, details {inputType, defaultIndicator}); props spread into RadioIndicator/CheckboxIndicator; default the theme radio/checkbox; () => null for none; wrap in SelectableCardIndicatorState for {isHovered, isFocused, index}',
     children: 'card content',

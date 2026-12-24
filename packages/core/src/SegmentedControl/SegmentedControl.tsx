@@ -17,8 +17,15 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
+import React, {
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
 import {SegmentedControlContext} from './SegmentedControlContext';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -365,11 +372,17 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      orientation: 'horizontal',
+      // The radio role binds all four arrows. The vertical pair keeps DOM
+      // order in right-to-left layouts.
+      orientation: 'both',
     });
 
+  // The hint names all four arrows, except inside a toolbar. A vertical toolbar
+  // keeps ArrowDown and ArrowUp. A horizontal toolbar draws its own two-arrow
+  // hint on top of this one, so a wider hint shows past its edge.
+  const [isFocusInToolbar, setIsFocusInToolbar] = useState(false);
   const hint = useKeyboardHint({
-    orientation: 'horizontal',
+    orientation: isFocusInToolbar ? 'horizontal' : 'both',
     isEnabled: !isDisabled,
   });
 
@@ -383,6 +396,15 @@ export function SegmentedControl({
         return;
       }
       hint.onKeyDown(e);
+      // A vertical toolbar moves between its controls with ArrowDown and
+      // ArrowUp, so inside one those keys stay with the toolbar.
+      if (
+        (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+        enclosingToolbar(e.currentTarget)?.getAttribute('aria-orientation') ===
+          'vertical'
+      ) {
+        return;
+      }
       handleKeyDown(e);
     },
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
@@ -397,6 +419,7 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
+      setIsFocusInToolbar(enclosingToolbar(e.currentTarget) != null);
       hint.onFocus(e);
       handleFocus(e);
       if (isDisabled) {
@@ -484,6 +507,8 @@ export function SegmentedControl({
           themeProps('segmented-control', {size}),
           stylex.props(
             styles.container,
+            // Half the gap is each segment's touch room toward the next.
+            touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
             (isTouchPresentation || !isDisabled) && styles.lens,
@@ -520,4 +545,13 @@ function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   return stop == null
     ? []
     : [stop, ...segments.filter(segment => segment !== stop)];
+}
+
+/**
+ * The nearest toolbar around the control. A popover ends the search, as it does
+ * for Toolbar's own navigation.
+ */
+function enclosingToolbar(group: HTMLElement): Element | null {
+  const boundary = group.parentElement?.closest('[role="toolbar"], [popover]');
+  return boundary?.getAttribute('role') === 'toolbar' ? boundary : null;
 }

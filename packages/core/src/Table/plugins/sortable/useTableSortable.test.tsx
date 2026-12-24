@@ -7,7 +7,7 @@
  * @position Testing; validates sortable plugin implementation
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, screen, fireEvent, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type ReactNode} from 'react';
@@ -20,6 +20,10 @@ import {Divider} from '../../../Divider/Divider';
 import type {ComponentIconMap} from '../../../Icon/index';
 import {defineTheme} from '../../../theme/defineTheme';
 import {Theme} from '../../../theme/Theme';
+import {warmContextMenuSurface} from '../../../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // =============================================================================
 // Test Data

@@ -9,16 +9,25 @@
  *   icon buttons; Enter applies; Escape and Cancel give the editor back its
  *   focus and selection; an invalid URL keeps focus in the field with an
  *   inline error; Cmd/Ctrl+K opens it; `promptForUrl` still replaces it.
- * @position Testing; validates the link UI of RichTextEditorToolbar.tsx
+ * @position Testing; validates the link UI of RichTextEditorToolbar.tsx,
+ *   whose popover and form live in ToolbarLinkPopover.tsx
  */
 
 import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {useEffect, type ReactElement} from 'react';
+import {AutoLinkPlugin} from '@lexical/react/LexicalAutoLinkPlugin';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import {$createLinkNode, $isLinkNode} from '@lexical/link';
+import {
+  $createAutoLinkNode,
+  $createLinkNode,
+  $isLinkNode,
+  createLinkMatcherWithRegExp,
+  TOGGLE_LINK_COMMAND,
+} from '@lexical/link';
 import {
   $createParagraphNode,
+  $createRangeSelection,
   $createTextNode,
   $getRoot,
   $getSelection,
@@ -26,8 +35,10 @@ import {
   $isRangeSelection,
   $isTextNode,
   $setSelection,
+  type ElementNode,
   type LexicalEditor,
   type LexicalNode,
+  type TextNode,
 } from 'lexical';
 import {RichTextEditor} from './RichTextEditor';
 import {
@@ -61,13 +72,19 @@ function CaptureEditor({onReady}: {onReady: (editor: LexicalEditor) => void}) {
 
 async function renderEditor(
   toolbar: ReactElement = <RichTextEditorToolbar />,
+  extraPlugins: ReactElement | null = null,
 ): Promise<LexicalEditor> {
   let captured: LexicalEditor | null = null;
   render(
     <RichTextEditor
       label="Notes"
       toolbar={toolbar}
-      plugins={<CaptureEditor onReady={editor => (captured = editor)} />}
+      plugins={
+        <>
+          {extraPlugins}
+          <CaptureEditor onReady={editor => (captured = editor)} />
+        </>
+      }
     />,
   );
   await waitFor(() => expect(captured).not.toBeNull());
@@ -80,7 +97,10 @@ async function renderEditor(
  * selected. With `link`: "See the docs today.", "the docs" linked to
  * https://example.com/docs and selected.
  */
-async function seed(editor: LexicalEditor, {link = false} = {}) {
+async function seed(
+  editor: LexicalEditor,
+  {link = false, autoLinkTo = null as string | null} = {},
+) {
   // jsdom collapses the page's selection into an element that takes focus
   // and reports it a task later: let that land before selecting.
   act(() => editor.getRootElement()?.focus());
@@ -92,7 +112,15 @@ async function seed(editor: LexicalEditor, {link = false} = {}) {
         root.clear();
         const paragraph = $createParagraphNode();
         root.append(paragraph);
-        if (link) {
+        if (autoLinkTo != null) {
+          const words = $createTextNode('the docs');
+          paragraph.append(
+            $createTextNode('See '),
+            $createAutoLinkNode(autoLinkTo).append(words),
+            $createTextNode(' today.'),
+          );
+          words.select(0, words.getTextContentSize());
+        } else if (link) {
           const words = $createTextNode('the docs');
           paragraph.append(
             $createTextNode('See '),
@@ -111,7 +139,9 @@ async function seed(editor: LexicalEditor, {link = false} = {}) {
   });
   await act(async () => {});
   expect(editor.getRootElement()).toHaveFocus();
-  expect(document.getSelection()?.toString()).toBe(link ? 'the docs' : 'Ship');
+  expect(document.getSelection()?.toString()).toBe(
+    link || autoLinkTo != null ? 'the docs' : 'Ship',
+  );
 }
 
 function selectedText(editor: LexicalEditor): string {
@@ -294,6 +324,150 @@ describe('RichTextEditorToolbar link popover', () => {
       expect(button).toHaveAttribute('aria-expanded', 'false'),
     );
     expect(editor.getRootElement()).toHaveFocus();
+  });
+
+  it('treats a refused auto-link as plain text: the Link button is not pressed and the form adds a link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Link'})).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      ),
+    );
+    await openFromLinkButton();
+
+    expect(
+      screen.getByRole('dialog', {name: 'Insert link', ...h}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Remove link', ...h}),
+    ).toBeNull();
+  });
+
+  it('offers no refused auto-link destination to edit, and stores none', async () => {
+    // A destination core Markdown refuses as a link.
+    const refused = 'data:text/plain,note';
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: refused});
+    const {field} = await openFromLinkButton();
+
+    expect(field).not.toHaveValue(refused);
+    expect(JSON.stringify(editor.getEditorState().toJSON())).not.toContain(
+      refused,
+    );
+  });
+
+  it('makes a refused auto-link a working link when a valid URL is applied at a caret inside it', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    // A caret, not a range: Apply links the whole auto-link in its place
+    // instead of inserting a new link into the word.
+    act(() => {
+      editor.update(
+        () => {
+          ($getRoot().getAllTextNodes()[1] as TextNode).select(2, 2);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(linksIn(editor)).toEqual([
+        {url: 'https://valid.example/', target: '_blank', text: 'the docs'},
+      ]),
+    );
+    expect(
+      editor
+        .getRootElement()
+        ?.querySelector('a[href="https://valid.example/"]'),
+    ).toHaveTextContent('the docs');
+  });
+
+  it('keeps a refused auto-link as text when Remove runs at a caret under Lexical’s own AutoLinkPlugin', async () => {
+    const noteMatcher = createLinkMatcherWithRegExp(
+      /\bnote-\d+\b/,
+      note => `data:text/plain,${note}`,
+    );
+    const editor = await renderEditor(
+      <RichTextEditorToolbar />,
+      <AutoLinkPlugin matchers={[noteMatcher]} />,
+    );
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('note-1');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('data:text/plain,note-1').append(words),
+                $createTextNode(' today.'),
+              ),
+            );
+          words.select(2, 2);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+
+    // What Remove does. A cleared auto-link must not turn into a live link
+    // to an empty address.
+    act(() => {
+      editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+    });
+    await act(async () => {});
+    expect(editor.getRootElement()?.querySelector('a')).toBeNull();
+    expect(editor.read(() => $getRoot().getTextContent())).toBe(
+      'See note-1 today.',
+    );
+  });
+
+  it('links the whole selection when it runs past a refused auto-link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    act(() => {
+      editor.update(
+        () => {
+          const paragraph = $getRoot().getFirstChildOrThrow<ElementNode>();
+          const first = paragraph.getFirstDescendant<TextNode>();
+          const last = paragraph.getLastDescendant<TextNode>();
+          if (first == null || last == null) {
+            throw new Error('The paragraph holds no text');
+          }
+          const selection = $createRangeSelection();
+          selection.anchor.set(first.getKey(), 0, 'text');
+          selection.focus.set(last.getKey(), last.getTextContentSize(), 'text');
+          $setSelection(selection);
+        },
+        {discrete: true},
+      );
+    });
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(
+        [
+          ...(editor
+            .getRootElement()
+            ?.querySelectorAll('a[href="https://valid.example/"]') ?? []),
+        ]
+          .map(anchor => anchor.textContent)
+          .join(''),
+      ).toBe('See the docs today.'),
+    );
   });
 
   it('applies the URL on Enter and gives the editor back its focus', async () => {

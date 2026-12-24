@@ -173,7 +173,7 @@ env:
     find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
 jobs:
-  # Admit the whole run under CI's ceiling of about 120 concurrent jobs
+  # Admit the whole run under the CI ceiling DEC-16 sets (about 140 concurrent jobs)
   # (spec:AST-030 FR16, DEC-16), in two jobs: `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
   # of the run unless it already fit. Every job here but build-storybook,
@@ -1403,7 +1403,7 @@ jobs:
   # — no assertion output, so nothing said which suite was at fault. `main` was
   # already at ~19m15, so the budget, not any one test, was the defect.
   #
-  # The projects are independent by construction (see vitest.config.ts: `ui` is
+  # The projects are independent by construction (see vitest.config.mts: `ui` is
   # jsdom + StyleX, `node` is everything else), so running them as two jobs
   # costs no duplicate execution. They do NOT carry half the work each: on this
   # CI, `ui` is ~5x the heavier lane, so it takes the larger runner.
@@ -3004,7 +3004,7 @@ jobs:
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
-          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, its API delta was unavailable, or a new Core component or hook page shows no docsite example. Its log names each item and what to do (spec:AST-017 FR7, DEC-36; architecture:knowledge-contracts INV34)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -3741,6 +3741,17 @@ jobs:
             --base-surface .api-surface-released --base-record "$record" --out .api-released
           cp .api-released/api-changes.json api-changes-released.json
 
+      # What each docsite page shows, for breaking-changeset's check that a new
+      # Core component or hook has a docsite example. It writes only the
+      # example index and the registries it reads.
+      - name: Write the docsite example index
+        if: steps.scope.outputs.tooling_only != 'true' && steps.api-report.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          node apps/docsite/scripts/generate-data.mjs --example-index-only
+          cp apps/docsite/src/generated/docsite-example-index.json .
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3753,6 +3764,7 @@ jobs:
             api-changes.json
             api-changes-released.json
             api-changes.md
+            docsite-example-index.json
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
           retention-days: 3
@@ -4001,6 +4013,15 @@ jobs:
             --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
             --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
             --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
+
+      # A Core component or hook page whose docs file this pull request adds
+      # needs an example (knowledge-contracts INV34). HEAD^1 is the base of the
+      # merge commit this job checks out, and HEAD^2 the pull request's head.
+      # With no example index, this step fails, unless the head's docsite
+      # generator predates the index: then it passes with a notice.
+      - name: Require a docsite example for a new Core component or hook
+        timeout-minutes: 1
+        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --head HEAD^2 --index docsite-example-index.json
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
@@ -4527,8 +4548,9 @@ jobs:
     if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
     # Seven legs: at three, the slowest leg took ~20 minutes, held by its longest
     # spec file; files longer than a leg's share are now cut across legs
-    # (spec:AST-030 FR23). One leg is the isolated Table virtualization spec;
-    # the other six plan at about 8 minutes of tests each, leaving room under
+    # (spec:AST-030 FR23). One leg holds both isolated Table virtualization
+    # specs, on one worker; the other six plan at about 8 minutes of tests
+    # each, leaving room under
     # the 15-minute job for setup and a slow runner.
     # a11y-contract-shard.yml splits the same number of ways.
     strategy:
@@ -4568,8 +4590,9 @@ jobs:
         # Playwright's count-based --shard; every listed test runs in one leg.
         run: |
           set -euo pipefail
-          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt
-          pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
+          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --workers-file contract-workers.txt > contract-tests.txt
+          # The timing proofs' leg runs on one worker, one proof at a time.
+          A11Y_CONTRACT_WORKERS="$(cat contract-workers.txt)" pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
 
       # The JSON reporter keeps each spec's attached accessibility report, and
       # the Schedule specs write their receipts beside it. Every leg uploads
@@ -6422,8 +6445,9 @@ jobs:
       # A changed shot fails as the pull request's own change unless the pull
       # request updates its baseline. One whose baseline it leaves alone is
       # main's, reported only, when main's latest green release report lists it
-      # with the same new image or main re-baselined it to that image after the
-      # branch point (spec:AST-030 FR12).
+      # with the same new image or main accepted that image for it after the
+      # branch point, as its current baseline or one a later update replaced
+      # (spec:AST-030 FR12).
       # `test` fails on it only while the base's visual-gate.config.json sets
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
@@ -6478,8 +6502,27 @@ jobs:
           fi
           # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
           # Without the merge base the base baseline is unknown, and no baseline update is credited.
-          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          COMPARE=$(api "compare/$BASE_SHA...$HEAD_SHA" 2>/dev/null) || COMPARE=
+          MERGE_BASE=$(jq -r '.merge_base_commit.sha // empty' <<<"$COMPARE" 2>/dev/null)
           rm -f .base-visual-baseline.json
+          # Every baseline main held after the branch point, so a shot captured as an image main accepted and
+          # later replaced is still main's. main merges by squash, so the date bounds the commits after the merge base.
+          # A list or manifest that cannot be read leaves an .unreadable mark: the gate then reports only.
+          rm -rf .main-visual-history && mkdir -p .main-visual-history
+          SINCE=$(jq -r '.merge_base_commit.commit.committer.date // empty' <<<"$COMPARE" 2>/dev/null)
+          if [ -n "$MERGE_BASE" ] && [ -n "$SINCE" ]; then
+            page=1
+            while :; do
+              if ! list=$(api "commits?sha=$BASE_REF&path=.github/visual-baseline/manifest.json&since=$SINCE&per_page=100&page=$page") || ! shas=$(jq -r --arg base "$MERGE_BASE" '.[].sha | select(. != $base)' <<<"$list" 2>/dev/null); then
+                touch .main-visual-history/.unreadable; break
+              fi
+              for sha in $shas; do
+                api "contents/.github/visual-baseline/manifest.json?ref=$sha" 'Accept: application/vnd.github.raw' > ".main-visual-history/$sha.json" 2>/dev/null || { rm -f ".main-visual-history/$sha.json"; touch .main-visual-history/.unreadable; }
+              done
+              [ "$(jq 'length' <<<"$list")" -lt 100 ] && break
+              page=$((page + 1))
+            done
+          fi
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
           # this pull request leaves alone and captures as the image main re-baselined it to is main's.
@@ -6510,6 +6553,7 @@ jobs:
             --base-baseline .base-visual-baseline.json \
             --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
             --main-baseline .main-visual-baseline.json \
+            --main-history .main-visual-history \
             --main-report .main-visual-report \
             --base-config .base-visual-config.json \
             --capture-outcome "$capture" \
@@ -7749,7 +7793,8 @@ jobs:
             process.exitCode = outside.length > 0 ? 1 : 0;
           ' "${RUN[@]}"
           # One worker: a release spec judges timing alone, as the release
-          # check gives an isolated timing proof a contract leg of its own.
+          # check runs its isolated timing proofs on one worker, one file after
+          # another.
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
       # The JSON reporter keeps each spec's attached accessibility report, and
