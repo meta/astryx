@@ -1256,6 +1256,12 @@ let bundledThemeCache = null;
 export function discoverBundledThemes() {
   // Core's content shows only in a run whose base is Core.
   if (currentNonCoreBase()) return [];
+  if (!bundledThemeCache && !fs.existsSync(THEMES_DIR)) {
+    // A checkout installed with scripts off has no bundled themes; the package always has them.
+    throw new Error(
+      `The CLI's bundled themes are not built (${THEMES_DIR} is missing). In an Astryx checkout, run \`pnpm install\` with scripts on, or \`pnpm bundle:cli-themes\`.`,
+    );
+  }
   bundledThemeCache ??= discoverThemeDirectory(
     THEMES_DIR,
     BUNDLED_THEME_PACKAGE,
