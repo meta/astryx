@@ -67,8 +67,9 @@ export interface TimeBarBudget {
  * category bar's share of it, and each end reserves half a group plus the
  * category outer padding, or the other marks' overhang when that is larger,
  * at most half the plot. One instant: the group is one ordinary category's
- * width in the plot, and each end reserves half of it. No instant: only the
- * overhang.
+ * width in the plot, and each end reserves half of it; a range that the
+ * overhang collapses on a domain with a span draws no bars. No instant: only
+ * the overhang.
  */
 export function timeBarBudget({
   instants,
@@ -93,7 +94,11 @@ export function timeBarBudget({
   if (instants.length === 1) {
     // One category in a band of `width`: step = width / (1 + padding).
     const groupWidth = (fill * width) / (1 + CATEGORY_PADDING);
-    return {inset: Math.min(half, Math.max(groupWidth / 2, other)), groupWidth};
+    const inset = Math.min(half, Math.max(groupWidth / 2, other));
+    // A range collapsed by the overhang draws no bars when the domain has a
+    // span. An equal domain maps every value to the middle, so the bar stays.
+    const collapsed = !(width - 2 * inset > 0) && domain[0] !== domain[1];
+    return {inset, groupWidth: collapsed ? 0 : groupWidth};
   }
   const gap = smallestGap(instants) ?? 0;
   const span = Math.abs(domain[1] - domain[0]);

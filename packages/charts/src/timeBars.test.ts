@@ -43,8 +43,11 @@ describe('barInstants', () => {
     inherited.day = new Date(t0 + 6 * DAY);
     const rows: Record<string, unknown>[] = [
       {day: new Date(t0 + 2 * DAY), sales: 3},
-      {day: new Date(t0), sales: null}, // a missing y still reserves its time
-      {day: new Date(t0), sales: 4}, // a duplicate instant
+      {day: new Date(t0), sales: 4},
+      {day: new Date(t0), sales: 5}, // a duplicate instant
+      {day: new Date(t0 + 3 * DAY), sales: null}, // a missing y reserves its time
+      {day: new Date(t0 + 4 * DAY), sales: undefined},
+      {day: new Date(t0 + 5 * DAY), sales: Number.NaN},
       {day: new Date(t0 + DAY), trend: 2}, // line-only
       {day: new Date(Number.NaN), sales: 1},
       {day: new Date(t0 + 30 * DAY), sales: 1}, // outside the domain
@@ -54,6 +57,9 @@ describe('barInstants', () => {
     expect(barInstants(rows, 'day', ['sales'], [t0, t0 + 10 * DAY])).toEqual([
       t0,
       t0 + 2 * DAY,
+      t0 + 3 * DAY,
+      t0 + 4 * DAY,
+      t0 + 5 * DAY,
     ]);
   });
 
@@ -143,6 +149,29 @@ describe('timeBarBudget', () => {
     });
     expect(groupWidth).toBeCloseTo(band.bandwidth(), 9);
     expect(inset).toBeCloseTo(band.bandwidth() / 2, 9);
+  });
+
+  it('draws no bar when the overhang collapses the range of a domain with a span', () => {
+    expect(
+      timeBarBudget({
+        instants: [t0],
+        domain: [t0, t0 + DAY],
+        width: 32,
+        overhang: 18,
+      }),
+    ).toEqual({inset: 16, groupWidth: 0});
+  });
+
+  it("keeps one instant's bar on an equal domain", () => {
+    const band = scaleBand<string>().domain(['a']).range([0, 32]).padding(0.2);
+    const {inset, groupWidth} = timeBarBudget({
+      instants: [t0],
+      domain: [t0, t0],
+      width: 32,
+      overhang: 18,
+    });
+    expect(inset).toBe(16);
+    expect(groupWidth).toBeCloseTo(band.bandwidth(), 9);
   });
 
   it('reserves only the overhang without a bar instant', () => {
