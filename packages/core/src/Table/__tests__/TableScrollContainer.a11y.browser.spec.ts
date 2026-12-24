@@ -2,7 +2,7 @@
 // @pr-a11y scope ^(packages/core/src/Table/Table\.tsx|apps/storybook/stories/TableScrollContainer\.stories)
 
 /**
- * @file TableScrollContainer.a11y.chromium.spec.ts
+ * @file TableScrollContainer.a11y.browser.spec.ts
  * @input The Table "ScrollContainer" stories in a built Storybook, and the
  *   default Table story
  * @output Real-browser evidence for `component:Table` FR36, FR38 and FR39:
@@ -10,8 +10,11 @@
  *   `"page"` the header sticks to the window while the columns fit and stays
  *   in flow while they scroll sideways; with `"table"` the rows scroll inside
  *   the parent's space, the header sticks to the Table's top, and the pinned
- *   header cell stays above the pinned body cells
- * @position Testing; the unit cases are Table/Table.scrollContainer.test.tsx
+ *   header cell stays above the pinned body cells, resizable columns'
+ *   headers stick too, the region still hands wheel scrolling on to the
+ *   page at its ends, a composed Table's header and footer stick, and focus
+ *   that lands under the stuck header scrolls clear of it
+ * @position Testing; runs in Chromium and WebKit
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -135,3 +138,100 @@ test('with "table", the rows scroll inside the panel under a stuck header', asyn
   );
   expect(hit).toBe('TH');
 });
+
+test('with "table", resizable columns\' headers stick as well', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--in-panel',
+    'Services in a panel',
+  );
+  const region = page.getByRole('group', {name: 'Services in a panel'});
+  const regionTop = await region.evaluate(
+    element => element.getBoundingClientRect().top,
+  );
+  await region.evaluate(element => {
+    element.scrollTop = 400;
+  });
+  const tops = await page
+    .getByRole('table', {name: 'Services in a panel'})
+    .getByRole('columnheader')
+    .evaluateAll(cells =>
+      cells.map(cell => Math.round(cell.getBoundingClientRect().top)),
+    );
+  for (const top of tops) {
+    expect(top).toBeCloseTo(Math.round(regionTop), 0);
+  }
+  // Block scrolling still chains to the page at the region's ends.
+  expect(
+    await region.evaluate(
+      element => getComputedStyle(element).overscrollBehaviorY,
+    ),
+  ).toBe('auto');
+});
+
+test('a composed Table with "table" sticks its header and footer', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--composed-in-panel',
+    'Composed services',
+  );
+  const region = page.getByRole('group', {name: 'Composed services'});
+  const box = await region.boundingBox();
+  if (box == null) {
+    throw new Error('The region has no box');
+  }
+  await region.evaluate(element => {
+    element.scrollTop = 200;
+  });
+  const table = page.getByRole('table', {name: 'Composed services'});
+  const headerTop = await table
+    .getByRole('columnheader')
+    .first()
+    .evaluate(cell => cell.getBoundingClientRect().top);
+  expect(headerTop).toBeCloseTo(box.y, 0);
+  const footerBottom = await table
+    .getByRole('cell', {name: 'Total'})
+    .evaluate(cell => cell.getBoundingClientRect().bottom);
+  expect(Math.abs(footerBottom - (box.y + box.height))).toBeLessThanOrEqual(20);
+});
+
+for (const [id, name, scroller] of [
+  ['core-tablescrollcontainer--page', 'Services', 'page'],
+  ['core-tablescrollcontainer--in-panel', 'Services in a panel', 'table'],
+] as const) {
+  test(`with "${scroller}", focus that lands under the stuck header scrolls clear of it`, async ({
+    page,
+  }) => {
+    await openStory(page, id, name);
+    const target = page.getByRole('button', {name: 'Open Service 10'});
+    // Put Service 10's row under the header's place at the top.
+    await target.evaluate((element, onPage) => {
+      const offset = element.getBoundingClientRect().top;
+      if (onPage) {
+        window.scrollBy(0, offset - 8);
+        return;
+      }
+      const region = element.closest('[role="group"]');
+      if (region == null) {
+        throw new Error('No Scroll region');
+      }
+      region.scrollTop += offset - region.getBoundingClientRect().top - 8;
+    }, scroller === 'page');
+    await page.getByRole('button', {name: 'Open Service 11'}).focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(target).toBeFocused();
+    const headerBottom = await page
+      .getByRole('table', {name})
+      .getByRole('columnheader')
+      .first()
+      .evaluate(cell => cell.getBoundingClientRect().bottom);
+    const focusedTop = await target.evaluate(
+      element => element.getBoundingClientRect().top,
+    );
+    expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
+  });
+}

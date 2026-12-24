@@ -1,7 +1,20 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {Table, useTableStickyColumns, pixel} from '@astryxdesign/core/Table';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+  useTableColumnResize,
+  useTableStickyColumns,
+  pixel,
+} from '@astryxdesign/core/Table';
+import {Button} from '@astryxdesign/core/Button';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Heading} from '@astryxdesign/core/Heading';
@@ -34,10 +47,19 @@ const services: Service[] = Array.from({length: 40}, (_, i) => ({
   updated: `Dec ${1 + (i % 22)}`,
 }));
 
+const actionColumn: TableColumn<Service> = {
+  key: 'id',
+  header: 'Action',
+  renderCell: item => (
+    <Button label={`Open ${item.name}`} size="sm" variant="ghost" />
+  ),
+};
+
 const narrowColumns: TableColumn<Service>[] = [
   {key: 'name', header: 'Service'},
   {key: 'owner', header: 'Owner'},
   {key: 'status', header: 'Status'},
+  actionColumn,
 ];
 
 const wideColumns: TableColumn<Service>[] = [
@@ -49,6 +71,7 @@ const wideColumns: TableColumn<Service>[] = [
   {key: 'errors', header: 'Errors', width: pixel(140)},
   {key: 'deploys', header: 'Deploys', width: pixel(140)},
   {key: 'updated', header: 'Updated', width: pixel(140)},
+  {...actionColumn, width: pixel(160)},
 ];
 
 const meta: Meta = {
@@ -122,6 +145,15 @@ export const PageWideColumns: StoryObj = {
  */
 export const InPanel: StoryObj = {
   render: function InPanelStory() {
+    const [columnWidths, setColumnWidths] = useState<Record<string, number>>(
+      {},
+    );
+    const resize = useTableColumnResize<Service>({
+      columnWidths,
+      columns: wideColumns as TableColumn<Record<string, unknown>>[],
+      onColumnResizeEnd: updates =>
+        setColumnWidths(previous => ({...previous, ...updates})),
+    });
     const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
     return (
       <div style={{padding: 16}}>
@@ -133,9 +165,47 @@ export const InPanel: StoryObj = {
             columns={wideColumns}
             idKey="id"
             scrollContainer="table"
-            plugins={{sticky}}
+            plugins={{columnResize: resize, sticky}}
           />
           <Text>40 services</Text>
+        </VStack>
+      </div>
+    );
+  },
+};
+
+/**
+ * A Table composed from parts scrolls the same way: with
+ * `scrollContainer="table"` its header and footer stick to the panel.
+ */
+export const ComposedInPanel: StoryObj = {
+  render: function ComposedInPanelStory() {
+    return (
+      <div style={{padding: 16}}>
+        <VStack gap={3} height={360}>
+          <Heading level={2}>Composed</Heading>
+          <Table aria-label="Composed services" scrollContainer="table">
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>Service</TableHeaderCell>
+                <TableHeaderCell>Owner</TableHeaderCell>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {services.map(service => (
+                <TableRow key={service.id}>
+                  <TableCell>{service.name}</TableCell>
+                  <TableCell>{service.owner}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow>
+                <TableCell>Total</TableCell>
+                <TableCell>{services.length} services</TableCell>
+              </TableRow>
+            </TableFooter>
+          </Table>
         </VStack>
       </div>
     );
