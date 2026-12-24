@@ -108,8 +108,6 @@ import {
   fontWeightVars,
   typeScaleVars,
   typographyVars,
-  durationVars,
-  easeVars,
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
@@ -133,12 +131,12 @@ import {formatCalendarDateText} from '../utils/calendarDateParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
-import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
+import {monthYearToggleStyles as toggleStyles} from './monthYearToggle.stylex';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {MonthYearWheels} from './MonthYearWheels';
 import {
@@ -154,7 +152,6 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/DateInput/TouchDateField.generated';
 import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // The month math needs a date before today is known (server render,
 // hydration). The sheet's content, which shows the month, waits for today.
@@ -167,38 +164,6 @@ registerEnglishFallback(english);
  * every target inside the sheet.
  */
 const TOUCH_TARGET = dateInputTouchSizes.daySize;
-
-/**
- * The whole surface swap, in one leg.
- *
- * It used to be two: the outgoing surface faded out, then the incoming one
- * faded in, 110ms each. The sequencing existed for one reason — the wheels'
- * panel was transparent, so overlapping the two put the wheels' translucent
- * selection band over the calendar grid and tinted a band-shaped strip of it,
- * which read as "the grey area animates differently from the content".
- *
- * Giving the wheels an opaque background removes the reason. Nothing shows
- * through them, so they can simply fade in ON TOP of a calendar that does not
- * move at all — no empty middle, no outgoing animation, and one duration
- * instead of a wait plus a fade.
- *
- * `--duration-fast` rather than a literal now that this is a whole duration
- * and not half of one.
- */
-const SWAP_DURATION = durationVars['--duration-fast'];
-/**
- * The month/year toggle under a finger plays the theme duration token nearest
- * UIDatePicker's measured 0.25 s in the Storybook theme, 225 ms there. A part
- * that arrives eases on the entrance curve and a part that leaves on the exit
- * curve. A transition takes the curve of the state it goes to, so the hidden
- * styles carry the exit curve. The chevron's turn takes the move curve. Each
- * fade of the swap plays these tokens under a finger. Under Reduced Motion, a
- * fade is the policy's cross-fade on a touch screen and immediate with a mouse.
- */
-const TOGGLE_DURATION = durationVars['--duration-medium-min'];
-const TOGGLE_ENTRANCE = easeVars['--ease-entrance'];
-const TOGGLE_EXIT = easeVars['--ease-exit'];
-const TOGGLE_TURN = easeVars['--ease-move'];
 
 const sizeStyles = stylex.create({
   sm: {
@@ -297,26 +262,6 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-0-5'],
     // The pair is the trailing item; the title takes the space before it.
     marginInlineStart: 'auto',
-    // The plate starts below the header, so these two are the one part of the
-    // calendar the layer above cannot cover. They fade on its timing instead,
-    // both directions, so the change reads as one motion rather than chrome
-    // blinking out a beat before the grid is covered.
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: {
-      default: SWAP_DURATION,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      // Last, so they win over the finger's value.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   /**
    * Hidden while the wheels are up: they step the calendar, and the calendar
@@ -341,12 +286,6 @@ const styles = stylex.create({
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   /**
    * `Button`'s own sizes top out at 36px, which is fine for a mouse and short
@@ -374,33 +313,11 @@ const styles = stylex.create({
   headerReset: {
     display: 'flex',
     alignItems: 'center',
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: {
-      default: SWAP_DURATION,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      // Last, so they win over the finger's value.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   headerResetHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   /**
    * The same 44px floor the arrows take. `Button`'s `sm` is 32px, which is
@@ -449,80 +366,19 @@ const styles = stylex.create({
   titleChevron: {
     display: 'inline-flex',
     flexShrink: 0,
-    // With a mouse, it is the one part of the swap that keeps
-    // `--ease-standard`. It is the one part that travels: a rotation has a
-    // distance to cover. Same duration as the surface it announces, so the
-    // two land together. Under a finger it is UIDatePicker's chevron. It points along
-    // the reading direction for the calendar, and turns down on the toggle's
-    // duration and the move curve. A test holds the quarter turn to the UIKit
-    // table (datePicker.calendar.monthYearToggle.chevronTurnDegrees).
-    transform: {
-      default: 'none',
-      '@media (pointer: coarse)': {
-        default: 'rotate(-90deg)',
-        // Mirrored under RTL, so it points along the reading direction; the
-        // same function list in both states keeps the turn a turn.
-        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(-90deg)',
-      },
-    },
-    transitionProperty: 'transform',
-    transitionDuration: {
-      default: `calc(${SWAP_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-      '@media (pointer: coarse)': `calc(${TOGGLE_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-      // Under Reduced Motion the chevron does not turn: it lands at once.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: easeVars['--ease-standard'],
-      '@media (pointer: coarse)': TOGGLE_TURN,
-    },
   },
-  titleChevronOpen: {
-    transform: {
-      default: 'rotate(180deg)',
-      '@media (pointer: coarse)': {
-        default: 'rotate(0deg)',
-        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)',
-      },
-    },
-  },
+  titleChevronOpen: {},
   weekdays: {
     display: 'grid',
     gridTemplateColumns: 'repeat(7, 1fr)',
     blockSize: sizeVars['--size-element-sm'],
     alignItems: 'center',
-    // Same as the arrows: above the plate's reach, so it fades on the layer's
-    // timing rather than clearing on its own.
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: {
-      default: SWAP_DURATION,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      // Last, so they win over the finger's value.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   weekdaysHidden: {
     // Hidden, not unmounted: the row still owes the surface its height, or
     // opening the wheels would make the picker shorter.
     visibility: 'hidden',
     opacity: 0,
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   weekday: {
     textAlign: 'center',
@@ -562,18 +418,6 @@ const styles = stylex.create({
    * the wheels are up, so its scroll offset survives the round trip and the
    * wheels can steer it before it is shown again.
    */
-  panelBeneath: {
-    transitionProperty: 'visibility',
-    transitionDuration: {
-      default: SWAP_DURATION,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      // Last, so they win over the finger's value.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-  },
   panelBeneathHidden: {
     visibility: 'hidden',
     pointerEvents: 'none',
@@ -619,33 +463,11 @@ const styles = stylex.create({
   panelOverlay: {
     backgroundColor: colorVars['--color-background-surface'],
     isolation: 'isolate',
-    transitionProperty: 'opacity, visibility',
-    transitionDuration: {
-      default: SWAP_DURATION,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      // Last, so they win over the finger's value.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   panelOverlayHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   footer: {
     paddingBlockStart: spacingVars['--spacing-2'],
@@ -1285,7 +1107,8 @@ export function TouchDateField({
             xstyle={
               [
                 styles.titleChevron,
-                isWheelOpen && styles.titleChevronOpen,
+                toggleStyles.chevron,
+                isWheelOpen && toggleStyles.chevronOpen,
               ] as StyleXStyles
             }
           />
@@ -1306,7 +1129,9 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.monthArrows,
+            toggleStyles.fade,
             isWheelOpen && styles.monthArrowsHidden,
+            isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <IconButton
             variant="ghost"
@@ -1352,7 +1177,9 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.headerReset,
+            toggleStyles.fade,
             isWheelOpen && styles.headerResetHidden,
+            isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <Button
             // ghost: a filled button up here would outrank the Save that
@@ -1373,7 +1200,9 @@ export function TouchDateField({
         aria-hidden="true"
         {...stylex.props(
           styles.weekdays,
+          toggleStyles.fade,
           isWheelOpen && styles.weekdaysHidden,
+          isWheelOpen && toggleStyles.fadeHidden,
         )}>
         {weekdayHeaders.map(({dayOfWeek, name}) => (
           <div key={dayOfWeek} {...stylex.props(styles.weekday)}>
@@ -1392,7 +1221,7 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.panel,
-            styles.panelBeneath,
+            toggleStyles.visibilityFollow,
             // Under a finger the calendar stays drawn beneath the opaque
             // wheels; `inert` keeps it out of reach.
             isWheelOpen && !isTouch && styles.panelBeneathHidden,
@@ -1418,7 +1247,9 @@ export function TouchDateField({
           {...stylex.props(
             styles.panel,
             styles.panelOverlay,
+            toggleStyles.fade,
             !isWheelOpen && styles.panelOverlayHidden,
+            !isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <MonthYearWheels
             monthModel={monthModel}
@@ -1460,7 +1291,7 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.footerAction,
-            styles.panelBeneath,
+            toggleStyles.visibilityFollow,
             isWheelOpen && styles.panelBeneathHidden,
           )}>
           <Button
@@ -1479,7 +1310,9 @@ export function TouchDateField({
           {...stylex.props(
             styles.footerAction,
             styles.panelOverlay,
+            toggleStyles.fade,
             !isWheelOpen && styles.panelOverlayHidden,
+            !isWheelOpen && toggleStyles.fadeHidden,
           )}>
           <Button
             // secondary, not primary: this one does not finish the task, it
@@ -1490,12 +1323,24 @@ export function TouchDateField({
             width="100%"
             label={t('@astryx.dateInput.doneChoosingMonth')}
             onClick={event => {
-              // Done goes inert with the wheels, so keyboard focus on it moves
-              // to the title that toggles them before they close.
-              if (event.currentTarget.contains(document.activeElement)) {
-                monthYearButtonRef.current?.focus({preventScroll: true});
+              const done = event.currentTarget;
+              const focusOnDone = noteFocusWithin(done);
+              if (focusOnDone == null) {
+                setIsWheelOpen(false);
+                return;
               }
-              setIsWheelOpen(false);
+              // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+              flushSync(() => setIsWheelOpen(false));
+              // Done goes inert with the wheels, so its keyboard focus moves
+              // to the title that toggles them.
+              moveFocusLeftBehind(
+                focusOnDone,
+                monthYearButtonRef.current,
+                done,
+                {
+                  preventScroll: true,
+                },
+              );
             }}
           />
         </div>

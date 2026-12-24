@@ -33,6 +33,7 @@ import {
   useState,
   useTransition,
 } from 'react';
+import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {
@@ -65,8 +66,6 @@ import {useTooltip} from '../Tooltip';
 import {useFieldInputStyling} from '../Field/fieldParts';
 import {
   colorVars,
-  durationVars,
-  easeVars,
   fontWeightVars,
   radiusVars,
   sizeVars,
@@ -123,11 +122,9 @@ import {
   secondRows,
   wheelBounds,
 } from '../TimeInput/timeWheelRules';
-import {
-  reducedMotionFadeConsts,
-  reducedMotionTransform,
-} from '../motion/reducedMotion.stylex';
 import {useTouchPresentation} from '../utils/touchPresentation';
+import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
+import {monthYearToggleStyles as toggleStyles} from '../DateInput/monthYearToggle.stylex';
 import {
   dateInputTouchGeometry,
   dateInputTouchSizes,
@@ -201,11 +198,6 @@ const HORIZONTAL_SEGMENT_BASIS = 196;
  * Reduced Motion a touch screen gets the policy's cross-fade and a mouse the
  * instant swap.
  */
-const TOGGLE_DURATION = durationVars['--duration-medium-min'];
-const TOGGLE_ENTRANCE = easeVars['--ease-entrance'];
-const TOGGLE_EXIT = easeVars['--ease-exit'];
-const TOGGLE_TURN = easeVars['--ease-move'];
-
 const styles = stylex.create({
   iconButton: {
     display: 'flex',
@@ -349,37 +341,11 @@ const styles = stylex.create({
     alignItems: 'center',
     gap: spacingVars['--spacing-0-5'],
     marginInlineStart: 'auto',
-    transitionProperty: {
-      default: 'none',
-      '@media (pointer: coarse)': 'opacity, visibility',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-    },
-    transitionDuration: {
-      default: null,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   touchHeaderActionsHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   touchArrow: {
     minBlockSize: {
@@ -416,37 +382,11 @@ const styles = stylex.create({
     minInlineSize: 0,
     flexDirection: 'column',
     gap: spacingVars['--spacing-2'],
-    transitionProperty: {
-      default: 'none',
-      '@media (pointer: coarse)': 'opacity, visibility',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-    },
-    transitionDuration: {
-      default: null,
-      '@media (pointer: coarse)': TOGGLE_DURATION,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_ENTRANCE,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   touchDateSurfaceHidden: {
     visibility: 'hidden',
     opacity: 0,
     pointerEvents: 'none',
-    transitionTimingFunction: {
-      default: 'linear',
-      '@media (pointer: coarse)': TOGGLE_EXIT,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
-    },
   },
   /**
    * The wheels cover the calendar with an opaque plate in the sheet's color,
@@ -462,47 +402,6 @@ const styles = stylex.create({
   // takes `hidden` when the wheels show.
   touchCalendarSurfaceHidden: {
     visibility: 'hidden',
-  },
-  // Under a finger, UIDatePicker's chevron: it points along the reading
-  // direction for the calendar and turns down on the toggle's clock. With a
-  // mouse it points down and stays. Under Reduced Motion it does not turn.
-  // A test holds the quarter turn to the UIKit table.
-  touchTitleChevron: {
-    display: 'inline-flex',
-    flexShrink: 0,
-    transform: {
-      default: 'none',
-      '@media (pointer: coarse)': {
-        default: 'rotate(-90deg)',
-        // Mirrored under RTL, so it points along the reading direction; the
-        // same function list in both states keeps the turn a turn.
-        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(-90deg)',
-      },
-    },
-    transitionProperty: {
-      default: 'none',
-      '@media (pointer: coarse)': 'transform',
-    },
-    transitionDuration: {
-      default: null,
-      '@media (pointer: coarse)': `calc(${TOGGLE_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-    },
-    transitionTimingFunction: {
-      default: 'ease',
-      '@media (pointer: coarse)': TOGGLE_TURN,
-    },
-  },
-  touchTitleChevronOpen: {
-    transform: {
-      default: 'none',
-      '@media (pointer: coarse)': {
-        default: 'rotate(0deg)',
-        ':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)',
-      },
-    },
   },
   touchWeekdays: {
     display: 'grid',
@@ -705,10 +604,17 @@ export function TouchDateTimeField({
   // title that toggles them before they close.
   const wheelTitleRef = useRef<HTMLButtonElement | null>(null);
   const closeWheelsFromDone = (event: React.MouseEvent<HTMLElement>) => {
-    if (event.currentTarget.contains(document.activeElement)) {
-      wheelTitleRef.current?.focus({preventScroll: true});
+    const done = event.currentTarget;
+    const focusOnDone = noteFocusWithin(done);
+    if (focusOnDone == null) {
+      setIsWheelOpen(false);
+      return;
     }
-    setIsWheelOpen(false);
+    // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Done must be inert before its focus moves to the title
+    flushSync(() => setIsWheelOpen(false));
+    moveFocusLeftBehind(focusOnDone, wheelTitleRef.current, done, {
+      preventScroll: true,
+    });
   };
   const [draftTime, setDraftTime] = useState<ISOTimeString | undefined>(() =>
     normalizeISOTime(splitDateTime(value).time, hasSeconds),
@@ -1203,8 +1109,8 @@ export function TouchDateTimeField({
                 // condition, so the styles are cast; they compile as written.
                 xstyle={
                   [
-                    styles.touchTitleChevron,
-                    isWheelOpen && styles.touchTitleChevronOpen,
+                    toggleStyles.chevronTouchOnly,
+                    isWheelOpen && toggleStyles.chevronTouchOnlyOpen,
                   ] as StyleXStyles
                 }
               />
@@ -1213,7 +1119,9 @@ export function TouchDateTimeField({
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchHeaderActions,
+                toggleStyles.fadeTouchOnly,
                 isWheelOpen && styles.touchHeaderActionsHidden,
+                isWheelOpen && toggleStyles.fadeHidden,
               )}>
               <IconButton
                 variant="ghost"
@@ -1266,6 +1174,7 @@ export function TouchDateTimeField({
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchDateSurface,
+                toggleStyles.fadeTouchOnly,
                 // Under a finger the calendar stays drawn beneath the opaque
                 // wheels; `aria-hidden` and `inert` keep it out of reach.
                 isWheelOpen && !isTouch && styles.touchCalendarSurfaceHidden,
@@ -1319,8 +1228,10 @@ export function TouchDateTimeField({
               inert={!isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchDateSurface,
+                toggleStyles.fadeTouchOnly,
                 styles.touchWheelsSurface,
                 !isWheelOpen && styles.touchDateSurfaceHidden,
+                !isWheelOpen && toggleStyles.fadeHidden,
               )}>
               <div
                 aria-hidden="true"
