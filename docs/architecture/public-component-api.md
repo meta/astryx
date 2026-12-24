@@ -644,9 +644,8 @@ author `aria-*`, and each family moves it into Core:
   `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` doc has a caller name the listbox through `aria-label`,
-  and a caller with a button control write `role`, `aria-expanded`,
-  `aria-controls` and `aria-activedescendant` on it.
+- The `useCombobox` doc has a caller with a button control write `role`,
+  `aria-expanded`, `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
@@ -794,6 +793,10 @@ Known verification gaps:
   and `useResizable` `collapsible` and CodeBlock `isCollapsible`; Calendar
   `mode` and FileInput `isMultiple`; FileInput `mode`; Tokenizer and
   PowerSearch `tokenOverflowBehavior`; OverflowList `behavior`.
+- INV2, INV3: `useTooltip`'s `clickTrigger` is a new option that keeps the
+  input word of its siblings `focusTrigger` and `touchTrigger`
+  (`component:Tooltip` DEC-3), an exception to INV21a's rule that a new API
+  follows the current rules.
 - INV2: a shipped prop that names a concept with a word the system uses for
   another keeps its name until a minor renames it under INV9. Outline's
   `offset` is the distance below the top of its scroll root
