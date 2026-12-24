@@ -541,7 +541,7 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
 
   it.skipIf(!hasModuleHooks)(
     "keeps doctor's Core-props scan, and a change to TypeScript, a page, a config, the config it extends or a declaration's global type shows on the very next run",
-    () => {
+    async () => {
       const tmp = keptTmp('core-props');
       const other = makeProject();
       try {
@@ -575,6 +575,12 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             (/** @type {{id: string}} */ c) => c.id === 'core-props',
           );
         };
+        const propsAsync = async (/** @type {string} */ at) => {
+          const result = await runAsync(['doctor'], {tmp: at, cwd: other.dir});
+          return JSON.parse(result.stdout).data.checks.find(
+            (/** @type {{id: string}} */ c) => c.id === 'core-props',
+          );
+        };
         const scanEntries = () =>
           fs.readdirSync(path.join(tmp, CACHE_NAME)).filter(name => {
             const {value} = readKept(path.join(tmp, CACHE_NAME, name));
@@ -587,14 +593,18 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
         };
         // Each change: the kept run scans again and answers as a fresh run
         // does, and the run after it reads that answer back.
-        const scansAgain = () => {
+        const scansAgain = async () => {
           const before = fs.existsSync(path.join(tmp, CACHE_NAME))
             ? scanEntries().map(
                 name => fs.statSync(path.join(tmp, CACHE_NAME, name)).ino,
               )
             : [];
-          const answer = props(tmp);
-          expect(answer).toEqual(props(freshTmp()));
+          // The kept and the fresh runs go side by side.
+          const [answer, fresh] = await Promise.all([
+            propsAsync(tmp),
+            propsAsync(freshTmp()),
+          ]);
+          expect(answer).toEqual(fresh);
           const kept = scanEntry();
           expect(before).not.toContain(kept);
           expect(props(tmp)).toEqual(answer);
@@ -602,34 +612,34 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           return answer;
         };
         // No TypeScript: the check says it did not run.
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'TypeScript is not installed in this project',
         );
         // TypeScript installed: the very next run checks the props.
         link('typescript', path.join(REPO_ROOT, 'node_modules', 'typescript'));
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/App.tsx:3 TabList has no `selectedID`',
         );
         // A new page, then the same page deleted.
         const second = path.join(src, 'Other.tsx');
         fs.writeFileSync(second, app('<CheckboxInput labelHidden />'));
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/Other.tsx:3 CheckboxInput has no `labelHidden`',
         );
         fs.rmSync(second);
-        expect(scansAgain().message).not.toContain('src/Other.tsx');
+        expect((await scansAgain()).message).not.toContain('src/Other.tsx');
         // An edit in place that keeps the size and the modification time.
         const {atime, mtime} = fs.statSync(page);
         fs.writeFileSync(page, app('<TabList selectedXY="a" />'));
         fs.utimesSync(page, atime, mtime);
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/App.tsx:3 TabList has no `selectedXY`',
         );
         // A save that writes a copy and renames it over the page.
         const copy = path.join(src, '.App.tsx.saving');
         fs.writeFileSync(copy, app('<TabList selectedID="a" />'));
         fs.renameSync(copy, page);
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/App.tsx:3 TabList has no `selectedID`',
         );
         const write = (/** @type {Record<string, string>} */ files) => {
@@ -660,7 +670,7 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           'src/astryx/TabList.tsx':
             'export function TabList(props: {selectedID?: string}) {\n  return null;\n}\n',
         });
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/App.tsx:3 TabList has no `selectedID`',
         );
         // The config it extends maps Core's module path to the app's copy,
@@ -670,9 +680,9 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             paths: {'@astryxdesign/core': ['./src/astryx/index.ts']},
           }),
         });
-        expect(scansAgain().status).toBe('pass');
+        expect((await scansAgain()).status).toBe('pass');
         write({'tsconfig.base.json': base({})});
-        expect(scansAgain().message).toContain(
+        expect((await scansAgain()).message).toContain(
           'src/App.tsx:3 TabList has no `selectedID`',
         );
         // The global type that the declaration adds gains the prop.
@@ -680,10 +690,10 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           'src/global.d.ts':
             'interface AppExtras {\n  selectedID?: string;\n}\n',
         });
-        expect(scansAgain().status).toBe('pass');
+        expect((await scansAgain()).status).toBe('pass');
         // A config that compiles JSX with another runtime.
         write({'tsconfig.json': config({jsxImportSource: '@emotion/react'})});
-        expect(scansAgain().message).toMatch(
+        expect((await scansAgain()).message).toMatch(
           /^Not checked: the project compiles JSX with `@emotion\/react`/,
         );
       } finally {
@@ -695,7 +705,7 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
 
   it.skipIf(!hasModuleHooks)(
     "keeps doctor's Core-button scan, and a change to a page, a script that listens for a press, an installed package, an MDX page, a package root, a package's name or imports, or a config's paths shows on the very next run",
-    () => {
+    async () => {
       const tmp = keptTmp('button-actions');
       const other = makeProject();
       try {
@@ -717,6 +727,12 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             (/** @type {{id: string}} */ c) => c.id === 'button-actions',
           );
         };
+        const buttonsAsync = async (/** @type {string} */ at) => {
+          const result = await runAsync(['doctor'], {tmp: at, cwd: other.dir});
+          return JSON.parse(result.stdout).data.checks.find(
+            (/** @type {{id: string}} */ c) => c.id === 'button-actions',
+          );
+        };
         const scanEntries = () =>
           fs.readdirSync(path.join(tmp, CACHE_NAME)).filter(name => {
             const {value} = readKept(path.join(tmp, CACHE_NAME, name));
@@ -729,14 +745,18 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
         };
         // Each change: the kept run scans again and answers as a fresh run
         // does, and the run after it reads that answer back.
-        const scansAgain = () => {
+        const scansAgain = async () => {
           const before = fs.existsSync(path.join(tmp, CACHE_NAME))
             ? scanEntries().map(
                 name => fs.statSync(path.join(tmp, CACHE_NAME, name)).ino,
               )
             : [];
-          const answer = buttons(tmp);
-          expect(answer).toEqual(buttons(freshTmp()));
+          // The kept and the fresh runs go side by side.
+          const [answer, fresh] = await Promise.all([
+            buttonsAsync(tmp),
+            buttonsAsync(freshTmp()),
+          ]);
+          expect(answer).toEqual(fresh);
           const kept = scanEntry();
           expect(before).not.toContain(kept);
           expect(buttons(tmp)).toEqual(answer);
@@ -744,18 +764,20 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           return answer;
         };
         // A button with no action.
-        expect(scansAgain().message).toContain('src/App.tsx:3 "Start"');
+        expect((await scansAgain()).message).toContain('src/App.tsx:3 "Start"');
         // A new page, then the same page deleted.
         const second = path.join(src, 'Other.tsx');
         fs.writeFileSync(second, app('<Button label="Stop" />'));
-        expect(scansAgain().message).toContain('src/Other.tsx:3 "Stop"');
+        expect((await scansAgain()).message).toContain(
+          'src/Other.tsx:3 "Stop"',
+        );
         fs.rmSync(second);
-        expect(scansAgain().message).not.toContain('src/Other.tsx');
+        expect((await scansAgain()).message).not.toContain('src/Other.tsx');
         // An edit in place that keeps the size and the modification time.
         const {atime, mtime} = fs.statSync(page);
         fs.writeFileSync(page, app('<Button label="Begin" />'));
         fs.utimesSync(page, atime, mtime);
-        expect(scansAgain().message).toContain('src/App.tsx:3 "Begin"');
+        expect((await scansAgain()).message).toContain('src/App.tsx:3 "Begin"');
         // A save that writes a copy and renames it over the page gives the
         // button an action.
         const copy = path.join(src, '.App.tsx.saving');
@@ -764,16 +786,16 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           app('<Button label="Begin" onClick={() => console.log(1)} />'),
         );
         fs.renameSync(copy, page);
-        expect(scansAgain().status).toBe('pass');
+        expect((await scansAgain()).status).toBe('pass');
         // A script that listens for a press through the DOM, then not.
         const script = path.join(src, 'delegate.ts');
         fs.writeFileSync(
           script,
           "document.getElementById('root')?.addEventListener('click', event => {\n  void event;\n});\n",
         );
-        expect(scansAgain().status).toBe('info');
+        expect((await scansAgain()).status).toBe('info');
         fs.rmSync(script);
-        expect(scansAgain().status).toBe('pass');
+        expect((await scansAgain()).status).toBe('pass');
         // A package the page imports, installed after a run without it, then
         // removed: each is a change, as a fresh run reads it.
         fs.writeFileSync(
@@ -787,7 +809,7 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             '',
           ].join('\n'),
         );
-        scansAgain();
+        await scansAgain();
         const panel = path.join(other.dir, 'node_modules', 'acme-panel');
         fs.mkdirSync(panel, {recursive: true});
         fs.writeFileSync(
@@ -802,9 +824,9 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           path.join(panel, 'index.js'),
           'export const Panel = () => null;\n',
         );
-        scansAgain();
+        await scansAgain();
         fs.rmSync(panel, {recursive: true, force: true});
-        scansAgain();
+        await scansAgain();
         // Inputs beyond the pages: an MDX page that names the app, a
         // `dist` folder that is skipped only once its folder is a package
         // root, and, once that package has source of its own, which the scan
@@ -818,23 +840,23 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
           }
         };
         write({'src/pages/home.mdx': "import App from '../App';\n\n<App />\n"});
-        scansAgain();
+        await scansAgain();
         write({'lib/dist/Extra.tsx': app('<Button label="Extra" />')});
-        scansAgain();
+        await scansAgain();
         write({
           'lib/package.json': JSON.stringify({name: 'lib'}),
           'lib/src/thing.ts': 'export const thing = 1;\n',
         });
-        scansAgain();
+        await scansAgain();
         write({'lib/package.json': JSON.stringify({name: '@acme/lib'})});
-        scansAgain();
+        await scansAgain();
         write({
           'lib/package.json': JSON.stringify({
             name: '@acme/lib',
             imports: {'#extra': './dist/Extra.tsx'},
           }),
         });
-        scansAgain();
+        await scansAgain();
         // A page that imports through an alias, then a config that does not
         // map it, then one that does.
         write({
@@ -847,13 +869,13 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             '',
           ].join('\n'),
         });
-        scansAgain();
+        await scansAgain();
         write({
           'tsconfig.json': JSON.stringify({
             compilerOptions: {jsx: 'react-jsx'},
           }),
         });
-        scansAgain();
+        await scansAgain();
         write({
           'tsconfig.json': JSON.stringify({
             compilerOptions: {
@@ -863,7 +885,7 @@ describe.skipIf(process.platform !== 'linux')('a kept catalog', () => {
             },
           }),
         });
-        scansAgain();
+        await scansAgain();
       } finally {
         fs.rmSync(other.dir, {recursive: true, force: true});
       }

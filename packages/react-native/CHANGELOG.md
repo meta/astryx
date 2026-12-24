@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+- **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
+  its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
+  header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
+  after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
+  scrolled list keeps the bar as it is. A first list that mounts after a push has settled, or a tab's first list, also
+  shows a minimized bar in full when it rests at its top. On every iOS version the navigation bar's large title and
+  scroll-edge appearance also follow the new list. Android is unchanged. No app change is needed.
+- **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
+  open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
+  stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides
+  back), and when neither side holds it, takes the roomier side and slides over the trigger by the shortfall, whole. It
+  scrolls only when its content is taller than the whole room between the bars (largest text, a small screen). On
+  Android, a drawn large-title `AppHeader` keeps reporting its expanded height after it collapses, so the screen's
+  insets do not jump; a layer host inside the screen now takes the collapsed rows' room, so a popover over a field low
+  on the screen fits above it. Other top chrome the screen reports keeps the room. On iOS the header keeps its height,
+  so its room is unchanged.
+- **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
+  hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
+  content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it
+  capped a date popover at the hidden bar's edge (four of a month's five week rows, a scroll indicator at rest). The bar
+  now reports when it is wholly away, the drawn tabs view passes that to its screens, and `useTabBarHeight()` returns 0
+  then; a layer host inside a screen takes that room too, while the screen's insets and inset chrome keep it. The room
+  counts as free only while nothing drawn stays above it: with an accessory docked above the bar, bottom chrome the
+  screen reports (a docked bar band) or an inner tab bar of its own, nothing changes. A popover already open re-fits
+  when the bar settles. With the bar
+  on screen, a popover that fits neither side opens on the roomier side and scrolls there, as before.
+- **On Android, Space or Enter on a keyboard-focused `Switch` toggles it.** The drawn switch's track took keyboard focus
+  but did not answer the keyboard's confirm keys: Space scrolled the page and Enter did nothing. The track is now
+  `focusable`, so Space, Enter, numpad Enter and DPAD centre toggle it once each, as on the web and the system switch. A
+  touch and a screen reader's activate toggle it as before. No app change is needed.
+- **On iOS, a fast drag across the `Switch` thumb toggles it every time.** UIKit can begin a fast pan only after the
+  finger has lifted; `DragSnapView` then counted no travel for the drag and the thumb settled back, so about one fast
+  drag in seven did not toggle. The view now keeps the touch-down point past the lift, so such a drag lands where it was
+  thrown, as when the pan begins first. Android is unaffected. No app change is needed.
+- **On iOS, the native presentation of DateInput, TimeInput, DateTimeInput and DateRangeInput opens from the Astryx
+  field.** The field looks like the other inputs (the bordered box with the glyph and the formatted value, one press
+  target, no text input and no keyboard) and opens a real UIDatePicker in the native sheet with Cancel and Done: the
+  inline calendar for a date or a date and time, the wheels for a time (`pickerStyle` still picks `inline` or
+  `wheels`); a range opens the sheet with its Starts and Ends rows as before. The field shows `format`, the clear
+  button, the spinner and the status as the drawn field does. Before, the field row showed UIDatePicker's compact pill
+  (for a value with `pickerStyle="compact"`) or a pill drawn like it. Done commits, Cancel and a dismissal commit
+  nothing, and focus returns to the field when the sheet closes (on Android too, after the Material dialog). Android's
+  field and dialogs are otherwise unchanged; no prop changed.
 - **On touch, DateInput's Astryx field and DateTimeInput's date open the calendar from a tap anywhere on the field,
   with no virtual keyboard.** The field is one press target (the calendar glyph and the date; role button, named for
   the field, the spoken date as its value, expanded while open, the same day and month adjust actions) that opens the
@@ -13,6 +56,18 @@
   calendar. Value handling, clear, min/max, disabled, loading and the native presentation are unchanged. The
   field's `InputHandle` (`focus`, `blur`, `isFocused`) acts on the typed field, as with the native picker: on touch
   there is no text input to focus.
+- **The drawn date popover is compact and opens below its field** (DateInput, DateTimeInput and DateRangeInput with
+  `presentation="popover"`, or a mouse or trackpad on the field). The calendar shows only the weeks of its month (four
+  to six rows) instead of always six, so most months are one row shorter; the bottom sheet keeps six rows. With a
+  mouse or trackpad (the typed field) the popover now anchors to the whole field in a layer too (it opened below the
+  calendar glyph, over the field's text), and every date popover keeps the side it opened on while it is open: a month
+  with one more week that does not fit there scrolls inside the popover instead of jumping to the other side of the
+  field. Every Popover keeps its side the same way. Every drawn calendar's header row is as tall as its month arrows
+  (they keep the touch target by their own hit slop, whose top part the popover keeps inside its scroll body; it was
+  the touch-target height), and its weekday row no longer grows with the text size beyond what its words need (it was an
+  empty band at the largest sizes). Day cells and the month arrows keep their touch targets.
+- **The typed field's calendar glyph is centred on the text in the popover form** (it sat at the top of the field), as
+  in the bottom-sheet form, and the popover DateRangeInput field keeps the row's width.
 - **The drawn Switch's track colour fades between off and on when its value changes** (the theme's fast duration and
   standard easing, as core's track transition), natively; it never follows a finger moving the thumb, a rejected
   drag leaves it as it was, and under Reduce Motion it changes at once. The checked state still changes at once with the
@@ -43,6 +98,32 @@
   dismissal carries the panel down at the finger's speed with the scrim fading alongside. The palette now calls
   `onOpenChange(false)` once the panel has left, not at the release. Without the native view (the platform layer turned
   off) both keep their drawn swipe unchanged. No app change is needed.
+- **An open `Popover` or `DropdownMenu` follows its trigger when the screen or a library scroll view scrolls under
+  it.** An anchored surface measured its trigger when it opened, and again only when its layout changed or a sheet
+  around it settled. So a scroll with the surface open (a mouse wheel, a focus scroll) moved the trigger away and left
+  the surface where it was, sometimes over its own trigger. A screen's scroll view that feeds its chrome scroll source
+  (`ChromeScrollProvider`, every navigation screen's `ScreenScroll` or `useScreenScrollProps`) and the library's own
+  scroll views (`ScrollableArea`, `Table`, `TabList`, `TopNav`, `Carousel`, `CodeBlock`, Markdown's scrolled blocks)
+  now tell the anchored surfaces inside them when their scroll has come to rest, and the surface measures its trigger
+  again and moves with it. The library's scroll views take a scroll handler for this only while such a surface is
+  open. A scroll view an app renders itself that feeds no chrome scroll source sends no notice. No app change is
+  needed.
+- **An open `ContextMenu` on a `ChatMessageList` row follows its row when the list scrolls.** The drawn menu measured
+  its area once, when it opened, so a scroll with the menu open (a mouse wheel, a focus scroll) moved the message away
+  and left the menu where it was, over other messages. The list now tells anchored surfaces on its rows when a scroll
+  has come to rest, and the menu measures its area again and moves with it, below it, or above it where there is no
+  room below (a menu opened at a touch point moves by what the area moved). A popover or a dropdown menu anchored in a
+  row follows the same way. No app change is needed.
+- **Android: closing a key-opened `ContextMenu` gives the focus straight back to its control, so a chat thread stays
+  where it was.** When the menu's focused row left the window (Escape, Back, Tab or a pick closing the menu, or a
+  drilled-in level going up), Android first gave the keyboard focus to the window's first focusable view, and only
+  then did the menu give it back to the control it opened from. In a ChatMessageList that first view is the first row
+  the list renders, an older message: its focus scrolled the list, stopped it following its newest row, and showed
+  the scroll-to-latest button for a moment. So each close moved the thread down further (by about 80, 230 and then
+  360 px over three closes), and a Tab that closed the menu often landed on that passing button and then on the top
+  of the thread instead of on the control after the message. That first pick is now blocked: the window
+  holds no focus until the menu gives it back, to its control or to the row a sub-menu opened from. No app change is
+  needed.
 - **Android: a key-opened `ContextMenu` keeps the keyboard focus while it is open, and Tab closes it.** With a menu the
   Menu key or Shift+F10 opened, Up on its first row moved the keyboard focus to the screen under it while the menu
   stayed open. Up on the first row and Down on the last now move to the other end, as the web menu's arrow keys wrap,

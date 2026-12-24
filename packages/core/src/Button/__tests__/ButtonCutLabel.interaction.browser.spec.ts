@@ -67,7 +67,7 @@ test('the first keyboard focus loads the tooltip module and shows the tooltip on
     release = resolve;
   });
   let isRequested = false;
-  await page.route(/cutText[^/]*\.js(\?.*)?$/, async route => {
+  await page.route(/\/cutText-[^/]*\.js(\?.*)?$/, async route => {
     isRequested = true;
     await held;
     await route.continue();
@@ -95,7 +95,7 @@ test('a press during the load drops a keyboard focus held for it', async ({
     release = resolve;
   });
   let isRequested = false;
-  await page.route(/cutText[^/]*\.js(\?.*)?$/, async route => {
+  await page.route(/\/cutText-[^/]*\.js(\?.*)?$/, async route => {
     isRequested = true;
     await held;
     await route.continue();

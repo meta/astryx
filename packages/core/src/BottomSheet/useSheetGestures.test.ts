@@ -1328,7 +1328,9 @@ describe('useSheetGestures', () => {
       expect(hook.result.current.isDragging).toBe(false);
       // and nothing suppressed the panel's transition, so a close that lands
       // now still animates
-      expect(hook.result.current.contentProps.style.transition).toBeUndefined();
+      expect(
+        hook.result.current.contentProps.style.transitionProperty,
+      ).toBeUndefined();
     });
 
     it('still promotes once the pull passes the tap slop', () => {

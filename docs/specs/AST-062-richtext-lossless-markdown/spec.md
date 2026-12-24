@@ -73,6 +73,15 @@ No source text disappears because the editor could not represent it.
   escaped `\#` never reloads as a heading. A code block holds only code, so a
   rich paste into a code block lands as plain text: no heading, list, table,
   formatting, or plugin node nests inside it.
+  A merged table cell is the one exception: GFM cannot express it, so export
+  writes every row at full width, with the merged cell's content in its
+  top-left cell and the cells it covers empty, and that Markdown reads back
+  with the cells split.
+  A table keeps its merged cells by default, when a document opens and when a
+  table is pasted. A caller that wants them split passes the built-in table
+  plugin with the option off,
+  `plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}`
+  (`spec:AST-061` DEC-8), in RichTextEditor and RichTextView alike.
 - **FR4 — The document's envelope and line endings survive.** A byte order
   mark and anything before the first block are kept exactly, and the bytes
   after the last block are kept with it. A regenerated block keeps the line

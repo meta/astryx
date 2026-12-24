@@ -63,6 +63,7 @@ import {useVisuallyHiddenStyles} from '../VisuallyHidden/VisuallyHidden.styles';
 import {SurfaceName} from '../Dialog/internal/SurfaceName';
 import {
   FloatingSurface,
+  PopoverAnchorContext,
   useAnchor,
   useLayerPresentation,
   useOutsideDismiss,
@@ -174,7 +175,9 @@ export function Popover({
   wasOpen.current = open;
   const isSheet = kind.current === 'sheet';
 
-  const anchor = useAnchor(open && !isSheet, layer);
+  // A field that owns this popover (a date field's calendar button) anchors it to the whole field in a layer.
+  const anchorTarget = React.useContext(PopoverAnchorContext);
+  const anchor = useAnchor(open && !isSheet, layer, anchorTarget);
   const {markInside} = useOutsideDismiss(
     open && !isSheet && hasLightDismiss,
     close,
@@ -327,8 +330,10 @@ export function Popover({
       padding={step}
       // Opaque (no glass): on device its text read through the clear glass to the labels behind it. Glass returns once a
       // capture shows it readable over busy content.
-      // Fits a side or is capped to the roomier one (its body scrolls, CappedBody), never clamped over its own trigger.
+      // It fits a side, else it slides over its trigger and shows whole. Content taller than the layer is capped and scrolls.
+      // While open it keeps its last side while its content fits there. It moves across when only the other side fits.
       capsContent
+      keepsSide
       testID={surfaceId}
       onTouchStart={markInside}
       onPlaced={onPlaced}
@@ -422,7 +427,9 @@ export function Popover({
             : null)}>
           <AccessibilityFocusTargetContext.Provider value={reportChild}>
             <CentreTapContext.Provider value={keepsCentreTap || isEnabled}>
-              {children}
+              <PopoverAnchorContext.Provider value={null}>
+                {children}
+              </PopoverAnchorContext.Provider>
             </CentreTapContext.Provider>
           </AccessibilityFocusTargetContext.Provider>
         </View>
