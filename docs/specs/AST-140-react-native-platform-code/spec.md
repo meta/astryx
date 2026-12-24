@@ -358,7 +358,7 @@ follows the same rules, so they live once, here.
   - The seam is generated from the same specs as the contracts (FR1), one per
     native view or module. The seam is built at install and pack and never
     committed, so a spec change reaches it with no regenerated file in the
-    change (`spec:AST-149` FR1, FR10). Gap: the seam is committed, a spec
+    change (`spec:AST-149` FR1, FR10). FR11 gap: the seam is committed, a spec
     change regenerates it in the same change, and the package's check of
     generated files keeps it current.
   - A native view `<Name>` has two interfaces:

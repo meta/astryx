@@ -111,7 +111,7 @@ validating, and reviewing individual native components while
     component (`spec:AST-082/FR5`): the core props every platform honors plus
     that platform's own props (`spec:AST-082/FR3`), never a prop kept for parity
     alone, compiled against that generated contract (`spec:AST-149` FR6),
-    except for the interim Swift views listed in Current-state impact. Gap:
+    except for the interim Swift views listed in Current-state impact. FR5 gap:
     the generated contract is committed, and contract drift tests compare it;
   - accessibility assertions for the label, traits, and value the core
     contract requires, plus a check at the largest Dynamic Type size;

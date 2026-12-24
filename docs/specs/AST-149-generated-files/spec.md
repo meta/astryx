@@ -143,7 +143,7 @@ ships the same files and behaves the same.
   - A ratchet baseline fails a change only for a new violation. A change that
     fixes a listed violation passes without editing the baseline; a scheduled
     job removes fixed entries. The swizzle module-identity baseline is the
-    exception, and fails while a fixed entry stays listed (`spec:AST-110` FR7),
+    exception, and fails while a fixed entry stays listed (`spec:AST-110` FR3, FR7),
     because a stale entry there would let the same module-scope state return
     unreported in a swizzled copy.
 - **FR9 — A Lab change rewrites no generated copy outside Lab.** A change to a
@@ -168,7 +168,8 @@ ships the same files and behaves the same.
 
 - Gaps against this record, each closed by the change that moves its
   surface:
-  - FR1 gap: no generated file lives in a `__generated__` directory; each
+  - FR1 gap: apart from the sandbox's motion-lab data, no generated file lives
+    in a `__generated__` directory; each
     surface in the table below still writes to its committed location.
   - FR2 gap: the root `.gitignore` has no `__generated__/` rule, and no CI
     check fails a pull request that tracks a path inside one.
