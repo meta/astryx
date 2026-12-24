@@ -369,6 +369,28 @@ describe('roundness: corners', () => {
     },
   );
 
+  it.each([
+    'lucide outline message-circle',
+    'lucide outline car',
+    'lucide outline bell-plus',
+    'lucide filled eye',
+  ])(
+    'a weight change adds no jump where a drawn curve of %s meets a redrawn corner',
+    id => {
+      const d = drawing(id);
+      for (let percent = 100; percent > 90; percent--) {
+        const range = [percent, percent - 1] as const;
+        const drawn = largestStep(d, 500, range);
+        for (const w of [300, 700]) {
+          expect(
+            largestStep(d, w, range) - drawn,
+            `${w} at ${percent}`,
+          ).toBeLessThan(0.1);
+        }
+      }
+    },
+  );
+
   it('uses the stroke width of the drawing: 1.5 for Heroicons', () => {
     const d = drawing('heroicons outline folder-plus');
     expect(d.prepared.drawing.strokeWidth).toBeCloseTo(1.5, 1);
