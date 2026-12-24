@@ -25,7 +25,7 @@
  * - /packages/cli/assets/templates/blocks/components/Thumbnail/ (showcase blocks)
  */
 
-import {useRef, useState, type ImgHTMLAttributes} from 'react';
+import {useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -57,13 +57,7 @@ import english from '../i18n/generated-english/Thumbnail/Thumbnail.generated';
 
 registerEnglishFallback(english);
 
-type ThumbnailImageProps = Pick<
-  ImgHTMLAttributes<HTMLImageElement>,
-  'loading' | 'decoding' | 'width' | 'height' | 'fetchPriority'
->;
-
-export interface ThumbnailProps
-  extends BaseProps<HTMLDivElement>, ThumbnailImageProps {
+export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root element */
   ref?: React.Ref<HTMLDivElement>;
   /**
@@ -83,18 +77,11 @@ export interface ThumbnailProps
    */
   alt?: string;
   /**
-   * Browser loading hint for the preview image. Use `lazy` for thumbnails
-   * outside the initial viewport.
+   * The image's native `loading` attribute. Use `'lazy'` for thumbnails
+   * outside the first viewport, such as in a long list. Left out, the image
+   * has no `loading` attribute.
    */
-  loading?: ThumbnailImageProps['loading'];
-  /** Browser decoding hint for the preview image. */
-  decoding?: ThumbnailImageProps['decoding'];
-  /** Intrinsic width of the preview image, in pixels or a valid HTML value. */
-  width?: ThumbnailImageProps['width'];
-  /** Intrinsic height of the preview image, in pixels or a valid HTML value. */
-  height?: ThumbnailImageProps['height'];
-  /** Browser fetch priority hint for the preview image. */
-  fetchPriority?: ThumbnailImageProps['fetchPriority'];
+  htmlLoading?: 'eager' | 'lazy';
   /**
    * Accessible label for the thumbnail (e.g. file name).
    * Not rendered visually — shown in a tooltip on hover and on keyboard
@@ -406,11 +393,7 @@ function ImagePlaceholder() {
 export function Thumbnail({
   src,
   alt,
-  loading,
-  decoding,
-  width,
-  height,
-  fetchPriority,
+  htmlLoading,
   label,
   onRemove,
   onClick,
@@ -494,11 +477,7 @@ export function Thumbnail({
         <img
           src={src}
           alt={alt ?? ''}
-          loading={loading}
-          decoding={decoding}
-          width={width}
-          height={height}
-          fetchPriority={fetchPriority}
+          loading={htmlLoading}
           role={isImageDecorative ? 'presentation' : undefined}
           aria-hidden={isImageDecorative || undefined}
           onError={() => setErroredSrc(src)}
