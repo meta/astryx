@@ -17,6 +17,7 @@
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
 import {truncateCharacters} from '@astryxdesign/core/utils';
+import {dateTimeFormatFor} from '@astryxdesign/core/internal/calendar-system';
 import {
   EDGE_GAP,
   LABEL_GAP,
@@ -24,11 +25,7 @@ import {
   keptByMaxTicks,
   type LabelMetrics,
 } from './categoryLabelFit';
-import {
-  dateTimeFieldsFormat,
-  localTimeZoneName,
-  type DateTimeFields,
-} from './formatters';
+import {localTimeZoneName, type DateTimeFields} from './formatters';
 import {
   NARROWEST_GLYPH_EM,
   estimateTextWidth,
@@ -207,7 +204,7 @@ export function defaultTimeTickTexts(
     const key = `${instant}|${+fields.year}${+fields.month}${+fields.day}${+fields.era}${+fields.offset}`;
     let text = reuse?.texts.get(key);
     if (text === undefined) {
-      text = dateTimeFieldsFormat(
+      text = dateTimeFormatFor(
         locale,
         fieldsFor(fields, granularity, timeZone, calendar),
       ).format(instant);
