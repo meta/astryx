@@ -229,7 +229,10 @@ async function readField(page: Page) {
         const textRect = textarea.getBoundingClientRect();
         const stripBottom =
           boxRect.bottom - parseFloat(getComputedStyle(box).borderBottomWidth);
-        const stripTop = stripBottom - parseFloat(before.height);
+        const stripTop =
+          stripBottom -
+          parseFloat(before.height) -
+          parseFloat(before.paddingBottom);
         const paddingTop = textRect.bottom - parseFloat(style.paddingBottom);
         // At the top, middle and end of the scroll range, every point across
         // the bottom padding, up to the strip's end, hits the strip, which the
@@ -499,7 +502,7 @@ const checks: Check[] = [
     },
   },
   {
-    name: 'counter-strip-scrolled',
+    name: 'strip-scrolled',
     story: 'max-length-with-value',
     interact: async page => {
       await page
@@ -568,7 +571,7 @@ const RTL = new Set([
   'start-icon',
   'busy-with-status',
   'counter-over-limit',
-  'counter-strip-scrolled',
+  'strip-scrolled',
 ]);
 
 const runs: Run[] = [

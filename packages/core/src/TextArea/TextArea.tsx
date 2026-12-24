@@ -28,6 +28,7 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type FocusEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -189,7 +190,11 @@ const styles = stylex.create({
       insetInlineStart: 0,
       insetInlineEnd: COUNTER_TEXT_END,
       bottom: 0,
+      // The box's own bottom padding, which a theme may set, is added below
+      // the strip's height, so the strip reaches the textarea's bottom space.
+      boxSizing: 'content-box',
       height: COUNTER_SPACE,
+      paddingBlockEnd: 'inherit',
       backgroundColor: 'inherit',
       borderEndStartRadius: 'inherit',
     },
@@ -664,6 +669,14 @@ export function TextArea({
     isTapAreaEnabled: () => !effectivelyDisabled,
   });
 
+  // A press on the box itself, such as on the counter strip, keeps focus in
+  // the textarea, which the browser would otherwise move off the field.
+  const keepFocusOnStripPress = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) {
+      event.preventDefault();
+    }
+  };
+
   // Focus textarea when clicking anywhere on the wrapper (icons, padding, etc.)
   const {onClick: handleWrapperClick, onMouseUp: handleWrapperMouseUp} =
     useInputContainer({
@@ -684,6 +697,7 @@ export function TextArea({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      onMouseDown={maxLength != null ? keepFocusOnStripPress : undefined}
       {...fieldFrameProps}
       {...mergeProps(
         themeProps('text-area', {
