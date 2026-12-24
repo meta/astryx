@@ -261,6 +261,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',
+  'internal/component-translator',
 ];
 
 /**
