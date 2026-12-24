@@ -1329,7 +1329,7 @@
     },
     "Theme.theme": {
       "type": "ThemeDefinition",
-      "digest": "720eebd3",
+      "digest": "0bc2955d",
       "verdict": "rewritten",
       "reason": "The motion tempo and character sentence is removed: this package's MotionTokens has neither."
     },

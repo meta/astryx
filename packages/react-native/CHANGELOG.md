@@ -9,6 +9,11 @@
   new `CellRendererComponent`); a row it covers in part stays, and nothing changes while no header is pinned. A
   `CellRendererComponent` of your own after the spread wins. A plain ScrollView's children are not covered. No app
   change is needed.
+- **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
+  under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
+  pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen
+  heading after it. The pin line now counts the same bars the content's top padding clears, so the header pins where the
+  content starts. iOS is unchanged. No app change is needed.
 - **On a phone, a drawn popover that fits neither side of its trigger but fits the window opens as the bottom
   sheet.** On a compact window (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar
   included) whose whole content fits neither above nor below its trigger, but fits the window, now presents that
@@ -20,9 +25,17 @@
   the field's view: with it, the scroll view moves only when the field measures against it. Content in a modal surface
   (a drawn or native sheet, a dialog, an alert dialog, a command palette, a modal drawer, a lightbox, a full-screen
   modal route) no longer sees the page's reveal scroller or chrome scroll source, so nothing in it scrolls the page
-  under it. Content that fits a side still opens as a popover there, and a wide window still slides the popover over the trigger. Decided as it
-  opens: a popover already on screen whose room shrinks (a tab bar slides back) stays a popover, since switching then
-  would move focus and the content mid-interaction.
+  under it. Content that fits a side still opens as a popover there, and a wide window still slides the popover over
+  the trigger.
+- **On a phone, a date field's calendar popover never covers its field, as it opens or while it is open.** The calendar
+  popover of `DateInput`, `DateTimeInput` and `DateRangeInput` is placed for its tallest month (six week rows at the
+  current text size; two months side by side count once, stacked months each) from the start, so paging to a longer
+  month no longer grows it over the field. When the room of an open date popover changes (a tab bar slides back, its
+  content grows), it chooses again: a side that fits, else on a compact window the bottom sheet, which shows the same
+  month and keeps the value; a wide window still slides it as before. Only the date fields switch while open, because
+  they keep their content's state across the move; other popovers and menus keep their behavior while open, and choose
+  the sheet only as they open. A `Popover` trigger that a returning bar now covers counts only its part above the bar,
+  so the popover stays clear of the bar.
 - **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome
   scroll source to another list and back (a feed switch), the source started the scroll value at 0 for every list it
   took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,

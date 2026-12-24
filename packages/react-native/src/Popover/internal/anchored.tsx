@@ -12,7 +12,8 @@
  * - Above/below in a layer: the vertical fit is `fitPanel` (./fit): the preferred side when the surface's natural height
  *   fits, else the other side, else (`capsContent`: content that scrolls inside, a picker's list) the roomier side with
  *   the height capped to the room there (`keepsSide`, Popover: slid over the anchor, whole, while the bounds hold
- *   it); a surface without `capsContent` is clamped inside the bounds instead. The layer's bounds end
+ *   it); a surface without `capsContent` is clamped inside the bounds instead. The height fitted is the natural height
+ *   plus the reserve the content reports (internal/floatingReserve: a calendar's week rows not shown yet). The layer's bounds end
  *   at the docked software keyboard (LayerProvider), so the surface is never behind it; the cap reaches the content
  *   through `useFloatingMaxHeight` (a picker's list scrolls inside it) and the surface clips anything else.
  * - Without one: the surface is drawn in place, absolutely positioned against the trigger wrapper (no flip, no
@@ -54,6 +55,7 @@ import {
   type TooltipPlacement,
 } from '../../Tooltip/internal/place';
 import {fitPanel, type VerticalSide} from './fit';
+import {FloatingReserveContext} from '../../internal/floatingReserve';
 import {hangFromAnchor} from './hang';
 import {
   AstryxContext,
@@ -119,14 +121,17 @@ export interface FloatingSurfaceProps {
    */
   onLaidOut?: (() => void) | undefined;
   /**
-   * With `keepsSide`: called instead of sliding over the anchor when the content fits neither side. The surface stays
-   * unplaced (invisible), so its owner can present the content another way (Popover: the bottom sheet on a compact
-   * window).
+   * With `keepsSide`: called instead of sliding over the anchor when the content fits neither side, at the first fit or
+   * at any later one (the room shrank, the content grew). The surface stays or becomes unplaced (invisible), so its owner
+   * can present the content another way (Popover: the bottom sheet on a compact window).
    */
   onNoSideFits?: (() => void) | undefined;
   /** Grow and fade in from the anchor once placed (see the file comment); omitted, the surface just appears. */
   appear?: {readonly fromScale: number} | undefined;
-  /** Called with the surface's natural (uncapped) height whenever it changes (a picker scrolls its field to fit it). */
+  /**
+   * Called with the surface's natural (uncapped) height plus its content's reserve whenever it changes (a picker scrolls
+   * its field to fit it).
+   */
   onNaturalHeight?: ((height: number) => void) | undefined;
   /**
    * The content shrinks to `useFloatingMaxHeight` and scrolls inside (a picker's option list): when the surface fits
@@ -239,6 +244,38 @@ export function FloatingSurface({
     },
     [],
   );
+  // The extra height the content may still take (a calendar's week rows not shown yet): the fit counts it from the start,
+  // so the content never outgrows the side it was placed on.
+  // Once placed, a larger reserve waits for the surface's next measured size. The calendar reports it as it pages to a
+  // shorter month, before the surface measures that month. With the old, taller size, the fit would count a row twice.
+  const [reserve, setReserve] = React.useState(0);
+  const reserveNow = React.useRef(0);
+  const pendingReserve = React.useRef<number | null>(null);
+  const placedNow = React.useRef(false);
+  const applyReserve = React.useCallback((extra: number) => {
+    pendingReserve.current = null;
+    const next = Math.max(0, extra);
+    if (Math.abs(reserveNow.current - next) < 0.5) {
+      return;
+    }
+    reserveNow.current = next;
+    setReserve(next);
+  }, []);
+  const reportReserve = React.useCallback(
+    (extra: number) => {
+      if (placedNow.current && extra > reserveNow.current + 0.5) {
+        pendingReserve.current = extra;
+        return;
+      }
+      applyReserve(extra);
+    },
+    [applyReserve],
+  );
+  const applyPendingReserve = React.useCallback(() => {
+    if (pendingReserve.current !== null) {
+      applyReserve(pendingReserve.current);
+    }
+  }, [applyReserve]);
   const onLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
       const {width, height: boxHeight} = event.nativeEvent.layout;
@@ -250,9 +287,10 @@ export function FloatingSurface({
           ? previous
           : {width, height};
       });
+      applyPendingReserve();
       reportLaidOut();
     },
-    [reportLaidOut, measuredHeight],
+    [reportLaidOut, measuredHeight, applyPendingReserve],
   );
   const onContentLayout = React.useCallback(
     (event: LayoutChangeEvent) => {
@@ -267,12 +305,13 @@ export function FloatingSurface({
           ? previous
           : {width: previous.width, height};
       });
+      applyPendingReserve();
     },
-    [measuredHeight],
+    [measuredHeight, applyPendingReserve],
   );
   const naturalCallback = React.useRef(onNaturalHeight);
   naturalCallback.current = onNaturalHeight;
-  const naturalHeight = size?.height;
+  const naturalHeight = size ? size.height + reserve : undefined;
   React.useEffect(() => {
     if (naturalHeight !== undefined) {
       naturalCallback.current?.(naturalHeight);
@@ -313,12 +352,13 @@ export function FloatingSurface({
     tooltipPlaced && size && bounds && vertical
       ? fitPanel({
           anchor: local,
-          height: size.height,
+          height: size.height + reserve,
           bounds,
           preferred: keptSide.current ?? placement,
           gap,
           margin,
           slides: keepsSide && capsContent,
+          clipsAnchor: keepsSide && capsContent,
         })
       : null;
   if (keepsSide && capsContent && fitted) {
@@ -367,6 +407,7 @@ export function FloatingSurface({
   placedCallback.current = onPlaced;
   React.useEffect(
     () => {
+      placedNow.current = isPlaced;
       if (!isPlaced) {
         laidOut.current = 'idle';
         return undefined;
@@ -405,7 +446,7 @@ export function FloatingSurface({
             (hangsFromAnchor !== undefined || capsContent) &&
             fit?.slid !== true,
           hostHeight: inLayer && frame ? frame.window.height : undefined,
-          anchorTop: local.y,
+          anchorTop: fit?.anchorTop ?? local.y,
           gap,
         })
       : styles.surface.measuring,
@@ -440,7 +481,9 @@ export function FloatingSurface({
               ? undefined
               : Math.max(0, maxHeight - 2 * padding)
           }>
-          {children}
+          <FloatingReserveContext.Provider value={reportReserve}>
+            {children}
+          </FloatingReserveContext.Provider>
         </FloatingMaxHeightContext.Provider>
       </View>
     </>
