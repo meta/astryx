@@ -919,14 +919,15 @@ export function ChartTooltip({
   ]);
 
   // On a time axis, the rows that draw a bar and the distinct on-screen
-  // centers of their groups bound the group tint.
+  // centers of their groups bound the group tint. They come from the chart's
+  // own series: `series` only picks the card's rows.
   const {timeBarRows, timeBarCenters} = useMemo(() => {
     const rows = new Set<number>();
     const time = timeScaleInfo(xScale);
     if (!time || !((time.barGroupWidth ?? 0) > 0)) {
       return {timeBarRows: rows, timeBarCenters: [] as number[]};
     }
-    for (const s of series) {
+    for (const s of chartSeries) {
       if (s.type !== 'bar' || !s._uid) {
         continue;
       }
@@ -949,7 +950,7 @@ export function ChartTooltip({
       }
     }
     return {timeBarRows: rows, timeBarCenters: [...centers]};
-  }, [series, resolved, xScale, data, xKey, width]);
+  }, [chartSeries, resolved, xScale, data, xKey, width]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
@@ -994,7 +995,7 @@ export function ChartTooltip({
     }
 
     // A drawn time bar at the selected row → one tint for its whole group.
-    const time = hasBars ? timeScaleInfo(xScale) : undefined;
+    const time = timeScaleInfo(xScale);
     const groupWidth = time?.barGroupWidth ?? 0;
     if (time && groupWidth > 0 && timeBarRows.has(hoveredIndex)) {
       const center = xPixel(hoveredDatum, xKey, xScale);

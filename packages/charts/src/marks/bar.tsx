@@ -180,8 +180,9 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
       return points;
 
       /**
-       * On a time axis each group centers on its row's instant; a row outside
-       * the domain has no bar.
+       * On a time axis each group centers on its row's instant. A row outside
+       * the domain, a missing y and a slot with no width draw no bar, so they
+       * get no position and are not inspected as bars.
        */
       function resolveOnTime(
         groupWidth: number,
@@ -200,10 +201,16 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
         for (let i = 0; i < data.length; i++) {
           const d = data[i];
           const instant = timeInstant(d[xKey]);
-          const px =
-            instant >= lo && instant <= hi
-              ? (xScale as ScaleLinear<number, number>)(instant) + barOffset
-              : NaN;
+          const raw = d[dataKey];
+          const paints =
+            barWidth > 0 &&
+            typeof raw === 'number' &&
+            Number.isFinite(raw) &&
+            instant >= lo &&
+            instant <= hi;
+          const px = paints
+            ? (xScale as ScaleLinear<number, number>)(instant) + barOffset
+            : NaN;
           timePoints.push({px, ...barY(d, i), dataIndex: i});
         }
         return timePoints;

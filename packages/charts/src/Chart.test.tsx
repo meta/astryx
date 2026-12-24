@@ -2159,7 +2159,7 @@ describe('Chart axis titles', () => {
   });
 });
 
-// ─── Time axis (module:Chart/timeScale) ─────────────────────────────────────
+// ─── Time axis ─────────────────────────────────────────────────────────────
 
 const DAY_MS = 86_400_000;
 const T0 = Date.UTC(2024, 0, 1);

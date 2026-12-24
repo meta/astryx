@@ -666,9 +666,44 @@ describe('bar on a time axis', () => {
       0.8 * slot,
       9,
     );
+    // Only rows that draw a bar get a position.
     const points = layout.resolved.get(sales._uid ?? '') ?? [];
-    expect(Number.isFinite(points[1].py)).toBe(false);
-    expect(Number.isFinite(points[2].px)).toBe(true);
+    expect(points.map(p => Number.isFinite(p.px))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it('draws no bar for a missing value in a stack, and keeps a zero', () => {
+    const a = bar('a', {stack: 's'});
+    const b = bar('b', {stack: 's'});
+    const layout = layoutOf(
+      [
+        {x: T0, a: null, b: 3},
+        {x: T0 + DAY, a: 0, b: 1},
+      ],
+      [a, b],
+    );
+    const [pa, pb] = [a, b].map(s => layout.resolved.get(s._uid ?? '') ?? []);
+    expect(pa.map(p => Number.isFinite(p.px))).toEqual([false, true]);
+    expect(pb.map(p => Number.isFinite(p.px))).toEqual([true, true]);
+  });
+
+  it('gives no position to grouped bars whose slots have no width', () => {
+    // 22 bars leave 21 gutters of 5% each: every slot is 0 px wide.
+    const keys = Array.from({length: 22}, (_, i) => `k${i}`);
+    const series = keys.map(key => bar(key, {group: 'g'}));
+    const row = (x: number) => ({
+      x,
+      ...Object.fromEntries(keys.map(k => [k, 2])),
+    });
+    const layout = layoutOf([row(T0), row(T0 + DAY)], series);
+    for (const s of series) {
+      const points = layout.resolved.get(s._uid ?? '') ?? [];
+      expect(points.every(p => Number.isNaN(p.px))).toBe(true);
+    }
   });
 
   it('stacks on a time axis as on a category axis', () => {

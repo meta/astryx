@@ -1184,7 +1184,7 @@ describe('ChartTooltip empty values', () => {
   });
 });
 
-// ─── Time-bar groups (module:Chart/timeScale FR10) ──────────────────────────
+// ─── Time-bar groups ───────────────────────────────────────────────────────
 
 describe('ChartTooltip on a time axis with bars', () => {
   const T0 = Date.UTC(2024, 0, 1);
@@ -1287,6 +1287,27 @@ describe('ChartTooltip on a time axis with bars', () => {
     expect(text).not.toContain('5');
   });
 
+  it('compares group centers, not bar positions, to pick the row', () => {
+    // Centers 99, 264 and 429 px; group 1's second bar sits at 298.65 px.
+    // At 350 px the line-only instant's center (79 px away) is nearer than
+    // group 1's center (86 px away), though the bar itself is nearer.
+    const {container} = renderTimeChart(
+      [
+        {day: T0, a: 3, b: 4},
+        {day: T0 + DAY, a: 2, b: 1},
+        {day: T0 + 2 * DAY, trend: 6},
+      ],
+      [
+        bar('a', {group: 'g', label: 'A'}),
+        bar('b', {group: 'g', label: 'B'}),
+        line('trend', {label: 'Trend'}),
+      ],
+    );
+    hoverPlotX(container, 350);
+    expect(card()?.textContent ?? '').toContain('Trend6');
+    expect(tint(container)).toHaveLength(0);
+  });
+
   it('draws one tint for the whole group, bounded by the neighbour midpoint', () => {
     const {container} = renderTimeChart(rows(), [
       bar('sales', {group: 'g'}),
@@ -1344,6 +1365,67 @@ describe('ChartTooltip on a time axis with bars', () => {
     expect(
       container.querySelector('line[pointer-events="none"]'),
     ).not.toBeNull();
+  });
+
+  it('draws the crosshair, not a tint, at a missing value in a stack', () => {
+    const {container} = renderTimeChart(
+      [
+        {day: T0, sales: null, trend: 5},
+        {day: T0 + DAY, sales: 4, trend: 6},
+      ],
+      [bar('sales', {stack: 's'}), line('trend')],
+    );
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(0);
+    expect(
+      container.querySelector('line[pointer-events="none"]'),
+    ).not.toBeNull();
+  });
+
+  it('draws the crosshair, not a tint, where grouped bar slots have no width', () => {
+    const keys = Array.from({length: 22}, (_, i) => `k${i}`);
+    const values = (value: number) =>
+      Object.fromEntries(keys.map(key => [key, value]));
+    const {container} = renderTimeChart(
+      [
+        {day: T0, trend: 5, ...values(3)},
+        {day: T0 + DAY, trend: 6, ...values(4)},
+      ],
+      [...keys.map(key => bar(key, {group: 'g'})), line('trend')],
+    );
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(0);
+    expect(
+      container.querySelector('line[pointer-events="none"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps the group tint when the card shows only the line', () => {
+    const sales = bar('sales');
+    const trend = line('trend');
+    const {container} = render(
+      <Chart
+        data={[
+          {day: T0, sales: 3, trend: 5},
+          {day: T0 + DAY, sales: 4, trend: 6},
+        ]}
+        xKey="day"
+        xScaleType="time"
+        series={[sales, trend]}>
+        <ChartTooltip series={[trend]} />
+      </Chart>,
+    );
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback(
+          [{contentRect: {width: 600}} as unknown as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    });
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(1);
+    expect(container.querySelector('line[pointer-events="none"]')).toBeNull();
   });
 
   it('draws no tint with hoverIndicator={false}', () => {
