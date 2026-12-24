@@ -395,13 +395,22 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     });
   };
 
-  /** Whether labels in display order sit inside the svg and clear of each other. */
-  const fitsTogether = (labels: readonly TimeLabel[]): boolean => {
+  /**
+   * Whether labels in display order keep the label gap and stay inside the
+   * svg. A label for which `mayCross` is true may cross the svg's edge.
+   */
+  const fitsTogether = (
+    labels: readonly TimeLabel[],
+    mayCross: (index: number) => boolean = () => false,
+  ): boolean => {
     let previousRight = -Infinity;
     for (const {index, width} of labels) {
       const left = offsets[index] - width / 2;
       const right = offsets[index] + width / 2;
-      if (left < minX || right > maxX || left < previousRight + LABEL_GAP) {
+      if (
+        ((left < minX || right > maxX) && !mayCross(index)) ||
+        left < previousRight + LABEL_GAP
+      ) {
         return false;
       }
       previousRight = right;
@@ -474,13 +483,10 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
     return offsets[a] - offsets[b];
   }
 
-  /** Whether two labels keep the label gap between them. */
+  /** Whether two labels keep the label gap between them, wherever they sit. */
   function clearOf(a: TimeLabel, b: TimeLabel): boolean {
-    const [left, right] = byOffset(a.index, b.index) <= 0 ? [a, b] : [b, a];
-    return (
-      offsets[right.index] - right.width / 2 >=
-      offsets[left.index] + left.width / 2 + LABEL_GAP
-    );
+    const pair = byOffset(a.index, b.index) <= 0 ? [a, b] : [b, a];
+    return fitsTogether(pair, () => true);
   }
 
   /**
