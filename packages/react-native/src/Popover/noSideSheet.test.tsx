@@ -2,9 +2,8 @@
 /**
  * A drawn Popover whose content fits neither side of its trigger: on a compact window it opens as the bottom sheet, so
  * the trigger stays in view; content that fits a side stays a popover there; on a wide window it slides over the
- * trigger, whole. Decided as it opens: a popover already on screen whose room shrinks stays a popover. The sheet
- * returns focus to the trigger. Render-model facts (layout events are driven by hand); screen-reader focus on device is
- * the captures' evidence.
+ * trigger, whole. Decided as it opens: a popover already on screen whose room shrinks stays a popover. The page
+ * scrolls only for a trigger inside its scroll view. Render-model facts (layout events are driven by hand).
  */
 import React from 'react';
 import {Dimensions, StyleSheet, Text} from 'react-native';
@@ -22,7 +21,10 @@ import {
   createChromeScroll,
 } from '../platform/chromeScroll';
 import type {ChromeScroll} from '../platform/chromeScroll';
-import {RevealScrollerProvider} from '../platform/keyboardReveal';
+import {
+  RevealScrollerProvider,
+  useRevealScroller,
+} from '../platform/keyboardReveal';
 import type {RevealScroller} from '../platform/keyboardReveal';
 import {Popover} from './Popover';
 
@@ -179,7 +181,7 @@ describe('a popover whose content fits neither side', () => {
     expect(Number(placed.top)).toBeLessThan(midTop + FIELD.height);
   });
 
-  it("the sheet returns focus to the trigger: the trigger is noted as the sheet's opener before it opens", () => {
+  it("the trigger is noted as the sheet's opener before it opens", () => {
     const noted = jest.spyOn(a11y, 'noteActivation');
     const {tree} = mount(midTop);
     expect(noted).not.toHaveBeenCalled();
@@ -253,70 +255,154 @@ describe('a popover whose content fits neither side', () => {
     }
   });
 
-  it('a date field inside a modal BottomSheet on the screen: its calendar sheet leaves the page behind the modal alone', () => {
+  /** A date field in an open modal BottomSheet over the screen. */
+  const modalForm = (
+    <LayerProvider id="layers">
+      <BottomSheet isOpen onOpenChange={() => undefined} label="Form">
+        <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+          <Button label="Due date" variant="secondary" />
+        </Popover>
+      </BottomSheet>
+    </LayerProvider>
+  );
+
+  /**
+   * Opens the modal form's calendar mid-screen with content that fits neither side, and checks it opened as a sheet of
+   * its own (stacked on the form's). In the modal's own window the trigger does not measure against the page's scroll
+   * view (measureLayout fails).
+   */
+  function openModalCalendar(tree: ReactTestRenderer, inside = false) {
+    const wrapper = findByTestID(tree.root, 'p');
+    const owner = wrapper.instance ? wrapper : wrapper.parent!;
+    const host = owner.instance as {
+      measureInWindow: Measure;
+      measureLayout: (
+        relative: unknown,
+        success: unknown,
+        fail: () => void,
+      ) => void;
+    };
+    host.measureInWindow = callback =>
+      callback(FIELD.x, midTop, FIELD.width, FIELD.height);
+    host.measureLayout = (_relative, success, fail) =>
+      inside
+        ? (success as Parameters<Measure>[0])(
+            FIELD.x,
+            midTop,
+            FIELD.width,
+            FIELD.height,
+          )
+        : fail();
+    act(() =>
+      wrapper.props.onTouchStart({
+        nativeEvent: {pageX: 20, pageY: midTop + 10, touches: [{}]},
+      }),
+    );
+    act(() => wrapper.props.onTouchEnd({nativeEvent: {}}));
+    const surface = tree.root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        typeof node.props.onLayout === 'function' &&
+        typeof node.props.onTouchStart === 'function' &&
+        StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+        node.findAll(
+          child =>
+            typeof child.type === 'string' &&
+            child.props.testID === 'p-surface',
+        ).length > 0,
+    )[0]!;
+    act(() =>
+      surface.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 240, height: tall}},
+      }),
+    );
+    if (!inside) {
+      expect(surface.parent).toBeNull();
+    }
+    expect(
+      tree.root.findAll(
+        node =>
+          typeof node.type === 'string' && node.props.testID === 'p-surface',
+      ).length,
+    ).toBeGreaterThan(0);
+    act(() => {
+      jest.runAllTimers();
+    });
+  }
+
+  it('a date field inside a modal BottomSheet on a useScreenScrollProps screen: its calendar sheet leaves the page behind the modal alone', () => {
     jest.useFakeTimers();
     try {
       const {source, scrollTo} = fedSource();
       const tree = renderWithTheme(
         <ChromeScrollProvider source={source}>
-          <LayerProvider id="layers">
-            <BottomSheet isOpen onOpenChange={() => undefined} label="Form">
-              <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
-                <Button label="Due date" variant="secondary" />
-              </Popover>
-            </BottomSheet>
-          </LayerProvider>
+          {modalForm}
         </ChromeScrollProvider>,
       );
       trees.push(tree);
-      // In the modal's own window the trigger does not measure against the page's scroll view (measureLayout fails).
-      const wrapper = findByTestID(tree.root, 'p');
-      const owner = wrapper.instance ? wrapper : wrapper.parent!;
-      const host = owner.instance as {
-        measureInWindow: Measure;
-        measureLayout: (
-          relative: unknown,
-          success: unknown,
-          fail: () => void,
-        ) => void;
-      };
-      host.measureInWindow = callback =>
-        callback(FIELD.x, midTop, FIELD.width, FIELD.height);
-      host.measureLayout = (_relative, _success, fail) => fail();
-      act(() =>
-        wrapper.props.onTouchStart({
-          nativeEvent: {pageX: 20, pageY: midTop + 10, touches: [{}]},
-        }),
+      openModalCalendar(tree);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  /** A ScreenScroll stand-in: useRevealScroller on a page scroll view filling the window, provided around its content. */
+  function screenScroll() {
+    const {height: H, width: W} = Dimensions.get('window');
+    const scrollTo = jest.fn();
+    const page = {
+      measureInWindow: (callback: Parameters<Measure>[0]) =>
+        callback(0, 0, W, H),
+      scrollTo,
+    };
+    // ScreenScroll's provider: useRevealScroller on the page's scroll view, provided around all of its content.
+    function Screen({children}: {children: React.ReactNode}) {
+      const reveal = useRevealScroller();
+      const {ref} = reveal.scrollProps;
+      React.useLayoutEffect(() => {
+        ref(page as never);
+        return () => {
+          ref(null);
+        };
+      }, [ref]);
+      return (
+        <RevealScrollerProvider value={reveal.scroller}>
+          {children}
+        </RevealScrollerProvider>
       );
-      act(() => wrapper.props.onTouchEnd({nativeEvent: {}}));
-      const surface = tree.root.findAll(
-        node =>
-          typeof node.type === 'string' &&
-          typeof node.props.onLayout === 'function' &&
-          typeof node.props.onTouchStart === 'function' &&
-          StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
-          node.findAll(
-            child =>
-              typeof child.type === 'string' &&
-              child.props.testID === 'p-surface',
-          ).length > 0,
-      )[0]!;
-      act(() =>
-        surface.props.onLayout({
-          nativeEvent: {layout: {x: 0, y: 0, width: 240, height: tall}},
-        }),
+    }
+    return {Screen, scrollTo};
+  }
+
+  it("a ScreenScroll screen: the sheet scrolls a trigger inside the page's scroll view through its reveal provider", () => {
+    jest.useFakeTimers();
+    try {
+      const {Screen, scrollTo} = screenScroll();
+      const tree = renderWithTheme(
+        <Screen>
+          <LayerProvider id="layers">
+            <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+              <Button label="Due date" variant="secondary" />
+            </Popover>
+          </LayerProvider>
+        </Screen>,
       );
-      // The calendar opened as a sheet of its own (stacked on the form's).
-      expect(surface.parent).toBeNull();
-      expect(
-        tree.root.findAll(
-          node =>
-            typeof node.type === 'string' && node.props.testID === 'p-surface',
-        ).length,
-      ).toBeGreaterThan(0);
-      act(() => {
-        jest.runAllTimers();
-      });
+      trees.push(tree);
+      openModalCalendar(tree, true);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("a date field inside a modal BottomSheet on a ScreenScroll screen (its reveal provider): the page's scroll view does not move", () => {
+    jest.useFakeTimers();
+    try {
+      const {Screen, scrollTo} = screenScroll();
+      const tree = renderWithTheme(<Screen>{modalForm}</Screen>);
+      trees.push(tree);
+      openModalCalendar(tree);
       expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();

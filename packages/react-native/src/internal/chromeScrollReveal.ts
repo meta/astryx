@@ -3,7 +3,7 @@
 /**
  * @file src/internal/chromeScrollReveal.ts
  * @input a chrome scroll source (platform/chromeScroll) and the reveal scroller it builds on its recorded scroll view
- * @output `setChromeScrollReveal`, `chromeScrollReveal`: the reveal of a source, or null
+ * @output `ChromeScrollReveal`, `setChromeScrollReveal`, `chromeScrollReveal`: the reveal type, its registration, and the reveal of a source, or null
  * @position A screen whose scroll view takes `useScreenScrollProps` has no RevealScrollerProvider (ScreenScroll's).
  *   Its chrome scroll source records the scroll view, so a surface that must keep its trigger in view (Popover's
  *   sheet) scrolls through the source instead.

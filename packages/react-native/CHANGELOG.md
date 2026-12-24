@@ -8,9 +8,10 @@
   content in the bottom sheet that `presentation="adaptive"` uses there; content taller than the window stays a capped
   popover that scrolls. The screen's scroll view moves the trigger up by what the sheet takes, so the trigger stays in
   view above the sheet where the page can scroll that far; this works for `ScreenScroll` and for a scroll view given
-  `useScreenScrollProps` (through the screen's chrome scroll source, only for a trigger inside that scroll view, and
-  without animation under Reduce Motion). Screen-reader focus moves into the sheet when it opens. Content that fits a
-  side still opens as a popover there, and a wide window still slides the popover over the trigger. Decided as it
+  `useScreenScrollProps` (through the screen's chrome scroll source), only for a trigger inside that scroll view (a
+  trigger in a modal sheet leaves the page alone), and without animation under Reduce Motion. `RevealScroller.reveal`
+  takes an optional third argument, the field's view: with it, the scroll view moves only when the field sits inside
+  it. Content that fits a side still opens as a popover there, and a wide window still slides the popover over the trigger. Decided as it
   opens: a popover already on screen whose room shrinks (a tab bar slides back) stays a popover, since switching then
   would move focus and the content mid-interaction.
 - **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome

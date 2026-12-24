@@ -408,8 +408,8 @@ export function Popover({
 
   // The sheet hugs the same content. Its head is the handle strip (BottomSheet.styles `handle.strip`) and the close row
   // tucked up into it (a 44 dp target). The page scrolls the trigger up by what the sheet takes, as far as it can.
-  // Without a reveal provider (a screen whose scroll view takes useScreenScrollProps) the chrome scroll source scrolls,
-  // but only a trigger inside its scroll view: a trigger in a modal sheet or dialog leaves the page behind it alone.
+  // A reveal provider scrolls the page, else the chrome scroll source does. Either one scrolls only for a trigger inside
+  // its scroll view, so a trigger in a modal sheet leaves the page alone.
   const chromeSource = useProvidedChromeScroll();
   const provided = useRevealScrollerContext();
   const reduced = useMotion().reduced;
@@ -437,7 +437,7 @@ export function Popover({
     }
     if (provided !== null) {
       node.measureInWindow((x, y, width, height) => {
-        void provided.reveal({x, y, width, height}, below);
+        void provided.reveal({x, y, width, height}, below, node);
       });
       return;
     }
