@@ -155,7 +155,8 @@ test('submenus keep the same edge, whatever rows the parent menu holds', async (
   const mixedMenu = await openMenu(page, 'Mixed md');
   const moreRow = mixedMenu.getByRole('menuitem', {name: 'More'});
   expect(await labelStartOffset(moreRow, 'More')).toBe(ICON_EDGE);
-  await moreRow.hover();
+  await moreRow.focus();
+  await page.keyboard.press('ArrowRight');
   const moreMenu = page.getByRole('menu', {name: 'More'});
   await expect(moreMenu).toBeVisible();
   await settle(page);
@@ -174,7 +175,8 @@ test('submenus keep the same edge, whatever rows the parent menu holds', async (
   const iconsMenu = await openMenu(page, 'Icons only');
   const exportRow = iconsMenu.getByRole('menuitem', {name: 'Export CSV'});
   expect(await labelStartOffset(exportRow, 'Export CSV')).toBe(ICON_EDGE);
-  await iconsMenu.getByRole('menuitem', {name: 'Filter'}).hover();
+  await iconsMenu.getByRole('menuitem', {name: 'Filter'}).focus();
+  await page.keyboard.press('ArrowRight');
   const filterMenu = page.getByRole('menu', {name: 'Filter'});
   await expect(filterMenu).toBeVisible();
   await settle(page);
