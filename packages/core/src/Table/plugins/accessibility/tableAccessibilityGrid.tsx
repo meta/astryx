@@ -53,7 +53,6 @@ import {
 import {trackInteractionModalityIn} from '../../../utils/interactionModality';
 import {isElement} from '../../../utils/nodeType';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
-import {} from '../../tableAccessibility';
 import {gridRowMarker} from './gridRow.markers.stylex';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 
