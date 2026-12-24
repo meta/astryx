@@ -282,7 +282,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other series' marks to 20% opacity. Leave every legend item as it is, key and label, so its text keeps its contrast. The highlight lasts only while hover or focus does. Hover wins over focus, so when one input leaves, the other still shows; with neither, every series returns to full strength. Make the legend one Tab stop whose arrow keys move between its items, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
+          text: "Legend highlight: when a legend item is hovered or has keyboard focus, its series stays at full strength and the other series dim. Dim the other series' marks to 40% opacity. Leave every legend item as it is, key and label, so its text keeps its contrast. The highlight lasts only while hover or focus does. Hover wins over focus, so when one input leaves, the other still shows; with neither, every series returns to full strength. Make the legend one Tab stop whose arrow keys move between its items, with the visible focus ring. Change opacity only, so nothing moves. Change instantly, or with a transition of 150 ms or less that reduced motion turns off.",
         },
         {
           type: 'prose',
