@@ -412,7 +412,7 @@ function planRotated(
   });
 }
 
-function keptByMaxTicks(count: number, maxTicks: number): number[] {
+export function keptByMaxTicks(count: number, maxTicks: number): number[] {
   const all = Array.from({length: count}, (_, i) => i);
   // The legacy cap: a falsy value keeps every label.
   return maxTicks && count > maxTicks ? thinTicks(all, maxTicks) : all;
