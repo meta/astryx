@@ -146,8 +146,11 @@ guidance owns the process used to propose and test APIs.
   the correct result from state, content, layout, context, or platform behavior.
 - **INV5 — Accepted consumer props are preserved.** For a DOM-owning component,
   supported DOM, data, ARIA, style, class, and event inputs reach the element that
-  owns the contract. Component-owned accessibility and behavior cannot be
-  accidentally overwritten.
+  owns the contract. When a component's role element is not its root, a caller's
+  `aria-label`, `aria-labelledby`, `aria-describedby` and other ARIA inputs reach
+  the role element; the component's own state attributes, such as a native
+  checkbox's checked state, stay its own. A component's own record, or its family's, says where a caller's `aria-hidden` goes; TabList keeps it on the root, so it hides the whole TabList. Component-owned accessibility and
+  behavior cannot be accidentally overwritten. INV5 gap: caller ARIA inputs still reach the root instead of the role element in ProgressBar (the `progressbar` inside it), ClickableCard (every ARIA input except `aria-current`, `aria-describedby`, `aria-expanded` and `aria-pressed`, which reach the hidden control), SelectableCard (the hidden input), ChatDictationButton (its Button), TreeList and Lab's TabBar (inputs other than `aria-label` and `aria-labelledby`, which reach the tree or the tab strip), Token (the link of a link-and-remove token, and inputs other than its named ones on a clickable token's button), CheckboxListItem and RadioListItem (inputs other than `aria-label`, which reaches the row's checkbox or radio), MetadataList (ARIA other than its naming inputs, which reach the `dl`), Collapsible (its trigger button), Calendar (its day grid), CodeDiff (its table), Chart, and Lab's CircularProgress, CodeEditor and LogStream.
 - **INV6 — Styling inputs combine.** `xstyle`, `className`, and `style` compose in
   their documented order instead of replacing one another. A family record may
   declare an exception to root styling inputs for its members, stating the
