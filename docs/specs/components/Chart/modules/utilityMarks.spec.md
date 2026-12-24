@@ -16,6 +16,7 @@ verified_by:
     packages/charts/src/marks/errorBar.test.tsx,
     packages/charts/src/marks/follow.test.ts,
     packages/charts/src/marks/follow.bundle.test.ts,
+    packages/charts/src/featureAbsence.bundle.test.ts,
     packages/charts/src/marks/marks.test.tsx,
   ]
 parent_component: component:Chart

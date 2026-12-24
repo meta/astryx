@@ -25,6 +25,7 @@ verified_by:
   [
     packages/charts/src/pointPick.test.ts,
     packages/charts/src/ChartTooltip.pointMode.test.tsx,
+    packages/charts/src/featureAbsence.bundle.test.ts,
   ]
 deciding_specs: [spec:AST-110/FR3]
 ---
