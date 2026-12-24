@@ -43,6 +43,7 @@ import {use} from 'react';
 import {
   getWindowFallbackReason,
   isFixedHeightColumn,
+  isRowWindowColumn,
   getLogicalPositionExtraVar,
   getLogicalPositionRenderer,
   withLogicalPositionWidths,
@@ -626,17 +627,17 @@ const MemoizedTableRow = memo(TableRowInner, areRowPropsEqual) as <
 // =============================================================================
 
 /**
- * The development warning's reason for a column that turns row windowing off:
- * the first-party plugin's own reason, or a caller's renderCell and its remedy.
+ * The development warning's reason for a column registered as incompatible
+ * with row windowing: the first-party plugin's own reason, or the column key.
  */
-function describeCustomCellFallback<T extends Record<string, unknown>>(
+function describeIncompatibleColumnFallback<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): string {
   const pluginReason = getWindowFallbackReason(column);
   if (pluginReason != null) {
     return `${pluginReason}, so row virtualization is off for this table`;
   }
-  return `column "${column.key}" has a custom renderCell, which Table cannot check keeps the fixed row height, so row virtualization is off for this table. Columns without renderCell, the selection column and a row-number column that counts from 1 stay windowed; render this column's value without renderCell to window the rows`;
+  return `column "${column.key}" is registered as incompatible with a fixed row height, so row virtualization is off for this table`;
 }
 
 /**
@@ -764,11 +765,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
     return undefined;
   }, [mode, ScrollWrapper, admission.rowModel, identity, textOverflowProp]);
   // Admission reads the resolved columns: widened row-number columns are new
-  // objects that the admission registry does not know.
-  const customCellColumn = resolvedColumns.find(
-    column => !isFixedHeightColumn(column),
+  // objects that the admission registry does not know. A caller's renderCell
+  // stays in row windowing; each of its cells must fit rowHeight. Column
+  // windowing still needs columns without renderCell, or registered ones.
+  const incompatibleColumn = resolvedColumns.find(
+    column => !isRowWindowColumn(column),
   );
-  const hasFixedHeightColumns = customCellColumn == null;
+  const hasFixedHeightColumns = resolvedColumns.every(isFixedHeightColumn);
   const windowFallbackReason =
     invalidReason ??
     (config == null
@@ -776,8 +779,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
       : (sharedFallbackReason ??
         (rowIndexStart != null || rowCount != null
           ? 'legacy row offsets or counts conflict with windowed metadata'
-          : customCellColumn != null
-            ? describeCustomCellFallback(customCellColumn)
+          : incompatibleColumn != null
+            ? describeIncompatibleColumnFallback(incompatibleColumn)
             : !Number.isFinite(config.rowHeight) ||
                 config.rowHeight <= 0 ||
                 !Number.isFinite(config.initialViewportHeight) ||

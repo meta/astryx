@@ -1,11 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import {describe, expect, it} from 'vitest';
-import {registerFixedHeightColumn} from './utils';
 import {
   copyFixedHeightColumnRegistration,
   getLogicalPositionRenderer,
   isFixedHeightColumn,
-  registerFixedHeightColumnInternal,
+  isRowWindowColumn,
+  registerFixedHeightColumn,
   withLogicalPositionWidths,
 } from './tableColumnAdmission';
 import type {TableColumn} from './types';
@@ -19,7 +19,7 @@ function numbered(): TableColumn<Row> {
     width: {type: 'pixel', value: 48},
     renderCell: () => null,
   };
-  registerFixedHeightColumnInternal(column, true, index => index + 1);
+  registerFixedHeightColumn(column, true, index => index + 1);
   return column;
 }
 
@@ -61,5 +61,31 @@ describe('logical-position column widths', () => {
 
     expect(isFixedHeightColumn(copy)).toBe(true);
     expect(getLogicalPositionRenderer(copy)?.(3)).toBe(4);
+  });
+});
+
+describe('row window admission', () => {
+  it("keeps a caller's renderCell column in row windowing, not in column windowing", () => {
+    const custom: TableColumn<Row> = {
+      key: 'name',
+      header: 'Name',
+      renderCell: row => row.id,
+    };
+    expect(isRowWindowColumn(custom)).toBe(true);
+    expect(isFixedHeightColumn(custom)).toBe(false);
+  });
+
+  it('refuses a column registered as incompatible, and its copies', () => {
+    const offset: TableColumn<Row> = {
+      key: 'number',
+      header: '#',
+      renderCell: () => null,
+    };
+    registerFixedHeightColumn(offset, false);
+    const copy = {...offset, width: {type: 'pixel' as const, value: 72}};
+    copyFixedHeightColumnRegistration(offset, copy);
+
+    expect(isRowWindowColumn(offset)).toBe(false);
+    expect(isRowWindowColumn(copy)).toBe(false);
   });
 });

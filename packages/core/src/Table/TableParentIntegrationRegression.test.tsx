@@ -7,8 +7,8 @@ import {TableBody} from './TableBody';
 import {TableCell} from './TableCell';
 import {TableRow} from './TableRow';
 import type {TablePlugin} from './types';
-import {registerFixedHeightColumn} from './utils';
 import {useTableRowsVirtualization} from './plugins/virtualization/useTableRowsVirtualization';
+import {registerFixedHeightColumn} from './tableColumnAdmission';
 const columns = [{key: 'name', header: 'Name'}];
 afterEach(() => {
   cleanup();
@@ -76,6 +76,11 @@ describe('Table parent compatibility regressions', () => {
     ).toBeLessThan(21);
   });
   it('uses actual fallback overflow rather than requested virtualization intent', () => {
+    const incompatible = {
+      key: 'name',
+      renderCell: (item: {name: string}) => item.name,
+    };
+    registerFixedHeightColumn(incompatible, false);
     function Fixture() {
       const virtualization = useTableRowsVirtualization({
         rowHeight: 56,
@@ -84,7 +89,7 @@ describe('Table parent compatibility regressions', () => {
       return (
         <Table
           data={[{id: 'a', name: 'A'}]}
-          columns={[{key: 'name', renderCell: item => item.name}]}
+          columns={[incompatible]}
           idKey="id"
           virtualization={virtualization}
         />
@@ -96,13 +101,12 @@ describe('Table parent compatibility regressions', () => {
       'overflowStyles',
     );
   });
-  it('admits a uniform custom renderer through the public Table utility', () => {
+  it('keeps a custom renderer column in row virtualization', () => {
     const customColumn = {
       key: 'name',
       header: 'Name',
       renderCell: (item: {name: string}) => item.name,
     };
-    registerFixedHeightColumn(customColumn);
     function Fixture() {
       const virtualization = useTableRowsVirtualization({
         rowHeight: 56,

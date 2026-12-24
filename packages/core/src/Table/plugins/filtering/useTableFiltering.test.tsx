@@ -23,8 +23,10 @@ import type {
 } from './useTableFiltering';
 import type {PowerSearchConfig} from '../../../PowerSearch/types';
 import type {TableColumn} from '../../types';
-import {registerFixedHeightColumn} from '../../utils';
-import {isFixedHeightColumn} from '../../tableColumnAdmission';
+import {
+  isFixedHeightColumn,
+  registerFixedHeightColumn,
+} from '../../tableColumnAdmission';
 
 // =============================================================================
 // Test Data

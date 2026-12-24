@@ -1,11 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-import {useState} from 'react';
+import {useMemo, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
 import {
   Button,
   Card,
   HStack,
   Table,
+  Text,
   VStack,
   pixel,
   useTableColumnsVirtualization,
@@ -328,4 +329,52 @@ function RowsAndColumnsExample() {
 }
 export const RowsAndColumnsWindowing: StoryObj = {
   render: () => <RowsAndColumnsExample />,
+};
+
+type TallRow = 'none' | 'first' | 'far';
+const TALL_ROW_INDEX: Record<TallRow, number> = {none: -1, first: 1, far: 1900};
+function CustomCellExample({tallRow}: {tallRow: TallRow}) {
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 320,
+  });
+  const tallIndex = TALL_ROW_INDEX[tallRow];
+  const customColumns = useMemo<TableColumn<(typeof rows)[number]>[]>(
+    () => [
+      {
+        key: 'name',
+        header: 'Product',
+        renderCell: row =>
+          Number(row.id) === tallIndex ? (
+            <VStack height={96}>
+              <Text>{row.name}</Text>
+            </VStack>
+          ) : (
+            <Text>{row.name}</Text>
+          ),
+      },
+      {key: 'status', header: 'Status'},
+    ],
+    [tallIndex],
+  );
+  // Every row fits rowHeight unless tallRow names one that does not.
+  return (
+    <VStack height={320}>
+      <Table
+        data={rows}
+        columns={customColumns}
+        idKey="id"
+        virtualization={virtualization}
+        dividers="grid"
+      />
+    </VStack>
+  );
+}
+/** Custom cells stay windowed while every row fits rowHeight. */
+export const CustomCellWindowing: StoryObj<{tallRow: TallRow}> = {
+  args: {tallRow: 'none'},
+  argTypes: {
+    tallRow: {control: 'inline-radio', options: ['none', 'first', 'far']},
+  },
+  render: ({tallRow}) => <CustomCellExample tallRow={tallRow} />,
 };

@@ -11,6 +11,7 @@ import {Table} from './Table';
 import {useTableInfiniteScroll} from './plugins/infiniteScroll/useTableInfiniteScroll';
 import {useTableRowsVirtualization} from './plugins/virtualization/useTableRowsVirtualization';
 import type {TableColumn} from './types';
+import {registerFixedHeightColumn} from './tableColumnAdmission';
 interface Item extends Record<string, unknown> {
   id: string;
   name: string;
@@ -50,6 +51,12 @@ class Observer {
   }
 }
 const noopLoad = async () => {};
+const incompatibleColumn: TableColumn<Item> = {
+  key: 'name',
+  header: 'Name',
+  renderCell: item => item.name,
+};
+registerFixedHeightColumn(incompatibleColumn, false);
 function Fixture({
   fallback = 'none',
   load = noopLoad,
@@ -73,10 +80,7 @@ function Fixture({
         : fallback === 'duplicate'
           ? [rows[0], rows[0]]
           : rows,
-    columns:
-      fallback === 'renderer'
-        ? [{key: 'name', header: 'Name', renderCell: (item: Item) => item.name}]
-        : columns,
+    columns: fallback === 'incompatible' ? [incompatibleColumn] : columns,
     textOverflow: fallback === 'wrap' ? ('wrap' as const) : undefined,
     rowIndexStart: fallback === 'offset' ? 10 : undefined,
     plugins: {loading},
@@ -100,7 +104,7 @@ afterEach(() => {
 describe('Table loading observation uses actual window admission', () => {
   it.each([
     'plain',
-    'renderer',
+    'incompatible',
     'wrap',
     'empty',
     'duplicate',
@@ -122,7 +126,7 @@ describe('Table loading observation uses actual window admission', () => {
     const load = vi.fn(async () => {});
     const view = render(<Fixture load={load} />);
     const old = Observer.instances.at(-1)!;
-    view.rerender(<Fixture fallback="renderer" load={load} />);
+    view.rerender(<Fixture fallback="incompatible" load={load} />);
     expect(old.disconnect).toHaveBeenCalled();
     expect(Observer.instances.at(-1)?.options.root).toBeNull();
     act(() => old.enter());
