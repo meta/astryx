@@ -67,7 +67,7 @@ ChartPointModeContext.displayName = 'ChartPointModeContext';
 export interface ChartBarShapeValue {
   /**
    * The theme's `--radius-inner` as the chart resolves it, in CSS pixels.
-   * Bars and the bar band cap it and round it down to a whole pixel.
+   * Bars cap it and round it down to a whole pixel.
    */
   readonly innerRadius: number;
 }

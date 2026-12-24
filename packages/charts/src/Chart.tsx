@@ -409,7 +409,7 @@ export function Chart({
   }
   const plotAreaWidth = measured.target === measureTarget ? measured.width : 0;
 
-  // Bars and the bar band take their corners from the theme's inner radius.
+  // Bars take their corners from the theme's inner radius.
   // The first width read also reads the radius probe, in the same update, so
   // the first frame with bars already has the theme's corners. Later, only a
   // change of the probe's own size, which is a change of the token, reads it.
