@@ -498,7 +498,8 @@ function ScrollRow({
 
 /**
  * With `overflow="scroll"`, labels stay whole and the track scrolls sideways
- * when the segments are wider than the box. The scrolling edge fades.
+ * when the segments are wider than the box. The cut segment at the edge shows
+ * there is more.
  */
 export const OverflowScroll: Story = {
   name: 'Overflow: scroll',

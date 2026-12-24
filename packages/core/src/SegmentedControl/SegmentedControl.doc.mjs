@@ -137,7 +137,7 @@ function WorkspaceCard() {
     {
       name: 'overflow',
       type: "'truncate' | 'scroll'",
-      description: 'What the segments do when they are wider than the container. truncate (default) shrinks them and truncates their labels; scroll keeps every label whole and scrolls the segments sideways, with an edge fade where segments are hidden. With layout="fill", scroll fills the width while the segments fit.',
+      description: 'What the segments do when they are wider than the container. truncate (default) shrinks them and truncates their labels; scroll keeps every label whole and scrolls the segments sideways; a segment cut by the edge shows there is more. With layout="fill", scroll fills the width while the segments fit.',
       default: "'truncate'",
     },
     {

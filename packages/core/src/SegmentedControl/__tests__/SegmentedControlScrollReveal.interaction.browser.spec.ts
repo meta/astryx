@@ -4,11 +4,11 @@
  * @file SegmentedControlScrollReveal.interaction.browser.spec.ts
  * @input SegmentedControl's "Overflow: scroll" story on a left-to-right and a
  *   right-to-left page, real mouse clicks and arrow keys
- * @output Proves a revealed selected segment never sits under an edge fade,
+ * @output Proves a revealed selected segment shows whole inside the track,
  *   that the first and last segments take the track to that end, after
  *   opening, a click and keyboard focus, and that a reveal scrolls no ancestor
  * @position Interaction proof for SegmentedControl's scrolling track
- *   (SegmentedControl.tsx revealSegment)
+ *   (SegmentedControl.tsx, revealInScrollport)
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -19,29 +19,15 @@ const storybook = withStorybook(test);
 const ROWS = ['scroll-first', 'scroll-last', 'scroll-middle', 'scroll-fill'];
 
 /**
- * Where the selected segment sits against the track's edge fades. The fades
- * are read from the mask the browser applies: the first layer is the start
- * fade, which slides in as its position moves from -FADE (LTR) or 0 (RTL),
- * and the second is the end fade, which shows as its width shrinks from
- * 100% + FADE to 100%. FADE is the track's scroll padding minus its padding.
+ * Where the selected segment sits in the track's visible box, inside its
+ * padding, and whether the track is at either end.
  */
 async function readSelected(page: Page, row: string) {
   return page
     .locator(`[data-testid="${row}"] [role="radiogroup"]`)
     .evaluate(track => {
       const style = getComputedStyle(track);
-      const fade =
-        parseFloat(style.scrollPaddingLeft) - parseFloat(style.paddingLeft);
-      const isRtl = style.direction === 'rtl';
-      const px = (text: string) => {
-        const match = /(-?[\d.]+)px/.exec(text);
-        return match == null ? 0 : parseFloat(match[1]);
-      };
-      const [startPosition] = style.maskPosition.split(',');
-      const [, endSize] = style.maskSize.split(/,(?![^(]*\))/);
-      const x = px(startPosition.trim().split(/\s+/)[0]);
-      const startFade = isRtl ? -x : fade + x;
-      const endFade = fade - px(endSize ?? '');
+      const inset = parseFloat(style.paddingLeft);
       const max = track.scrollWidth - track.clientWidth;
       const fromStart = Math.abs(track.scrollLeft);
       const segments = [...track.querySelectorAll('[role="radio"]')];
@@ -49,22 +35,23 @@ async function readSelected(page: Page, row: string) {
       const index = selected == null ? -1 : segments.indexOf(selected);
       const box = track.getBoundingClientRect();
       const s = selected?.getBoundingClientRect();
-      const left = box.left + (isRtl ? endFade : startFade);
-      const right = box.right - (isRtl ? startFade : endFade);
       return {
         index,
         count: segments.length,
         // Scroll offsets round to whole pixels; the layout does not.
-        atStart: fromStart < 1.5 && startFade < 1.5,
-        atEnd: max - fromStart < 1.5 && endFade < 1.5,
-        clear: s != null && s.left >= left - 0.5 && s.right <= right + 0.5,
+        atStart: fromStart < 1.5,
+        atEnd: max - fromStart < 1.5,
+        clear:
+          s != null &&
+          s.left >= box.left + inset - 0.5 &&
+          s.right <= box.right - inset + 0.5,
       };
     });
 }
 
 async function expectRevealed(page: Page, row: string) {
   const state = await readSelected(page, row);
-  expect(state.clear, `${row}: selected segment clear of the fades`).toBe(true);
+  expect(state.clear, `${row}: selected segment shows whole`).toBe(true);
   if (state.index === 0) {
     expect(state.atStart, `${row}: first segment at the start`).toBe(true);
   }
@@ -98,9 +85,7 @@ test('opening a scrolling control below the fold leaves the page where it is', a
 });
 
 for (const direction of ['ltr', 'rtl'] as const) {
-  test(`a revealed segment is never under a fade, ${direction}`, async ({
-    page,
-  }) => {
+  test(`a revealed segment shows whole, ${direction}`, async ({page}) => {
     await page.setViewportSize({width: 390, height: 600});
     await page.goto(
       `${storybook()}/iframe.html?id=core-segmentedcontrol--overflow-scroll&viewMode=story&globals=direction:${direction}`,

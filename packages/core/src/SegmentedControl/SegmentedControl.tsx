@@ -110,29 +110,6 @@ export interface SegmentedControlProps extends Omit<
 // Styles
 // =============================================================================
 
-// The scrolling edge fades so a hidden segment shows even when the edge falls
-// between two labels. Two mask layers, one per edge, with no state or
-// listener: scroll-driven animations slide the start fade in over the first
-// FADE of scroll and slide the end fade out over the last FADE, so an edge
-// within a pixel of its end shows no fade at all. A track that does not scroll
-// has no active timeline and keeps the resting, fade-free layers.
-const FADE = spacingVars['--spacing-8'];
-const WIDE = `calc(100% + ${FADE}) 100%`;
-const startInLtr = stylex.keyframes({
-  from: {maskPosition: `calc(-1 * ${FADE}) 0, 0 0`},
-  to: {maskPosition: '0 0, 0 0'},
-});
-const startInRtl = stylex.keyframes({
-  from: {maskPosition: '0 0, 100% 0'},
-  to: {maskPosition: `calc(-1 * ${FADE}) 0, 100% 0`},
-});
-const endOut = stylex.keyframes({
-  from: {maskSize: `${WIDE}, 100% 100%`},
-  to: {maskSize: `${WIDE}, ${WIDE}`},
-});
-const SCROLL_DRIVEN = '@supports (animation-timeline: scroll())';
-const RTL = ':is([dir="rtl"] *)';
-
 const styles = stylex.create({
   container: {
     // The lens's containing block and stacking context. The lens sits at
@@ -181,34 +158,8 @@ const styles = stylex.create({
     '::-webkit-scrollbar': {
       display: 'none',
     },
-    // A revealed segment stops clear of the fade.
-    scrollPaddingInline: `calc(var(--_segmented-control-padding) + ${FADE})`,
-    maskImage: {
-      default: null,
-      [SCROLL_DRIVEN]: {
-        default: `linear-gradient(to right, transparent, black ${FADE}), linear-gradient(to left, transparent, black ${FADE})`,
-        [RTL]: `linear-gradient(to left, transparent, black ${FADE}), linear-gradient(to right, transparent, black ${FADE})`,
-      },
-    },
-    maskComposite: 'intersect',
-    maskRepeat: 'no-repeat',
-    maskSize: `${WIDE}, ${WIDE}`,
-    maskPosition: {
-      default: `calc(-1 * ${FADE}) 0, 0 0`,
-      [RTL]: '0 0, 100% 0',
-    },
-    animationName: {
-      default: null,
-      [SCROLL_DRIVEN]: {
-        default: `${startInLtr}, ${endOut}`,
-        [RTL]: `${startInRtl}, ${endOut}`,
-      },
-    },
-    animationTimeline: 'scroll(self inline), scroll(self inline)',
-    animationRange: `0px ${FADE}, calc(100% - ${FADE}) 100%`,
-    animationFillMode: 'both',
-    animationDuration: 'auto',
-    animationTimingFunction: 'linear',
+    // A revealed segment stops inside the track's padding.
+    scrollPaddingInline: 'var(--_segmented-control-padding)',
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
@@ -483,7 +434,7 @@ export function SegmentedControl({
       // scrolls nothing, so the segment stays under the pointer.
       const target = e.target as HTMLElement;
       if (isScroll && target.matches(':focus-visible')) {
-        revealSegment(e.currentTarget, target);
+        revealInScrollport(e.currentTarget, target);
       }
       if (isDisabled) {
         return;
@@ -625,7 +576,7 @@ function revealClicked(e: React.MouseEvent<HTMLDivElement>): void {
   const track = e.currentTarget;
   const segment = (e.target as Element).closest('[role="radio"]');
   if (segment != null) {
-    requestAnimationFrame(() => revealSegment(track, segment));
+    requestAnimationFrame(() => revealInScrollport(track, segment));
   }
 }
 
@@ -633,27 +584,8 @@ function revealClicked(e: React.MouseEvent<HTMLDivElement>): void {
 function revealSelected(track: HTMLDivElement): void {
   const selected = track.querySelector('[role="radio"][aria-checked="true"]');
   if (selected != null) {
-    revealSegment(track, selected);
+    revealInScrollport(track, selected);
   }
-}
-
-/**
- * Shows a segment of a scrolling track clear of its edge fades. The first and
- * last segments take the track all the way to that end, so the edge they sit
- * at shows no fade.
- */
-function revealSegment(track: HTMLElement, segment: Element): void {
-  const segments = track.querySelectorAll('[role="radio"]');
-  const isFirst = segment === segments[0];
-  const isLast = segment === segments[segments.length - 1];
-  if (!isFirst && !isLast) {
-    revealInScrollport(track, segment);
-    return;
-  }
-  // Past the end clamps to the end; in right-to-left the end is negative.
-  const isRtl = getComputedStyle(track).direction === 'rtl';
-  const end = isRtl ? -track.scrollWidth : track.scrollWidth;
-  track.scrollTo({left: isFirst ? 0 : end, behavior: 'instant'});
 }
 
 /**
