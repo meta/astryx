@@ -148,3 +148,77 @@ describe('ChartGrid', () => {
     expect(xs[1] - xs[0]).toBeCloseTo(528 / 5);
   });
 });
+
+// ─── Time axis (module:Chart/timeScale FR4) ─────────────────────────────────
+
+describe('ChartGrid on a time axis', () => {
+  const T0 = Date.UTC(2024, 0, 1);
+  const DAY = 86_400_000;
+  const days = Array.from({length: 5}, (_, i) => ({
+    day: new Date(T0 + i * DAY),
+    v: i + 1,
+  }));
+
+  function verticalLines(container: HTMLElement): string[] {
+    return Array.from(container.querySelectorAll('line'))
+      .filter(l => l.getAttribute('x1') === l.getAttribute('x2'))
+      .filter(l => l.getAttribute('y1') === '0')
+      .map(l => l.getAttribute('x1') ?? '');
+  }
+
+  it('draws a line at every calendar tick instant', () => {
+    const {container} = render(
+      <Chart
+        data={days}
+        xKey="day"
+        xScaleType="time"
+        xTimezoneID="UTC"
+        series={[bar('v')]}
+        grid={<ChartGrid horizontal={false} vertical tickCount={4} />}
+      />,
+    );
+    reportWidth(600);
+    // Five bar instants over 528 px: one slot is 528 / 5.2 px, the bars
+    // reserve 0.6 slot at each end, and the days sit one slot apart.
+    const slot = 528 / 5.2;
+    const expected = [0, 1, 2, 3, 4].map(i => 0.6 * slot + i * slot);
+    const drawn = verticalLines(container).map(Number);
+    expect(drawn).toHaveLength(5);
+    drawn.forEach((x, i) => expect(x).toBeCloseTo(expected[i], 9));
+  });
+
+  it('keeps every line when the axis prints fewer labels', async () => {
+    const {ChartAxis} = await import('./ChartAxis');
+    const {container} = render(
+      <Chart
+        data={days}
+        xKey="day"
+        xScaleType="time"
+        xTimezoneID="UTC"
+        series={[bar('v')]}
+        grid={<ChartGrid horizontal={false} vertical tickCount={4} />}
+        axes={<ChartAxis position="bottom" tickCount={4} maxTicks={2} />}
+      />,
+    );
+    reportWidth(600);
+    expect(verticalLines(container)).toHaveLength(5);
+    const labels = container.querySelectorAll(
+      '[aria-label="bottom axis"] text',
+    );
+    expect(labels).toHaveLength(2);
+  });
+
+  it('draws no vertical line without a domain', () => {
+    const {container} = render(
+      <Chart
+        data={[{day: null, v: 1}]}
+        xKey="day"
+        xScaleType="time"
+        series={[bar('v')]}
+        grid={<ChartGrid horizontal={false} vertical />}
+      />,
+    );
+    reportWidth(600);
+    expect(verticalLines(container)).toHaveLength(0);
+  });
+});
