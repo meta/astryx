@@ -40,7 +40,11 @@ import {
   type TooltipPresentInterestState,
 } from './tooltipPresentInterest';
 import {TooltipDescription} from './tooltipDescription';
-import {createTriggerFocusGate, isFocusOnTrigger} from '../utils/triggerFocus';
+import {
+  createTriggerFocusGate,
+  isFocusOnTrigger,
+  resolveFocusTrigger,
+} from '../utils/triggerFocus';
 import {getInteractionModality} from '../utils/interactionModality';
 import {NON_TEXT_INPUT_TYPES} from '../keyboard/keyboardHeight';
 import * as stylex from '@stylexjs/stylex';
@@ -53,6 +57,7 @@ import {
   type LayerPlacement,
 } from '../Layer/useLayer';
 import {
+  resolveTouchTrigger,
   useTouchTriggerInternal,
   type LayerTouchTrigger,
 } from '../Layer/useTouchTrigger';
@@ -167,7 +172,12 @@ const styles = stylex.create({
 /**
  * Focus trigger behavior for tooltips
  */
-export type TooltipFocusTrigger = 'auto' | 'always' | 'never';
+export type TooltipFocusTrigger =
+  | 'auto'
+  | 'always'
+  | 'none'
+  /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */
+  | 'never';
 
 /**
  * Touch trigger behavior for tooltips
@@ -206,7 +216,8 @@ export interface TooltipOptions {
    * - `auto`: focus on the trigger itself, or within a trigger that is
    *   focusable when focus arrives
    * - `always`: focus on the trigger or anything inside it
-   * - `never`: never on focus (for composite widgets)
+   * - `none`: no focus opens it (for composite widgets). The deprecated
+   *   `never` does the same. `astryx upgrade` rewrites it.
    *
    * @default 'auto'
    */
@@ -217,7 +228,8 @@ export interface TooltipOptions {
    * - `auto`: tap opens the tooltip, unless the trigger performs an action of
    *   its own (a button, a link, a form control) — that tap belongs to the
    *   control, and a hint about a control the user just operated is noise
-   * - `tap`: tap always opens the tooltip, even on a trigger that acts
+   * - `always`: tap always opens the tooltip, even on a trigger that acts.
+   *   The deprecated `tap` does the same. `astryx upgrade` rewrites it.
    * - `none`: touch never opens the tooltip
    *
    * @default 'auto'
@@ -442,8 +454,8 @@ function useTooltip(
     alignment = 'center',
     delay = 200,
     hideDelay = 0,
-    focusTrigger = 'auto',
-    touchTrigger = 'auto',
+    focusTrigger: focusTriggerOption = 'auto',
+    touchTrigger: touchTriggerOption = 'auto',
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
@@ -451,6 +463,8 @@ function useTooltip(
     onShow,
     onHide,
   } = options;
+  const focusTrigger = resolveFocusTrigger(focusTriggerOption);
+  const touchTrigger = resolveTouchTrigger(touchTriggerOption);
   const maxWidthValue = resolveMaxWidth(maxWidth);
 
   // A tooltip stays open while its trigger is hovered, so it must never settle
@@ -1034,7 +1048,7 @@ function useTooltip(
         latest.isEnabled &&
         latest.isOpen === false &&
         interest === 'focus' &&
-        latest.focusTrigger !== 'never' &&
+        latest.focusTrigger !== 'none' &&
         focused instanceof HTMLElement &&
         el.contains(focused) &&
         latest.opensOnFocus(focused, el)
@@ -1053,7 +1067,7 @@ function useTooltip(
           latest.answerTap(tapEvent);
         } else if (
           interest === 'focus' &&
-          latest.focusTrigger !== 'never' &&
+          latest.focusTrigger !== 'none' &&
           focused instanceof HTMLElement &&
           el.contains(focused) &&
           latest.opensOnFocus(focused, el)
@@ -1092,12 +1106,12 @@ function useTooltip(
       // Focus counts unless focus never opens the tooltip; `auto` decides per
       // event (isFocusForTrigger).
       const onFocusIn = (e: Event) => {
-        if (latest().focusTrigger !== 'never') {
+        if (latest().focusTrigger !== 'none') {
           latest().handleFocusIn(e);
         }
       };
       const onFocusOut = (e: Event) => {
-        if (latest().focusTrigger !== 'never') {
+        if (latest().focusTrigger !== 'none') {
           latest().handleFocusOut(e);
         }
       };
@@ -1130,7 +1144,7 @@ function useTooltip(
         wasSuppressed &&
         latest().isEnabled &&
         latest().isOpen === undefined &&
-        latest().focusTrigger !== 'never' &&
+        latest().focusTrigger !== 'none' &&
         focused instanceof HTMLElement &&
         el.contains(focused) &&
         latest().opensOnFocus(focused, el)

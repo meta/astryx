@@ -245,8 +245,8 @@ describe('useTooltip show() and hide() (component:Tooltip FR12)', () => {
     expect(shows()).toBe(false);
   });
 
-  it('focus leaving closes it under focusTrigger="never" too', () => {
-    render(<ToggleTip focusTrigger="never" />);
+  it('focus leaving closes it under focusTrigger="none" too', () => {
+    render(<ToggleTip focusTrigger="none" />);
     click(trigger());
     const next = screen.getByRole('button', {name: 'Next'});
     fireEvent.focusOut(trigger(), {relatedTarget: next});

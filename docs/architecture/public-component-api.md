@@ -778,9 +778,12 @@ Known verification gaps:
   have no inventory.
 - INV2, INV3: shipped props that predate the behavior-prop rule keep their
   names until a minor renames them under INV9. This list is a partial
-  inventory; known deviations include Tooltip and HoverCard `focusTrigger`,
-  `touchTrigger`, and `hasHoverIndication`, and Text and Heading
-  `hasTruncateTooltip`, the last two taking more than two states; Dialog and
+  inventory; known deviations include Tooltip and HoverCard
+  `hasHoverIndication`, and Text and Heading `hasTruncateTooltip`, both
+  taking more than two states; Tooltip and HoverCard `focusTrigger` and
+  `touchTrigger`, which keep their per-input names (`component:Tooltip`)
+  while their values share one vocabulary, `auto`, `always`, and `none`;
+  Dialog and
   AlertDialog `isInline`; CheckboxListItem `isChecked`; `useTableTreeData`
   `isAllExpanded`; hook forms such as `usePopover` `hasLightDismiss`; Tooltip, HoverCard, and Popover `isEnabled`; Overlay `showOn`;
   Thumbnail `showRemoveOn`; Popover `hasLightDismiss`, `hasEscapeDismiss`, and

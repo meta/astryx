@@ -807,7 +807,7 @@ function ModalityRail({supported}: {supported: Modality[]}) {
     <Tooltip
       content={explanation}
       hasHoverIndication={false}
-      touchTrigger="tap">
+      touchTrigger="always">
       <HStack
         gap={3}
         vAlign="center"

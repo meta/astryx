@@ -32,6 +32,7 @@ import {useCommittedRef} from '../hooks/useCommittedRef';
 import {holdMouseMoves, subscribeInput} from '../utils/inputStream';
 import {createModuleLoader} from '../utils/moduleLoader';
 import {warnOnce} from '../utils/devWarning';
+import {resolveFocusTrigger} from '../utils/triggerFocus';
 import {
   DESCRIPTION_SUFFIX,
   TooltipDescribesContext,
@@ -360,7 +361,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         canPress: () =>
           latestRef.current.isEnabled && latestRef.current.isOpen === undefined,
         isFocusIntent: () =>
-          latestRef.current.focusTrigger !== 'never' &&
+          resolveFocusTrigger(latestRef.current.focusTrigger) !== 'none' &&
           latestRef.current.isOpen !== true,
         want: (interest, tapEvent) => {
           want(interest, tapEvent);
@@ -461,7 +462,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // A describing tooltip records its trigger. The cut-label check reads
       // that record, because a tooltip that repeats the name sets no
       // aria-describedby. It counts only while it can open on keyboard focus:
-      // not turned off, not `focusTrigger="never"`, and not held closed. A
+      // not turned off, not `focusTrigger="none"`, and not held closed. A
       // controlled tooltip that can ask to open (`onShow`) still counts.
       const releaseRecord = attachTrigger(
         triggerRecordRef,
@@ -472,7 +473,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             el as HTMLElement,
             () =>
               latestRef.current.isEnabled &&
-              latestRef.current.focusTrigger !== 'never' &&
+              resolveFocusTrigger(latestRef.current.focusTrigger) !== 'none' &&
               !(
                 latestRef.current.isOpen === false &&
                 latestRef.current.onShow == null

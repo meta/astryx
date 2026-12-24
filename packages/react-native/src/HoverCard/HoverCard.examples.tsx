@@ -203,11 +203,11 @@ export const examples = defineExamples<HoverCardProps>({
       id: 'button-trigger',
       title: 'Element trigger that acts on its own',
       description:
-        'With touchTrigger "auto" a tap belongs to the button; "tap" makes a tap open the card instead.',
-      props: {touchTrigger: 'tap'},
+        'With touchTrigger "auto" a tap belongs to the button; "always" makes a tap open the card instead.',
+      props: {touchTrigger: 'always'},
       source: [
         '<HoverCard',
-        '  touchTrigger="tap"',
+        '  touchTrigger="always"',
         '  content={<Text>Shared with 4 people.</Text>}',
         '  isOpen={false}',
         '  onOpenChange={setIsOpen}',
@@ -286,7 +286,7 @@ export const examples = defineExamples<HoverCardProps>({
     {
       id: 'focus-never',
       label: 'Focus never opens',
-      props: {focusTrigger: 'never'},
+      props: {focusTrigger: 'none'},
     },
     {
       id: 'focus-always',
