@@ -142,7 +142,10 @@ ships the same files and behaves the same.
     generated files (FR1). A measured record is committed only as FR1 allows.
   - A ratchet baseline fails a change only for a new violation. A change that
     fixes a listed violation passes without editing the baseline; a scheduled
-    job removes fixed entries.
+    job removes fixed entries. The swizzle module-identity baseline is the
+    exception, and fails while a fixed entry stays listed (`spec:AST-110` FR7),
+    because a stale entry there would let the same module-scope state return
+    unreported in a swizzled copy.
 - **FR9 — A Lab change rewrites no generated copy outside Lab.** A change to a
   Lab component or block changes no generated file (FR1) outside
   `packages/lab/`. Committed records and audit lists that name Lab components
@@ -169,24 +172,20 @@ ships the same files and behaves the same.
     surface in the table below still writes to its committed location.
   - FR2 gap: the root `.gitignore` has no `__generated__/` rule, and no CI
     check fails a pull request that tracks a path inside one.
-  - FR3 gap: `pnpm install` and the package scripts do not yet generate every
+  - FR3 gap: `pnpm install` and the package scripts do not generate every
     surface below; a fresh checkout reads the committed copies.
   - FR4 gap: no pack check installs each packed tarball and loads its entry
     points and bins.
   - FR5 and FR9 gap: a theme or Lab source change still rewrites the committed
     CLI, React Native and Swift copies in the same pull request.
-  - FR7 gap: the CLI README still carries generated sections.
+  - FR6 gap: generated Swift is committed under the Swift package's
+    `Sources/`, outside `__generated__` directories, and the Swift package
+    builds from those committed files.
+  - FR7 gap: the CLI README, the React Native platform README's generated API
+    regions, and the docs site's agent block in `apps/docsite/AGENTS.md`
+    carry generated sections.
   - FR10 gap: the drift checks on the committed copies remain, and lane and
     review scope still match their paths.
-- Until each record below is amended, this record governs where generated
-  output lives and whether it is committed; the listed requirements that
-  commit a generated file or check one for drift are gaps here, not rules.
-- Current records that this record contradicts and that change as their
-  surface moves (OQ1): `spec:AST-112` DEC-19, FR4's contracts drift check, OQ2 and FR15,
-  `spec:AST-066` FR1, `spec:AST-140` FR11, `spec:AST-093` FR5, `architecture:theme-tokens` Verification INV9,
-  `component:FileInput` Verification FR3–FR5, and `spec:AST-030` FR33 commit
-  generated files, require a drift check on them, or place the contract types
-  in a shared package.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                  | Readers                         |
@@ -197,11 +196,12 @@ ships the same files and behaves the same.
   | Swift generated props, themes, tokens, localized strings | Swift package                   |
   | Core data tokens, CLDR tables, motion roles              | Core, specs                     |
   | Probe theme, setup contract                              | visual gate, CLI                |
-  | Sandbox exported routes and motion-lab data              | sandbox build                   |
+  | Sandbox exported routes                                  | sandbox build                   |
 
 - Already uncommitted outputs (the docs site's generated data, the CLI's
   pack-time catalogs, swatch colors and palette engine) move into
-  `__generated__` directories.
+  `__generated__` directories. The sandbox's motion-lab data is already built
+  into an ignored `__generated__` directory.
 
 ## Verification
 
@@ -277,21 +277,6 @@ the types then import them across packages.
 
 ## Open questions
 
-- **OQ1 — Records to amend as each surface moves.** These current
-  requirements commit a generated file or require a drift check on one, against
-  FR2 and FR10: `spec:AST-112` DEC-19 and FR4's contracts drift check (the Swift generated
-  from the contracts is committed and drift-checked, and the Kotlin will be once an Android package exists, and the shared contracts
-  are a private workspace package, `packages/contracts`, that Core's and React
-  Native's types build in, which DEC-4 replaces with types generated into each
-  target package) and OQ2 (the contracts' source form, which the spec blocks would settle as a third option beside its schema and TypeScript), and FR15 (the documentation drift check); `spec:AST-066` FR1 (the data-token drift check);
-  `spec:AST-140` FR11 (the native seam check); `spec:AST-093` FR5 (native
-  component changes pass the contract drift tests); `architecture:theme-tokens`
-  Verification INV9 (`check-cli-theme-bundle.test.mjs` checks the CLI's
-  bundled theme copies byte for byte against the packages);
-  `component:FileInput` Verification FR3–FR5 (the probe-theme check); `spec:AST-030` FR33 (the React Native lane runs the
-  package's generated-file checks). Each changes in the pull request that
-  moves the surface it covers; until then this record governs (Current-state
-  impact).
 - **OQ2 — The contract types' exact paths.** FR1 and DEC-4 name a `types/`
   directory inside Core and React Native; the exact directory under each
   package is not yet named.

@@ -814,8 +814,10 @@ they are separately named.
   pull request into `main` that changes the React Native packages
   (`packages/react-native/` and `packages/react-native-expo/`) and no other
   path except Changesets runs the React Native jobs, the two packages' one
-  test lane (FR11): the JavaScript checks (the package's typecheck, generated-file
-  checks, source rules and Jest tests, and the Expo plugin's tests), an iOS
+  test lane (FR11): the JavaScript checks (the package's typecheck, which first builds its
+  generated files (`spec:AST-149` FR10), source rules and Jest tests, and the
+  Expo plugin's tests; gap: the job also runs the package's generated-file
+  drift checks), an iOS
   compile and an Android compile. Each compile builds an app shell that the
   package's own `create` command writes: Xcode builds it for the iOS Simulator
   SDK with its XCTest targets, and Gradle builds it and runs its JVM unit

@@ -90,8 +90,10 @@ contract does not claim token-granular pruning that the compiler does not provid
   3. any generated documentation inventory.
 
   `dataTokenDefaults` MUST NOT be hand-maintained independently from `dataVars`.
-  A repository check MUST fail when generated values, names, or types drift from
-  the canonical `.stylex.ts` source. The canonical file MUST keep a static object
+  Generation runs at install and pack, and its outputs are never committed;
+  building them is the check (`spec:AST-149` FR1, FR10). Gap: the generated
+  views are committed, and a repository check fails when they drift from the
+  canonical `.stylex.ts` source. The canonical file MUST keep a static object
   literal because StyleX rejects an imported object as a `defineVars()` argument.
 
 - **FR2 — Data variables are an explicit public StyleX subpath.** Core MUST
