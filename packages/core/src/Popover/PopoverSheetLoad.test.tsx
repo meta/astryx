@@ -7,14 +7,14 @@
  * @output Checks that a bottom-sheet Popover requests its sheet at the
  *   trigger's first intent, never at rest: a mouse entering the trigger, a
  *   finger's pointer down, focus, or an open. Each case loads a new copy of
- *   Popover, so the cases pass in any order. It waits on the load, never on a
- *   clock.
+ *   Popover, so the cases pass in any order, and lets each case's load finish
+ *   before the next case starts. It waits on the load, never on a clock.
  * @position Testing for Popover.tsx and lazyPopoverBottomSheet.ts
  */
 
 import {useRef, type RefObject} from 'react';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {beforeEach, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type * as PopoverModule from './Popover';
 import type * as ButtonModule from '../Button/Button';
 
@@ -40,6 +40,15 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
     this.removeAttribute('open');
   });
+});
+
+// A case passes as soon as the sheet's module is requested, while the module
+// can still be loading. The next case resets the modules and requests it
+// again; a load still running from the case before can answer that request
+// without the new mock, so the count stays 0. Each case ends only when its
+// loads have finished.
+afterEach(async () => {
+  await vi.dynamicImportSettled();
 });
 
 function renderPopover() {
