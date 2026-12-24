@@ -277,6 +277,7 @@ function AssigneeFieldExample() {
       popover.hide();
     },
     listboxId,
+    label: 'People',
   });
 
   return (
@@ -308,7 +309,6 @@ function AssigneeFieldExample() {
       {popover.render(
         options.length > 0 ? (
           <div
-            aria-label="People"
             {...combobox.getListboxProps()}
             {...stylex.props(styles.listbox, styles.layerListbox)}>
             <Rows combobox={combobox} options={options} />
