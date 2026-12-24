@@ -41,6 +41,8 @@ export interface HeatmapTableProps {
   readonly textContext: ValueTextContext;
   /** The most cells a hidden table holds; a summary stands in above it. */
   readonly maxCells: number;
+  /** The chart's x scale, which every layout makes anew; pairs resolve once per scale and data. */
+  readonly scope: object;
 }
 
 interface HeatmapHook {

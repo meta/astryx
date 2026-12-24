@@ -1023,15 +1023,34 @@ describe('Chart heatmap tables', () => {
     ]);
   });
 
-  it('resolves the pairs once per data array and key set', () => {
+  it('resolves the pairs once per layout, data array and key set', () => {
     const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
-    const first = resolveHeatmapPairs(small, cells);
-    expect(resolveHeatmapPairs(small, {...cells})).toBe(first);
-    expect(resolveHeatmapPairs(small, {...cells, valueKey: 'w'})).not.toBe(
-      first,
-    );
-    expect(resolveHeatmapPairs([...small], cells)).not.toBe(first);
+    const layout = {};
+    const first = resolveHeatmapPairs(small, cells, layout);
+    expect(resolveHeatmapPairs(small, {...cells}, layout)).toBe(first);
+    expect(
+      resolveHeatmapPairs(small, {...cells, valueKey: 'w'}, layout),
+    ).not.toBe(first);
+    expect(resolveHeatmapPairs([...small], cells, layout)).not.toBe(first);
+    expect(resolveHeatmapPairs(small, cells, {})).not.toBe(first);
     expect(first.pairs.get('10')?.get('Tue')?.value).toBe(4);
+  });
+
+  it('reads rows changed in place once the chart lays out again', () => {
+    // Chart lays out again when its size changes, and reads the rows again;
+    // the table follows that layout, as the paint does.
+    const rows = small.map(row => ({...row}));
+    const defs = [heat()];
+    const {rerender} = render(
+      <Chart data={rows} xKey="hour" title="Load" height={300} series={defs} />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))[1][1]).toBe('1');
+    rows[0].v = 17;
+    rerender(
+      <Chart data={rows} xKey="hour" title="Load" height={340} series={defs} />,
+    );
+    expect(tableRows(screen.getByRole('table'))[1][1]).toBe('17');
   });
 
   it('renders without a heatmap table when the slot holds none', () => {

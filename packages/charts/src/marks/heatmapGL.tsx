@@ -51,32 +51,37 @@ type ResolvedHeatmapPairs = {
   readonly firstRow: ReadonlyMap<string, number>;
 };
 
-// The pairs of each data array, per key set, so the table and the tooltip
-// share one pass over the rows per data change.
+// The pairs of each data array per key set, for the latest layout, so the
+// table and the tooltip share one pass over the rows per layout. A new layout
+// resolves again, as Chart's layout reads the rows again, so rows changed in
+// place show once the chart lays out again.
 const resolvedPairs = new WeakMap<
   readonly Record<string, unknown>[],
-  Map<string, ResolvedHeatmapPairs>
+  {scope: object; byKeys: Map<string, ResolvedHeatmapPairs>}
 >();
 
 /**
  * Each pair's value: the last finite value in data order among the rows that
  * name it, so a later missing row never erases it. Also the first row of each
  * x category, whose x value the row header formats. One pass over the rows
- * per data array and key set.
+ * per data array, key set and `scope`: the chart's x scale, which every
+ * layout makes anew.
  */
 export function resolveHeatmapPairs(
   data: readonly Record<string, unknown>[],
   {xKey, yKey, valueKey}: HeatmapCells,
+  scope: object,
 ): ResolvedHeatmapPairs {
   const key = `${xKey}\u0000${yKey}\u0000${valueKey}`;
-  let byKeys = resolvedPairs.get(data);
-  const cached = byKeys?.get(key);
+  let entry = resolvedPairs.get(data);
+  if (entry?.scope !== scope) {
+    entry = {scope, byKeys: new Map()};
+    resolvedPairs.set(data, entry);
+  }
+  const {byKeys} = entry;
+  const cached = byKeys.get(key);
   if (cached) {
     return cached;
-  }
-  if (!byKeys) {
-    byKeys = new Map();
-    resolvedPairs.set(data, byKeys);
   }
   const pairs = new Map<string, Map<string, HeatmapPair>>();
   const firstRow = new Map<string, number>();
@@ -487,13 +492,14 @@ function HeatmapDataTable({
   label,
   textContext,
   maxCells,
+  scope,
 }: HeatmapTableProps) {
   const t = useTranslator();
   const gridSize = xCategories.length * rowCategories.length;
   if (gridSize === 0) {
     return null;
   }
-  const {pairs, firstRow} = resolveHeatmapPairs(data, cells);
+  const {pairs, firstRow} = resolveHeatmapPairs(data, cells, scope);
   const xText = (category: string) => {
     const index = firstRow.get(category);
     return index == null
