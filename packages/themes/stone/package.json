@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/theme-stone",
-  "version": "0.7.35",
+  "version": "0.7.36",
   "displayName": "Stone Theme",
   "private": false,
   "description": "Warm stone and slate, earthy and understated, with just enough character to feel handcrafted.",
@@ -82,11 +82,11 @@
     "lucide-react": "^1.91.0"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.35",
+    "@astryxdesign/core": "0.7.36",
     "react": ">=19"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.35"
+    "@astryxdesign/cli": "0.7.36"
   },
   "module": "./dist/source.mjs"
 }
