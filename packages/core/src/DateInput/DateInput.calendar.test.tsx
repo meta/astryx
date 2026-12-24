@@ -343,6 +343,10 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['en-US', '2/30/26 10:00 AM', 'Enter a real date'],
     ['en-US', 'meeting 3 10:00', 'Invalid date'],
     ['en-US', '11/9/2026 25:00', 'Invalid date'],
+    ['en-US', '2026/04/31 10:30 EST', 'Enter a real date'],
+    ['en-US', 'meeting 3 10:00 GMT+1', 'Invalid date'],
+    // A signed number after a time is a zone only when it can be one.
+    ['en-US', 'Nov 9 10:30 -2026', 'Invalid date'],
   ])(
     'keeps text that no known form reads as a date (%s %s)',
     (locale, text, message) => {
@@ -369,6 +373,13 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['hu-HU', '2026. 11. 09. 10:30'],
     ['en-US', 'Mon, 09 Nov 2026 00:30:00 GMT'],
     ['en-US', 'Mon Nov 09 2026 10:30:00 GMT-0800 (Pacific Standard Time)'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+1'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+5:30'],
+    ['en-US', '11/9/2026, 11:30 PM PST'],
+    ['en-US', 'Nov 9, 2026, 12:30 AM EDT'],
+    ['fr-FR', '9 nov. 2026, 23:30 UTC-11'],
+    // Chinese writes the zone before the time.
+    ['zh-CN', '2026/11/9 GMT-5 23:30'],
   ])(
     'commits the written date of text that ends in a time (%s %s)',
     (locale, text) => {

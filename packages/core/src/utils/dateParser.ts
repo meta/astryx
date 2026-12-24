@@ -40,8 +40,8 @@ const YEAR_FIRST = new RegExp('^\\d{4}[^\\p{L}\\d]', 'u');
 /**
  * Reads the explicit date forms of `parseDateInput`.
  *
- * @returns The date, null when a form matches but names no real date, or
- *   undefined when no form matches
+ * @returns The date, null when the text is empty or a form matches but names no
+ *   real date, or undefined when no form matches
  */
 export function parseKnownDateInput(
   input: string,

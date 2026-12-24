@@ -60,8 +60,13 @@ import {
 registerEnglishFallback(english);
 
 // The date is the one written: a time or an offset never moves it.
-const TRAILING_TIME =
-  /(\d\.?)(?:T|,?\s+(?:at\s+)?)(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s?[ap]m)?(?:\s?(?:Z|UTC|GMT)?(?:[+-]\d{2}:?\d{2})?(?:\s\([^)]*\))?)?\s*$/i;
+const UTC_ZONE = String.raw`(?:UTC|GMT)(?:[+-]\d{1,2}(?::?[0-5]\d)?)?`;
+const TRAILING_TIME = new RegExp(
+  String.raw`(\d\.?)(?:T|,?\s+(?:at\s+)?)(?:${UTC_ZONE}\s*)?` +
+    String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s?[ap]m)?` +
+    String.raw`(?:\s?(?:Z|${UTC_ZONE}|[+-][01]\d:?[0-5]\d|[ECMP][SD]T))?(?:\s\([^)]*\))?\s*$`,
+  'i',
+);
 
 /** A rejected typed date, by the message it announces. */
 export type TypedDateError = 'unreadable' | 'nonexistent' | 'outOfRange';
