@@ -321,6 +321,13 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
   ariaLabelledBy?: string;
 
   /**
+   * The input's accessible name, for a direct caller that shows no visible
+   * label. A composed owner's visible label, given through `aria-labelledby`,
+   * names the input instead.
+   */
+  label?: string;
+
+  /**
    * Additional StyleX styles for the input element.
    */
   inputXStyle?: StyleXStyles;
@@ -602,7 +609,7 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
  *   searchSource={source}
  *   value={selected}
  *   onChange={setSelected}
- *   aria-label="Search frameworks"
+ *   label="Search frameworks"
  *   anchorRef={wrapperRef}
  *   placeholder="Search..."
  * />
@@ -630,6 +637,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   inputId: externalInputId,
   ariaDescribedBy,
   ariaLabelledBy,
+  label,
   inputXStyle,
   inputTabIndex,
   anchorRef,
@@ -645,6 +653,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   onClick: onClickProp,
   id: nativeInputId,
   'aria-describedby': nativeAriaDescribedBy,
+  'aria-label': nativeAriaLabel,
   'aria-labelledby': nativeAriaLabelledBy,
   tabIndex: nativeInputTabIndex,
   ref,
@@ -2088,6 +2097,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           break;
         case 'Enter':
           e.preventDefault();
+          if (e.repeat) {
+            // A list kept open after a pick moves its highlight. Each repeat of
+            // a held Enter would then pick the next row.
+            break;
+          }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
             handleSelect(displayedResults[highlightedIndex]);
           }
@@ -2459,6 +2473,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         aria-autocomplete="list"
         aria-busy={isLoading || undefined}
         aria-describedby={inputAriaDescribedBy}
+        aria-label={label ?? nativeAriaLabel}
         aria-labelledby={inputAriaLabelledBy}
         aria-disabled={isFocusableDisabled ? 'true' : undefined}
         tabIndex={resolvedInputTabIndex}

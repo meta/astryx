@@ -22,6 +22,8 @@ describe('@astryxdesign/richtext public surface', () => {
         'RICHTEXT_ICON_KEYS',
         'RichTextEditor',
         'RichTextEditorAutoLinkPlugin',
+        'RichTextEditorLinkPopoverPlugin',
+        'RichTextEditorSelectionToolbar',
         'RichTextEditorTablePlugin',
         'RichTextEditorToolbar',
         'RichTextExtensionError',
@@ -35,8 +37,14 @@ describe('@astryxdesign/richtext public surface', () => {
     );
   });
 
-  it('keeps the editor theme classes and autolink patterns internal', () => {
-    for (const name of ['sharedEditorTheme', 'URL_MATCHER', 'EMAIL_MATCHER']) {
+  it('keeps the editor theme classes, autolink patterns, and toolbar internals internal', () => {
+    for (const name of [
+      'sharedEditorTheme',
+      'URL_MATCHER',
+      'EMAIL_MATCHER',
+      'useToolbarLink',
+      'ToolbarLinkPopover',
+    ]) {
       expect(richtext).not.toHaveProperty(name);
     }
   });

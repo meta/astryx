@@ -35,6 +35,7 @@ import {unfoldedDuoInset} from './unfoldedDuoInset.stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {createPortal} from 'react-dom';
 import {LayerContentBoundary} from './layerScopedContext';
+import {LayerPositionMarker} from './layerPositionMarker';
 import {layerClickBoundary} from './layerClickBoundary';
 import {addAnchorName, readAnchorNames, removeAnchorName} from './anchorName';
 import {
@@ -50,7 +51,10 @@ import {resolveLayerPortalTarget} from './layerHost';
 import {layerTextReset} from './layerTextReset.stylex';
 import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
-import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
+import {
+  layerFlipTactics,
+  viewportFitSuffix,
+} from './layerViewportFallbacks.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
   readLayerEntranceSide,
@@ -314,23 +318,6 @@ const styles = stylex.create({
       `calc(${layerViewportInset.gutterBlock})`,
       `calc(${layerViewportInset.gutterBlockFallback})`,
     ),
-  },
-  // Keep the position marker out of its row. An app rule can style every
-  // child of the row, such as `.row > * { display: inline-flex }`. The app
-  // then wins `display`. The marker stays fixed at its containing block's
-  // start, hidden and transparent to presses. So it takes no space, paints
-  // nothing and adds no overflow. A rule that also sets `position`, an inset,
-  // `visibility` or `pointer-events` wins that property.
-  marker: {
-    display: 'none',
-    position: 'fixed',
-    insetInlineStart: 0,
-    insetBlockStart: 0,
-    width: 0,
-    height: 0,
-    overflow: 'hidden',
-    visibility: 'hidden',
-    pointerEvents: 'none',
   },
 });
 
@@ -632,6 +619,12 @@ interface InternalContextLayerReturn extends Omit<
  * not part of the public `useLayer` options.
  */
 interface InternalContextLayerOptions extends ContextLayerOptions {
+  /**
+   * The layer's id, when a caller that renders before this hook runs has
+   * already named the layer (a tooltip whose trigger mounts before its layer
+   * code loads). Defaults to an id this hook generates.
+   */
+  id?: string;
   /**
    * The layer must never settle over its anchor (spec:AST-059 FR4). When the
    * standard fallback list settles it over its anchor, it switches to its
@@ -1139,9 +1132,7 @@ function ContextLayerSlot({
   // Keep the marker mounted after resolving the layer. Apart from giving
   // us the real JSX parent on first show, this lets its ref report when a
   // persistent hook's render call moves to a different host.
-  const sentinel = (
-    <template ref={sentinelRef} {...stylex.props(styles.marker)} />
-  );
+  const sentinel = <LayerPositionMarker ref={sentinelRef} />;
   // The stand-in and the layer share this render, so the commit that mounts
   // the layer also removes the stand-in, and the reverse. Each child keeps
   // its own position, so the marker never remounts.
@@ -1221,7 +1212,7 @@ function portalDir(
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',
 ): string {
-  return `flip-block, flip-inline, flip-block flip-inline, ${slideRuleName(placement, 'same')}, ${slideRuleName(placement, 'opposite')}`;
+  return `${layerFlipTactics.standard} ${slideRuleName(placement, 'same')}, ${slideRuleName(placement, 'opposite')}`;
 }
 
 /**
@@ -1366,7 +1357,8 @@ function useLayerImplementation(
   const getInvokerRef = useCommittedRef(
     mode === 'context' ? options.getInvoker : undefined,
   );
-  const id = useId();
+  const generatedId = useId();
+  const id = (mode === 'context' ? options.id : undefined) ?? generatedId;
   const anchorId = `--astryx-layer-${id.replace(/:/g, '')}`;
 
   const [isOpen, setIsOpen] = useState(false);

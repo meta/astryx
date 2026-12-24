@@ -750,6 +750,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-rating",
+      "path": "components/lab/rating",
+      "aliases": []
+    },
+    {
       "name": "component-lab-sankey-chart",
       "path": "components/lab/sankey-chart",
       "aliases": []
@@ -1049,6 +1054,16 @@
     {
       "name": "component-richtext-rich-text-editor-auto-link-plugin",
       "path": "components/richtext/rich-text-editor-auto-link-plugin",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-link-popover-plugin",
+      "path": "components/richtext/rich-text-editor-link-popover-plugin",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-selection-toolbar",
+      "path": "components/richtext/rich-text-editor-selection-toolbar",
       "aliases": []
     },
     {

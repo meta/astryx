@@ -3072,6 +3072,32 @@ describe('a media surface that flips with the page', () => {
       }),
     ).component;
     expect(unread).not.toContain('[data-astryx-media="inverted"]');
+    // A flipping theme with its own dark-side component rules writes them for
+    // the marked surface too, on a light page, where the fill is dark.
+    const flipsWithRules = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-flips-rules',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        onDark: {components: {button: {base: {backgroundColor: '#123456'}}}},
+      }),
+    ).component;
+    const darkRules = flipsWithRules
+      .split('}')
+      .filter(rule => rule.includes('background-color: #123456'));
+    expect(darkRules.length).toBeGreaterThan(0);
+    // Every form of the dark side's rule, the unflipped one included, names
+    // the marked surface beside the dark one.
+    expect(
+      darkRules.every(rule =>
+        rule.includes(
+          ':is([data-astryx-media="dark"], [data-astryx-media="inverted"]',
+        ),
+      ),
+    ).toBe(true);
     // A theme that colors the tooltip itself keeps its colors: a fill...
     const ownFill = generateThemeCSS(
       defineTheme({
@@ -3289,8 +3315,14 @@ describe('Text size font sizes in later adaptation and media-surface blocks', ()
     return out;
   }
 
+  // Reads a side's own selectors.
   const supportingXsm = (css: string, media: string[], inDarkSurface = false) =>
-    textFontSize(css, {type: 'supporting', size: 'xsm', media, inDarkSurface});
+    textFontSize(stripInvertedAlias(css), {
+      type: 'supporting',
+      size: 'xsm',
+      media,
+      inDarkSurface,
+    });
 
   it("keeps an adaptation's size font size when a later adaptation restyles the type", () => {
     const css = generateThemeCSS(

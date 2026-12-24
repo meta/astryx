@@ -10,7 +10,7 @@
  *
  * Provides semantic token overrides for content rendered on a surface
  * with a different luminance than the page background. Used by Overlay and
- * other components that render on inverted surfaces; it applies the chosen
+ * other components that render on inverted surfaces. It applies the chosen
  * side through the internal MediaThemeSurface, which Toast renders directly.
  *
  * How it works:

@@ -88,6 +88,11 @@ int main(void) {
   printf("inv-up %d\\n", u1);
   printf("inv-up-from %d\\n", (int)up);
   printf("inv-back-past %d\\n", AstryxTabsDragExpands(&up, 50, 8, true));
+  printf("page-top %d\\n", AstryxTabsShowsBarForPage(true, -116, 116));
+  printf("page-top-overscroll %d\\n", AstryxTabsShowsBarForPage(true, -130, 116));
+  printf("page-near-top %d\\n", AstryxTabsShowsBarForPage(true, -115.5, 116));
+  printf("page-scrolled %d\\n", AstryxTabsShowsBarForPage(true, 640, 116));
+  printf("page-none %d\\n", AstryxTabsShowsBarForPage(false, 0, 0));
   printf("env-unspecified %d\\n", (int)AstryxTabPlacementForEnvironment(0));
   printf("env-none %d\\n", (int)AstryxTabPlacementForEnvironment(1));
   printf("env-regular %d\\n", (int)AstryxTabPlacementForEnvironment(2));
@@ -263,6 +268,21 @@ describe('iOS tabs host decisions', () => {
       expect([r['drag-back-small'], r['drag-back-past']]).toEqual([0, 1]);
       expect([r['inv-up'], r['inv-up-from']]).toEqual([0, 40]);
       expect(r['inv-back-past']).toBe(1);
+    },
+  );
+
+  (compiler ? it : it.skip)(
+    'shows the whole bar for a page shown again or given a new scroll view at its top, and keeps it as it is for a scrolled one',
+    () => {
+      const r = run();
+      // A feed switch hands the screen's scroll target to another list: at its top (within 1 pt, a pull past it
+      // included) the bar expands; scrolled, it stays minimized; no scroll view, nothing.
+      expect([
+        r['page-top'],
+        r['page-top-overscroll'],
+        r['page-near-top'],
+      ]).toEqual([1, 1, 1]);
+      expect([r['page-scrolled'], r['page-none']]).toEqual([0, 0]);
     },
   );
 

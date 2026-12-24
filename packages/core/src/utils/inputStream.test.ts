@@ -27,6 +27,7 @@ import {
   getLastMousePoint,
   getLastPointerType,
   holdMouseMoves,
+  isContextRequestKey,
   isMouseMove,
   subscribeInput,
 } from './inputStream';
@@ -83,6 +84,8 @@ describe('inputStream', () => {
     expect(added.map(r => r.type)).toEqual(['pointermove']);
     // An untrusted move counts as a move.
     expect(isMouseMove(new MouseEvent('pointermove'))).toBe(true);
+    // So does an untrusted event that carries no point, as a plain `Event`.
+    expect(isMouseMove(new Event('pointermove') as MouseEvent)).toBe(true);
     releases[0]();
     releases[1]();
     expect(removed).toEqual([]);
@@ -480,5 +483,16 @@ describe('inputStream', () => {
     expect(
       modules.filter(module => module.startsWith(`gestures${path.sep}`)),
     ).toEqual([]);
+  });
+});
+
+describe('isContextRequestKey', () => {
+  it('reads Shift+F10 and the context-menu key as a request, and nothing else', () => {
+    expect(isContextRequestKey({key: 'F10', shiftKey: true})).toBe(true);
+    expect(isContextRequestKey({key: 'ContextMenu', shiftKey: false})).toBe(
+      true,
+    );
+    expect(isContextRequestKey({key: 'F10', shiftKey: false})).toBe(false);
+    expect(isContextRequestKey({key: 'Enter', shiftKey: true})).toBe(false);
   });
 });

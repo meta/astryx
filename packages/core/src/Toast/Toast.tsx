@@ -222,9 +222,10 @@ interface ToastSurfaceProps extends ToastProps {
  * Individual toast notification.
  *
  * Renders with inverted surface colors for the default variant,
- * and error-inverted for the error variant. Applies a media side for that
- * surface through the internal MediaThemeSurface, unless the painted colors make the chosen side unreadable —
- * a theme is free to define an "inverted" background that is not.
+ * and error-inverted for the error variant. Applies the media side for that
+ * surface through MediaThemeSurface, unless the painted colors make that side
+ * unreadable. A theme can define an "inverted" background that is not
+ * inverted.
  * Pauses auto-dismiss on hover and focus.
  *
  * @example
@@ -419,7 +420,11 @@ export function ToastSurface({
   const dismissFromGesture = useCallback(() => {
     onDismissRef.current('manual');
   }, []);
-  const {rootRef, bindings: gestureBindings} = useToastGesture({
+  const {
+    rootRef,
+    setRoot,
+    bindings: gestureBindings,
+  } = useToastGesture({
     direction: gestureDirection,
     enabled: !isExiting,
     canPauseTimer: isAutoHide,
@@ -533,7 +538,7 @@ export function ToastSurface({
   return (
     <div
       {...pickDataAttributes(rest)}
-      ref={rootRef}
+      ref={setRoot}
       onMouseEnter={pauseForPointer}
       onMouseLeave={resumeForPointer}
       onFocusCapture={pauseForFocus}

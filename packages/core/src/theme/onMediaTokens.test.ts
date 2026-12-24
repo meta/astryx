@@ -1283,3 +1283,26 @@ describe('generateOnMediaCSS overlapping rules on a card a dark page flips', () 
     }
   });
 });
+
+describe('a primary control on a media surface', () => {
+  it("pairs its label with the side's accent: the other side's content colour", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-on-accent',
+        tokens: {'--color-on-dark': '#fafafa', '--color-on-light': '#121212'},
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-accent']).toBe(
+      'var(--color-on-dark)',
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-on-accent']).toBe(
+      'var(--color-on-light)',
+    );
+    expect(mediaDeclarations(css, 'light')['--color-accent']).toBe(
+      'var(--color-on-light)',
+    );
+    expect(mediaDeclarations(css, 'light')['--color-on-accent']).toBe(
+      'var(--color-on-dark)',
+    );
+  });
+});

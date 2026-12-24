@@ -893,9 +893,7 @@
     "spec:AST-085"
   ],
   "packages/core/src/Switch/Switch.tsx": [
-    "FR2",
     "FR6",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
   ],
@@ -1168,7 +1166,6 @@
     "component:Tokenizer",
     "spec quote"
   ],
-  "packages/core/src/Tooltip/useTooltip.tsx": ["FR11", "FR4", "spec:AST-059"],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "FR1",
     "FR5",
