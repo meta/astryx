@@ -17,12 +17,13 @@
   the trigger.
 - **On a phone, a date field's calendar popover never covers its field, as it opens or while it is open.** The calendar
   popover of `DateInput`, `DateTimeInput` and `DateRangeInput` is placed for its tallest month (six week rows at the
-  current text size) from the start, so paging to a longer month no longer grows it over the field. When the room of an
-  open date popover changes (a tab bar slides back, its content grows), it chooses again: a side that fits, else on a
-  compact window the bottom sheet, which shows the same month and keeps the value; a wide window still slides it as
-  before. Only the date fields switch while open, because they keep their content's state across the move; other
-  popovers and menus keep their behavior while open, and choose the sheet only as they open. A `Popover` trigger that a
-  returning bar now covers counts only its part above the bar, so the popover stays clear of the bar.
+  current text size; two months side by side count once, stacked months each) from the start, so paging to a longer
+  month no longer grows it over the field. When the room of an open date popover changes (a tab bar slides back, its
+  content grows), it chooses again: a side that fits, else on a compact window the bottom sheet, which shows the same
+  month and keeps the value; a wide window still slides it as before. Only the date fields switch while open, because
+  they keep their content's state across the move; other popovers and menus keep their behavior while open, and choose
+  the sheet only as they open. A `Popover` trigger that a returning bar now covers counts only its part above the bar,
+  so the popover stays clear of the bar.
 - **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome
   scroll source to another list and back (a feed switch), the source started the scroll value at 0 for every list it
   took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,

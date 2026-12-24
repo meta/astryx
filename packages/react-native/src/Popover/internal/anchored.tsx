@@ -246,8 +246,8 @@ export function FloatingSurface({
   );
   // The extra height the content may still take (a calendar's week rows not shown yet): the fit counts it from the start,
   // so the content never outgrows the side it was placed on.
-  // Once placed, a larger reserve waits for the surface's next measured size: it is reported as the calendar pages to a
-  // shorter month, before the surface has measured that month, and fitted with the taller size it would count a row twice.
+  // Once placed, a larger reserve waits for the surface's next measured size. The calendar reports it as it pages to a
+  // shorter month, before the surface measures that month. With the old, taller size, the fit would count a row twice.
   const [reserve, setReserve] = React.useState(0);
   const reserveNow = React.useRef(0);
   const pendingReserve = React.useRef<number | null>(null);

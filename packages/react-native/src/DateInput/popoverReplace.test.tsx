@@ -546,4 +546,73 @@ describe('date popover: placed for the tallest month, chosen again when its room
     expect(modals()).toHaveLength(0);
     expect(placedSurface()).toBeDefined();
   });
+
+  it('two months side by side on a wide window (March and April 2026) reserve one week row, not two: laid out at 300 dp the popover stays below its field', () => {
+    const get = Dimensions.get.bind(Dimensions);
+    const spy = jest
+      .spyOn(Dimensions, 'get')
+      .mockImplementation(dim =>
+        dim === 'window'
+          ? {...get('window'), width: 1024, height: 600}
+          : get(dim),
+      );
+    try {
+      const wide = {
+        window: {x: 0, y: 0, width: 1024, height: 600},
+        safe: {x: 0, y: 0, width: 1024, height: 600},
+      };
+      // Room below: 600 - 8 - (238 + 4) = 350; above: 198 - 4 - 8 = 186. 300 + one 44 dp row fits below; + two does not.
+      const element = themedElement(
+        <LayerFrameContext.Provider value={wide}>
+          <FloatingSurface
+            anchor={{x: 16, y: 198, width: 600, height: 40}}
+            inLayer
+            placement="below"
+            alignment="start"
+            padding={8}
+            testID="surface"
+            capsContent
+            keepsSide
+            a11y={{}}
+            onTouchStart={() => undefined}>
+            <CalendarView
+              mode="range"
+              value="2026-03-21/2026-03-24"
+              onChange={() => undefined}
+              numberOfMonths={2}
+              hasVariableRowCount
+            />
+          </FloatingSurface>
+        </LayerFrameContext.Provider>,
+      );
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = renderer.create(element);
+      });
+      trees.push(tree);
+      const isDay = (node: ReactTestInstance) =>
+        /^\w+day, \w+ \d+, 2026/.test(String(node.props.accessibilityLabel));
+      const row = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          findAllByRole(node, 'button').filter(isDay).length === 7,
+      )[0]!;
+      const host = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' && node.props.testID === 'surface',
+      )[0]!;
+      act(() => {
+        row.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 300, height: 44}},
+        });
+        host.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 640, height: 300}},
+        });
+      });
+      expect(StyleSheet.flatten(host.props.style)).toMatchObject({top: 242});
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
