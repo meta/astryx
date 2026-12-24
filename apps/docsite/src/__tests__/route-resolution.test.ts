@@ -497,11 +497,10 @@ describe('route resolution', () => {
           content.slice(0, at).some(block => block.type === 'code'),
           `${title}: ${table.headers?.[1]}`,
         ).toBe(title !== 'Candlestick charts');
-        // No decided scatter cue exists yet, so its table leaves that row out.
         expect(table.rows?.map(row => row[0])).toEqual(
           expect.arrayContaining([
             'Orientation',
-            ...(title === 'Scatter charts' ? [] : ['Non-color cue']),
+            'Non-color cue',
             'Dots and value labels',
             'Legend',
             'Data view',

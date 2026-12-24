@@ -125,7 +125,7 @@ export const docs = {
             ['Orientation', 'As for bar charts'],
             [
               'Non-color cue',
-              'Each segment named at the end of the last stack, or inside the segment when the name fits, plus the legend and segments in legend order with separators',
+              'The legend in stack order, with legend highlight, and a 1px separator between segments',
             ],
             [
               'Dots and value labels',
@@ -168,7 +168,7 @@ export const docs = {
             ['Orientation', 'As for bar charts'],
             [
               'Non-color cue',
-              "The legend, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+              "The legend in series order, with legend highlight, the same series order in every group, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
             ],
             ['Dots and value labels', 'No dots. Value labels off, as for bars'],
             ['Legend', 'Bottom start, in group order'],
@@ -208,7 +208,7 @@ export const docs = {
             ['Orientation', 'As for bar charts'],
             [
               'Non-color cue',
-              "Segments named as for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
+              "Each segment in one color in every group, the cue for stacked bars, and each group named under its bars. Name the groups in the subtitle only when the renderer can't label them",
             ],
             [
               'Dots and value labels',
@@ -288,7 +288,10 @@ export const docs = {
           headers: ['Default', 'Line chart'],
           rows: [
             ['Orientation', 'Time or the ordered x on the x-axis'],
-            ['Non-color cue', 'The series name at the end of each line'],
+            [
+              'Non-color cue',
+              'The legend in series order, with legend highlight',
+            ],
             [
               'Dots and value labels',
               'Dots off. A dot on hover, and at a reading with no neighbor. No value labels',
@@ -384,7 +387,7 @@ export const docs = {
             ['Orientation', 'Time on the x-axis'],
             [
               'Non-color cue',
-              'Each band named at its end, inside the band when the name fits, plus the legend and bands in legend order, each with a top edge in its series color',
+              'The legend in stack order, with legend highlight, and a top edge on each band in its series color',
             ],
             [
               'Dots and value labels',
@@ -459,7 +462,7 @@ export const docs = {
             ['Orientation', 'Time or categories on the x-axis'],
             [
               'Non-color cue',
-              'The legend, with a square key for the bars and a line key for the line',
+              'The legend, with a square key for the bars and a line key for the line, and legend highlight',
             ],
             [
               'Dots and value labels',
@@ -569,6 +572,10 @@ export const docs = {
           headers: ['Default', 'Scatter chart'],
           rows: [
             ['Orientation', 'Two measures, one on each axis'],
+            [
+              'Non-color cue',
+              'With several series: the legend in series order, with legend highlight',
+            ],
             ['Dots and value labels', 'The points are the marks'],
             [
               'Legend',

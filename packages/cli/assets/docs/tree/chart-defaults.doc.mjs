@@ -132,8 +132,8 @@ export const docs = {
           items: [
             'Lines, bars, stacks, stacked areas, and scatter charts with several series: the legend, in the same series order as the plot, the tooltip, and the table, with legend highlight.',
             'Stacks: also segments in legend order, with a 1px separator between them. In a stacked area, give each band a top edge in its series color.',
-            "Grouped and stacked bars: each segment in one color in every group, listed once in the legend, each group named under its bars, as category labels, plus the cue for stacks. Name the groups in the subtitle only when the renderer can't label them.",
-            'Candlesticks: a visible Up or Down mark on each candle, such as ▲ above a rising candle and ▼ below a falling one. Candles stay filled. The tooltip and the table also name the direction.',
+            "Grouped and stacked bars: each segment in one color in every group, listed once in the legend, each group named under its bars, as category labels, plus the cue for stacks. Use the subtitle for the group names only when the renderer can't draw them.",
+            'Candlesticks: a visible Up or Down mark on each candle, ▲ for rising and ▼ for falling. Candles stay filled. The tooltip and the table also name the direction.',
           ],
         },
         {
