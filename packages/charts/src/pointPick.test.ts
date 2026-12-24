@@ -535,7 +535,7 @@ describe('dot geometry registry across package copies', () => {
     });
   });
   it('keeps one registry of its own when the slot holds a value of another shape', async () => {
-    const slot = Symbol.for('@astryxdesign/charts/point-pick/registry/v1');
+    const slot = Symbol.for('@astryxdesign/charts/point-pick/registry/v2');
     const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
     const previous = realm[slot];
     realm[slot] = {foreign: true};
@@ -561,6 +561,34 @@ describe('dot geometry registry across package copies', () => {
       expect(realm[slot]).toEqual({foreign: true});
     } finally {
       realm[slot] = previous;
+    }
+  });
+
+  it('reads no geometry that an older copy registered under the v1 key', async () => {
+    // A copy from before point mode moved into the dot factories registers
+    // geometry under v1 and installs no point mode.
+    const slot = Symbol.for('@astryxdesign/charts/point-pick/registry/v1');
+    const realm = globalThis as typeof globalThis & {[key: symbol]: unknown};
+    const hadSlot = Object.hasOwn(realm, slot);
+    const previous = realm[slot];
+    const older = {type: 'dot', key: 'old', dataKeys: ['old']} as SeriesDef;
+    realm[slot] = {
+      records: new WeakMap([
+        [older, {geometry: {radius: 4, surface: 'svg'}, canvas: null}],
+      ]),
+      overlayVersion: 0,
+    };
+    try {
+      vi.resetModules();
+      const copy = await import('./pointPick');
+      expect(copy.readDotGeometry(older)).toBeUndefined();
+      expect(copy.isPointModeChart([older])).toBe(false);
+    } finally {
+      if (hadSlot) {
+        realm[slot] = previous;
+      } else {
+        delete realm[slot];
+      }
     }
   });
 });
