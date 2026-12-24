@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {defineTheme, generateThemeRules} from './defineTheme';
+import {defineTheme} from './defineTheme';
+import {generateThemeRules} from './generateThemeRules';
 import {
   resolveThemeToken,
   resolveThemeTokens,
@@ -43,6 +44,7 @@ describe('resolveThemeTokens', () => {
     expect(tokens['--color-text-primary']).toBe('#0A1317');
     expect(tokens['--spacing-1']).toBe('0.25rem');
     expect(tokens['--border-width']).toBe('1px');
+    expect(tokens['--radius-data-key']).toBe('2px');
   });
 
   it('resolves --border-width when overridden in defineTheme', () => {
@@ -394,6 +396,8 @@ describe('colour token name grammar (architecture:theme-tokens INV10)', () => {
   const shapes = [
     // 1 and 3: property first, then role, then an optional variant.
     `^--color-${property}-(?:${emphasis}|${intent}|${surface}|${hue})${variant}$`,
+    // 1: the edge of a form control.
+    '^--color-border-control$',
     // 2 and 3: the intent's own colour, then an optional variant.
     `^--color-${intent}${variant}$`,
     // 4: content on a fill.

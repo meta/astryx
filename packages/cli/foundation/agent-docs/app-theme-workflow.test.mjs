@@ -7,26 +7,21 @@ describe('generated agent docs app-theme workflow', () => {
   it('points agents at the theme doc and guards :root overrides', () => {
     const result = generateCompressedIndex('1.0.0');
 
-    // A theme is made and changed with the theme editor and wired with add.
-    expect(result).toContain('astryx experimental theme editor new <name>');
-    expect(result).toContain(':root overrides');
-    expect(result).toContain('astryx theme add <name>');
-    // Each change is looked at in the editor's pictures before it is done.
-    expect(result).toContain(
-      'astryx experimental theme editor show <name> --png',
-    );
-    expect(result).toContain('not done until you have looked');
-    // A denser or roomier app is a theme change, as colors are.
-    expect(result).toContain('editor set <name> spacing tight');
-    // With no app yet, the starter app shows the theme.
-    expect(result).toContain('astryx experimental theme preview app <dir>');
-    expect(result).not.toContain('theme add <slug> --import');
-    // Extending a theme comes before forking it (AST-050 FR13), on the same
-    // one theme line.
+    expect(result).toContain('astryx docs theme');
+    expect(result).toContain('never :root overrides');
+    expect(result).toContain('theme add <slug>');
     expect(result).toContain('theme eject <slug>');
-    expect(result).toContain('only forks source');
-    expect(
-      result.split('\n').filter(l => /experimental theme editor/.test(l)),
-    ).toHaveLength(1);
+    // Extending a theme comes before forking it (AST-050 FR13).
+    expect(result).toContain('extend an imported theme to customize it');
+    // A denser or roomier app, and a change to one kind of part, are theme
+    // changes too.
+    expect(result).toContain(
+      'so does a denser or roomier app, never gap and padding changes page by page',
+    );
+    expect(result).toContain(
+      'A change to one kind of part (the sidebar, its selected item, the gaps in a form) is a theme change too',
+    );
+    expect(result).not.toContain('theme add <slug> --import');
+    expect(result).not.toMatch(/experimental theme/);
   });
 });

@@ -73,6 +73,7 @@ const styles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
     fontFamily: typographyVars['--font-family-body'],
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textAlign: 'center',
@@ -106,7 +107,7 @@ const styles = stylex.create({
  * lines on each side of the text.
  *
  * It carries no live role: a notice added to a `ChatMessageList` is announced
- * by the list's log, which owns content added inside it (`spec:AST-086` FR4),
+ * by the list's log, which owns content added inside it,
  * and a date or divider row is ordinary transcript content.
  *
  * @example

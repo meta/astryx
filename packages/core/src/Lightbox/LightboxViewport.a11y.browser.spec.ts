@@ -259,42 +259,43 @@ test.describe('under a finger', () => {
     ).toBe(true);
     const more = dialog.getByRole('button', {name: 'more'});
     await expect(more).toBeVisible();
-    // The shared hit area writes the toggle's insets once it measures it.
-    await expect
-      .poll(async () =>
-        more.evaluate(
-          element =>
-            parseFloat(
-              element.style.getPropertyValue('--astryx-hit-inset-bottom'),
-            ) || 0,
-        ),
-      )
-      .toBeGreaterThan(0);
+    // Where no other target is near, the toggle's band grows it toward 44 px
+    // on each axis, centred on it (internal/touchHitArea.stylex.ts). A tap
+    // 1 px inside each edge of that square reaches the toggle.
     const facts = await more.evaluate(element => {
       const box = element.getBoundingClientRect();
-      const inset = (side: string) =>
-        parseFloat(
-          element.style.getPropertyValue(`--astryx-hit-inset-${side}`) || '0',
-        );
-      const middle = box.left + box.width / 2;
+      const growX = Math.max(0, (44 - box.width) / 2);
+      const growY = Math.max(0, (44 - box.height) / 2);
+      const square = {
+        left: box.left - growX,
+        right: box.right + growX,
+        top: box.top - growY,
+        bottom: box.bottom + growY,
+      };
+      const middleX = box.left + box.width / 2;
+      const middleY = box.top + box.height / 2;
       const takes = (x: number, y: number) => {
         const hit = element.ownerDocument.elementFromPoint(x, y);
         return hit != null && element.contains(hit);
       };
-      const right = inset('right');
-      const bottom = inset('bottom');
       return {
-        width: box.width + inset('left') + right,
-        height: box.height + inset('top') + bottom,
-        above: takes(middle, box.top - 4),
-        below: takes(middle, box.bottom + bottom / 2),
-        beside: takes(box.right + right / 2, box.top + box.height / 2),
+        edges: {
+          top: takes(middleX, square.top + 1),
+          bottom: takes(middleX, square.bottom - 1),
+          left: takes(square.left + 1, middleY),
+          right: takes(square.right - 1, middleY),
+        },
+        above: takes(middleX, box.top - 4),
+        below: takes(middleX, box.bottom + growY / 2),
+        beside: takes(box.right + growX / 2, middleY),
       };
     });
-    // No other target is near, so the target grows to the full 44 × 44 px
-    // on each axis, the line above included.
-    expect(facts.width).toBeGreaterThanOrEqual(44 - 0.5);
-    expect(facts.height).toBeGreaterThanOrEqual(44 - 0.5);
+    expect(facts.edges).toEqual({
+      top: true,
+      bottom: true,
+      left: true,
+      right: true,
+    });
     expect(facts.above).toBe(true);
     expect(facts.below).toBe(true);
     expect(facts.beside).toBe(true);
@@ -793,3 +794,262 @@ for (const width of [360, 390]) {
     expect(facts.besideEnd, detail).toBeLessThanOrEqual(facts.toggleLeft + 0.5);
   });
 }
+
+/**
+ * Opens "Caption ending in wide image" at `width`, then opens its full
+ * caption. The caption ends in a block image that does not fit beside the
+ * toggle's place.
+ */
+async function openWideImageCaption(
+  page: Page,
+  width: number,
+): Promise<Locator> {
+  await page.setViewportSize({width, height: 874});
+  await page.route(/picsum\.photos/, async route =>
+    route.fulfill({contentType: 'image/svg+xml', body: PHOTO_SVG}),
+  );
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-lightbox--caption-ending-in-wide-image&viewMode=story`,
+  );
+  await page.getByRole('button', {name: 'Open wide-image caption'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', {name: 'more'}).click();
+  await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+  return dialog;
+}
+
+/** The open caption's height, its last block's bottom and its toggle's box. */
+async function readWideImageCaption(dialog: Locator) {
+  return dialog.evaluate(element => {
+    const caption = element.querySelector(
+      '[data-current] [data-lightbox-caption]',
+    ) as HTMLElement;
+    const text = caption.querySelector('.astryx-text') as HTMLElement;
+    const image = caption.querySelector('img') as HTMLElement;
+    const toggle = caption.querySelector('button') as HTMLElement;
+    const line = parseFloat(getComputedStyle(text).lineHeight);
+    const textBox = text.getBoundingClientRect();
+    return {
+      lines: Math.round(textBox.height / line),
+      imageBottom: image.getBoundingClientRect().bottom,
+      toggleTop: toggle.getBoundingClientRect().top,
+      toggleBottom: toggle.getBoundingClientRect().bottom,
+      textBottom: textBox.bottom,
+    };
+  });
+}
+
+test.describe('an open caption that ends in a block image wider than the room beside "less"', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  test('it keeps its lines when the window widens, as a fresh open does', async ({
+    browser,
+  }) => {
+    for (const [from, to] of [
+      [360, 362],
+      [360, 364],
+      [360, 420],
+    ]) {
+      const fresh = await (
+        await browser.newContext({
+          viewport: {width: to, height: 874},
+          hasTouch: true,
+          isMobile: true,
+        })
+      ).newPage();
+      const freshFacts = await readWideImageCaption(
+        await openWideImageCaption(fresh, to),
+      );
+      await fresh.context().close();
+
+      const context = await browser.newContext({
+        viewport: {width: from, height: 874},
+        hasTouch: true,
+        isMobile: true,
+      });
+      const page = await context.newPage();
+      const dialog = await openWideImageCaption(page, from);
+      const before = await readWideImageCaption(dialog);
+      await page.setViewportSize({width: to, height: 874});
+      // The caption's count settles in the frame after the resize, and it
+      // holds there. A count that kept growing would show in later frames.
+      for (let frame = 0; frame < 10; frame++) {
+        await page.evaluate(
+          async () => new Promise(resolve => requestAnimationFrame(resolve)),
+        );
+        const facts = await readWideImageCaption(dialog);
+        const detail = `${from} to ${to}px, frame ${frame}`;
+        expect(facts.lines, detail).toBeLessThanOrEqual(before.lines);
+        expect(facts.lines, detail).toBe(freshFacts.lines);
+      }
+      await context.close();
+    }
+  });
+
+  test('"less" takes the line below the image', async ({page}) => {
+    const dialog = await openWideImageCaption(page, 362);
+    const facts = await readWideImageCaption(dialog);
+    expect(facts.toggleTop).toBeGreaterThanOrEqual(facts.imageBottom - 0.5);
+    expect(facts.toggleBottom).toBeLessThanOrEqual(facts.textBottom + 0.5);
+  });
+});
+
+test.describe('an open caption that ends in a block, with no ResizeObserver loop error', () => {
+  test.use({hasTouch: true, isMobile: true});
+
+  for (const [id, name, width] of [
+    ['caption-ending-in-wide-image', 'Open wide-image caption', 362],
+    ['caption-ending-in-tall-image', 'Open tall-image caption', 362],
+    ['caption-ending-in-short-block', 'Open short-block caption', 400],
+  ] as const) {
+    test(`${id} opens and closes cleanly`, async ({page}) => {
+      await page.addInitScript(() => {
+        const errors: string[] = [];
+        (window as unknown as {__pageErrors: string[]}).__pageErrors = errors;
+        window.addEventListener('error', event => {
+          errors.push(event.message);
+        });
+      });
+      await page.setViewportSize({width: width, height: 874});
+      await page.route(/picsum\.photos/, async route =>
+        route.fulfill({contentType: 'image/svg+xml', body: PHOTO_SVG}),
+      );
+      await page.goto(
+        `${storybook.origin}/iframe.html?id=core-lightbox--${id}&viewMode=story`,
+      );
+      await page.getByRole('button', {name}).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      for (let round = 0; round < 2; round++) {
+        await dialog.getByRole('button', {name: 'more'}).click();
+        await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+        await dialog.getByRole('button', {name: 'less'}).click();
+        await expect(dialog.getByRole('button', {name: 'more'})).toBeVisible();
+      }
+      await page.evaluate(
+        async () =>
+          new Promise(resolve => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+          }),
+      );
+      const errors = await page.evaluate(
+        () => (window as unknown as {__pageErrors: string[]}).__pageErrors,
+      );
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test('"more" shows a caption that ends in a tall image at its final height in every frame', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 362, height: 874});
+    await page.route(/picsum\.photos/, async route =>
+      route.fulfill({contentType: 'image/svg+xml', body: PHOTO_SVG}),
+    );
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-lightbox--caption-ending-in-tall-image&viewMode=story`,
+    );
+    await page.getByRole('button', {name: 'Open tall-image caption'}).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', {name: 'more'})).toBeVisible();
+    // The caption's height in each frame from the tap on, read in the frame
+    // callback, before the browser paints that frame.
+    const heights = await dialog.evaluate(
+      async element =>
+        new Promise<number[]>(resolve => {
+          const caption = element.querySelector(
+            '[data-current] [data-lightbox-caption]',
+          ) as HTMLElement;
+          const toggle = caption.querySelector('button') as HTMLElement;
+          const seen: number[] = [];
+          const sample = () => {
+            seen.push(caption.getBoundingClientRect().height);
+            if (seen.length < 10) {
+              requestAnimationFrame(sample);
+            } else {
+              resolve(seen);
+            }
+          };
+          toggle.click();
+          requestAnimationFrame(sample);
+        }),
+    );
+    const final = heights[heights.length - 1];
+    for (const [frame, height] of heights.entries()) {
+      expect(height, `frame ${frame}`).toBeCloseTo(final, 0);
+    }
+  });
+
+  for (const [id, name] of [
+    ['caption-ending-in-flex-row', 'Open flex-row caption'],
+    ['caption-ending-in-clipped-block', 'Open clipped-block caption'],
+  ] as const) {
+    for (const width of [362, 400, 420]) {
+      test(`${id} keeps "less" beside its last block, which narrows beside the place (${width} px)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({width, height: 874});
+        await page.route(/picsum\.photos/, async route =>
+          route.fulfill({contentType: 'image/svg+xml', body: PHOTO_SVG}),
+        );
+        await page.goto(
+          `${storybook.origin}/iframe.html?id=core-lightbox--${id}&viewMode=story`,
+        );
+        await page.getByRole('button', {name}).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('button', {name: 'more'}).click();
+        await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+        const facts = await dialog.evaluate(element => {
+          const caption = element.querySelector(
+            '[data-current] [data-lightbox-caption]',
+          ) as HTMLElement;
+          const toggle = caption.querySelector('button') as HTMLElement;
+          const block = caption.querySelector(
+            '[data-caption-end-block]',
+          ) as HTMLElement;
+          return {
+            toggleTop: toggle.getBoundingClientRect().top,
+            blockBottom: block.getBoundingClientRect().bottom,
+          };
+        });
+        // Beside the block, "less" starts above the block's bottom. On a line
+        // of its own it would start at or below it.
+        expect(facts.toggleTop).toBeLessThan(facts.blockBottom - 1);
+      });
+    }
+  }
+
+  test('a short block leaves "less" on the last line of text', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 400, height: 874});
+    await page.route(/picsum\.photos/, async route =>
+      route.fulfill({contentType: 'image/svg+xml', body: PHOTO_SVG}),
+    );
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-lightbox--caption-ending-in-short-block&viewMode=story`,
+    );
+    await page.getByRole('button', {name: 'Open short-block caption'}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', {name: 'more'}).click();
+    await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+    const facts = await dialog.evaluate(element => {
+      const caption = element.querySelector(
+        '[data-current] [data-lightbox-caption]',
+      ) as HTMLElement;
+      const toggle = caption.querySelector('button') as HTMLElement;
+      const block = caption.querySelector(
+        '.astryx-text div div',
+      ) as HTMLElement;
+      return {
+        toggleTop: toggle.getBoundingClientRect().top,
+        toggleBottom: toggle.getBoundingClientRect().bottom,
+        blockTop: block.getBoundingClientRect().top,
+      };
+    });
+    // The toggle ends the text's last line, above the short block. A toggle
+    // on a line of its own would sit below the block.
+    expect(facts.toggleTop).toBeLessThan(facts.blockTop - 1);
+  });
+});

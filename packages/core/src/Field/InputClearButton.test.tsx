@@ -2,14 +2,15 @@
 
 /**
  * @file InputClearButton.test.tsx
- * @input Uses node:fs, node:path, vitest, @testing-library/react, @stylexjs/stylex,
- *   InputClearButton, Icon and the global icon registry, theme, and the shared
+ * @input Uses node:fs, node:path, vitest, @testing-library/react, user-event,
+ *   @stylexjs/stylex, InputClearButton, Icon and the global icon registry, theme, and the shared
  *   declaredValue StyleX read-back helper
  * @output Unit tests for the shared clear-button primitive
  * @position Testing; validates InputClearButton.tsx — the single home for the
  *   clearable input family's clear (✕) affordance and its theme target. Covers
- *   the accessible name, contextual hover tooltip, click callback, decorative
- *   registry glyph, both theme targets, touch hit area, and xstyle forwarding.
+ *   the accessible name, the generic tooltip on hover and keyboard focus,
+ *   keyboard and pointer activation, decorative registry glyph, both theme
+ *   targets, touch hit area, and xstyle forwarding.
  *
  * SYNC: When InputClearButton.tsx changes, update tests to match new behavior.
  */
@@ -17,7 +18,8 @@
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {describe, it, expect, vi, afterEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {render, screen, fireEvent} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {
   InputClearButton,
@@ -30,6 +32,11 @@ import {defineTheme} from '../theme/defineTheme';
 import {generateThemeCSS} from '../theme/generateThemeRules';
 import {declaredValue} from '../__tests__/stylexDeclarations';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {
+  getTooltip,
+  getTooltipDescriptions,
+  tooltipTextOnHover,
+} from '../__tests__/tooltipDescription';
 
 function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
   const {prose, component} = generateThemeCSS(theme);
@@ -79,13 +86,52 @@ describe('InputClearButton', () => {
     const button = screen.getByRole('button', {
       name: 'Clear Assigned engineering partner',
     });
-    const tooltip = screen.getByRole('tooltip', {hidden: true});
-    expect(tooltip).toHaveTextContent(/^Clear$/);
-    expect(button.getAttribute('aria-describedby')).toBe(tooltip.id);
+    // The name already says "Clear", so the tooltip adds no description and a
+    // screen reader does not read the word twice.
+    expect(button).toHaveAccessibleDescription('');
+    expect(getTooltipDescriptions()).toHaveLength(0);
 
-    fireEvent.mouseEnter(button);
-    await waitFor(() => expect(showPopover).toHaveBeenCalled());
+    expect(await tooltipTextOnHover(button)).toBe('Clear');
+    expect(showPopover).toHaveBeenCalled();
     showPopover.mockRestore();
+  });
+
+  it('shows the generic "Clear" tooltip when keyboard focus reaches it', () => {
+    render(
+      <InputClearButton
+        label="Clear Assigned engineering partner"
+        onClick={() => {}}
+      />,
+    );
+    const button = screen.getByRole('button', {
+      name: 'Clear Assigned engineering partner',
+    });
+    // jsdom does not match :focus-visible, so the test says the focus came
+    // from the keyboard.
+    const matches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : matches(selector),
+    );
+    fireEvent.keyDown(document, {key: 'Tab'});
+    fireEvent.focusIn(button);
+
+    const tooltips = screen.getAllByRole('tooltip', {hidden: true});
+    expect(tooltips).toHaveLength(1);
+    expect(tooltips[0]).toHaveTextContent(/^Clear$/);
+    expect(button).toHaveAccessibleDescription('');
+  });
+
+  it('runs onClick once for Enter and once for Space from the keyboard', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<InputClearButton label="Clear Search" onClick={onClick} />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Clear Search'})).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(2);
   });
 
   it('localizes the tooltip through the catalog', () => {
@@ -97,9 +143,7 @@ describe('InputClearButton', () => {
       </InternationalizationProvider>,
     );
     expect(screen.getByRole('button', {name: 'Suche leeren'})).toBeTruthy();
-    expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
-      /^Leeren$/,
-    );
+    expect(getTooltip()).toHaveTextContent(/^Leeren$/);
   });
 
   it('renders a real button with the given accessible label', () => {
@@ -221,12 +265,31 @@ describe('InputClearButton', () => {
     expect(declaredValue(screen.getByRole('button'), 'width')).toBe('999px');
   });
 
-  it("takes Button's shared touch band rather than a fixed 24px overlay of its own", () => {
-    // Under a finger the clear button's target grows toward 44 px where its
-    // neighbors leave room, through Button's band (AST-094 FR42).
+  it("takes Button's shared touch band under a finger, and its own 24px target only under a fine pointer", () => {
+    // Under a finger the clear button's target grows toward 44 px through
+    // Button's band (AST-094 FR42), and reaches only 2 px toward the field's
+    // other parts. Under a fine pointer its own ::after grows it to 24 px
+    // (WCAG 2.5.8), away from the text; it is off under a coarse pointer, so
+    // each pointer type has one hit area.
     render(<InputClearButton label="Clear" onClick={() => {}} />);
     const button = screen.getByRole('button', {name: 'Clear'});
-    const bandClasses = (stylex.props(touchHitAreaStyles.layer).className ?? '')
+    const roomToward = new Set<string>();
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        if (
+          rule instanceof CSSStyleRule &&
+          [...button.classList].some(name =>
+            rule.selectorText.startsWith(`.${name}`),
+          )
+        ) {
+          roomToward.add(
+            rule.style.getPropertyValue('--_hit-room-inline-start').trim(),
+          );
+        }
+      }
+    }
+    expect(roomToward).toContain('2px');
+    const bandClasses = (stylex.props(touchHitAreaStyles.band).className ?? '')
       .split(/\s+/)
       .filter(Boolean);
     expect(bandClasses.length).toBeGreaterThan(0);
@@ -239,7 +302,10 @@ describe('InputClearButton', () => {
       'utf-8',
     );
     expect(source).not.toContain('--_input-clear-hit-inset');
-    expect(source).not.toContain("'::after'");
+    expect(source).toContain("const FINE_POINTER = '@media (pointer: fine)';");
+    expect(source).toContain(
+      "'--_input-clear-target': {default: null, [FINE_POINTER]: '\"\"'}",
+    );
   });
 
   it('exposes input-clear-button so a theme controls the button size and hover', () => {

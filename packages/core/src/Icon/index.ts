@@ -60,6 +60,8 @@ export type IconVariant = keyof IconVariantMap & string;
  * ```
  */
 export interface ComponentIconSlotMap {
+  /** ChatSendButton's send glyph. An explicit `sendIcon` overrides the slot; `null` hides the glyph. */
+  'chat-send-button-send': true;
   /** CodeBlock's copy button. `copied` is true while the copied feedback shows. */
   'code-block-copy': {readonly copied: boolean};
   /** A Timestamp hover card row's copy button. `copied` is true while the copied feedback shows. */
@@ -70,6 +72,8 @@ export interface ComponentIconSlotMap {
   };
   /** A Table row's expansion toggle (`useTableRowExpansion`), by whether the row is expanded. */
   'table-row-expand': {readonly expanded: boolean};
+  /** The grip on a reorderable List row's reorder handle. */
+  'list-reorder-handle': true;
 }
 
 /** A slot name from the augmentable {@link ComponentIconSlotMap}. */

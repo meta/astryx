@@ -16,19 +16,37 @@ import {useImageModeTest, type Algorithm} from './useImageModeTest';
 // =============================================================================
 
 const ALGO_INFO: Record<Algorithm, {label: string; description: string}> = {
-  gamma: {label: 'BT.709 Gamma', description: 'Luma on gamma-encoded sRGB, threshold 0.5. Fast but overestimates brightness of saturated colors.'},
-  wcag: {label: 'WCAG 2', description: 'sRGB linearization + BT.709 coefficients, threshold 0.18. Standard web accessibility formula.'},
-  apca: {label: 'APCA', description: 'sRGB linearization + perceptual power curve (Y^0.56), threshold 0.5. Best mid-tone discrimination. Targeting WCAG 3.'},
+  gamma: {
+    label: 'BT.709 Gamma',
+    description:
+      'Luma on gamma-encoded sRGB, threshold 0.5. Fast but overestimates brightness of saturated colors.',
+  },
+  wcag: {
+    label: 'WCAG 2',
+    description:
+      'sRGB linearization + BT.709 coefficients, threshold 0.18. Standard web accessibility formula.',
+  },
+  apca: {
+    label: 'APCA',
+    description:
+      'sRGB linearization + perceptual power curve (Y^0.56), threshold 0.5. Best mid-tone discrimination. Targeting WCAG 3.',
+  },
 };
 
-const ALGO_FN: Record<Algorithm, {fn: (r: number, g: number, b: number) => number; threshold: number}> = {
+const ALGO_FN: Record<
+  Algorithm,
+  {fn: (r: number, g: number, b: number) => number; threshold: number}
+> = {
   gamma: {
     fn: (r, g, b) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255,
     threshold: 0.5,
   },
   wcag: {
     fn: (r, g, b) => {
-      const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      const lin = (c: number) => {
+        const v = c / 255;
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      };
       return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
     },
     threshold: 0.18,
@@ -36,7 +54,10 @@ const ALGO_FN: Record<Algorithm, {fn: (r: number, g: number, b: number) => numbe
   apca: {
     fn: (r, g, b) => {
       const lin = (c: number) => Math.pow(c / 255, 2.4);
-      return Math.pow(0.2126729 * lin(r) + 0.7151522 * lin(g) + 0.0721750 * lin(b), 0.56);
+      return Math.pow(
+        0.2126729 * lin(r) + 0.7151522 * lin(g) + 0.072175 * lin(b),
+        0.56,
+      );
     },
     threshold: 0.5,
   },
@@ -126,17 +147,31 @@ function RemoveButton() {
   );
 }
 
-function Swatch({color, mode, value}: {color: typeof SOLID_COLORS[0]; mode: 'dark' | 'light'; value: number}) {
+function Swatch({
+  color,
+  mode,
+  value,
+}: {
+  color: (typeof SOLID_COLORS)[0];
+  mode: 'dark' | 'light';
+  value: number;
+}) {
   return (
     <div style={swatchStyle}>
       <MediaTheme mode={mode}>
-        <div style={{...swatchBoxStyle, backgroundColor: `rgb(${color.rgb.join(',')})`}}>
+        <div
+          style={{
+            ...swatchBoxStyle,
+            backgroundColor: `rgb(${color.rgb.join(',')})`,
+          }}>
           <div style={buttonPosStyle}>
             <RemoveButton />
           </div>
         </div>
       </MediaTheme>
-      <div style={{fontSize: 10, color: '#666', marginTop: 4, fontWeight: 600}}>{color.name}</div>
+      <div style={{fontSize: 10, color: '#666', marginTop: 4, fontWeight: 600}}>
+        {color.name}
+      </div>
       <div style={{fontSize: 9, color: mode === 'dark' ? '#c44' : '#48a'}}>
         {value.toFixed(3)} → {mode}
       </div>
@@ -144,8 +179,19 @@ function Swatch({color, mode, value}: {color: typeof SOLID_COLORS[0]; mode: 'dar
   );
 }
 
-function ImageSwatch({src, label, algorithm}: {src: string; label: string; algorithm: Algorithm}) {
-  const {mode, value} = useImageModeTest(src, {region: BUTTON_REGION, algorithm});
+function ImageSwatch({
+  src,
+  label,
+  algorithm,
+}: {
+  src: string;
+  label: string;
+  algorithm: Algorithm;
+}) {
+  const {mode, value} = useImageModeTest(src, {
+    region: BUTTON_REGION,
+    algorithm,
+  });
   return (
     <div style={swatchStyle}>
       {mode != null ? (
@@ -154,7 +200,12 @@ function ImageSwatch({src, label, algorithm}: {src: string; label: string; algor
             <img
               src={src}
               alt={label}
-              style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                display: 'block',
+              }}
             />
             <div style={buttonPosStyle}>
               <RemoveButton />
@@ -166,7 +217,12 @@ function ImageSwatch({src, label, algorithm}: {src: string; label: string; algor
           <img
             src={src}
             alt={label}
-            style={{width: '100%', height: '100%', objectFit: 'cover', display: 'block'}}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              display: 'block',
+            }}
           />
           <div style={buttonPosStyle}>
             <RemoveButton />
@@ -174,7 +230,11 @@ function ImageSwatch({src, label, algorithm}: {src: string; label: string; algor
         </div>
       )}
       <div style={{fontSize: 10, color: '#666', marginTop: 4}}>{label}</div>
-      <div style={{fontSize: 9, color: mode === 'dark' ? '#c44' : mode === 'light' ? '#48a' : '#999'}}>
+      <div
+        style={{
+          fontSize: 9,
+          color: mode === 'dark' ? '#c44' : mode === 'light' ? '#48a' : '#999',
+        }}>
         {value != null ? `${value.toFixed(3)} → ${mode}` : 'detecting…'}
       </div>
     </div>
@@ -221,7 +281,8 @@ export default function MediaModePage() {
       <div style={gridStyle}>
         {SOLID_COLORS.map(c => {
           const value = config.fn(...c.rgb);
-          const mode: 'dark' | 'light' = value > config.threshold ? 'light' : 'dark';
+          const mode: 'dark' | 'light' =
+            value > config.threshold ? 'light' : 'dark';
           return <Swatch key={c.name} color={c} mode={mode} value={value} />;
         })}
       </div>
@@ -230,14 +291,18 @@ export default function MediaModePage() {
 
       <Heading level={4}>Real Images</Heading>
       <div style={{fontSize: 12, color: '#888'}}>
-        
-        Samples the upper-right corner where a remove button would sit.
-        Switch algorithms above; images re-detect with the selected algorithm.
+        Samples the upper-right corner where a remove button would sit. Switch
+        algorithms above; images re-detect with the selected algorithm.
       </div>
 
       <div style={gridStyle}>
         {IMAGE_SWATCHES.map(img => (
-          <ImageSwatch key={`${img.label}-${algo}`} src={img.src} label={img.label} algorithm={algo} />
+          <ImageSwatch
+            key={`${img.label}-${algo}`}
+            src={img.src}
+            label={img.label}
+            algorithm={algo}
+          />
         ))}
       </div>
     </VStack>

@@ -30,6 +30,23 @@ const items: OutlineItem[] = [
   {id: 'api', label: 'API', level: 3},
 ];
 
+describe('Outline item labels', () => {
+  it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
+    render(
+      <div dir="rtl">
+        <Outline
+          items={[
+            {id: 'overview', label: 'Settings overview', level: 2},
+            {id: 'he', label: 'סקירת הגדרות', level: 2},
+          ]}
+        />
+      </div>,
+    );
+    expect(screen.getByText('Settings overview')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('סקירת הגדרות')).toHaveAttribute('dir', 'rtl');
+  });
+});
+
 describe('parseOutlineFromMarkdown', () => {
   it('extracts headings with generated ids', () => {
     expect(parseOutlineFromMarkdown('# Intro\n\n## Getting Started')).toEqual([
@@ -86,6 +103,37 @@ describe('Outline', () => {
     expect(
       screen.getByRole('navigation', {name: 'Table of contents'}),
     ).toBeInTheDocument();
+  });
+
+  it("names the nav with a caller's aria-label over label", () => {
+    render(
+      <Outline
+        items={items}
+        label="On this page"
+        aria-label="Guide sections"
+      />,
+    );
+    expect(
+      screen.getByRole('navigation', {name: 'Guide sections'}),
+    ).toBeInTheDocument();
+  });
+
+  it('forwards ref, DOM props, data-testid, and style to the nav', () => {
+    const ref = vi.fn();
+    render(
+      <Outline
+        items={items}
+        ref={ref}
+        id="page-outline"
+        data-testid="outline"
+        style={{maxWidth: 240}}
+      />,
+    );
+    const nav = screen.getByRole('navigation');
+    expect(ref).toHaveBeenCalledWith(nav);
+    expect(nav).toHaveAttribute('id', 'page-outline');
+    expect(screen.getByTestId('outline')).toBe(nav);
+    expect(nav).toHaveStyle({maxWidth: '240px'});
   });
 
   it('marks the controlled active item with aria-current', () => {
@@ -771,6 +819,77 @@ describe('Outline navigate callbacks', () => {
     window.location.hash = '';
   });
 
+  it('ends the first navigation at once when a second one starts', async () => {
+    const user = userEvent.setup();
+    const cleanup = mountHeadings();
+    const onNavigateStart = vi.fn();
+    const onNavigateEnd = vi.fn();
+
+    render(
+      <Outline
+        items={items}
+        onNavigateStart={onNavigateStart}
+        onNavigateEnd={onNavigateEnd}
+      />,
+    );
+    await user.click(screen.getByRole('link', {name: 'Installation'}));
+    expect(onNavigateEnd).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('link', {name: 'API'}));
+    // The first navigation ends before the second scroll settles.
+    expect(onNavigateStart.mock.calls).toEqual([['install'], ['api']]);
+    expect(onNavigateEnd.mock.calls).toEqual([['install']]);
+
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
+    });
+    expect(onNavigateEnd.mock.calls).toEqual([['install'], ['api']]);
+
+    cleanup();
+  });
+
+  it('does not fire onNavigateEnd after the Outline unmounts mid-scroll', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    const cleanup = mountHeadings();
+    const onNavigateEnd = vi.fn();
+
+    const {unmount} = render(
+      <Outline items={items} onNavigateEnd={onNavigateEnd} />,
+    );
+    await user.click(screen.getByRole('link', {name: 'Installation'}));
+    unmount();
+
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
+      vi.advanceTimersByTime(5000);
+    });
+    expect(onNavigateEnd).not.toHaveBeenCalled();
+
+    cleanup();
+  });
+
+  it('does nothing for Space on a link whose target is missing', async () => {
+    const user = userEvent.setup();
+    window.location.hash = '';
+    const onNavigateStart = vi.fn();
+    const onNavigateEnd = vi.fn();
+
+    render(
+      <Outline
+        items={items}
+        onNavigateStart={onNavigateStart}
+        onNavigateEnd={onNavigateEnd}
+      />,
+    );
+    screen.getByRole('link', {name: 'Installation'}).focus();
+    await user.keyboard('[Space]');
+
+    expect(onNavigateStart).not.toHaveBeenCalled();
+    expect(onNavigateEnd).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('');
+  });
+
   it('does not fire callbacks for a modified (Cmd) click', async () => {
     const user = userEvent.setup();
     const cleanup = mountHeadings();
@@ -1080,6 +1199,161 @@ describe('Outline scroll scoping', () => {
 
     pane.remove();
     cleanup();
+  });
+});
+
+describe('Outline under reduced motion', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.scrollBy = vi.fn();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The person prefers reduced motion; `pointer` names the primary pointer. */
+  function preferReducedMotion(pointer: 'fine' | 'coarse') {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      query =>
+        ({
+          matches:
+            query === '(prefers-reduced-motion: reduce)' ||
+            (pointer === 'coarse' && query === '(pointer: coarse)'),
+          media: query,
+          onchange: null,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+  }
+
+  it.each(['fine', 'coarse'] as const)(
+    'lands on the heading at once with a %s pointer',
+    async pointer => {
+      preferReducedMotion(pointer);
+      const user = userEvent.setup();
+      const cleanup = mountHeadings();
+      render(<Outline items={items} />);
+
+      await user.click(screen.getByRole('link', {name: 'Installation'}));
+
+      expect(
+        document.getElementById('install')!.scrollIntoView,
+      ).toHaveBeenCalledWith({behavior: 'instant', block: 'start'});
+      cleanup();
+    },
+  );
+
+  it('lands below a fixed header at once', async () => {
+    preferReducedMotion('fine');
+    const user = userEvent.setup();
+    const cleanup = mountHeadings();
+    vi.spyOn(
+      document.getElementById('install')!,
+      'getBoundingClientRect',
+    ).mockReturnValue({top: 500} as DOMRect);
+    render(<Outline items={items} offset={64} />);
+
+    await user.click(screen.getByRole('link', {name: 'Installation'}));
+
+    expect(window.scrollBy).toHaveBeenCalledWith({
+      top: 436,
+      behavior: 'instant',
+    });
+    cleanup();
+  });
+});
+
+describe('Outline scroll spy, when <html> scrolls the page', () => {
+  const html = document.documentElement;
+  let removeHeadings: () => void;
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    // jsdom implements neither. The offset path scrolls through them.
+    Element.prototype.scrollBy = vi.fn();
+    window.scrollBy = vi.fn();
+    // With `html {overflow-y: scroll}`, the ancestor walk matches `<html>`.
+    // Its box moves up by the page's scroll. The scroll events go to the window.
+    html.style.overflowY = 'scroll';
+    Object.defineProperty(html, 'clientHeight', {
+      value: 800,
+      configurable: true,
+    });
+    Object.defineProperty(html, 'scrollHeight', {
+      value: 4000,
+      configurable: true,
+    });
+    vi.spyOn(html, 'getBoundingClientRect').mockReturnValue({
+      top: -1000,
+    } as DOMRect);
+    removeHeadings = mountHeadings();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    html.style.overflowY = '';
+    Reflect.deleteProperty(html, 'clientHeight');
+    Reflect.deleteProperty(html, 'scrollHeight');
+    removeHeadings();
+  });
+
+  it('follows the page scroll', async () => {
+    const [intro, install, api] = items.map(
+      item => document.getElementById(item.id) as HTMLElement,
+    );
+    vi.spyOn(intro, 'getBoundingClientRect').mockReturnValue({
+      top: -500,
+    } as DOMRect);
+    const installRect = vi
+      .spyOn(install, 'getBoundingClientRect')
+      .mockReturnValue({top: 300} as DOMRect);
+    vi.spyOn(api, 'getBoundingClientRect').mockReturnValue({
+      top: 900,
+    } as DOMRect);
+
+    render(<Outline items={items} />);
+    installRect.mockReturnValue({top: -10} as DOMRect);
+    await act(async () => {
+      window.dispatchEvent(new Event('scroll'));
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => resolve());
+      });
+    });
+
+    expect(screen.getByRole('link', {name: 'Installation'})).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+  });
+
+  it('lands below a fixed header and ends the navigation with the page scroll', async () => {
+    const user = userEvent.setup();
+    const install = document.getElementById('install') as HTMLElement;
+    vi.spyOn(install, 'getBoundingClientRect').mockReturnValue({
+      top: 400,
+    } as DOMRect);
+    const onNavigateEnd = vi.fn();
+
+    render(<Outline items={items} offset={48} onNavigateEnd={onNavigateEnd} />);
+    await user.click(screen.getByRole('link', {name: 'Installation'}));
+
+    expect(window.scrollBy).toHaveBeenCalledWith({
+      top: 400 - 48,
+      behavior: 'smooth',
+    });
+    expect(Element.prototype.scrollBy).not.toHaveBeenCalled();
+    expect(onNavigateEnd).not.toHaveBeenCalled();
+
+    act(() => {
+      window.dispatchEvent(new Event('scrollend'));
+    });
+    expect(onNavigateEnd).toHaveBeenCalledTimes(1);
+    expect(onNavigateEnd).toHaveBeenCalledWith('install');
   });
 });
 

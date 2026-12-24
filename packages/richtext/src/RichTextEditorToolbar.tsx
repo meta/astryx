@@ -7,8 +7,8 @@
  * @input Uses React, @lexical/react (composer context), @lexical/rich-text,
  *   @lexical/selection, @lexical/list, @lexical/utils, and the lexical core
  *   command constants, plus Astryx Toolbar / IconButton / Selector /
- *   ToggleButton / Divider / Layout primitives, and the link popover in
- *   ToolbarLinkPopover.
+ *   ToggleButton / Divider / Layout primitives, the link popover in
+ *   ToolbarLinkPopover, and linkEditing's $linkOf.
  * @output Exports RichTextEditorToolbar (a compact formatting toolbar with a
  *   RichText-owned 4px control gutter, a horizontally scrollable action row,
  *   and a link popover anchored to its Link button) and
@@ -17,8 +17,7 @@
  * @position @astryxdesign/richtext. Drop into RichTextEditor's `toolbar` slot to
  *   add a flush top formatting toolbar. Themed via Astryx Toolbar, Selector,
  *   IconButton, and ToggleButton, so it inherits the active theme. Base props
- *   pass through to the Astryx Toolbar exactly as Toolbar places them
- *   (spec:AST-061/DEC-8).
+ *   pass through to the Astryx Toolbar exactly as Toolbar places them.
  *
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports)
@@ -31,10 +30,9 @@
  * Behavior mirrors the Lexical playground toolbar (selection sync + format
  * commands); the UI is built from Astryx primitives so it matches the theme.
  *
- * ICONS: Each control resolves its glyph through the core icon registry under a
- * stable `richtext:*` key (see {@link RICHTEXT_ICON_KEYS}) for the active
- * theme, falling back to the bundled inline SVGs below — the library seam
- * `getExtendedIcon` documents. A theme restyles any glyph by naming its key:
+ * ICONS: Each control resolves its glyph by a `richtext:*` key (see
+ * {@link RICHTEXT_ICON_KEYS}). The theme's icons win, then `registerIcons()`,
+ * then the bundled SVGs below. A theme restyles any glyph by naming its key:
  *   defineTheme({icons: {'richtext:bold': <MyBoldIcon />}});
  * Undo and redo point backward and forward in time, so they mirror under RTL
  * whichever glyph draws them.
@@ -65,7 +63,6 @@ import {
   INSERT_UNORDERED_LIST_COMMAND,
 } from '@lexical/list';
 import {$getNearestNodeOfType, mergeRegister} from '@lexical/utils';
-import {$isLinkNode} from '@lexical/link';
 import type {BaseProps} from '@astryxdesign/core';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -100,12 +97,19 @@ import {
   $isRangeSelection,
   $createParagraphNode,
 } from 'lexical';
+import {$linkOf} from './linkEditing';
 import {
   ToolbarLinkPopover,
   isInsertLink,
   useToolbarLink,
 } from './internal/ToolbarLinkPopover';
 import {$selectedExtensionNodesOnly} from './markdownExtensionNode';
+
+const DEFAULT_HEADING_LEVELS: ReadonlyArray<'h1' | 'h2' | 'h3'> = [
+  'h1',
+  'h2',
+  'h3',
+];
 
 /** Block types exposed by the toolbar's format selector. */
 type BlockType =
@@ -576,7 +580,7 @@ export interface RichTextEditorToolbarProps extends BaseProps<HTMLDivElement> {
  */
 export function RichTextEditorToolbar({
   label: labelFromProps,
-  headingLevels = ['h1', 'h2', 'h3'],
+  headingLevels = DEFAULT_HEADING_LEVELS,
   size = 'sm',
   hasLink = true,
   promptForUrl,
@@ -624,11 +628,7 @@ export function RichTextEditorToolbar({
       return;
     }
 
-    // Link active state — a link is "active" when the caret/selection anchor
-    // sits inside a LinkNode (or its immediate parent is one):
-    // `$isLinkNode(parent) || $isLinkNode(node)`.
-    const node = selection.anchor.getNode();
-    setIsLink($isLinkNode(node) || $isLinkNode(node.getParent()));
+    setIsLink($linkOf(selection.anchor.getNode()) != null);
     const anchorNode = selection.anchor.getNode();
     const element =
       anchorNode.getKey() === 'root'
@@ -852,7 +852,10 @@ export function RichTextEditorToolbar({
             )}
             {isRenderable(endContent) && (
               <>
-                <Divider orientation="vertical" />
+                <Divider
+                  orientation="vertical"
+                  xstyle={toolbarDividerStyles.vertical}
+                />
                 {endContent}
               </>
             )}

@@ -47,6 +47,7 @@ import {type AnnounceFn, __resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {Button} from '../Button';
 import type {ToastProps} from './Toast';
 import {ToastViewport} from './ToastViewport';
+import {getAllInjectedCss} from '../__tests__/forcedColors';
 import {useToast} from './useToast';
 import type {ToastOptions} from './types';
 
@@ -200,9 +201,7 @@ describe('Toast responsive layout', () => {
 
     const viewport = screen.getByRole('region', {name: 'Notifications'});
     const body = within(viewport).getByText(LONG_TOAST_BODY);
-    const toast = body.closest('[data-type]') as HTMLElement;
-    const mediaWrapper = toast.firstElementChild as HTMLElement;
-    const layoutRow = mediaWrapper.firstElementChild as HTMLElement;
+    const layoutRow = body.parentElement as HTMLElement;
     const endArea = body.nextElementSibling as HTMLElement;
     const actionControl = endArea.firstElementChild as HTMLElement;
     const dismissControl = within(endArea).getByRole('button', {
@@ -284,6 +283,72 @@ describe('Toast responsive layout', () => {
     expect(viewport.style.insetInlineStart).toBe('24px');
     expect(viewport.style.insetInlineEnd).toBe('40px');
     expect(getComputedStyle(viewport).width).not.toBe('100%');
+  });
+  it('lets an inset edge of 0 replace the provider value on that edge, in LTR and RTL', () => {
+    const edges = [
+      ['top', 'top', 'topEnd'],
+      ['bottom', 'bottom', 'bottomEnd'],
+      ['start', 'insetInlineStart', 'bottomEnd'],
+      ['end', 'insetInlineEnd', 'bottomEnd'],
+    ] as const;
+    for (const direction of ['ltr', 'rtl'] as const) {
+      for (const [edge, property, position] of edges) {
+        render(
+          <div dir={direction}>
+            <ToastViewport
+              isTopLayer={false}
+              position={position}
+              inset={{[edge]: 0}}>
+              <ShowToastButton options={INFO_A} />
+            </ToastViewport>
+          </div>,
+        );
+        act(() => {
+          fireEvent.click(screen.getByText('Trigger'));
+        });
+        const viewport = screen.getByRole('region', {name: 'Notifications'});
+        // React writes a zero without a unit; jsdom adds `px` only to `top` and `bottom`.
+        expect(viewport.style[property], `${direction} ${edge}`).toMatch(
+          /^0(px)?$/,
+        );
+        cleanup();
+      }
+    }
+  });
+
+  it('writes nothing for a zero on the block edge opposite the position', () => {
+    for (const [position, edge] of [
+      ['bottomEnd', 'top'],
+      ['topStart', 'bottom'],
+    ] as const) {
+      render(
+        <ToastViewport
+          isTopLayer={false}
+          position={position}
+          inset={{top: 0, bottom: 0}}>
+          <ShowToastButton options={INFO_A} />
+        </ToastViewport>,
+      );
+      act(() => {
+        fireEvent.click(screen.getByText('Trigger'));
+      });
+      const viewport = screen.getByRole('region', {name: 'Notifications'});
+      expect(viewport.style[edge], `${position} ${edge}`).toBe('');
+      cleanup();
+    }
+  });
+});
+
+describe('ToastViewport bottom gutter', () => {
+  // jsdom matches no platform query, so this reads the compiled rules.
+  it('adds the 34 px floor on iOS and iPadOS only, the same under every pointer', () => {
+    const css = getAllInjectedCss();
+    expect(css).toMatch(
+      /@supports \(-webkit-touch-callout: none\) \{\s*[^}]*\{ padding-bottom: [^}]*34px/,
+    );
+    expect(css).not.toMatch(
+      /pointer: coarse\) \{\s*[^}]*\{ padding-bottom: [^}]*34px/,
+    );
   });
 });
 
@@ -427,36 +492,37 @@ it('keeps newest toasts nearest the configured edge in wide stacks', () => {
 });
 
 describe('ToastViewport visible limit', () => {
-  function renderMany(maxVisible?: number) {
+  const LABELS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+
+  function renderMany(maxVisible?: number, count = 3) {
+    const labels = LABELS.slice(0, count);
     render(
       <ToastViewport isTopLayer={false} maxVisible={maxVisible}>
-        <ShowToastButton
-          options={{body: 'One', isAutoHide: false}}
-          triggerLabel="One"
-        />
-        <ShowToastButton
-          options={{body: 'Two', isAutoHide: false}}
-          triggerLabel="Two"
-        />
-        <ShowToastButton
-          options={{body: 'Three', isAutoHide: false}}
-          triggerLabel="Three"
-        />
+        {labels.map(label => (
+          <ShowToastButton
+            key={label}
+            options={{body: label, isAutoHide: false}}
+            triggerLabel={label}
+          />
+        ))}
       </ToastViewport>,
     );
     act(() => {
-      fireEvent.click(screen.getByText('One'));
-      fireEvent.click(screen.getByText('Two'));
-      fireEvent.click(screen.getByText('Three'));
+      for (const label of labels) {
+        fireEvent.click(screen.getByText(label));
+      }
     });
     return screen.getByRole('region', {name: 'Notifications'});
   }
 
-  it('keeps the five-toast default and supports an explicit one-visible cap', () => {
-    let viewport = renderMany();
+  it('shows five of six toasts by default, and one under an explicit cap of one', () => {
+    let viewport = renderMany(undefined, 6);
     expect(
       within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
+    // The oldest waits hidden.
+    expect(within(viewport).queryByText('One')).not.toBeInTheDocument();
+    expect(within(viewport).getByText('Six')).toBeInTheDocument();
 
     cleanup();
     viewport = renderMany(1);
@@ -464,6 +530,13 @@ describe('ToastViewport visible limit', () => {
       within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
     ).toHaveLength(1);
     expect(within(viewport).getByText('Three')).toBeInTheDocument();
+  });
+
+  it('shows every toast with maxVisible={0}', () => {
+    const viewport = renderMany(0, 6);
+    expect(
+      within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
+    ).toHaveLength(6);
   });
 });
 
@@ -838,6 +911,60 @@ describe('ToastViewport keyboard reach + focus', () => {
     // Focus lands on the dismiss button of the newest toast.
     const dismiss = screen.getByRole('button', {name: 'Dismiss notification'});
     expect(document.activeElement).toBe(dismiss);
+  });
+
+  it('F6 moves focus to a disclosure summary in the newest toast body, its first control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: (
+            <details>
+              <summary>Sync details</summary>3 files failed
+            </details>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(screen.getByText('Sync details'));
+  });
+
+  it('F6 skips a menu checkbox that takes no focus and moves focus to the next control', () => {
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: 'Synced',
+          endContent: (
+            <>
+              <span role="menuitemcheckbox" aria-checked="false">
+                Pin
+              </span>
+              <Button label="Undo" size="sm" />
+            </>
+          ),
+        }}
+        triggerLabel="Trigger A"
+      />,
+    );
+    const trigger = screen.getByText('Trigger A');
+    trigger.focus();
+    act(() => {
+      fireEvent.click(trigger);
+    });
+    act(() => {
+      fireEvent.keyDown(document, {key: 'F6'});
+    });
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', {name: 'Undo'}),
+    );
   });
 
   it('keeps focus in the replacement when a control inside a toast raises its repeat and dismisses it', () => {
@@ -1615,7 +1742,11 @@ describe('Toast native motion contract', () => {
     expect(normalizeCssList(toastStyle.transitionProperty)).toBe(
       'opacity, transform',
     );
-    expect(toastStyle.transitionDuration).toBe('var(--duration-fast)');
+    // The transform lands at once under a theme that reduces motion for
+    // everyone; the 0.01s keeps its transitionend.
+    expect(toastStyle.transitionDuration).toBe(
+      'calc(var(--duration-fast) * (1 - var(--_astryx-reduced-motion, 0)) + 0.01s * var(--_astryx-reduced-motion, 0))',
+    );
     expect(toastStyle.transitionTimingFunction).toBe('var(--ease-standard)');
     expect(normalizeCssList(wrapperStyle.transitionProperty)).toBe(
       'grid-template-rows, padding',
@@ -1800,7 +1931,7 @@ describe('Toast native motion contract', () => {
     expect(screen.queryByText('Bubbled transition')).not.toBeInTheDocument();
   });
 
-  it('keeps reduced motion transitions eventful for exit cleanup', () => {
+  it('keeps reduced motion transitions eventful for exit cleanup, and fades the card', () => {
     const toastSource = readFileSync(
       'packages/core/src/Toast/Toast.tsx',
       'utf8',
@@ -1810,11 +1941,19 @@ describe('Toast native motion contract', () => {
       'utf8',
     );
 
+    // The card fades in place: opacity only, 200 ms.
     expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': 'opacity'",
+    );
+    expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
+    );
+    // The row still ends with an event, after the card's fade.
+    expect(viewportSource).toContain(
       "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
     );
     expect(viewportSource).toContain(
-      "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
     );
   });
 
@@ -1893,6 +2032,42 @@ describe('Toast native motion contract', () => {
     expect(wrapper).toBeInTheDocument();
     expect(getComputedStyle(wrapper).gridTemplateRows).toBe('0fr');
     expect(getComputedStyle(wrapper).paddingBottom).toBe('0px');
+    act(() => {
+      completeExit(id);
+    });
+    expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
+  });
+
+  it('removes a dismissed Toast at once when the browser runs no collapse for it', () => {
+    // A dismissal before the entrance starts finds the row collapsed, so the
+    // browser starts no transition for it. The stub reports no animation, as
+    // the browser does for that row.
+    const {wrapper} = renderMotionToast('bottomEnd');
+    const id = wrapper.getAttribute('data-toast-id')!;
+    wrapper.getAnimations = () => [];
+    act(() => {
+      fireEvent.click(
+        within(wrapper).getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+
+    expect(document.querySelector(`[data-toast-id="${id}"]`)).toBeNull();
+  });
+
+  it('keeps a dismissed Toast until its collapse ends when the browser runs one', () => {
+    const {wrapper} = renderMotionToast('bottomEnd');
+    const id = wrapper.getAttribute('data-toast-id')!;
+    const collapse = {
+      transitionProperty: 'grid-template-rows',
+    } as unknown as Animation;
+    wrapper.getAnimations = () => [collapse];
+    act(() => {
+      fireEvent.click(
+        within(wrapper).getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+
+    expect(wrapper).toBeInTheDocument();
     act(() => {
       completeExit(id);
     });
@@ -2621,7 +2796,7 @@ describe('Toast swipe dismissal', () => {
     expect(onHide).toHaveBeenCalledWith('manual');
   });
 
-  it("ends the swipe when the gesture host leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
+  it("ends the swipe when the touch hold leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
     const restorePointer = onTouchScreen();
     onTestFinished(restorePointer);
     const {visualToast, onHide} = renderSwipeToast();
@@ -2889,7 +3064,7 @@ describe('Toast swipe dismissal', () => {
           .map(([type, listener]) => [type, listener]);
       const added = touchListeners(addListener);
       const removed = touchListeners(removeListener);
-      // The gesture host's own listener shows that the spies see the card.
+      // The touch hold's own listener shows that the spies see the card.
       expect(added.length).toBeGreaterThan(0);
       expect(removed).toHaveLength(added.length);
       expect(removed).toEqual(expect.arrayContaining(added));
@@ -2986,6 +3161,49 @@ describe('Toast swipe dismissal', () => {
     });
 
     expect(onHide).not.toHaveBeenCalled();
+  });
+
+  it('does not start a swipe from a disclosure summary or a menu checkbox in the toast', () => {
+    const {visualToast, onHide} = renderSwipeToast({
+      ...SWIPE_TOAST,
+      endContent: (
+        <>
+          <details>
+            <summary>Details</summary>3 files
+          </details>
+          <span role="menuitemcheckbox" aria-checked="false" tabIndex={-1}>
+            Pin
+          </span>
+        </>
+      ),
+    });
+    const targets = [screen.getByText('Details'), screen.getByText('Pin')];
+    targets.forEach((target, index) => {
+      const pointerId = 40 + index;
+      act(() => {
+        fireEvent.pointerDown(target, {
+          pointerId,
+          pointerType: 'pen',
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+        });
+        fireEvent.pointerMove(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+        fireEvent.pointerUp(target, {
+          pointerId,
+          pointerType: 'pen',
+          clientX: 0,
+          clientY: 80,
+        });
+      });
+    });
+    expect(onHide).not.toHaveBeenCalled();
+    expect(visualToast.style.getPropertyValue('--_toast-swipe-y')).toBe('');
   });
 
   it('does not start a swipe from interactive descendants', () => {
@@ -3152,18 +3370,33 @@ describe('toast announcements via singleton live regions', () => {
     act(() => {
       fireEvent.click(screen.getByText('Show'));
     });
-    // Announced once when the toast is dispatched.
+    // The flattened text reaches the polite singleton region (the sink),
+    // once.
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Update ready Restart to apply');
+    });
     expect(announceSpy).toHaveBeenCalledTimes(1);
     expect(announceSpy).toHaveBeenCalledWith(
       'Update ready Restart to apply',
       'polite',
     );
-    // The flattened text reaches the polite singleton region (the sink).
-    await waitFor(() => {
-      expect(politeRegion()).toHaveTextContent('Update ready Restart to apply');
-    });
     // Status toasts never touch the assertive region.
     expect(assertiveRegion()).toHaveTextContent('');
+  });
+
+  it('announces a plain-text body by its words as they read', async () => {
+    renderViewport(
+      <ShowToastButton
+        options={{body: [42, '% uploaded']}}
+        triggerLabel="Show"
+      />,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show'));
+    });
+    await waitFor(() => {
+      expect(announceSpy).toHaveBeenCalledWith('42% uploaded', 'polite');
+    });
   });
 
   it('announces an error toast assertively', async () => {
@@ -3202,6 +3435,81 @@ describe('toast announcements via singleton live regions', () => {
     });
     expect(announceSpy).toHaveBeenCalledWith('Draft saved', 'polite');
     expect(assertiveRegion()).toHaveTextContent('');
+  });
+
+  it('announces a body that mixes text and a component with the words it shows', async () => {
+    function Amount() {
+      return <strong>$120.00</strong>;
+    }
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: (
+            <>
+              Payment received: <Amount />
+            </>
+          ),
+        }}
+        triggerLabel="Show"
+      />,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show'));
+    });
+
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Payment received: $120.00');
+    });
+    expect(announceSpy).toHaveBeenCalledTimes(1);
+    expect(announceSpy).toHaveBeenCalledWith(
+      'Payment received: $120.00',
+      'polite',
+    );
+  });
+
+  it('announces a mixed body once, though its component changes after the toast shows', async () => {
+    let resolveAmount = () => {};
+    function Amount() {
+      const [amount, setAmount] = useState('…');
+      resolveAmount = () => {
+        setAmount('$120.00');
+      };
+      return <strong>{amount}</strong>;
+    }
+    renderViewport(
+      <ShowToastButton
+        options={{
+          body: (
+            <>
+              Payment received: <Amount />
+            </>
+          ),
+        }}
+        triggerLabel="Show"
+      />,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show'));
+    });
+    await waitFor(() => {
+      expect(announceSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(announceSpy).toHaveBeenCalledWith('Payment received: …', 'polite');
+
+    act(() => {
+      resolveAmount();
+    });
+    expect(screen.getByText('$120.00')).toBeInTheDocument();
+    // Dismissing renders the card again with the new words on screen.
+    act(() => {
+      fireEvent.click(
+        screen.getByRole('button', {name: 'Dismiss notification'}),
+      );
+    });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+    expect(announceSpy).toHaveBeenCalledTimes(1);
   });
 
   it('announces a component body in full, its link included', async () => {
@@ -3854,7 +4162,6 @@ describe('toast timer lifecycle (#3589)', () => {
     act(() => {
       fireEvent.click(screen.getByText('Show held'));
     });
-    const viewport = screen.getByRole('region', {name: 'Notifications'});
     // The row's wrapper holds the clip, which holds the card.
     const card =
       getToastWrapperByText('Held').firstElementChild?.firstElementChild;
@@ -3863,6 +4170,33 @@ describe('toast timer lifecycle (#3589)', () => {
     }
     return {card, action: within(card).getByRole('button', {name: 'Undo'})};
   }
+
+  it('resumes with at least one second left after a hold', () => {
+    vi.useFakeTimers();
+    try {
+      const onHide = vi.fn();
+      const {card} = showPausableToast(onHide);
+      act(() => {
+        vi.advanceTimersByTime(2_900);
+      });
+      act(() => {
+        fireEvent.mouseEnter(card);
+      });
+      act(() => {
+        fireEvent.mouseLeave(card);
+      });
+      act(() => {
+        vi.advanceTimersByTime(999);
+      });
+      expect(onHide).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onHide).toHaveBeenCalledWith('auto');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('keeps the timer paused while focus is inside after the pointer leaves', () => {
     vi.useFakeTimers();
@@ -4342,5 +4676,34 @@ describe('ToastViewport committed list, read by a cleanup in the commit that sho
     rerender(<App mode="hidden" />);
 
     expect(onHideA).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Toast theme target', () => {
+  it('marks each card with the toast target and its type', () => {
+    renderViewport(
+      <>
+        <ShowToastButton
+          options={{body: 'Saved', isAutoHide: false}}
+          triggerLabel="Show info"
+        />
+        <ShowToastButton
+          options={{body: 'Failed', type: 'error'}}
+          triggerLabel="Show error"
+        />
+      </>,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show info'));
+      fireEvent.click(screen.getByText('Show error'));
+    });
+    expect(screen.getByText('Saved').closest('.astryx-toast')).toHaveAttribute(
+      'data-type',
+      'info',
+    );
+    expect(screen.getByText('Failed').closest('.astryx-toast')).toHaveAttribute(
+      'data-type',
+      'error',
+    );
   });
 });

@@ -38,7 +38,7 @@ export const doc = {
       name: 'displayName',
       type: 'string',
       description:
-        "Human-readable label for the gallery. The CLI prints `name` instead; `astryx template --list --json` also returns an integration template's `displayName`. Spaces out block names that mirror a PascalCase component ('ChatMessageMetadata' → 'Chat Message Metadata').",
+        "Human-readable label for the gallery. The CLI prints `name` instead; `astryx template --list --json` also returns an integration template's `displayName`. Spaces out block names that mirror a PascalCase component (`ChatMessageMetadata` → 'Chat Message Metadata').",
       required: true,
     },
     {
@@ -75,7 +75,7 @@ export const doc = {
       name: 'isReady',
       type: 'boolean',
       description:
-        "Whether the template is ready for use. false shows as '(WIP)' in the gallery and CLI.",
+        "Whether the template is ready for use. false shows as '(not ready)' in the CLI; the gallery hides the template.",
     },
     {
       name: 'scaffold',

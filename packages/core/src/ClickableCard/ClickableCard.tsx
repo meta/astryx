@@ -53,7 +53,11 @@ import {useClickableContainer} from '../hooks/useClickableContainer';
 import type {BaseProps} from '../BaseProps';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {themeProps} from '../utils/themeProps';
-import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {
+  focusOwnerProps,
+  focusWithinOwner,
+} from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
@@ -97,19 +101,34 @@ const styles = stylex.create({
     // stylesheet and a flat one alike. A custom property's attribute arm
     // does not: a layered build emits the property's default outside the
     // priority layers its attribute arms land in, and the default wins.
+    // A press that starts on a control inside the card sets
+    // `--_nested-press-paint` on the card (useClickableContainer). The card
+    // then paints its rest overlay, not a mouse press. A card inside resets it.
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        '@media (hover: hover)': {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     '--_press-overlay': {
       default: 'transparent',
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ':active': {
-          default: colorVars['--color-overlay-pressed'],
+          default: `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
           '@media (pointer: coarse)': 'transparent',
         },
         '@media (hover: hover)': {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars['--color-overlay-hover'],
-          ':active': colorVars['--color-overlay-pressed'],
+          ':active': `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
         },
       },
     },
@@ -127,25 +146,21 @@ const styles = stylex.create({
         [PRESSED_ON]: 'none',
         [PRESSED_FADING]: 'none',
         // Under reduced motion a colour changes at once. Only opacity may
-        // still fade on a touch screen.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'opacity',
+        // still fade, on every pointer.
+        '@media (prefers-reduced-motion: reduce)': 'opacity',
       },
       transitionDuration: {
         default: durationVars['--duration-fast'],
-        // Under reduced motion a fine pointer gets no transition. A touch
-        // screen's fade keeps the exit tokens, within 200 ms.
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          '0s',
+        // Under reduced motion the fade keeps the exit tokens, within 200 ms,
+        // on every pointer.
         // The 200 ms bound copies reducedMotionFadeConsts.duration. That
         // module is internal, and a swizzled component imports only exported
         // paths. reducedMotionValues.test.ts keeps the copies equal.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+        '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-exit']}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars['--ease-standard'],
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          easeVars['--ease-exit'],
+        '@media (prefers-reduced-motion: reduce)': easeVars['--ease-exit'],
       },
       // While the controller paints, the colour yields to the image: a
       // touchscreen beside a fine pointer still matches `:active` under a
@@ -189,22 +204,17 @@ const styles = stylex.create({
     transitionProperty: {
       default: 'border-color',
       // Under reduced motion the border's colour changes at once.
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        'opacity',
+      '@media (prefers-reduced-motion: reduce)': 'opacity',
     },
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      // Under reduced motion a fine pointer gets no transition. A touch
-      // screen's opacity fade, such as a disabled card's dimming, takes
-      // 200 ms at most.
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+      // Under reduced motion an opacity fade, such as a disabled card's
+      // dimming, takes 200 ms at most on every pointer.
+      '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-exit']}, 200ms)`,
     },
     transitionTimingFunction: {
       default: easeVars['--ease-standard'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        easeVars['--ease-exit'],
+      '@media (prefers-reduced-motion: reduce)': easeVars['--ease-exit'],
     },
   },
   // Emphasize the bordered variant's border on hover. Guarded by
@@ -283,7 +293,7 @@ export interface ClickableCardProps extends BaseProps {
 
   /**
    * Internal padding of the card using the spacing scale.
-   * @default 4 (16px)
+   * @default the theme's card padding (spacing step 4 with no theme)
    */
   padding?: SpacingStep;
 
@@ -324,7 +334,10 @@ export interface ClickableCardProps extends BaseProps {
  *
  * A visually-hidden <button> or <a> inside the card provides the
  * accessible role and label. The card surface is a plain <div> —
- * no role or tabIndex on the container.
+ * no role or tabIndex on the container. The `aria-current`,
+ * `aria-describedby`, `aria-expanded` and `aria-pressed` given to the card
+ * apply to that hidden control. `aria-pressed` applies only when the card
+ * renders as a button (no `href`); for navigation state, use `aria-current`.
  *
  * @compositionHint Use for cards that navigate to a detail page or trigger an action.
  * For toggle selection cards, use SelectableCard instead.
@@ -365,6 +378,10 @@ export function ClickableCard({
   xstyle: xstyleProp,
   className: classNameProp,
   style,
+  'aria-current': ariaCurrent,
+  'aria-describedby': ariaDescribedBy,
+  'aria-expanded': ariaExpanded,
+  'aria-pressed': ariaPressed,
   ...props
 }: ClickableCardProps) {
   const pressable = usePressFeedback();
@@ -433,6 +450,16 @@ export function ClickableCard({
   // it here so the hover overlay covers the full box with no untinted ring.
   const hasBorder = variant === 'default';
 
+  // Assistive technology reads the current, expanded and pressed states and
+  // the description on the focused element. That element is the hidden link
+  // or button. The root has no role.
+  const controlAriaProps = {
+    'aria-current': ariaCurrent,
+    'aria-describedby': ariaDescribedBy,
+    'aria-expanded': ariaExpanded,
+    'aria-pressed': ariaPressed,
+  };
+
   return (
     <Card
       ref={useMergedRefs(ref, containerRef)}
@@ -445,7 +472,9 @@ export function ClickableCard({
       elevation={elevation}
       {...mergeProps(
         themeProps('clickable-card', {variant}),
-        focusOutlineProps.focusWithin(),
+        // Rings for the card's own link or button only; a control in its
+        // children rings itself.
+        stylex.props(focusWithinOwner),
         classNameProp,
         style,
       )}
@@ -473,25 +502,30 @@ export function ClickableCard({
       {isLink ? (
         <LinkRoot
           ref={setInteractiveRef}
+          {...controlAriaProps}
           href={isDisabled ? undefined : href}
           target={isDisabled ? undefined : target}
           role={isDisabled ? 'link' : undefined}
           {...(isDisabled ? disabledInteractionProps() : null)}
           aria-label={label}
           aria-disabled={isDisabled || undefined}
-          // A disabled card keeps its Tab stop (spec:AST-085 FR1).
+          // A disabled card keeps its Tab stop.
           tabIndex={0}
+          {...focusOwnerProps}
           {...stylex.props(styles.srOnly)}
         />
       ) : (
         <button
           ref={setInteractiveRef}
+          {...controlAriaProps}
           type="button"
           aria-label={label}
           aria-disabled={isDisabled || undefined}
           onClick={onClickProp}
           // Focusable while disabled (FR1), but inert (FR2).
           {...(isDisabled ? disabledInteractionProps() : null)}
+          {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(styles.srOnly)}
         />
       )}

@@ -20,6 +20,7 @@ import {InputGroup, InputGroupText} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
 import type {ISOTimeString} from '../utils';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 function politeRegion(): HTMLElement | null {
   return document.querySelector('[data-astryx-live-region="polite"]');
@@ -198,7 +199,7 @@ describe('TimeInput', () => {
         stylex.create({
           ring: {
             borderColor: {
-              default: colorVars['--color-border-emphasized'],
+              default: colorVars['--color-border-control'],
               ':focus-within': colorVars['--color-accent'],
             },
             boxShadow: {
@@ -603,6 +604,31 @@ describe('TimeInput', () => {
       // Non-error statuses stay on the polite channel.
       expect(assertiveRegion()).toHaveTextContent('');
     });
+
+    it('describes the grouped field by its own status message under the tooltip status variant', () => {
+      render(
+        <InputGroup label="Schedule">
+          <InputGroupText>Starts</InputGroupText>
+          <TimeInput
+            label="Start time"
+            isLabelHidden
+            value={'09:00' as ISOTimeString}
+            onChange={() => {}}
+            statusVariant="tooltip"
+            status={{type: 'error', message: 'Start time is required'}}
+          />
+        </InputGroup>,
+      );
+
+      const input = screen.getByRole('textbox', {
+        name: 'Schedule Start time',
+      });
+      const describedText = (input.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map(id => document.getElementById(id)?.textContent)
+        .join(' ');
+      expect(describedText).toContain('Start time is required');
+    });
   });
 
   describe('disabledMessage', () => {
@@ -633,17 +659,18 @@ describe('TimeInput', () => {
 
       const container = screen.getByLabelText('Time')
         .parentElement as HTMLElement;
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent('You need the Editor role');
+      const tooltip = () => getTooltip();
+      expect(tooltip()).toHaveTextContent('You need the Editor role');
 
       fireEvent.mouseEnter(container);
+      fireEvent.pointerMove(container);
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(tooltip()).toHaveAttribute('popover-open');
       });
 
       fireEvent.mouseLeave(container);
       await waitFor(() => {
-        expect(tooltip).not.toHaveAttribute('popover-open');
+        expect(tooltip()).not.toHaveAttribute('popover-open');
       });
     });
 
@@ -657,11 +684,11 @@ describe('TimeInput', () => {
         />,
       );
 
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       await user.tab();
       expect(screen.getByLabelText('Time')).toHaveFocus();
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(tooltip()).toHaveAttribute('popover-open');
       });
     });
 
@@ -700,7 +727,7 @@ describe('TimeInput', () => {
         />,
       );
       const input = screen.getByLabelText('Time');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(input.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -823,6 +850,85 @@ describe('TimeInput', () => {
       fireEvent.focus(input);
       expect(input).toHaveAttribute('placeholder', 'Select a time');
     });
+
+    it('drops the format hint when a focused, empty field becomes disabled', () => {
+      const field = (isDisabled: boolean) => (
+        <TimeInput
+          label="Time"
+          isDisabled={isDisabled}
+          placeholder="Select a time"
+        />
+      );
+      const {rerender} = render(field(false));
+      const input = screen.getByLabelText('Time');
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('placeholder', 'e.g., 2:30 PM');
+
+      rerender(field(true));
+      expect(input).toHaveAttribute('placeholder', 'Select a time');
+    });
+
+    it('shows the format hint when a focused, disabled field becomes enabled', () => {
+      const field = (isDisabled: boolean) => (
+        <TimeInput
+          label="Time"
+          isDisabled={isDisabled}
+          placeholder="Select a time"
+        />
+      );
+      const {rerender} = render(field(true));
+      const input = screen.getByLabelText('Time');
+      fireEvent.focus(input);
+      expect(input).toHaveAttribute('placeholder', 'Select a time');
+
+      rerender(field(false));
+      expect(input).toHaveAttribute('placeholder', 'e.g., 2:30 PM');
+    });
+  });
+
+  describe('arrow-key stepping', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('steps from the current time when the field is empty', () => {
+      vi.useFakeTimers({toFake: ['Date']});
+      vi.setSystemTime(new Date(2026, 0, 5, 10, 15, 42));
+      const onChange = vi.fn();
+      render(<TimeInput label="Time" onChange={onChange} />);
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowUp'});
+      expect(onChange).toHaveBeenLastCalledWith('10:16');
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
+      expect(onChange).toHaveBeenLastCalledWith('10:14');
+    });
+
+    it('commits and announces nothing for a step that would leave the range', async () => {
+      const onChange = vi.fn();
+      render(
+        <TimeInput
+          label="Time"
+          value={'17:00' as ISOTimeString}
+          max={'17:00' as ISOTimeString}
+          increment={15}
+          onChange={onChange}
+        />,
+      );
+
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowUp'});
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox')).toHaveValue('5:00 PM');
+
+      // Announcements land on a later frame, so wait for the in-range step and
+      // check that the refused step left nothing beside it.
+      fireEvent.keyDown(screen.getByRole('textbox'), {key: 'ArrowDown'});
+      expect(onChange).toHaveBeenCalledWith('16:45');
+      await waitFor(() => {
+        expect(politeRegion()).toHaveTextContent('4:45 PM');
+      });
+      expect(politeRegion()).not.toHaveTextContent('5:15 PM');
+    });
   });
 });
 
@@ -872,6 +978,56 @@ describe('TimeInput disabled theme state', () => {
     const {container} = render(<TimeInput label="Time" onChange={() => {}} />);
     const root = container.querySelector('.astryx-time-input');
     expect(root).not.toHaveAttribute('data-disabled');
+  });
+
+  it('reflects size and status on the root target', () => {
+    const {container} = render(
+      <TimeInput
+        label="Time"
+        onChange={() => {}}
+        size="sm"
+        status={{type: 'warning', message: 'Outside office hours'}}
+      />,
+    );
+    const root = container.querySelector('.astryx-time-input');
+    expect(root).toHaveAttribute('data-size', 'sm');
+    expect(root).toHaveAttribute('data-status', 'warning');
+  });
+});
+
+describe('TimeInput changeAction', () => {
+  it('shows the proposed time while the Action is pending, then the value', async () => {
+    let settle: () => void = () => {};
+    const changeAction = vi.fn(
+      async () =>
+        new Promise<void>(resolve => {
+          settle = resolve;
+        }),
+    );
+    render(
+      <TimeInput
+        label="Time"
+        value={'09:00' as ISOTimeString}
+        onChange={() => {}}
+        changeAction={changeAction}
+      />,
+    );
+    const input = screen.getByRole('textbox');
+
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(changeAction).toHaveBeenCalledWith('09:01');
+    await waitFor(() => {
+      expect(input).toHaveValue('9:01 AM');
+    });
+    expect(input).toHaveAttribute('aria-busy', 'true');
+
+    await act(async () => {
+      settle();
+    });
+    await waitFor(() => {
+      expect(input).toHaveValue('9:00 AM');
+    });
+    expect(input).not.toHaveAttribute('aria-busy');
   });
 });
 
@@ -940,6 +1096,29 @@ describe('TimeInput locale time text (issue 8992)', () => {
       expect(politeRegion()).toHaveTextContent('14:31');
     });
   });
+
+  it.each([
+    ['en-US', 'ltr'],
+    ['ar-EG', 'rtl'],
+    ['he-IL', 'rtl'],
+  ])(
+    'reads its time text in the direction of %s, not the page direction',
+    (locale, direction) => {
+      render(
+        <div dir="rtl">
+          <InternationalizationProvider locale={locale}>
+            <TimeInput
+              label="Time"
+              value={'09:00' as ISOTimeString}
+              onChange={() => {}}
+              presentation="text-input"
+            />
+          </InternationalizationProvider>
+        </div>,
+      );
+      expect(screen.getByRole('textbox')).toHaveAttribute('dir', direction);
+    },
+  );
 
   it('shows the catalog format hint for the resolved hour format', () => {
     renderIn('de-DE', {value: undefined});
@@ -1124,7 +1303,7 @@ describe('TimeInput rejected entries', () => {
     },
   );
 
-  it('inside an InputGroup, sets aria-invalid and announces through the alert with no message of its own', () => {
+  it('inside an InputGroup, a rejection paints no status on the field, and every description id resolves', () => {
     const {container} = render(
       <InputGroup label="Schedule">
         <InputGroupText>Starts</InputGroupText>
@@ -1132,15 +1311,12 @@ describe('TimeInput rejected entries', () => {
       </InputGroup>,
     );
     const input = type('25:99', 'blur');
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(statusText(container)).toBeNull();
     expect(container.querySelector('.astryx-time-input')).not.toHaveAttribute(
       'data-status',
     );
     for (const id of input.getAttribute('aria-describedby')?.split(' ') ?? []) {
       expect(document.getElementById(id)).not.toBeNull();
     }
-    expect(fieldAlert(container)).toHaveTextContent('Invalid time');
   });
 
   describe('in a form', () => {

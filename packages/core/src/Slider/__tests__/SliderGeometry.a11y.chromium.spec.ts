@@ -359,6 +359,8 @@ for (const region of REGIONS) {
     await mount(page, 'core-slider--default', region.page, region.region);
     const thumb = page.getByRole('slider');
     await thumb.focus();
+    // The page's first tooltip opens once its layer code has loaded.
+    await expect(page.getByRole('tooltip')).toBeVisible();
     let m = await measureTooltipAnchor(page);
     // At 50, away from the viewport's edges, the open tooltip is centred on
     // the thumb.
@@ -391,6 +393,8 @@ test('the value tooltip of a vertical slider anchors where layout places the val
   await mount(page, 'core-slider--vertical-orientation', 'ltr', 'ltr');
   const thumb = page.getByRole('slider');
   await thumb.focus();
+  // The anchor takes its name once the tooltip's layer code has loaded.
+  await expect(page.getByRole('tooltip')).toBeVisible();
   for (const key of ['Home', 'End']) {
     await page.keyboard.press(key);
     await page.evaluate(
@@ -442,6 +446,67 @@ test('padding on the control keeps the thumb on the track, the fill and the mark
   );
 });
 
+/**
+ * The mark labels of the With marks story end inside the slider row, at the
+ * page's normal line height and at `line-height: 3`.
+ */
+async function expectMarkLabelsInsideRow(page: Page): Promise<void> {
+  await mount(page, 'core-slider--with-marks', 'ltr', 'ltr');
+  for (const lineHeight of ['normal', '3']) {
+    await page.evaluate(value => {
+      document.body.style.lineHeight = value;
+    }, lineHeight);
+    await page.evaluate(
+      async () =>
+        new Promise(resolve => requestAnimationFrame(() => resolve(null))),
+    );
+    const overflow = await page.evaluate(() => {
+      const labels = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="slider-mark-label"]',
+        ),
+      ];
+      const row = labels[0]?.closest<HTMLElement>('.astryx-slider');
+      if (row == null) {
+        return null;
+      }
+      const bottom = row.getBoundingClientRect().bottom;
+      return Math.max(
+        ...labels.map(label => label.getBoundingClientRect().bottom - bottom),
+      );
+    });
+    expect(overflow).not.toBeNull();
+    expect(overflow as number).toBeLessThanOrEqual(TOLERANCE);
+  }
+}
+
+test('a horizontal slider keeps room for its mark labels, whatever line height surrounds it', async ({
+  page,
+}) => {
+  await expectMarkLabelsInsideRow(page);
+});
+
+// A coarse pointer makes the track 24px tall, so the room below it differs.
+test.describe('under a coarse pointer', () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: {width: 390, height: 844},
+  });
+
+  test('a horizontal slider keeps room for its mark labels, whatever line height surrounds it', async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--with-marks&viewMode=story`,
+    );
+    expect(
+      await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+    ).toBe(true);
+    await expectMarkLabelsInsideRow(page);
+  });
+});
+
 // Desktop keeps the pointer model: no touch targets, and the control's own
 // touch-action and user-select. None of the touch presentation's inline
 // styles show. The gesture host sets those only under a finger, while it is
@@ -483,4 +548,153 @@ test('a desktop slider keeps its pointer styles: no touch targets, no inline tou
   expect(styles.touchAction).toBe('none');
   expect(styles.userSelect).toBe('none');
   expect(styles.inline.flat().filter(Boolean)).toEqual([]);
+});
+
+for (const theme of ['neutral', 'matcha']) {
+  test(`in a row that sizes its items to their content, a slider's control takes a text field's default width: ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--in-a-row&viewMode=story&globals=astryxTheme:${theme}`,
+    );
+    await page.getByTestId('slider-row').waitFor();
+    const widths = await page.getByTestId('slider-row').evaluate(row => {
+      const [slider, textInput] = Array.from(row.children);
+      const control = slider.querySelector(
+        '.astryx-slider-control',
+      ) as HTMLElement;
+      const box = textInput.querySelector('input')
+        ?.parentElement as HTMLElement;
+      return {
+        control: control.getBoundingClientRect().width,
+        textInputBox: box.getBoundingClientRect().width,
+      };
+    });
+    expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+      TOLERANCE,
+    );
+  });
+}
+
+for (const theme of ['neutral', 'matcha']) {
+  test(`the row sizer reads a text field's input tokens: ${theme}`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=core-slider--in-a-row&viewMode=story&globals=astryxTheme:${theme}`,
+    );
+    const row = page.getByTestId('slider-row');
+    await expect(row).toBeVisible();
+    const tokens = await row.evaluate(element => {
+      const sizer = element.querySelector<HTMLInputElement>(
+        '[aria-hidden="true"] input[size="20"]',
+      );
+      const field = Array.from(
+        element.querySelectorAll<HTMLInputElement>('input'),
+      ).find(input => input !== sizer && input.type !== 'range');
+      if (sizer == null || field == null) {
+        return null;
+      }
+      const box = getComputedStyle(field.parentElement as HTMLElement);
+      const text = getComputedStyle(field);
+      const own = getComputedStyle(sizer);
+      const read = (
+        style: CSSStyleDeclaration,
+        boxStyle: CSSStyleDeclaration,
+      ) => ({
+        fontFamily: style.fontFamily,
+        fontSize: style.fontSize,
+        lineHeight: style.lineHeight,
+        paddingInlineStart: boxStyle.paddingInlineStart,
+        paddingInlineEnd: boxStyle.paddingInlineEnd,
+        borderInlineStartWidth: boxStyle.borderInlineStartWidth,
+        borderInlineEndWidth: boxStyle.borderInlineEndWidth,
+      });
+      return {sizer: read(own, own), field: read(text, box)};
+    });
+    expect(tokens).not.toBeNull();
+    expect(tokens?.sizer).toEqual(tokens?.field);
+  });
+}
+
+test("in an inline box that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-row', 'ltr', 'ltr');
+  const widths = await page.getByTestId('slider-row').evaluate(row => {
+    const [slider, textInput] = Array.from(row.children);
+    const box = textInput.querySelector('input')?.parentElement as HTMLElement;
+    const textInputBox = box.getBoundingClientRect().width;
+    const inline = document.createElement('div');
+    inline.style.display = 'inline-block';
+    row.parentElement?.appendChild(inline);
+    inline.appendChild(slider);
+    const control = slider.querySelector(
+      '.astryx-slider-control',
+    ) as HTMLElement;
+    return {control: control.getBoundingClientRect().width, textInputBox};
+  });
+  expect(Math.abs(widths.control - widths.textInputBox)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
+});
+
+test("in a popover that sizes to its content, a slider's control takes a text field's default width", async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-popover', 'ltr', 'ltr');
+  const control = page
+    .getByTestId('slider-popover')
+    .locator('.astryx-slider-control');
+  await expect(control).toBeVisible();
+  await page.evaluate(async () => document.fonts.ready);
+  // The layout widths: the Popover scales in, which a transform reports.
+  await expect
+    .poll(async () => {
+      const slider = await control.evaluate(
+        element => (element as HTMLElement).offsetWidth,
+      );
+      const field = await page
+        .getByTestId('slider-popover-reference')
+        .locator('input')
+        .evaluate(input => (input.parentElement as HTMLElement).offsetWidth);
+      return Math.abs(slider - field);
+    })
+    .toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('a container with its own size keeps it: the slider adds no minimum', async ({
+  page,
+}) => {
+  await mount(page, 'core-slider--in-a-sidebar', 'ltr', 'ltr');
+  const width = await page
+    .getByTestId('slider-sidebar')
+    .evaluate(sidebar => sidebar.getBoundingClientRect().width);
+  expect(Math.abs(width - 160)).toBeLessThanOrEqual(TOLERANCE);
+});
+
+test('in block layout a slider still fills its container', async ({page}) => {
+  await mount(page, 'core-slider--default', 'ltr', 'ltr');
+  const widths = await page.evaluate(() => {
+    const control = document.querySelector(
+      '#storybook-root .astryx-slider-control',
+    ) as HTMLElement;
+    // The nearest ancestor with inline padding is the story's padded
+    // wrapper: its content box is the width a block-layout slider fills.
+    let container = control.parentElement as HTMLElement;
+    while (parseFloat(getComputedStyle(container).paddingLeft) === 0) {
+      container = container.parentElement as HTMLElement;
+    }
+    const style = getComputedStyle(container);
+    return {
+      available:
+        container.getBoundingClientRect().width -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+      control: control.getBoundingClientRect().width,
+    };
+  });
+  expect(Math.abs(widths.control - widths.available)).toBeLessThanOrEqual(
+    TOLERANCE,
+  );
 });
