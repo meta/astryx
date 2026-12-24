@@ -2127,6 +2127,28 @@ describe('isClearable (FR15)', () => {
     expect(onChange).toHaveBeenCalledWith(null);
   });
 
+  it('a segment valued an empty string is not selected after a clear', () => {
+    function EmptyValued() {
+      const [value, setValue] = useState<string | null>('');
+      return (
+        <SegmentedControl
+          label="Filter"
+          isClearable
+          value={value}
+          onChange={setValue}>
+          <SegmentedControlItem value="" label="All" />
+          <SegmentedControlItem value="open" label="Open" />
+        </SegmentedControl>
+      );
+    }
+    render(<EmptyValued />);
+    const all = screen.getByRole('radio', {name: 'All'});
+    expect(all).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(all, {detail: 1});
+    expect(all).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('radio', {checked: true})).toBeNull();
+  });
+
   it('after a clear, a click picks a segment again, and the first segment is the Tab stop', () => {
     const onChange = vi.fn();
     render(<Clearable initial={null} onChange={onChange} />);

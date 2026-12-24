@@ -296,7 +296,7 @@ export function SegmentedControlItem({
           // A cleared control has no surface to slide, so the segment keeps its
           // CSS transition and the cleared surface fades out.
           ctx.isTouchPresentation === true &&
-            ctx.value !== '' &&
+            ctx.value != null &&
             styles.touchPresentation,
           xstyle,
         ),

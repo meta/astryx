@@ -384,7 +384,7 @@ export function SegmentedControl({
   // A lift outside the control commits nothing.
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
-    value ?? '',
+    value,
     isTouchPresentation,
     !isDisabled,
     isClearable,
@@ -495,7 +495,7 @@ export function SegmentedControl({
   const contextValue = useMemo(
     () => ({
       // The segments read a cleared control as none selected.
-      value: value ?? '',
+      value,
       onChange,
       size,
       layout,

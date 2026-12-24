@@ -574,14 +574,15 @@ export class SegmentedSelectionMotion {
   }
 
   /** The segment that commits `value`, if the track has one. */
-  segmentFor(track: HTMLElement, value: string): HTMLElement | null {
-    return (
-      segmentsOf(track).find(segment => segment.dataset.value === value) ?? null
-    );
+  segmentFor(track: HTMLElement, value: string | null): HTMLElement | null {
+    return value == null
+      ? null
+      : (segmentsOf(track).find(segment => segment.dataset.value === value) ??
+          null);
   }
 
   /** The selection moved from `from` to `to`; the DOM already shows `to`. */
-  select(track: HTMLElement, from: string, to: string): void {
+  select(track: HTMLElement, from: string | null, to: string | null): void {
     if (this.track !== track) {
       return;
     }
@@ -1626,7 +1627,7 @@ export class SegmentedSelectionMotion {
  */
 export function useSegmentedSelectionMotion(
   trackRef: RefObject<HTMLElement | null>,
-  value: string,
+  value: string | null,
   isPresenting: boolean,
   isTracking: boolean,
   isClearable = false,

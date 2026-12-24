@@ -18,7 +18,7 @@ export type SegmentedControlSize = 'sm' | 'md' | 'lg';
 export type SegmentedControlLayout = 'hug' | 'fill';
 
 export interface SegmentedControlContextValue {
-  value: string;
+  value: string | null;
   onChange: (value: string) => void;
   size: SegmentedControlSize;
   layout: SegmentedControlLayout;
