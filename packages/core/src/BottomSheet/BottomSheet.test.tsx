@@ -38,6 +38,7 @@ import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
 import {__resetRevealsAtReportForTest} from '../keyboard/useMobileKeyboard';
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
 import {animatorFor} from '../motion/animator';
+import {keyboard as androidKeyboard} from '../motion/android/keyboard';
 
 // A press that starts and ends on the scrim: the browser targets the dialog
 // element with the pointer events and with the click.
@@ -1622,11 +1623,11 @@ describe('BottomSheet', () => {
       // would lurch away from the detent before coming back to it.
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       // Transitions come back for the next gesture.
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('restores the layout height in the same task as the transform when a drag crosses its detent, without a synchronous render', async () => {
@@ -1941,14 +1942,14 @@ describe('BottomSheet', () => {
 
       expect(sheet.style.transform).toBe('translateY(240px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 240});
       // Release remains transform-only until the snap finishes.
       // p50 is a visible 400px sheet: 784 - 48 - 400 = 336px offset.
       expect(sheet.style.transform).toBe('translateY(336px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
       const reconciliationFrames: FrameRequestCallback[] = [];
       vi.mocked(requestAnimationFrame).mockImplementation(callback => {
         reconciliationFrames.push(callback);
@@ -1959,10 +1960,10 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('448px');
       // The transform reset is transition-free so it cannot produce a second
       // fly-in animation after the snap has already reached its destination.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       expect(reconciliationFrames.length).toBeGreaterThan(0);
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
 
       // Ignore ResizeObserver frames from the height reconciliation. The
       // next drag must still use the original 784px border-box height.
@@ -2188,9 +2189,9 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('348px');
       expect(sheet.style.transform).toBe('');
       // Re-anchoring is not a gesture, so it does not animate.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('keeps its detents when the keyboard shrinks the visual viewport', () => {
@@ -2988,6 +2989,21 @@ describe('BottomSheet', () => {
     });
 
     describe('on Gboard\u2019s slides in Chrome on Android (spec:AST-099 FR8)', () => {
+      // One clock for event times and the reads of the guide, the ride and
+      // the animator, as in a browser. jsdom stamps events with `Date.now()`,
+      // so each slide then lasts its own time.
+      let restoreNow: (() => void) | null = null;
+      beforeEach(() => {
+        const now = vi
+          .spyOn(window.performance, 'now')
+          .mockImplementation(() => Date.now());
+        restoreNow = () => now.mockRestore();
+      });
+      afterEach(() => {
+        restoreNow?.();
+        restoreNow = null;
+      });
+
       // A Tall sheet in Chrome on Android. Its body, from top 100 to bottom
       // 800, holds 800 px of content and the room after it. So the last
       // field's reveal scrolls into the room. The body's scroll stays within
@@ -3066,6 +3082,18 @@ describe('BottomSheet', () => {
           await new Promise(resolve => setTimeout(resolve, 400));
         });
 
+      // Half of Gboard's slide down after Chrome reports it: the guide dates
+      // the hide back by the lag measured on blurs.
+      const halfwayThroughTheHide = async () =>
+        act(async () => {
+          await new Promise(resolve =>
+            setTimeout(
+              resolve,
+              androidKeyboard.hideMs / 2 - androidKeyboard.hideReportLagMs,
+            ),
+          );
+        });
+
       it('lands the body at once at the keyboard\u2019s report, and the content\u2019s ride ends with no translate left', async () => {
         const {body, content, input, report, scrollBy} = renderChromeSheet();
         act(() => input.focus());
@@ -3100,6 +3128,11 @@ describe('BottomSheet', () => {
         expect(keyboardInsetOf(body)).toBe(348);
         expect(body.scrollTop).toBe(248);
         expect(content.style.translate).toBe('0px 248px');
+
+        // Halfway through the slide, the room and the ride are still there.
+        await halfwayThroughTheHide();
+        expect(keyboardInsetOf(body)).toBe(348);
+        expect(content.style.translate).not.toBe('');
 
         await afterTheSlide();
         // At rest, in one commit, the room drops, the body's scroll goes back
@@ -3188,19 +3221,6 @@ describe('BottomSheet', () => {
       });
 
       describe('on a slow phone, whose reports of the hide come after Gboard\u2019s slide', () => {
-        // One clock for event times and the guide's own reads, as in a
-        // browser, so the guide's check after the slide runs on time.
-        let restoreNow: (() => void) | null = null;
-        beforeEach(() => {
-          const now = vi
-            .spyOn(window.performance, 'now')
-            .mockImplementation(() => Date.now());
-          restoreNow = () => now.mockRestore();
-        });
-        afterEach(() => {
-          restoreNow?.();
-          restoreNow = null;
-        });
         const wait = async (ms: number) =>
           act(async () => {
             await new Promise(resolve => setTimeout(resolve, ms));
@@ -5129,7 +5149,7 @@ describe('BottomSheet', () => {
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it leaves at once again', () => {
+    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it fades out again', () => {
       stubReducedMotion(false);
       function Reopenable() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5159,12 +5179,14 @@ describe('BottomSheet', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Open'}));
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control dismissal: its collapsed transform end closes the dialog.
+      // A control dismissal fades out too, on every pointer.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control leaves at once', () => {
+    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control fades out', () => {
       stubReducedMotion(false);
       function Guarded() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5197,27 +5219,32 @@ describe('BottomSheet', () => {
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Unlock'}));
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control close: its collapsed transform end closes the dialog; the
-      // spent swipe request does not turn it into a cross-fade.
+      // A control close fades out, as every close does under reduced motion.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a mouse drag dismissal under reduced motion on a fine pointer leaves at once (DR3): a mouse or pen drag is not a touch drag', () => {
+    it('a mouse drag dismissal under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       drag(getHandle(), [{y: 0}, {y: 40}, {y: 120}], 'mouse');
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a dismissal from a control under reduced motion on a fine pointer leaves at once (DR3): its (collapsed) transform end closes the dialog', () => {
+    it('a dismissal from a control under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 

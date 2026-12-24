@@ -78,6 +78,7 @@ import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
 import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
 import {TextSemanticsExtension} from './textSemantics';
+import {refusedLinksExtension} from './markdownCharacterReferences';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
 import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
 import {TablePastePlugin} from './internal/TablePastePlugin';
@@ -660,15 +661,23 @@ export const RichTextEditor = function RichTextEditor({
   // editor's content on every render).
   const extensionRef = useRef<AnyLexicalExtension | null>(null);
   if (extensionRef.current === null) {
+    const editorNodes = nodes
+      ? [...DEFAULT_NODES, ...nodes]
+      : [...DEFAULT_NODES];
     extensionRef.current = defineExtension({
       name: '@astryxdesign/richtext/RichTextEditor',
       namespace,
       theme: themeRef.current,
       editable,
-      nodes: nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES],
-      // Horizontal rules select on click and show their selection; struck
-      // text is a deletion.
-      dependencies: [HorizontalRuleExtension, TextSemanticsExtension],
+      nodes: editorNodes,
+      // Horizontal rules select on click and show their selection. Struck
+      // text is a deletion. A link that core Markdown refuses renders as its
+      // text.
+      dependencies: [
+        HorizontalRuleExtension,
+        TextSemanticsExtension,
+        refusedLinksExtension(editorNodes),
+      ],
       // `undefined` (not `null`) leaves Lexical's default initializer in place,
       // which seeds the empty document with one paragraph — what
       // LexicalComposer did when no `editorState` was given. `null` would mean

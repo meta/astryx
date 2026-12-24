@@ -948,6 +948,22 @@ export function SwitchBody(props: SwitchBodyProps): React.JSX.Element {
                 disabled: isDisabled && disabledMessage === undefined,
                 busy: isLoading,
               }}
+              // A hardware keyboard's Space or Enter on the focused switch (Android): `focusable` makes the view clickable for
+              // the keyboard's confirm keys, which then click it; a touch never clicks it (the tap layer takes the tap), and a
+              // screen reader's activate stays the action below.
+              focusable
+              onClick={(event: GestureResponderEvent) => {
+                // A pointer's click (pointer events) belongs to a touch the tap layer already handled.
+                if ('pointerType' in (event.nativeEvent ?? {})) {
+                  return;
+                }
+                event.stopPropagation();
+                if (NativeDrag !== null) {
+                  nativeDrag.press();
+                } else {
+                  toggle(!value, 'row');
+                }
+              }}
               accessibilityActions={[{name: 'activate'}]}
               onAccessibilityAction={(event: AccessibilityActionEvent) => {
                 if (event.nativeEvent.actionName === 'activate') {

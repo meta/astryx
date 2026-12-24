@@ -285,9 +285,12 @@ typedef struct {
   CFTimeInterval _lastMoveAt;
   /** The release target during a drag, for onDragThreshold (r2: AstryxDragThreshold.h). */
   AstryxDragThreshold _threshold;
-  /** Where the touch went down, in the window (the travel at recognition is measured from it), while a touch is down. */
+  /** Where the touch went down, in the window (the travel at recognition is measured from it); `_hasDown` while it is
+   * down. `_downKnown` outlives the lift: UIKit can begin a fast pan after the finger has already lifted, and its first
+   * step must still count the travel from the touch-down. */
   CGPoint _downPoint;
   BOOL _hasDown;
+  BOOL _downKnown;
   BOOL _viewMoved, _lastStepView, _cancelledReact;
   __weak UIScrollView *_target;
   /** Every vertical scroll view between the touched view and this one (the tracked one included), innermost first. */
@@ -778,6 +781,7 @@ typedef struct {
       // Per touch (contract C5): where this touch went down, the content's offset then, and the latch (C1).
       _downPoint = [touch locationInView:self.window];
       _hasDown = YES;
+      _downKnown = YES;
       _downOffset = _target ? _target.contentOffset.y : 0;
       _contentLatched = _target != nil && _position <= [self first] + 0.5 && ![self contentAtTop];
     }
@@ -849,7 +853,7 @@ typedef struct {
 - (CGPoint)travelOf:(UIPanGestureRecognizer *)pan
 {
   CGPoint t = [pan translationInView:self.window];
-  if (_hasDown) {
+  if (_downKnown) {
     CGPoint here = [pan locationInView:self.window];
     CGPoint since = CGPointMake(here.x - _downPoint.x, here.y - _downPoint.y);
     if (hypot(since.x, since.y) > hypot(t.x, t.y)) t = since;
@@ -979,6 +983,7 @@ typedef struct {
 {
   if (!_hasDown) {
     _hasDown = YES;
+    _downKnown = YES;
     _downPoint = windowPoint;
   }
   if (!_moving) return;
@@ -1013,7 +1018,7 @@ typedef struct {
   } else {
     // The content's pan translation is reset while the view holds the content (pin): read the finger from its place.
     CGPoint here = [pan locationInView:self.window];
-    finger = _hasDown ? here.y - _downPoint.y : [pan translationInView:self.window].y;
+    finger = _downKnown ? here.y - _downPoint.y : [pan translationInView:self.window].y;
   }
   if (pan.state == UIGestureRecognizerStateEnded || pan.state == UIGestureRecognizerStateCancelled || pan.state == UIGestureRecognizerStateFailed) _dragDriver = nil;
   switch (pan.state) {
@@ -1033,10 +1038,10 @@ typedef struct {
       {
         // The travel since touch-down, from the touch itself: UIKit's translation at .began leaves out its threshold.
         CGPoint here = [pan locationInView:self.window];
-        double sinceDown = _hasDown ? (_axisX ? here.x - _downPoint.x : here.y - _downPoint.y) : finger;
+        double sinceDown = _downKnown ? (_axisX ? here.x - _downPoint.x : here.y - _downPoint.y) : finger;
         _steps.begin(sinceDown, finger);
         _preRecognition = sinceDown - finger;
-        const double downY = _hasDown ? _downPoint.y : here.y - finger;
+        const double downY = _downKnown ? _downPoint.y : here.y - finger;
         _downFromBottom = !_axisX && self.window != nil ? self.window.bounds.size.height - downY : INFINITY;
       }
       _viewMoved = NO;

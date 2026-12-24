@@ -67,7 +67,10 @@ import {
   useChromeScrollState,
   useWarnUnfedChromeScroll,
 } from '../platform/chromeScroll';
-import {FootBarReportContext} from './internal/footBarReport';
+import {
+  FootBarAwayContext,
+  FootBarReportContext,
+} from './internal/footBarReport';
 import {useClaimBottomAccessory} from './internal/bottomAccessoryClaim';
 import {isIOS} from '../platform/constants';
 import {useInsets} from '../platform/insets';
@@ -265,6 +268,21 @@ function TabBarView({
     }
     return () => reportFoot(null);
   }, [isScreen, reportFoot]);
+  // Wholly scrolled away (Android), the bar covers nothing: the view passes that to the screens' useTabBarHeight().
+  const reportAway = React.useContext(FootBarAwayContext);
+  React.useEffect(() => {
+    if (!isScreen || reportAway === null) {
+      return undefined;
+    }
+    reportAway(isScrolledAway);
+    return undefined;
+  }, [isScreen, reportAway, isScrolledAway]);
+  React.useEffect(() => {
+    if (!isScreen || reportAway === null) {
+      return undefined;
+    }
+    return () => reportAway(false);
+  }, [isScreen, reportAway]);
   // Android's floating action button sits in a lane on top of the bar's own frame (styles `m3FabLane`); the bar's height
   // (reported, the hide travel) leaves it out.
   const fabLane =
