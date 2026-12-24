@@ -199,6 +199,84 @@ export const GroupedStacked: StoryObj = {
   ),
 };
 
+const ordersByRegionData = [
+  {
+    month: 'Jan',
+    northOnline: 42,
+    northStore: 30,
+    southOnline: 35,
+    southStore: 38,
+  },
+  {
+    month: 'Feb',
+    northOnline: 48,
+    northStore: 28,
+    southOnline: 39,
+    southStore: 36,
+  },
+  {
+    month: 'Mar',
+    northOnline: 55,
+    northStore: 31,
+    southOnline: 44,
+    southStore: 35,
+  },
+  {
+    month: 'Apr',
+    northOnline: 61,
+    northStore: 29,
+    southOnline: 50,
+    southStore: 33,
+  },
+];
+
+/**
+ * Split each bar into the same parts in two places. Each month has one bar per
+ * region, and each bar stacks online and store orders in the same two colors.
+ * Series that share a label, a color and a key shape share one legend item.
+ * Check: the legend shows Online and Store once each, not once per region.
+ */
+export const StacksShareKeys: StoryObj = {
+  render: () => (
+    <Chart
+      data={ordersByRegionData}
+      xKey="month"
+      title="Orders by region"
+      subtitle="Online and store orders, North then South, January to April"
+      series={[
+        bar('northOnline', {
+          color: dataVars['--color-data-categorical-blue'],
+          stack: 'north',
+          group: 'region',
+          label: 'Online',
+        }),
+        bar('northStore', {
+          color: dataVars['--color-data-categorical-orange'],
+          stack: 'north',
+          group: 'region',
+          label: 'Store',
+        }),
+        bar('southOnline', {
+          color: dataVars['--color-data-categorical-blue'],
+          stack: 'south',
+          group: 'region',
+          label: 'Online',
+        }),
+        bar('southStore', {
+          color: dataVars['--color-data-categorical-orange'],
+          stack: 'south',
+          group: 'region',
+          label: 'Store',
+        }),
+      ]}
+      legend
+      grid={<ChartGrid />}
+      axes={<CompactAxes />}
+      height={300}
+    />
+  ),
+};
+
 /**
  * Show values above and below zero. Four months (February, April, June and
  * September) have a negative net cash flow. Check: those four bars grow down

@@ -31,6 +31,8 @@ import {bar, candlestick, dot, line} from './marks';
 import {heatmapGL} from './marks/heatmapGL';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
+import {deriveLegendEntries, deriveLegendItems} from './legend';
+import type {SeriesDef} from './types';
 import {InternationalizationProvider} from '@astryxdesign/core';
 
 const data = [
@@ -1081,6 +1083,207 @@ describe('Chart legend slot', () => {
     expect(within(rows[0]).getByText('Revenue')).toBeInTheDocument();
     // Label falls back to the dataKey when not provided.
     expect(within(rows[1]).getByText('profit')).toBeInTheDocument();
+  });
+});
+
+describe('Chart derived legend: one item per label, color and swatch shape', () => {
+  const ONLINE = '#0171E3';
+  const legendRows = () =>
+    within(screen.getByRole('list', {name: 'Chart legend'})).getAllByRole(
+      'listitem',
+    );
+
+  it('shows one item for two stacks that each hold an Online series of one color', () => {
+    render(
+      <Chart
+        data={[{month: 'Jan', a: 1, b: 2, c: 3, d: 4}]}
+        xKey="month"
+        series={[
+          bar('a', {label: 'Online', color: ONLINE, stack: 'north'}),
+          bar('b', {label: 'Store', color: '#EB6E00', stack: 'north'}),
+          bar('c', {label: 'Online', color: ONLINE, stack: 'south'}),
+          bar('d', {label: 'Store', color: '#EB6E00', stack: 'south'}),
+        ]}
+        legend
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows().map(row => row.textContent)).toEqual([
+      'Online',
+      'Store',
+    ]);
+  });
+
+  it('merges two series whose palette colors wrap to the same color', () => {
+    // The categorical palette has ten colors, so the eleventh series that
+    // needs one gets the first series' color again.
+    const keys = Array.from({length: 11}, (_, i) => `k${i}`);
+    render(
+      <Chart
+        data={[Object.fromEntries([['x', 'A'], ...keys.map(k => [k, 1])])]}
+        xKey="x"
+        series={keys.map((k, i) =>
+          line(k, {label: i === 0 || i === 10 ? 'Same' : `S${i}`}),
+        )}
+        legend
+      />,
+    );
+    reportWidth(600);
+    const labels = legendRows().map(row => row.textContent);
+    expect(labels).toHaveLength(10);
+    expect(labels.filter(label => label === 'Same')).toHaveLength(1);
+    expect(labels[0]).toBe('Same');
+  });
+
+  it('keeps separate items when only the color or only the swatch shape differs', () => {
+    render(
+      <Chart
+        data={[{month: 'Jan', a: 1, b: 2, c: 3}]}
+        xKey="month"
+        series={[
+          bar('a', {label: 'Web', color: ONLINE}),
+          line('b', {label: 'Web', color: ONLINE}),
+          line('c', {label: 'Web', color: '#EB6E00'}),
+        ]}
+        legend
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows().map(row => row.textContent)).toEqual([
+      'Web',
+      'Web',
+      'Web',
+    ]);
+  });
+
+  it('leaves caller-supplied items as they are, repeats included', () => {
+    const items = [
+      {label: 'Web', color: ONLINE, type: 'bar'},
+      {label: 'Web', color: ONLINE, type: 'bar'},
+    ];
+    render(
+      <Chart
+        data={data}
+        xKey="month"
+        series={[bar('revenue', {label: 'Web', color: ONLINE})]}
+        legend={{items}}
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows()).toHaveLength(2);
+  });
+});
+
+describe('deriveLegendEntries over generated series lists', () => {
+  // A small seeded generator, so a failure names a seed that reproduces it.
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const TYPES = [
+    'bar',
+    'line',
+    'area',
+    'dot',
+    'dotGL',
+    'dotGLInteractive',
+    'streamGL',
+    'candlestick',
+    'referenceLine',
+    'band',
+    'errorBar',
+    'trendLine',
+  ];
+  const UTILITY = new Set(['referenceLine', 'band', 'errorBar', 'trendLine']);
+  const pick = <T,>(rnd: () => number, values: readonly T[]): T =>
+    values[Math.floor(rnd() * values.length)];
+
+  function randomSeries(rnd: () => number): SeriesDef[] {
+    const count = Math.floor(rnd() * 13);
+    return Array.from({length: count}, (_, i) => {
+      const def = {
+        type: pick(rnd, TYPES),
+        key: pick(rnd, ['a', 'b', 'c']),
+        label: rnd() < 0.3 ? undefined : pick(rnd, ['A', 'B', 'a']),
+        color: rnd() < 0.5 ? pick(rnd, ['#111111', '#222222']) : undefined,
+        _resolvedColor:
+          rnd() < 0.8 ? pick(rnd, ['#111111', '#333333']) : undefined,
+        dataKeys: [],
+        layout: {},
+        _uid: `s${i}`,
+        resolve: () => [],
+        render: () => null,
+      };
+      return def as unknown as SeriesDef;
+    });
+  }
+
+  // The oracle reads the contract directly: a primary series shows its label
+  // (or key), its static color, else its palette color, else the accent
+  // fallback, and a square key for bars and a line key for every other mark.
+  // It groups by comparing each series with every earlier one.
+  function expectedGroups(series: SeriesDef[]) {
+    const look = (s: SeriesDef) => ({
+      label: s.label ?? s.key,
+      color: s.color ?? s._resolvedColor ?? 'var(--color-accent)',
+      shape: s.type === 'bar' ? 'square' : 'line',
+    });
+    const primary = series.filter(s => !UTILITY.has(s.type));
+    const groups: SeriesDef[][] = [];
+    for (const s of primary) {
+      const mine = look(s);
+      const group = groups.find(g => {
+        const theirs = look(g[0]);
+        return (
+          theirs.label === mine.label &&
+          theirs.color === mine.color &&
+          theirs.shape === mine.shape
+        );
+      });
+      if (group) {
+        group.push(s);
+      } else {
+        groups.push([s]);
+      }
+    }
+    return groups.map(group => ({
+      item: {...look(group[0]), type: group[0].type},
+      uids: group.map(s => s._uid),
+    }));
+  }
+
+  it('matches the pairwise oracle for 5,000 seeded series lists', () => {
+    let merged = 0;
+    for (let seed = 1; seed <= 5000; seed++) {
+      const series = randomSeries(seededRandom(seed));
+      const actual = deriveLegendEntries(series).map(entry => ({
+        item: {
+          label: entry.item.label,
+          color: entry.item.color,
+          shape: entry.item.type === 'bar' ? 'square' : 'line',
+          type: entry.item.type,
+        },
+        uids: entry.series.map(s => s._uid),
+      }));
+      const expected = expectedGroups(series);
+      merged += expected.filter(group => group.uids.length > 1).length;
+      expect(actual, `seed ${seed}`).toEqual(expected);
+      expect(deriveLegendItems(series), `seed ${seed}`).toEqual(
+        actual.map(entry => ({
+          label: entry.item.label,
+          color: entry.item.color,
+          type: entry.item.type,
+        })),
+      );
+    }
+    // The generator must reach the merge partition, not only distinct series.
+    expect(merged).toBeGreaterThan(1000);
   });
 });
 
