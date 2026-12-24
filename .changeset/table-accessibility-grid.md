@@ -1,7 +1,0 @@
----
-'@astryxdesign/core': patch
----
-
-[feature] Table: `tableAccessibilityGrid` is the grid module for the `accessibility` prop. `accessibility={tableAccessibilityGrid}` turns a flat data table into a grid that people move through with the keyboard: the body rows share one Tab stop; Up and Down move between rows; Home, End and the Page keys jump; the inline-end arrow moves into a row's buttons, links and checkboxes, the inline-start arrow moves back through the row's controls to the row, and Escape moves to the row. The table's role becomes `grid`, and the controls the grid can reach in the body's data rows (in the light DOM, and in open shadow roots present when their row mounts or changes) leave the Tab order while the module is active; controls in a closed shadow root or in a shadow root attached later, and an empty-state message, keep their own. With `useTableSelection`, the grid carries `aria-multiselectable="true"` and each unselected selectable row `aria-selected="false"`. Enter and Space on a row reach the row's other handlers, with no default prevented. The module needs an `idKey` that gives every row a unique key; it checks the keys privately, so row keys and their status do not change. `accessibility={null}` keeps the native table. Without unique keys, and with tree rows, row expansion, grouped rows, row windowing or a `role` of your own, the module does nothing and warns in development. Tables without a module render as before.
-
-@humbertovirtudes

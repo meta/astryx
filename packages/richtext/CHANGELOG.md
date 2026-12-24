@@ -1,5 +1,29 @@
 # @astryxdesign/richtext
 
+# 0.7.35
+
+#### New Features
+
+- RichTextEditor and RichTextView: `plugins` also takes an object of named plugins. An entry keyed `history`, `list`, `link`, `markdownShortcuts`, `table` or `tabIndentation` replaces that built-in plugin in RichTextEditor (only a React element is an entry, so an absent, `null`, `false` or other value keeps it, and an empty fragment (`<></>`) entry leaves it out; a `markdownShortcuts` entry also replaces the list-item shortcuts), and a `table` entry replaces the built-in table plugin in RichTextView, so a product can bring Lexical's `HistoryPlugin` with its own settings. The new `RichTextEditorTablePlugin` is the built-in table plugin; pass it with `hasCellMerge={false}` to split merged cells while keeping RichText's table layout. Other entries render after the built-in plugins, in the object's key order. Plugin JSX still works and now renders after every built-in plugin, including the character counter. When the plugin in the `history` slot changes to another component or key, the toolbar's Undo and Redo turn off until the new history announces steps, which Lexical's `HistoryPlugin` does when it records an edit. `hasMarkdownShortcuts` is deprecated: shortcuts stay on by default, `plugins={{markdownShortcuts: <></>}}` turns them off, and the prop keeps working as released.
+- New opt-in `RichTextEditorLinkPopoverPlugin`, passed through `RichTextEditor`'s `plugins` prop. With the caret in a link while the editor has focus, it shows a popover under the caret's line (under the link itself inside a table): the address without its web scheme (which opens the link in a new tab), then Open in new tab, Edit, and Remove. Edit, or Cmd/Ctrl+K with the caret in a link, shows the same link form as the toolbar's link popover; an empty address removes the link and keeps its text. With the caret in a link, Alt+F10 (Option+F10 on a Mac) moves focus into the popover, and Escape returns focus to the text with the caret kept; Tab in the text keeps its editor meaning. The popover overlays the document without reflowing it and renders beside the editable text, not inside it. Without the plugin, nothing changes. Only addresses with an `http`, `https`, `mailto`, or `tel` scheme open.
+- New `RichTextEditorSelectionToolbar`, rendered in `RichTextEditor`'s `plugins` slot, shows formatting beside a selection with visible text while the editor is editable and focused: bold, italic, underline, strikethrough, inline code, and Link, with the same commands, glyphs, and link popover as `RichTextEditorToolbar`. It never takes focus when it appears. Alt+F10 (⌥F10) moves focus into it, arrow keys move along it, and Escape returns focus to the editor with the selection kept. It sits beside the selection as an anchored layer: it overlays the document without reflowing it, scrolls with the text, is never clipped by the field, and hides while the selection is scrolled out of view. Read-only and disabled editors show none.
+  Link is always on, except in a selection of table cells or while a `link` entry of `<></>` turns the editor's built-in link plugin off. Its one prop, `hasNewTabLinks` (default `true`), matches the toolbar's, and it takes base props and a `ref` as the toolbar does. To turn the bar off, leave the plugin out. It names itself "Selected text", translated.
+
+#### Fixes
+
+- RichTextEditor and RichTextView keep merged table cells. Before, a table with merged cells (`colSpan`, `rowSpan`) from content made elsewhere was split into single cells when it opened or was pasted, so saving it lost the merges. To split them as before, pass `plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}`. Pasting cells onto a merged cell keeps every pasted cell, and the Markdown export writes every row at full width, with a merged cell's content in its top-left cell and the cells it covers empty; that Markdown reads back with the cells split. Spans above 1,000 export as 1,000.
+- With the caret in an unlinked auto-link, RichTextEditorToolbar's Link button is no longer pressed, and its link form opens as Insert link with no Remove, as for the plain text the auto-link shows. Before, the button looked pressed and the form opened as Edit link. Applying an address there still links the auto-link's own words.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @emilyhorsman
+- @ernestt
+
+---
+
 # 0.7.34
 
 #### New Features
