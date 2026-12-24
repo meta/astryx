@@ -17,6 +17,7 @@
  *   drawn surface stays closed. A plain-text `header` becomes the system menu's title. Anything else draws.
  */
 import React from 'react';
+import {isRenderable} from '../../internal/isRenderable';
 import {View} from 'react-native';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../../contract/base';
@@ -43,6 +44,7 @@ import type {DropdownMenuTriggerRenderer} from '../triggerRenderer';
 import {useSystemMenuBinding} from './systemMenuBinding';
 import {
   useMenuOpenState,
+  useNextSurfaceKind,
   useOpenedAfterMount,
   useSurfaceKind,
   type MenuPresentation,
@@ -51,7 +53,7 @@ import {
 export interface MenuButtonRootProps {
   trigger: Omit<
     MenuTriggerProps,
-    'isExpanded' | 'onActivate' | 'base' | 'triggerRef'
+    'isExpanded' | 'opensDialog' | 'onActivate' | 'base' | 'triggerRef'
   >;
   title: string;
   presentation: MenuPresentation;
@@ -65,7 +67,7 @@ export interface MenuButtonRootProps {
   header?: React.ReactNode;
   footer?: React.ReactNode;
   onClick?: (() => void) | undefined;
-  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes onClick and isExpanded). */
+  /** DropdownMenu `renderTrigger`: a caller-drawn control instead of MenuTrigger (it takes the trigger props: onClick, aria-haspopup, aria-expanded, isDisabled). */
   renderTrigger?: DropdownMenuTriggerRenderer | undefined;
   base: RNBaseProps;
   children: React.ReactNode;
@@ -159,6 +161,12 @@ export function MenuButtonRoot({
   const focusOnOpen = useOpenedAfterMount(drawnOpen);
   const triggerRef = React.useRef<HostInstance>(null);
   useAccessibilityFocusReturn(triggerRef, open);
+  // React Native has no aria-haspopup. The trigger's hint names what opens. A menu that opens as a dialog gives no menu
+  // word.
+  const nextKind = useNextSurfaceKind(presentation);
+  const hasRegions = isRenderable(header) || isRenderable(footer);
+  const opensDialog =
+    resolution.kind === 'drawn' && (hasRegions || nextKind === 'sheet');
 
   return (
     <View
@@ -182,18 +190,16 @@ export function MenuButtonRoot({
                 onClick?.();
                 state.toggle();
               },
-              isExpanded: open,
+              'aria-haspopup': opensDialog ? 'dialog' : 'menu',
+              'aria-expanded': open,
               isDisabled: trigger.isDisabled,
-              accessibilityState: {
-                expanded: open,
-                disabled: trigger.isDisabled,
-              },
             })}
           </View>
         ) : (
           <MenuTrigger
             {...trigger}
             isExpanded={open}
+            opensDialog={opensDialog}
             triggerRef={triggerRef}
             base={base}
             onActivate={() => {

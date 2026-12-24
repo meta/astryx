@@ -53,7 +53,7 @@ export const examples = defineExamples<OverflowListProps>({
   gaps: [
     {
       kind: 'missing',
-      text: 'overflowRenderer is web-only (a render function returning web UI): the indicator is always a MoreMenu named "<n> more".',
+      text: 'overflowRenderer returns React Native content (a "+N" badge, a custom menu), drawn in place of the default indicator, a MoreMenu named "<n> more", and measured the same way; core’s returns web UI.',
     },
     {
       kind: 'missing',

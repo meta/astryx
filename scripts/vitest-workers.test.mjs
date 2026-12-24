@@ -11,7 +11,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
-import config from '../vitest.config.ts';
+import config from '../vitest.config.mts';
 import {MOST_WORKERS, testWorkers} from './vitest-workers.mjs';
 
 const GiB = 1024 ** 3;

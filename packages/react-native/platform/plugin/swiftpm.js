@@ -24,6 +24,8 @@ const PACKAGE = require('../src/platform-packages.json').core;
 const DECLARATIONS = path.join(__dirname, '..', 'declarations');
 const CAPABILITIES = fs.readdirSync(DECLARATIONS).filter(name => name.endsWith('.json') && !['schema.json', 'index.json', 'core.json'].includes(name)).map(name => name.slice(0, -5)).sort();
 const RESERVED = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'reserved');
+/** `status: "core"` (controls, navigation): built into the core target, so no product of their own; the name is accepted. */
+const CORE_CAPABILITIES = CAPABILITIES.filter(name => JSON.parse(fs.readFileSync(path.join(DECLARATIONS, `${name}.json`), 'utf8')).status === 'core');
 /** The SwiftPM name React Native links this package by (package.json `swiftpmConfig.name`; C18 holds it to the pod's name). */
 const SWIFT_NAME = require('../../package.json').swiftpmConfig.name;
 /** Where React Native's autolinker resolves this package's manifest, relative to the Xcode project's folder. */
@@ -55,12 +57,12 @@ function toolkitFrom(projectRoot) {
   return require(file);
 }
 
-/** The linked (shipped, not reserved) capabilities of a list, checked like the Podfile helper checks its argument. */
+/** The linked (shipped, not reserved, not part of core) capabilities of a list, checked like the Podfile helper checks its argument. */
 function linkedCapabilities(capabilities) {
   const names = [...new Set(capabilities.map(name => String(name).trim().toLowerCase()).filter(Boolean))];
   const unknown = names.filter(name => !CAPABILITIES.includes(name));
   if (unknown.length) throw new Error(`${PACKAGE}: unknown capabilities ${unknown.join(', ')} (the capabilities are ${CAPABILITIES.join(', ')})`);
-  return names.filter(name => !RESERVED.includes(name)).sort();
+  return names.filter(name => !RESERVED.includes(name) && !CORE_CAPABILITIES.includes(name)).sort();
 }
 
 /**

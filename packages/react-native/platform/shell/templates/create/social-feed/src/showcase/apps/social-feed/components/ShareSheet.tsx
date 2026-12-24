@@ -15,7 +15,7 @@ import {
   Text,
   useHaptics,
 } from '@astryxdesign/react-native';
-import {SearchInput} from '../../../../sdk-transition/root';
+import {SearchInput} from '@astryxdesign/react-native';
 import {formatMessage} from '@astryxdesign/react-native/i18n';
 import {useCopy} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
@@ -164,10 +164,10 @@ export function ShareSheet(): React.JSX.Element {
                 testID={`social-share-person-${item.id}`}>
                 {isPicked ? (
                   <Badge glyph="check" variant="info" placement="bottom-end">
-                    <Avatar name={item.name} size={60} tooltip={false} />
+                    <Avatar name={item.name} alt="" size={60} tooltip={false} />
                   </Badge>
                 ) : (
-                  <Avatar name={item.name} size={60} tooltip={false} />
+                  <Avatar name={item.name} alt="" size={60} tooltip={false} />
                 )}
                 <Text type="supporting" justify="center" maxLines={2}>
                   {item.name}

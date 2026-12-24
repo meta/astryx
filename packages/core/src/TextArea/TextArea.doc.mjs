@@ -116,7 +116,7 @@ export const docs = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLTextAreaElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange inside a React transition. Enables optimistic updates via useOptimistic.',
+        'Async action fired after onChange inside a React transition, unless onChange calls preventDefault on the event. Enables optimistic updates via useOptimistic.',
     },
     {
       name: 'isLabelHidden',
@@ -185,7 +185,7 @@ export const docs = {
       name: 'maxLength',
       type: 'number',
       description:
-        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom-right beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
+        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom end corner beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining count once when the text enters the last 20% of the limit, and the overage once when it passes the limit. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
     },
     {
       name: 'htmlMaxLength',
@@ -216,13 +216,12 @@ export const docs = {
       name: 'startIcon',
       type: 'ReactNode | IconType',
       description:
-        'Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+        "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'hasSpellCheck',
       type: 'boolean',
-      description:
-        'Enables or disables browser spell checking.',
+      description: 'Enables or disables browser spell checking.',
       default: 'true',
     },
     {
@@ -304,12 +303,14 @@ export const docs = {
     {
       name: 'containerClassName',
       type: 'string',
-      description: 'Class name for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'containerStyle',
       type: 'CSSProperties',
-      description: 'Inline styles for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'controlXstyle',
@@ -360,6 +361,11 @@ export const docs = {
     description:
       'TextArea is a multi-line text input for collecting longer-form content like comments, descriptions, or messages. Use it when the expected input spans multiple lines. For shorter, single-line values, use TextInput.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          "Inside a SelectableCard's `labelField`, the field takes the card's `label` as its name and placeholder and shows no character counter and no status of its own; show the choice's status beside the group.",
+      },
       {
         guidance: true,
         description:
@@ -440,7 +446,7 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLTextAreaElement>) => void | Promise<void>',
       description:
-        '在 React transition 内于 onChange 之后触发的异步操作。通过 useOptimistic 启用乐观更新。',
+        '在 React transition 内于 onChange 之后触发的异步操作；onChange 对事件调用 preventDefault 时不触发。通过 useOptimistic 启用乐观更新。',
     },
     {
       name: 'isLabelHidden',
@@ -506,7 +512,7 @@ export const docsZh = {
       name: 'maxLength',
       type: 'number',
       description:
-        '允许的最大字符数，按用户感知的字符计数：一个表情符号或旗帜序列计为一个字符。设置后，在输入容器内、文本下方的右下角显示字符计数器（当前/最大）。不原生强制限制：超出时计数器变红并显示警告图标（非颜色提示），屏幕阅读器用户会听到剩余或超出的字符数。需要校验限制时，请使用包导出的 characterCount 计数，使校验与显示的计数一致。',
+        '允许的最大字符数，按用户感知的字符计数：一个表情符号或旗帜序列计为一个字符。设置后，在输入容器内、文本下方的末端角落显示字符计数器（当前/最大）。不原生强制限制：超出时计数器变红并显示警告图标（非颜色提示），文本进入限制的最后 20% 时，屏幕阅读器用户会听到一次剩余字符数；超出限制时会听到一次超出的字符数。需要校验限制时，请使用包导出的 characterCount 计数，使校验与显示的计数一致。',
     },
     {
       name: 'htmlMaxLength',
@@ -535,7 +541,8 @@ export const docsZh = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: '在文本域包装器前端内部渲染的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
+      description:
+        "在文本域包装器前端内部渲染的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
       name: 'hasSpellCheck',
@@ -672,6 +679,11 @@ export const docsZh = {
       {
         guidance: true,
         description:
+          '在 SelectableCard 的 `labelField` 中，字段以卡片的 `label` 作为名称和占位文本，不显示字数计数和自己的状态；请在卡片组旁显示该选择的状态。',
+      },
+      {
+        guidance: true,
+        description:
           'Provide a visible label so users know what to enter. If the label must be hidden, set isLabelHidden with a descriptive label for screen readers.',
       },
       {
@@ -771,10 +783,12 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    containerXstyle: 'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
+    containerXstyle:
+      'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
     containerClassName: 'Class name for the field container.',
     containerStyle: 'Inline styles for the field container.',
-    controlXstyle: 'StyleX styles for the visual control box (border, background, icons); not the native input.',
+    controlXstyle:
+      'StyleX styles for the visual control box (border, background, icons); not the native input.',
     controlClassName: 'Class name for the visual control box.',
     controlStyle: 'Inline styles for the visual control box.',
     ref: 'ref forwarded to underlying <textarea>.',
@@ -782,7 +796,7 @@ export const docsDense = {
     value: 'Current textarea value.',
     onChange: 'Fired on textarea value change.',
     changeAction:
-      'Async action after onChange in React transition. Enables useOptimistic.',
+      'Async action after onChange in React transition, unless onChange preventDefaults. Enables useOptimistic.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Helper text between label+textarea.',
     isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
@@ -797,13 +811,14 @@ export const docsDense = {
     placeholder: 'Placeholder when textarea empty.',
     rows: 'Visible text rows.',
     maxLength:
-      'Max chars allowed. Shows counter (current/max) inside the container, bottom-right beneath the text. No native enforcement; over-limit shows red + a warning icon and is announced to screen readers.',
+      'Max chars allowed. Shows counter (current/max) inside the container, bottom end beneath the text. No native enforcement; over-limit shows red + a warning icon. Screen readers hear the count once on entering the last 20% and once on passing the limit.',
     status:
       'Colored border+icon status. Optional floating message below textarea.',
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip in info icon at label end.',
-    startIcon: 'Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    startIcon:
+      "Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
     size: 'Textarea size; affects internal padding. Height controlled by rows. Defaults to the surrounding SizeProvider size, else md.',

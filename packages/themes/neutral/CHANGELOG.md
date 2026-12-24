@@ -1,5 +1,73 @@
 # @astryxdesign/theme-neutral
 
+# 0.7.34
+
+#### New Features
+
+- In Neutral, enabled Calendar dates in a selected range, and a single selected date in a single-date Calendar or DateInput, use semibold instead of regular text. Enabled dates outside the selection use secondary instead of primary text at rest. With a hover-capable primary pointer, enabled non-endpoint dates use semibold primary text on hover. Enabled date presets gain text emphasis when selected or hovered without changing label width; hovered presets use primary text. Disabled controls, the Calendar band, and the endpoint circles keep their previous treatment.
+  To retain the old look, use a custom theme based on the previous Neutral styles for Calendar days and date presets.
+
+#### Fixes
+
+- A theme's `:hover` styles now apply only where the primary input can hover, the same way a theme's `:active` styles already follow the press model. Where the primary input cannot hover, such as on phones and most tablets, a theme's hover style no longer stays on the last control a finger tapped, and a mouse, trackpad or pen attached to such a device no longer shows theme hover. Where the primary input can hover, theme hover is unchanged. Every theme rule whose key contains `:hover`, such as `:focus-visible:hover`, compiles inside `@media (hover: hover)`. `astryx theme build --family` shares a rule inside the hover query between family members, as it shares other rules. To keep a style on touch screens, put it on the resting style or another state instead of `:hover`.
+- Theme CSS sets the page's color scheme again, to the modes the theme supports: `light dark` for a two-mode theme, as through 0.7.16, and the one mode for a light-only or dark-only theme such as Gothic. Apps that load a theme without `reset.css` get their menus, tooltips and cards back where their bundler lowers `light-dark()`. Who changes on upgrade: apps that load `reset.css` with a two-mode theme see no change. A page that draws light around Astryx and sets no scheme of its own now follows the reader's device; add `:where(html:not([data-theme])) { color-scheme: light; }` to keep it light. Hosts that set their scheme only with `<meta name="color-scheme" content="light">` follow the device too; the same line keeps them light. To follow the device on purpose, add `html { color-scheme: light dark }` or load `reset.css`. Gothic pages are now dark. A server-rendered page with a one-mode theme sets `data-astryx-theme` on `<html>` to start in its mode.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+
+---
+
+# 0.7.33
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- Dependency floors move to newer patch and minor releases:
+  - `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.
+  - `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.
+  - The butter, chocolate, gothic, matcha, neutral, stone and y2k themes: `lucide-react` `^1.91.0`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+#### New Features
+
+- Neutral uses softer control outlines and selection fills. The shared control border changes from `#848484` to `#D4D4D4` in light mode and from `#777777` to `#525252` in dark mode. The muted accent changes from `#D4D4D4` to translucent black (`#0000000E`) in light mode and from `#474747` to translucent white (`#FFFFFF0C`) in dark mode. The tint blends with the background: it looks like `#F1F1F1` on white and `#262626` on the dark page background (`#1B1B1B`). To keep the earlier look in a custom theme, extend `neutralTheme` and set `--color-border-control` to `#848484` in light mode and `#777777` in dark mode, and `--color-accent-muted` to `#D4D4D4` in light mode and `#474747` in dark mode.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @rubyycheung
+
+---
+
+# 0.7.28
+
+---
+
 # 0.7.27
 
 #### New Features

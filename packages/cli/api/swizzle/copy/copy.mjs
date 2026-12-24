@@ -187,7 +187,7 @@ function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
 }
 
 /**
- * `assertWithin`, with an escape reported as ERR_PATH_TRAVERSAL.
+ * `assertWithin`, with an escape or an unchecked location reported as ERR_PATH_TRAVERSAL.
  * @param {string} target
  * @param {string} cwd
  * @param {{allowAbsolute?: boolean, label: string}} options

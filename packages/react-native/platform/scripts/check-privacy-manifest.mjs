@@ -116,13 +116,14 @@ export function scanRequiredReasonApis(files, relativeTo) {
 }
 
 /**
- * The subspecs of the package under `platform`: `core` and each capability in declarations/ (not index.json or
- * schema.json), with the folders whose sources it compiles. Core takes `ios/` outside the capability folders and
- * `common/`; a capability takes `ios/<capability>/`. Test folders are excluded everywhere.
+ * The subspecs of the package under `platform`: `core` and each opt-in capability in declarations/ (not index.json or
+ * schema.json, nor a `status: "core"` one), with the folders whose sources it compiles. Core takes `ios/` outside the
+ * opt-in capability folders and `common/`; a capability takes `ios/<capability>/`. Test folders are excluded everywhere.
  */
 export function subspecs(platform = PLATFORM) {
   const declarations = path.join(platform, 'declarations');
-  const capabilities = fs.readdirSync(declarations).filter(name => name.endsWith('.json') && !['schema.json', 'index.json', 'core.json'].includes(name)).map(name => name.slice(0, -5)).sort();
+  // A declaration with `status: "core"` (controls, navigation) has no subspec: its folder is core's, under core's manifest.
+  const capabilities = fs.readdirSync(declarations).filter(name => name.endsWith('.json') && !['schema.json', 'index.json', 'core.json'].includes(name)).map(name => name.slice(0, -5)).filter(name => JSON.parse(fs.readFileSync(path.join(declarations, `${name}.json`), 'utf8')).status !== 'core').sort();
   const ios = path.join(platform, 'ios');
   const files = cap => {
     const roots = cap === 'core' ? [ios, path.join(platform, 'common')] : [path.join(ios, cap)];

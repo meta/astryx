@@ -41,6 +41,7 @@ deciding_specs:
     spec:AST-012/DEC-6,
     spec:AST-107/DEC-2,
     spec:AST-107/DEC-3,
+    component:Table/DEC-14,
   ]
 ---
 
@@ -236,7 +237,10 @@ guidance owns the process used to propose and test APIs.
   `architecture:component-theming-surface`. A prop that rewords a catalog
   message for a part the component renders in its own anatomy, such as
   Popover's `closeButtonLabel`, follows `architecture:internationalization`
-  INV3b, not this invariant. See
+  INV3b, not this invariant. A field that takes only `data-*` keys and puts
+  them on a part the component renders, for tests and tools, follows INV5, not
+  this invariant, when that part keeps its own name, description, behavior and
+  the attributes the component reflects on it (`component:Table` DEC-14). See
   [Slots and composition](../contributing/api-conventions.md#slots-and-composition).
 - **INV19 — Resource cost is weighed against the feature.** Balance resource load against feature
   functionality and cross-platform concerns. If a feature has a large resource
@@ -627,8 +631,6 @@ author `aria-*`, and each family moves it into Core:
 
 - `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
   name, keyboard model and selected state.
-- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
-  or `aria-labelledby`, not a named prop.
 - `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
   `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
   `useTooltip` example writes `aria-describedby` by hand.
@@ -636,14 +638,14 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
   `aria-label` or `aria-labelledby`.
-- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
-  Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
-  without a `label`; and a composer silences a Spinner with `aria-hidden`.
+- `component:Spinner` ORD1 and AR1: a caller `aria-labelledby` names the
+  Spinner, with or without a `label`; a caller with a rich-node `label` names
+  it through `aria-label`; and a composer silences a Spinner with
+  `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` doc has a caller name the listbox through `aria-label`,
-  and a caller with a button control write `role`, `aria-expanded`,
-  `aria-controls` and `aria-activedescendant` on it.
+- The `useCombobox` doc has a caller with a button control write `role`,
+  `aria-expanded`, `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
@@ -734,6 +736,9 @@ their coordinated behavior; RichTextEditor and Table extend through plugins.
 Rejected: the rule with no exceptions; no rule, with each pass-through prop
 judged on its own.
 
+- `component:Table/DEC-14` — a field that takes only `data-*` keys for a part
+  the component renders follows INV5, not INV18 (the INV18 carve-out).
+
 ## Verification
 
 | Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -750,7 +755,7 @@ judged on its own.
 | INV15                   | Public-API review of the generated declaration inventory                                                                                                | A part or StyleX-typed styling prop ships without class-name and inline-style counterparts on the same element                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | INV16                   | Public-API review of touch presentations plus coarse- and fine-pointer runtime tests                                                                    | A stable component that presents a different surface or switches an open surface's input mode under a coarse pointer and has no `presentation` value that keeps its fine-pointer surface and mode; such a touch mode callers cannot reach; a default that overrides an explicit caller choice, other than the `spec:AST-111` FR15 calendar exception                                                                                                                                                                                         |
 | INV17                   | Resolver tests at the compact edges plus public-API review                                                                                              | A component that chooses a presentation by screen size with its own numbers, or disagrees with the theme compact definition at width 768 or height 500                                                                                                                                                                                                                                                                                                                                                                                       |
-| INV18                   | Public-API review against the component's anatomy table                                                                                                 | A prop that selects or configures a subcomponent's prop or label (a reword of a catalog message for a part the component renders itself follows `architecture:internationalization` INV3b instead), a composition that renders a slot the anatomy does not describe, or a rendered content slot that is not a part named in the anatomy                                                                                                                                                                                                      |
+| INV18                   | Public-API review against the component's anatomy table                                                                                                 | A prop that selects or configures a subcomponent's prop or label (a reword of a catalog message for a part the component renders itself follows `architecture:internationalization` INV3b instead, and a `data-*`-only field for a rendered part that keeps its own name, description, behavior and reflected attributes follows INV5), a composition that renders a slot the anatomy does not describe, or a rendered content slot that is not a part named in the anatomy                                                                  |
 | INV19                   | Public-API review with a bundle and runtime cost note for a costly feature                                                                              | A feature with a large resource cost that every caller pays with no plug-in path or named feature prop                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | INV20                   | Public-API review of new boolean props                                                                                                                  | A boolean whose only effect is a visual swap where a variant fits                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | INV21                   | Public-API review against existing props, components, hooks, and factories                                                                              | A new API that shares a job with an existing one that is not being deprecated in its favor; a hook fed to one component slot prop counted as a second API                                                                                                                                                                                                                                                                                                                                                                                    |
@@ -788,6 +793,10 @@ Known verification gaps:
   and `useResizable` `collapsible` and CodeBlock `isCollapsible`; Calendar
   `mode` and FileInput `isMultiple`; FileInput `mode`; Tokenizer and
   PowerSearch `tokenOverflowBehavior`; OverflowList `behavior`.
+- INV2, INV3: `useTooltip`'s `clickTrigger` is a new option that keeps the
+  input word of its siblings `focusTrigger` and `touchTrigger`
+  (`component:Tooltip` DEC-3), an exception to INV21a's rule that a new API
+  follows the current rules.
 - INV2: a shipped prop that names a concept with a word the system uses for
   another keeps its name until a minor renames it under INV9. Outline's
   `offset` is the distance below the top of its scroll root

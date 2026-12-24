@@ -43,6 +43,7 @@
 #import "AstryxStackScreenSurfaceView.h"
 #import "AstryxStackHostSurfaceView.h"
 #import "AstryxBackSwipeGate.h"
+#import "AstryxScrollTarget.h"
 #import "AstryxContentScrollRule.h"
 #import "AstryxLargeTitleRule.h"
 #import "AstryxScreenLayoutRule.h"
@@ -265,6 +266,10 @@ CGFloat AstryxStackCollapsedLargeTitleExtra(UINavigationController *navigation)
   CFTimeInterval _barEdgeLastTrigger;
   __weak UIScrollView *_barEdgeObserved;
   __weak UIScrollView *_contentScrollView;
+  /** The view that carried the scroll target id when `_contentScrollView` was taken in it (nil for the screen-wide
+   *  search), and that view's React tag then (AstryxScrollTargetResolver: a recycled view mounted again has a new one). */
+  __weak UIView *_contentOwner;
+  NSInteger _contentOwnerTag;
   /** The content scroll view whose right-to-left mirror the screen took off (its indicator side then follows UIKit). */
   __weak UIScrollView *_unmirroredScrollView;
   AstryxBackSwipeGate *_backSwipeGate;
@@ -297,6 +302,7 @@ CGFloat AstryxStackCollapsedLargeTitleExtra(UINavigationController *navigation)
   AstryxStackScreenSeamStackTitleStyle *_headerTitleStyle;
   AstryxStackScreenSeamStackTitleStyle *_headerLargeTitleStyle;
   AstryxStackScreenSeamHeaderStyle *_headerStyle;
+  AstryxStackScreenSeamHeaderSearchBarOptions *_headerSearchBarOptions;
   /** The values the last didUpdateProps applied, for what reacts to a change only (bar visibility, status bar, the
    *  vertical bar preference, the appearance, the scroll target). */
   BOOL _appliedHeaderShown;
@@ -565,7 +571,21 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
             autoHideHomeIndicator = _autoHideHomeIndicator, verticalBarBehavior = _verticalBarBehavior,
             verticalBarCompression = _verticalBarCompression, safeAreaEdges = _safeAreaEdges, estimatedWidth = _estimatedWidth,
             estimatedHeight = _estimatedHeight, scrollViewNativeID = _scrollViewNativeID, searchActive = _searchActive,
-            searchRowInset = _searchRowInset, headerSearchBarOptions = _headerSearchBarOptions;
+            searchRowInset = _searchRowInset;
+
+- (AstryxStackScreenSeamHeaderSearchBarOptions *)headerSearchBarOptions
+{
+  return _headerSearchBarOptions;
+}
+
+- (void)setHeaderSearchBarOptions:(AstryxStackScreenSeamHeaderSearchBarOptions *)headerSearchBarOptions
+{
+  _headerSearchBarOptions = headerSearchBarOptions;
+  _searchTextUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.textColor);
+  _searchPlaceholderUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.placeholderColor);
+  _searchTintUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.tintColor);
+  _searchFieldUIColor = AstryxSeamOptionalUIColor(headerSearchBarOptions.fieldColor);
+}
 
 - (void)setRouteKey:(NSString *)routeKey
 {
@@ -653,6 +673,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   // host makes the shared bar and a tabs host's tab bar follow the top screen's (AstryxScreenAppearance.h).
   [self applyControllerStyle];
   // Title, title view, bar items, appearance.
+  [_chrome setSearchTextColor:_searchTextUIColor placeholderColor:_searchPlaceholderUIColor tintColor:_searchTintUIColor fieldColor:_searchFieldUIColor];
   [_chrome applyProps:self tint:_headerTintUIColor background:_headerBackgroundUIColor titleColor:_titleUIColor largeTitleColor:_largeTitleUIColor];
   // `hidesTabBarWhenPushed` (revision 11): UIKit reads it when the screen is pushed (the tabs host's tab bar slides away
   // with the push and comes back on the pop, the interactive back swipe included); a root is never pushed.
@@ -1180,6 +1201,12 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   NSString *nativeID = _scrollViewNativeID ?: @"";
   BOOL hasNativeID = nativeID.length > 0;
   BOOL holdsOne = _contentScrollView != nil && [_contentScrollView isDescendantOfView:self];
+  // A scroll view held as the target's is held only while it is still the target (the shared rule): the id moved to
+  // another list, or the engine recycled the view for another list (a new React tag), and the screen looks again. A
+  // live target, a wrapper View around the list included, is never searched for again.
+  if (holdsOne && hasNativeID && !_contentFromFallback) {
+    holdsOne = [AstryxScrollTargetResolver isScrollView:_contentScrollView heldForOwner:_contentOwner nativeID:nativeID ownerTag:_contentOwnerTag];
+  }
   if (!AstryxContentScrollLooksAgain(holdsOne, _contentFromFallback, hasNativeID, _targetLookedUpSinceMount)) return;
   // The scroll target (§7): the view carrying the screen's `scrollViewNativeID` (a ScrollView's component view, whose
   // UIScrollView is inside it) — searched inside it; without it, the whole screen.
@@ -1195,7 +1222,12 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
       UIScrollView *scrollView = (UIScrollView *)view;
       // A pager is never the content scroll view of the screen-wide search (the gate's shape rule, ≤ 1 pt tolerance).
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
-        if (_contentScrollView != scrollView) {
+        UIView *owner = where == AstryxContentScrollInTarget ? target : nil;
+        NSInteger tag = owner != nil ? owner.tag : -1;
+        BOOL changed = [AstryxScrollTargetResolver isChangeFrom:_contentScrollView heldTag:_contentOwnerTag to:scrollView tag:tag];
+        _contentOwner = owner;
+        _contentOwnerTag = tag;
+        if (changed) {
           // A re-registered scroll view (a list re-mount) keeps the screen's decision and touch: first appearance only.
           _largeTitleSettlePending = NO;
           [self dropLargeTitlePanTarget];
@@ -1208,6 +1240,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
         [self unmirrorContentScrollView];
         [_chrome contentScrollViewDidChange:scrollView];
         [self expandLargeTitleFor:scrollView];
+        if (changed) [self.host screenContentScrollViewDidChange:self];
         return;
       }
     }

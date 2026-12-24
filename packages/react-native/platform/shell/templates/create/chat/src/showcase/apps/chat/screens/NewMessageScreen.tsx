@@ -42,7 +42,6 @@ import {STRINGS} from '../strings';
 import {useChatStyles} from '../styles';
 import {usePreventRemove} from '../../../../nav';
 import type {NavigationAction} from '../../../../nav';
-import {headerEnd} from '../../../../sdk-transition/root';
 
 const SOURCE: TokenizerSearchSource = {
   search: query => {
@@ -123,20 +122,14 @@ export function NewMessageScreen({
           placement="inline"
           scrollEdge="none"
           title={STRINGS.newMessage}
-          {...headerEnd(
+          endContent={
             <IconButton
               id="messages-new-cancel"
               label={STRINGS.cancel}
               icon="close"
               onClick={() => navigation.goBack()}
-            />,
-            {
-              id: 'messages-new-cancel',
-              label: STRINGS.cancel,
-              icon: 'close',
-              onClick: () => navigation.goBack(),
-            },
-          )}
+            />
+          }
         />
         <View style={s.toField}>
           <Tokenizer

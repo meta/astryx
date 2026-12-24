@@ -35,6 +35,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -134,6 +138,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import {InternationalizationContext} from '../i18n/InternationalizationContext';
 import english from '../i18n/generated-english/DateTimeInput/TouchDateTimeField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 // The month math needs a date before today is known (server render,
 // hydration). The sheet's content, which shows the month, waits for today.
@@ -554,8 +559,8 @@ export function TouchDateTimeField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A change made in the open modal sheet starts it while
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A change made in the open modal sheet starts it while
   // the sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -1319,6 +1324,8 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('date');
@@ -1364,6 +1371,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             {...controlProps}
             ref={mergedDateInputRef}
             id={dateInputId}
@@ -1413,6 +1421,8 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('time');
@@ -1458,6 +1468,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             ref={timeInputRef}
             id={timeInputId}
             type="text"

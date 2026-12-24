@@ -2,7 +2,7 @@
 
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, View} from 'react-native';
-import {IconButton, MoreMenu, useAstryx} from '@astryxdesign/react-native';
+import {DropdownMenu, IconButton, useAstryx} from '@astryxdesign/react-native';
 import {createStyles} from '@astryxdesign/react-native/styles';
 import {
   FeedWithBar,
@@ -22,12 +22,21 @@ import {useScreenContentStyle, useScreenScrollProps} from '../../../../nav';
 export function CreateMenu(): React.JSX.Element {
   const nav = useSocialNav();
   const notify = useNotify();
+  // The trigger is the same IconButton as Search beside it, so the two bar glyphs keep one size at every text size (a
+  // MoreMenu trigger grew its plus to about 40 pt at AX5 while Search stayed at the bar size).
   return (
-    <MoreMenu
-      label={STRINGS.create}
-      icon="plus"
-      variant="ghost"
-      surface="glass"
+    <DropdownMenu
+      title={STRINGS.create}
+      renderTrigger={trigger => (
+        <IconButton
+          label={STRINGS.create}
+          icon="plus"
+          variant="ghost"
+          surface="glass"
+          {...trigger}
+          id="social-create-trigger"
+        />
+      )}
       items={[
         {
           label: STRINGS.createPost,

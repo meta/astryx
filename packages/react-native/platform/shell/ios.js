@@ -239,47 +239,7 @@ function pbxproj(manifest, {fonts, resources = [], extraResources, entitlements}
   // a --max-workers the build adds to EXTRA_PACKAGER_ARGS itself (an app's own build script) still wins.
   const workers = `export EXTRA_PACKAGER_ARGS=\\"--max-workers \${METRO_MAX_WORKERS:-\${ASTRYX_SLOT_MAX_WORKERS:-${METRO_DEFAULT_WORKERS}}} \${EXTRA_PACKAGER_ARGS:-}\\"\\n`;
   text = replaceOnce(text, 'shellScript = "set -e\\n\\nWITH_ENVIRONMENT=', `shellScript = "set -e\\n\\nexport ENTRY_FILE=\\"\${ENTRY_FILE:-${ENTRY_ROOT}.js}\\"\\n${workers}\\nWITH_ENVIRONMENT=`, where);
-  return staticHermes(text, manifest, where);
-}
-
-/** The package folder as ios/ reaches it through the app's node_modules (the pod's own path; falls back to the usual). */
-function packageFromIos(manifest) {
-  const packageDir = path.join(manifest.appRoot, 'node_modules', PACKAGE);
-  return fs.existsSync(path.join(packageDir, 'package.json')) ? path.relative(path.join(manifest.appRoot, 'ios'), packageDir).split(path.sep).join('/') : `../node_modules/${PACKAGE}`;
-}
-
-/**
- * Static Hermes for Release builds (platform README, "Static Hermes"; the Podfile helper's `static_hermes:` turns it on
- * or off per install). Three edits:
- * - the bundle phase runs the package's static-hermes/xcode.sh in place of react-native-xcode.sh (which that script runs
- *   unchanged), when the script is there, and first empties every architecture's link list;
- * - the phase moves before Sources, so the framework part's objects exist when the app links;
- * - Release links whatever that architecture's list names (nothing when the build compiles no unit: an empty list adds
- *   no object, so the binary is the one React Native's build makes). Debug is untouched.
- */
-function staticHermes(text, manifest, where) {
-  const script = `$PROJECT_DIR/${packageFromIos(manifest)}/platform/scripts/hermes/static-hermes/xcode.sh`;
-  text = replaceOnce(
-    text,
-    'REACT_NATIVE_XCODE=\\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\\"\\n',
-    'REACT_NATIVE_XCODE=\\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\\"\\n' +
-      `STATIC_HERMES_XCODE=\\"${script}\\"\\n` +
-      'mkdir -p \\"$DERIVED_FILE_DIR\\"\\n' +
-      'for arch in $ARCHS; do : > \\"$DERIVED_FILE_DIR/AstryxStaticHermes-$arch.LinkFileList\\"; done\\n' +
-      'if [ -x \\"$STATIC_HERMES_XCODE\\" ]; then REACT_NATIVE_XCODE=\\"$STATIC_HERMES_XCODE\\"; fi\\n',
-    where,
-  );
-  const bundlePhase = '\t\t\t\t00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,\n';
-  text = replaceOnce(text, bundlePhase, '', where);
-  const checkPods = `\t\t\t\tC38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,\n\t\t\t\t13B07F871A680F5B00A75B9A /* Sources */,\n`;
-  text = replaceOnce(text, checkPods, checkPods.replace('\t\t\t\t13B07F871A680F5B00A75B9A', `${bundlePhase}\t\t\t\t13B07F871A680F5B00A75B9A`), where);
-  const release = text.indexOf('13B07F951A680F5B00A75B9A /* Release */ = {');
-  if (release < 0) fail(`${where}: the template has no app target Release configuration`);
-  const flags = '\t\t\t\t\t"-lc++",\n';
-  const at = text.indexOf(flags, release);
-  if (at < 0 || at > text.indexOf('name = Release;', release)) fail(`${where}: the app target Release configuration has no OTHER_LDFLAGS "-lc++"`);
-  const link = '\t\t\t\t\t"-Wl,-filelist,$(DERIVED_FILE_DIR)/AstryxStaticHermes-$(CURRENT_ARCH).LinkFileList",\n';
-  return text.slice(0, at + flags.length) + link + text.slice(at + flags.length);
+  return text;
 }
 
 // ---- The files ---------------------------------------------------------------------------------------------------------

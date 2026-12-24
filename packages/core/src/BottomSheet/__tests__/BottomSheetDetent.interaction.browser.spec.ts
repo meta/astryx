@@ -76,12 +76,6 @@ import {sheet as uikitSheet} from '../../motion/uikit/sheet';
 
 const storybook = withStorybook(test);
 
-// How far the dismissing flick's release, as WebKit stamps its touches on
-// arrival, may stray from the script's before the play fails by name. 2,000
-// px/s from tall, 160 px of travel: the 0.1 s projection passes half above
-// 1,409 px/s, so the sheet dismisses.
-const DISMISS_FLICK_TOLERANCE = 0.29;
-
 // Core counts a release as a flick only after the drag moved more than this,
 // px.
 // SYNC: Keep equal to `DRAG_PROMOTION_SLOP` in ../useSheetGestures.ts.
@@ -308,10 +302,10 @@ test('a downward flick dismisses the sheet', async ({page}) => {
     hz: 120,
   });
   expect(releaseVelocity(script).y).toBeCloseTo(2000, -1);
-  await driver.play(script, {
-    pacing: 'spacing',
-    releaseTolerance: DISMISS_FLICK_TOLERANCE,
-  });
+  // The claim is the sheet's answer to a 2,000 px/s throw, so the page reads
+  // the script's times in every engine. From tall, 160 px of travel, the
+  // 0.1 s projection passes half above 1,409 px/s.
+  await driver.play(script, {pacing: 'spacing', scriptedStamps: true});
   await expect(page.getByRole('dialog', {name: 'Nearby places'})).toBeHidden();
 });
 

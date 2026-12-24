@@ -13,7 +13,7 @@
  *   through SurroundingText and is drawn at Icon size xsm.
  */
 import React from 'react';
-import {Animated, Easing, View} from 'react-native';
+import {Animated, Easing, View, useAnimatedValue} from 'react-native';
 import {Pressable} from '../platform/Pressable';
 import type {HostInstance} from 'react-native';
 import type {RNBaseProps} from '../contract/base';
@@ -36,6 +36,7 @@ import {
 import {useAstryx} from '../theme/useAstryx';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
+import {screenReaderElementProps} from '../internal/screenReaderElement';
 
 export type StatusDotProps = StatusDotCoreProps & RNBaseProps;
 
@@ -56,7 +57,7 @@ export function StatusDot({
   const hasTooltip = tooltip !== undefined && tooltip !== '';
   const hitSlop = useHitSlop(ref);
   const trigger = useTooltipTrigger(hasTooltip ? tooltip : undefined, ref);
-  const pulse = React.useRef(new Animated.Value(0)).current;
+  const pulse = useAnimatedValue(0);
   const isAnimating = isPulsing && !reduced;
   React.useEffect(() => {
     pulse.setValue(0);
@@ -78,7 +79,7 @@ export function StatusDot({
 
   const baseProps = baseTargetProps(base);
   const accessibility = {
-    accessible: true,
+    ...screenReaderElementProps(),
     accessibilityRole: 'image' as const,
     accessibilityLabel: composeLabel(strings, [label]),
     ...(hasTooltip && tooltip !== label

@@ -50,6 +50,7 @@ import {STRINGS} from '../strings';
 import {useChatStyles} from '../styles';
 import {listTimeWords} from '../time';
 import {useScreenContentStyle, useScreenScrollProps} from '../../../../nav';
+import {FULL_WIDTH_ROW} from '../../../shared/rows';
 
 export interface ConversationFilters {
   readonly unreadOnly: boolean;
@@ -343,6 +344,7 @@ export const ConversationRow = React.memo(function ConversationRowView({
       ]}>
       <View style={s.rowClip}>
         <Item
+          {...FULL_WIDTH_ROW}
           id={
             message
               ? `messages-hit-${message.id}`
@@ -355,9 +357,20 @@ export const ConversationRow = React.memo(function ConversationRowView({
           startContent={avatar}
           endContent={
             <View style={s.rowEnd}>
-              <Text type="supporting" color="secondary">
-                {conversation.isMuted ? `${time} · ${STRINGS.muted}` : time}
-              </Text>
+              {/* The time sits on the name's baseline (Messages, Material lists): a hidden zero-width body-text strut
+                  gives this line the name line's baseline, and the smaller time aligns to it. */}
+              <View
+                style={s.rowEndTime}
+                testID={`messages-row-time-${conversation.id}`}>
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants">
+                  <Text type="body">{'\u200B'}</Text>
+                </View>
+                <Text type="supporting" color="secondary">
+                  {conversation.isMuted ? `${time} · ${STRINGS.muted}` : time}
+                </Text>
+              </View>
               {unread > 0 ? (
                 <Badge label={String(unread)} variant="info" />
               ) : null}
@@ -472,7 +485,7 @@ export function ConversationsScreen({
               accessibilityLabel={formatMessage(STRINGS.filtersLabel, {
                 summary: isFiltered ? STRINGS.filtersCustom : STRINGS.filterAll,
               })}
-              onClick={trigger.onClick}
+              {...trigger}
             />
           )}
         />,

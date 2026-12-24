@@ -200,3 +200,19 @@ export default {type: 'icon-definition', name: 'rocketLaunch', description: 'Lau
     expect(without).toEqual(withOptIn);
   });
 });
+
+describe('icon-set guide install step', () => {
+  it("shows the TypeScript install with the reader's package manager", async () => {
+    const dir = path.join(tmp, 'pnpm-reader');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'reader', packageManager: 'pnpm@10.0.0'}),
+    );
+    fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), '');
+    const {status, stdout} = await runCli(['docs', GUIDE, '--full'], dir);
+    expect(status).toBe(0);
+    expect(stdout).toContain('pnpm add -D typescript@6');
+    expect(stdout).not.toContain('npm install -D typescript@6');
+  });
+});

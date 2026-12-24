@@ -157,9 +157,10 @@ const tableStyles = stylex.create({
 const CONTENT_STYLE: CSSProperties = {overflow: 'visible'};
 
 const scrollWrapperStyles = stylex.create({
-  // A windowed table scrolls inside the height its parent gives it. Where a
-  // padding host publishes block bleed to the region (containerBleed), its
-  // height adds that padding back, so it ends at the same edge.
+  // A data-mode Table with a valid rows capability scrolls inside its parent's
+  // height, whether its rows window or fall back. Where a padding host
+  // publishes block bleed to the region (containerBleed), its height adds that
+  // padding back, so it ends at the same edge.
   blockViewport: {
     '--_table-bleed-block-start': {
       default: '0px',
@@ -251,11 +252,10 @@ function TableScrollWrapper({
 }) {
   const t = useComponentTranslator();
   const tableName = use(TableNameContext);
-  // The focusable scroll region takes the table's own name (spec:AST-025
-  // FR12), so two tables are not two groups both named "Table". It is named
-  // the way the table is: `aria-labelledby` wins over `aria-label`, as it does
-  // in accessible-name computation; the generic name is the fallback for an
-  // unnamed table.
+  // The focusable scroll region takes the table's own name, so two tables are
+  // not two groups both named "Table". It is named the way the table is:
+  // `aria-labelledby` wins over `aria-label`, as it does in accessible-name
+  // computation; the generic name is the fallback for an unnamed table.
   const labelledBy = tableName?.labelledBy;
   const label =
     labelledBy != null
@@ -282,7 +282,7 @@ function TableScrollWrapper({
   const viewportProps = getViewportProps<HTMLDivElement>({
     role: 'group',
     'aria-label': label,
-    // A plugin's explicit name stays authoritative (Table FR1).
+    // A plugin's explicit name stays authoritative.
     'aria-labelledby':
       restHtmlProps['aria-label'] == null ? labelledBy : undefined,
     ...(state.inline.isScrollable || state.block.isScrollable

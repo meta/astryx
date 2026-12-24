@@ -78,10 +78,10 @@ import {
 // The agent-doc locations, markers, and the setup-state predicates
 // (discoverAgentDocs, isAstryxInitialized, isAstryxPromptInReach) are the ONE
 // canonical contract. They live in the dependency-free leaf
-// ./agent-doc-state.mjs so the postinstall nudge (enforcement layer 2) can load
-// them safely at install time. Re-exported here so existing importers
-// (init/upgrade commands, the layer-3 nudge in clients/cli/index.mjs, tests)
-// keep their `from './agent-docs.mjs'` paths.
+// ./agent-doc-state.mjs, which loads without the rest of the CLI's module
+// graph. Re-exported here so existing importers (init/upgrade commands, the
+// setup nudge in clients/cli/index.mjs, tests) keep their
+// `from './agent-docs.mjs'` paths.
 export {discoverAgentDocs, isAstryxInitialized, isAstryxPromptInReach};
 
 // The folder the docs go to lives in ./agent-docs-target.mjs, with node
@@ -1302,7 +1302,7 @@ function assertTargetsWithin(targetDir, relPaths) {
 
 /**
  * Throw `ERR_PATH_TRAVERSAL` when an agent doc in `targetDir` that holds a
- * managed block resolves outside `targetDir`.
+ * managed block resolves outside `targetDir` or its location cannot be checked.
  * @param {string} targetDir
  */
 function assertRemovableWithin(targetDir, skip = new Set()) {
@@ -1330,7 +1330,8 @@ function assertRemovableWithin(targetDir, skip = new Set()) {
  * @param {Set<string>} [options.skip] - Files left as they are.
  * @returns {string[]} the project-relative files a block was removed from.
  * @throws {PathSafetyError} `ERR_PATH_TRAVERSAL` when a file it would change
- *   resolves outside `targetDir`; nothing is changed.
+ *   resolves outside `targetDir` or its location cannot be checked; nothing is
+ *   changed.
  */
 export function removeAgentDocs(targetDir, {shownFrom = targetDir, skip = new Set()} = {}) {
   assertRemovableWithin(targetDir, skip);

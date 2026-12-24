@@ -60,6 +60,10 @@ import {
 } from 'react';
 import {flushSync} from 'react-dom';
 import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
@@ -76,6 +80,10 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
+import {
+  PRESSABLE_CONTAINER_ATTRIBUTE,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -143,6 +151,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/DateInput/TouchDateField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // The month math needs a date before today is known (server render,
@@ -189,7 +198,6 @@ const sizeStyles = stylex.create({
 });
 
 const styles = stylex.create({
-  // ---- the closed field ----
   wrapper: {
     gap: spacingVars['--spacing-2'],
   },
@@ -248,7 +256,6 @@ const styles = stylex.create({
     cursor: 'default',
   },
 
-  // ---- the picker surface ----
   surface: {
     display: 'flex',
     flexDirection: 'column',
@@ -649,7 +656,7 @@ export function TouchDateField({
   const isEffectivelyDisabled = isDisabled || isBusy;
 
   // Same contract as DateInput: a disabled or busy field never renders native
-  // `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // `disabled`; the input stays focusable via
   // aria-disabled. The disabled-reason tooltip's listeners attach to the
   // wrapper. Only the persistent disabled state surfaces a reason, never the
   // transient busy one.
@@ -683,8 +690,8 @@ export function TouchDateField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A date picked under a pending changeAction starts it
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A date picked under a pending changeAction starts it
   // while the modal sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -851,6 +858,22 @@ export function TouchDateField({
     },
     [openSheet],
   );
+
+  // The whole control box opens the sheet, its border and padding included,
+  // so a tap anywhere on the closed field reaches the picker. A press on a
+  // control inside it (the input, the calendar button, the clear button)
+  // keeps its own action. While the sheet is open the box opens nothing. The
+  // marker stops a ClickableCard or a clickable row around the field from
+  // also acting on the same press.
+  const controlBoxRef = useRef<HTMLDivElement | null>(null);
+  const {
+    onClick: handleControlBoxClick,
+    onPointerDownCapture: handleControlBoxPointerDownCapture,
+  } = useClickableContainerProxy({
+    containerRef: controlBoxRef,
+    onClick: openSheet,
+    disabled: isEffectivelyDisabled || isSheetOpen,
+  });
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -1360,11 +1383,17 @@ export function TouchDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
+        controlBoxRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
       }}
+      {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
+      onClick={handleControlBoxClick}
+      onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('date-input', {
@@ -1379,8 +1408,7 @@ export function TouchDateField({
           inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           status && inputStatusBorderStyles[status.type],
@@ -1416,6 +1444,7 @@ export function TouchDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}

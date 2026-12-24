@@ -106,6 +106,7 @@ import type {
   CameraTapEvent,
   CameraZoomEvent,
 } from '../specs/camera/AstryxCameraViewNativeComponent';
+import {reportUnknownProps} from '../warnings';
 
 const NO_CODES: readonly CodeType[] = [];
 const NO_SIMULATED_CODES: readonly SimulatedCode[] = [];
@@ -157,8 +158,11 @@ const STATES: ReadonlySet<string> = new Set([
 type Mode = 'native' | 'simulated' | 'checking' | 'waiting';
 
 export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
-  function Camera(
-    {
+  function Camera(props, ref) {
+    if (__DEV__) {
+      reportUnknownProps('CameraView', props);
+    }
+    const {
       facing = 'back',
       zoom = 1,
       flash = 'auto',
@@ -180,9 +184,7 @@ export const CameraView = React.forwardRef<CameraViewHandle, CameraViewProps>(
       style,
       testID,
       children,
-    },
-    ref,
-  ) {
+    } = props;
     let isTorchOn = givenTorch;
     isTorchOn ??= false;
     const isSimulated = simulation.isEnabled === true;

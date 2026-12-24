@@ -41,10 +41,6 @@
     "reason": "Text sets typography — size, weight, colour, line-height, wrapping, truncation — and nothing else. Its one alignment prop is `justify`, which compiles to the logical `text-align: start | center | end` and defaults to `start`, so text hangs off the correct edge in either direction without a component-side branch. Truncation is `text-overflow: ellipsis` and `-webkit-line-clamp`, both of which put the ellipsis at the reading end on their own, and the tooltip that accompanies a clamped string is placed with the logical `above`/`below`/`start`/`end` vocabulary. Nothing is positioned, nothing is transformed, and the component renders no glyph, separator, or control."
   },
   {
-    "component": "core/Timestamp",
-    "reason": "Timestamp renders locale-formatted text and a direction-neutral hover card; it has no directional icons, contextual decorations, side-specific layout, order, scroll, drag, or directional keyboard behavior."
-  },
-  {
     "component": "lab/CircularProgress",
     "reason": "No direction-sensitive visual, layout, or behavior. The track and fill are concentric SVG circles sharing one center; size, stroke, dash, and clockwise rotation are intentionally identical in LTR and RTL. The optional label is vertically stacked and centered, with no inline positioning or directional glyph."
   },
@@ -493,5 +489,17 @@
       "packages/core/src/Table/TableRow.tsx": "sha256:4f595cce465cad0dfceb6925b5177d27f1beaf933e624023af20fc12912f6fde",
       "packages/core/src/Table/index.ts": "sha256:038238105c99dc5a60c349429954f172bd3b639798b20ac836a55b868dcd3824"
     }
+  },
+  {
+    "component": "core/CheckboxIndicator",
+    "reason": "CheckboxIndicator draws a centered square box with an equal border on every side, holding a checkmark or an indeterminate dash. Neither mark is a previous, next, start, end or progression cue, so neither mirrors (design:bidirectionality DR4/DR5). It owns no inline spacing, physical position, order, scroll, drag, overlay or keyboard behavior; its row placement belongs to the control that renders it."
+  },
+  {
+    "component": "core/CheckIndicator",
+    "reason": "CheckIndicator renders a centered checkmark glyph, or caller children, in an inline-flex box with no inline-axis spacing of its own. A checkmark is not a previous, next, start, end or progression cue, so it does not mirror (design:bidirectionality DR4/DR5). It owns no physical position, order, scroll, drag, overlay or keyboard behavior."
+  },
+  {
+    "component": "core/RadioIndicator",
+    "reason": "RadioIndicator draws a centered circle with an equal border and a centered dot; both are symmetric about the inline axis. It owns no directional glyph, inline spacing, physical position, order, scroll, drag, overlay or keyboard behavior; its row placement belongs to the control that renders it."
   }
 ]

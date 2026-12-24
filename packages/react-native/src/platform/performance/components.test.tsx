@@ -21,7 +21,10 @@ import {AstryxPerformance, resetPerformanceMarks} from './marks';
 import type {AstryxPerformanceEntry} from './marks';
 
 // The sheet's motion runs on the native driver in the app; the JS driver lets the test finish it with timers.
-jest.mock('../../internal/nativeDriver', () => ({USE_NATIVE_DRIVER: false}));
+jest.mock('../../internal/nativeDriver', () => ({
+  ...jest.requireActual('../../internal/nativeDriver'),
+  USE_NATIVE_DRIVER: false,
+}));
 
 const globals = globalThis as {performance?: unknown};
 const originalPerformance = globals.performance;

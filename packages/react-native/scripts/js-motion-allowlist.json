@@ -11,15 +11,6 @@
       "reason": "no native view: Jest/recording host only, never on device."
     },
     {
-      "path": "src/BottomSheet/BottomSheet.shared.tsx",
-      "within": "onScroll",
-      "block": "the scroll handler setting `contentAtTop` for the drawn sheet",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The drawn bottom sheet sets its content-at-top flag from onScroll for the handoff; a native-driver interpolation is on the motion audit, pending."
-    },
-    {
       "path": "src/Chat/ChatMessageList.tsx",
       "patterns": [
         "move-handler-state"
@@ -28,17 +19,12 @@
     },
     {
       "path": "src/CommandPalette/CommandPalette.tsx",
+      "within": "responder",
+      "block": "the phone sheet's drawn swipe (PanResponder onPanResponderMove setting `drag`), attached only when no native drag-and-snap view is here (`NativeDrag !== null ? <NativeDrag …> : <View {...responder.panHandlers}>`)",
       "patterns": [
         "move-handler-state"
       ],
-      "reason": "The palette's swipe-to-dismiss sets an Animated.Value from the PanResponder each move; moving it to an Animated.event with the native driver is on the motion audit (a6015156), pending."
-    },
-    {
-      "path": "src/DropdownMenu/internal/MenuViews.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The menu's end-of-list state is set from onScroll at 32 ms to toggle the bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
+      "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the sheet keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
     },
     {
       "path": "src/internal/recycler/Recycler.tsx",
@@ -56,13 +42,6 @@
       "reason": "The press scale runs on the JS driver on Android because Android's native driver dropped the transform there in the Fabric build the library targeted; re-checking on the current React Native is on the motion audit, pending."
     },
     {
-      "path": "src/Popover/internal/cappedBody.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The capped popover body sets an end-of-content flag from onScroll at 32 ms for its bottom fade; a native edge-fade or an Animated interpolation is on the motion audit, pending."
-    },
-    {
       "path": "src/Slider/Slider.tsx",
       "patterns": [
         "move-handler-state"
@@ -71,24 +50,21 @@
     },
     {
       "path": "src/Switch/Switch.shared.tsx",
+      "within": "useSwitchDrag",
+      "block": "the drawn thumb's responder drag (onResponderMove setting the thumb's progress), used only when the native drag-and-snap view with its step-flick, timed-move and nearest-tie features is not here (`isEnabled: … && NativeDrag === null`)",
       "patterns": [
         "move-handler-state"
       ],
-      "reason": "The drawn switch moves its thumb under the finger with setValue per responder move; the system switch is the native path and the drawn thumb's native-driver event is on the motion audit, pending."
+      "reason": "Reachable only without the native drag-and-snap view or its step-flick, timed-move and nearest-tie features (the platform layer turned off, a binary without the controls package or older than those features): the thumb keeps its drag there; with them the drag is the motion drag spec on the UI thread (useNativeSwitchDrag)."
     },
     {
       "path": "src/Toast/Toast.tsx",
+      "within": "responder",
+      "block": "the drawn swipe's responder handlers (onResponderMove setting swipeX / swipeY / swipeProgress), attached only when no native drag-and-snap view is here (`NativeDrag !== null ? null : responder`)",
       "patterns": [
         "move-handler-state"
       ],
-      "reason": "The toast's swipe-to-dismiss sets three Animated.Values from onResponderMove; moving them to an Animated.event with the native driver is on the motion audit, pending."
-    },
-    {
-      "path": "src/TopNav/TopNav.tsx",
-      "patterns": [
-        "move-handler-state"
-      ],
-      "reason": "The top navigation's horizontal item strip sets its scroll offset metric from onScroll for the edge fades; a native-driver interpolation of the offset is on the motion audit, pending."
+      "reason": "Reachable only without the native drag-and-snap view (the platform layer turned off, a binary without the controls package): the card keeps its swipe there; with the view the swipe is the motion drag spec on the UI thread (internal/motion/drag)."
     }
   ]
 }

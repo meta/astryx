@@ -1336,6 +1336,26 @@ export const probeTheme = defineTheme({
         outlineColor: 'hsl(167.1 89% 25%)',
       },
     },
+    'checkbox-list-item': {
+      base: {
+        backgroundColor: 'hsl(240.5 82% 52%)',
+        color: 'hsl(335.2 81% 12%)',
+        borderColor: 'hsl(190.4 85% 25%)',
+        outlineColor: 'hsl(147.3 88% 25%)',
+      },
+      selected: {
+        backgroundColor: 'hsl(291.8 91% 54%)',
+        color: 'hsl(283.0 78% 12%)',
+        borderColor: 'hsl(170.3 82% 25%)',
+        outlineColor: 'hsl(263.8 71% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(4.9 82% 62%)',
+        color: 'hsl(169.5 72% 12%)',
+        borderColor: 'hsl(28.7 88% 25%)',
+        outlineColor: 'hsl(8.6 88% 25%)',
+      },
+    },
     citation: {
       base: {
         backgroundColor: 'hsl(51.2 94% 59%)',
@@ -1558,6 +1578,42 @@ export const probeTheme = defineTheme({
         color: 'hsl(269.4 82% 12%)',
         borderColor: 'hsl(245.4 89% 25%)',
         outlineColor: 'hsl(241.4 86% 25%)',
+      },
+    },
+    'code-diff': {
+      base: {
+        backgroundColor: 'hsl(216.4 81% 54%)',
+        color: 'hsl(66.4 92% 12%)',
+        borderColor: 'hsl(56.1 76% 25%)',
+        outlineColor: 'hsl(307.5 72% 25%)',
+      },
+      'viewMode:unified': {
+        backgroundColor: 'hsl(22.4 75% 48%)',
+        color: 'hsl(129.9 83% 12%)',
+        borderColor: 'hsl(256.6 82% 25%)',
+        outlineColor: 'hsl(303.8 86% 25%)',
+      },
+      'viewMode:split': {
+        backgroundColor: 'hsl(249.4 88% 45%)',
+        color: 'hsl(183.9 83% 12%)',
+        borderColor: 'hsl(167.8 86% 25%)',
+        outlineColor: 'hsl(180.1 73% 25%)',
+      },
+    },
+    'code-diff-header': {
+      base: {
+        backgroundColor: 'hsl(153.8 88% 59%)',
+        color: 'hsl(337.3 88% 12%)',
+        borderColor: 'hsl(348.5 93% 25%)',
+        outlineColor: 'hsl(194.6 77% 25%)',
+      },
+    },
+    'code-diff-path': {
+      base: {
+        backgroundColor: 'hsl(202.9 88% 49%)',
+        color: 'hsl(286.8 70% 12%)',
+        borderColor: 'hsl(40.6 94% 25%)',
+        outlineColor: 'hsl(165.1 79% 25%)',
       },
     },
     collapsible: {
@@ -2474,6 +2530,24 @@ export const probeTheme = defineTheme({
         color: 'hsl(219.3 78% 12%)',
         borderColor: 'hsl(78.8 76% 25%)',
         outlineColor: 'hsl(70.5 93% 25%)',
+      },
+      'size:sm': {
+        backgroundColor: 'hsl(12.6 84% 45%)',
+        color: 'hsl(202.3 85% 12%)',
+        borderColor: 'hsl(287.3 90% 25%)',
+        outlineColor: 'hsl(243.2 92% 25%)',
+      },
+      'size:md': {
+        backgroundColor: 'hsl(186.6 85% 45%)',
+        color: 'hsl(197.6 90% 12%)',
+        borderColor: 'hsl(348.3 94% 25%)',
+        outlineColor: 'hsl(159.6 74% 25%)',
+      },
+      'size:lg': {
+        backgroundColor: 'hsl(76.8 85% 45%)',
+        color: 'hsl(2.2 88% 12%)',
+        borderColor: 'hsl(85.3 90% 25%)',
+        outlineColor: 'hsl(230.3 84% 25%)',
       },
       'status:error': {
         backgroundColor: 'hsl(40.1 71% 56%)',
@@ -4456,6 +4530,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(101.0 93% 25%)',
         outlineColor: 'hsl(268.1 72% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(357.1 93% 59%)',
+        color: 'hsl(8.2 79% 12%)',
+        borderColor: 'hsl(166.1 94% 25%)',
+        outlineColor: 'hsl(52.1 74% 25%)',
+      },
     },
     selector: {
       base: {
@@ -5098,6 +5178,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(273.5 79% 25%)',
         outlineColor: 'hsl(162.5 77% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(12.7 89% 63%)',
+        color: 'hsl(69.1 81% 12%)',
+        borderColor: 'hsl(65.9 72% 25%)',
+        outlineColor: 'hsl(267.4 93% 25%)',
+      },
     },
     'tab-indicator': {
       base: {
@@ -5589,6 +5675,12 @@ export const probeTheme = defineTheme({
         color: 'hsl(89.5 82% 12%)',
         borderColor: 'hsl(183.1 79% 25%)',
         outlineColor: 'hsl(282.6 75% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(315.1 75% 47%)',
+        color: 'hsl(203.1 89% 12%)',
+        borderColor: 'hsl(153.1 82% 25%)',
+        outlineColor: 'hsl(263.3 88% 25%)',
       },
     },
     'time-input': {

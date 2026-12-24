@@ -5,15 +5,21 @@
  * VoiceOver or TalkBack read or what a device draws.
  */
 import React from 'react';
+import {Platform} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import {expectAccessible} from '../../test/a11y';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
-import {flattenedStyle, renderWithTheme} from '../../test/render';
+import {
+  flattenedStyle,
+  renderWithTheme,
+  themedElement,
+} from '../../test/render';
 import {renderEveryExample, storyCount} from '../../test/renderEveryExample';
 import {expectTwoThemes} from '../../test/themes';
 import {findAllByRole, findByTestID, press} from '../../test/tree';
 import {Button} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
+import {setViewRegisteredForTesting} from '../../platform/src/platform';
 import {ChatLayoutScrollButton} from './ChatLayoutScrollButton';
 import {CHAT_LAYOUT_SCROLL_BUTTON_CONTRACT} from './ChatLayoutScrollButton.contract';
 import {examples} from './ChatLayoutScrollButton.examples';
@@ -50,6 +56,42 @@ describe('ChatLayoutScrollButton', () => {
     expectAccessible(button, {role: 'button', label: 'Aller en bas'});
     press(button);
     expect(calls).toEqual([[]]);
+  });
+
+  it('Android: while not visible the pill sits in an inert native view (no keyboard focus, touch or TalkBack); visible, it does not', () => {
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    setViewRegisteredForTesting('AstryxInertView', true);
+    try {
+      const inertOf = (tree: renderer.ReactTestRenderer) =>
+        tree.root.findAll(node => (node.type as unknown) === 'AstryxInertView');
+      for (const label of [undefined, 'New messages']) {
+        const element = (isVisible: boolean) => (
+          <ChatLayoutScrollButton
+            isVisible={isVisible}
+            {...(label !== undefined ? {label} : null)}
+            onClick={() => undefined}
+          />
+        );
+        const tree = renderWithTheme(element(false));
+        const hidden = inertOf(tree);
+        expect(hidden).toHaveLength(1);
+        expect(hidden[0]!.props.inert).toBe(true);
+        // The button is inside it (the native view blocks focus for its descendants).
+        expect(findAllByRole(hidden[0]!, 'button')).toHaveLength(1);
+        act(() => tree.update(themedElement(element(true))));
+        expect(inertOf(tree)[0]!.props.inert).toBe(false);
+      }
+    } finally {
+      setViewRegisteredForTesting('AstryxInertView', undefined);
+      Object.defineProperty(Platform, 'OS', {
+        value: originalOS,
+        configurable: true,
+      });
+    }
   });
 
   it('with a label: a Button showing it', () => {

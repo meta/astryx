@@ -150,11 +150,10 @@ function AstryxNativeSegmentedControl({
 }
 
 /** The native TextField with the library's start icon resolved to its SF Symbol. */
-function AstryxNativeTextField({
-  startIcon,
-  ref,
-  ...rest
-}: NativeTextInputProps): React.JSX.Element | null {
+function AstryxNativeTextField(
+  props: NativeTextInputProps,
+): React.JSX.Element | null {
+  const {startIcon, ref, ...rest} = props;
   const NativeTextField = controlsPackage()?.NativeTextField;
   if (!NativeTextField) {
     return null;

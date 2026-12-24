@@ -109,7 +109,7 @@ export const docs = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        'Blocks toggling while the switch stays focusable: it is announced as unavailable through aria-disabled instead of the native disabled attribute, and it is left out of form submission.',
+        'Blocks toggling while the switch stays focusable: it is announced as unavailable through aria-disabled instead of the native disabled attribute. It is left out of form submission and does not block a required form.',
       default: 'false',
     },
     {
@@ -129,7 +129,7 @@ export const docs = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus. Use this instead of wrapping a disabled Switch in Tooltip.',
+        'Explains why the switch is disabled. With isDisabled, shows the reason in a tooltip on hover and keyboard focus and adds it to the switch description. Use this instead of wrapping a disabled Switch in Tooltip.',
     },
     {
       name: 'isOptional',
@@ -254,7 +254,7 @@ export const docs = {
     ],
     anatomy,
     description:
-      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px, stopping halfway to any neighbouring control so a tap goes to the nearer one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
+      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px (no taller in a list row’s end slot). A tap on another control’s visible box inside the same container as this one goes to that control, unless that control holds this one or the browser does not hit-test it (one styled `pointer-events: none`, such as a disabled Link, one in an `inert` subtree, or one inside a shadow root that does not hold this control, or inside an iframe), and a tap in empty space where hit areas overlap goes to the nearest control inside the same container as this one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
     bestPractices: [
       {
         guidance: true,
@@ -340,7 +340,7 @@ export const docsZh = {
       name: 'isDisabled',
       type: 'boolean',
       description:
-        '阻止切换，但开关仍可聚焦：通过 aria-disabled（而非原生 disabled 属性）播报为不可用，并且不参与表单提交。',
+        '阻止切换，但开关仍可聚焦：通过 aria-disabled（而非原生 disabled 属性）播报为不可用。它不参与表单提交，也不会因必填而阻止提交。',
       default: 'false',
     },
     {
@@ -353,7 +353,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        '说明开关被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以工具提示显示原因。请使用此属性，而不要将禁用的 Switch 包裹在 Tooltip 中。',
+        '说明开关被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以工具提示显示原因，并将其加入开关的描述。请使用此属性，而不要将禁用的 Switch 包裹在 Tooltip 中。',
     },
     {
       name: 'isOptional',
@@ -407,8 +407,19 @@ export const docsZh = {
         '标签和开关之间的间距行为。"hug" 将它们并排放置；"spread" 将它们推到容器的两端（全宽）。',
       default: "'hug'",
     },
-    {name: 'size', type: "'sm' | 'md'", description: '尺寸变体，控制轨道和滑块尺寸。sm（32x20px）与 sm 复选框/单选框的垂直节奏一致；md（40x24px，默认）与 md 复选框/单选框一致。', default: "'md'"},
-    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
+    {
+      name: 'size',
+      type: "'sm' | 'md'",
+      description:
+        '尺寸变体，控制轨道和滑块尺寸。sm（32x20px）与 sm 复选框/单选框的垂直节奏一致；md（40x24px，默认）与 md 复选框/单选框一致。',
+      default: "'md'",
+    },
+    {
+      name: 'width',
+      type: 'SizeValue',
+      description:
+        '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。',
+    },
   ],
   theming: {
     targets: [
@@ -458,7 +469,7 @@ export const docsZh = {
   },
   usage: {
     description:
-      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px, stopping halfway to any neighbouring control so a tap goes to the nearer one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
+      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px (no taller in a list row’s end slot). A tap on another control’s visible box inside the same container as this one goes to that control, unless that control holds this one or the browser does not hit-test it (one styled `pointer-events: none`, such as a disabled Link, one in an `inert` subtree, or one inside a shadow root that does not hold this control, or inside an iframe), and a tap in empty space where hit areas overlap goes to the nearest control inside the same container as this one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
     bestPractices: [
       {
         guidance: true,
@@ -494,7 +505,7 @@ export const docsDense = {
   description: 'Toggle switch for boolean values w/ integrated label support.',
   usage: {
     description:
-      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px, stopping halfway to any neighbouring control so a tap goes to the nearer one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
+      'A toggle control for on/off states that take effect immediately. Supports labels, descriptions, loading states, and validation. Use it for settings or preferences that apply instantly. For changes requiring a form submission, use a checkbox instead. Under a finger it moves like the iOS switch on every touch screen: a press lifts the thumb, a drag across flips it, lifting the finger commits, and a tap toggles through the browser’s click. The thumb keeps its circle and size on every device, and under a coarse pointer the invisible hit area grows toward 44 × 44 px (no taller in a list row’s end slot). A tap on another control’s visible box inside the same container as this one goes to that control, unless that control holds this one or the browser does not hit-test it (one styled `pointer-events: none`, such as a disabled Link, one in an `inert` subtree, or one inside a shadow root that does not hold this control, or inside an iframe), and a tap in empty space where hit areas overlap goes to the nearest control inside the same container as this one. With reduced motion on, a change cross-fades on a touch screen and is immediate with a mouse.',
     bestPractices: [
       {
         guidance: true,
@@ -535,7 +546,7 @@ export const docsDense = {
     isLabelHidden: 'Visually hides label; still accessible to screen readers.',
     description: 'Description text below label.',
     isDisabled:
-      'blocks toggling; stays focusable, announced unavailable via aria-disabled; not submitted with the form',
+      'blocks toggling; stays focusable, announced unavailable via aria-disabled; not submitted with the form and never blocks a required form',
     htmlName: 'HTML name attr for the checkbox; submits "on" when on.',
     isOptional: 'Whether field is optional; mutually exclusive w/ isRequired.',
     isRequired: 'Whether switch is required; mutually exclusive w/ isOptional.',
@@ -550,7 +561,9 @@ export const docsDense = {
     labelSpacing:
       'Spacing behavior; "hug" places next to each other, "spread" pushes to opposite ends (full width).',
     size: 'track/thumb size: sm 32x20px, md 40x24px (default); match checkbox/radio rhythm',
-    disabledMessage: 'why disabled; w/ isDisabled shows the reason in a tooltip on hover/focus; use instead of Tooltip wrapper',
-    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    disabledMessage:
+      'why disabled; w/ isDisabled shows the reason in a tooltip on hover/focus; use instead of Tooltip wrapper',
+    width:
+      'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

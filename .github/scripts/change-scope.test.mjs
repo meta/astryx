@@ -92,7 +92,13 @@ describe('spec-only change scope', () => {
         'scripts/vitest-node-durations.json',
         'scripts/vitest-node-durations.min-node.json',
       ],
-      // The recorded interaction test times: planning data the same way.
+      // The recorded UI and interaction test times: planning data the same
+      // way, alone and beside the Node record.
+      ['scripts/vitest-ui-durations.json'],
+      [
+        'scripts/vitest-node-durations.json',
+        'scripts/vitest-ui-durations.json',
+      ],
       ['.github/playwright-leg-durations.json'],
       [
         '.github/playwright-leg-durations.json',
@@ -112,24 +118,26 @@ describe('spec-only change scope', () => {
     }
   });
 
-  it.each([
-    'packages/core/src/Button/Button.tsx',
-    'docs/specs/AST-030/spec.md',
-    'scripts/vitest-node-legs.mjs',
-    '.github/workflows/ci.yml',
-  ])(
-    'runs the recorded Node test times beside %s as today: the full suite',
-    other => {
-      const result = classifyChanges([
-        {filename: 'scripts/vitest-node-durations.json', status: 'M'},
-        {filename: other, status: 'M'},
-      ]);
-      expect(result.specOnly).toBe(false);
-      expect(result.timesOnly).toBe(false);
-      expect(result.fullSuite).toBe(true);
-      expect(result.vitestFullSuite).toBe(true);
-    },
-  );
+  it.each(
+    [
+      'packages/core/src/Button/Button.tsx',
+      'docs/specs/AST-030/spec.md',
+      'scripts/vitest-node-legs.mjs',
+      '.github/workflows/ci.yml',
+    ].flatMap(other => [
+      ['scripts/vitest-node-durations.json', other],
+      ['scripts/vitest-ui-durations.json', other],
+    ]),
+  )('runs %s beside %s as today: the full suite', (record, other) => {
+    const result = classifyChanges([
+      {filename: record, status: 'M'},
+      {filename: other, status: 'M'},
+    ]);
+    expect(result.specOnly).toBe(false);
+    expect(result.timesOnly).toBe(false);
+    expect(result.fullSuite).toBe(true);
+    expect(result.vitestFullSuite).toBe(true);
+  });
 
   it.each([
     'packages/core/src/Button/Button.tsx',
@@ -656,7 +664,7 @@ describe('full-suite scope', () => {
     for (const file of [
       'package.json',
       'pnpm-lock.yaml',
-      'vitest.config.ts',
+      'vitest.config.mts',
       '.github/workflows/ci.yml',
       '.github/scripts/change-scope.cjs',
       'internal/interaction-harness/src/busy.ts',
@@ -721,7 +729,7 @@ describe('shared infrastructure only the Vitest module graph reaches (spec:AST-0
       'internal/test-utils/src/setup.ts',
       'eslint.config.mjs',
       'package.json',
-      'vitest.config.ts',
+      'vitest.config.mts',
       '.github/workflows/ci.yml',
       // Scripts stay shared: generators run by package scripts, and
       // CommonJS files Vitest's graph does not follow.

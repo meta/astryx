@@ -25,6 +25,7 @@ import {
   useAnchor,
   useLayerPresentation,
 } from '../Popover/internal/anchored';
+import {MenuLayerIdContext, useMenuLayerId} from './internal/menuLayerOwner';
 import {SurfaceContent} from '../Dialog/internal/SurfaceContent';
 import {useAstryx} from '../theme/useAstryx';
 import {MENU_METRICS} from './DropdownMenu.styles';
@@ -55,6 +56,8 @@ export function DropdownMenuSubMenu({
   const menu = useMenuContext();
   const layer = useLayerContext();
   const key = `astryx-submenu-${React.useId()}`;
+  // The flyout carries its menu's id, so the Android menu keys count it as the menu's own layer (menuLayerOwner).
+  const menuLayerId = useMenuLayerId();
   const flies =
     presentation === 'flyout' &&
     menu !== null &&
@@ -97,27 +100,30 @@ export function DropdownMenuSubMenu({
           padding={a.tokens.space.s1}
           onTouchStart={menu.markInside}
           a11y={{onAccessibilityEscape: () => setFlyoutOpen(false)}}
+          nativeID={menuLayerId}
           {...(base.id !== undefined ? {testID: `${base.id}-flyout`} : null)}>
-          <SurfaceContent>
-            <View style={{minWidth: MENU_METRICS.flyoutMinWidth}}>
-              <MenuViews
-                surface="popover"
-                density={menu.density}
-                title={label}
-                header={header}
-                footer={footer}
-                rowsMaxHeight={MENU_METRICS.maxHeight}
-                canFlyOut
-                close={menu.close}
-                markInside={menu.markInside}
-                focusOnOpen
-                menuTestID={
-                  base.id !== undefined ? `${base.id}-menu` : undefined
-                }>
-                {children}
-              </MenuViews>
-            </View>
-          </SurfaceContent>
+          <MenuLayerIdContext.Provider value={menuLayerId}>
+            <SurfaceContent>
+              <View style={{minWidth: MENU_METRICS.flyoutMinWidth}}>
+                <MenuViews
+                  surface="popover"
+                  density={menu.density}
+                  title={label}
+                  header={header}
+                  footer={footer}
+                  rowsMaxHeight={MENU_METRICS.maxHeight}
+                  canFlyOut
+                  close={menu.close}
+                  markInside={menu.markInside}
+                  focusOnOpen
+                  menuTestID={
+                    base.id !== undefined ? `${base.id}-menu` : undefined
+                  }>
+                  {children}
+                </MenuViews>
+              </View>
+            </SurfaceContent>
+          </MenuLayerIdContext.Provider>
         </FloatingSurface>
       ) : null,
   );

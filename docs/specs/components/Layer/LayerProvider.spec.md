@@ -19,12 +19,12 @@ verified_by:
     apps/storybook/rtl-audit/verified-not-applicable.json,
     apps/storybook/rtl-audit/targets.json,
   ]
-modules: []
+modules: [module:LayerProvider/moduleLoader]
 families: []
 design_specs: []
 architecture: [architecture:layer-runtime]
 contributing: []
-system_specs: [spec:AST-059, spec:AST-038]
+system_specs: [spec:AST-038, spec:AST-059, spec:AST-059/FR6]
 ---
 
 # LayerProvider component contract

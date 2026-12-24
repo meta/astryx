@@ -31,7 +31,7 @@ import type {ModePreference} from '../theme/internal/state';
 import type {IconAssetRegistry, NativeTheme} from '../icons/registry';
 import {HostServicesProvider, type HostServicesInput} from './hostServices';
 import {
-  NativeHostsProvider,
+  NativeHostsProviderContent,
   type NativeHostsProviderProps,
 } from './hosts/NativeHostsProvider';
 import {InsetsProvider, useInsets, type Insets4} from './insets';
@@ -39,6 +39,7 @@ import {
   SafeAreaInsetsContext,
   SafeAreaProvider,
 } from '../../platform/src/safeArea/SafeAreaProvider';
+import {reportUnknownProps} from '../../platform/src/warnings';
 
 /** A host slot: a component that wraps the app (the platform package's native root, a navigation container). */
 export type AstryxAppRootSlot = React.ComponentType<{
@@ -76,22 +77,28 @@ export interface AstryxAppRootProps {
   readonly children?: React.ReactNode;
 }
 
-export function AstryxAppRoot({
-  theme,
-  nativeTheme,
-  components,
-  mode,
-  fonts,
-  icons,
-  textScaleOverride,
-  insets,
-  chrome,
-  hostServices,
-  nativeHosts,
-  navigation: Navigation,
-  safeArea = true,
-  children,
-}: AstryxAppRootProps): React.JSX.Element {
+export function AstryxAppRoot(props: AstryxAppRootProps): React.JSX.Element {
+  if (__DEV__) {
+    reportUnknownProps('AstryxAppRoot', props);
+    // Checked under the root's name; the hosts provider it renders skips the check.
+    reportUnknownProps('AstryxAppRoot nativeHosts', props.nativeHosts);
+  }
+  const {
+    theme,
+    nativeTheme,
+    components,
+    mode,
+    fonts,
+    icons,
+    textScaleOverride,
+    insets,
+    chrome,
+    hostServices,
+    nativeHosts,
+    navigation: Navigation,
+    safeArea = true,
+    children,
+  } = props;
   const app = Navigation ? <Navigation>{children}</Navigation> : children;
   const services = (
     <HostServicesProvider
@@ -122,7 +129,9 @@ export function AstryxAppRoot({
   const hosted = ownHosts ? (
     tree
   ) : (
-    <NativeHostsProvider {...(nativeHosts ?? {})}>{tree}</NativeHostsProvider>
+    <NativeHostsProviderContent {...(nativeHosts ?? {})}>
+      {tree}
+    </NativeHostsProviderContent>
   );
   let rooted = hosted;
   return rooted;

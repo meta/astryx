@@ -272,6 +272,14 @@ export type NativeSearchBarOptions = {
   selectedScopeIndex?: number;
   /** (StackScreen revision 14) A change re-applies `text`, even when it equals the last value sent. */
   textRevision?: number;
+  /** The typed text's colour (absent: UIKit's own, following the field's interface style). */
+  textColor?: ColorValue;
+  /** The placeholder's and the magnifier glyph's colour. */
+  placeholderColor?: ColorValue;
+  /** The caret, selection and cancel control's colour. */
+  tintColor?: ColorValue;
+  /** The field's fill. */
+  fieldColor?: ColorValue;
 };
 
 /** A header subtree the bar hosts (lane L1b): a child of `AstryxStackScreen`. */

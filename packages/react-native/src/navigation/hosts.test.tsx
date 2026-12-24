@@ -2087,7 +2087,7 @@ describe('scroll target', () => {
     }
   });
 
-  it('Android: with no native bottom bar the window inset stays unpadded, and an in-flow accessory over a native bar keeps its padding (unchanged)', () => {
+  it('Android: with no native bottom bar the navigation bar is padded (gesture and 3-button, never twice on an edge the host pads), and an in-flow accessory keeps the scroll view above it', () => {
     function InFlow() {
       useReportChromeInsetWithOptions('bottom', 56, {ridesKeyboard: true});
       return null;
@@ -2111,17 +2111,49 @@ describe('scroll target', () => {
         return value;
       };
       const window = {top: 24, right: 0, bottom: 24, left: 0};
-      // A stack screen with no bottom bar: the host reports the navigation bar alone; nothing pads it.
+      // A stack screen with no bottom bar: the host reports the navigation bar alone. Android has no automatic adjustment,
+      // so the content pads it, or the last row stops under the navigation bar (gesture 24 dp, 3-button 48 dp).
+      for (const navigationBar of [24, 48]) {
+        expect(
+          read(
+            <InsetsProvider insets={{...window, bottom: navigationBar}}>
+              <ScreenInsetsProvider
+                base={{top: 88, right: 0, bottom: navigationBar, left: 0}}
+                nativeBars>
+                <ScreenScroll testID="no-bar" />
+              </ScreenInsetsProvider>
+            </InsetsProvider>,
+            'no-bar',
+          ),
+        ).toBe(navigationBar);
+      }
+      // The host pads the bottom natively (`safeAreaEdges`): the content is inside that padding, so nothing more.
+      expect(
+        read(
+          <InsetsProvider insets={{...window, bottom: 48}}>
+            <ScreenInsetsProvider
+              base={{top: 88, right: 0, bottom: 48, left: 0}}
+              paddedEdges={['bottom']}
+              nativeBars>
+              <ScreenScroll testID="padded" />
+            </ScreenInsetsProvider>
+          </InsetsProvider>,
+          'padded',
+        ),
+      ).toBe(0);
+      // An in-flow accessory on a screen with no bottom bar: it rests above the window inset, so the scroll view already
+      // ends above the navigation bar (unchanged).
       expect(
         read(
           <InsetsProvider insets={window}>
             <ScreenInsetsProvider
               base={{top: 88, right: 0, bottom: 24, left: 0}}
               nativeBars>
-              <ScreenScroll testID="no-bar" />
+              <InFlow />
+              <ScreenScroll testID="in-flow-no-bar" />
             </ScreenInsetsProvider>
           </InsetsProvider>,
-          'no-bar',
+          'in-flow-no-bar',
         ),
       ).toBe(0);
       // An in-flow accessory (a composer) over a native tab bar: it rests above the window inset and the bar, so the
@@ -2218,24 +2250,34 @@ describe('scroll target', () => {
       contentStyle = useScreenContentStyle({paddingBottom: 8});
       return null;
     }
+    // `androidScroll`: Android pads the window's bottom inset (34) under floating chrome too (no automatic adjustment;
+    // the chrome reports what it covers beyond the screen's base), unless in-flow chrome below the scroll view already
+    // keeps it above the window's inset.
     const cases: Array<{
       label: string;
       parts: React.ReactNode;
       scroll: number;
+      androidScroll: number;
     }> = [
-      {label: 'in-flow only', parts: <InFlow />, scroll: 0},
-      {label: 'floating only', parts: <Floating />, scroll: 60},
+      {label: 'in-flow only', parts: <InFlow />, scroll: 0, androidScroll: 0},
+      {
+        label: 'floating only',
+        parts: <Floating />,
+        scroll: 60,
+        androidScroll: 94,
+      },
       {
         label: 'both',
         parts: [<InFlow key="i" />, <Floating key="f" />],
         scroll: 60,
+        androidScroll: 60,
       },
     ];
     for (const os of ['ios', 'android'] as const) {
       const original = Platform.OS;
       Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       try {
-        for (const {label, parts, scroll} of cases) {
+        for (const {label, parts, scroll, androidScroll} of cases) {
           seenInsets.length = 0;
           const testID = `inflow-${os}-${label}`;
           const tree = mountLoose(
@@ -2264,11 +2306,11 @@ describe('scroll target', () => {
             ]);
             expect([label, padding]).toEqual([label, undefined]);
           } else {
-            expect([label, padding ?? 0]).toEqual([label, scroll]);
+            expect([label, padding ?? 0]).toEqual([label, androidScroll]);
             expect([
               label,
               (contentStyle as {paddingBottom?: number}).paddingBottom,
-            ]).toEqual([label, 8 + scroll]);
+            ]).toEqual([label, 8 + androidScroll]);
           }
           // Floating surfaces (toasts, overlays) still clear every bottom chrome.
           const inFlow = label === 'floating only' ? 0 : 56;
