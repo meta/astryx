@@ -9,7 +9,8 @@
  *   icon buttons; Enter applies; Escape and Cancel give the editor back its
  *   focus and selection; an invalid URL keeps focus in the field with an
  *   inline error; Cmd/Ctrl+K opens it; `promptForUrl` still replaces it.
- * @position Testing; validates the link UI of RichTextEditorToolbar.tsx
+ * @position Testing; validates the link UI of RichTextEditorToolbar.tsx,
+ *   whose popover and form live in ToolbarLinkPopover.tsx
  */
 
 import {beforeAll, describe, expect, it, vi} from 'vitest';
@@ -323,6 +324,25 @@ describe('RichTextEditorToolbar link popover', () => {
       expect(button).toHaveAttribute('aria-expanded', 'false'),
     );
     expect(editor.getRootElement()).toHaveFocus();
+  });
+
+  it('treats a refused auto-link as plain text: the Link button is not pressed and the form adds a link', async () => {
+    const editor = await renderEditor();
+    await seed(editor, {autoLinkTo: 'data:text/plain,note'});
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Link'})).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      ),
+    );
+    await openFromLinkButton();
+
+    expect(
+      screen.getByRole('dialog', {name: 'Insert link', ...h}),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', {name: 'Remove link', ...h}),
+    ).toBeNull();
   });
 
   it('offers no refused auto-link destination to edit, and stores none', async () => {

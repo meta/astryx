@@ -68,6 +68,8 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
+  controlEdgeRuleWrites,
+  hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
 import {splitTopLevelWhitespace} from './tokenReferences';
@@ -779,11 +781,19 @@ function mediaRoleRestorationValue(role: string, value: string): string {
     : 'inherit';
 }
 
+/** Scoped-alias roles whose root value the theme's color seed generated. */
+function generatedScopedRoles(theme: ThemeRuleSource): ReadonlySet<string> {
+  return hasGeneratedControlEdge(theme)
+    ? new Set(['--color-border-control'])
+    : new Set();
+}
+
 function generatedAdaptationStatusRoleDefaults(
   rootTokens: Record<string, string>,
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][][] {
   const aliases = rules.map((): [string, string][] => []);
   const rootValues = createTokenCascade(
@@ -803,6 +813,12 @@ function generatedAdaptationStatusRoleDefaults(
     ),
   }));
 
+  const controlEdgeWrites = controlEdgeRuleWrites(
+    rootTokens,
+    rootLocalTokens,
+    rules,
+    generatedRoles.has('--color-border-control'),
+  );
   for (const [index, rule] of rules.entries()) {
     const authoredRule = createTokenCascade(
       rule.tokens,
@@ -823,6 +839,11 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
+    // Each rule writes its own control edge (controlEdgeRuleWrites).
+    const controlEdge = controlEdgeWrites.get(index);
+    if (controlEdge !== undefined) {
+      aliases[index].push(['--color-border-control', controlEdge]);
+    }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.
     const ruleRoles = new Map(aliases[index]);
@@ -831,6 +852,7 @@ function generatedAdaptationStatusRoleDefaults(
       const alias = `var(${source})`;
       const rootRole = rootValues[role];
       if (
+        role === '--color-border-control' ||
         ruleRoles.has(role) ||
         authoredRule[role] !== undefined ||
         (ruleSources[source] === undefined &&
@@ -867,6 +889,7 @@ function generatedMediaStatusRoleDefaults(
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][] {
   const aliases: [string, string][] = [];
   const rootValues = createTokenCascade(
@@ -914,7 +937,8 @@ function generatedMediaStatusRoleDefaults(
         !aliases.some(([emitted]) => emitted === source)) ||
       (rootRole !== undefined &&
         !tokenValueIsAliasOf(rootRole, source) &&
-        !rootDerived.has(role))
+        !rootDerived.has(role) &&
+        !generatedRoles.has(role))
     ) {
       continue;
     }
@@ -1117,6 +1141,7 @@ function adaptationStatusRoleDefaults(
     context.theme.localTokens,
     context.rules,
     context.rootAliases,
+    generatedScopedRoles(context.theme),
   );
   return context.adaptationAliases;
 }
@@ -2663,6 +2688,7 @@ export function generateOnMediaCSS(
       theme.localTokens,
       rules,
       rootAliases,
+      generatedScopedRoles(theme),
     );
     mediaStatusRoleDefaults.set(side, statusRoleDefaults);
     const ownNames = new Set([
