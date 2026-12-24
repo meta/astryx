@@ -63,7 +63,7 @@ import {
   useEditorFocusAndDrag,
   type EditorFocusAndDrag,
 } from './useEditorFocusAndDrag';
-import {isInsertLink} from './internal/ToolbarLinkPopover';
+import {isInsertLink, registerAltF10Entry} from './internal/ToolbarLinkPopover';
 import {
   CaretLineMarker,
   useCaretLineMarker,
@@ -400,16 +400,6 @@ interface Editing extends LinkTarget {
   readonly focusEntry: object;
 }
 
-function isAltF10(event: KeyboardEvent): boolean {
-  return (
-    event.key === 'F10' &&
-    event.altKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey
-  );
-}
-
 /**
  * Cmd-click (Ctrl-click off Apple platforms) on a link opens it in a new
  * tab, and Cmd/Ctrl+K with the caret in a link calls `onEditCaretLink`.
@@ -586,26 +576,10 @@ export function RichTextEditorLinkPopoverPlugin({
         return;
       }
       showLayer();
-      const unregister = editor.registerCommand(
-        KEY_DOWN_COMMAND,
-        event => {
-          if (!isAltF10(event)) {
-            return false;
-          }
-          const first = surface.querySelector<HTMLElement>(
-            'a[href], button:not([disabled]), input',
-          );
-          if (first == null) {
-            return false;
-          }
-          event.preventDefault();
-          // A key with Alt held is no keyboard navigation to Chromium's
-          // focus heuristic, so the focus ring is asked for.
-          const options: FocusOptions = {focusVisible: true};
-          first.focus(options);
-          return true;
-        },
-        COMMAND_PRIORITY_HIGH,
+      const unregister = registerAltF10Entry(editor, () =>
+        surface.querySelector<HTMLElement>(
+          'a[href], button:not([disabled]), input',
+        ),
       );
       return () => {
         unregister();
