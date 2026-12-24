@@ -15,7 +15,7 @@
  * Accessibility: the svg is exposed as a named image (role="img"; `title` or a
  * derived default as aria-label). Its description is the subtitle, then each
  * axis title's entry. Small datasets are mirrored in a visually hidden data
- * table for screen reader users.
+ * table for screen reader users; above 100 cells a summary replaces it.
  */
 
 'use client';
@@ -200,13 +200,6 @@ function insetForTitleLabels(
   const value = Math.min(cap, Math.max(0, Math.round(inset * 64) / 64));
   return {edge, value};
 }
-
-/**
- * Maximum number of data points (rows × data keys) for which the visually
- * hidden data-table fallback is rendered. Beyond this a table is more noise
- * than signal for screen reader users, so larger charts are name-only.
- */
-const MAX_TABLE_POINTS = 100;
 
 const styles = stylex.create({
   container: {
@@ -646,11 +639,10 @@ export function Chart({
       }
     }
   }
-  const tableKeys = Array.from(tableColumnFormats.keys());
-  const showDataTable =
-    data.length > 0 &&
-    tableKeys.length > 0 &&
-    data.length * tableKeys.length <= MAX_TABLE_POINTS;
+  const tableColumns = Array.from(tableColumnFormats, ([key, format]) => ({
+    key,
+    format,
+  }));
 
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
@@ -827,7 +819,14 @@ export function Chart({
           {entry.text}
         </span>
       ))}
-      {renderDataTable()}
+      <ChartDataTable
+        data={data}
+        xKey={xKey}
+        formatXValue={formatXValue}
+        columns={tableColumns}
+        label={accessibleLabel}
+        textContext={textContext}
+      />
     </div>
   );
 
@@ -941,49 +940,6 @@ export function Chart({
       </svg>
     );
   }
-
-  function renderDataTable() {
-    if (!showDataTable) {
-      return null;
-    }
-    return (
-      <VisuallyHidden as="div">
-        <table>
-          <caption>
-            {t('@astryx.chart.dataTableCaption', {label: accessibleLabel})}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">{xKey}</th>
-              {tableKeys.map(key => (
-                <th key={key} scope="col">
-                  {key}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((d, i) => (
-              <tr key={i}>
-                <th scope="row">
-                  {formatValueText(d[xKey], formatXValue, textContext)}
-                </th>
-                {tableKeys.map(key => (
-                  <td key={key}>
-                    {formatValueText(
-                      d[key],
-                      tableColumnFormats.get(key),
-                      textContext,
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </VisuallyHidden>
-    );
-  }
 }
 
 Chart.displayName = 'Chart';
@@ -1006,4 +962,165 @@ function CategoryLabelTargets({
     getNoTargets,
   );
   return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
+}
+
+/** The most body cells a hidden table renders. Above it, a summary stands in. */
+const MAX_TABLE_CELLS = 100;
+
+interface DataTableColumn {
+  /** The data key the column reads; also its header. */
+  readonly key: string;
+  readonly format: ChartValueFormat | undefined;
+}
+
+/** One column's statistics. An extreme is the data index of its first row. */
+interface ColumnSummary {
+  readonly key: string;
+  readonly points: number;
+  readonly missing: number;
+  readonly minIndex: number | null;
+  readonly maxIndex: number | null;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/**
+ * Each column's point count, missing count and extremes, in one pass over the
+ * rows. Only a finite number takes part in the extremes; any other value is
+ * missing. A tie keeps the first row in data order.
+ */
+function summarizeColumns(
+  data: readonly Record<string, unknown>[],
+  keys: readonly string[],
+): ColumnSummary[] {
+  const missing = keys.map(() => 0);
+  const minIndex: (number | null)[] = keys.map(() => null);
+  const maxIndex: (number | null)[] = keys.map(() => null);
+  for (let i = 0; i < data.length; i++) {
+    const row = data[i];
+    for (let k = 0; k < keys.length; k++) {
+      const value = row[keys[k]];
+      if (!isFiniteNumber(value)) {
+        missing[k]++;
+        continue;
+      }
+      const low = minIndex[k];
+      if (low == null || value < (data[low][keys[k]] as number)) {
+        minIndex[k] = i;
+      }
+      const high = maxIndex[k];
+      if (high == null || value > (data[high][keys[k]] as number)) {
+        maxIndex[k] = i;
+      }
+    }
+  }
+  return keys.map((key, k) => ({
+    key,
+    points: data.length,
+    missing: missing[k],
+    minIndex: minIndex[k],
+    maxIndex: maxIndex[k],
+  }));
+}
+
+interface ChartDataTableProps {
+  readonly data: readonly Record<string, unknown>[];
+  readonly xKey: string;
+  readonly formatXValue: ChartValueFormat | undefined;
+  readonly columns: readonly DataTableColumn[];
+  /** The chart's resolved accessible name. */
+  readonly label: string;
+  readonly textContext: ValueTextContext;
+}
+
+/**
+ * The chart's text alternative: a visually hidden table with a row per data
+ * row and a column per value key while it renders at most 100 cells, and a
+ * summary of each column in its place above that. A chart with no rows or no
+ * value columns has neither.
+ */
+function ChartDataTable({
+  data,
+  xKey,
+  formatXValue,
+  columns,
+  label,
+  textContext,
+}: ChartDataTableProps) {
+  const t = useTranslator();
+  if (data.length === 0 || columns.length === 0) {
+    return null;
+  }
+  const xText = (index: number) =>
+    formatValueText(data[index][xKey], formatXValue, textContext);
+
+  if (data.length * columns.length <= MAX_TABLE_CELLS) {
+    return (
+      <VisuallyHidden as="div">
+        <table>
+          <caption>{t('@astryx.chart.dataTableCaption', {label})}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{xKey}</th>
+              {columns.map(({key}) => (
+                <th key={key} scope="col">
+                  {key}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((d, i) => (
+              <tr key={i}>
+                <th scope="row">{xText(i)}</th>
+                {columns.map(({key, format}) => (
+                  <td key={key}>
+                    {formatValueText(d[key], format, textContext)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
+    );
+  }
+
+  const summaries = summarizeColumns(
+    data,
+    columns.map(column => column.key),
+  );
+  return (
+    <VisuallyHidden as="div">
+      <p>{t('@astryx.chart.dataSummaryCaption', {label})}</p>
+      <ul>
+        {summaries.map((summary, k) => {
+          const {format} = columns[k];
+          const valueText = (index: number) =>
+            formatValueText(data[index][summary.key], format, textContext);
+          return (
+            <li key={summary.key}>
+              {summary.minIndex == null || summary.maxIndex == null
+                ? t('@astryx.chart.dataSummaryEntryNoValues', {
+                    name: summary.key,
+                    points: summary.points,
+                    missing: summary.missing,
+                  })
+                : t('@astryx.chart.dataSummaryEntry', {
+                    name: summary.key,
+                    points: summary.points,
+                    min: valueText(summary.minIndex),
+                    minPlace: xText(summary.minIndex),
+                    max: valueText(summary.maxIndex),
+                    maxPlace: xText(summary.maxIndex),
+                    missing: summary.missing,
+                  })}
+            </li>
+          );
+        })}
+      </ul>
+    </VisuallyHidden>
+  );
 }
