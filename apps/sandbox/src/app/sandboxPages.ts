@@ -353,6 +353,12 @@ export const categories: SandboxCategory[] = [
           'Every motion proposal as a working before-and-after, with the durations, curves and springs tunable live',
       },
       {
+        name: 'Device Explorer',
+        href: '/pages/device-explorer/',
+        description:
+          'Pick or describe a device by its inputs and outputs and see how components resolve on it, with coverage over every device',
+      },
+      {
         name: 'TopoIcon Playground',
         href: '/pages/topoicon-playground/',
         description:
