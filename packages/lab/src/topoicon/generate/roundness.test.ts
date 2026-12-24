@@ -40,23 +40,29 @@ const SHARP = {cornerScale: 0, endRound: 0};
 const LEVELS = {round: ROUND, crisp: CRISP, sharp: SHARP};
 
 const roundness = (paths: ExactPath[], params: RoundnessParams) =>
-  morph(paths, strokesOf(paths), params);
+  morph(paths, strokesOf(paths, params), params);
 
 interface Drawing {
   id: string;
+  /** Parameters of the icon set: the stroke width it is drawn at. */
+  set: Partial<Record<string, number>>;
   paths: ExactPath[];
   prepared: PreparedRoundness;
 }
 
 const DRAWINGS: Drawing[] = [
-  ['lucide', 'lucide-tests.bin'],
-  ['heroicons', 'heroicons-tests.bin'],
-].flatMap(([set, file]) =>
+  {set: 'lucide', file: 'lucide-tests.bin', solidStrokeWidth: 2},
+  {set: 'heroicons', file: 'heroicons-tests.bin', solidStrokeWidth: 1.5},
+].flatMap(({set, file, solidStrokeWidth}) =>
   ['outline', 'filled'].flatMap(variant =>
     exactPathsOf(file, variant).map(({name, paths}) => ({
       id: `${set} ${variant} ${name}`,
+      set: {solidStrokeWidth},
       paths,
-      prepared: prepareRoundness(paths, strokesOf(paths)),
+      prepared: prepareRoundness(
+        paths,
+        strokesOf(paths, resolveRoundnessParams({solidStrokeWidth})),
+      ),
     })),
   ),
 );
@@ -337,7 +343,7 @@ describe('roundness: corners', () => {
     ];
     const out = roundness(
       solid,
-      resolveRoundnessParams({...SHARP, tipLimit: 3}),
+      resolveRoundnessParams({...SHARP, tipLimit: 3, solidStrokeWidth: 2}),
     );
     const [outer, slot] = polygons(out);
     const h = (l: Loop) => bounds([l]).y1 - bounds([l]).y0;
@@ -477,10 +483,81 @@ describe('roundness: softer corners', () => {
   });
 });
 
+describe('roundness: sharp corners keep the drawing whole', () => {
+  // A point that turns 120 degrees: drawn radius 1, drawn tip at x = 17.4.
+  const POINT = 'M8 5.996L16.9 11.134A1 1 0 0 1 16.9 12.866L8 18.004Z';
+
+  it('stops at the sharpest setting that keeps every part', () => {
+    // The point would grow into the bar.
+    const paths: ExactPath[] = [
+      {rule: 'evenodd', d: POINT + 'M18 4H20V20H18Z'},
+    ];
+    const data = strokesOf(paths);
+    expect(data.sharpLimit).toBeGreaterThan(0);
+    expect(data.sharpLimit).toBeLessThan(1);
+    const sharp = resolveRoundnessParams(SHARP);
+    const drawn = topology(paths);
+    expect(topology(morph(paths, {...data, sharpLimit: 0}, sharp))).not.toBe(
+      drawn,
+    );
+    expect(topology(morph(paths, data, sharp))).toBe(drawn);
+    // A softer setting than the limit is not changed.
+    const soft = resolveRoundnessParams(ROUND);
+    expect(morph(paths, data, soft)).toEqual(
+      morph(paths, {...data, sharpLimit: 0}, soft),
+    );
+  });
+
+  it('a hole does not grow into the side ahead of it', () => {
+    const paths: ExactPath[] = [
+      {rule: 'evenodd', d: 'M2 3H19.4V21H2Z' + POINT},
+    ];
+    const params = resolveRoundnessParams({...SHARP, strokeWidth: 2});
+    const out = morph(paths, strokesOf(paths, params), params);
+    const right = (p: ExactPath[]) => bounds([polygons(p)[1]]).x1;
+    expect(right(paths)).toBeCloseTo(17.4, 2);
+    expect(right(out)).toBeLessThan(17.55);
+  });
+
+  it('only the pinched fixture needs the limit', () => {
+    expect(
+      DRAWINGS.filter(d => d.prepared.sharpLimit > 0).map(d => d.id),
+    ).toEqual([PINCHED]);
+  });
+});
+
+describe('roundness: a set drawn at 1.5', () => {
+  it('Heroicons: finds the line ends at their own width', () => {
+    for (const name of ['minus', 'plus', 'check']) {
+      const d = drawing('heroicons outline ' + name);
+      const ends = d.prepared.drawing.loops.flatMap(
+        l => l.features?.filter(f => f.end) ?? [],
+      );
+      expect(ends.length, name).toBe(name === 'plus' ? 4 : 2);
+      for (const f of ends) {
+        expect(Math.abs(f.end - 1.5), name).toBeLessThan(0.15);
+      }
+      expect(arcRadii(styled(d, SHARP)), name).toEqual([]);
+    }
+  });
+
+  it('Heroicons: a filled drawing without strokes uses the given width', () => {
+    const {paths} = drawing('heroicons filled folder');
+    const widthOf = (params: Partial<Record<string, number>>) => {
+      const P = resolveRoundnessParams(params);
+      return prepareRoundness(paths, strokesOf(paths, P), P).drawing
+        .strokeWidth;
+    };
+    expect(widthOf({solidStrokeWidth: 1.5})).toBe(1.5);
+    expect(widthOf({}), 'no width is assumed').toBe(0);
+  });
+});
+
 describe('roundness: stored stroke data', () => {
   it('survives JSON and gives the same result', () => {
     for (const d of DRAWINGS.slice(0, 20)) {
-      const stored = JSON.parse(JSON.stringify(strokesOf(d.paths)));
+      const data = strokesOf(d.paths, resolveRoundnessParams(d.set));
+      const stored = JSON.parse(JSON.stringify(data));
       expect(
         morph(d.paths, stored, resolveRoundnessParams(SHARP)),
         d.id,
@@ -610,7 +687,7 @@ describe('roundness: the variant build', () => {
 
   it('reads the stroke data stored with the drawn source, on that source only', () => {
     // Data with a wrong number of contours show whether the morph reads them.
-    const wrong = {width: 2, contours: []};
+    const wrong = {width: 2, contours: [], sharpLimit: 0};
     const build = (morphs: Array<[string, Record<string, number>]>) =>
       materialize(
         {
@@ -665,7 +742,12 @@ describe('roundness: the variant build', () => {
     visit(path.join(src, 'IconNext', 'index.ts'));
     const loaded = [...seen].map(f => path.basename(f, '.ts'));
     expect(loaded).toContain('decoder');
-    for (const name of ['strokeGraph', 'cornerFeatures', 'roundness']) {
+    for (const name of [
+      'strokeGraph',
+      'cornerFeatures',
+      'topology',
+      'roundness',
+    ]) {
       expect(loaded).not.toContain(name);
     }
   });

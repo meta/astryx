@@ -23,6 +23,7 @@
 
 import {
   DETECT_PARAMS,
+  cornerCentre,
   findFeatures,
   type Corner,
   type CutCorner,
@@ -42,6 +43,7 @@ import {
   GRAPH_PARAMS,
   along,
   distance,
+  dot,
   flattenSegment,
   outlineLoops,
   strokeDataOf,
@@ -51,18 +53,20 @@ import {
   type OutlineLoop,
   type StrokeData,
 } from './strokeGraph';
+import {countParts} from './topology';
 import type {Bounds} from './geometry';
 import type {ExactPath, Point} from '../format/types';
 
 const DEG = Math.PI / 180;
 /** Stored loops are rounded to 0.1 units; positions this close are the same. */
 const SAME_PLACE = 0.2;
+/** How much thinner than the stroke the ink ahead of a corner may get. */
+const WALL_TOLERANCE = 0.1;
 
 /** Every tuning number of the roundness morph. */
 export const PARAMS = {
   ...GRAPH_PARAMS,
   ...DETECT_PARAMS,
-  solidStrokeWidth: {...GRAPH_PARAMS.solidStrokeWidth, default: 2},
   cornerScale: {
     type: 'number',
     default: 1,
@@ -153,32 +157,75 @@ export function resolveRoundnessParams(
   return resolveTable(PARAMS, 'roundness', levels);
 }
 
+/** What the morph needs to know of a drawing, as plain JSON data. */
+export interface RoundnessData extends StrokeData {
+  /**
+   * The sharpest setting that keeps every part and hole, from 0 (fully
+   * sharp) to 1 (as drawn). cornerScale and endRound stop there.
+   */
+  sharpLimit: number;
+}
+
 /** The analysis of a drawing. Cache it to build several levels. */
 export interface PreparedRoundness {
   paths: readonly ExactPath[];
   drawing: DrawingFeatures;
+  sharpLimit: number;
 }
 
-/** Computes the stroke data of a drawing. Slow: store the result. Only the graph parameters matter here. */
+/** Finds how sharp a drawing can become, in steps from the drawn corners. */
+function findSharpLimit(
+  prepared: PreparedRoundness,
+  P: RoundnessParams,
+): number {
+  const STEPS = 10;
+  const drawn = countParts(prepared.paths);
+  for (let step = STEPS - 1; step >= 0; step--) {
+    const level = step / STEPS;
+    const {parts, holes} = countParts(
+      applyRoundness(prepared, {...P, cornerScale: level, endRound: level}),
+    );
+    if (parts !== drawn.parts || holes !== drawn.holes) {
+      return (step + 1) / STEPS;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Computes the stroke data of a drawing. Slow: store the result. The style
+ * parameters cornerScale and endRound do not matter here. Give
+ * solidStrokeWidth, the stroke width of the icon set, for a drawing that can
+ * be all solids.
+ */
 export function strokesOf(
   paths: readonly ExactPath[],
   params?: RoundnessParams,
-): StrokeData {
+): RoundnessData {
+  const P = params ?? resolveRoundnessParams();
   const loops = outlineLoops(paths);
-  return strokeDataOf(
-    loops,
-    strokeGraph(loops, params ?? resolveRoundnessParams()),
-  );
+  const data = {
+    ...strokeDataOf(loops, strokeGraph(loops, P)),
+    sharpLimit: 0,
+  };
+  return {
+    ...data,
+    sharpLimit: findSharpLimit(prepareRoundness(paths, data, P), P),
+  };
 }
 
 /** Finds the corners and line ends once. Only the detection parameters matter here. */
 export function prepareRoundness(
   paths: readonly ExactPath[],
-  strokes: StrokeData,
+  strokes: RoundnessData,
   params?: RoundnessParams,
 ): PreparedRoundness {
   const P = params ?? resolveRoundnessParams();
-  return {paths, drawing: findFeatures(outlineLoops(paths), strokes, P)};
+  return {
+    paths,
+    drawing: findFeatures(outlineLoops(paths), strokes, P),
+    sharpLimit: strokes.sharpLimit,
+  };
 }
 
 // ----------------------------------------------------------------- radii
@@ -216,7 +263,70 @@ function centrelineRadius(c: Corner, strokeWidth: number): number {
   return c.radius > 0 ? c.radius + half : 0;
 }
 
-/** The radius of a corner that gets sharper: cornerScale below 1. */
+function distanceToOutline(p: Point, points: readonly Point[]): number {
+  return points.reduce((least, b, i) => {
+    const a = points[(i || points.length) - 1];
+    const ab = sub(b, a);
+    const t = dot(sub(p, a), ab) / (dot(ab, ab) || 1);
+    return Math.min(
+      least,
+      distance(p, along(a, ab, Math.max(0, Math.min(1, t)))),
+    );
+  }, Infinity);
+}
+
+/**
+ * A corner with ink ahead of its tip and no mate, such as the end of a hole
+ * against a side of the drawing. It gets sharper only while the ink ahead
+ * keeps the stroke width, or the drawn width where that is less.
+ */
+function wallRadius(
+  c: Corner,
+  radius: number,
+  others: ReadonlyArray<readonly Point[]>,
+  strokeWidth: number,
+): number {
+  const STEPS = 16;
+  const reach = 1 / Math.cos(c.turn / 2) - 1;
+  const {out} = cornerCentre(c, 0);
+  const wall = (r: number): number => {
+    const tip = along(c.tip, out, -r * reach);
+    return Math.min(...others.map(points => distanceToOutline(tip, points)));
+  };
+  const least = Math.min(strokeWidth, wall(c.radius)) - WALL_TOLERANCE;
+  let safe = c.radius;
+  for (let i = 1; i <= STEPS; i++) {
+    const r = c.radius + ((radius - c.radius) * i) / STEPS;
+    if (wall(r) < least) {
+      break;
+    }
+    safe = r;
+  }
+  return safe;
+}
+
+/** The radii of sharper corners: cornerScale below 1. */
+function sharperRadii(
+  {loops, corners, strokeWidth}: DrawingFeatures,
+  P: RoundnessParams,
+): Map<Corner, number> {
+  const radii = new Map(
+    corners.map(c => [c, sharperRadius(c, strokeWidth, P)]),
+  );
+  const outlines = loops.map(l => pointsOf(l.loop.segs));
+  loops.forEach(({features}, i) => {
+    const others = outlines.filter((_, j) => j !== i);
+    features?.forEach(({corner: c}) => {
+      const radius = c ? (radii.get(c) ?? 0) : 0;
+      if (c && c.turn < 0 && !c.mate && radius < c.radius && others.length) {
+        radii.set(c, wallRadius(c, radius, others, strokeWidth));
+      }
+    });
+  });
+  return radii;
+}
+
+/** The radius of a corner that gets sharper, before the ink ahead of it is known. */
 function sharperRadius(
   c: Corner,
   strokeWidth: number,
@@ -335,16 +445,10 @@ export function cornerRadii(
   drawing: DrawingFeatures,
   P: RoundnessParams,
 ): Map<Corner, number> {
-  return P.cornerScale > 1
-    ? softerRadii(drawing, P)
-    : new Map(
-        drawing.corners.map(c => [
-          c,
-          P.cornerScale === 1
-            ? c.radius
-            : sharperRadius(c, drawing.strokeWidth, P),
-        ]),
-      );
+  if (P.cornerScale === 1) {
+    return new Map(drawing.corners.map(c => [c, c.radius]));
+  }
+  return P.cornerScale > 1 ? softerRadii(drawing, P) : sharperRadii(drawing, P);
 }
 
 // -------------------------------------------------------------- contours
@@ -715,10 +819,15 @@ function fitToBox(
 
 /** Applies one roundness to a prepared drawing. */
 export function applyRoundness(
-  {paths, drawing}: PreparedRoundness,
+  {paths, drawing, sharpLimit}: PreparedRoundness,
   params?: RoundnessParams,
 ): ExactPath[] {
-  const P = params ?? resolveRoundnessParams();
+  const asked = params ?? resolveRoundnessParams();
+  const P = {
+    ...asked,
+    cornerScale: Math.max(asked.cornerScale, sharpLimit),
+    endRound: Math.max(asked.endRound, sharpLimit),
+  };
   if (P.cornerScale === 1 && P.endRound === 1) {
     return paths.map(p => ({...p}));
   }
@@ -758,7 +867,7 @@ export function applyRoundness(
 /** The roundness morph. `strokes` is the stored result of `strokesOf(paths)`. */
 export function roundness(
   paths: readonly ExactPath[],
-  strokes: StrokeData,
+  strokes: RoundnessData,
   params?: RoundnessParams,
 ): ExactPath[] {
   const P = params ?? resolveRoundnessParams();

@@ -26,8 +26,8 @@ import {
   resolveRoundnessParams,
   roundness,
   strokesOf,
+  type RoundnessData,
 } from './roundness';
-import type {StrokeData} from './strokeGraph';
 import type {ExactPath, Morph} from '../format/types';
 
 /** Set-level parameters: one flat table; each morph reads its own names. */
@@ -41,14 +41,14 @@ export type MorphFn = (
   paths: readonly ExactPath[],
   params: Readonly<Record<string, number>>,
   setParams?: SetParams,
-  strokes?: StrokeData,
+  strokes?: RoundnessData,
 ) => ExactPath[];
 
 /** How one variant is stored. */
 export interface VariantRecord {
   exact?: ExactPath[];
   /** Stroke data of `exact`, from `strokesOf`. */
-  strokes?: StrokeData;
+  strokes?: RoundnessData;
   morphs?: Morph[];
   delta?: Uint8Array;
 }

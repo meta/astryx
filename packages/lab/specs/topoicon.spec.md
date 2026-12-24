@@ -147,6 +147,10 @@ invariant says otherwise.
     most `tipLimit` (1u) past its drawn tip. No tip leaves the frame.
     Generated sharp corners are the default; a drawn sharp variant overrides
     them.
+  - A corner of a hole without an edge across the ink gets sharper only while
+    the ink ahead of it keeps the stroke width. A drawing that would still
+    gain or lose a part or a hole stops at the sharpest setting, in steps of
+    0.1, that keeps them all.
   - Softer corners (`k` above 1): radii stay concentric. The two edges of a
     stroke corner, and other corners with the same arc centre and direction,
     form one group. Every radius in a group grows by `r·(k − 1)`, or by less
@@ -159,7 +163,8 @@ invariant says otherwise.
     its stroke width; a box that does not grow is not scaled. The number of
     parts and holes stays the same.
   - The morph takes the drawing's stored stroke data as an input. The data
-    are plain JSON: the stroke width, and the line ends of each contour. In a
+    are plain JSON: the stroke width, the line ends of each contour and the
+    sharpest safe setting. The width is measured or given, never assumed. In a
     drawing of strokes, nodes minus edges of the stroke graph equals parts
     minus holes.
 
@@ -243,8 +248,9 @@ Paths are under `packages/lab/src/topoicon/`.
   transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
   modulation, point deltas and the fill morph; `strokeGraph.ts`,
-  `cornerFeatures.ts` and `roundness.ts`: the stroke graph, the corners and
-  line ends of a contour, and the roundness morph; `iconSet.ts`, `axes.ts`,
+  `cornerFeatures.ts`, `topology.ts` and `roundness.ts`: the stroke graph, the
+  corners and line ends of a contour, the count of parts and holes, and the
+  roundness morph; `iconSet.ts`, `axes.ts`,
   `glyphTypes.ts`, `iconCache.ts` and `themeEntries.ts`: icon sets, typed
   axes and the render cache; `colorRoles.ts`, `pixel.ts`, `modifiers.ts`,
   `modifierRaster.ts` and `masterLint.ts`: colour roles, the pixel grid,
@@ -273,7 +279,7 @@ Paths are under `packages/lab/src/topoicon/`.
 | INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
 | INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
 | INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
-| INV12      | `strokeGraph.test.ts`, `roundness.test.ts`                            | An unpaired stroke or arcs off one centre     |
+| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `roundness.test.ts`        | An unpaired stroke or arcs off one centre     |
 | INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
 | INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
 | INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |
