@@ -700,6 +700,24 @@ describe("a trainer pass for the review app's own pull requests", () => {
     ).toBe(false);
   });
 
+  it("gives no trainer pass for an approval an agent posted as an owner (#15155's shape)", () => {
+    const engOwners = ['cixzhang', 'engineer'];
+    const passed = reviews =>
+      trainerPassed({reviews, headSha: HEAD, headPushedAt: PUSHED, engOwners});
+    const agent = {
+      ...review('cixzhang', 'APPROVED'),
+      body: "(Posted by Cindy's agent.) Approving at this head.",
+    };
+    expect(passed([agent])).toBe(false);
+    // Leading white space does not hide the prefix; the match is exact.
+    expect(passed([{...agent, body: `\n  ${agent.body}`}])).toBe(false);
+    expect(
+      passed([{...agent, body: "(posted by cindy's agent.) lower case"}]),
+    ).toBe(true);
+    expect(passed([{...agent, body: 'Looks good.'}])).toBe(true);
+    expect(passed([agent, review('engineer', 'APPROVED')])).toBe(true);
+  });
+
   it('clears with the text review-clear owns, so review-clear re-gates a withdrawn trainer pass', () => {
     const clear = readFileSync(
       fileURLToPath(new URL('../workflows/review-clear.yml', import.meta.url)),

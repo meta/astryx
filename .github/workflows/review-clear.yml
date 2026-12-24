@@ -241,9 +241,14 @@ jobs:
             let shownSatisfied = false;
             let appRequestsToDismiss = [];
             try {
-              const reviews = await github.paginate(github.rest.pulls.listReviews, {
+              const listed = await github.paginate(github.rest.pulls.listReviews, {
                 owner, repo, pull_number: prNumber, per_page: 100,
               });
+              // The review app's own pull request needs a trainer pass: an
+              // approval an agent posted is not one (withoutAgentApprovals).
+              const reviews = decision.needsTrainerPass({author: full.user.login, reviewApp})
+                ? decision.withoutAgentApprovals(listed)
+                : listed;
               const headPushedAt = await decision.readHeadPushedAt({
                 github, owner, repo, sha: headSha,
               });

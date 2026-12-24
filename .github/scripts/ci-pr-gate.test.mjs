@@ -40,6 +40,7 @@ const workflows = fs
 // The jobs that report a required context (build, test, docsite-test, lint).
 const REQUIRED = {
   'ci.yml': ['build', 'docsite-test', 'test'],
+  'install-result.yml': ['install-result'],
   'lint.yml': ['lint'],
 };
 
@@ -143,6 +144,7 @@ describe('pull-request CI gate (spec:AST-030 FR17)', () => {
       'cli-smoke-test.yml',
       'codemod-verify.yml',
       'crowdin-download.yml',
+      'install-result.yml',
       'internal-registry.yml',
       'lint.yml',
       'perf-nightly.yml',

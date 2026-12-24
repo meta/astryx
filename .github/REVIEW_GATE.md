@@ -16,7 +16,9 @@ neutral yellow "waiting" signal, not a red failure).
 | **The review app** (`REVIEW_APP`) | trainer pass                                    | trainer pass                               | trainer pass      |
 
 - **The review app's own pull requests** need a trainer pass: an engineering
-  owner's approval of the exact head. The app cannot approve its own work.
+  owner's approval of the exact head. The app cannot approve its own work. An
+  approval an agent posted under an owner's login (its body opens with
+  `(Posted by Cindy's agent.)`) is not a trainer pass.
 - **Code review is the only hard gate.** It shows up as the `review-required`
   status: `pending` (🟡, blocks the merge), `failure` (🔴, a request for
   changes at the head blocks the merge), or `success` (🟢).
@@ -56,8 +58,11 @@ family, design, or system spec needs a spec owner's approval of its content
 after code review: `pending`, never red, with `⏳ Waiting for human spec
 approval: …` naming who can approve. ENGOWNERS approve every record kind;
 design and theme records also accept DESIGNOWNERS. Approve with
-`/approve-spec <full-sha>` at the start of a comment (the trigger matches the
-raw body) or a non-author review; `/revoke-spec` withdraws. The gate's details
+`/approve-spec <full-sha>` or a non-author review; `/revoke-spec` withdraws.
+The command must be the whole comment, from its first character: the workflow
+starts only for a body that begins with the command, and the gate then reads
+only a body that, trimmed, is exactly `/approve-spec <full-sha>`. A comment
+that adds a reason decides nothing; post any reason in a separate comment. The gate's details
 give the command to copy and why an approval no longer counts; it posts no
 comments. `spec-owner-approval` records the spec decision the other writers read.
 

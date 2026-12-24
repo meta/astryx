@@ -920,6 +920,57 @@ describe('review-clear: only an engineering owner clears a change in React Nativ
 });
 
 describe("review-clear re-gates a trainer pass on the review app's own pull request (spec:AST-030 FR15)", () => {
+  const trainerGate = gateStatus(
+    'pending',
+    "Waiting on code review: a trainer pass, an engineering owner's approval of this exact head.",
+  );
+  const agentApproval = {
+    ...review('APPROVED'),
+    body: "(Posted by Cindy's agent.) Approving at this head.",
+  };
+
+  it('does not clear the trainer pass on an approval an agent posted as an owner', async () => {
+    const h = harness([agentApproval], {
+      statuses: [trainerGate],
+      reviewApp: APP,
+      author: {login: APP, type: 'Bot'},
+    });
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("clears it on a person's approval of the exact head", async () => {
+    const h = harness([agentApproval, review('APPROVED')], {
+      statuses: [trainerGate],
+      reviewApp: APP,
+      author: {login: APP, type: 'Bot'},
+    });
+
+    await run(h);
+
+    expect(h.calls).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        input: expect.objectContaining({state: 'success'}),
+      }),
+    );
+  });
+
+  it("still counts an agent-posted approval on another author's pull request", async () => {
+    const h = harness([agentApproval]);
+
+    await run(h);
+
+    expect(h.calls).toContainEqual(
+      expect.objectContaining({
+        type: 'status',
+        input: expect.objectContaining({state: 'success'}),
+      }),
+    );
+  });
+
   it.each([
     ['a request for changes', 'CHANGES_REQUESTED'],
     ['a dismissal', 'DISMISSED'],

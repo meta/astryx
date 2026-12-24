@@ -1,0 +1,121 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# install-result: a pull request that changes its dependencies names every
+# package that links a command. It passes at once ("no dependency change")
+# unless the pull request changes pnpm-lock.yaml, pnpm-workspace.yaml or a
+# package.json. Then it installs the head and its merge base with main the same
+# safe way (`pnpm install --frozen-lockfile --ignore-scripts
+# --ignore-pnpmfile`) and compares the installed packages whose package.json
+# declares `bin`, and the lockfile's `hasBin` entries
+# (.github/scripts/install-result.mjs). A change the title or body does not
+# name, or a head lockfile that lost a package's `hasBin`, fails it.
+#
+# pull_request with a read-only token and no secret: it installs the pull
+# request's dependencies, as every CI install already does. It reads the title
+# and body when it runs, so after the body names a package, re-run the job. A
+# draft runs nothing; an outside contributor's pull request without `ci:run`
+# reports under a waiting name, so a required check waits instead of passing
+# (spec:AST-030 FR7, FR17).
+name: Install result
+
+on:
+  pull_request:
+    branches: ['main']
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: install-result-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  install-result:
+    name: ${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'install-result (waiting for the ci:run label)' || 'install-result' }}
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Why this run reports no `install-result` check, or empty when it runs.
+      WITHHELD: "${{ github.event_name == 'pull_request' && !(github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')) && 'Waiting for a maintainer''s ci:run label: an outside contributor''s pull request runs CI once a maintainer adds it (spec:AST-030 FR17).' || '' }}"
+    steps:
+      # A run that does not run its check reports this job under another name
+      # (see the job's name), so the required check waits as expected instead
+      # of failing or passing (spec:AST-030 FR7).
+      - name: Say why this run does not report the check
+        if: env.WITHHELD != ''
+        run: |
+          echo "::notice title=Not run::$WITHHELD"
+          echo "$WITHHELD" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Find whether the pull request changes its dependencies
+        if: env.WITHHELD == ''
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+          listed=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename' | wc -l | tr -d ' ')
+          deps=false
+          if grep -Eq '(^|/)(pnpm-lock\.yaml|pnpm-workspace\.yaml|package\.json)$' <<<"$files"; then deps=true; fi
+          # A file list GitHub cannot give in full may hide a dependency file.
+          if [ "$listed" -lt "$CHANGED_FILES" ]; then deps=true; fi
+          echo "deps=$deps" >> "$GITHUB_OUTPUT"
+          if [ "$deps" = false ]; then
+            echo "install-result: no dependency change"
+            exit 0
+          fi
+          mb=$(gh api "repos/$REPO/compare/$BASE_SHA...$HEAD_SHA" --jq '.merge_base_commit.sha')
+          echo "merge_base=$mb" >> "$GITHUB_OUTPUT"
+
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        uses: ./.github/actions/setup
+        with:
+          install: 'false'
+
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: .install-result/head
+          persist-credentials: false
+
+      - if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.scope.outputs.merge_base }}
+          path: .install-result/base
+          persist-credentials: false
+
+      - name: Install the head and its merge base
+        if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        run: |
+          set -euo pipefail
+          for tree in base head; do
+            (cd ".install-result/$tree" && pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile)
+          done
+
+      - name: Compare the packages that link a command
+        if: env.WITHHELD == '' && steps.scope.outputs.deps == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # The title and body as they read now, so a re-run sees an edit.
+          gh api "repos/$REPO/pulls/$PR" --jq '.title + "\n\n" + (.body // "")' > "$RUNNER_TEMP/text.txt"
+          node .github/scripts/install-result.mjs --base .install-result/base --head .install-result/head --text-file "$RUNNER_TEMP/text.txt"
