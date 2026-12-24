@@ -56,7 +56,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Resolves what a polymorphic component should render as, in one place: href wins, then onClick, then an interactive trigger context supplied by a parent (Popover, DropdownMenu and friends), then inert. Use it in any component that is sometimes a link, sometimes a button, and sometimes plain content; Token, Thumbnail, Item and ClickableCard all do. Because context is part of the resolution, a component built on it becomes a valid trigger for new surfaces without changing.',
+      'Resolves what a polymorphic component should render as, in one place: href wins, then onClick, then an interactive trigger context supplied by a parent (Popover, DropdownMenu and friends), then inert. Use it in any component that is sometimes a link, sometimes a button, and sometimes plain content; Token and Link do. Because context is part of the resolution, a component built on it becomes a valid trigger for new surfaces without changing. `useInteractiveRoleContext()` returns only the role a parent trigger supplies, or null without one; most components should call useInteractiveRole, which already reads it.',
     bestPractices: [
       {
         guidance: true,
@@ -66,7 +66,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Pass isDisabled through rather than dropping the href yourself; the hook already keeps disabled links out of the tab order.',
+          'Pass isDisabled through rather than dropping the href yourself; the hook already stops a disabled href from resolving to a link. It returns only a role, so disable the element it resolves to yourself.',
       },
       {
         guidance: false,
@@ -75,7 +75,7 @@ export const docs = {
       },
     ],
   },
-  relatedComponents: ['Token', 'Thumbnail', 'Item', 'ClickableCard'],
+  relatedComponents: ['Token', 'Link'],
   relatedHooks: ['useClickableContainer'],
   importPath: '@astryxdesign/core/hooks',
   category: 'interaction',
@@ -97,7 +97,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'For components that are sometimes link, sometimes button, sometimes plain content (Token, Thumbnail, Item, ClickableCard). Context-aware, so consumers become valid triggers for new surfaces w/o changing.',
+      'For components that are sometimes link, sometimes button, sometimes plain content (Token, Link). Context-aware, so consumers become valid triggers for new surfaces w/o changing. `useInteractiveRoleContext()` → parent-supplied role or null; prefer useInteractiveRole (reads it already).',
     bestPractices: [
       {
         guidance: true,

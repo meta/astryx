@@ -36,9 +36,8 @@
  *     a `horizontal-labels` FormLayout, so the wrapper is the only box that
  *     can carry the style. With type information the rule reads the child's
  *     props; without it, it skips the family's members, read from the
- *     family record (`input-field-family-members.js`). Without types, the
- *     fallback skips `family:input-fields` members only; CheckboxList,
- *     RadioList and Slider, which FR10 also binds, are typed-path only.
+ *     family record (`input-field-family-members.js`), and CheckboxList,
+ *     RadioList and Slider, which FR10 also binds.
  *   - the styles it applies contain no *structural* property (`display`, the
  *     flex/grid container properties, `gap`, `padding`). Those change the
  *     child's own formatting context rather than just its box, so the wrapper
@@ -105,6 +104,12 @@ const STRUCTURAL_PROPERTIES = new Set([
   'paddingInlineStart',
   'paddingInlineEnd',
 ]);
+
+/**
+ * Field-composed controls that are not `family:input-fields` members but that
+ * its FR10 also binds, so the fallback without type information skips them too.
+ */
+const FR10_BOUND_NON_MEMBERS = new Set(['CheckboxList', 'RadioList', 'Slider']);
 
 /**
  * Components with no root DOM element to receive `xstyle` — providers and
@@ -262,8 +267,9 @@ const rule = {
      * cannot take one. A type the rule cannot read (an `any` or `unknown`
      * component, or props that are `any`, `unknown`, an index signature, or a
      * union with any such member or an `xstyle` member) counts as yes, so the
-     * rule still reports. Without types, every component except a
-     * family:input-fields member, matched by its imported name.
+     * rule still reports. Without types, every component except the
+     * family:input-fields members, CheckboxList, RadioList and Slider, matched
+     * by imported name.
      */
     function childTakesXstyle(child) {
       if (checker != null) {
@@ -289,16 +295,18 @@ const rule = {
         );
         return propsTakeXstyle(propsType);
       }
-      return !inputFieldFamilyMembers().has(
-        importedComponentName(child.openingElement.name),
+      const name = importedComponentName(child.openingElement.name);
+      return (
+        !inputFieldFamilyMembers().has(name) &&
+        !FR10_BOUND_NON_MEMBERS.has(name)
       );
     }
 
     /**
      * The name a JSX tag's component has where it is exported: the imported
      * name for `import {Selector as S}`, and the last segment for
-     * `<Core.Selector>`. A default import gives no name, because no
-     * family:input-fields member has a default export.
+     * `<Core.Selector>`. A default import gives no name, because none of the
+     * controls the fallback skips has a default export.
      */
     function importedComponentName(nameNode) {
       if (nameNode.type === 'JSXMemberExpression') {

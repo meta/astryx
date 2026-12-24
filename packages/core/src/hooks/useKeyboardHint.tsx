@@ -36,12 +36,9 @@ import {
 import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
+import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
 registerEnglishFallback(english);
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type KeyboardHintOrientation = 'horizontal' | 'vertical' | 'both';
 
@@ -104,10 +101,6 @@ export interface UseKeyboardHintReturn {
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 const ARROW_HINT_KEYS: Record<
@@ -118,10 +111,6 @@ const ARROW_HINT_KEYS: Record<
   vertical: ['up', 'down'],
   both: ['left', 'right', 'up', 'down'],
 };
-
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
 
 const claimedFocusEvents = sharedWeakSet<FocusEvent>(
   'hooks/keyboard-hint/claimed-focus',
@@ -183,7 +172,6 @@ export function useKeyboardHint(
     isVisibleRef.current = false;
     setIsShowing(false);
     clearDismissTimeout();
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout]);
 
   const layer = useLayerInternal({
@@ -194,16 +182,24 @@ export function useKeyboardHint(
   });
   layerAnchorRef.current = layer.ref;
 
-  // Hide + mark dismissed (won't re-show for this instance)
   const dismiss = useCallback(() => {
     dismissedRef.current = true;
     clearDismissTimeout();
     layer.hide();
     isVisibleRef.current = false;
-    layerAnchorRef.current(null);
   }, [clearDismissTimeout, layer]);
 
-  // Show the layer anchored to the focused element
+  // Effect: synchronizes the hint's native popover with `isEnabled`, so the
+  // hint closes when the widget becomes disabled. Not a callback, ref callback
+  // or CSS because the widget becomes disabled through a prop, with no event
+  // the hook receives. Focus stays on the widget, so no blur closes the hint.
+  // CSS cannot close a native popover.
+  useIsomorphicLayoutEffect(() => {
+    if (!isEnabled && layer.isOpen) {
+      dismiss();
+    }
+  }, [dismiss, isEnabled, layer.isOpen]);
+
   const show = useCallback(
     (anchor: HTMLElement) => {
       if (dismissedRef.current || !isEnabled) {
@@ -242,8 +238,6 @@ export function useKeyboardHint(
     },
     [clearDismissTimeout],
   );
-
-  // --- Handlers ---
 
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
@@ -292,12 +286,10 @@ export function useKeyboardHint(
         return;
       }
       const container = e.currentTarget as HTMLElement;
-      // Only dismiss when focus leaves the container entirely
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
-        // Focus moved within — re-anchor to the new target
         if (!dismissedRef.current && e.relatedTarget instanceof HTMLElement) {
           layerAnchorRef.current(e.relatedTarget);
         }
@@ -319,8 +311,6 @@ export function useKeyboardHint(
     },
     [dismiss],
   );
-
-  // --- Render the hint element ---
 
   const arrowContent = (
     <span {...stylex.props(anchoredHintStyles.keys)}>

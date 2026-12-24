@@ -36,7 +36,7 @@ import {
 import {
   isIgnoredThemeEntry,
   readStaticDescriptorValue,
-} from './theme-discovery.mjs';
+} from './static-descriptor.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
 /** @typedef {import('../../authoring/doctypes/icon-set/type').IconSetData} IconSetData */

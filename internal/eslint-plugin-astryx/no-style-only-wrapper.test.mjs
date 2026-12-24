@@ -55,6 +55,13 @@ const a = <div style={{marginInlineStart: 4}}><Core.Selector label="Field" /></d
 import {Selector} from '../Selector/Selector';
 const a = <div {...stylex.props(styles.offset)}><Selector label="Field" /></div>;`,
     },
+    // So are CheckboxList, RadioList and Slider, which FR10 binds without
+    // making them family members.
+    ...['CheckboxList', 'RadioList', 'Slider'].map(name => ({
+      code: `${setup}
+import {${name}} from '../${name}/${name}';
+const a = <div {...stylex.props(styles.offset)}><${name} label="Field" /></div>;`,
+    })),
     // The component is styled directly — the shape the rule is steering toward.
     {code: `${setup} const a = <Icon icon="x" xstyle={styles.mirror} />;`},
 

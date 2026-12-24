@@ -188,6 +188,11 @@ export interface PagerOptions {
    */
   onSettle?: (index: number, previous: number) => void;
   /**
+   * The pan changed state, after the pager moved the track for it, so
+   * `presentation()` reads the position this move wrote.
+   */
+  onPan?: (recognizer: PanGestureRecognizer) => void;
+  /**
    * With `pages: 'children'`: a measure found different pages (how many, or
    * where they rest) after the viewport or the track resized or the options
    * changed. Not called for the measure an attach makes: read `pageCount`
@@ -420,9 +425,8 @@ export interface PagerEnvironment {
  */
 class PagerPanGestureRecognizer extends PanGestureRecognizer {
   /**
-   * The kind of pointer the pan follows. Under Reduce Motion a touch's
-   * release cross-fades; a mouse's or a pen's lands at once on a fine
-   * pointer.
+   * The kind of pointer the pan follows. Under Reduce Motion every release
+   * cross-fades.
    */
   pointerType: PointerKind | null = null;
 
@@ -547,9 +551,8 @@ function isScrollContact(recognizer: PanGestureRecognizer): boolean {
  *   drag in progress. It reads that duration and curve through
  *   `resolveMotion`.
  * - Under Reduce Motion, the drag still follows the finger, but nothing
- *   travels after the lift. A touch's release cross-fades in 200 ms on any
- *   pointer. `goTo` and a mouse's or a pen's release cross-fade on a coarse
- *   pointer, and land at once on any other.
+ *   travels after the lift. A release and `goTo` cross-fade in 200 ms on
+ *   every pointer.
  * - `onIndexChange` reports a release's page once its settle runs on the
  *   compositor, two frames after the frame it started in. It reports a
  *   `goTo` at once, and never a controlled change. A report still waiting at
@@ -971,11 +974,9 @@ export function createPager(
 
   /**
    * Plays `curve` on the track. Under Reduce Motion, the animator replaces the
-   * travel. A settle that a touch's release starts (`touchRelease`)
-   * cross-fades on any pointer. Any other motion, such as `goTo` or a mouse's
-   * or a pen's release, cross-fades on a coarse pointer. It lands at once on
-   * any other pointer. `isRelease` marks a release's settle, which a finger
-   * that catches it takes from the content.
+   * travel with a cross-fade, on every pointer: a release's settle, `goTo`,
+   * and any other motion. `isRelease` marks a release's settle, which a
+   * finger that catches it takes from the content.
    */
   function play(
     curve: MotionCurve,
@@ -1256,6 +1257,11 @@ export function createPager(
   }
 
   function onPan(recognizer: PanGestureRecognizer): void {
+    followPan(recognizer);
+    options.onPan?.(recognizer);
+  }
+
+  function followPan(recognizer: PanGestureRecognizer): void {
     const state = recognizer.state;
     if (state === 'began') {
       // Read before measure(), which can retarget the settle on a resize.
@@ -1748,6 +1754,7 @@ export function usePager({
         }
       },
       onSettle: (i, previous) => latestRef.current.onSettle?.(i, previous),
+      onPan: recognizer => latestRef.current.onPan?.(recognizer),
       onPagesChange: pageCount => latestRef.current.onPagesChange?.(pageCount),
       shouldBeginPan: direction =>
         latestRef.current.shouldBeginPan?.(direction) ?? true,

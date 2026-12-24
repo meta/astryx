@@ -14,7 +14,6 @@ verified_by:
   [
     packages/core/src/Chat/ChatToolCalls.test.tsx,
     apps/storybook/stories/ChatToolCalls.stories.tsx,
-    apps/storybook/rtl-audit/verified-not-applicable.json,
     packages/core/src/theme/themingTargets.test.ts,
   ]
 modules: []
@@ -185,7 +184,7 @@ block is optional during migration, so the map is deferred.
 | AR3          | `ChatToolCalls.test.tsx` status-mark, status-name, and error-message tests                                                                     | each status; error with and without detail | A missing status text, mark, or error text fails.                          | `audit:ChatToolCalls/accessibility` |
 | FR6          | `ChatToolCalls.test.tsx` "forwards the root ref and supported DOM props"                                                                       | single root                                | A dropped ref or prop fails.                                               | `audit:ChatToolCalls/public-api`    |
 | FR4, AR4     | `ChatToolCalls.stories.tsx` `FocusedGroupedDetail` and `Narrow` play functions                                                                 | focused grouped detail; 320 CSS px         | A thinner or detached focus ring, or horizontal overflow, fails.           | `audit:ChatToolCalls/accessibility` |
-| RTL relation | `apps/storybook/rtl-audit/verified-not-applicable.json`                                                                                        | all stories                                | —                                                                          | `audit:ChatToolCalls/i18n-rtl`      |
+| RTL relation | Gap: no RTL audit target measures the cut call name and target; the RTL report lists ChatToolCalls as a coverage gap                           | a cut Latin name on an RTL page            | —                                                                          | `audit:ChatToolCalls/i18n-rtl`      |
 
 Read from source, with no focused test yet:
 

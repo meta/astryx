@@ -125,6 +125,7 @@ import type {ThemeMotionConfig} from './themeMotion';
 import type {RadiusScaleConfig} from './expandRadiusScale';
 import type {ColorScaleConfig} from './expandColorScale';
 import {resolveThemeValues, type ThemeValuesInput} from './resolveThemeValues';
+import {hasGeneratedControlEdge} from './statusRoleDefaults';
 import {
   normalizeThemeAdaptations,
   resolveThemeAdaptationRules,
@@ -329,7 +330,7 @@ export interface DefineThemeInput<
    */
   typography?: TypographyConfig;
   /**
-   * Motion configuration: two knobs (spec:AST-108), a motion scale, or both.
+   * Motion configuration: two knobs, a motion scale, or both.
    *
    * - `tempo` (default 1, clamped to 0.75–1.5) scales every motion duration:
    *   the duration tokens and touch motion's springs.
@@ -974,6 +975,9 @@ export function defineTheme<
   // when it sets no motion of its own (FR2).
   const {tokens, components} = resolveThemeValues(ownValues, seed, {
     inheritedCharacter: baseMotion?.character,
+    generatedControlEdgeBeneath:
+      base !== undefined && hasGeneratedControlEdge(base),
+    localTokens: {...base?.localTokens, ...input.localTokens},
   });
 
   // On-media token overrides (base's resolved surface, then defaults, then

@@ -13,6 +13,7 @@
  */
 
 import {StrictMode, useState} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
   act,
@@ -28,11 +29,29 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
+import {stubMatchMedia} from '../__tests__/stubMatchMedia';
+
+// Each property is also set by one of the segment's own styles: the base,
+// the size, the fill layout, the icon-only segment, the selected state, the
+// hover overlay, the disabled state and the touch presentation.
+const callerStyles = stylex.create({
+  segment: {
+    justifyContent: 'flex-start',
+    whiteSpace: 'normal',
+    height: '40px',
+    fontWeight: fontWeightVars['--font-weight-normal'],
+    backgroundColor: colorVars['--color-background-muted'],
+    color: colorVars['--color-text-accent'],
+    transitionProperty: 'opacity',
+    flexShrink: 1,
+  },
+});
 import {
   getAllInjectedCss,
   getForcedColorsRules,
 } from '../__tests__/forcedColors';
-import {getTooltip} from '../__tests__/tooltipDescription';
+import {getTooltip, tooltipTextOnHover} from '../__tests__/tooltipDescription';
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
@@ -730,6 +749,235 @@ describe('SegmentedControl disabled state', () => {
     expect(grid).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('runs only a caller onFocus and onBlur on the radiogroup while disabled (spec:AST-085 FR2)', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+      onFocus: vi.fn(),
+      onBlur: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled
+        {...handlers}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.focus(grid);
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    fireEvent.blur(grid);
+    expect(handlers.onClick).not.toHaveBeenCalled();
+    expect(handlers.onKeyDown).not.toHaveBeenCalled();
+    expect(handlers.onKeyUp).not.toHaveBeenCalled();
+    expect(handlers.onPaste).not.toHaveBeenCalled();
+    expect(handlers.onPointerDown).not.toHaveBeenCalled();
+    expect(handlers.onFocus).toHaveBeenCalledOnce();
+    expect(handlers.onBlur).toHaveBeenCalledOnce();
+  });
+
+  it('runs only a caller onFocus and onBlur on a segment of a disabled control (spec:AST-085 FR2)', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+      onFocus: vi.fn(),
+      onBlur: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        isDisabled>
+        <SegmentedControlItem value="grid" label="Grid" {...handlers} />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.focus(grid);
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    fireEvent.blur(grid);
+    expect(handlers.onClick).not.toHaveBeenCalled();
+    expect(handlers.onKeyDown).not.toHaveBeenCalled();
+    expect(handlers.onKeyUp).not.toHaveBeenCalled();
+    expect(handlers.onPaste).not.toHaveBeenCalled();
+    expect(handlers.onPointerDown).not.toHaveBeenCalled();
+    expect(handlers.onFocus).toHaveBeenCalledOnce();
+    expect(handlers.onBlur).toHaveBeenCalledOnce();
+  });
+
+  it('runs a caller onKeyDown, onPaste and onPointerDown on a segment of an enabled control', () => {
+    const handlers = {
+      onKeyDown: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+    };
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem value="grid" label="Grid" {...handlers} />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.pointerDown(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    expect(handlers.onKeyDown).toHaveBeenCalledOnce();
+    expect(handlers.onPaste).toHaveBeenCalledOnce();
+    expect(handlers.onPointerDown).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a caller className and style on a segment', () => {
+    render(
+      <SegmentedControl value="grid" onChange={() => {}} label="View mode">
+        <SegmentedControlItem
+          value="grid"
+          label="Grid"
+          className="caller-segment"
+          style={{marginInlineStart: 3}}
+        />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    expect(grid).toHaveClass('caller-segment');
+    expect(grid.style.marginInlineStart).toBe('3px');
+  });
+
+  it('applies a caller xstyle on a segment after all its own styles', () => {
+    const properties = [
+      'justifyContent',
+      'whiteSpace',
+      'height',
+      'fontWeight',
+      'backgroundColor',
+      'color',
+      'transitionProperty',
+      'flexShrink',
+    ] as const;
+    const renderSegments = () =>
+      render(
+        <>
+          <div data-testid="caller" {...stylex.props(callerStyles.segment)} />
+          <SegmentedControl
+            value="grid"
+            onChange={() => {}}
+            label="View mode"
+            layout="fill">
+            <SegmentedControlItem
+              value="grid"
+              label="Grid"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="list"
+              label="List"
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="tiles"
+              label="Tiles"
+              isDisabled
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem
+              value="star"
+              label="Star"
+              icon={<span>*</span>}
+              isLabelHidden
+              xstyle={callerStyles.segment}
+            />
+            <SegmentedControlItem value="cards" label="Cards" />
+          </SegmentedControl>
+        </>,
+      );
+    const expectCallerStyles = (isTouch: boolean) => {
+      const caller = getComputedStyle(screen.getByTestId('caller'));
+      // Grid is selected, List takes the hover overlay, Tiles is disabled and
+      // Star is icon-only. Every segment takes the fill layout.
+      for (const name of ['Grid', 'List', 'Tiles', 'Star']) {
+        const style = getComputedStyle(screen.getByRole('radio', {name}));
+        for (const property of properties) {
+          expect(style[property], `${name} ${property}`).toBe(caller[property]);
+        }
+      }
+      const plain = getComputedStyle(
+        screen.getByRole('radio', {name: 'Cards'}),
+      );
+      expect(plain.justifyContent).not.toBe(caller.justifyContent);
+      expect(plain.height).not.toBe(caller.height);
+      // The touch presentation turns the plain segment's transitions off,
+      // which shows that it applied.
+      if (isTouch) {
+        expect(plain.transitionProperty).toBe('none');
+      } else {
+        expect(plain.transitionProperty).not.toBe('none');
+      }
+    };
+
+    const {unmount} = renderSegments();
+    expectCallerStyles(false);
+    unmount();
+
+    // The touch presentation adds its own style to every segment.
+    stubMatchMedia({pointer: 'coarse'});
+    try {
+      renderSegments();
+      expectCallerStyles(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('runs every caller handler on the radiogroup while enabled', () => {
+    const handlers = {
+      onClick: vi.fn(),
+      onKeyDown: vi.fn(),
+      onKeyUp: vi.fn(),
+      onPaste: vi.fn(),
+      onPointerDown: vi.fn(),
+    };
+    render(
+      <SegmentedControl
+        value="grid"
+        onChange={() => {}}
+        label="View mode"
+        {...handlers}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    fireEvent.pointerDown(grid);
+    fireEvent.click(grid);
+    fireEvent.keyDown(grid, {key: 'a'});
+    fireEvent.keyUp(grid, {key: 'a'});
+    fireEvent.paste(grid);
+    expect(handlers.onClick).toHaveBeenCalledOnce();
+    expect(handlers.onKeyDown).toHaveBeenCalledOnce();
+    expect(handlers.onKeyUp).toHaveBeenCalledOnce();
+    expect(handlers.onPaste).toHaveBeenCalledOnce();
+    expect(handlers.onPointerDown).toHaveBeenCalledOnce();
+  });
+
   it('disables individual items', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
@@ -1153,7 +1401,13 @@ describe('SegmentedControl resource budget (PR1)', () => {
     };
   }
 
-  function Controls({count}: {count: number}) {
+  function Controls({
+    count,
+    disabledMessage,
+  }: {
+    count: number;
+    disabledMessage?: string;
+  }) {
     return (
       <>
         {Array.from({length: count}, (_, index) => (
@@ -1161,7 +1415,9 @@ describe('SegmentedControl resource budget (PR1)', () => {
             key={index}
             value="grid"
             onChange={() => {}}
-            label={`View mode ${index}`}>
+            label={`View mode ${index}`}
+            isDisabled={disabledMessage != null}
+            disabledMessage={disabledMessage}>
             <SegmentedControlItem value="grid" label="Grid" />
             <SegmentedControlItem value="list" label="List" />
           </SegmentedControl>
@@ -1177,6 +1433,30 @@ describe('SegmentedControl resource budget (PR1)', () => {
       const withOne = listeners.current();
       rerender(<Controls count={6} />);
       expect(listeners.current()).toBe(withOne);
+    } finally {
+      listeners.restore();
+    }
+  });
+
+  it('adds no window or document listener per control disabled with a reason', async () => {
+    const reason = 'Choose a project to switch views';
+    const listeners = trackGlobalListeners();
+    try {
+      const {rerender} = render(
+        <Controls count={1} disabledMessage={reason} />,
+      );
+      const withOne = listeners.current();
+      rerender(<Controls count={6} disabledMessage={reason} />);
+      expect(listeners.current()).toBe(withOne);
+      // The first reason tooltip to mount may install the page's shared
+      // listeners; the ones after it add none.
+      const [first, ...rest] = screen.getAllByRole('radiogroup');
+      expect(await tooltipTextOnHover(first)).toBe(reason);
+      const shared = listeners.current();
+      for (const group of rest) {
+        expect(await tooltipTextOnHover(group)).toBe(reason);
+      }
+      expect(listeners.current()).toBe(shared);
     } finally {
       listeners.restore();
     }
@@ -1623,7 +1903,7 @@ describe('SegmentedControl target, size and ref (FR1, FR6, FR8)', () => {
   it('puts the segmented-control target and data-size on the radiogroup', () => {
     render(<Control />);
     const group = screen.getByRole('radiogroup', {name: 'View mode'});
-    expect(group.className).toContain('astryx-segmented-control');
+    expect(group).toHaveClass('astryx-segmented-control');
     expect(group).toHaveAttribute('data-size', 'md');
   });
 

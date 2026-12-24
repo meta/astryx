@@ -3,9 +3,9 @@
 /**
  * @file Which files are the Vitest `node` project's tests.
  * @input Repository-relative paths (for example `git ls-files`).
- * @output The include and exclude globs vitest.config.ts gives the `node`
+ * @output The include and exclude globs vitest.config.mts gives the `node`
  *   project, and the paths among a list that the project collects.
- * @position vitest.config.ts reads the globs from here, and the Node leg
+ * @position vitest.config.mts reads the globs from here, and the Node leg
  *   planner (scripts/vitest-node-legs.mjs) lists the project's files with
  *   them where Vitest is not installed, so both see the same files. It
  *   matches them with the repository's one glob matcher
@@ -30,6 +30,10 @@ export const NODE_TEST_INCLUDE = [
   'apps/sandbox/src/**/*.test.{ts,tsx,mjs}',
   // The docs site's MCP-folder install pins (a pure module, no DOM).
   'apps/docsite/scripts/lockfile-overrides.test.mjs',
+  // The Sandbox score ledger's snapshot reader (a pure module, no DOM).
+  'apps/sandbox/scripts/score-ledger-snapshot.test.mjs',
+  // The docs site's template gallery bundle check, over fixture build folders.
+  'apps/docsite/scripts/check-template-gallery-bundle.test.mjs',
 ];
 
 // Beside Vitest's own default excludes.
@@ -39,6 +43,9 @@ export const NODE_TEST_EXCLUDE = [
   'packages/charts/**',
   'packages/richtext/**',
   'packages/vega/**',
+  // The React Native packages' tests run under Jest in their own CI lane.
+  'packages/react-native/**',
+  'packages/react-native-expo/**',
 ];
 
 // CI runs the swizzle proof's slices in legs of their own (ci.yml

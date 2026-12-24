@@ -37,15 +37,24 @@ const entranceHold = vi.hoisted(() => vi.fn(() => null));
 vi.mock('../Layer/holdEntranceInput', () => ({
   holdEntranceInput: entranceHold,
 }));
-// Counts the input holds that are up, with each hold's layer and scope. jsdom
-// hit-tests nothing, so no shield is drawn.
+// Counts the presentation holds that are up, with each hold's layer and
+// scope. jsdom hit-tests nothing, so no shield is drawn. An open menu's
+// `'outside'` scope holds nothing on the menu, so it is left out
+// (DropdownMenuOutsideTap.test.tsx covers it).
 const inputHolds = vi.hoisted(() => ({
   up: 0,
   raised: [] as {layer: Element; scope: string}[],
 }));
 vi.mock('../Layer/inputHold', async importOriginal => ({
   ...(await importOriginal<typeof InputHold>()),
-  holdInput: (layer: Element, {until, scope}: InputHold.InputHoldOptions) => {
+  holdInput: (
+    layer: Element,
+    options: InputHold.InputHoldOptions | InputHold.OutsideInputHoldOptions,
+  ) => {
+    if (options.scope === 'outside') {
+      return () => {};
+    }
+    const {until, scope} = options;
     inputHolds.up += 1;
     inputHolds.raised.push({layer, scope});
     let isUp = true;
@@ -166,6 +175,9 @@ function stubFrames(): () => Promise<void> {
 beforeEach(() => {
   __resetMenuPressForTest();
   vi.clearAllMocks();
+  // A case can give the entrance hold its own implementation. Each case
+  // starts with the file's own, which raises no hold.
+  entranceHold.mockReset();
   inputHolds.up = 0;
   inputHolds.raised = [];
   vi.stubGlobal(

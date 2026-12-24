@@ -27,6 +27,11 @@ import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
 import {performance} from 'node:perf_hooks';
+import {
+  pointUserFolders,
+  restoreUserFolders,
+  useTestCacheHome,
+} from '../../../test-utils/test-home.mjs';
 
 const {TEMP_ROOT} = await vi.hoisted(async () => {
   const nodeFs = await import('node:fs');
@@ -124,12 +129,12 @@ vi.mock(
 let selfContained;
 /** @type {typeof import('../_adapter.mjs').localModuleFiles} */
 let files;
-const savedCache = process.env.XDG_CACHE_HOME;
 const savedBabelEnv = process.env.BABEL_ENV;
 const savedBrowserslist = process.env.BROWSERSLIST;
 /** The CLI's own folder, as this checkout holds it. */
 const CLI_SOURCE = path.resolve(import.meta.dirname, '../../..');
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 const THEME = path.join(TEMP_ROOT, 'theme');
 const BUILD_ID = path.join(
   TEMP_ROOT,
@@ -215,21 +220,19 @@ const build = (modulesName = 'theme.modules') => {
  * @param {string} [modulesName]
  */
 const fresh = (modulesName = 'theme.modules') => {
-  const saved = process.env.XDG_CACHE_HOME;
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'no-store');
+  const saved = pointUserFolders(path.join(TEMP_ROOT, 'no-store'));
   try {
     return build(modulesName).modules;
   } finally {
-    process.env.XDG_CACHE_HOME = saved;
+    restoreUserFolders(saved);
   }
 };
 
 beforeAll(async () => {
   fs.mkdirSync(path.dirname(BUILD_ID), {recursive: true});
   setBuildId('kept-compile-test');
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
   selfContained = await import('./self-contained.mjs');
   ({localModuleFiles: files} = await import('../_adapter.mjs'));
 });
@@ -257,8 +260,6 @@ beforeEach(() => {
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   if (savedBabelEnv === undefined) delete process.env.BABEL_ENV;
   else process.env.BABEL_ENV = savedBabelEnv;
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
