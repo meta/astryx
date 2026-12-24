@@ -147,7 +147,8 @@ export interface InternalListFocusOptions extends UseListFocusOptions {
   focusFollowsLastInput?: boolean;
   /**
    * The arrow keys, Home, End and the Page keys visit a disabled item as they
-   * visit any other item. The item must take focus (`tabindex="-1"`). Use it in
+   * visit any other item. The item must take focus (`tabindex="-1"`); an item
+   * with native `disabled` cannot, so the keys still pass over it. Use it in
    * a menu, where a disabled row stays discoverable and inert. `focusFirst` and
    * `focusLast` still land on an enabled item, so an open from the keyboard
    * lands on a row that acts. Unset (the default): navigation skips disabled
@@ -362,12 +363,14 @@ export function useListFocus<T extends HTMLElement = HTMLElement>(
   return useInternalListFocus<T>(options);
 }
 
-function isDisabledItem(el: HTMLElement): boolean {
+function isNativelyDisabled(el: HTMLElement): boolean {
   return (
-    el.getAttribute('aria-disabled') === 'true' ||
-    (el as HTMLButtonElement).disabled === true ||
-    el.hasAttribute('disabled')
+    (el as HTMLButtonElement).disabled === true || el.hasAttribute('disabled')
   );
+}
+
+function isDisabledItem(el: HTMLElement): boolean {
+  return el.getAttribute('aria-disabled') === 'true' || isNativelyDisabled(el);
 }
 
 /**
@@ -375,10 +378,15 @@ function isDisabledItem(el: HTMLElement): boolean {
  * row of disabled Buttons. The group keeps one Tab stop while every item is
  * disabled: the item that holds the stop, else the first enabled item, else
  * the first item. With an enabled item it places the stop as the default does.
+ * With `keepsDisabledStop`, a disabled item that holds focus keeps the stop,
+ * for a group whose arrow keys reach disabled items: the group stays one Tab
+ * stop while focus is on one. A disabled control that renders its own
+ * `tabIndex={0}` does not take the stop at entry.
  */
 export function oneTabStopAmong(
   itemSelector: string,
   boundarySelector: string,
+  {keepsDisabledStop = false}: {keepsDisabledStop?: boolean} = {},
 ): (list: HTMLElement) => HTMLElement[] {
   return list => {
     const items = Array.from(
@@ -388,7 +396,18 @@ export function oneTabStopAmong(
     );
     const enabled = items.filter(el => !isDisabledItem(el));
     const candidates = enabled.length > 0 ? enabled : items;
+    const active = list.ownerDocument.activeElement;
+    const held = keepsDisabledStop
+      ? items.find(
+          el =>
+            el.getAttribute('tabindex') === '0' &&
+            !isNativelyDisabled(el) &&
+            active != null &&
+            (el === active || el.contains(active)),
+        )
+      : undefined;
     const stop =
+      held ??
       candidates.find(el => el.getAttribute('tabindex') === '0') ??
       candidates[0];
     return stop == null ? items : [stop, ...items.filter(el => el !== stop)];
@@ -507,7 +526,10 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
   );
 
   const isSkippedByKeys = useCallback(
-    (el: HTMLElement): boolean => !reachesDisabledItems && isItemDisabled(el),
+    // An element with native `disabled` cannot take focus, so the keys pass
+    // over it even when they reach disabled items.
+    (el: HTMLElement): boolean =>
+      isNativelyDisabled(el) || (!reachesDisabledItems && isItemDisabled(el)),
     [reachesDisabledItems, isItemDisabled],
   );
 

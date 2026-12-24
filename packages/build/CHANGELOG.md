@@ -1,5 +1,19 @@
 # @astryxdesign/build
 
+# 0.7.34
+
+#### Documentation
+
+- The Next.js plugin's source comment on pnpm's isolated layout no longer names `intl-messageformat`, which Core no longer depends on.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.33
 
 ---

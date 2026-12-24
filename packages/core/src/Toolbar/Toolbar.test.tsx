@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {Toolbar} from './Toolbar';
 import {Button} from '../Button/Button';
+import {Selector} from '../Selector/Selector';
 import {MoreMenu} from '../MoreMenu';
 import {
   paddingBlockStyles,
@@ -417,6 +418,131 @@ describe('Toolbar', () => {
     expect(bold).toHaveAttribute('aria-disabled', 'true');
     await user.tab();
     expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
+  });
+
+  it('arrow keys reach a disabled Button, which stays inert', async () => {
+    const user = userEvent.setup();
+    const onCut = vi.fn();
+    render(
+      <Toolbar
+        label="Edit"
+        startContent={
+          <>
+            <Button label="Copy" />
+            <Button
+              label="Cut"
+              isDisabled
+              tooltip="Select text to cut"
+              onClick={onCut}
+            />
+            <Button label="Paste" />
+          </>
+        }
+      />,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    expect(cut).toHaveAttribute('aria-disabled', 'true');
+
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onCut).not.toHaveBeenCalled();
+    expect(cut).toHaveFocus();
+
+    await user.keyboard('{ArrowRight}');
+    expect(paste).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(cut).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(copy).toHaveFocus();
+  });
+
+  it('keeps one Tab stop on a disabled Button the arrows reach, so Shift+Tab leaves', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Edit"
+          startContent={
+            <>
+              <Button label="Copy" />
+              <Button label="Cut" isDisabled tooltip="Select text to cut" />
+              <Button label="Paste" />
+            </>
+          }
+        />
+      </>,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    const cut = screen.getByRole('button', {name: 'Cut'});
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(cut).toHaveFocus();
+    expect(cut).toHaveAttribute('tabindex', '0');
+    expect(copy).toHaveAttribute('tabindex', '-1');
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'before'})).toHaveFocus();
+  });
+
+  it('enters on the first enabled control, not on a disabled Selector that renders its own tab stop', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Format"
+          startContent={
+            <>
+              <Button label="Bold" />
+              <Button label="Italic" />
+              <Selector
+                label="Font"
+                isLabelHidden
+                isDisabled
+                options={['Sans', 'Serif']}
+                value="Sans"
+                onChange={() => {}}
+              />
+            </>
+          }
+        />
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Bold'})).toHaveFocus();
+  });
+
+  it('passes over a natively disabled button, which cannot take focus', async () => {
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Edit"
+        startContent={
+          <>
+            <Button label="Copy" />
+            <button type="button" disabled>
+              Native
+            </button>
+            <Button label="Paste" />
+          </>
+        }
+      />,
+    );
+    const copy = screen.getByRole('button', {name: 'Copy'});
+    copy.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('button', {name: 'Paste'})).toHaveFocus();
+    expect(screen.getByRole('button', {name: 'Native'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
   });
 
   it('keeps a link member in the arrow order and off the tab order', async () => {
