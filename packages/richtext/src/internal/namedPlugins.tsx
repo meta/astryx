@@ -12,12 +12,12 @@
  */
 
 import {
+  createContext,
   Fragment,
   isValidElement,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
 
 export type NamedPlugins = Readonly<Record<string, ReactNode>>;
 
@@ -67,14 +67,11 @@ export function isBuiltInPluginOff(
 
 /**
  * Whether the editor's link plugin runs. RichTextEditor provides it around the
- * plugins it adds. A shared context, so a swizzled copy of a plugin, which
- * carries its own copy of this module, reads the editor's value.
+ * plugins it adds. A swizzled copy of a plugin carries its own copy of this
+ * module, so it reads the default, `true`.
  */
-export const LinkPluginOnContext = createSharedContext(
-  'RichTextLinkPluginOnContext',
-  1,
-  true,
-);
+export const LinkPluginOnContext = createContext(true);
+LinkPluginOnContext.displayName = 'LinkPluginOnContext';
 
 /**
  * Plugin JSX as given, or every named entry whose key does not name a

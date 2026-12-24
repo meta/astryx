@@ -491,8 +491,6 @@ export function RichTextEditorSelectionToolbar({
   };
 
   const isTable = facts?.isTable === true;
-  // Link shows only while the editor's link plugin runs, and never for table
-  // cells.
   const hasLink = isLinkOn && !isTable;
   return (
     <>

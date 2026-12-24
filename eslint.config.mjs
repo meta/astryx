@@ -396,23 +396,6 @@ export default defineConfig(
       ],
     },
   },
-  // RichText registers its contexts through Core's shared-context helper, so a
-  // swizzled copy of a plugin and the package share them, as Charts does.
-  {
-    files: ['packages/richtext/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
-    ignores: ['**/dist/**'],
-    plugins: {
-      '@astryx': astryxEslintPlugin,
-    },
-    rules: {
-      '@astryx/no-core-internal-import': [
-        'error',
-        {
-          allow: ['@astryxdesign/core/internal/shared-context'],
-        },
-      ],
-    },
-  },
   // Copyright header — all source files must have the Meta copyright notice
   {
     files: ['**/*.{ts,tsx}'],
@@ -1136,10 +1119,7 @@ export default defineConfig(
   // that runs in Node, and their components load images and platform modules
   // with `require`, the way React Native resolves assets.
   {
-    files: [
-      'packages/react-native/**/*.{js,cjs}',
-      'packages/react-native-expo/**/*.{js,cjs}',
-    ],
+    files: ['packages/react-native/**/*.{js,cjs}', 'packages/react-native-expo/**/*.{js,cjs}'],
     languageOptions: {
       sourceType: 'commonjs',
       globals: {
@@ -1168,10 +1148,7 @@ export default defineConfig(
     },
   },
   {
-    files: [
-      'packages/react-native/**/*.{js,cjs,ts,tsx}',
-      'packages/react-native-expo/**/*.{js,cjs,ts,tsx}',
-    ],
+    files: ['packages/react-native/**/*.{js,cjs,ts,tsx}', 'packages/react-native-expo/**/*.{js,cjs,ts,tsx}'],
     plugins: {
       'react-hooks': reactHooks,
     },
@@ -1186,10 +1163,7 @@ export default defineConfig(
   // applies at full strength, so new drift of other kinds is an error from
   // the first push. Remove an entry here as its backlog closes.
   {
-    files: [
-      'packages/react-native/**/*.{js,cjs,ts,tsx}',
-      'packages/react-native-expo/**/*.{js,cjs,ts,tsx}',
-    ],
+    files: ['packages/react-native/**/*.{js,cjs,ts,tsx}', 'packages/react-native-expo/**/*.{js,cjs,ts,tsx}'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
       'react-hooks/exhaustive-deps': 'warn',

@@ -4,7 +4,7 @@
  * @file RichTextEditorSelectionToolbar.test.tsx
  * @input Uses vitest, @testing-library/react, Lexical, @lexical/table,
  *   RichTextEditor, and RichTextEditorSelectionToolbar
- * @output Tests for the toolbar a non-collapsed selection shows while the
+ * @output Tests for the toolbar a selection with visible text shows while the
  *   editor is editable: when it shows and hides, that it never takes focus,
  *   its controls and their order, formatting, its link popover, Alt+F10,
  *   arrow keys and Escape, table selections, its anchored layer, and the
@@ -483,15 +483,6 @@ describe('RichTextEditorSelectionToolbar', () => {
       editor.getRootElement()?.dispatchEvent(shortcut);
     });
     expect(shortcut.defaultPrevented).toBe(false);
-  });
-
-  it('shares the link plugin setting with a swizzled copy, which carries its own copy of the module', async () => {
-    const original = await import('./internal/namedPlugins');
-    vi.resetModules();
-    // A second instance of the module, as a swizzled copy loads its own.
-    const copy = await import('./internal/namedPlugins');
-    expect(copy).not.toBe(original);
-    expect(copy.LinkPluginOnContext).toBe(original.LinkPluginOnContext);
   });
 
   it('leaves Cmd/Ctrl+K to RichTextEditorToolbar beside it', async () => {
