@@ -76,14 +76,14 @@ it('colors each channel the same in both years, and in no other channel', () => 
   renderMeasured();
   const {series} = chartProps.at(-1) ?? {series: []};
   const colorOf = (key: string) => series.find(item => item.key === key)?.color;
-  // The data keys name the channel: online and previousOnline are Online.
-  expect(colorOf('online')).toBeTruthy();
-  expect(colorOf('store')).toBeTruthy();
-  expect(colorOf('previousOnline')).toBe(colorOf('online'));
-  expect(colorOf('previousStore')).toBe(colorOf('store'));
-  expect(colorOf('store')).not.toBe(colorOf('online'));
+  // The data keys name the year and the channel.
+  expect(colorOf('2026 Online')).toBeTruthy();
+  expect(colorOf('2026 In-store')).toBeTruthy();
+  expect(colorOf('2025 Online')).toBe(colorOf('2026 Online'));
+  expect(colorOf('2025 In-store')).toBe(colorOf('2026 In-store'));
+  expect(colorOf('2026 In-store')).not.toBe(colorOf('2026 Online'));
   // Each bar still names its year and channel, which the tooltip reads.
-  expect(series.map(item => item.label)).toEqual([
+  expect(series.map(item => item.label ?? item.key)).toEqual([
     '2025 Online',
     '2025 In-store',
     '2026 Online',
@@ -98,8 +98,8 @@ it("lists each channel once in the legend, in its bars' colors", () => {
   const items = (legendProp as {items?: Array<{label: string; color: unknown}>})
     ?.items;
   expect(items?.map(item => [item.label, item.color])).toEqual([
-    ['Online', colorOf('online')],
-    ['In-store', colorOf('store')],
+    ['Online', colorOf('2026 Online')],
+    ['In-store', colorOf('2026 In-store')],
   ]);
   const legend = screen.getByRole('list');
   expect(
@@ -123,10 +123,10 @@ it('groups the tooltip by year, with Online and In-store in each and no total', 
   )?.render;
   expect(renderCard).toBeTypeOf('function');
   const values: Record<string, number> = {
-    previousOnline: 49,
-    previousStore: 24,
-    online: 64,
-    store: 30,
+    '2025 Online': 49,
+    '2025 In-store': 24,
+    '2026 Online': 64,
+    '2026 In-store': 30,
   };
   const rows = series.map(item => ({
     key: item.key,
@@ -163,4 +163,24 @@ it('groups the tooltip by year, with Online and In-store in each and no total', 
   ]);
   expect(screen.queryByText(/total/i)).not.toBeInTheDocument();
   expect(screen.queryByText('2025 Online')).not.toBeInTheDocument();
+});
+
+it('names the year and the channel in each data table column', () => {
+  renderMeasured();
+  const table = screen.getByRole('table', {
+    name: /Orders by channel and year/i,
+    hidden: true,
+  });
+  const header = within(table).getAllByRole('row', {hidden: true})[0];
+  expect(
+    within(header)
+      .getAllByRole('columnheader', {hidden: true})
+      .map(cell => cell.textContent),
+  ).toEqual([
+    'product',
+    '2025 Online',
+    '2025 In-store',
+    '2026 Online',
+    '2026 In-store',
+  ]);
 });

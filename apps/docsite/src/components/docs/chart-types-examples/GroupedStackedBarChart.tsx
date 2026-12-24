@@ -17,30 +17,30 @@ import {Text} from '@astryxdesign/core/Text';
 const data = [
   {
     product: 'Sneakers',
-    online: 64,
-    store: 30,
-    previousOnline: 49,
-    previousStore: 24,
+    '2025 Online': 49,
+    '2025 In-store': 24,
+    '2026 Online': 64,
+    '2026 In-store': 30,
   },
   {
     product: 'Jackets',
-    online: 54,
-    store: 26,
-    previousOnline: 34,
-    previousStore: 46,
+    '2025 Online': 34,
+    '2025 In-store': 46,
+    '2026 Online': 54,
+    '2026 In-store': 26,
   },
   {
     product: 'Bags',
-    online: 36,
-    store: 27,
-    previousOnline: 29,
-    previousStore: 26,
+    '2025 Online': 29,
+    '2025 In-store': 26,
+    '2026 Online': 36,
+    '2026 In-store': 27,
   },
 ];
 
 const years = [
-  {year: '2025', online: 'previousOnline', store: 'previousStore'},
-  {year: '2026', online: 'online', store: 'store'},
+  {year: '2025', online: '2025 Online', store: '2025 In-store'},
+  {year: '2026', online: '2026 Online', store: '2026 In-store'},
 ];
 
 // The default card lists four rows. This one groups them by year, with the
@@ -87,27 +87,23 @@ export default function GroupedStackedBarChart() {
   // across years. The legend lists the channels once.
   const [online, store] = useChartColors().categorical(2);
   const series = [
-    bar('previousOnline', {
+    bar('2025 Online', {
       color: online,
-      label: '2025 Online',
       group: 'years',
       stack: 'previous',
     }),
-    bar('previousStore', {
+    bar('2025 In-store', {
       color: store,
-      label: '2025 In-store',
       group: 'years',
       stack: 'previous',
     }),
-    bar('online', {
+    bar('2026 Online', {
       color: online,
-      label: '2026 Online',
       group: 'years',
       stack: 'current',
     }),
-    bar('store', {
+    bar('2026 In-store', {
       color: store,
-      label: '2026 In-store',
       group: 'years',
       stack: 'current',
     }),

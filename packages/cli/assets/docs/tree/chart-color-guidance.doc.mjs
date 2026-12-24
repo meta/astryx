@@ -548,7 +548,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Give each series a categorical token in the order {@link generic:tokens-data} lists them: blue, orange, purple, green, and so on.',
+          text: 'Give each series a categorical token in the order {@link generic:tokens-data} lists them: blue, orange, purple, green, and so on. In a grouped and stacked chart, give each segment one token and use it in every group.',
         },
         {
           type: 'prose',
