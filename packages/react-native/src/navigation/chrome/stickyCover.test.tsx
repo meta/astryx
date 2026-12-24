@@ -4,7 +4,8 @@
  * screen's headers publish and the rows that leave the accessibility order under it.
  */
 import React from 'react';
-import {Text} from 'react-native';
+import {Platform, Text} from 'react-native';
+import {AstryxPlatform} from '../../../platform/src/platform';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {
@@ -12,6 +13,7 @@ import {
   StickyCoverContext,
   StickyHeaderRowContext,
   createStickyCover,
+  crossingEdge,
   isCoveredRow,
 } from './stickyCover';
 
@@ -41,21 +43,44 @@ describe('isCoveredRow (pure)', () => {
     expect(isCoveredRow(0, 100, null)).toBe(false);
     expect(isCoveredRow(50, 0, 100)).toBe(false);
   });
+
+  it('the edge crosses a row when the row starts above it and ends below it: the edge in the row', () => {
+    expect(crossingEdge(0, 572, 280)).toBe(280);
+    expect(crossingEdge(200, 400, 280)).toBe(80);
+    expect(crossingEdge(280, 400, 280)).toBe(-1); // starts at the edge: in view
+    expect(crossingEdge(0, 280, 280)).toBe(-1); // ends at the edge: covered whole
+    expect(crossingEdge(0, 572, null)).toBe(-1);
+  });
 });
 
 describe('createStickyCover', () => {
-  it('holds the edge furthest down among pinned headers, and drops a header that unpins', () => {
+  it('holds the edge furthest down among pinned headers and its header, and drops a header that unpins', () => {
     const cover = createStickyCover();
     const seen: Array<number | null> = [];
     const off = cover.subscribe(() => seen.push(cover.bottom()));
     const a = {};
     const b = {};
     cover.publish(a, 300);
+    expect(cover.pinned()).toBe(a);
     cover.publish(b, 500);
+    expect(cover.pinned()).toBe(b);
     cover.publish(b, 500); // unchanged: no notice
     cover.publish(b, null);
+    expect(cover.pinned()).toBe(a);
     cover.publish(a, null);
+    expect(cover.pinned()).toBeNull();
     expect(seen).toEqual([300, 500, 300, null]);
+    off();
+  });
+
+  it('keeps whether the scroll rests, with one notice per change', () => {
+    const cover = createStickyCover();
+    const seen: boolean[] = [];
+    const off = cover.subscribe(() => seen.push(cover.atRest()));
+    cover.setAtRest(true);
+    cover.setAtRest(true);
+    cover.setAtRest(false);
+    expect(seen).toEqual([true, false]);
     off();
   });
 });
@@ -86,12 +111,19 @@ describe('ScreenCell', () => {
     act(() => cover.publish(header, null));
   });
 
-  it('a row inside a sticky header (a section header that pins) is never hidden, and outside a stack screen nothing is', () => {
+  it("the pinned header's own row is never hidden, a header it pushed off is, and outside a stack screen nothing is", () => {
     const cover = createStickyCover();
+    const pinned = {};
+    const pushedOff = {};
     const tree = mount(
       <>
         <StickyCoverContext.Provider value={cover}>
-          <StickyHeaderRowContext.Provider value={true}>
+          <StickyHeaderRowContext.Provider value={pushedOff}>
+            <ScreenCell style={{}}>
+              <Text>earlier section</Text>
+            </ScreenCell>
+          </StickyHeaderRowContext.Provider>
+          <StickyHeaderRowContext.Provider value={pinned}>
             <ScreenCell style={{}}>
               <Text>section</Text>
             </ScreenCell>
@@ -102,15 +134,67 @@ describe('ScreenCell', () => {
         </ScreenCell>
       </>,
     );
-    for (const label of ['section', 'plain']) {
+    for (const label of ['earlier section', 'section', 'plain']) {
       act(() =>
         cellHost(tree, label).props.onLayout({
           nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 40}},
         }),
       );
     }
-    act(() => cover.publish({}, 1000));
+    act(() => cover.publish(pushedOff, 40));
+    act(() => cover.publish(pinned, 1000));
     expect(hidden(cellHost(tree, 'section'))).toBe(false);
+    expect(hidden(cellHost(tree, 'earlier section'))).toBe(true);
     expect(hidden(cellHost(tree, 'plain'))).toBe(false);
+  });
+});
+
+describe('ScreenCell on Android: the row the edge crosses', () => {
+  let os: typeof Platform.OS;
+  beforeEach(() => {
+    os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', {
+      value: 'android',
+      configurable: true,
+    });
+    jest
+      .spyOn(AstryxPlatform, 'isRegistered')
+      .mockImplementation(name => name === 'AstryxCoverRowView');
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+  });
+  const nativeRow = (tree: ReactTestRenderer) =>
+    tree.root.find(n => (n.type as unknown) === 'AstryxCoverRowView');
+
+  it('gives the native row the edge in its own coordinates only while the scroll rests; the first move takes it back', () => {
+    const cover = createStickyCover();
+    const tree = mount(
+      <StickyCoverContext.Provider value={cover}>
+        <ScreenCell style={{}}>
+          <Text>row</Text>
+        </ScreenCell>
+      </StickyCoverContext.Provider>,
+    );
+    act(() =>
+      nativeRow(tree).props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 200, width: 390, height: 572}},
+      }),
+    );
+    expect(nativeRow(tree).props.coverBottom).toBe(-1);
+    act(() => cover.publish({}, 480));
+    // Pinned, but the scroll moves: nothing inside the row is covered.
+    expect(nativeRow(tree).props.coverBottom).toBe(-1);
+    act(() => cover.setAtRest(true));
+    expect(nativeRow(tree).props.coverBottom).toBe(280);
+    expect(hidden(nativeRow(tree))).toBe(false);
+    act(() => cover.setAtRest(false));
+    expect(nativeRow(tree).props.coverBottom).toBe(-1);
+    // A row the edge covers whole is hidden whole, and the native row covers nothing inside it.
+    act(() => cover.setAtRest(true));
+    act(() => cover.publish({}, 900));
+    expect(hidden(nativeRow(tree))).toBe(true);
+    expect(nativeRow(tree).props.coverBottom).toBe(-1);
   });
 });

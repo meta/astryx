@@ -2,13 +2,16 @@
 
 ## Unreleased
 
-- **Rows under a pinned sticky header leave the accessibility order.** On a stack screen, a FlatList or SectionList
-  that spreads the screen scroll props pins its sticky header under the bars; the rows scrolled under it stayed on
-  screen to TalkBack and VoiceOver, so a swipe passed every covered row between the header and the first row in view.
-  While the header is pinned, a row it covers in full is now out of the accessibility order (the screen scroll props'
-  new `CellRendererComponent`); a row it covers in part stays, and nothing changes while no header is pinned. A
-  `CellRendererComponent` of your own after the spread wins. A plain ScrollView's children are not covered. No app
-  change is needed.
+- **Content under a pinned sticky header leaves the accessibility order.** On a stack screen, a FlatList or
+  SectionList that spreads the screen scroll props pins its sticky header under the bars; the content scrolled under it
+  stayed on screen to TalkBack and VoiceOver, so a swipe passed every covered part between the header and the first row
+  in view, and on Android TalkBack ordered the screen heading after the list. While the header is pinned, a row it
+  covers in full, and every row above it (a section header it pushed off included), is now out of the accessibility
+  order (the screen scroll props' new `CellRendererComponent`). On Android, the row the header's edge crosses also leaves
+  out its own parts that end above the edge, while the scroll rests; any scroll, TalkBack's own included, brings them
+  back until the next rest. A row it covers in part keeps its visible parts, and nothing changes while no header is
+  pinned. A `CellRendererComponent` of your own after the spread wins; one set before the spread is now replaced. A
+  plain ScrollView's children are not covered. No app change is needed.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen

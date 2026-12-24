@@ -143,17 +143,15 @@ export function ScreenStickyHeader({
     );
   }, [value, layout, nextY, inverted, scrollViewHeight]);
 
-  // The pinned translation mirrored into the shadow tree (debounced) so a press on a pinned header lands on it. Pinned
-  // against the screen's value, the header also publishes its bottom edge to the screen's cover (stickyCover.tsx), which
-  // takes the rows under it out of the accessibility order.
+  // The pinned translation mirrored into the shadow tree (debounced) so a press on a pinned header lands on it. A header
+  // pinned against the screen's value also publishes its bottom edge to the screen's cover (stickyCover.tsx). Rows under
+  // that edge leave the accessibility order.
   const [settled, setSettled] = React.useState<number | null>(null);
   const token = React.useRef<object>({}).current;
   const layoutRef = React.useRef<{y: number; height: number} | null>(null);
-  const settledRef = React.useRef<number | null>(null);
   const mountedRef = React.useRef(false);
   const covers = cover !== null && screenValue !== null && inverted !== true;
   const publishCover = (translation: number | null) => {
-    settledRef.current = translation;
     if (!covers) {
       return;
     }
@@ -242,7 +240,7 @@ export function ScreenStickyHeader({
       passthroughAnimatedPropExplicitValues={
         settled !== null ? {style: {transform: [{translateY: settled}]}} : null
       }>
-      <StickyHeaderRowContext.Provider value={true}>
+      <StickyHeaderRowContext.Provider value={token}>
         {React.cloneElement(child, {onLayout: undefined, style: styles.fill})}
       </StickyHeaderRowContext.Provider>
     </Animated.View>

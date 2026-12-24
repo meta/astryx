@@ -418,7 +418,7 @@ describe('the accessibility order under a pinned sticky header', () => {
     return node!;
   }
 
-  it('while the header is pinned, rows fully under it leave the order: a swipe goes header -> first row in view; unpinned, nothing changes', () => {
+  it('while the header is pinned, rows fully under it leave the order: the order goes header -> first row in view; unpinned, nothing changes', () => {
     const S = createStack<{Feed: undefined}>();
     const tree = mount(
       themedElement(
