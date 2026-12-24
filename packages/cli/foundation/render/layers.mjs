@@ -18,8 +18,7 @@
  * {@link layerPlaceholder} gives through the global the worker installs, and
  * the worker puts the part there, drawn, with each overlay it opened after it.
  *
- * @position foundation/render — used by page-worker.mjs and by pages the
- *   theme editor writes (_catalog.mjs)
+ * @position foundation/render — used by page-worker.mjs
  */
 
 import {desktopMatches} from './picture-window.mjs';

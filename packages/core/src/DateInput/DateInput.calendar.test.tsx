@@ -332,6 +332,76 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-25');
   });
 
+  it.each([
+    ['en-US', 'meeting 3', 'Invalid date'],
+    ['en-US', 'marketing 9', 'Invalid date'],
+    ['en-US', '2026/04/31', 'Enter a real date'],
+    ['en-GB', '2026/04/31', 'Enter a real date'],
+    ['en-US', '2/30/26', 'Enter a real date'],
+    ['en-US', '2026-02-30T10:00', 'Enter a real date'],
+    ['en-US', '2026-02-30 10:00', 'Enter a real date'],
+    ['en-US', '2/30/26 10:00 AM', 'Enter a real date'],
+    ['en-US', 'meeting 3 10:00', 'Invalid date'],
+    ['en-US', '11/9/2026 25:00', 'Invalid date'],
+    // A signed number after a time is a zone only when it can be one.
+    ['en-US', 'Nov 9 10:30 -2026', 'Invalid date'],
+  ])(
+    'keeps text that no known form reads as a date (%s %s)',
+    (locale, text, message) => {
+      const {input, onChange, container} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expectShown(input, container, message);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['en-GB', '2026-11-09T10:00'],
+    ['en-GB', '2026-11-09T00:30:00Z'],
+    ['en-GB', '2026-11-09T23:30:00.000-11:00'],
+    // Kyrgyz writes the day before the month after a leading year.
+    ['ky-KG', '2026-11-09T10:00'],
+    ['en-US', '11/9/2026 10:30 AM'],
+    ['en-GB', '9/11/2026 10:30 AM'],
+    ['en-US', 'Nov 9, 2026 at 10:30 PM'],
+    ['fr-FR', '9 nov. 2026, 10:30'],
+    ['hu-HU', '2026. 11. 09. 10:30'],
+    ['en-US', 'Mon, 09 Nov 2026 00:30:00 GMT'],
+    ['en-US', 'Mon Nov 09 2026 10:30:00 GMT-0800 (Pacific Standard Time)'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+1'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+5:30'],
+    ['en-US', '11/9/2026, 11:30 PM PST'],
+    ['en-US', 'Nov 9, 2026, 12:30 AM EDT'],
+    // French writes a minus sign, not a hyphen, before the offset.
+    ['fr-FR', '9 nov. 2026, 23:30 UTC\u221211'],
+    ['en-US', '11/9/2026,10:30'],
+    // PostgreSQL writes an offset with hours only.
+    ['en-US', '2026-11-09 23:30:00-05'],
+    ['en-US', '11/9/2026 , 10:30  AM  EST  (New York)'],
+    // Chinese writes the zone before the time.
+    ['zh-CN', '2026/11/9 GMT-5 23:30'],
+  ])(
+    'commits the written date of text that ends in a time (%s %s)',
+    (locale, text) => {
+      const {input, onChange} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.blur(input);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    },
+  );
+
+  it('reports a date once when its time is typed one key at a time', () => {
+    const {input, onChange} = renderField('en-US');
+    typeSlowly(input, '11/9/2026 10:30 AM');
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('commits a day-first date that parseDateInput reads, on Enter only', () => {
     const {input, onChange} = renderField('en-US');
     fireEvent.change(input, {target: {value: '25/1/2026'}});
@@ -360,8 +430,7 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     const {input, onChange} = renderField('en-GB');
     fireEvent.change(input, {target: {value: '12/01/2026 10:00'}});
     fireEvent.blur(input);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(input).toHaveValue('12/01/2026 10:00');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-12');
   });
 
   it.each(['blur', 'Enter'])(

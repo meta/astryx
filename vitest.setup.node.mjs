@@ -2,7 +2,7 @@
 
 /**
  * @file Setup for every file in the `node` Vitest project.
- * @position vitest.config.ts: the `node` project's `setupFiles`.
+ * @position vitest.config.mts: the `node` project's `setupFiles`.
  *
  * Every worker runs in the run's home folder (test-utils/test-home.mjs): it
  * refuses to start when its home folder, or the CLI's cache or configuration
@@ -16,13 +16,6 @@
  * NODE_PATH and reloads Node's module search paths, and the processes a test
  * starts inherit the cleared environment.
  *
- * The theme editor's page drawing (every component rendered on the server,
- * seconds a page) is stood in for in every file, and everything around it
- * runs as it does for real (test-utils/theme-render-stub.mjs). A file whose
- * assertions read drawn pages or pictures calls realRenders(true) at its top;
- * each file starts back at the default. THEME_EDIT_REAL_RENDERS=1 draws for
- * real everywhere.
- *
  * A render fetches the https images a page names. A test reaches no network:
  * a render in a test file sees a network that answers nothing, unless the
  * test passes its own fetch (remote-images.test.mjs does), so a template that
@@ -35,7 +28,6 @@ import {
   TEST_HOME_ENV,
   foldersOutside,
 } from './packages/cli/test-utils/test-home.mjs';
-import {resetRenders} from './packages/cli/test-utils/theme-render-stub.mjs';
 
 // No test reads or writes the developer's home folder: the run's global setup
 // points every per-user folder at a folder of this run. A worker that would
@@ -47,13 +39,6 @@ if (outside.length) {
     `a test would read outside the run's home folder (${testHome ?? 'not set'}): ${outside.join(', ')}`,
   );
 }
-
-vi.mock('./packages/cli/api/theme-edit/_parts.mjs', async importOriginal =>
-  (await import('./packages/cli/test-utils/theme-render-stub.mjs')).stubDrawing(
-    await importOriginal(),
-  ),
-);
-resetRenders();
 
 vi.mock(
   './packages/cli/foundation/render/remote-images.mjs',

@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$getRoot, $isTextNode} from 'lexical';
 import {parseInlineAst} from '@astryxdesign/core/Markdown/parser';
 import {parseMarkdownAst} from '@astryxdesign/core/Markdown/parser';
@@ -103,7 +103,7 @@ describe('code spans read before the marks around them (CommonMark 0.31 §6.1)',
   });
 
   it('keeps the marks around code through an edit', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -217,7 +217,7 @@ function editedTargets(markdown: string): {
   exported: string;
   targets: Array<{url: string; title: string | null}>;
 } {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

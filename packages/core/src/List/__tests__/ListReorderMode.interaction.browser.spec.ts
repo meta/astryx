@@ -234,6 +234,32 @@ test.describe('with a mouse', () => {
     expect(await announced(page)).not.toContain('Dropped');
   });
 
+  test("the hint disables its move past the list's first or last place, and a press there leaves the row and the focus", async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    await expectFinePointer(page);
+    const up = page.getByRole('button', {name: 'Move up'});
+    const down = page.getByRole('button', {name: 'Move down'});
+    await handle(page, 'Inbox').click();
+    await expect(up).toHaveAttribute('aria-disabled', 'true');
+    await expect(down).not.toHaveAttribute('aria-disabled');
+    // A real press, past Playwright's own wait for an enabled button.
+    await up.click({force: true});
+    expect(await labels(page)).toEqual(ROWS);
+    await expect(handle(page, 'Inbox')).toBeFocused();
+    await down.click();
+    await expect(up).not.toHaveAttribute('aria-disabled');
+    await page.keyboard.press('Escape');
+    await handle(page, 'Trash').click();
+    await expect(down).toHaveAttribute('aria-disabled', 'true');
+    await expect(up).not.toHaveAttribute('aria-disabled');
+    const before = await labels(page);
+    await down.click({force: true});
+    expect(await labels(page)).toEqual(before);
+    await expect(handle(page, 'Trash')).toBeFocused();
+  });
+
   for (const key of ['Space', 'Enter']) {
     test(`${key} turns on reorder mode, each arrow commits a move at once with the focus on the handle, and Escape ends the mode keeping the moves`, async ({
       page,
@@ -545,9 +571,9 @@ test.describe('with a finger', () => {
     browserName,
   }) => {
     // No control grows for a finger. Where the primary pointer is coarse, a
-    // target reaches toward 44 px through an invisible hit layer. Each side
-    // stops at half the gap to a neighbouring target, so a tap always goes to
-    // the nearer one.
+    // target reaches toward 44 px through an invisible band. In a group each
+    // side stops at half the gap; elsewhere a box under the finger wins over
+    // a band, so a tap goes to the target under or nearest the finger.
     await open(page);
     await handle(page, 'Sent').focus();
     await page.keyboard.press('Enter');
@@ -556,18 +582,6 @@ test.describe('with a finger', () => {
     for (const name of names) {
       await expect(page.getByRole('button', {name})).toBeVisible();
     }
-    // The hit layer's insets are written a frame after the hint shows.
-    await expect
-      .poll(async () =>
-        page
-          .getByRole('button', {name: 'Move up'})
-          .evaluate(element =>
-            getComputedStyle(element)
-              .getPropertyValue('--astryx-hit-inset-top')
-              .trim(),
-          ),
-      )
-      .not.toBe('');
     const targets = await page.evaluate(
       list =>
         list.map(name => {
@@ -579,10 +593,9 @@ test.describe('with a finger', () => {
           if (element == null) {
             throw new Error(`no ${name}`);
           }
-          const style = getComputedStyle(element);
-          const inset = (side: string) =>
-            parseFloat(style.getPropertyValue(`--astryx-hit-inset-${side}`)) ||
-            0;
+          const band = getComputedStyle(element, '::after');
+          const inset = (side: 'top' | 'right' | 'bottom' | 'left') =>
+            Math.max(0, -(parseFloat(band[side]) || 0));
           const box = element.getBoundingClientRect();
           const glyph = (
             element.firstElementChild ?? element

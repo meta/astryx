@@ -54,7 +54,8 @@ export const doc = {
       param: 'options.codemod',
       description:
         'Run only the named codemod. Optional codemods run only when named here; a normal run skips them. ' +
-        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods',
+        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods. ' +
+        'An empty name exits 1 with ERR_INVALID_ARGUMENT',
     },
     {
       flag: '--skip-codemod <name...>',
@@ -117,7 +118,7 @@ export const doc = {
     {
       code: 1,
       when:
-        'missing or invalid --from, --registry with --list or a migration flag, a --path escape, ' +
+        'missing or invalid --from, an empty --codemod, --registry with --list or a migration flag, a --path escape, ' +
         'no installed @astryxdesign/core (or legacy @xds/core) in a run on Core, or no installed active base in a run on another base, jscodeshift missing and not installed by --install-deps, ' +
         'an astryx.config that fails validation and that no pending config codemod repairs, ' +
         'an unreadable or invalid protection declaration, a protected file that still requires a codemod change, a generated file that must be regenerated, ' +
@@ -159,6 +160,7 @@ export const doc = {
         'a `.gitattributes` file marks it `linguist-generated` or `linguist-vendored`',
         'its leading comment says `@generated`, `@partially-generated`, or `Code generated ... DO NOT EDIT.`',
         'a `.gitignore`, or the `.hgignore` at the project root, excludes it',
+        'a rule in that `.hgignore` takes longer than 100 ms to match its path; the refusal names the file, line and pattern',
         'it is an installed dependency (such as anything in `node_modules`), is inside `.git`, `.hg`, or `.sl`, is a symbolic link, or is outside the project',
       ],
     },

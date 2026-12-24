@@ -1,0 +1,131 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file precompute.ts
+ * @input A packed TopoIcon model and its stroke width
+ * @output Exports `precompute`: the shape data that is too slow for the page
+ * @position TopoIcon playground, build time only; run by generate-shapes.mjs
+ */
+
+import type {ExactPath} from '../../../../../../../packages/lab/src/topoicon/format/types';
+import {holes} from '../../../../../../../packages/lab/src/topoicon/generate/fillMorph';
+import {parse} from '../../../../../../../packages/lab/src/topoicon/generate/modulate';
+import {strokesOf} from '../../../../../../../packages/lab/src/topoicon/generate/roundness';
+import {flattenSegment} from '../../../../../../../packages/lab/src/topoicon/generate/strokeGraph';
+import {
+  closeHoles,
+  drawingPaths,
+  hasStyle,
+  openLibrary,
+  type DrawnStyle,
+  type FillMatch,
+  type LibraryShapes,
+} from './engine';
+
+const DRAWN_STYLES: readonly DrawnStyle[] = ['outline', 'filled'];
+/** Cells across the frame when two drawings are compared. */
+const RASTER = 192;
+/** Only this many holes are tried in every combination. */
+const MAX_HOLES = 8;
+
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+
+/** Even-odd ink of a drawing, sampled at the middle of each cell. */
+function rasterize(paths: readonly ExactPath[]): Uint8Array {
+  const cells = new Uint8Array(RASTER * RASTER);
+  const cell = 24 / RASTER;
+  const edges = paths.flatMap(path =>
+    parse(path.d).flatMap(segment => {
+      if (segment.kind === 'M') {
+        return [];
+      }
+      const points =
+        segment.kind === 'Z' ? [segment.end] : flattenSegment(segment);
+      return points.map((end, i) => [i ? points[i - 1] : segment.p0, end]);
+    }),
+  );
+  for (let row = 0; row < RASTER; row++) {
+    const y = (row + 0.5) * cell;
+    const crossings = edges
+      .filter(([a, b]) => a[1] > y !== b[1] > y)
+      .map(([a, b]) => a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]))
+      .sort((a, b) => a - b);
+    for (let i = 0; i + 1 < crossings.length; i += 2) {
+      const from = Math.max(0, Math.ceil(crossings[i] / cell - 0.5));
+      const to = Math.min(RASTER, crossings[i + 1] / cell - 0.5);
+      for (let column = from; column < to; column++) {
+        cells[row * RASTER + column] = 1;
+      }
+    }
+  }
+  return cells;
+}
+
+function overlapOf(a: Uint8Array, b: Uint8Array): number {
+  let both = 0;
+  let either = 0;
+  a.forEach((v, i) => {
+    both += v & b[i];
+    either += v | b[i];
+  });
+  return either ? both / either : 0;
+}
+
+/** Tries every set of holes and keeps the one nearest to the drawn filled icon. */
+function bestFill(
+  outline: readonly ExactPath[],
+  filled: readonly ExactPath[],
+): FillMatch {
+  const target = rasterize(filled);
+  const bits = holes(outline)
+    .slice(0, MAX_HOLES)
+    .map(hole => 2 ** hole.id);
+  let best: FillMatch = {mask: 0, overlap: 0};
+  for (let choice = 0; choice < 2 ** bits.length; choice++) {
+    const mask = bits.reduce(
+      (sum, bit, i) => (choice & (1 << i) ? sum + bit : sum),
+      0,
+    );
+    const overlap = overlapOf(rasterize(closeHoles(outline, mask)), target);
+    if (overlap > best.overlap) {
+      best = {mask, overlap};
+    }
+  }
+  return {...best, overlap: round3(best.overlap)};
+}
+
+/** Computes the shape data of `names`, or of every icon. */
+export function precompute(
+  bytes: Uint8Array,
+  strokeWidth: number,
+  names?: readonly string[],
+): LibraryShapes {
+  const library = openLibrary(bytes, strokeWidth, {strokes: {}, fills: {}});
+  const shapes: LibraryShapes = {strokes: {}, fills: {}};
+  for (const name of names ?? library.names) {
+    shapes.strokes[name] = {};
+    for (const style of DRAWN_STYLES) {
+      if (hasStyle(library, name, style)) {
+        const data = strokesOf(
+          drawingPaths(library, name, style),
+          library.params,
+        );
+        shapes.strokes[name][style] = {
+          width: data.width === null ? null : round3(data.width),
+          contours: data.contours.map(contour => ({
+            ends: contour.ends.map(([from, to]) => [round3(from), round3(to)]),
+            strokeShare: round3(contour.strokeShare),
+          })),
+          sharpLimit: data.sharpLimit,
+        };
+      }
+    }
+    if (hasStyle(library, name, 'filled')) {
+      shapes.fills[name] = bestFill(
+        drawingPaths(library, name, 'outline'),
+        drawingPaths(library, name, 'filled'),
+      );
+    }
+  }
+  return shapes;
+}

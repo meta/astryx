@@ -56,10 +56,13 @@ import {
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {Spinner} from '../Spinner/Spinner';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -229,7 +232,10 @@ export type {
 } from '../Field';
 export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {isImeKeyEvent, mergeProps, mergeRefs} from '../utils';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {mergeRefs} from '../utils/mergeRefs';
+import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,
@@ -256,6 +262,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/NumberInput/NumberInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -378,6 +385,10 @@ interface NumberInputPropsBase extends Omit<
    * its own error message in place of `status`. An `error` status with a
    * message shows instead of the field's message. A `warning` or `success`
    * status, or an `error` status without a message, never replaces it.
+   * Inside an InputGroup, the field's own error message shows below the
+   * group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
   /**
@@ -768,8 +779,8 @@ export function NumberInput({
   const statusMessageID = useId();
   const unitsID = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
-  useMobileKeyboard(inputRef);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  useMobileKeyboard(inputRef, {tapAreaRef: containerRef});
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
@@ -858,14 +869,15 @@ export function NumberInput({
   // A held stepper shows a value on the grid, so it shows no rejection.
   const shownEntryError = holdDraft === null ? entryError : null;
   const invalidNumberMessage = t('@astryx.numberInput.invalidNumber');
-  const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
-    entryError,
-    rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
-    status,
-    isStatusAnnounced: !inputGroup,
-    callerErrorPrecedence: 'always',
-    onEntryErrorChange,
-  });
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
+      status,
+      isStatusAnnounced: !inputGroup,
+      callerErrorPrecedence: 'always',
+      onEntryErrorChange,
+    });
 
   const endDraft = useCallback(() => {
     setPendingInput(null);
@@ -879,8 +891,8 @@ export function NumberInput({
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in the handlers.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -994,7 +1006,6 @@ export function NumberInput({
     [isDisabled, isReadOnly, rejectionRules, reportEntryError, shownRejection],
   );
 
-  // Handle focus
   // Tab into the field selects its text so typing replaces it. With
   // `formatValue` the text at rest differs from the editable text, and putting
   // the editable text in the input after focus collapses that selection to the
@@ -1034,7 +1045,7 @@ export function NumberInput({
       }
       if (isDisabled) {
         // A field disabled mid-entry commits nothing; its draft is dropped, as
-        // a natively disabled field's was (spec:AST-085 FR2).
+        // a natively disabled field's was.
         endDraft();
         return;
       }
@@ -1435,6 +1446,7 @@ export function NumberInput({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -1444,6 +1456,7 @@ export function NumberInput({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('number-input', {
@@ -1475,6 +1488,7 @@ export function NumberInput({
       {startIcon && renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       <input
+        {...fieldEditorProps}
         {...fieldProps}
         ref={mergedInputRef}
         id={id}
@@ -1491,9 +1505,9 @@ export function NumberInput({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        // A disabled input keeps its place in the tab order (spec:AST-085):
-        // aria-disabled instead of the native attribute, with readOnly + the
-        // handler guards keeping the value from changing.
+        // A disabled input keeps its place in the tab order: aria-disabled
+        // instead of the native attribute, with readOnly + the handler guards
+        // keeping the value from changing.
         aria-disabled={isDisabled ? 'true' : undefined}
         readOnly={isReadOnly || isDisabled || undefined}
         autoFocus={hasAutoFocus}
@@ -1534,10 +1548,14 @@ export function NumberInput({
         </span>
       )}
       {/*
-        Announces the rejection message that the field status does not
-        announce. The field status announces the rest.
+        Announces the rejection message that no status announces. The field
+        status, or the group status of a grouped field, announces the rest.
       */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
       {isBusy && <Spinner size="sm" aria-hidden="true" />}
@@ -1578,7 +1596,7 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canIncrement) {
                 return;
               }
@@ -1629,7 +1647,7 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canDecrement) {
                 return;
               }

@@ -9,7 +9,6 @@ import {
   compactNumber,
   currency,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   customersByQuarterData,
@@ -28,28 +27,32 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Bar',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
+const BAR_COLOR_TOKENS = [
+  '--color-data-categorical-teal',
+  '--color-data-categorical-blue',
+  '--color-data-categorical-purple',
+  '--color-data-categorical-orange',
+] as const;
+type BarColorToken = (typeof BAR_COLOR_TOKENS)[number];
+
 function CurrencyAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" formatTick={currency('$', locale)} />
+      <ChartAxis position="left" formatTick={currency('$')} />
     </>
   );
 }
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -59,11 +62,19 @@ function CompactAxes() {
  * in December. This story also shows an explicit color: `color` takes any CSS
  * color, here the data token `--color-data-categorical-teal`. An explicit
  * color wins over the theme palette; most other chart stories omit `color`
- * and get palette colors in series order. Check: bars start at $0, every bar
- * is teal, and the tooltip shows each month's revenue.
+ * and get palette colors in series order. `formatValue: currency('$')` makes
+ * the tooltip and the hidden data table read in dollars, like the axis.
+ * Check: bars start at $0, every bar is teal with the default color, and the
+ * tooltip shows each month's revenue, such as "$152.3K" for December.
  */
-export const Default: StoryObj = {
-  render: () => (
+export const Default: StoryObj<{color: BarColorToken; radius: number}> = {
+  args: {color: '--color-data-categorical-teal', radius: 4},
+  argTypes: {
+    color: {control: 'select', options: BAR_COLOR_TOKENS},
+    radius: {control: {type: 'range', min: 0, max: 12, step: 1}},
+  },
+  parameters: {controls: {disable: false, include: ['color', 'radius']}},
+  render: ({color, radius}) => (
     <Chart
       data={monthlyRevenueData}
       xKey="month"
@@ -71,8 +82,10 @@ export const Default: StoryObj = {
       subtitle="US dollars, January to December"
       series={[
         bar('revenue', {
-          color: dataVars['--color-data-categorical-teal'],
+          color: dataVars[color],
+          radius,
           label: 'Revenue',
+          formatValue: currency('$'),
         }),
       ]}
       tooltip
@@ -120,8 +133,16 @@ export const Grouped: StoryObj = {
       title="Budget and actual spend"
       subtitle="US dollars by department, Q3"
       series={[
-        bar('budget', {group: 'compare', label: 'Budget'}),
-        bar('actual', {group: 'compare', label: 'Actual'}),
+        bar('budget', {
+          group: 'compare',
+          label: 'Budget',
+          formatValue: currency('$'),
+        }),
+        bar('actual', {
+          group: 'compare',
+          label: 'Actual',
+          formatValue: currency('$'),
+        }),
       ]}
       legend={{position: 'top', alignment: 'end'}}
       grid={<ChartGrid />}
@@ -190,7 +211,12 @@ export const NegativeValues: StoryObj = {
       xKey="month"
       title="Net cash flow"
       subtitle="US dollars per month, January to December"
-      series={[bar('netCashFlow', {label: 'Net cash flow'})]}
+      series={[
+        bar('netCashFlow', {
+          label: 'Net cash flow',
+          formatValue: currency('$'),
+        }),
+      ]}
       grid={<ChartGrid />}
       axes={<CurrencyAxes />}
       height={300}
