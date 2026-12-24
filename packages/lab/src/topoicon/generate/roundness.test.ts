@@ -15,7 +15,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 import {cornerCentre} from './cornerFeatures';
-import {arcCenter, parse} from './modulate';
+import {arcCenter, deltaForWeight, parse, weight} from './modulate';
 import {
   PARAMS,
   applyRoundness,
@@ -294,6 +294,28 @@ describe('roundness: corners', () => {
       expect(a).toEqual(b);
     }
   });
+
+  it.each(['calendar', 'lock', 'pause'])(
+    'at a heavier weight the straight edges of %s stay where they are while its corners get sharp',
+    name => {
+      const d = drawing('lucide outline ' + name);
+      const boxes = (cornerScale: number) =>
+        polygons(weight(styled(d, {cornerScale}), deltaForWeight(530)))
+          .map(loop => bounds([loop]))
+          .map(b => [b.x0, b.y0, b.x1, b.y1]);
+      const drawn = boxes(1);
+      for (let step = 99; step >= 0; step--) {
+        boxes(step / 100).forEach((box, i) => {
+          box.forEach((edge, side) => {
+            expect(
+              Math.abs(edge - drawn[i][side]),
+              `cornerScale ${step / 100}, contour ${i}, side ${side}`,
+            ).toBeLessThan(0.05);
+          });
+        });
+      }
+    },
+  );
 
   it('uses the stroke width of the drawing: 1.5 for Heroicons', () => {
     const d = drawing('heroicons outline folder-plus');

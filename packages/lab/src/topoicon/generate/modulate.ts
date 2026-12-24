@@ -1113,6 +1113,26 @@ function lockToFrame(pt: Point, mv: Point, P: ModulateParams): Point {
   return out;
 }
 
+/**
+ * Whether a straight side cuts so far inside the circle through its ends that
+ * the contour is not round. The ends alone do not show it: the corners of a
+ * rectangle are all equally far from its centre.
+ */
+function hasFlatSide(
+  segs: Segment[],
+  radiusAt: (pt: Point) => number,
+  maxDip: number,
+): boolean {
+  const isFlat = (a: Point, b: Point): boolean => {
+    const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return (radiusAt(a) + radiusAt(b)) / 2 - radiusAt(middle) > maxDip;
+  };
+  return (
+    isFlat(segs[segs.length - 1].end, segs[0].end) ||
+    segs.some(s => (s.kind === 'L' || s.kind === 'Z') && isFlat(s.p0, s.end))
+  );
+}
+
 // Round parts: centre and radius of each round contour, and the contours
 // inside it, which move with it.
 function findRoundParts(prepared: Prepared): void {
@@ -1132,9 +1152,13 @@ function findRoundParts(prepared: Prepared): void {
     const ys = pts.map(q => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const rs = pts.map(q => Math.hypot(q[0] - cx, q[1] - cy));
-    const r = rs.reduce((a, b) => a + b, 0) / rs.length;
-    if (r < 0.5 || rs.some(x => Math.abs(x - r) > tol * r)) {
+    const radiusAt = (q: Point): number => Math.hypot(q[0] - cx, q[1] - cy);
+    const r = pts.reduce((sum, q) => sum + radiusAt(q), 0) / pts.length;
+    if (
+      r < 0.5 ||
+      pts.some(q => Math.abs(radiusAt(q) - r) > tol * r) ||
+      hasFlatSide(c.segs, radiusAt, tol * r)
+    ) {
       return;
     }
     // Does it grow (its points move away from the centre) for a heavier weight?
