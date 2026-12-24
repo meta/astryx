@@ -373,7 +373,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "To open a row (go to a detail page, open a side panel), put a Link or a Button in the row's main cell with renderCell. Table has no row-click prop. A click handler on the <tr> cannot be reached with the keyboard or a screen reader, so do not use it as the only way to open a row. In a windowed Table (virtualization), every row must fit rowHeight, custom cells included; a taller row makes the Table render every row.",
+          "To open a row (go to a detail page, open a side panel), put a Link or a Button in the row's main cell with renderCell. Table has no row-click prop. A click handler on the <tr> cannot be reached with the keyboard or a screen reader, so do not use it as the only way to open a row. In a windowed Table (virtualization), every row must fit rowHeight, custom cells included; a row taller than the others makes the Table render every row.",
       },
       {
         guidance: true,
@@ -480,7 +480,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '要打开某一行（进入详情页或打开侧边面板），用 renderCell 在该行的主单元格中放一个 Link 或 Button。Table 没有行点击属性。<tr> 上的点击处理程序无法通过键盘或屏幕阅读器访问，所以不要把它作为打开行的唯一方式。在开启虚拟化的 Table 中，每一行（包括自定义单元格）都必须放得下 rowHeight；更高的行会让 Table 渲染所有行。',
+          '要打开某一行（进入详情页或打开侧边面板），用 renderCell 在该行的主单元格中放一个 Link 或 Button。Table 没有行点击属性。<tr> 上的点击处理程序无法通过键盘或屏幕阅读器访问，所以不要把它作为打开行的唯一方式。在开启虚拟化的 Table 中，每一行（包括自定义单元格）都必须放得下 rowHeight；比其他行更高的行会让 Table 渲染所有行。',
       },
       {
         guidance: true,
@@ -558,7 +558,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Row open/click: no row-click prop. Put a Link or Button in the main cell via renderCell. <tr> onClick alone is not keyboard or screen-reader reachable. Windowed: every row must fit rowHeight, renderCell cells included; a taller row renders every row.',
+          'Row open/click: no row-click prop. Put a Link or Button in the main cell via renderCell. <tr> onClick alone is not keyboard or screen-reader reachable. Windowed: every row must fit rowHeight, renderCell cells included; a row taller than the others renders every row.',
       },
       {
         guidance: true,

@@ -225,7 +225,7 @@ Native gaps preserve structure; variable-height/tree/grouped/detail/custom rows
 remain outside v1.
 Rejected: numeric row minimums as enforcement, averaging unequal row heights, silent clipping and hidden full DOM.
 
-**Amended:** `cixzhang`, `2026-12-24` (review of the custom-cell pull request): a column's `renderCell` no longer takes a Table out of row virtualization. `rowHeight` already says rows share one height, so a custom cell must fit it, and a mounted row taller than it makes the Table render every row (FR14, FR17). Custom row renderers and columns registered as incompatible still fall back, and column virtualization is unchanged. No public API changes.
+**Amended:** `cixzhang`, `2026-12-24` (review of the custom-cell pull request): a column's `renderCell` no longer takes a Table out of row virtualization. `rowHeight` already says rows share one height, so a custom cell must fit it, and a mounted row taller than the pitch makes the Table render every row (FR14, FR17). Custom row renderers and columns registered as incompatible still fall back, and column virtualization is unchanged. No public API changes.
 
 ### DEC-3 — Identity and metadata stay canonical
 

@@ -70,9 +70,7 @@ export function withLogicalPositionWidths<T extends Record<string, unknown>>(
       return column;
     }
     isChanged = true;
-    const copy = {...column, width: {type: 'pixel' as const, value: width}};
-    copyFixedHeightColumnRegistration(column, copy);
-    return copy;
+    return {...column, width: {type: 'pixel' as const, value: width}};
   });
   return isChanged ? next : columns;
 }
@@ -100,30 +98,11 @@ export function isFixedHeightColumn<T extends Record<string, unknown>>(
 
 /**
  * Whether a column can stay in row windowing. A caller's renderCell can: each
- * of its cells must fit rowHeight, and a mounted row taller than the pitch
- * makes the Table render every row. A column registered as incompatible
- * cannot.
+ * of its cells must fit rowHeight, and mounted rows of unequal height make the
+ * Table render every row. A column registered as incompatible cannot.
  */
 export function isRowWindowColumn<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): boolean {
   return heightSafe.get(column) !== false;
-}
-
-/** Keeps a column's admission when a first-party transform copies it. */
-export function copyFixedHeightColumnRegistration<
-  T extends Record<string, unknown>,
->(source: TableColumn<T>, copy: TableColumn<T>): void {
-  const isCompatible = heightSafe.get(source);
-  if (isCompatible !== undefined) {
-    heightSafe.set(copy, isCompatible);
-  }
-  const renderer = logicalRenderers.get(source);
-  if (renderer != null) {
-    logicalRenderers.set(copy, renderer);
-  }
-  const reason = fallbackReasons.get(source);
-  if (reason != null) {
-    fallbackReasons.set(copy, reason);
-  }
 }

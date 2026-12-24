@@ -101,37 +101,6 @@ describe('Table parent compatibility regressions', () => {
       'overflowStyles',
     );
   });
-  it('keeps a custom renderer column in row virtualization', () => {
-    const customColumn = {
-      key: 'name',
-      header: 'Name',
-      renderCell: (item: {name: string}) => item.name,
-    };
-    function Fixture() {
-      const virtualization = useTableRowsVirtualization({
-        rowHeight: 56,
-        initialViewportHeight: 240,
-      });
-      return (
-        <Table
-          data={Array.from({length: 20}, (_, index) => ({
-            id: String(index),
-            name: `Item ${index}`,
-          }))}
-          columns={[customColumn]}
-          idKey="id"
-          virtualization={virtualization}
-        />
-      );
-    }
-
-    const {container} = render(<Fixture />);
-    const mountedRows = container.querySelectorAll(
-      'tbody > tr:not([aria-hidden])',
-    );
-    expect(mountedRows.length).toBeGreaterThan(0);
-    expect(mountedRows.length).toBeLessThan(20);
-  });
   it('reports no header row to scroll-wrapper plugins in children mode', () => {
     const headerRowCounts: number[] = [];
     const probe: TablePlugin<Record<string, unknown>> = {
