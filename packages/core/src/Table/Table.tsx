@@ -141,8 +141,8 @@ export interface TableProps<
    * inside the height its parent's layout gives it. `'page'`: the page
    * scrolls the rows; a Table with a rows capability then renders every row.
    * With either, the header (and a footer) sticks to that container while it
-   * scrolls. With `'page'`, while the columns overflow sideways, they stay
-   * in flow.
+   * scrolls. With `'page'`, while the columns overflow sideways, the header
+   * and footer stay in flow.
    * @default undefined
    */
   scrollContainer?: 'table' | 'page';
