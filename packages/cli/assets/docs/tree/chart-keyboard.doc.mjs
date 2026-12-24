@@ -59,7 +59,7 @@ export const docs = {
             'Give the plot one Tab stop, not one per point. Every extra stop is one more key press to get past the chart.',
             'Show focus on both the plot and the active point, so people see where they are in the chart and in the page.',
             "Don't select or filter just because a point received focus; wait for a documented key. Even when it isn't a change of context, it surprises people who are only reading.",
-            'Keep separate controls, such as legend toggles, "Show data", and Reset zoom, as their own Tab stops outside the plot.',
+            'Keep separate controls, such as a legend that highlights a series, legend toggles, "Show data", and Reset zoom, as their own Tab stops outside the plot.',
             "Handle keys only while the plot has focus, don't capture keys meant for page scrolling or neighboring controls, and pass on every key the chart doesn't use.",
             "Show short key help when the plot takes focus, both visibly and as part of its description. People can't use keys they don't know about.",
             'For dense data, let people move by meaningful subsets, or offer the data view, instead of stepping through every point.',
