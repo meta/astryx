@@ -1,0 +1,18 @@
+[package]
+name = "device-sim"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "A crude web generator: device facets to a simulator, contract blocks to working components."
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "device-sim"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true

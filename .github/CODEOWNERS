@@ -19,3 +19,6 @@
 # discovery owners so changes get focused review rather than a silent
 # "it's just docs" merge.
 /packages/core/README.md @cixzhang @imdreamrunner @josephfarina
+
+# The device simulator and its Rust generator.
+/internal/device-sim/ @cixzhang @imdreamrunner @josephfarina

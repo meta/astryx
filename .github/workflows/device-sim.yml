@@ -1,0 +1,47 @@
+# Copyright (c) Meta Platforms, Inc. and affiliates.
+
+# The device simulator's Rust generator. Runs only when a ready pull request
+# or a push to main changes the simulator, under the shared pull-request gate
+# (spec:AST-030 FR17), and builds and tests that crate alone. It is not a
+# required check: a pull request that does not touch the simulator never waits
+# on it, and the sandbox builds without Rust.
+name: Device simulator generator
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'internal/device-sim/**'
+      - '.github/workflows/device-sim.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'internal/device-sim/**'
+      - '.github/workflows/device-sim.yml'
+
+permissions: {}
+
+concurrency:
+  group: 'device-sim-${{ github.event.pull_request.number || github.run_id }}'
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  generator:
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The blocks the generator reads come from the contract check's reader.
+      - uses: ./.github/actions/setup
+      - name: Extract the contract blocks
+        run: node internal/device-sim/build.mjs --no-rust
+      - name: Build and test the generator
+        working-directory: internal/device-sim/generator
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo test --locked

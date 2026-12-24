@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Device simulator: components generated from contracts</title>
+    <style>
+      /*SIM_CSS*/
+    </style>
+  </head>
+  <body>
+    <header class="sim-head">
+      <h1>Device simulator</h1>
+      <p class="sim-sub">
+        Components generated from their contract blocks, paired to each invented
+        device. Crude by design: a working component on any device, not
+        fidelity.
+      </p>
+      <nav class="sim-devices" id="devices" aria-label="Devices"></nav>
+    </header>
+    <main class="sim-main">
+      <section class="sim-stage" aria-label="Simulated device">
+        <div class="sim-controls" id="controls"></div>
+        <div class="sim-frame-wrap" id="frame-wrap"></div>
+        <label class="sim-toggle"
+          ><input type="checkbox" id="show-gaps" checked /> Show contract gaps
+          (name-only parts, unwired modules)</label
+        >
+      </section>
+      <aside class="sim-panel" aria-label="Why it resolved this way">
+        <div id="why"></div>
+      </aside>
+    </main>
+    <section class="sim-coverage" aria-label="Coverage" id="coverage"></section>
+    <script>
+      window.SIM_DATA = /*SIM_DATA*/ null;
+      window.SIM_TOKENS = /*SIM_TOKENS*/ null;
+      window.SIM_BLOCKS = /*SIM_BLOCKS*/ null;
+    </script>
+    <script>
+      /*SIM_JS*/
+    </script>
+  </body>
+</html>
