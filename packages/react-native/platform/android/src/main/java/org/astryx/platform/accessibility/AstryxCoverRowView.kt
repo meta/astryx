@@ -100,7 +100,9 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
       if (axParent == null) {
         coveredHere.add(view)
       } else {
-        val delegate = pruned.getOrPut(axParent) { CoverDelegate.install(axParent, this) }
+        // Below Android 10 a view's own delegate cannot be read through public API, so it is never replaced there: a
+        // covered child of a view with its own node stays in the tree.
+        val delegate = pruned[axParent] ?: CoverDelegate.install(axParent, this)?.also { pruned[axParent] = it } ?: continue
         delegate.covered.add(WeakReference(view))
       }
     }
@@ -238,26 +240,21 @@ internal class CoverDelegate private constructor(
   /** Puts the ancestor's own delegate back, unless something replaced this one since. */
   fun uninstall(view: View) {
     covered.clear()
-    if (delegateOf(view) === this) view.accessibilityDelegate = original
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && view.accessibilityDelegate === this) {
+      view.accessibilityDelegate = original
+    }
   }
 
   companion object {
-    fun install(view: View, row: AstryxCoverRowView): CoverDelegate {
-      val delegate = CoverDelegate(delegateOf(view), row)
+    /**
+     * Wraps the view's own delegate, read through public API (Android 10 and later). Earlier there is no public read, and
+     * the view keeps its own delegate (null: not installed).
+     */
+    fun install(view: View, row: AstryxCoverRowView): CoverDelegate? {
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+      val delegate = CoverDelegate(view.accessibilityDelegate, row)
       view.accessibilityDelegate = delegate
       return delegate
-    }
-
-    /** A view's accessibility delegate: public from API 29; before that the field (the view's own state, read once). */
-    private fun delegateOf(view: View): View.AccessibilityDelegate? {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return view.accessibilityDelegate
-      return try {
-        val field = View::class.java.getDeclaredField("mAccessibilityDelegate")
-        field.isAccessible = true
-        field.get(view) as? View.AccessibilityDelegate
-      } catch (error: Exception) {
-        null
-      }
     }
   }
 }

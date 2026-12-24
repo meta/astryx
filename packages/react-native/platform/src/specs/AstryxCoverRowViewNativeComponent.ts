@@ -9,7 +9,7 @@
  * It changes no view inside: it leaves them out of its own accessibility children and out of those of the views inside
  * that have accessibility nodes of their own. At −1 (the default) it is a plain View. The screen's list cell renderer
  * sets it only while the scroll rests (src/navigation/chrome/stickyCover.tsx).
- * iOS does not register it: a VoiceOver row is recorded on the brief.
+ * iOS does not register it: there only whole rows leave the order, and the row the edge crosses keeps its covered parts.
  *
  * Owner: @astryxdesign/react-native. Platforms: Android. Since: 2026-12-24. Stability: lab.
  * Version history: 1 — initial.

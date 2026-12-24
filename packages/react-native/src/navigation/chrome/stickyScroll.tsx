@@ -22,6 +22,7 @@ import React from 'react';
 import {Animated, useWindowDimensions} from 'react-native';
 import {useChromeScroll} from '../../platform/chromeScroll';
 import {subscribeChromeScrollRest} from '../../platform/internal/chromeScrollRest';
+import {isCoverRowViewAvailable} from '../../../platform/src/coverRow/CoverRowView';
 import {isIOS} from '../../platform/constants';
 import {useScreenBaseInsets} from '../core/insets';
 import {useScrollTargetFed} from './scrollTarget';
@@ -159,7 +160,9 @@ export function useScreenTravel(
 /**
  * Keeps the cover's rest state (stickyCover.tsx): at rest after the screen's keyed chrome scroll source rests, not at
  * rest from its first move after that (a drag, momentum, a programmatic or an accessibility scroll: anything that moves
- * the offset), and never while the screen is not focused. Syncs with the source's rest notices and its value.
+ * the offset), and never while the screen is not focused. Syncs with the source's rest notices and its value, and only
+ * where the state is read: a binary with the native row (Android) while a header is pinned. Elsewhere the screen keeps
+ * no listener on the scroll value, so no value update crosses to JavaScript on a scroll frame.
  */
 function useCoverRest(
   cover: StickyCover,
@@ -167,8 +170,14 @@ function useCoverRest(
   focused: boolean,
 ): void {
   const source = useChromeScroll({key: routeKey});
+  const pinned = React.useSyncExternalStore(
+    cover.subscribe,
+    () => cover.pinned() !== null,
+    () => cover.pinned() !== null,
+  );
+  const watched = focused && pinned && isCoverRowViewAvailable();
   React.useEffect(() => {
-    if (!focused) {
+    if (!watched) {
       cover.setAtRest(false);
       return undefined;
     }
@@ -181,7 +190,7 @@ function useCoverRest(
       source.scrollY.removeListener(moved);
       cover.setAtRest(false);
     };
-  }, [cover, source, focused]);
+  }, [cover, source, watched]);
 }
 
 /**

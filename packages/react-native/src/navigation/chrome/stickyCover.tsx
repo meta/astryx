@@ -13,7 +13,8 @@
  *   back at once, and the next rest sets it again. One edge crosses one row (rows do not overlap), and the native row
  *   walks at most 300 views.
  *
- * Nothing changes while no header is pinned, while the screen is not focused, or after the list unmounts.
+ * Nothing changes while no header is pinned or after the list unmounts. While the screen is not focused, the row the edge
+ * crosses keeps its covered parts.
  * ScreenStickyHeader publishes its pinned bottom edge (in the list's content coordinates) to the screen's cover;
  * ScreenCell, the list cell renderer the screen scroll props give a FlatList or SectionList, reads it. A plain
  * ScrollView's children have no cell renderer and are not covered.
