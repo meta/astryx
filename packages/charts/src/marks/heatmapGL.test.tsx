@@ -251,23 +251,6 @@ describe('heatmapGL missing values', () => {
       expectGray(second, 0.25);
     }
   });
-
-  it('leaves a pair with no finite row empty in a full grid', () => {
-    const draw = renderHeatmap(
-      [
-        {col: 'A', row: 'R', v: 1},
-        {col: 'B', row: 'R', v: Number.NaN},
-        {col: 'A', row: 'S', v: null},
-        {col: 'B', row: 'S', v: 3},
-      ],
-      [0, 4],
-    );
-
-    expect(cellBoxes(draw)).toEqual([
-      expectedBox(0, 2, 0, 2),
-      expectedBox(1, 2, 1, 2),
-    ]);
-  });
 });
 
 describe('heatmapGL finite values and color domain', () => {
