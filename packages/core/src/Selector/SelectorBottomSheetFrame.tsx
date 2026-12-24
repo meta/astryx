@@ -33,6 +33,11 @@ export interface SelectorBottomSheetProps {
   isOpen: boolean;
   label: string;
   onOpenChange: (isOpen: boolean) => void;
+  /**
+   * An id for the sheet's dialog, so a caller-rendered trigger's
+   * `aria-controls` can name it.
+   */
+  dialogId?: string;
 }
 
 function SelectorBottomSheetInitialFocus({
@@ -62,9 +67,23 @@ export function SelectorBottomSheetFrame({
   isOpen,
   label,
   onOpenChange,
+  dialogId,
 }: SelectorBottomSheetProps) {
+  // BottomSheet gives its own props to the panel inside its dialog, so the id
+  // goes on the dialog around the panel.
+  const nameDialog = (panel: HTMLDivElement | null) => {
+    const dialog = panel?.closest('dialog');
+    if (dialog == null || dialogId == null) {
+      return;
+    }
+    dialog.id = dialogId;
+    return () => {
+      dialog.removeAttribute('id');
+    };
+  };
   return (
     <BottomSheet
+      ref={dialogId != null ? nameDialog : undefined}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       finalFocusRef={finalFocusRef}
