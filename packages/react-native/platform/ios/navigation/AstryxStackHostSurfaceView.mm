@@ -128,6 +128,13 @@ static AstryxBackTitleSource AstryxBackTitleSourceFor(bool hasCustom, bool below
   if (hasCustom) return AstryxBackTitleCustom;
   return belowHasTitle ? AstryxBackTitleBelow : AstryxBackTitleSystem;
 }
+
+/** Whether a stack screen's new content scroll view is the tabs host's to follow now: only the top screen's, and only
+ *  once the stack has settled (a transition re-reads it when it settles). */
+static bool AstryxStackReportsScrollViewChange(bool isTopScreen, bool isMoving)
+{
+  return isTopScreen && !isMoving;
+}
 // END AstryxStackDecisions
 
 static os_log_t AstryxStackLog(void)
@@ -635,6 +642,14 @@ void AstryxStackHostDrainWarmControllers(void)
   for (AstryxStackScreenSurfaceView *screen in _screens) {
     if (screen.resolvesTitleColors != any) screen.resolvesTitleColors = any;
   }
+}
+
+- (void)screenContentScrollViewDidChange:(AstryxStackScreenSurfaceView *)screen
+{
+  BOOL isTop = screen.controller != nil && screen.controller == _navigation.topViewController;
+  if (!AstryxStackReportsScrollViewChange(isTop, [_navigation astryx_ownTransitionCoordinator] != nil)) return;
+  // The tabs host follows the top screen's scroll view (minimize, expansion at the page's top) as after a settled transition.
+  if (_didShowHandler) _didShowHandler();
 }
 
 - (void)screenAppearanceDidChange:(AstryxStackScreenSurfaceView *)screen

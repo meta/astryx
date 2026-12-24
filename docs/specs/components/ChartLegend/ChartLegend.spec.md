@@ -15,7 +15,7 @@ verified_by:
     packages/charts/src/ChartLegend.test.tsx,
     apps/storybook/stories/charts/Legend.stories.tsx,
   ]
-modules: []
+modules: [module:ChartLegend/itemLayout]
 families: []
 design_specs: []
 architecture:
