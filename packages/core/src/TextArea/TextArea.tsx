@@ -179,8 +179,9 @@ const styles = stylex.create({
     paddingInlineEnd: COUNTER_TEXT_END,
   },
   // A strip in the box's background along the bottom, from the start edge to
-  // the text's end, so text scrolled into the bottom space is hidden at every
-  // scroll position. It stops short of the resize grip.
+  // the counter's end, so text scrolled into the bottom space is hidden at
+  // every scroll position. It stops short of the resize grip. A press on it
+  // lands on the box, which focuses the textarea, never on a hidden line.
   wrapperWithCounter: {
     '::before': {
       content: '""',
@@ -191,7 +192,6 @@ const styles = stylex.create({
       height: COUNTER_SPACE,
       backgroundColor: 'inherit',
       borderEndStartRadius: 'inherit',
-      pointerEvents: 'none',
     },
   },
   startIcon: {

@@ -225,7 +225,48 @@ async function readField(page: Page) {
           return null;
         }
         const before = getComputedStyle(box, '::before');
+        const boxRect = box.getBoundingClientRect();
+        const textRect = textarea.getBoundingClientRect();
+        const stripBottom =
+          boxRect.bottom - parseFloat(getComputedStyle(box).borderBottomWidth);
+        const stripTop = stripBottom - parseFloat(before.height);
+        const paddingTop = textRect.bottom - parseFloat(style.paddingBottom);
+        // At the top, middle and end of the scroll range, every point across
+        // the bottom padding, up to the strip's end, hits the strip, which the
+        // box draws, not the textarea, so no text shows there.
+        const stripEnd = parseFloat(before.insetInlineEnd);
+        const isRtl = style.direction === 'rtl';
+        const from = isRtl ? boxRect.left + stripEnd + 2 : textRect.left + 2;
+        const to = isRtl ? textRect.right - 2 : boxRect.right - stripEnd - 2;
+        const y = (paddingTop + textRect.bottom) / 2;
+        const saved = textarea.scrollTop;
+        const range = textarea.scrollHeight - textarea.clientHeight;
+        const covered = (
+          [
+            ['top', 0],
+            ['middle', range / 2],
+            ['end', range],
+          ] as const
+        )
+          .filter(([, top]) => {
+            textarea.scrollTop = top;
+            for (let x = from; x <= to; x += 8) {
+              if (document.elementFromPoint(x, y) !== box) {
+                return false;
+              }
+            }
+            return true;
+          })
+          .map(([name]) => name)
+          .join(',');
+        textarea.scrollTop = saved;
         return {
+          scrolls: range > 0,
+          covered,
+          // The strip spans the textarea's whole bottom padding.
+          coversPadding:
+            stripTop <= paddingTop + 0.5 &&
+            stripBottom >= textRect.bottom - 0.5,
           content: before.content,
           height: before.height,
           backgroundColor: before.backgroundColor,
@@ -256,6 +297,12 @@ function counterStrip(reading: Reading, fail: (message: string) => void) {
     'counter strip height',
     reading.strip?.height,
     reading.textarea.paddingBlockEnd,
+  );
+  same(
+    fail,
+    "strip covers the textarea's bottom padding",
+    reading.strip?.coversPadding,
+    true,
   );
   same(
     fail,
@@ -452,6 +499,32 @@ const checks: Check[] = [
     },
   },
   {
+    name: 'counter-strip-scrolled',
+    story: 'max-length-with-value',
+    interact: async page => {
+      await page
+        .locator('.astryx-text-area-control')
+        .first()
+        .fill(
+          'A long note that runs past three rows of the field. '.repeat(30),
+        );
+      await page.waitForFunction(() => {
+        const control = document.querySelector('.astryx-text-area-control');
+        return control != null && control.scrollHeight > control.clientHeight;
+      });
+    },
+    verify: (reading, fail) => {
+      counterStrip(reading, fail);
+      same(fail, 'the value scrolls', reading.strip?.scrolls, true);
+      same(
+        fail,
+        'strip hides the bottom padding at top, middle and end',
+        reading.strip?.covered,
+        'top,middle,end',
+      );
+    },
+  },
+  {
     name: 'disabled-keyboard',
     story: 'disabled',
     interact: async page => {
@@ -491,7 +564,12 @@ const checks: Check[] = [
 
 type Run = {check: Check; mode: Mode; direction: Direction; touch: boolean};
 
-const RTL = new Set(['start-icon', 'busy-with-status', 'counter-over-limit']);
+const RTL = new Set([
+  'start-icon',
+  'busy-with-status',
+  'counter-over-limit',
+  'counter-strip-scrolled',
+]);
 
 const runs: Run[] = [
   // Color mode changes none of the geometry, padding, text or ARIA these
