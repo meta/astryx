@@ -1,7 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import {Button} from '@astryxdesign/core/Button';
 import {CodeBlock} from '@astryxdesign/core/CodeBlock';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
+import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
 import {java} from '@astryxdesign/core/CodeBlock/languages/java';
 import {thrift} from '@astryxdesign/core/CodeBlock/languages/thrift';
 import {IconButton} from '@astryxdesign/core/IconButton';
@@ -424,6 +428,25 @@ const result = someVeryLongFunctionName(parameterOne, parameterTwo, parameterThr
   },
 };
 
+// A program's output in a narrow column: long lines of prose and paths wrap
+// at their ordinary break points, and only a word wider than the line breaks
+// inside.
+export const WrappedOutput: Story = {
+  args: {
+    code: `Loading dataset from /data/warehouse/events/2026/12/daily_aggregates.parquet
+Processing 48213 rows in batches of 500 with the configured transformation pipeline
+Warning: column customer_lifetime_value_estimate has 12 missing values that were filled with the median
+Traceback (most recent call last):
+  File "/workspace/research/notebooks/analysis_pipeline.py", line 88, in summarize_results
+    raise ValueError("expected a non-empty frame after filtering by region and segment")
+ValueError: expected a non-empty frame after filtering by region and segment`,
+    language: 'plaintext',
+    title: 'output.txt',
+    isWrapped: true,
+    hasLineNumbers: true,
+  },
+};
+
 export const WithMaxHeight: Story = {
   args: {
     code: Array.from(
@@ -517,4 +540,32 @@ export const Excerpt: Story = {
     startLineNumber: 40,
     highlightLines: [42],
   },
+};
+
+// Copy outside a dialog and inside an open modal Dialog. In a frame whose
+// permissions policy does not allow `clipboard-write`, Copy goes through the
+// browser's copy command; the modal makes the rest of the page inert.
+function CopyInADialogStory() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+      <CodeBlock code="npm install outside" language="bash" />
+      <Button label="Open dialog" onClick={() => setIsOpen(true)} />
+      <Dialog isOpen={isOpen} onOpenChange={setIsOpen}>
+        <Layout
+          header={<DialogHeader title="Install" onOpenChange={setIsOpen} />}
+          content={
+            <LayoutContent>
+              <CodeBlock code="npm install inside" language="bash" />
+            </LayoutContent>
+          }
+        />
+      </Dialog>
+    </div>
+  );
+}
+
+export const CopyInADialog: Story = {
+  name: 'Copy in a dialog',
+  render: () => <CopyInADialogStory />,
 };

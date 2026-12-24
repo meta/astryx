@@ -6,7 +6,8 @@
  * @output Whether React can safely hydrate instead of client-rendering.
  * @position Prevents mismatches for iframe themes and for pages whose first
  *   render reads URL controls. Those pages are Shell Lab, Perf Scenes, Chat
- *   Layout, AlertDialog Cases, List Reorder Cases and Scroll Edge Taps.
+ *   Layout, AlertDialog Cases, List Reorder Cases, Scroll Edge Taps, Swipe
+ *   Actions Cases and Motion Hand-off.
  */
 
 /** Pages whose first render reads the query string. */
@@ -17,6 +18,8 @@ const QUERY_RENDERED_PAGES = new Set([
   '/pages/alert-dialog-cases/',
   '/pages/list-reorder-cases/',
   '/pages/scroll-edge-taps/',
+  '/pages/swipe-actions-cases/',
+  '/pages/motion-handoff/',
 ]);
 
 export function canHydrate(route: string | undefined, search: string): boolean {

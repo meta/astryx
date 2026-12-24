@@ -23,15 +23,21 @@ import {
   useAdaptivePresentation,
 } from '../hooks/useAdaptivePresentation';
 import {reducedMotionKeys} from '../motion/reducedMotion.stylex';
-import {DEFAULT_COMPACT_DEFINITION} from '../theme/themeAdaptations';
+import {
+  DEFAULT_COMPACT_DEFINITION,
+  DEFAULT_WIDTH_BREAKPOINTS,
+  belowStyleKey,
+} from '../theme/themeAdaptations';
 import {Theme, defineTheme} from '../theme';
 import {
   COMPACT_QUERY,
   COMPACT_TOUCH_QUERY,
   IOS_SUPPORTS_QUERY,
+  IOS_PLATFORM_STYLE_KEY,
   IOS_TOUCH_STYLE_KEYS,
   TOUCH_QUERY,
   readTouchPresentation,
+  useCompactDefinition,
   useTouchPresentation,
 } from './touchPresentation';
 import {touchKeys} from './touchPresentation.stylex';
@@ -211,9 +217,21 @@ describe('touch presentation', () => {
 
   it('holds the same keys the resolver defines', () => {
     expect(touchKeys.touch).toBe(`@media ${TOUCH_QUERY}`);
-    expect(touchKeys.compact).toBe(`@media ${COMPACT_QUERY}`);
-    expect(touchKeys.compactTouch).toBe(`@media ${COMPACT_TOUCH_QUERY}`);
+    expect(touchKeys.compact).toBe(
+      belowStyleKey({
+        width: DEFAULT_COMPACT_DEFINITION.widthBelow,
+        height: DEFAULT_COMPACT_DEFINITION.heightBelow,
+      }),
+    );
+    expect(touchKeys.compact).toBe(
+      '@media (not ((min-width: 768px) and (min-height: 500px)))',
+    );
+    expect(COMPACT_QUERY).toBe('(width < 768px), (height < 500px)');
+    expect(COMPACT_TOUCH_QUERY).toBe(
+      '(width < 768px) and (pointer: coarse), (height < 500px) and (pointer: coarse)',
+    );
     expect(touchKeys.iosSupports).toBe(`@supports ${IOS_SUPPORTS_QUERY}`);
+    expect(touchKeys.iosPlatform).toBe(IOS_PLATFORM_STYLE_KEY);
     expect(IOS_TOUCH_STYLE_KEYS).toEqual([
       touchKeys.touch,
       touchKeys.iosSupports,
@@ -260,21 +278,25 @@ describe('touch presentation', () => {
     // - one that names the pointer or the touch callout (any word of either
     //   query, any case), or a compact size with its breakpoint, is one of
     //   the resolver's own spellings or a query the presentation does not
-    //   decide (a second pointer, a fine pointer, Reduce Motion split by
-    //   pointer);
+    //   decide (a second pointer, a fine pointer, Reduce Motion);
     // - one within three characters of any of those spellings, case aside,
     //   is that spelling exactly: a capital, a digit or a typo anywhere, in
     //   the at-rule, a feature or a value, fails.
     const pointerKeys = new Set<string>([
       touchKeys.touch,
-      touchKeys.compactTouch,
       touchKeys.iosSupports,
       '@media (any-pointer: coarse)',
       '@media (pointer: fine)',
-      reducedMotionKeys.fade,
-      reducedMotionKeys.instant,
+      reducedMotionKeys.reduce,
     ]);
     const references = new Set<string>([...pointerKeys, touchKeys.compact]);
+    // AppShell's standard width points are width-only queries, not the
+    // compact size; only AppShell's unreadWidthPoint module writes them.
+    const appShellWidthPointKeys = new Set(
+      Object.values(DEFAULT_WIDTH_BREAKPOINTS).map(
+        width => `@media not all and (min-width: ${width}px)`,
+      ),
+    );
     const lowered = [...references].map(reference => reference.toLowerCase());
     const root = path.resolve(__dirname, '..');
     const drifted: string[] = [];
@@ -291,8 +313,12 @@ describe('touch presentation', () => {
           !/\.(test|spec|stories)\./.test(entry.name)
         ) {
           const source = fs.readFileSync(full, 'utf8');
+          const writesWidthPoints = entry.name === 'unreadWidthPoint.ts';
           for (const match of source.matchAll(/'(@[^'\n]*)'/g)) {
             const key = match[1];
+            if (writesWidthPoints && appShellWidthPointKeys.has(key)) {
+              continue;
+            }
             if (references.has(key)) {
               if (pointerKeys.has(key)) {
                 pointerLiterals++;
@@ -326,9 +352,11 @@ describe('touch presentation', () => {
       '@media (pointer: coarse)',
       '@supports (-webkit-touch-callout: none)',
     ]);
+    expect(IOS_PLATFORM_STYLE_KEY).toBe(IOS_TOUCH_STYLE_KEYS[1]);
     const root = path.resolve(__dirname, '..');
     const problems: string[] = [];
     let gates = 0;
+    let platformGates = 0;
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
         const full = path.join(dir, entry.name);
@@ -356,10 +384,21 @@ describe('touch presentation', () => {
               if (`@supports ${match[1]}` !== IOS_TOUCH_STYLE_KEYS[1]) {
                 problems.push(`${where}: @supports ${match[1]}`);
               }
+              // A platform-only gate stands alone, marked on the line above.
+              if (/@ios-platform-gate: \S/.test(lines[index - 1] ?? '')) {
+                platformGates++;
+                continue;
+              }
+              // The enclosing key is the nearest earlier line indented less
+              // than this one, not any earlier at-rule key.
+              const indent = line.search(/\S/);
               const outer = lines
                 .slice(0, index)
                 .reverse()
-                .find(previous => /'@(media|supports) /.test(previous));
+                .find(
+                  previous =>
+                    previous.trim() !== '' && previous.search(/\S/) < indent,
+                );
               if (
                 outer == null ||
                 !outer.includes(`'${IOS_TOUCH_STYLE_KEYS[0]}'`)
@@ -376,7 +415,9 @@ describe('touch presentation', () => {
     walk(root);
     expect(problems).toEqual([]);
     // Core already gates its 16px input floor this way.
-    expect(gates).toBeGreaterThan(0);
+    expect(gates).toBeGreaterThan(platformGates);
+    // ToastViewport's gutter floor is a platform-only gate.
+    expect(platformGates).toBeGreaterThan(0);
   });
 
   it('keeps every compact-touch media key in core spelled as the resolver', () => {
@@ -444,6 +485,32 @@ describe('touch presentation', () => {
     expect(themed.result.current).toBe('bottom-sheet');
     const touch = renderHook(() => useTouchPresentation(), {wrapper});
     expect(touch.result.current.isCompact).toBe(true);
+  });
+
+  /** A theme whose md point is 1000, around what renders under it. */
+  const wideMdWrapper = ({children}: {children: ReactNode}) =>
+    createElement(
+      Theme,
+      {
+        theme: defineTheme({
+          name: 'wide-md-compact-definition',
+          adaptations: {widthBreakpoints: {md: 1000, lg: 1100}},
+        }),
+      } as ComponentProps<typeof Theme>,
+      children,
+    );
+
+  it('gives the default compact definition, reading no theme, when not enabled', () => {
+    const {result} = renderHook(() => useCompactDefinition(false), {
+      wrapper: wideMdWrapper,
+    });
+    expect(result.current).toBe(DEFAULT_COMPACT_DEFINITION);
+    // Enabled, the same theme moves the definition.
+    const enabled = renderHook(() => useCompactDefinition(true), {
+      wrapper: wideMdWrapper,
+    });
+    expect(enabled.result.current).not.toBe(DEFAULT_COMPACT_DEFINITION);
+    expect(enabled.result.current.query).toContain('1000');
   });
 
   it('is the query the adaptive popover-or-sheet presentation reads', () => {

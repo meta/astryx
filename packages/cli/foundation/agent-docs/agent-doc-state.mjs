@@ -5,22 +5,15 @@
  * Astryx writes its agent block" and "has this project run init yet?".
  *
  * Deliberately a LEAF module: it imports only node builtins (`fs`, `path`), so
- * it is safe to load in constrained contexts — most importantly the CLI's
- * `postinstall` script, which runs at `npm install` time, before the rest of the
- * CLI's module graph is guaranteed importable. Its sibling `agent-docs.mjs`
- * reaches component discovery, package-manager detection, and the response
- * layer, so the pure setup-check lives HERE and `agent-docs.mjs` re-exports it.
+ * a module can load it without the rest of the CLI's module graph. Its sibling
+ * `agent-docs.mjs` reaches component discovery, package-manager detection, and
+ * the response layer, so the pure setup-check lives HERE and `agent-docs.mjs`
+ * re-exports it.
  *
- * SINGLE SOURCE OF TRUTH for every "is Astryx set up?" enforcement layer:
- *   - layer 3 — the per-command setup nudge (`clients/cli/index.mjs`),
- *   - layer 2 — the CLI postinstall nudge (`scripts/postinstall.mjs`),
+ * SINGLE SOURCE OF TRUTH for every "is Astryx set up?" check:
+ *   - the per-command setup nudge (`clients/cli/index.mjs`),
  *   - the `init` / `upgrade` / `agent-docs` commands (via `agent-docs.mjs`).
- * Core's postinstall (layer 1) is a separate published package and cannot import
- * the CLI, so it ships a package-local copy at
- * `packages/core/scripts/agent-doc-state.mjs`. That copy is GENERATED from this
- * file, byte for byte, by `scripts/generate-setup-contract.mjs`, and
- * `pnpm check:setup-contract` (part of `check:repo`) fails the build when the
- * two differ. Edit the contract HERE and nowhere else.
+ * Edit the contract HERE and nowhere else.
  */
 
 import * as fs from 'node:fs';
@@ -44,7 +37,7 @@ export const WORKFLOW_TITLE =
 export const WORKFLOW_STEPS = Object.freeze([
   '1. `astryx build "<idea>"` — names the template to scaffold from and the parts it lacks.',
   '2. `astryx template <name> <path>` — scaffold it; keep its frame, gap and padding; replace the content.',
-  '3. `astryx template <Block>` for parts it lacks; `astryx component <Name>` to read props before using one.',
+  '3. `astryx component <Name>` to read props before using one; `astryx template <Block>` prints a block example to read for a part it lacks. Astryx names differ from other libraries: buttons, badges, tokens and tabs take their text in `label` (Text, Heading and Link take children), booleans start with `is` or `has` (`isOpen`, `isDisabled`), and every input takes `value` and `onChange`.',
 ]);
 
 /**
@@ -122,11 +115,64 @@ export function holdsAstryxBlock(content) {
 }
 
 /**
+ * The project skills folders `init --to skills` writes, relative to the
+ * project root: the shared folder most agents read, and Claude Code's own.
+ */
+export const PROJECT_SKILL_FOLDERS = Object.freeze([
+  path.join('.agents', 'skills'),
+  path.join('.claude', 'skills'),
+]);
+
+/**
+ * The project skill's name, which is also its folder's name. It differs from
+ * the computer-level skill's (`astryx`): an agent that reads both a user and
+ * a project skill of one name shows only one of them, and Claude Code shows
+ * the user one, which would hide the project's.
+ */
+export const PROJECT_SKILL_NAME = 'astryx-project';
+
+/**
+ * The names a project's astryx.config can have, in the order the CLI looks
+ * for them.
+ */
+export const CONFIG_BASENAMES = ['astryx.config.ts', 'astryx.config.mjs', 'astryx.config.js'];
+
+/**
+ * The project skill files a folder place saved in the project's
+ * astryx.config can hold: `<root>/<path>/astryx-project/SKILL.md` for each
+ * `'./<path>'` string the config file names (`'.'` is the root). The config
+ * is read as text and
+ * never run, so this works where only Node's builtins load. A string that
+ * is not a saved place counts only when Astryx wrote a project skill there.
+ * @param {string} root
+ * @returns {string[]}
+ */
+function savedFolderSkillFiles(root) {
+  for (const name of CONFIG_BASENAMES) {
+    let source;
+    try {
+      source = fs.readFileSync(path.join(root, name), 'utf-8');
+    } catch {
+      continue;
+    }
+    const files = [];
+    // `'.'` and `'./'` name the project root itself.
+    for (const match of source.matchAll(/(['"`])\.(?:\/([^'"`\n]*?))?\1/gu)) {
+      const rel = match[2] ?? '';
+      if (rel.split(/[\\/]/u).includes('..')) continue;
+      files.push(path.join(root, rel, PROJECT_SKILL_NAME, 'SKILL.md'));
+    }
+    return files;
+  }
+  return [];
+}
+
+/**
  * Single source of truth for "is Astryx set up in this project?" — true when any
- * agent-doc file already holds an Astryx block, i.e. `init` / `agent-docs` has
- * run. Reused by the init & upgrade commands, the per-command setup nudge
- * (enforcement layer 3), and the cli postinstall nudge (layer 2). Core's
- * postinstall (separate package, layer 1) mirrors the same marker contract.
+ * agent-doc file already holds an Astryx block, or a project skills folder or
+ * a folder place saved in astryx.config holds the Astryx project skill
+ * (`init --to`), i.e. `init` has run. Reused by the init & upgrade commands
+ * and the per-command setup nudge.
  *
  * @param {string} [targetDir=process.cwd()]
  * @returns {boolean}
@@ -142,6 +188,19 @@ export function isAstryxInitialized(targetDir = process.cwd()) {
       // Unreadable file — ignore and keep checking the others.
     }
   }
+  const skillFiles = [
+    ...PROJECT_SKILL_FOLDERS.map(folder =>
+      path.join(targetDir, folder, PROJECT_SKILL_NAME, 'SKILL.md'),
+    ),
+    ...savedFolderSkillFiles(targetDir),
+  ];
+  for (const file of skillFiles) {
+    try {
+      if (fs.readFileSync(file, 'utf-8').includes(MARKER_START)) return true;
+    } catch {
+      // No project skill there.
+    }
+  }
   return false;
 }
 
@@ -152,8 +211,8 @@ export function isAstryxInitialized(targetDir = process.cwd()) {
  * they work in. So inside a git repository, init's block in any folder from
  * `startDir` up to the repository root counts: a workspace package of a
  * monorepo initialized at its root is set up. Outside a repository only
- * `startDir` itself is checked, as {@link isAstryxInitialized} does. Both the
- * per-command nudge and the postinstall nudges ask this.
+ * `startDir` itself is checked, as {@link isAstryxInitialized} does. The
+ * per-command nudge asks this.
  *
  * @param {string} [startDir=process.cwd()]
  * @returns {boolean}
@@ -193,10 +252,8 @@ function findRepositoryRoot(start) {
 export const SETUP_INVOCATION = 'npx @astryxdesign/cli';
 
 /**
- * The one-line next-step every setup layer prints. Kept here so layer 1
- * (core), layer 2 (cli postinstall) and layer 3 (each command) can never word
- * it differently. Each layer passes the stem from the CLI's picker when it can
- * load it.
+ * The one-line next step the setup nudge prints, with the stem from the CLI's
+ * picker when it can load it.
  *
  * @param {string} [invocation] the CLI invocation stem, e.g. `pnpm exec astryx`
  * @param {{before?: string | null}} [options] `before`: a command to run
@@ -210,27 +267,5 @@ export function setupNudge(
   const run = before
     ? `\`${before}\`, then \`${invocation} init\``
     : `\`${invocation} init\``;
-  return `\nNext step: run ${run} to finish setup and install the Astryx agent prompt.\n\n`;
-}
-
-/** The nudge with the fallback invocation. */
-export const SETUP_NUDGE = setupNudge();
-
-/**
- * Pure decision: should a postinstall print the setup nudge? Shared by BOTH
- * postinstall layers, so the matrix cannot drift between them, and unit-testable
- * without an actual npm install.
- *
- * @param {object} [opts]
- * @param {string} [opts.scriptPath] - Absolute path of the calling script
- *   (location tells us dependency vs monorepo vs npx-cache).
- * @param {string} [opts.npmCommand] - process.env.npm_command ('install', 'exec', …).
- * @param {boolean} [opts.isSetUp] - Whether the project already ran init.
- * @returns {boolean}
- */
-export function shouldNudge({scriptPath, npmCommand, isSetUp} = {}) {
-  if (!scriptPath || !scriptPath.includes('node_modules')) return false; // monorepo/source build
-  if (scriptPath.includes('_npx') || npmCommand === 'exec') return false; // npx transient — init runs next
-  if (isSetUp) return false; // already set up — stay quiet
-  return true;
+  return `\nAstryx is not set up in this project yet. Next step: run ${run} now, before you write Astryx code. It asks no questions, prints the getting-started steps, and saves the Astryx guide to AGENTS.md.\n\n`;
 }

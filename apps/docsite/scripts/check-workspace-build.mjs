@@ -12,13 +12,18 @@
  * with no hint of the fix. This check runs first in `generate` (so both `dev`
  * and `build` gate on it) and prints a clear, actionable message.
  *
- * `generate` also renders the landing templates card previews inside the
- * neutral theme (scripts/generate-landing-template-previews.mjs), which reads
- * that theme's built stylesheet and module. The other theme packages' CSS is
+ * `generate` also renders the landing previews inside the neutral and Butter
+ * themes (scripts/generate-landing-template-previews.mjs), which reads the
+ * neutral theme's built stylesheet and module and Butter's built module. The other theme packages' CSS is
  * a `next dev`/`next build` runtime concern, not a `generate` prerequisite,
  * so it is intentionally not required here.
  *
- * Usage: node scripts/check-workspace-build.mjs
+ * The docsite's `typecheck` runs this check first too, with --for=typecheck.
+ * `tsc` reads the built packages' types and the files four `generate` steps
+ * write, so an unbuilt workspace gets a message that names the fix and the
+ * missing files instead of thousands of type errors.
+ *
+ * Usage: node scripts/check-workspace-build.mjs [--for=typecheck]
  */
 
 import {existsSync} from 'node:fs';
@@ -36,8 +41,9 @@ const ROOT = join(__dirname, '..', '..', '..');
 // .../dist/theme/index.js".
 //
 // The landing template previews render inside the neutral theme, so the last
-// step of `generate` reads that theme's built stylesheet and module. Without
-// them it fails inside the page renderer.
+// step of `generate` reads that theme's built stylesheet and module. The
+// themes card's store renders inside the Butter theme, so that step also
+// reads Butter's built module. Without them it fails inside the page renderer.
 //
 // We intentionally do NOT require the other theme packages' built theme.css
 // here. Their CSS is a runtime/`next build` concern, not a `generate`
@@ -46,9 +52,20 @@ const REQUIRED = [
   'packages/core/dist/theme/index.js',
   'packages/themes/neutral/dist/theme.css',
   'packages/themes/neutral/dist/neutral.js',
+  'packages/themes/butter/dist/butter.js',
 ];
 
 const missing = REQUIRED.filter(rel => !existsSync(join(ROOT, rel)));
+
+if (missing.length > 0 && process.argv.includes('--for=typecheck')) {
+  console.error(
+    [
+      'docsite typecheck needs a built workspace: run `pnpm build` first',
+      `(missing: ${missing.join(', ')})`,
+    ].join('\n'),
+  );
+  process.exit(1);
+}
 
 if (missing.length > 0) {
   console.error(

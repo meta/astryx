@@ -12,8 +12,11 @@ import {
   importThemeArtifact,
   importUserModule,
   loadModuleWithParser,
+  withEmptyStylesheets,
 } from './module-loader.mjs';
+import {importUrl} from './import-url.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
+import {hasModuleHooks} from '../../test-utils/module-hooks.mjs';
 
 let tmpDir;
 
@@ -434,15 +437,9 @@ describe('importThemeArtifact', () => {
       "throw new Error('broken theme module');\n",
       /broken theme module/,
     ],
-    [
-      'an asset that is not a stylesheet',
-      "import './logo.svg';\nexport const oceanTheme = {name: 'ocean'};\n",
-      /Unknown file extension "\.svg"/,
-    ],
   ])(
     'still rejects a built module that imports its stylesheet and has %s',
     async (_label, rest, expected) => {
-      write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
       write('broken.js', 'export const broken = ;\n');
       write('ocean.js', `import './ocean.css';\n${rest}`);
 
@@ -451,6 +448,215 @@ describe('importThemeArtifact', () => {
       );
     },
   );
+
+  it.skipIf(!hasModuleHooks)(
+    'loads an asset a module imports (an icon’s .svg) as its URL, as a bundler gives it',
+    async () => {
+      write('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
+      write(
+        'ocean.js',
+        "import './ocean.css';\nimport logo from './logo.svg';\nexport const oceanTheme = {name: 'ocean', logo};\n",
+      );
+
+      const mod = await importThemeArtifact('./ocean.js', tmpDir);
+      expect(mod.oceanTheme.logo).toMatch(/^file:.*\/logo\.svg$/);
+    },
+  );
+
+  describe('a stylesheet that a package module imports from its own folder', () => {
+    const packageDir = 'node_modules/@acme/brand';
+
+    /**
+     * A package whose `./themes/<slug>` entry imports a stylesheet by a path
+     * relative to itself, in another folder than the built module that
+     * imports the entry.
+     * @param {string} stylesheet the stylesheet import the entry writes
+     */
+    function writeStyledPackage(stylesheet) {
+      write(
+        `${packageDir}/package.json`,
+        JSON.stringify({
+          name: '@acme/brand',
+          type: 'module',
+          exports: {'./themes/brand': './dist/themes/brand.mjs'},
+        }),
+      );
+      write(
+        `${packageDir}/dist/Theme/brand-theme.mjs`,
+        "export const brandTheme = {name: 'brand'};\n",
+      );
+      write(
+        `${packageDir}/dist/themes/brand.mjs`,
+        `import '${stylesheet}';\nexport {brandTheme} from '../Theme/brand-theme.mjs';\n`,
+      );
+      write(
+        'built.js',
+        "import {brandTheme} from '@acme/brand/themes/brand';\nexport const builtTheme = {name: 'built', base: brandTheme.name};\n",
+      );
+    }
+
+    it.skipIf(!hasModuleHooks)('loads it without running it', async () => {
+      writeStyledPackage('../Theme/brand.css');
+      write(
+        `${packageDir}/dist/Theme/brand.css`,
+        `globalThis.${STYLESHEET_RAN} = true;\n`,
+      );
+
+      const mod = await importThemeArtifact('./built.js', tmpDir);
+
+      expect(mod.builtTheme).toEqual({name: 'built', base: 'brand'});
+      expect(Reflect.get(globalThis, STYLESHEET_RAN)).toBeUndefined();
+    });
+
+    it.skipIf(!hasModuleHooks)(
+      "rejects it when it is missing beside the module, though the path exists from the theme module's folder",
+      async () => {
+        writeStyledPackage('./fonts.css');
+        write('fonts.css', 'body { font-family: serif; }\n');
+
+        await expect(importThemeArtifact('./built.js', tmpDir)).rejects.toThrow(
+          /fonts\.css/,
+        );
+      },
+    );
+
+    it.skipIf(!hasModuleHooks)(
+      'leaves a stylesheet that a module loaded at the same time outside the theme load imports failing',
+      async () => {
+        writeStyledPackage('../Theme/brand.css');
+        write(`${packageDir}/dist/Theme/brand.css`, 'body {}\n');
+        write('elsewhere/package.json', JSON.stringify({type: 'module'}));
+        write('elsewhere/page.css', 'body {}\n');
+        write(
+          'elsewhere/page.js',
+          "import './page.css';\nexport const page = 1;\n",
+        );
+
+        const [theme, outside] = await Promise.allSettled([
+          importThemeArtifact('./built.js', tmpDir),
+          importUrl(pathToFileURL(path.join(tmpDir, 'elsewhere/page.js')).href),
+        ]);
+
+        expect(theme.status).toBe('fulfilled');
+        expect(outside).toMatchObject({
+          status: 'rejected',
+          reason: {code: 'ERR_UNKNOWN_FILE_EXTENSION'},
+        });
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a Node without module hooks, naming the stylesheet',
+      async () => {
+        writeStyledPackage('../Theme/brand.css');
+        write(`${packageDir}/dist/Theme/brand.css`, 'body {}\n');
+
+        await expect(importThemeArtifact('./built.js', tmpDir)).rejects.toThrow(
+          /brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a native import on a Node without module hooks, naming a stylesheet that is not built yet, in a folder with # in its name',
+      async () => {
+        const folder = path.join(tmpDir, 'C# work');
+        write('C# work/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'C# work/dep.mjs',
+          "import './p.css?inline';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'dep.mjs')).href),
+        );
+        await expect(load).rejects.toThrow(
+          /C# work\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'reads a folder named like a stylesheet as a folder on a Node without module hooks',
+      async () => {
+        const folder = path.join(tmpDir, 'x.css#1');
+        write('x.css#1/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'x.css#1/script.mjs',
+          "import './nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/styled.mjs',
+          "import './p.css';\nexport const dep = 1;\n",
+        );
+        const script = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'script.mjs')).href),
+        );
+        await expect(script).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(script).rejects.not.toThrow(/needs Node 22\.15/);
+        const styled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'styled.mjs')).href),
+        );
+        await expect(styled).rejects.toThrow(
+          /x\.css#1\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+        // Into a folder under it that does not exist yet.
+        write(
+          'x.css#1/deep-script.mjs',
+          "import './missing/nothere.js';\nexport const dep = 1;\n",
+        );
+        write(
+          'x.css#1/deep-styled.mjs',
+          "import './styles/p.css?inline';\nexport const dep = 1;\n",
+        );
+        const deepScript = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-script.mjs')).href),
+        );
+        await expect(deepScript).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(deepScript).rejects.not.toThrow(/needs Node 22\.15/);
+        const deepStyled = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(folder, 'deep-styled.mjs')).href),
+        );
+        await expect(deepStyled).rejects.toThrow(
+          /x\.css#1\/styles\/p\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      "leaves a missing package's stylesheet to its own message on a Node without module hooks",
+      async () => {
+        write('pkg/package.json', JSON.stringify({type: 'module'}));
+        write(
+          'pkg/dep.mjs',
+          "import 'missing-pkg/brand.css';\nexport const dep = 1;\n",
+        );
+        const load = withEmptyStylesheets(async () =>
+          importUrl(pathToFileURL(path.join(tmpDir, 'pkg/dep.mjs')).href),
+        );
+        await expect(load).rejects.toMatchObject({
+          code: 'ERR_MODULE_NOT_FOUND',
+        });
+        await expect(load).rejects.not.toThrow(/needs Node 22\.15/);
+      },
+    );
+
+    it.skipIf(hasModuleHooks)(
+      'fails on a Node without module hooks, naming a stylesheet that is not built yet, not a missing import',
+      async () => {
+        writeStyledPackage('../Theme/brand.css?inline');
+
+        const load = importThemeArtifact('./built.js', tmpDir);
+        await expect(load).rejects.toThrow(
+          /Theme\/brand\.css, and loading a theme that imports a stylesheet or asset needs Node 22\.15 or later/,
+        );
+        await expect(load).rejects.not.toThrow(/Cannot find module/);
+      },
+    );
+  });
 });
 
 describe('loadModuleWithParser', () => {
@@ -474,7 +680,9 @@ describe('loadModuleWithParser', () => {
     const result = schema.safeParse(input);
     if (!result.success) {
       const issues = result.error.issues
-        .map(i => `${i.path.length ? i.path.join('.') : '(root)'}: ${i.message}`)
+        .map(
+          i => `${i.path.length ? i.path.join('.') : '(root)'}: ${i.message}`,
+        )
         .join('; ');
       throw new Error(`${label} is invalid: ${issues}`);
     }

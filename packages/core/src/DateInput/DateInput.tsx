@@ -4,8 +4,8 @@
 
 /**
  * @file DateInput.tsx
- * @input Uses React, useId, useCallback, useRef, useTypedDateField, Field, Icon, Calendar, usePopover, InputGroupContext
- * @output Exports DateInput component, DateInputProps, and DateInputEntryError
+ * @input Uses React, useId, useCallback, useRef, useTypedDateField, useEntryErrorBehavior, Field, Icon, Calendar, usePopover, InputGroupContext
+ * @output Exports DateInput component, DateInputProps, DateInputEntryError, and EntryErrorBehavior
  * @position Core implementation; consumed by index.ts, tested by DateInput.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -25,10 +25,16 @@ import {
   useTransition,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {useEntryErrorBehavior} from '../Field/useEntryErrorBehavior';
+import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
 import {
   colorVars,
-  sizeVars,
   radiusVars,
   typographyVars,
   typeScaleVars,
@@ -71,10 +77,15 @@ import {
 import {NativeDateField} from './NativeDateField';
 import {TouchDateField} from './TouchDateField';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA, isImeKeyEvent} from '../utils';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {CalendarSystem} from '../utils/calendarSystem';
 import {isRenderable} from '../utils/isRenderable';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {useLocale} from '../i18n/useLocale';
+import {localeTextStyles} from '../utils/textDirection';
 import {type DateInputEntryError, useTypedDateField} from './useTypedDate';
 import type {TimestampFormat} from '../Timestamp';
 import {
@@ -138,15 +149,12 @@ const styles = stylex.create({
 
 const sizeStyles = stylex.create({
   sm: {
-    height: sizeVars['--size-element-sm'],
     minWidth: 180,
   },
   md: {
-    height: sizeVars['--size-element-md'],
     minWidth: 180,
   },
   lg: {
-    height: sizeVars['--size-element-lg'],
     minWidth: 180,
   },
 });
@@ -179,7 +187,7 @@ export type DateInputSize = keyof typeof sizeStyles;
 /** @deprecated Use {@link DateInputPresentation} via the `presentation` prop. */
 export type DateInputNativePicker = 'touch' | 'always' | 'never';
 
-/** Which surface collects the date (`spec:AST-043` FR1; no `text-input` — TimeInput-only). */
+/** Which surface collects the date (no `text-input`: that one is TimeInput-only). */
 export type DateInputPresentation = PickerPresentation;
 
 export type DateInputFormat = Extract<
@@ -187,15 +195,14 @@ export type DateInputFormat = Extract<
   'date' | 'date_long' | 'date_weekday' | 'system_date'
 >;
 
-// Re-export shared types for convenience
-
 export type {
   InputStatus as DateInputStatus,
   InputStatusType as DateInputStatusType,
 } from '../Field';
 export type {DateInputEntryError} from './useTypedDate';
-import {mergeProps, isFocusDetached} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
+import {mergeProps} from '../utils/mergeProps';
+import {isFocusDetached} from '../utils/isFocusDetached';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
@@ -210,7 +217,9 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isExistingISODate} from '../utils/plainDate';
 import english from '../i18n/generated-english/DateInput/DateInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 export interface DateInputProps extends Omit<
@@ -335,12 +344,15 @@ export interface DateInputProps extends Omit<
    * When set, displays a colored border and status icon.
    * If message is provided, displays below the input.
    *
-   * For a typed date the field rejects, and for unfinished text that Enter or
-   * blur keeps, the field shows its own error message in place of `status`.
-   * Unreadable text is announced, not shown. With `onEntryErrorChange`, an
+   * For a date the field rejects, typed or picked in the native control, and
+   * for unreadable or unfinished text that Enter or blur keeps, the field
+   * shows its own error message in place of `status`. With `onEntryErrorChange`, an
    * `error` status with a message shows instead, and the field's own message
    * applies only without one. A `warning` or `success` status never replaces
-   * a rejection.
+   * a rejection. Inside an InputGroup, the field's own error message shows
+   * below the group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
 
@@ -379,6 +391,29 @@ export interface DateInputProps extends Omit<
    * ```
    */
   onEntryErrorChange?: (error: DateInputEntryError | null) => void;
+
+  /**
+   * When the field shows its own entry error: a typed date that it rejects,
+   * which `onEntryErrorChange` reports. It sets when the error shows, not when
+   * validation runs, so it is not React Aria's `validationBehavior` (native
+   * versus ARIA validation). It does not change a caller's `status`.
+   *
+   * - `'complete'` — a date the calendar does not have, or one outside `min`,
+   *   `max`, or `dateConstraints`, shows as soon as the typed date is
+   *   complete. Unreadable or unfinished text shows at Enter or blur.
+   * - `'blur-or-enter'` — every rejection waits for Enter or blur. The
+   *   message, `aria-invalid`, the invalid styling, the announcement, and the
+   *   `onEntryErrorChange` report then appear together. An edit that makes
+   *   the text a date or empties it clears the error at once. An edit that
+   *   leaves the text wrong keeps the shown error until the next Enter or
+   *   blur.
+   *
+   * A date that the native control refuses shows at Enter or blur under both
+   * values.
+   *
+   * @default the nearest FormLayout's `defaultEntryErrorBehavior`, else `'complete'`
+   */
+  entryErrorBehavior?: EntryErrorBehavior;
 
   /**
    * How the status message is placed relative to the input.
@@ -591,6 +626,7 @@ function PointerDateField({
   size: sizeProp,
   status,
   onEntryErrorChange,
+  entryErrorBehavior,
   statusVariant = 'attached',
   labelTooltip,
   hasClear = false,
@@ -622,7 +658,12 @@ function PointerDateField({
     onFocus: onFocusProp,
     onKeyDown: onKeyDownProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
+  // Form attributes pass through untyped, as other input attributes do.
+  const formControl = controlProps as typeof controlProps & {
+    name?: string;
+    form?: string;
+  };
   const t = useComponentTranslator();
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
@@ -642,13 +683,12 @@ function PointerDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): the input and calendar button stay focusable via aria-disabled.
+  // A disabled or busy field never renders native `disabled`: the input
+  // and calendar button stay focusable via aria-disabled.
   // Typing is blocked with readOnly and value mutation guards; calendar
   // activation is blocked by the isEffectivelyDisabled guards. The
   // disabled-reason tooltip's listeners attach to the input container. Only
@@ -663,7 +703,6 @@ function PointerDateField({
     isEnabled: showsDisabledMessage,
   });
 
-  // Constraint checking for text input validation (reuses calendar logic)
   const {isDateDisabled} = useCalendarConstraints({min, max, dateConstraints});
 
   const fireChange = useCallback(
@@ -696,14 +735,17 @@ function PointerDateField({
   const navigateToTypedDate = useCallback((date: ISODateString) => {
     calendarRef.current?.navigateTo(date);
   }, []);
+  const resolvedEntryErrorBehavior = useEntryErrorBehavior(entryErrorBehavior);
   const {
     typedDate,
     displayValue,
     formatHint,
     isPending,
+    hiddenFormValue,
     isInvalid,
     fieldStatus,
     alertMessage,
+    alertRef,
     handleChange: handleTypedChange,
     commit: commitPendingInput,
     handleFocus,
@@ -726,7 +768,10 @@ function PointerDateField({
     isStatusAnnounced: !inputGroup,
     onEntryErrorChange,
     hasPlaceholder: placeholderFromProps != null,
+    entryErrorBehavior: resolvedEntryErrorBehavior,
   });
+  // A date the locale formats reads in the locale's direction.
+  const textDirection = getLocaleDirection(useLocale());
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
@@ -813,7 +858,6 @@ function PointerDateField({
     }
   }, [isEffectivelyDisabled, popover]);
 
-  // Handle clear button click
   const handleClear = useCallback(
     (e?: React.MouseEvent<HTMLButtonElement>) => {
       fireChange(undefined);
@@ -830,7 +874,6 @@ function PointerDateField({
     [fireChange],
   );
 
-  // Handle date selection from calendar
   const handleDateSelect = useCallback(
     (selectedDate: ISODateString) => {
       // An already-open calendar can outlive an enabled owner. Reject the
@@ -872,7 +915,6 @@ function PointerDateField({
     [popover],
   );
 
-  // Handle keyboard events on input
   const handleInputKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // An in-progress IME composition uses Enter to commit the candidate and
@@ -909,6 +951,8 @@ function PointerDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
         fieldElementRef.current = el;
         popover.triggerRef(el);
@@ -929,9 +973,9 @@ function PointerDateField({
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           fieldStatus && inputStatusBorderStyles[fieldStatus.type],
@@ -952,7 +996,8 @@ function PointerDateField({
         aria-disabled={isEffectivelyDisabled || undefined}
         // A tab stop while disabled too, so it carries the reason (FR5).
         aria-describedby={
-          showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined
+          (showsDisabledMessage && disabledMessageTooltip.describedBy) ||
+          undefined
         }
         aria-label={
           popover.isOpen
@@ -980,7 +1025,9 @@ function PointerDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
+        name={hiddenFormValue === null ? formControl.name : undefined}
         ref={useMergedRefs(ref, inputRef)}
         id={id}
         type="text"
@@ -1014,17 +1061,31 @@ function PointerDateField({
         aria-controls={popover.isOpen ? popover.id : undefined}
         aria-autocomplete="none"
         autoComplete="off"
+        dir={controlProps.dir ?? textDirection}
         {...stylex.props(
           styles.input,
+          localeTextStyles.pageAlign,
           isEffectivelyDisabled && styles.inputDisabled,
           isInvalid && styles.inputInvalid,
         )}
       />
+      {hiddenFormValue !== null && formControl.name != null && (
+        <input
+          type="hidden"
+          name={formControl.name}
+          form={formControl.form}
+          value={hiddenFormValue}
+        />
+      )}
       {/*
-          Announces the rejection message that the field status does not
-          announce. The field status announces the rest.
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
         {alertMessage}
       </VisuallyHidden>
       {isRenderable(typedDate.calendarDescription) && (
@@ -1165,13 +1226,39 @@ export function DateInput(props: DateInputProps) {
     presentation: _presentation,
     nativePicker: _nativePicker,
     calendar: _calendar,
-    // Only the pointer field takes typed text.
+    // Only the pointer field takes typed text. The native field reads only
+    // whether the callback is set. Its refused dates wait for Enter or blur
+    // under every entry error behavior.
     onEntryErrorChange,
-    ...rest
+    entryErrorBehavior,
+    ...props_
   } = props;
+  // Caller data never stops the render. A date string that names no real day
+  // reads as no value or no bound.
+  const rest = {
+    ...props_,
+    value:
+      props.value == null || isExistingISODate(props.value)
+        ? props.value
+        : undefined,
+    min:
+      typeof props.min === 'string' && !isExistingISODate(props.min)
+        ? undefined
+        : props.min,
+    max:
+      typeof props.max === 'string' && !isExistingISODate(props.max)
+        ? undefined
+        : props.max,
+  };
   switch (surface) {
     case 'native':
-      return <NativeDateField {...rest} isDisabled={isDisabled} />;
+      return (
+        <NativeDateField
+          {...rest}
+          isDisabled={isDisabled}
+          onEntryErrorChange={onEntryErrorChange}
+        />
+      );
     case 'sheet':
       return (
         <TouchDateField
@@ -1189,6 +1276,7 @@ export function DateInput(props: DateInputProps) {
           calendar={calendar}
           isDisabled={isDisabled}
           onEntryErrorChange={onEntryErrorChange}
+          entryErrorBehavior={entryErrorBehavior}
         />
       );
   }

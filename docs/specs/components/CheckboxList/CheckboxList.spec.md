@@ -29,6 +29,7 @@ verified_by:
     packages/core/src/CheckboxList/__tests__/CheckboxList.a11y.chromium.spec.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/CheckboxList/CheckboxList.fr10.test.tsx,
     packages/core/src/CheckboxList/CheckboxList.required.test.tsx,
@@ -45,7 +46,8 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085]
+system_specs:
+  [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085, spec:AST-002/DEC-1]
 ---
 
 # CheckboxList component contract
@@ -101,15 +103,17 @@ Consumer migration instructions belong in consumer docs and release notes.
   mode, row-surface delegation and `onClick` routing, item disabled and loading
   states, density sizing, and checked-row fill — owned by
   `component:CheckboxListItem`.
-- List and option-row presentation — owned by `component:List`; its
-  `list-item` target reaches only the row root.
+- List and option-row layout — owned by `component:List`; its `list-item`
+  target reaches only the row root. The option row's own theme target,
+  `checkbox-list-item`, is CheckboxList's: it carries the checked-row fill that
+  CheckboxList paints and `list-item` does not.
 - The checkbox control, its indicator, focus ring, and pressed overlay — owned
   by `component:CheckboxInput` and CheckboxIndicator.
 - Group-label and validation-message presentation — owned by Field under `family:input-fields` (shared owner section)
   and `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`; tooltip
   behavior — owned by `useTooltip`.
-- New targets or reflected states for the row, descriptions, or caller content.
+- Targets or reflected states for descriptions or caller content.
 
 ## Public concepts
 
@@ -228,9 +232,7 @@ durable constraints and their verification target.
   "Options list": {
     "delegatesTo": {"owner": "component:List", "target": "list"}
   },
-  "Option row": {
-    "delegatesTo": {"owner": "component:List", "target": "list-item"}
-  },
+  "Option row": {"target": "checkbox-list-item"},
   "Checkbox": {
     "delegatesTo": {
       "owner": "component:CheckboxInput",
@@ -269,9 +271,12 @@ reaches it. Item, not Text, renders option labels and descriptions in separate
 untargeted spans, so neither delegates to Text nor inherits the row-root
 `list-item` target; future exposure remains unsettled. Rich label content and end
 content are caller-provided, and end content intentionally stays outside
-CheckboxList's public theming ownership. The `Option row` delegation reaches the
-row surface and, on a checked, enabled, editable row, its `selected` state
-(`component:CheckboxListItem` FR15).
+CheckboxList's public theming ownership. The `Option row` carries
+`checkbox-list-item` on the painted row in groups and standalone items
+(`component:CheckboxListItem` FR20). That row is a List row, so it also carries
+`list-item`; `checkbox-list-item` adds what CheckboxList paints there by
+default and `list-item` does not: the `--color-accent-muted` fill on an
+enabled, editable checked row (`component:CheckboxListItem` FR12).
 
 ## Family and system relationships
 
@@ -323,7 +328,7 @@ CheckboxInput, Spinner, and FieldStatus targets.
   against `spec:AST-085` FR5 and FR7.
 - **Status without a message (FR14).** A status without a message renders
   nothing; its meaning is OQ3.
-- **Required announcement (FR17).** `role="group"` cannot carry `aria-required`, and browsers expose an unchecked `required` checkbox as invalid rather than required, so while the group is empty its first checkbox alone reports that state, as a `CheckboxInput` with `isRequired` does today; a required `RadioList` keeps each radio's invalid state on its status instead (`component:RadioList` FR6).
+- **Required announcement (FR17).** `role="group"` cannot carry `aria-required`, and browsers expose an unchecked `required` checkbox as invalid rather than required, so while the group is empty its first checkbox alone reports that state; a required `RadioList` keeps each radio's invalid state on its status instead (`component:RadioList` FR6).
 
 ## Decision log
 

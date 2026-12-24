@@ -18,15 +18,24 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
-import React, {use, useId, useRef, type ReactNode} from 'react';
+import React, {
+  use,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {RadioListContext} from './RadioList';
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
-import {colorVars, radiusVars} from '../theme/tokens.stylex';
 import {isRenderable} from '../utils/isRenderable';
+import {isImeKeyEvent} from '../utils/ime';
+import {handleClearableRadioSpace} from '../utils/clearableRadioSpace';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -40,56 +49,26 @@ import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useIndicator} from '../Indicator/useIndicator';
 import {Item, type ItemAlign} from '../Item/Item';
 import {themeProps} from '../utils/themeProps';
-import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
+import {
+  indicatorPressPaintStyles,
+  rowPressLayerStyles,
+  rowPressPaintStyles,
+} from '../privateAttributes/press.stylex';
 
 // Registered here, not in the press controller, so a page with no box carries
 // none of its code.
 registerBoxHold();
 
-// The touch press's paint, declared by the shared overlay styles on the
-// element the controller writes to (`pressedAlpha`) at the press's strength,
-// 1 while on and 1 → 0 over the release, and inherited resolved by the layer
-// that paints it. See interactionOverlay.stylex.ts.
-const pressedOverlayImage = 'var(--_press-paint-image)';
-
-/** Written by the press controller while the row is pressed. */
-const PRESSED_ON = '[data-astryx-press="on"]';
-/** Written by the press controller for the press's release. */
-const PRESSED_FADING = '[data-astryx-press="fading"]';
-
-/**
- * The nested controls that keep their own press, each at `:active`. It is
- * INTERACTIVE_SELECTORS (hooks/useClickableContainer.ts), which StyleX cannot
- * import, less the read-only ones. The row's own radio is the row's action,
- * so its press is the row's. CSS cannot tell it from a nested radio input, so
- * a nested one presses the circle too. RadioListItem.press.source-build.test.mjs
- * keeps the two lists equal.
- */
-const NESTED_CONTROL_ACTIVE =
-  'button:not([aria-readonly="true"]):active,' +
-  'a:not([aria-readonly="true"]):active,' +
-  'input:not([type="radio"],[aria-readonly="true"]):active,' +
-  'select:not([aria-readonly="true"]):active,' +
-  'textarea:not([aria-readonly="true"]):active,' +
-  '[role="button"]:not([aria-readonly="true"]):active,' +
-  '[role="link"]:not([aria-readonly="true"]):active,' +
-  '[role="checkbox"]:not([aria-readonly="true"]):active,' +
-  '[role="radio"]:not([aria-readonly="true"]):active,' +
-  '[role="switch"]:not([aria-readonly="true"]):active,' +
-  '[role="tab"]:not([aria-readonly="true"]):active,' +
-  '[role="menuitem"]:not([aria-readonly="true"]):active,' +
-  '[role="option"]:not([aria-readonly="true"]):active,' +
-  '[role="combobox"]:not([aria-readonly="true"]):active,' +
-  '[role="listbox"]:not([aria-readonly="true"]):active,' +
-  '[role="slider"]:not([aria-readonly="true"]):active,' +
-  '[role="spinbutton"]:not([aria-readonly="true"]):active,' +
-  '[data-pressable-container]:not([aria-readonly="true"]):active';
-
 // The paint of a press the controller does not paint, declared on the row
-// and inherited by the layer over the circle. Internal: not a theme hook.
+// (`rowPressPaintStyles.radioRow`) and inherited by the layer over the circle.
+// Internal: not a theme hook.
 const ROW_PRESS = '--_radio-row-press';
 
 const styles = stylex.create({
+  // The slot is as big as the indicator it holds. So a circle a theme sizes,
+  // or a replacement indicator, sets the row's spacing, and the pressed layer
+  // fits it. The hidden input keeps the full size for its hit area
+  // (wrapperSizeStyles), centered on the circle.
   radioWrapper: {
     position: 'relative',
     display: 'flex',
@@ -98,16 +77,17 @@ const styles = stylex.create({
     flexShrink: 0,
     isolation: 'isolate',
   },
-  // The row remains the large press target, but nested controls keep their
-  // independent action and do not make the radio appear pressed: the
-  // row declares the mouse press's paint (`rowStyles.press`) and this layer
-  // reads it. This owner-drawn layer also survives a theme replacing the
-  // indicator component.
+  // The row remains the large press target. Nested controls keep their own
+  // action and do not make the radio look pressed. The row declares the paint
+  // of a press the controller does not paint (`rowPressPaintStyles.radioRow`),
+  // and this layer reads it. This owner-drawn layer also survives a theme
+  // replacing the indicator component.
   // The press controller writes its press attribute on the row for every
-  // pointer: a finger, a mouse and a pen. This layer reads it off the same
-  // scope marker as the hover tint. The controller paints the innermost pressable.
+  // pointer: a finger, a mouse and a pen. Its image layer
+  // (`indicatorPressPaintStyles.image`) reads it off the same scope marker as
+  // the hover tint. The controller paints the innermost pressable.
   // A press on a control nested in the row is that control's. The row's
-  // container rule (cancelNestedTouchPress) ends the row's paint at once.
+  // container rule (cancelNestedPress) ends the row's paint at once.
   // `:active` paints only a press the controller does not paint, and under a
   // coarse pointer it is dropped.
   indicatorPressOverlay: {
@@ -115,20 +95,10 @@ const styles = stylex.create({
       content: '""',
       position: 'absolute',
       inset: 0,
-      borderRadius: radiusVars['--radius-full'],
+      // The radio's circle, as the indicator draws it.
+      borderRadius: '50%',
       pointerEvents: 'none',
       backgroundColor: `var(${ROW_PRESS}, transparent)`,
-      // The controller's press paints as an image layer over the colour. An
-      // image change is discrete, so no transition can delay the onset. Only
-      // the strength moves: the row's `pressedAlpha` arms set it to 1 while
-      // on, and 1 → 0 over the release. This holds for every pointer, because
-      // the controller writes the attribute only for a press it paints.
-      backgroundImage: {
-        default: null,
-        [stylex.when.ancestor(PRESSED_ON, indicatorScope)]: pressedOverlayImage,
-        [stylex.when.ancestor(PRESSED_FADING, indicatorScope)]:
-          pressedOverlayImage,
-      },
     },
   },
   input: {
@@ -187,23 +157,6 @@ const rowStyles = stylex.create({
     // hovered row look identical by default (a theme can restyle either).
     backgroundColor: 'transparent',
   },
-  // A press the controller does not paint: the controller's own press lives
-  // on its attribute. The row is pressed, but not through a nested control.
-  // Such a control keeps its own press, as the row's container rule decides
-  // for the controller. The `:has()` is on the row itself and reaches no
-  // descendant selector. So a change inside the row re-checks the row alone.
-  // The circle's layer reads the paint through inheritance. A relation would
-  // restyle everything under the row.
-  press: {
-    [ROW_PRESS]: {
-      default: null,
-      [`:active:not(${PRESSED_ON},${PRESSED_FADING}):not(:has(${NESTED_CONTROL_ACTIVE}))`]:
-        {
-          default: colorVars['--color-overlay-pressed'],
-          '@media (pointer: coarse)': 'transparent',
-        },
-    },
-  },
 });
 
 export interface RadioListItemProps extends BaseProps<HTMLDivElement> {
@@ -260,7 +213,7 @@ export interface RadioListItemProps extends BaseProps<HTMLDivElement> {
    */
   isDisabled?: boolean;
   /**
-   * Content to render before the radio circle.
+   * Content to render after the radio circle, before the label.
    */
   startContent?: ReactNode;
   /**
@@ -270,7 +223,7 @@ export interface RadioListItemProps extends BaseProps<HTMLDivElement> {
 }
 
 /**
- * An individual radio item within an RadioList.
+ * An individual radio item within a RadioList.
  *
  * @example
  * ```
@@ -306,20 +259,22 @@ export function RadioListItem({
   const context = use(RadioListContext);
   const disabledReasonID = use(RadioListReasonContext);
   if (!context) {
-    throw new Error('RadioListItem must be used within an RadioList');
+    throw new Error('RadioListItem must be used within a RadioList');
   }
 
   const id = useId();
   const labelID = useId();
   const descriptionID = useId();
   const isDisabled = context.isDisabled || isItemDisabled;
-  // When the whole group is disabled with a disabledMessage, radios stay
-  // focusable via aria-disabled (instead of native `disabled`) so the group's
-  // reason tooltip is keyboard-discoverable. Per-item disabling is unaffected
-  // and always uses the native disabled attribute.
-  const keepsFocusableForMessage =
-    context.hasDisabledMessage && !isItemDisabled;
+  // A radio of a disabled group stays focusable through aria-disabled, with or
+  // without a disabledMessage, so it keeps its place in the tab order. A
+  // disabled item uses the native disabled attribute.
+  const keepsFocusableWhileDisabled = context.isDisabled && !isItemDisabled;
   const isChecked = context.value === value;
+  // A native radio stays checked when it is activated again. In a clearable
+  // group, a click, a tap, or Space on the checked radio clears the group.
+  const clear = use(RadioListClearContext);
+  const clearsWhenChecked = clear != null && isChecked && !isDisabled;
   // One predicate for both the rendered element and the aria-describedby that
   // points at it. A ReactNode description can be `false` or `''`, which render
   // nothing — a `!= null` check would leave the link dangling.
@@ -346,10 +301,9 @@ export function RadioListItem({
 
   // Under a coarse pointer an option's row grows toward 44 px through an
   // invisible band, and the row keeps its size. A tap on the band lands on
-  // the row, which hands it to the radio. The band's insets stay live while
-  // the row takes taps, and clear when it stops.
-  const watchRowHitArea = useTouchHitArea(!isDisabled);
-  const mergedRowRef = useMergedRefs(ref, watchRowHitArea);
+  // the row, which hands it to the radio.
+  const rowHitAreaRef = useTouchHitArea(!isDisabled);
+  const mergedRowRef = useMergedRefs(ref, rowHitAreaRef);
 
   const radioCircle = (
     <div
@@ -359,8 +313,8 @@ export function RadioListItem({
       {...(isDisabled ? undefined : pressBoxProps)}
       {...stylex.props(
         styles.radioWrapper,
-        wrapperSizeStyles[size],
         !isDisabled && styles.indicatorPressOverlay,
+        !isDisabled && indicatorPressPaintStyles.image,
       )}
       {...focusProps}>
       <input
@@ -370,16 +324,16 @@ export function RadioListItem({
         name={context.name}
         value={value}
         checked={isChecked}
-        disabled={isDisabled && !keepsFocusableForMessage}
-        aria-disabled={keepsFocusableForMessage ? 'true' : undefined}
+        disabled={isDisabled && !keepsFocusableWhileDisabled}
+        aria-disabled={keepsFocusableWhileDisabled ? 'true' : undefined}
         // A focusable-disabled radio is not natively disabled, so detach it
         // from the form instead: it keeps its name (grouping) but is excluded
         // from submission, matching a natively disabled control.
-        form={keepsFocusableForMessage ? '' : undefined}
+        form={keepsFocusableWhileDisabled ? '' : undefined}
         required={context.isRequired}
         // Chromium reports an unanswered native-required radio invalid before
         // any interaction; the invalid state follows the group's status
-        // instead (RadioList FR6).
+        // instead.
         aria-invalid={
           context.isRequired ? context.status?.type === 'error' : undefined
         }
@@ -393,9 +347,31 @@ export function RadioListItem({
         // both direct control clicks and row-surface clicks the row delegates
         // to the input — the same routing CheckboxListItem uses. A disabled
         // radio that stays focusable (`aria-disabled`, not native `disabled`)
-        // is not silenced by the browser, so drop the handler here
-        // (`spec:AST-085` FR2), as CheckboxInput does.
-        onClick={isDisabled ? undefined : onClick}
+        // is not silenced by the browser, so drop the handler here, as
+        // CheckboxInput does.
+        onClick={
+          isDisabled
+            ? undefined
+            : clearsWhenChecked
+              ? (event: MouseEvent<HTMLInputElement>) => {
+                  onClick?.(event);
+                  // A click on a checked radio fires no change, so the clear
+                  // reads the click, after the caller's onClick.
+                  clear?.();
+                }
+              : onClick
+        }
+        // Space on the checked radio clears; Enter never clears.
+        onKeyDown={
+          clear != null && !isDisabled
+            ? (event: KeyboardEvent<HTMLInputElement>) => {
+                if (event.key !== ' ' || isImeKeyEvent(event.nativeEvent)) {
+                  return;
+                }
+                handleClearableRadioSpace(event, clearsWhenChecked);
+              }
+            : undefined
+        }
         // The radio names itself from the visible label element, which works
         // for a rich label as well as a plain string. `aria-label` replaces
         // that name rather than adding to it, so the two are mutually
@@ -468,8 +444,9 @@ export function RadioListItem({
           // styles so it wins within the base layer; a `radio-list-item` theme
           // still overrides it from the higher `astryx-theme` layer.
           rowStyles.root,
-          !isDisabled && rowStyles.press,
+          !isDisabled && rowPressPaintStyles.radioRow,
           !isDisabled && touchHitAreaStyles.layer,
+          !isDisabled && touchHitAreaStyles.member,
           xstyle,
         ] as StyleXStyles
       }

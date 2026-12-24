@@ -15,8 +15,10 @@ import {unusableTypeScriptReason} from './project-typescript.mjs';
 import {iconDefinitionSource} from './icon-set-writer.mjs';
 import {
   checkDocTypes,
-  DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+  DOC_TYPES_TYPESCRIPT_MISSING_HERE,
+  docTypesTypeScriptMissingReason,
 } from './doc-types.mjs';
+import {addCliDocRoot} from './name-roots.mjs';
 
 const require = createRequire(import.meta.url);
 const TYPESCRIPT_DIR = path.dirname(require.resolve('typescript/package.json'));
@@ -110,6 +112,7 @@ const COMPONENT = {
 
 describe('checkDocTypes', () => {
   it('skips with a reason, and checks nothing, when the project has no TypeScript', async () => {
+    write('package-lock.json', '');
     write(
       'components/Badge.doc.mjs',
       `export default ${JSON.stringify(COMPONENT)};\n`,
@@ -119,14 +122,163 @@ describe('checkDocTypes', () => {
 
     expect(report).toEqual({
       status: 'skipped',
-      reason: DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+      reason: docTypesTypeScriptMissingReason(pkg),
       docs: 0,
       findings: [],
       unchecked: [],
     });
   });
 
+  describe("names the install with the project's package manager", () => {
+    /** A pnpm project holding one component doc. */
+    const pnpmProject = () => {
+      write(
+        'components/Badge.doc.mjs',
+        `export default ${JSON.stringify(COMPONENT)};\n`,
+      );
+      write(
+        'package.json',
+        JSON.stringify({name: '@acme/widgets', packageManager: 'pnpm@10.0.0'}),
+      );
+      write('pnpm-lock.yaml', '');
+    };
+    /** @param {string} version @param {string} code */
+    const stubTypeScript = (version, code) => {
+      const dir = path.join(pkg, 'node_modules', 'typescript');
+      fs.mkdirSync(dir, {recursive: true});
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({name: 'typescript', version, main: 'index.js'}),
+      );
+      fs.writeFileSync(path.join(dir, 'index.js'), code);
+    };
+
+    it('when TypeScript is missing', async () => {
+      pnpmProject();
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.status).toBe('skipped');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).toContain('`pnpm add -D @typescript/typescript6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('when the installed TypeScript has no compiler API', async () => {
+      pnpmProject();
+      stubTypeScript('7.0.0', "module.exports = {version: '7.0.0'};\n");
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toContain('TypeScript 7.0.0');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('when the installed TypeScript is too old', async () => {
+      pnpmProject();
+      stubTypeScript(
+        '4.8.4',
+        "module.exports = {version: '4.8.4', versionMajorMinor: '4.8', createProgram() {}};\n",
+      );
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toContain('TypeScript 4.8.4 cannot check');
+      expect(report.reason).toContain('`pnpm add -D typescript@6`');
+      expect(report.reason).not.toContain('npm install');
+    });
+
+    it('and names no command when the lockfiles tie', async () => {
+      write(
+        'components/Badge.doc.mjs',
+        `export default ${JSON.stringify(COMPONENT)};\n`,
+      );
+      write('pnpm-lock.yaml', '');
+      write('yarn.lock', '');
+      const report = await check([['components/Badge.doc.mjs', 'components']]);
+      expect(report.reason).toMatch(/both sit in/);
+      expect(report.reason).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    });
+
+    it('of the first folder TypeScript is resolved from', async () => {
+      pnpmProject();
+      const app = path.join(pkg, 'app');
+      fs.mkdirSync(app, {recursive: true});
+      fs.writeFileSync(path.join(app, 'yarn.lock'), '');
+      const report = await checkDocTypes(
+        [
+          {
+            path: path.join(pkg, 'components/Badge.doc.mjs'),
+            root: 'components',
+          },
+        ],
+        {packageDir: pkg, resolveFrom: [undefined, app]},
+      );
+      expect(report.reason).toContain('`yarn add -D typescript@6`');
+    });
+  });
+
+  it('names no install step outside any package, where nothing can install TypeScript', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toBe(DOC_TYPES_TYPESCRIPT_MISSING_HERE);
+    expect(report.status).toBe('skipped');
+  });
+
+  it('names an unusable TypeScript with no install step outside any package', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'typescript', version: '7.0.0', main: 'index.js'}),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'index.js'),
+      "module.exports = {version: '7.0.0'};\n",
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toBe(
+      unusableTypeScriptReason('7.0.0', 'docs were not checked', {here: true}),
+    );
+    expect(report.reason).not.toContain('npm install');
+  });
+
+  it('names a TypeScript too old to check with no install step outside any package', async () => {
+    write(
+      'components/Badge.doc.mjs',
+      `export default ${JSON.stringify(COMPONENT)};\n`,
+    );
+    const dir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'typescript', version: '4.8.4', main: 'index.js'}),
+    );
+    fs.writeFileSync(
+      path.join(dir, 'index.js'),
+      "module.exports = {version: '4.8.4', versionMajorMinor: '4.8', createProgram() {}};\n",
+    );
+
+    const report = await check([['components/Badge.doc.mjs', 'components']], {
+      outsideAnyPackage: true,
+    });
+
+    expect(report.reason).toContain('TypeScript 4.8.4 cannot check');
+    expect(report.reason).not.toContain('npm install');
+  });
+
   it('names an installed TypeScript it cannot use, rather than asking to install one', async () => {
+    write('package-lock.json', '');
     write(
       'components/Badge.doc.mjs',
       `export default ${JSON.stringify(COMPONENT)};\n`,
@@ -155,7 +307,9 @@ describe('checkDocTypes', () => {
       expect(report.reason).toContain('npm install -D @typescript/typescript6');
       expect(report).toEqual({
         status: 'skipped',
-        reason: unusableTypeScriptReason('7.0.0', 'docs were not checked'),
+        reason: unusableTypeScriptReason('7.0.0', 'docs were not checked', {
+          dir: pkg,
+        }),
         docs: 0,
         findings: [],
         unchecked: [],
@@ -514,6 +668,74 @@ describe('checkDocTypes', () => {
         reason:
           'its `type` names no type the docs root takes, so its other fields were not checked; fix the `type` and run the check again',
       },
+    ]);
+  });
+
+  it('checks a doc the CLI ships, and its translation, against the types with images; elsewhere an image is a finding', async () => {
+    withTypeScript();
+    const guide = {
+      type: 'generic',
+      name: 'pics',
+      title: 'Pictures',
+      description: 'A guide with pictures.',
+      sections: [
+        {
+          title: 'Chart',
+          content: [
+            {type: 'image', src: 'pics/bars.png', alt: 'Four bars.'},
+            {
+              type: 'list',
+              style: 'do',
+              items: [
+                {text: 'Label bars.', image: {src: 'pics/a.png', alt: 'A.'}},
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const translation = {
+      description: '带图的指南。',
+      sections: [
+        {
+          section: 'Chart',
+          title: '图表',
+          content: [
+            {type: 'image', alt: '四根柱。'},
+            {type: 'list', items: [{text: '标注柱。', alt: '甲。'}]},
+          ],
+        },
+      ],
+    };
+    for (const dir of ['cli-docs', 'docs']) {
+      write(
+        `${dir}/pics.doc.mjs`,
+        `export const docs = ${JSON.stringify(guide)};\n`,
+      );
+      write(
+        `${dir}/pics.doc.zh.mjs`,
+        `export const docsZh = ${JSON.stringify(translation)};\n`,
+      );
+    }
+    addCliDocRoot(path.join(pkg, 'cli-docs'));
+
+    const report = await check([
+      ['cli-docs/pics.doc.mjs', 'docs'],
+      ['cli-docs/pics.doc.zh.mjs', 'docs-overlay'],
+      ['docs/pics.doc.mjs', 'docs'],
+      ['docs/pics.doc.zh.mjs', 'docs-overlay'],
+    ]);
+
+    const findings = summary(report);
+    expect(findings.filter(f => f.startsWith('cli-docs/'))).toEqual([]);
+    // The same files outside the CLI's docs: the image block, the item image,
+    // and the translation's image entry and item alt are each outside the
+    // published types.
+    expect(findings.filter(f => f.startsWith('docs/'))).toEqual([
+      'docs/pics.doc.mjs docs sections[0].content[0].type wrong_type',
+      'docs/pics.doc.mjs docs sections[0].content[1].items[0] wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[0].type wrong_type',
+      'docs/pics.doc.zh.mjs docsZh sections[0].content[1].items[0] wrong_type',
     ]);
   });
 

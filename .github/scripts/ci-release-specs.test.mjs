@@ -269,6 +269,56 @@ describe('release-specs (changed)', () => {
     expect(result.pnpm).toBeNull();
   });
 
+  // A head based before the JSON reporter has no report file, although every
+  // spec ran; a head with the reporter still fails the job when the file is
+  // missing.
+  const reportCheck = stepOf(
+    job,
+    "Check that the head's config writes the accessibility report",
+  );
+  const upload = stepOf(job, 'Upload the accessibility reports');
+  const checkConfig = config => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-report-'));
+    fs.writeFileSync(path.join(dir, 'playwright.config.ts'), config);
+    const output = path.join(dir, 'output');
+    fs.writeFileSync(output, '');
+    const result = spawnSync('bash', ['-e', '-c', reportCheck.run], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {...process.env, GITHUB_OUTPUT: output},
+    });
+    return {
+      status: result.status,
+      stdout: result.stdout,
+      writes: fs.readFileSync(output, 'utf8').trim(),
+    };
+  };
+
+  it('skips the report upload, with a notice and a green job, for a head whose config predates the JSON reporter', () => {
+    const before = checkConfig(
+      "export default defineConfig({reporter: isCI ? [['list'], ['github']] : [['list']]});\n",
+    );
+    expect(before).toMatchObject({status: 0, writes: 'writes=false'});
+    expect(before.stdout).toContain(
+      '::notice title=No accessibility report on this branch::',
+    );
+    expect(before.stdout).toContain('Merge main to include it.');
+    expect(upload.if).toContain("steps.report.outputs.writes == 'true'");
+  });
+
+  it('keeps a missing report an error for a head whose config writes it', () => {
+    const after = checkConfig(
+      "export default defineConfig({reporter: isCI ? [['list'], ['github'], ['json', {outputFile: 'test-results/a11y-report.json'}]] : [['list']]});\n",
+    );
+    expect(after).toMatchObject({status: 0, writes: 'writes=true'});
+    expect(after.stdout).toBe('');
+    expect(upload.with['if-no-files-found']).toBe('error');
+    expect(reportCheck.if).toBe("always() && steps.specs.outcome != 'skipped'");
+    expect(
+      fs.readFileSync(path.join(root, 'playwright.config.ts'), 'utf8'),
+    ).toContain('test-results/a11y-report.json');
+  });
+
   it('has no time budget and no retry: a failing spec fails the job', () => {
     expect(run['continue-on-error']).toBeUndefined();
     expect(run['timeout-minutes']).toBeUndefined();

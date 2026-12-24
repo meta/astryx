@@ -4,6 +4,9 @@
 
 export const docs = {
   name: 'NumberInput',
+  playground: {
+    defaults: {label: 'Count', value: 3},
+  },
   displayName: 'Number Input',
   category: 'Form Controls',
   keywords: [
@@ -41,7 +44,7 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant.',
+      description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -103,20 +106,35 @@ export const docs = {
     },
     {
       name: 'startIcon',
-      type: 'IconType',
+      type: 'ReactNode | IconType',
       description:
-        'Icon to display at the start of the input. See `astryx docs icons` for valid semantic names.',
+        'Icon to display at the start of the input; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'labelIcon',
-      type: 'IconType',
+      type: 'ReactNode | IconType',
       description:
-        'Icon to display before the label text. See `astryx docs icons` for valid semantic names.',
+        'Icon to display before the label text; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
     },
     {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
-      description: 'Validation status with optional message.',
+      description:
+        'Validation status with optional message. Typing never shows a rejection: a typed number is complete only at commit. When Enter or blur meets text that is not a number, a fraction in an integer-only field, or any number while min is above max, the text stays in the field and the field shows its own error message in place of status. An error status with a message shows instead of that message, and the rejection is still announced and marks the field invalid. A warning or success status, or an error status without a message, never replaces it. A number outside an ordinary range clamps instead. Inside an InputGroup, the field\'s own error message shows below the group, as the status of the group, unless the group has an error status with a message or an earlier field of the group already shows its rejection there.',
+    },
+    {
+      name: 'onEntryErrorChange',
+      type: "(error: {kind: 'unreadable' | 'fractional' | 'outOfRange', text: string, value?: number} | null) => void",
+      description:
+        "Called each time the field's rejection of typed text changes, and with null when the rejection ends. A rejection starts only at Enter or blur. kind is 'unreadable' (text that is not a number), 'fractional' (a fraction when isIntegerOnly), or 'outOfRange' (any number while min is above max); text is the typed text; value is the number it names, for 'fractional' and 'outOfRange'. It also runs when an edit makes the text valid or empty, when a new value, min, max, or isIntegerOnly changes or ends the rejection, and when disabling the field drops the text, and never twice for the same rejection; it reports null when the field unmounts while a rejection stands. Pass an error status with a message to word the rejection yourself.",
+    },
+    {
+      name: 'entryErrorBehavior',
+      type: "'complete' | 'blur-or-enter'",
+      description:
+        "When the field shows its own entry error: typed text it rejects, as onEntryErrorChange reports it. It sets when the error shows, not when validation runs, so it is not React Aria's validationBehavior (native versus ARIA validation), and it never changes a caller status. A typed number is complete only at Enter or blur, so 'complete' and 'blur-or-enter' behave the same: the message, aria-invalid, the invalid styling, the announcement, and the onEntryErrorChange report appear together at Enter or blur, never while a person types, and an edit that makes the text valid or empty clears the error at once. Set it to match the other fields of a form; the field's own value wins over the nearest FormLayout's defaultEntryErrorBehavior.",
+      default:
+        "the nearest FormLayout's defaultEntryErrorBehavior, else 'complete'",
     },
     {
       name: 'statusVariant',
@@ -140,14 +158,15 @@ export const docs = {
     {
       name: 'step',
       type: 'number | null',
-      description: 'Step increment for the input.',
+      description:
+        'Step size. ArrowUp and ArrowDown, the wheel and the steppers move one point along a grid of multiples of step that starts at min (at 0 when min is not set, or when the field is integer-only and min is not an integer), so 5 with step 2 goes to 6, and the result stays within min and max. A step that is not a finite positive number, or a fractional step on an integer-only field, counts as 1. From an empty field, up goes to min and down to max, or to 0 when that bound is not set; an integer-only field rounds up from min and down from max, and a step that would leave a fraction there does nothing.',
       default: '1',
     },
     {
       name: 'formatValue',
       type: '(value: number) => string',
       description:
-        'Formats the committed value while the input is not focused. The raw numeric value is shown on focus for editing and the formatted value is exposed through aria-valuetext.',
+        'Formats the committed value while the input is not focused. The plain number, with the locale\'s decimal separator, is shown on focus for editing and the formatted value is exposed through aria-valuetext.',
     },
     {
       name: 'isWheelEnabled',
@@ -178,13 +197,14 @@ export const docs = {
       name: 'hasClear',
       type: 'boolean',
       description:
-        'Shows a clear (\u00d7) button when the input has a value. When true, the onChange callback also accepts null to signal the user cleared the input.',
+        'Shows a clear (\u00d7) button while the input has a value and is editable (not disabled or read-only). When true, the onChange callback also accepts null to signal the user cleared the input.',
       default: 'false',
     },
     {
       name: 'htmlName',
       type: 'string',
-      description: 'HTML name attribute for form submissions.',
+      description:
+        'HTML name attribute for form submissions. While blur keeps rejected text, the form posts the committed number, until the person edits the text or a new value replaces it.',
     },
     {
       name: 'autoComplete',
@@ -259,6 +279,7 @@ export const docs = {
         visualProps: ['size', 'status'],
         states: ['disabled', 'readonly'],
       },
+      {className: 'astryx-number-input-stepper', states: ['direction']},
     ],
     derived: [
       // `padding` in any spelling — the shorthand, `paddingBlock`, or a lone
@@ -371,7 +392,7 @@ export const docsZh = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '尺寸变体。',
+      description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
     },
     {
@@ -424,18 +445,33 @@ export const docsZh = {
     },
     {
       name: 'startIcon',
-      type: 'IconType',
-      description: '显示在输入框起始位置的图标。',
+      type: 'ReactNode | IconType',
+      description: '显示在输入框起始位置的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
     },
     {
       name: 'labelIcon',
-      type: 'IconType',
-      description: '显示在标签文本前的图标。',
+      type: 'ReactNode | IconType',
+      description: '显示在标签文本前的图标；可传内置含义（如 \'search\'，见 `astryx docs icons`）、图标组件或图标元素。',
     },
     {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
-      description: '带可选消息的验证状态。',
+      description:
+        '带可选消息的验证状态。输入过程中不会显示拒绝：输入的数字只有在提交时才算完整。按 Enter 或失焦时，若文本不是数字、在仅限整数的字段中带有小数，或 min 大于 max 时输入了任何数字，文本会保留在字段中，字段显示自身的错误消息以替代 status。带消息的 error 状态会替代该消息，拒绝仍会被播报并将字段标记为无效。warning 或 success 状态，以及不带消息的 error 状态，不会替代拒绝消息。超出普通范围的数字会被限制到边界值。在 InputGroup 内，字段自身的错误消息显示在组的下方，作为该组的状态；若该组已有带消息的 error 状态，或组内更靠前的字段已在此显示其拒绝消息，则不显示。',
+    },
+    {
+      name: 'onEntryErrorChange',
+      type: "(error: {kind: 'unreadable' | 'fractional' | 'outOfRange', text: string, value?: number} | null) => void",
+      description:
+        "每当字段对输入文本的拒绝发生变化时调用，拒绝结束时传入 null。拒绝只在按 Enter 或失焦时开始。kind 为 'unreadable'（不是数字的文本）、'fractional'（启用 isIntegerOnly 时的小数）或 'outOfRange'（min 大于 max 时的任何数字）；text 为输入的文本；value 为文本所指的数字，用于 'fractional' 和 'outOfRange'。编辑使文本有效或为空时、新的 value、min、max 或 isIntegerOnly 改变或结束拒绝时、禁用字段丢弃文本时也会调用；同一拒绝不会重复调用；拒绝仍存在时字段卸载会传入 null。传入带消息的 error 状态即可自行措辞拒绝消息。",
+    },
+    {
+      name: 'entryErrorBehavior',
+      type: "'complete' | 'blur-or-enter'",
+      description:
+        "字段何时显示自身的输入错误：即字段拒绝的输入文本，也就是 onEntryErrorChange 报告的拒绝。它设定错误何时显示，而不是何时校验，因此不同于 React Aria 的 validationBehavior（原生校验与 ARIA 校验之分），也不会改变调用方的 status。输入的数字只有在按 Enter 或失焦时才算完整，因此 'complete' 和 'blur-or-enter' 的行为相同：消息、aria-invalid、无效样式、播报和 onEntryErrorChange 报告都在按 Enter 或失焦时一起出现，输入过程中从不出现；使文本有效或清空文本的编辑会立即清除错误。可将其设为与表单中其他字段一致；字段自身的取值优先于最近的 FormLayout 的 defaultEntryErrorBehavior。",
+      default:
+        "最近的 FormLayout 的 defaultEntryErrorBehavior，否则为 'complete'",
     },
     {
       name: 'statusVariant',
@@ -457,14 +493,15 @@ export const docsZh = {
     {
       name: 'step',
       type: 'number | null',
-      description: '输入框的步进增量。',
+      description:
+        '步长。ArrowUp 和 ArrowDown、滚轮和步进按钮沿 step 的倍数网格移动一格，网格从 min 起算（未设置 min，或输入框只接受整数而 min 不是整数时，从 0 起算），因此 step 为 2 时 5 会变为 6，结果始终保持在 min 和 max 之间。不是有限正数的 step，以及只接受整数的输入框上的小数 step，都按 1 计算。输入框为空时，向上变为 min，向下变为 max，未设置该边界时变为 0；只接受整数的输入框从 min 向上取整、从 max 向下取整，会得到小数的步进不起作用。',
       default: '1',
     },
     {
       name: 'formatValue',
       type: '(value: number) => string',
       description:
-        '输入框未聚焦时格式化已提交的值。聚焦编辑时显示原始数值，并通过 aria-valuetext 提供格式化值。',
+        '输入框未聚焦时格式化已提交的值。聚焦编辑时显示使用当前语言小数分隔符的普通数值，并通过 aria-valuetext 提供格式化值。',
     },
     {
       name: 'isWheelEnabled',
@@ -494,13 +531,14 @@ export const docsZh = {
       name: 'hasClear',
       type: 'boolean',
       description:
-        '输入有值时显示清除 (×) 按鈕。启用后， onChange 回调还接受 null 表示用户已清空输入。',
+        '输入有值且可编辑（未禁用、非只读）时显示清除 (×) 按钮。启用后， onChange 回调还接受 null 表示用户已清空输入。',
       default: 'false',
     },
     {
       name: 'htmlName',
       type: 'string',
-      description: '用于表单提交的 HTML name 属性。',
+      description:
+        '用于表单提交的 HTML name 属性。失焦后保留被拒绝的文本时，表单提交已提交的数字，直到用户编辑该文本或新的 value 替换它。',
     },
     {
       name: 'autoComplete',
@@ -559,6 +597,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLInputElement>) => void', description: '输入框 keydown 事件的回调。'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -567,6 +607,7 @@ export const docsZh = {
         visualProps: ['size', 'status'],
         states: ['disabled', 'readonly'],
       },
+      {className: 'astryx-number-input-stepper', states: ['direction']},
     ],
     derived: [
       // 任何写法的 `padding`（简写、`paddingBlock`，或单独的
@@ -735,7 +776,7 @@ export const docsDense = {
     value: 'Current input value.',
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
-    size: 'Size variant.',
+    size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
     isOptional: 'Field optional (mutually exclusive w/ isRequired).',
@@ -747,16 +788,21 @@ export const docsDense = {
       'Explains why input is disabled. With isDisabled, shows tooltip on hover/focus + keeps input focusable via aria-disabled (field becomes read-only). Use instead of wrapping a disabled NumberInput in Tooltip.',
     placeholder: 'Placeholder text.',
     labelTooltip: 'Tooltip text in info icon at label end.',
-    startIcon: 'Icon at input start.',
-    labelIcon: 'Icon before label text.',
-    status: 'Validation status w/ optional message.',
+    startIcon: 'Icon at input start; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    labelIcon: 'Icon before label text; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
+    status:
+      "Validation status w/ optional message; nothing shows while typing; at Enter/blur, unreadable text, a fraction when isIntegerOnly, or any number while min > max stays w/ the field's own error message in place of status, unless status is an error w/ message (still announced + aria-invalid); warning/success never hide it; out-of-range numbers clamp. In InputGroup, the own error shows as the group status, unless the group has an error w/ message or an earlier field shows its rejection there.",
+    onEntryErrorChange:
+      "(error|null) on each typed-rejection change, starting only at Enter/blur: kind 'unreadable'|'fractional' (isIntegerOnly)|'outOfRange' (min > max), text, value (fractional/outOfRange); also on an edit to valid/empty, new value/min/max/isIntegerOnly, disable; never twice for one rejection; null on unmount mid-rejection; word it via an error status w/ message",
+    entryErrorBehavior:
+      "'complete'|'blur-or-enter': when the field's own rejection shows (not when validation runs; not React Aria validationBehavior; never changes status). A typed number is complete only at Enter/blur, so both values behave the same: message, aria-invalid, styling, announcement and onEntryErrorChange report wait for Enter/blur; valid or emptied text clears at once. Default: nearest FormLayout defaultEntryErrorBehavior, else complete",
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     min: 'Minimum value allowed.',
     max: 'Maximum value allowed.',
-    step: 'Step increment.',
+    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; an integer-only step that would leave a fraction does nothing.',
     formatValue:
-      'Formats committed value at rest; raw number is shown while editing.',
+      'Formats committed value at rest; plain number (locale decimal separator) is shown while editing.',
     isWheelEnabled:
       'Allow focused wheel gestures to step value. Defaults to true.',
     hasNumberSteppers:
@@ -764,12 +810,15 @@ export const docsDense = {
     units: 'Units suffix (e.g. "%" or "GB").',
     isIntegerOnly: 'Only allow integer values.',
     hasClear:
-      'Shows clear button when input has value. onChange also accepts null on clear.',
-    htmlName: 'HTML name for form submissions.',
+      'Shows clear button when input has a value and is editable. onChange also accepts null on clear.',
+    htmlName:
+      'HTML name for form submissions; while blur keeps rejected text, posts the committed number until an edit or a new value.',
     autoComplete: 'HTML autocomplete attribute.',
     hasAutoFocus: 'Focus input on mount.',
     onFocus: 'Callback on focus.',
     onBlur: 'Callback on blur.',
     onEnter: 'Callback on Enter key.',
+    onKeyDown: 'keydown callback on the input',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

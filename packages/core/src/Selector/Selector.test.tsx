@@ -17,10 +17,12 @@ import {
   beforeAll,
   beforeEach,
   afterEach,
+  onTestFinished,
 } from 'vitest';
 import {readFileSync} from 'node:fs';
 import {
   act,
+  cleanup,
   render,
   screen,
   fireEvent,
@@ -29,7 +31,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {useState} from 'react';
+import {StrictMode, Suspense, startTransition, use, useState} from 'react';
 import type {ReactNode} from 'react';
 import {Selector} from './Selector';
 import {SelectorOption} from './SelectorOption';
@@ -48,6 +50,18 @@ import {colorVars, spacingVars} from '../theme/tokens.stylex';
 import {selectorPresentationStyles} from './selectorPresentation.stylex';
 import {groupStyles} from '../InputGroup/groupStyles';
 import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation';
+import {getTooltip} from '../__tests__/tooltipDescription';
+
+/** The popup the combobox names in `aria-controls`. */
+function popupOf(combobox: HTMLElement): HTMLElement {
+  const popup = document.getElementById(
+    combobox.getAttribute('aria-controls') ?? '',
+  );
+  if (popup == null) {
+    throw new Error('aria-controls names no element in the document');
+  }
+  return popup;
+}
 
 /**
  * Enters a search query as one change. Typing it key by key can land several
@@ -76,6 +90,8 @@ function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
 // resolves from the module cache and every sheet test waits only on the open.
 beforeAll(async () => {
   await import('../BottomSheet/BottomSheet');
+  await import('./SelectorBottomSheet');
+  await import('./SelectorBottomSheetFrame');
 });
 
 beforeEach(() => {
@@ -302,6 +318,8 @@ function expectSilentBusySpinner() {
 // here, and each test's open waits only for the open.
 beforeAll(async () => {
   await import('../BottomSheet/BottomSheet');
+  await import('./SelectorBottomSheet');
+  await import('./SelectorBottomSheetFrame');
 });
 
 describe('Selector', () => {
@@ -328,6 +346,30 @@ describe('Selector', () => {
     await user.click(screen.getByRole('option', {name: /Banana/}));
     expect(onChange).toHaveBeenCalledWith('Banana');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('with no options, focuses a group named by the label in the sheet', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await screen.findByRole('dialog', {name: 'Fruit'});
+    // The field is a group named "Fruit" too; the popup is the one the trigger
+    // controls.
+    const group = popupOf(trigger);
+    expect(group).toHaveAttribute('role', 'group');
+    expect(group).toHaveAccessibleName('Fruit');
+    await waitFor(() => {
+      expect(group).toHaveFocus();
+    });
+    expect(group).toHaveTextContent('No options');
   });
 
   it('restores touch focus without painting a trigger focus ring', async () => {
@@ -395,7 +437,7 @@ describe('Selector', () => {
 
   it('uses content-hugging height without extra bottom content padding', () => {
     const source = readFileSync(
-      'packages/core/src/Selector/SelectorBottomSheet.tsx',
+      'packages/core/src/Selector/SelectorBottomSheetFrame.tsx',
       'utf8',
     );
 
@@ -546,6 +588,46 @@ describe('Selector', () => {
     expect(screen.getByTestId('option-badge')).toHaveTextContent('Owner');
   });
 
+  it('keeps the option id when a SelectorOption row takes a caller id', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Role"
+        options={[
+          {value: 'admin', label: 'Admin'},
+          {value: 'viewer', label: 'Viewer'},
+        ]}
+        value={undefined}
+        onChange={() => {}}
+        renderOption={option => (
+          <SelectorOption
+            id={`caller-${option.value}`}
+            label={option.label}
+            {...({tabIndex: 0} as unknown as Record<string, never>)}
+          />
+        )}
+      />,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.keyboard('{ArrowDown}');
+    const options = screen.getAllByRole('option', h);
+    const active = trigger.getAttribute('aria-activedescendant');
+    // The active-descendant reference names the option element, whose id is
+    // the Selector's own; the caller's id sits on the content row inside it.
+    expect(active).not.toBeNull();
+    expect(options.map(option => option.id)).toContain(active);
+    expect(active?.startsWith('caller-')).toBe(false);
+    const row = document.getElementById('caller-admin');
+    expect(row).not.toBeNull();
+    expect(options[0]).toContainElement(row);
+    // A caller tabIndex adds no tab stop inside the listbox.
+    expect(
+      screen.getByRole('listbox', h).querySelectorAll('[tabindex="0"]'),
+    ).toHaveLength(0);
+  });
+
   it('exposes the popup as a listbox, not a modal dialog', () => {
     render(
       <Selector
@@ -580,14 +662,13 @@ describe('Selector', () => {
     const popover = screen
       .getByRole('listbox', {hidden: true})
       .closest('[popover]');
-    expect(popover?.getAttribute('style')).toContain(
-      'position-area: self-block-start span-self-inline-end',
-    );
+    expect(popover?.className).toContain('useLayer__styles.sideAbove');
+    expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
   it('emits the direction-independent logical mapping under an RTL ancestor (#3389)', async () => {
-    // The self-* position-area keywords resolve against the popover's own
-    // inherited direction in the browser, so RTL emits the same string as
+    // The logical anchor insets resolve against the popover's own
+    // inherited direction in the browser, so RTL emits the same styles as
     // LTR and the mirroring is pure CSS — jsdom can only assert the string.
     const user = userEvent.setup();
     render(
@@ -606,12 +687,11 @@ describe('Selector', () => {
     const popover = screen
       .getByRole('listbox', {hidden: true})
       .closest('[popover]');
-    expect(popover?.getAttribute('style')).toContain(
-      'position-area: self-block-end span-self-inline-end',
-    );
+    expect(popover?.className).toContain('useLayer__styles.sideBelow');
+    expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
-  it('clamps the default selected-item overlay to the viewport', async () => {
+  it('places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback', async () => {
     const restoreRects = mockSelectorRects();
     const user = userEvent.setup();
     try {
@@ -627,72 +707,26 @@ describe('Selector', () => {
       await user.click(screen.getByRole('combobox'));
       const popover = screen
         .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // The measured shift, or higher by the software keyboard's term. With
-      // no keyboard inset the term falls back to the room below the anchor,
-      // so it is 0 and the shift stands.
+        .closest('[popover]') as HTMLElement;
+      // The layer owns the placement: the selected row's point on the
+      // anchor's centre, between the block-start gutter and the room above
+      // the block-end gutter or a software keyboard. Scrolling reads nothing.
       await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px, max(-190px, calc(-110px - var(--_layer-keyboard-inset-block-end, -110px))))',
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '46px',
         );
       });
-      expect(popover?.getAttribute('style')).toContain(
-        'margin-block-start: var(--_selector-overlay-margin)',
+      const style = popover.getAttribute('style') ?? '';
+      expect(style).toContain(
+        'calc(anchor(center) - var(--_layer-align-offset))',
       );
+      expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
+      expect(style).toContain('position-try-fallbacks: none');
+      expect(style).not.toContain('--_selector-overlay-margin');
     } finally {
       restoreRects();
     }
   });
-
-  it.each([
-    ['below its anchor', 'marginBlockEnd'],
-    ['already flipped above its anchor', 'marginBlockStart'],
-  ])(
-    "keeps the overlay out of the layer's viewport gutter, the layer %s",
-    async (_, gutterMargin) => {
-      const restoreRects = mockSelectorRects();
-      // The layer keeps a 16 px gutter from the viewport's block end.
-      const realGetComputedStyle = window.getComputedStyle.bind(window);
-      const styleSpy = vi
-        .spyOn(window, 'getComputedStyle')
-        .mockImplementation((element, pseudo) => {
-          const style = realGetComputedStyle(element, pseudo);
-          if (
-            element instanceof HTMLElement &&
-            element.hasAttribute('popover')
-          ) {
-            Object.defineProperty(style, gutterMargin, {value: '16px'});
-          }
-          return style;
-        });
-      const user = userEvent.setup();
-      try {
-        render(
-          <Selector
-            label="Fruit"
-            options={OPTIONS}
-            value="Banana"
-            onChange={() => {}}
-          />,
-        );
-
-        await user.click(screen.getByRole('combobox'));
-        const popover = screen
-          .getByRole('listbox', {hidden: true})
-          .closest('[popover]');
-        // 16 px higher than without the gutter (110 px), so the list ends at
-        // the gutter in the 200 px viewport.
-        await waitFor(() => {
-          expect(popover?.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-126px,',
-          );
-        });
-      } finally {
-        styleSpy.mockRestore();
-        restoreRects();
-      }
-    },
-  );
 
   it('aligns the selected item using untransformed layout geometry', async () => {
     const restoreRects = mockSelectorRects({
@@ -727,10 +761,13 @@ describe('Selector', () => {
         .getByRole('listbox', {hidden: true})
         .closest('[popover]');
       await waitFor(() => {
-        // 68px geometric alignment plus the 1px optical correction.
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-69px,',
-        );
+        // The row's untransformed centre, 36 + 32 / 2, plus the 1 px optical
+        // correction; the scaled rects play no part.
+        expect(
+          (popover as HTMLElement | null)?.style.getPropertyValue(
+            '--_layer-align-offset',
+          ),
+        ).toBe('53px');
       });
     } finally {
       restoreRects();
@@ -863,6 +900,29 @@ describe('Selector', () => {
       });
     });
 
+    it('opens the selected-item overlay without a flush inside its commit', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        const user = userEvent.setup();
+        render(
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            value="Banana"
+            onChange={() => {}}
+          />,
+        );
+
+        await user.click(screen.getByRole('combobox'));
+        await screen.findByRole('listbox', {hidden: true});
+        // The list's resize report at registration runs inside the open's
+        // commit, where React cannot flush and warns.
+        expect(error.mock.calls.flat().join(' ')).not.toContain('flushSync');
+      } finally {
+        error.mockRestore();
+      }
+    });
+
     it('stays flush in the default selected-item overlay', async () => {
       const restoreRects = mockSelectorRects();
       const user = userEvent.setup();
@@ -881,8 +941,8 @@ describe('Selector', () => {
           .getByRole('listbox', {hidden: true})
           .closest('[popover]') as HTMLElement;
         await waitFor(() => {
-          expect(popover.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-110px,',
+          expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+            '46px',
           );
         });
         expect(popover.style.getPropertyValue('--x-marginBlockStart')).toBe('');
@@ -1122,6 +1182,42 @@ describe('Selector', () => {
   });
 
   describe('hasSearch', () => {
+    it('focuses the search input on open after React discards a render without search', async () => {
+      // A transition that suspends for good: React renders it, then keeps the
+      // committed tree and never commits that render.
+      const forever = new Promise<never>(() => {});
+      function Forever(): null {
+        use(forever);
+        return null;
+      }
+      const field = (hasSearch: boolean, isPending = false) => (
+        <Suspense fallback={null}>
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            value="Apple"
+            onChange={() => {}}
+            hasSearch={hasSearch}
+          />
+          {isPending ? <Forever /> : null}
+        </Suspense>
+      );
+      const user = userEvent.setup();
+      const {rerender} = render(field(true));
+      await act(async () => {
+        startTransition(() => {
+          rerender(field(false, true));
+        });
+      });
+
+      await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+
+      // The committed selector has search, so its show focuses the input.
+      await waitFor(() =>
+        expect(screen.getByRole('combobox', h)).toHaveFocus(),
+      );
+    });
+
     it('renders search input when hasSearch is true', async () => {
       const user = userEvent.setup();
       render(
@@ -1285,14 +1381,14 @@ describe('Selector', () => {
       await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
       expect(screen.queryAllByRole('option', h)).toHaveLength(0);
-      // Scope to the listbox: the polite live region also announces "No results
+      // Scope to the popup: the polite live region also announces "No results
       // found", so an unscoped query matches both the visible empty state and
       // the a11y announcement.
-      const listbox = screen.getByRole('listbox', h);
-      expect(within(listbox).getByText('No results found')).toBeInTheDocument();
+      const popup = popupOf(screen.getByRole('combobox', h));
+      expect(within(popup).getByText('No results found')).toBeInTheDocument();
     });
 
-    it('empty-state message is not exposed as a listbox child', async () => {
+    it('with no matching options, the popup is a named group, not a listbox, and the input still controls it', async () => {
       const user = userEvent.setup();
       render(
         <Selector
@@ -1306,12 +1402,18 @@ describe('Selector', () => {
       await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
 
-      // role="listbox" only permits option/group children — the visual
-      // empty-state message must be presentational (it is announced through
-      // the result-count live region instead).
-      const listbox = screen.getByRole('listbox', h);
-      const empty = within(listbox).getByText('No results found');
-      expect(empty).toHaveAttribute('role', 'presentation');
+      // An empty listbox is invalid (AST-020 1.3.1, 4.1.2): with no options the
+      // popup is a group named by the label, and the message is its content.
+      const combobox = screen.getByRole('combobox', h);
+      expect(screen.queryByRole('listbox', h)).toBeNull();
+      expect(combobox).toHaveAttribute('aria-expanded', 'true');
+      const popup = popupOf(combobox);
+      expect(popup).toBe(screen.getByRole('group', {name: 'Fruit', ...h}));
+      expect(within(popup).getByText('No results found')).toBeInTheDocument();
+
+      // Matching options bring the listbox back.
+      await user.clear(combobox);
+      expect(screen.getByRole('listbox', h)).toBe(popupOf(combobox));
     });
 
     it('renders emptySearchText in place of the default message', async () => {
@@ -1329,12 +1431,12 @@ describe('Selector', () => {
       await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await user.type(screen.getByRole('combobox', h), 'xyz');
 
-      const listbox = screen.getByRole('listbox', h);
+      const popup = popupOf(screen.getByRole('combobox', h));
       expect(
-        within(listbox).getByText('Nothing like that here'),
+        within(popup).getByText('Nothing like that here'),
       ).toBeInTheDocument();
       expect(
-        within(listbox).queryByText('No results found'),
+        within(popup).queryByText('No results found'),
       ).not.toBeInTheDocument();
     });
 
@@ -1351,10 +1453,10 @@ describe('Selector', () => {
       );
       await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
 
-      const listbox = screen.getByRole('listbox', h);
-      expect(within(listbox).getByText('No options')).toBeInTheDocument();
+      const popup = popupOf(screen.getByRole('combobox', h));
+      expect(within(popup).getByText('No options')).toBeInTheDocument();
       expect(
-        within(listbox).queryByText('Nothing like that here'),
+        within(popup).queryByText('Nothing like that here'),
       ).not.toBeInTheDocument();
     });
 
@@ -1373,8 +1475,8 @@ describe('Selector', () => {
       await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
       await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
 
-      // The panel message is role="presentation", so the live region is the
-      // only thing a screen reader gets — it has to say the same words.
+      // The live region announces the panel message, so it has to say the
+      // same words.
       await waitFor(() =>
         expect(politeRegion()?.textContent).toBe('Nothing like that here'),
       );
@@ -1655,7 +1757,7 @@ describe('Selector', () => {
       // Without hasSearch the trigger itself is the combobox.
       await user.click(screen.getByRole('combobox', {name: 'Fruit'}));
 
-      const listbox = screen.getByRole('listbox', h);
+      const listbox = popupOf(screen.getByRole('combobox', {name: 'Fruit'}));
       expect(
         within(listbox).getByText('Add a fruit first'),
       ).toBeInTheDocument();
@@ -1978,7 +2080,7 @@ describe('Selector', () => {
         expect(
           screen.queryByRole('group', {name: 'Citrus', ...h}),
         ).not.toBeInTheDocument();
-        const listbox = screen.getByRole('listbox', h);
+        const listbox = popupOf(screen.getByRole('combobox', h));
         expect(
           within(listbox).getByText('No results found'),
         ).toBeInTheDocument();
@@ -2184,6 +2286,29 @@ describe('Selector', () => {
       expect(onChange).toHaveBeenLastCalledWith('Đào');
     });
 
+    it('selects an option from a letter typed with AltGr (INV17)', async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <Selector
+          label="City"
+          options={['Kraków', 'Lublin', 'Łódź']}
+          value="Kraków"
+          onChange={onChange}
+        />,
+      );
+
+      await user.tab();
+      fireEvent.keyDown(document.activeElement as Element, {
+        key: 'ł',
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      });
+
+      expect(onChange).toHaveBeenLastCalledWith('Łódź');
+    });
+
     it('puts the exact option first for a typed mark (INV17)', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
@@ -2309,6 +2434,27 @@ describe('Selector', () => {
       const search = screen.getByPlaceholderText('Search…');
       expect(search).toHaveValue('c');
       await waitFor(() => expect(search).toHaveFocus());
+    });
+
+    it('seeds a letter typed with AltGr on a closed hasSearch trigger (INV17)', async () => {
+      const user = userEvent.setup();
+      render(
+        <Selector
+          label="City"
+          options={['Kraków', 'Lublin', 'Łódź']}
+          hasSearch
+        />,
+      );
+
+      await user.tab();
+      fireEvent.keyDown(document.activeElement as Element, {
+        key: 'ł',
+        ctrlKey: true,
+        altKey: true,
+        modifierAltGraph: true,
+      });
+
+      expect(await screen.findByPlaceholderText('Search…')).toHaveValue('ł');
     });
 
     it('accumulates a multi-character prefix and resets it after the timeout', async () => {
@@ -2826,7 +2972,7 @@ describe('Selector', () => {
       const trigger = screen.getByRole('combobox', {
         name: 'Destination Channel',
       });
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
 
       expect(trigger).not.toBeDisabled();
       expect(trigger).toHaveAttribute('aria-disabled', 'true');
@@ -2851,21 +2997,37 @@ describe('Selector', () => {
       const container = screen
         .getByTestId('fruit-selector')
         .closest('.astryx-selector') as HTMLElement;
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('You need the Editor role');
 
       fireEvent.mouseEnter(container);
+      fireEvent.pointerMove(container);
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
 
       fireEvent.mouseLeave(container);
       await waitFor(() => {
-        expect(tooltip).not.toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        );
       });
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
+      // jsdom guesses `:focus-visible` from the key and focus events that it
+      // saw earlier in this file, so an earlier case can make this Tab focus
+      // look like a pointer focus. A browser shows focus that Tab moves as
+      // focus-visible, so this case states that rule.
+      const matches = HTMLElement.prototype.matches;
+      const focusVisible = vi
+        .spyOn(HTMLElement.prototype, 'matches')
+        .mockImplementation(function (this: HTMLElement, selector: string) {
+          return selector === ':focus-visible'
+            ? this === this.ownerDocument.activeElement
+            : matches.call(this, selector);
+        });
+      onTestFinished(() => focusVisible.mockRestore());
       const user = userEvent.setup();
       render(
         <Selector
@@ -2876,11 +3038,10 @@ describe('Selector', () => {
         />,
       );
 
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('combobox')).toHaveFocus();
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
     });
 
@@ -2925,7 +3086,7 @@ describe('Selector', () => {
         />,
       );
       const trigger = screen.getByRole('combobox');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(trigger.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2960,6 +3121,50 @@ describe('Selector', () => {
       expect(trigger).toHaveAttribute('tabIndex', '0');
     });
   });
+  describe('isDefaultOpen', () => {
+    it('opens on mount when enabled', () => {
+      render(<Selector label="Fruit" options={OPTIONS} isDefaultOpen />);
+
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
+    it('stays closed on mount when disabled and read-only', () => {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          isDefaultOpen
+          isDisabled
+          isReadOnly
+        />,
+      );
+
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+
+    it('does not retry a group-disabled default opening when enabled later', () => {
+      const field = (isDisabled: boolean) => (
+        <InputGroup label="Fruit" isDisabled={isDisabled}>
+          <Selector label="Fruit" options={OPTIONS} isDefaultOpen />
+        </InputGroup>
+      );
+      const {rerender} = render(field(true));
+      const trigger = screen.getByRole('combobox');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      rerender(field(false));
+
+      expect(trigger).not.toHaveAttribute('aria-disabled');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
   describe('isReadOnly', () => {
     const readOnlyCases = [
       {presentation: 'popover', hasSearch: false},
@@ -3198,6 +3403,70 @@ describe('Selector', () => {
         await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
         expect(screen.queryByRole('dialog', h)).not.toBeInTheDocument();
         expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+      },
+    );
+
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes and resets the open $presentation, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <Selector
+              label="Fruit"
+              options={OPTIONS}
+              value="Apple"
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {
+          name: SEARCH_TRIGGER_NAME,
+        });
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
       },
     );
 
@@ -3509,12 +3778,35 @@ describe('Selector statusVariant forwarding', () => {
     const statusButton = screen.getByRole('button', {
       name: /warning details/i,
     });
-    const tooltip = screen.getByRole('tooltip', h);
+    const tooltip = getTooltip();
     expect(tooltip).toHaveTextContent('Visible to all users');
     expect(statusButton.getAttribute('aria-describedby')).toContain(tooltip.id);
     expect(
       screen.getByRole('combobox').getAttribute('aria-describedby'),
     ).toContain(tooltip.id);
+  });
+
+  it('keeps the written order of the status tooltip message under right-to-left', async () => {
+    render(
+      <div dir="rtl">
+        <Selector
+          label="Fruit"
+          options={['Apple', 'Banana']}
+          variant="ghost"
+          status={{type: 'warning', message: '-42 items'}}
+          statusVariant="tooltip"
+        />
+      </div>,
+    );
+    // The tooltip mounts on the first hover; its text keeps the written order.
+    await userEvent.hover(
+      screen.getByRole('button', {name: /warning details/i}),
+    );
+    const tooltip = await screen.findByRole('tooltip', h);
+    expect(within(tooltip).getByText('-42 items')).toHaveAttribute(
+      'dir',
+      'ltr',
+    );
   });
 });
 
@@ -4512,6 +4804,357 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
     });
     closeByLightDismiss();
 
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick that moved focus to a focusable container around the list', async () => {
+    const user = userEvent.setup();
+    let focusAtPick: Element | null = null;
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {
+            focusAtPick = document.activeElement;
+          }}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('option', {name: 'Cherry', hidden: true}),
+    );
+
+    // The press on the option moved focus to the container before the pick.
+    expect(focusAtPick).toBe(screen.getByTestId('container'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a press on a focusable container around the list', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    act(() => {
+      screen.getByTestId('container').focus();
+    });
+    closeByLightDismiss();
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
+  });
+
+  it('leaves focus on a field a press moved it to inside the same focusable container', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1}>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <input aria-label="Notes" />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const notes = screen.getByRole('textbox', {name: 'Notes'});
+    act(() => {
+      notes.focus();
+    });
+    closeByLightDismiss();
+
+    expect(notes).toHaveFocus();
+  });
+
+  it('leaves focus on a Tab-stop container that a press outside the list moved it to', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={0} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    await user.click(container);
+    closeByLightDismiss();
+
+    expect(container).toHaveFocus();
+  });
+
+  it('leaves focus on a control outside the list that is no Tab stop, as an unselected tab is', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1}>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button type="button" tabIndex={-1}>
+          Next tab
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const nextTab = screen.getByRole('button', {
+      name: 'Next tab',
+      hidden: true,
+    });
+    await user.click(nextTab);
+    closeByLightDismiss();
+
+    expect(nextTab).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick inside a Tab-stop container', async () => {
+    const user = userEvent.setup();
+    let focusAtPick: Element | null = null;
+    render(
+      <div tabIndex={0} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {
+            focusAtPick = document.activeElement;
+          }}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await user.click(
+      screen.getByRole('option', {name: 'Cherry', hidden: true}),
+    );
+
+    expect(focusAtPick).toBe(screen.getByTestId('container'));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a pick from a list inside a shadow root', async () => {
+    const user = userEvent.setup();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const container = document.createElement('div');
+    container.tabIndex = -1;
+    shadow.append(container);
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />,
+        {container},
+      );
+      const view = within(container);
+      const trigger = view.getByRole('combobox');
+      await user.click(trigger);
+      await user.click(
+        view.getByRole('option', {name: 'Cherry', hidden: true}),
+      );
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(shadow.activeElement).toBe(trigger);
+    } finally {
+      cleanup();
+      host.remove();
+    }
+  });
+
+  it('returns focus to the trigger after a pick from a list inside a closed shadow root', async () => {
+    const user = userEvent.setup();
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    container.tabIndex = -1;
+    shadow.append(container);
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />,
+        {container},
+      );
+      const view = within(container);
+      const trigger = view.getByRole('combobox');
+      await user.click(trigger);
+      await user.click(
+        view.getByRole('option', {name: 'Cherry', hidden: true}),
+      );
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(shadow.activeElement).toBe(trigger);
+    } finally {
+      cleanup();
+      host.remove();
+    }
+  });
+
+  it('returns focus to the trigger after a keyboard pick from the search field inside the list', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={onChange}
+        hasSearch
+      />,
+    );
+    await user.tab();
+    const trigger = document.activeElement as HTMLElement;
+    await user.keyboard('c');
+    const search = screen.getByPlaceholderText('Search…');
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith('Cherry');
     expect(trigger).toHaveFocus();
   });
 });

@@ -31,7 +31,7 @@ const anatomy = [
     name: 'Start icon',
     required: false,
     description:
-      'Astryx Icon rendered at the start when startIcon is a semantic name or icon component.',
+      'Astryx Icon rendered at the start when startIcon is a built-in meaning or icon component.',
   },
   {
     name: 'Custom start content',
@@ -73,6 +73,9 @@ const anatomy = [
 
 export const docs = {
   name: 'TextArea',
+  playground: {
+    defaults: {label: 'Notes', value: 'Some notes'},
+  },
   displayName: 'Text Area',
   category: 'Form Controls',
   keywords: [
@@ -113,7 +116,7 @@ export const docs = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLTextAreaElement>) => void | Promise<void>',
       description:
-        'Async action fired after onChange inside a React transition. Enables optimistic updates via useOptimistic.',
+        'Async action fired after onChange inside a React transition, unless onChange calls preventDefault on the event. Enables optimistic updates via useOptimistic.',
     },
     {
       name: 'isLabelHidden',
@@ -131,20 +134,20 @@ export const docs = {
       name: 'isOptional',
       type: 'boolean',
       description:
-        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired.',
+        'Displays an "Optional" indicator next to the label. Mutually exclusive with isRequired. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional.',
+        'Displays a "Required" indicator next to the label and sets aria-required. Mutually exclusive with isOptional. Inside a FormLayout, its defaultOptionality decides which marker shows and whether unmarked fields are aria-required.',
       default: 'false',
     },
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Disables the textarea, preventing interaction.',
+      description: 'Disables the textarea: it is dimmed and not editable, and it is left out of form submission. It stays in the tab order through aria-disabled.',
       default: 'false',
     },
     {
@@ -182,7 +185,13 @@ export const docs = {
       name: 'maxLength',
       type: 'number',
       description:
-        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom-right beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining/over-limit count announced. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
+        'Maximum number of characters allowed, counted as user-perceived characters: an emoji or flag sequence counts as one. When set, a character counter (current/max) is displayed inside the input container, anchored to the bottom end corner beneath the text. Does not enforce the limit natively; when exceeded the counter turns red and shows a warning icon (a non-color cue), and screen-reader users hear the remaining count once when the text enters the last 20% of the limit, and the overage once when it passes the limit. Consumers validating the limit should count with characterCount (exported from the package) so enforcement matches the displayed count.',
+    },
+    {
+      name: 'htmlMaxLength',
+      type: 'number',
+      description:
+        'The native `maxlength` attribute: the browser stops typing past this many UTF-16 code units (an emoji can take two or more). It is separate from `maxLength`, the soft counter of user-perceived characters: it works without the counter, and it neither shows nor changes the counter. It can stop typing before the counter reaches its limit. TextArea adds no truncation or validation of its own, so a longer controlled value stays as set. The attribute is in the server-rendered HTML, so it applies before hydration. Validate on the server too: the browser limit does not bind requests that skip the UI.',
     },
     {
       name: 'status',
@@ -205,15 +214,14 @@ export const docs = {
     },
     {
       name: 'startIcon',
-      type: 'IconType',
+      type: 'ReactNode | IconType',
       description:
-        'Icon component rendered inside the leading edge of the textarea wrapper. See `astryx docs icons` for valid semantic names.',
+        "Icon rendered inside the leading edge of the textarea wrapper; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'hasSpellCheck',
       type: 'boolean',
-      description:
-        'Enables or disables browser spell checking.',
+      description: 'Enables or disables browser spell checking.',
       default: 'true',
     },
     {
@@ -227,7 +235,7 @@ export const docs = {
       type: "'sm' | 'md' | 'lg'",
       description:
         'Size of the textarea, affecting internal padding. Height is controlled by rows, not size.',
-      default: "'md'",
+      default: "the surrounding SizeProvider size, else 'md'",
     },
     {
       name: 'onPaste',
@@ -295,12 +303,14 @@ export const docs = {
     {
       name: 'containerClassName',
       type: 'string',
-      description: 'Class name for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Class name for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'containerStyle',
       type: 'CSSProperties',
-      description: 'Inline styles for the field container. Same targeting as `containerXstyle`.',
+      description:
+        'Inline styles for the field container. Same targeting as `containerXstyle`.',
     },
     {
       name: 'controlXstyle',
@@ -333,7 +343,7 @@ export const docs = {
       {
         name: '--_textarea-inline-padding',
         description:
-          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
+          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon and status/spinner align to it; with a counter, the text and the counter end 8px further in.",
         default: 'var(--spacing-2)',
         private: true,
       },
@@ -351,6 +361,11 @@ export const docs = {
     description:
       'TextArea is a multi-line text input for collecting longer-form content like comments, descriptions, or messages. Use it when the expected input spans multiple lines. For shorter, single-line values, use TextInput.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          "Inside a SelectableCard's `labelField`, the field takes the card's `label` as its name and placeholder and shows no character counter and no status of its own; show the choice's status beside the group.",
+      },
       {
         guidance: true,
         description:
@@ -431,7 +446,7 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: string, e: ChangeEvent<HTMLTextAreaElement>) => void | Promise<void>',
       description:
-        '在 React transition 内于 onChange 之后触发的异步操作。通过 useOptimistic 启用乐观更新。',
+        '在 React transition 内于 onChange 之后触发的异步操作；onChange 对事件调用 preventDefault 时不触发。通过 useOptimistic 启用乐观更新。',
     },
     {
       name: 'isLabelHidden',
@@ -447,20 +462,20 @@ export const docsZh = {
     {
       name: 'isOptional',
       type: 'boolean',
-      description: '在标签旁显示"可选"指示器。与 isRequired 互斥。',
+      description: '在标签旁显示"可选"指示器。与 isRequired 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isRequired',
       type: 'boolean',
       description:
-        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。',
+        '在标签旁显示"必填"指示器并设置 aria-required。与 isOptional 互斥。在 FormLayout 内，由其 defaultOptionality 决定显示哪个标记，以及未标记的字段是否设置 aria-required。',
       default: 'false',
     },
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '禁用文本域，阻止交互。',
+      description: '禁用文本域：文本域变暗且不可编辑，并且不参与表单提交。它通过 aria-disabled 保留在 Tab 顺序中。',
       default: 'false',
     },
     {
@@ -497,7 +512,13 @@ export const docsZh = {
       name: 'maxLength',
       type: 'number',
       description:
-        '允许的最大字符数。设置后，在文本域下方显示字符计数器（当前/最大）。不原生强制限制：超出时计数器显示错误样式。',
+        '允许的最大字符数，按用户感知的字符计数：一个表情符号或旗帜序列计为一个字符。设置后，在输入容器内、文本下方的末端角落显示字符计数器（当前/最大）。不原生强制限制：超出时计数器变红并显示警告图标（非颜色提示），文本进入限制的最后 20% 时，屏幕阅读器用户会听到一次剩余字符数；超出限制时会听到一次超出的字符数。需要校验限制时，请使用包导出的 characterCount 计数，使校验与显示的计数一致。',
+    },
+    {
+      name: 'htmlMaxLength',
+      type: 'number',
+      description:
+        '原生 `maxlength` 属性：输入达到该数量的 UTF-16 码元后，浏览器不再接受输入（一个 emoji 可能占两个或更多）。它独立于 `maxLength`（按用户感知字符计数的软计数器）：无需计数器即可使用，也不会显示或改变计数器。它可能在计数器到达上限之前就阻止输入。组件本身不截断、不校验，因此更长的受控值保持原样。该属性会出现在服务端渲染的 HTML 中，因此在水合之前即已生效。请同时在服务端校验：浏览器限制无法约束绕过界面的请求。',
     },
     {
       name: 'status',
@@ -519,8 +540,9 @@ export const docsZh = {
     },
     {
       name: 'startIcon',
-      type: 'IconType',
-      description: '在文本域包装器前端内部渲染的图标组件。',
+      type: 'ReactNode | IconType',
+      description:
+        "在文本域包装器前端内部渲染的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
       name: 'hasSpellCheck',
@@ -538,7 +560,7 @@ export const docsZh = {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: '文本域的尺寸，影响内部填充。高度由 rows 控制，而非 size。',
-      default: "'md'",
+      default: "外层 SizeProvider 的尺寸，否则为 'md'",
     },
     {
       name: 'onPaste',
@@ -621,6 +643,7 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -636,7 +659,7 @@ export const docsZh = {
       {
         name: '--_textarea-inline-padding',
         description:
-          '文本域文本的行内内边距。外层容器保持无内边距（padding: 0），使原生缩放手柄位于真正的角落；该变量在内部 <textarea> 上承载内边距，起始图标、状态/加载指示器和字符计数器都与之对齐。',
+          '文本域文本的行内内边距。外层容器保持无内边距（padding: 0），使原生缩放手柄位于真正的角落；该变量在内部 <textarea> 上承载内边距，起始图标和状态/加载指示器与之对齐；显示字符计数器时，文本和计数器的结束边再向内 8px。',
         default: 'var(--spacing-2)',
         private: true,
       },
@@ -653,6 +676,11 @@ export const docsZh = {
     description:
       'TextArea is a multi-line text input for collecting longer-form content like comments, descriptions, or messages. Use it when the expected input spans multiple lines. For shorter, single-line values, use TextInput.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          '在 SelectableCard 的 `labelField` 中，字段以卡片的 `label` 作为名称和占位文本，不显示字数计数和自己的状态；请在卡片组旁显示该选择的状态。',
+      },
       {
         guidance: true,
         description:
@@ -755,10 +783,12 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    containerXstyle: 'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
+    containerXstyle:
+      'StyleX styles for the field container; no effect in InputGroup or horizontal-labels FormLayout. No root xstyle/className/style.',
     containerClassName: 'Class name for the field container.',
     containerStyle: 'Inline styles for the field container.',
-    controlXstyle: 'StyleX styles for the visual control box (border, background, icons); not the native input.',
+    controlXstyle:
+      'StyleX styles for the visual control box (border, background, icons); not the native input.',
     controlClassName: 'Class name for the visual control box.',
     controlStyle: 'Inline styles for the visual control box.',
     ref: 'ref forwarded to underlying <textarea>.',
@@ -766,13 +796,13 @@ export const docsDense = {
     value: 'Current textarea value.',
     onChange: 'Fired on textarea value change.',
     changeAction:
-      'Async action after onChange in React transition. Enables useOptimistic.',
+      'Async action after onChange in React transition, unless onChange preventDefaults. Enables useOptimistic.',
     isLabelHidden: 'Visually hides label; keeps screen reader access.',
     description: 'Helper text between label+textarea.',
-    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired.',
+    isOptional: 'Shows "Optional" indicator. Mutually exclusive w/ isRequired. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
     isRequired:
-      'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional.',
-    isDisabled: 'Disables textarea, prevents interaction.',
+      'Shows "Required" indicator+sets aria-required. Mutually exclusive w/ isOptional. In a FormLayout, defaultOptionality decides the marker + aria-required of unmarked fields.',
+    isDisabled: 'Disables textarea: dimmed, not editable, not submitted; stays in tab order via aria-disabled.',
     isReadOnly:
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
@@ -781,21 +811,28 @@ export const docsDense = {
     placeholder: 'Placeholder when textarea empty.',
     rows: 'Visible text rows.',
     maxLength:
-      'Max chars allowed. Shows counter (current/max) inside the container, bottom-right beneath the text. No native enforcement; over-limit shows red + a warning icon and is announced to screen readers.',
+      'Max chars allowed. Shows counter (current/max) inside the container, bottom end beneath the text. No native enforcement; over-limit shows red + a warning icon. Screen readers hear the count once on entering the last 20% and once on passing the limit.',
     status:
       'Colored border+icon status. Optional floating message below textarea.',
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     labelTooltip: 'Tooltip in info icon at label end.',
-    startIcon: 'Icon inside leading edge of textarea wrapper.',
+    startIcon:
+      "Icon inside leading edge of textarea wrapper; built-in meaning OK, e.g. 'search' (`astryx docs icons`), or icon component/element.",
     hasSpellCheck: 'Enables/disables browser spell checking.',
     hasAutoFocus: 'Auto-focus textarea on mount.',
-    size: 'Textarea size; affects internal padding. Height controlled by rows.',
+    size: 'Textarea size; affects internal padding. Height controlled by rows. Defaults to the surrounding SizeProvider size, else md.',
     onPaste: 'Fired on paste into textarea.',
     htmlName: 'HTML name attr for form submissions.',
     onFocus: 'Callback on focus.',
     onBlur: 'Callback on blur.',
     autoComplete:
       'Native autocomplete attr, forwarded unchanged. Does not affect the controlled value.',
+    htmlMaxLength: 'native maxlength: browser stops typing past N UTF-16 units; separate from maxLength (soft counter); no truncation/validation of a controlled value; validate on the server too',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    enterKeyHint: 'touch keyboard Return key label (native enterkeyhint); only labels the key, Enter handling stays yours',
+    inputMode: 'touch keyboard to show (native inputmode): numeric, decimal, tel, search; does not change what is accepted',
+    autoCapitalize: 'touch keyboard capitalization (native autocapitalize); unset = iOS capitalizes sentences; off/none never',
+    hasAutoCorrect: 'touch keyboard autocorrect (native autocorrect); unset = browser decides; off for usernames/codes',
   },
 };

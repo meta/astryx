@@ -30,30 +30,26 @@ import type {
   FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {hasEditableDateSegments} from '../DateInput/nativeDateSegments';
+import {fieldEditorProps} from '../privateAttributes/focusOwner.stylex';
 import type {InputStatusType} from '../Field';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
 import {formatLocaleTime} from '../utils/timeFormat';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 import type {ThemeProps} from '../utils/themeProps';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatISOTime,
   isTimeInRange,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {nativePickerSegmentStyles as styles} from './nativePickerSegmentStyles';
-import {
-  registerEnglishFallback,
-  useComponentTranslator,
-} from '../i18n/useComponentTranslator';
-import english from '../i18n/generated-english/DateTimeInput/NativeTimeSegment.generated';
-
-registerEnglishFallback(english);
 
 const FRACTIONAL_SECONDS = /\.\d+$/;
 
@@ -92,9 +88,23 @@ export type NativeTimeSegmentProps = {
   isBusy: boolean;
   statusType?: InputStatusType;
   ariaDescribedBy?: string;
+  /** Whether the control shows its rejection of an edit outside `min`/`max`. */
+  isRejected: boolean;
+  /**
+   * Reports an edit outside `min`/`max`, and its end. Blur restores the
+   * committed time and keeps the rejection; an accepted or emptied edit ends
+   * it. The owner ends it when `value` changes.
+   */
+  onRejectedChange: (isRejected: boolean) => void;
+  /** Runs at Enter and blur, which show a rejection that waits for them. */
+  onCommit: () => void;
+  /** The rejection message that no shown status announces. */
+  alertMessage: string;
+  /** The ref of the alert element, for a field that an InputGroup admits. */
+  alertRef?: React.Ref<HTMLElement>;
   /**
    * The caller's base props (data-*, aria-*, DOM handlers, …) for the native
-   * input, the field's semantic control (family:input-fields FR10). Focus and
+   * input, the field's semantic control. Focus and
    * blur handlers run after the segment's own.
    */
   controlProps?: Omit<
@@ -124,20 +134,25 @@ export function NativeTimeSegment({
   isBusy,
   statusType,
   ariaDescribedBy,
+  isRejected,
+  onRejectedChange,
+  onCommit,
+  alertMessage,
+  alertRef,
   controlProps,
 }: NativeTimeSegmentProps) {
   const {
     onFocus: onFocusProp,
     onBlur: onBlurProp,
+    onKeyDown: onKeyDownProp,
     ...inputProps
   } = controlProps ?? {};
-  const t = useComponentTranslator();
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isTouchPointer = useMediaQuery('(pointer: coarse)');
   const internalInputRef = useRef<HTMLInputElement | null>(null);
   const mergedInputRef = useMergedRefs(inputRef, internalInputRef);
 
-  const [rejectedValue, setRejectedValue] = useState<string | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [isSegmentEditable, setIsSegmentEditable] = useState(false);
   const valueAtFocusRef = useRef<string | null>(null);
@@ -157,13 +172,10 @@ export function NativeTimeSegment({
     if (!isFocused) {
       setCommitEpoch(epoch => epoch + 1);
     }
-    if (rejectedValue !== null) {
-      setRejectedValue(null);
-    }
   }
 
   const nativeValue = normalizeNativeTime(value) ?? '';
-  const isInputValid = rejectedValue === null;
+  const isInputValid = !isRejected;
   const overlayText = nativeValue
     ? formatLocaleTime(nativeValue, locale, hourFormat, false)
     : placeholder;
@@ -181,7 +193,7 @@ export function NativeTimeSegment({
 
       if (!newValue) {
         lastCommitRef.current = {text: newValue, epoch: commitEpoch};
-        setRejectedValue(null);
+        onRejectedChange(false);
         if (value !== undefined) {
           onChange(undefined);
         }
@@ -193,17 +205,25 @@ export function NativeTimeSegment({
         return;
       }
       if (!isTimeInRange(normalized, min, max)) {
-        setRejectedValue(newValue);
+        onRejectedChange(true);
         return;
       }
 
-      setRejectedValue(null);
+      onRejectedChange(false);
       lastCommitRef.current = {text: newValue, epoch: commitEpoch};
       if (normalized !== value) {
         onChange(normalized);
       }
     },
-    [commitEpoch, isEffectivelyDisabled, max, min, onChange, value],
+    [
+      commitEpoch,
+      isEffectivelyDisabled,
+      max,
+      min,
+      onChange,
+      onRejectedChange,
+      value,
+    ],
   );
 
   const handleChange = useCallback(
@@ -262,20 +282,29 @@ export function NativeTimeSegment({
     const valueChangedWhileFocused =
       valueAtFocusRef.current !== null &&
       valueAtFocusRef.current !== nativeValue;
-    const wasRejected = rejectedValue !== null;
     valueAtFocusRef.current = null;
+    // The unfocused sync restores the committed time; the rejection stays.
     setIsFocused(false);
-    setRejectedValue(null);
     if (
       !valueChangedWhileFocused &&
-      !wasRejected &&
+      !isRejected &&
       domValue !== undefined &&
       domValue !== nativeValue
     ) {
       commitValue(domValue);
     }
     lastCommitRef.current = null;
-  }, [commitValue, nativeValue, rejectedValue]);
+    onCommit();
+  }, [commitValue, nativeValue, isRejected, onCommit]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        onCommit();
+      }
+    },
+    [onCommit],
+  );
 
   const openPicker = useCallback(() => {
     if (isEffectivelyDisabled) {
@@ -313,6 +342,7 @@ export function NativeTimeSegment({
       </button>
       <span {...stylex.props(styles.slot)}>
         <input
+          {...fieldEditorProps}
           {...inputProps}
           ref={mergedInputRef}
           id={id}
@@ -322,6 +352,7 @@ export function NativeTimeSegment({
           onChange={handleChange}
           onFocus={chainEventHandlers(handleFocus, onFocusProp)}
           onBlur={chainEventHandlers(handleBlur, onBlurProp)}
+          onKeyDown={chainEventHandlers(handleKeyDown, onKeyDownProp)}
           min={min}
           max={max}
           step={60}
@@ -346,8 +377,10 @@ export function NativeTimeSegment({
             statusType === 'error' || !isInputValid ? 'true' : undefined
           }
           aria-busy={isBusy || undefined}
+          dir={inputProps.dir ?? textDirection}
           {...stylex.props(
             styles.input,
+            localeTextStyles.pageAlign,
             showsOverlay && styles.inputTextHidden,
             isEffectivelyDisabled && styles.inputDisabled,
             !isInputValid && styles.inputInvalid,
@@ -356,8 +389,10 @@ export function NativeTimeSegment({
         {showsOverlay && (
           <span
             aria-hidden="true"
+            dir={textDirection}
             {...stylex.props(
               styles.overlay,
+              localeTextStyles.pageAlign,
               nativeValue ? styles.overlayValue : styles.overlayPlaceholder,
               isEffectivelyDisabled && styles.inputDisabled,
               !isInputValid && !!nativeValue && styles.inputInvalid,
@@ -366,8 +401,12 @@ export function NativeTimeSegment({
           </span>
         )}
       </span>
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
-        {!isInputValid ? t('@astryx.timeInput.invalidTime') : ''}
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
+        {alertMessage}
       </VisuallyHidden>
     </>
   );

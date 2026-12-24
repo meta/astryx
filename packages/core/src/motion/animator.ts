@@ -75,7 +75,8 @@
  * browser's commit as well. `'presented'` creates the animations of a call
  * from rest two frames later, once its element at rest has been presented.
  * That serves a UI process that applies commits late. It does not change
- * when a retarget starts.
+ * when a retarget starts. `'next-frame'`, for a call in an input event's own
+ * task, starts a call from rest at the first frame after that task.
  * `handle.curve(property)` hands out the curve a call plays, so a
  * companion can follow it on the same clock.
  * `options.additive` retargets as UIKit does: the old curve keeps going and a
@@ -125,9 +126,7 @@
  * curve) is replaced, and nothing moves, scales or springs. The planner
  * (reducedMotionPlan.ts) decides what each call becomes; the animator
  * applies the plan and runs its landings:
- * - on a coarse primary pointer, or for a call started by a touch drag's
- *   release on any pointer (`touchRelease`), it becomes (DR2) an
- *   opacity-only cross-fade of `timing.reducedMotionCrossFadeMs` (200 ms)
+ * - on every pointer (DR2, DR3) it becomes an opacity-only cross-fade of `timing.reducedMotionCrossFadeMs` (200 ms)
  *   on `timing.curves.move`:
  *   - entering (opacity rises from 0 in the same call, or `crossfadeAs:
  *     'entrance'`): lands in its new place at once and fades in;
@@ -140,7 +139,6 @@
  *   transparent longer, and a dip fades back in from the landing; a later
  *   call that lands too carries a landing still waiting (two calls in one
  *   frame land together), and a later opacity change lands it at once;
- * - on any other primary pointer (DR3) it completes at once.
  * No call option and no role value lengthens the fade or keeps travel (DR4):
  * the fade's length is not a role.
  *
@@ -151,8 +149,7 @@
  * transition. A curve marked `isTransition` (coast()'s spring back from past
  * an edge), like a spring a component starts on release toward a target it
  * picks (a detent, a page), is a transition: it plays through the Reduce
- * Motion policy above, a cross-fade on a coarse pointer or after a touch
- * release (`touchRelease`) and at once elsewhere (DR2, DR3).
+ * Motion policy above, a cross-fade on every pointer (DR2, DR3).
  *
  * Roles: every spring and curve the animator plays passes through
  * resolveMotion.ts, which names the motion role it plays. `springs.settle`
@@ -202,10 +199,23 @@ import {
   registerReducedMotionCrossFade,
 } from './uikit/timing';
 import {planReducedMotion, type ReducedMotionView} from './reducedMotionPlan';
-import {themeReducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {devWarn} from '../utils/devWarning';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
+/**
+ * When each running animator animation's curve ends, and when each handle's
+ * curves end once its start is known, on the motion clock. An animation's
+ * effect runs on past that end, holding the end value, so its own timing does
+ * not tell. The input hold (Layer/inputHold.ts) reads this map by the same
+ * name, so it never imports the animator.
+ */
+const curveEnds = sharedWeakMap<object, number>(
+  'motion/curve-ends/curve-ends',
+  1,
+);
 
 /**
  * A value the animator can drive.
@@ -262,10 +272,8 @@ export interface AnimateOptions {
   at?: number;
   /**
    * The call starts from the release of a touch drag (a sheet let go, a swipe
-   * back released). Under Reduced Motion it then cross-fades whatever the
-   * primary pointer (design:reduced-motion DR2), where another call on a
-   * fine primary pointer completes at once (DR3). The gesture host knows;
-   * nothing is inferred from the last pointer.
+   * back released). Under Reduced Motion every call cross-fades on every
+   * pointer, so this option has no effect.
    */
   touchRelease?: boolean;
   /**
@@ -291,8 +299,15 @@ export interface AnimateOptions {
    *   Any other change to the animator before then creates the animations
    *   first, in call order. A call that continues motion on screen starts
    *   now, as by default.
+   * - `'next-frame'`: the caller makes the call in an input event's own
+   *   task, never in a frame callback. The first frame whose callbacks run
+   *   after the call commits it. A call from rest starts at that frame,
+   *   however long the task ran, so a later listener's block delays the
+   *   motion. Without it, the browser dates the start inside that block, and
+   *   the motion skips ahead. A call that continues motion starts now, as by
+   *   default.
    */
-  start?: 'commit' | 'presented';
+  start?: 'commit' | 'presented' | 'next-frame';
   /**
    * A call that retargets a curve on screen adds to it instead of replacing
    * it, as UIKit's animations do: the old curve keeps going (past its end, at
@@ -329,6 +344,12 @@ export interface MotionCurve {
    * cross-fades like `animate` (`design:reduced-motion` DR2).
    */
   readonly isTransition?: boolean;
+  /**
+   * The curve to play when `rebase` moves this one by an amount: it starts
+   * from the moved value at the velocity this curve has then. A curve
+   * without one moves whole, its end included.
+   */
+  rebased?(from: number, velocity: number): MotionCurve;
 }
 
 /** How `set` puts values in place. */
@@ -375,6 +396,26 @@ export interface AnimatorOptions {
    * browser gave it there.
    */
   requestFrame?: (callback: (frame?: number) => void) => void;
+  /**
+   * Renders `x` into this custom property instead of `translate`, for an
+   * element whose parts all read one value, such as a row's swipe travel.
+   * `y` is not rendered. The value is a `<length>` in px or a plain
+   * `<number>`. Registration lets it interpolate. It is inherited, so every
+   * part of the element reads it. It animates on the main thread, not the
+   * compositor, and every other channel renders as usual.
+   * A `companion` is a second custom property that its `map` draws from x in
+   * the same keyframes and writes. It shares x's animation and start, so it
+   * follows x through every retarget and Reduce Motion plan.
+   */
+  customProperty?: {
+    name: string;
+    syntax: '<length>' | '<number>';
+    companion?: {
+      name: string;
+      syntax: '<length>' | '<number>';
+      map: (x: number) => number;
+    };
+  };
 }
 
 /**
@@ -425,10 +466,10 @@ export interface MotionHandle {
 export interface Animator {
   /**
    * What Reduced Motion makes of a call on this element right now:
-   * `'off'` (motion plays), `'crossfade'` (an opacity-only fade: a coarse
-   * pointer, or `touchRelease`) or `'instant'` (any other pointer). For
-   * feedback that has no fade of its own (a press lift, a lens chasing the
-   * finger): skip it unless `'off'`.
+   * `'off'` (motion plays) or `'crossfade'` (an opacity-only fade, on every
+   * pointer; `touchRelease` has no effect). The type also names `'instant'`,
+   * which this animator does not return. For feedback that has no fade of its own
+   * (a press lift, a lens chasing the finger): skip it unless `'off'`.
    */
   reducedMotion(options?: {
     touchRelease?: boolean;
@@ -488,11 +529,22 @@ export interface Animator {
   ): MotionHandle;
   /**
    * Moves properties by the given amounts at once, as when a layout shift
-   * moves the element under them: a property moving on a spring keeps its
-   * spring, velocity and target (the curve restarts from the shifted value);
-   * any other moving curve shifts whole, its end included; a resting
-   * property takes the offset and stays. `towards` moves some springs whole
-   * instead (RebaseOptions).
+   * moves the element under them. The amount adds to the value as drawn. For
+   * opacity, that is the animator's, a running animation's or the stylesheet's
+   * value. For x, y, scale and rotate, it is the animator's own `translate`,
+   * `scale` and `rotate`. They replace the stylesheet's and compose with any
+   * stylesheet `transform`. A property moving on a spring keeps its
+   * spring, velocity and target: the curve restarts from the shifted value. A
+   * curve that gives `rebased` is planned again from the shifted value at its
+   * velocity. A Reduce Motion fade plays the rest of its stops from the
+   * shifted value to its own end. Any other moving curve shifts whole, its end
+   * included, and so does a curve's Reduce Motion move still waiting to land.
+   * A spring's Reduce Motion move still waiting to land keeps its target. A
+   * Reduce Motion dip comes back to the opacity the element rests at, moved by
+   * an opacity shift, unless a call names that opacity. An opacity shifted at
+   * rest, in a Reduce Motion fade or in a dip still waiting to land stays
+   * between 0 and 1. A resting property takes the offset and stays. `towards`
+   * moves some springs whole instead (RebaseOptions).
    */
   rebase(deltas: MotionValues, options?: RebaseOptions): void;
   /** Freezes properties (all by default) at their presentation values. */
@@ -533,6 +585,13 @@ interface Segment {
   readonly source?: MotionCurve;
   /** A Reduce Motion fade: an interruption finishes it instead of freezing it. */
   readonly isFade?: true;
+  /** A fade's stops, ms after its start: a shift plays the rest of them. */
+  readonly fadeStops?: ReadonlyArray<{at: number; value: number}>;
+  /**
+   * A dip's fade back in to the opacity the element rests at, which a shift
+   * moves, as it moves a resting channel.
+   */
+  readonly returnsToRest?: boolean;
   readonly owner: HandleState;
   /** The call's start group while its start waits for the commit. */
   group?: StartGroup;
@@ -573,6 +632,11 @@ interface StartGroup {
    * so the frame after it is not the one that starts them.
    */
   madeInFrame?: boolean;
+  /**
+   * Its call asked for `start: 'next-frame'`: the call ran in an input
+   * event's own task. Its task mark carries that to the calls it holds.
+   */
+  nextFrame?: boolean;
   /** The task it was made in, with every call made in that task. */
   task?: TaskMark;
   /**
@@ -599,6 +663,12 @@ interface HandleState {
   resolve: (finished: boolean) => void;
   settled: boolean;
   timer: ReturnType<typeof setTimeout> | null;
+  /**
+   * A curve's call (`play`): a `rebase` moves its Reduce Motion move still
+   * waiting to land, as it shifts a curve whole. A spring's call keeps its
+   * target.
+   */
+  shiftsWhole?: true;
 }
 
 /**
@@ -619,11 +689,13 @@ interface Landing {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
+   * `named` when it returns to a call's own opacity target.
    */
   fadeIn: {
     readonly to: number;
     readonly ms: number;
     readonly isBorrowed?: boolean;
+    readonly named?: boolean;
   } | null;
   /** The opacity written with the landing (an exit by role). */
   restore: number | null;
@@ -747,6 +819,12 @@ interface TaskMark {
   ended?: number;
   /** The start every call of a blocked task moves to, set by its first read. */
   at?: number;
+  /**
+   * A call of the task asked for `start: 'next-frame'`. The task is then an
+   * input event's own. Every call the mark holds moves to the first frame
+   * after the task: the calls made before the task's first microtask.
+   */
+  nextFrame?: boolean;
 }
 
 /** The task the current calls from rest are made in, until it ends. */
@@ -1172,29 +1250,16 @@ export function motionNow(): number {
 }
 
 /**
- * Whether the user asked for reduced motion (`prefers-reduced-motion:
- * reduce`), read at the moment of the call: the preference the animator uses
- * by default for its Reduce Motion substitution. A component never reads it
- * to pick a curve of its own: its motion settings do not override the
- * policy (design:reduced-motion DR4); `animator.reducedMotion()` or
- * `reducedMotionFade()` gives the policy's answer. False without a window
+ * Whether the person's Reduce Motion setting is on (`prefers-reduced-motion:
+ * reduce`), read at the moment of the call. A theme's `'always'` does not count
+ * here: the animator reads it through `reducesMotion(target)`. A component
+ * never reads it to pick a curve of its own: its motion settings do not
+ * override the policy (design:reduced-motion DR4); `animator.reducedMotion()`
+ * or `reducedMotionFade()` gives the policy's answer. False without a window
  * (server rendering).
  */
 export function defaultPrefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-/** Whether the primary pointer is coarse: `(pointer: coarse)`. */
-export function defaultIsCoarsePointer(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches
-  );
+  return reducesMotion();
 }
 
 /**
@@ -1205,6 +1270,40 @@ export function defaultIsCoarsePointer(): boolean {
 const REDUCED_TRANSITION: SpringTransition = {
   spring: {duration: 0.5, bounce: 0},
 };
+
+/**
+ * Registers `name` as an inherited `<length>` (initially 0px) or `<number>`
+ * (initially 0) so keyframes interpolate it; an unregistered custom property
+ * animates in steps. A property the page already registered is left as it
+ * is.
+ */
+function registerCustomProperty(
+  name: string,
+  syntax: '<length>' | '<number>',
+): void {
+  if (
+    typeof CSS === 'undefined' ||
+    typeof CSS.registerProperty !== 'function'
+  ) {
+    return;
+  }
+  try {
+    CSS.registerProperty({
+      name,
+      syntax,
+      inherits: true,
+      initialValue: syntax === '<length>' ? '0px' : '0',
+    });
+  } catch (error) {
+    // A name registered before, by the page or an earlier call, throws this.
+    if (
+      !(error instanceof DOMException) ||
+      error.name !== 'InvalidModificationError'
+    ) {
+      throw error;
+    }
+  }
+}
 
 /**
  * Creates an animator for `element` (or for an element attached later).
@@ -1248,12 +1347,51 @@ export function createMotionEngine(
           });
         };
   const pseudoElement = options.pseudoElement;
+  const customProperty = options.customProperty;
+  const companion = customProperty?.companion;
+  if (customProperty != null) {
+    registerCustomProperty(customProperty.name, customProperty.syntax);
+  }
+  if (companion != null) {
+    registerCustomProperty(companion.name, companion.syntax);
+  }
+  const companionText = (x: number): string =>
+    companion == null
+      ? ''
+      : companion.syntax === '<number>'
+        ? `${round(companion.map(x), 5)}`
+        : `${round(companion.map(x), 3)}px`;
+  const isCustom = (channel: Channel) =>
+    customProperty != null && channel === 'translate';
+  const cssName = (channel: Channel): string =>
+    customProperty != null && channel === 'translate'
+      ? customProperty.name
+      : channel;
+  const customUnit = customProperty?.syntax === '<number>' ? '' : 'px';
+  const textOf = (
+    channel: Channel,
+    value: (property: MotionProperty) => number,
+  ): string =>
+    isCustom(channel)
+      ? `${round(value('x'), customUnit === '' ? 5 : 3)}${customUnit}`
+      : format(channel, value);
+  /** A keyframe's properties for a channel: the companion rides x's. */
+  const frameOf = (
+    channel: Channel,
+    value: (property: MotionProperty) => number,
+  ): Record<string, string> =>
+    isCustom(channel) && companion != null
+      ? {
+          [cssName(channel)]: textOf(channel, value),
+          [companion.name]: companionText(value('x')),
+        }
+      : {[cssName(channel)]: textOf(channel, value)};
+  const identityOf = (channel: Channel): string =>
+    isCustom(channel) ? `0${customUnit}` : IDENTITY_TEXT[channel];
   // Reduced Motion reads the person's settings and nothing else: no option
   // overrides them (design:reduced-motion DR4). A theme that reduces motion
   // for everyone counts as the setting.
-  const prefersReducedMotion = () =>
-    defaultPrefersReducedMotion() || themeReducesMotion(target);
-  const isCoarsePointer = defaultIsCoarsePointer;
+  const prefersReducedMotion = () => reducesMotion(target);
   const resting: Record<MotionProperty, number> = {
     ...IDENTITY,
     ...expand(options.initial ?? {}),
@@ -1575,14 +1713,22 @@ export function createMotionEngine(
       return;
     }
     touched.add(channel);
-    const text = inlineText(channel, value);
+    const text = isCustom(channel)
+      ? textOf(channel, value)
+      : inlineText(channel, value);
     // An unchanged value is not written: a style write invalidates the
     // element, and WebKit can repaint sticky content stale when that lands in
     // the frame a scroll commits.
-    if (target.style.getPropertyValue(channel) !== text) {
-      target.style.setProperty(channel, text);
+    if (target.style.getPropertyValue(cssName(channel)) !== text) {
+      target.style.setProperty(cssName(channel), text);
     }
-    if (release && text === IDENTITY_TEXT[channel]) {
+    if (isCustom(channel) && companion != null) {
+      const companionValue = companionText(value('x'));
+      if (target.style.getPropertyValue(companion.name) !== companionValue) {
+        target.style.setProperty(companion.name, companionValue);
+      }
+    }
+    if (release && text === identityOf(channel)) {
       // Identity leaves the element when nothing else would move it.
       releaseIdentity(channel);
     }
@@ -1868,7 +2014,7 @@ export function createMotionEngine(
     for (const group of restarted) {
       group.latest?.delete(channel);
     }
-    if (channel === 'translate') {
+    if (channel === 'translate' && !isCustom(channel)) {
       // The animation built below starts from the value at `time` (its first
       // keyframe); a rebase or a retarget builds a new one, so a new start.
       hitTested = {x: valueAt('x', time), y: valueAt('y', time)};
@@ -1946,8 +2092,10 @@ export function createMotionEngine(
     const devicePixel = 1 / Math.max(1, globalThis.devicePixelRatio || 1);
     // An earlier call of this task that played the same curves from the same
     // offset, over the same rest values, baked these keyframes already.
+    // A custom property's keyframes write its own properties, so they are
+    // never shared with another call's.
     const bakeKey =
-      pseudoElement == null
+      pseudoElement == null && !isCustom(channel)
         ? taskBakeKey(channel, moving, from, end, devicePixel)
         : null;
     const baked =
@@ -1996,21 +2144,22 @@ export function createMotionEngine(
         if (jumpTimes.has(t)) {
           frames.push({
             offset,
-            [channel]: format(channel, p => valueBefore(p, t)),
+            ...frameOf(channel, p => valueBefore(p, t)),
           });
         }
         frames.push({
           offset,
-          [channel]: format(channel, p =>
-            t >= end ? finalValue(p) : curveAt(p, t),
-          ),
+          ...frameOf(channel, p => (t >= end ? finalValue(p) : curveAt(p, t))),
         });
       }
-      frames.push({offset: 1, [channel]: format(channel, finalValue)});
+      frames.push({offset: 1, ...frameOf(channel, finalValue)});
       return frames;
     };
     const keyframes = baked?.keyframes ?? bakeKeyframes();
-    promote(channel);
+    // A custom property animates on the main thread: nothing to promote.
+    if (!isCustom(channel)) {
+      promote(channel);
+    }
     const animation =
       baked != null && isCopyable(baked.effect)
         ? copyAnimation(baked.effect, target)
@@ -2180,6 +2329,7 @@ export function createMotionEngine(
       releaseIdentity(channel);
       flushReleases();
     };
+    curveEnds.set(animation, end);
     retireTimers.set(channel, setTimeout(retire, Math.max(0, end - now())));
     if (requestFrame != null) {
       // Frames start looking a frame before the end, so the frame that
@@ -2321,7 +2471,9 @@ export function createMotionEngine(
     if (pseudoElement != null) {
       return;
     }
-    if (target.style.getPropertyValue(channel) !== IDENTITY_TEXT[channel]) {
+    if (
+      target.style.getPropertyValue(cssName(channel)) !== identityOf(channel)
+    ) {
       return;
     }
     // Read with every other channel the same commit leaves at identity: one
@@ -2349,20 +2501,21 @@ export function createMotionEngine(
     const channels = [...releasing].filter(
       channel =>
         !running.has(channel) &&
-        element?.style.getPropertyValue(channel) === IDENTITY_TEXT[channel],
+        element?.style.getPropertyValue(cssName(channel)) ===
+          identityOf(channel),
     );
     releasing.clear();
     if (element == null || channels.length === 0) {
       return;
     }
     for (const channel of channels) {
-      element.style.removeProperty(channel);
+      element.style.removeProperty(cssName(channel));
     }
     const style = element.ownerDocument.defaultView?.getComputedStyle(element);
     for (const channel of channels) {
-      const underneath = style?.getPropertyValue(channel);
+      const underneath = style?.getPropertyValue(cssName(channel));
       if (underneath != null && !isIdentityText(channel, underneath)) {
-        element.style.setProperty(channel, IDENTITY_TEXT[channel]);
+        element.style.setProperty(cssName(channel), identityOf(channel));
       }
     }
   };
@@ -2516,7 +2669,11 @@ export function createMotionEngine(
     scheduleDemote();
   };
 
-  /** Ends promotion PROMOTION_LINGER_MS after the last motion ends. */
+  /**
+   * Ends promotion PROMOTION_LINGER_MS after the last motion ends. It never
+   * ends before the animations retire. An animation retires on its own clock,
+   * which can run behind the page clock.
+   */
   const scheduleDemote = () => {
     if (demoteTimer != null) {
       clearTimeout(demoteTimer);
@@ -2532,7 +2689,7 @@ export function createMotionEngine(
         const moving = [...segments.values()].some(
           segment => time < segment.start + segment.duration,
         );
-        if (moving || pendingGroups.size > 0) {
+        if (moving || pendingGroups.size > 0 || retireTimers.size > 0) {
           scheduleDemote();
           return;
         }
@@ -2771,6 +2928,12 @@ export function createMotionEngine(
     // call's is its second frame's callback, wherever in its frame the call
     // was made.
     group.task = markTask(now(), now);
+    // The call's `start: 'next-frame'` marks its task, so the calls made
+    // before the task's first microtask move together. A call after it opens
+    // a new mark.
+    if (group.nextFrame === true) {
+      group.task.nextFrame = true;
+    }
     group.madeInFrame = frameDepth > 0;
     queueMicrotask(() => {
       group.fresh = false;
@@ -2811,7 +2974,12 @@ export function createMotionEngine(
       const at = frameTime(frame, now);
       if (
         group.madeInFrame !== true &&
-        at - (group.task?.first ?? group.provisional) <= LATE_START_MS &&
+        // A call made in an input event's own task says so with
+        // `start: 'next-frame'`. This frame commits such a call however
+        // late it comes. A later listener's block then holds the motion
+        // back instead of skipping into it.
+        (group.task?.nextFrame === true ||
+          at - (group.task?.first ?? group.provisional) <= LATE_START_MS) &&
         group.animations.some(
           animation =>
             animation.startTime == null && animation.playState === 'running',
@@ -2995,7 +3163,10 @@ export function createMotionEngine(
     }
     const {task} = group;
     // A read in the task's first microtasks comes after its end too.
-    const ended = task?.ended ?? now();
+    // A later listener of an input event may hold the event's task past its
+    // first microtask. So for a call made with `start: 'next-frame'`, the
+    // task ends at this read: the first frame after the task, or its `ready`.
+    const ended = task?.nextFrame === true ? now() : (task?.ended ?? now());
     if (task == null || ended - task.first <= LATE_START_MS) {
       return start;
     }
@@ -3219,6 +3390,16 @@ export function createMotionEngine(
           ),
         ),
     };
+    if (!settlesWithLanding && end > time) {
+      // Read from the start the browser gives: a block before the first frame
+      // moves it later.
+      void handle.started.then(
+        start => {
+          curveEnds.set(handle, start + (end - time));
+        },
+        () => {},
+      );
+    }
     return handle;
   };
 
@@ -3395,6 +3576,7 @@ export function createMotionEngine(
       jumps,
       owner,
       isFade: true,
+      fadeStops: stops,
     };
   };
 
@@ -3695,10 +3877,10 @@ export function createMotionEngine(
       LATE_START_MS;
     const changed: MotionProperty[] = [];
     const owners = new Set<HandleState>();
+    const callClocks = new Map(channels);
     for (const [property, entry] of entries) {
       const current = segments.get(property);
       if (
-        !late ||
         current == null ||
         current.spring == null ||
         current.isFade === true ||
@@ -3706,13 +3888,33 @@ export function createMotionEngine(
       ) {
         continue;
       }
-      const screen = shownAt(entry, at);
+      // On time, the curve keeps its call's clock. A later call can sample a
+      // curve that never reached the screen, so it starts again from what the
+      // screen shows at that clock.
+      const start = late ? at : callClocks.get(CHANNEL_OF[property]);
+      if (start == null) {
+        continue;
+      }
+      const screen = shownAt(entry, start);
+      const velocity =
+        current.handedVelocity ??
+        // From rest, the call's own start velocity.
+        (entry.segment == null ? current.speed(0) : screen.velocity);
+      if (!late) {
+        const elapsed = Math.max(0, start - current.start);
+        if (
+          Math.abs(current.at(elapsed) - screen.value) <= SAME_VALUE &&
+          Math.abs(current.speed(elapsed) - velocity) <= SAME_VALUE
+        ) {
+          continue;
+        }
+      }
       const next =
         current.isAdditive === true && entry.segment != null
           ? additiveSegment(
               current.owner,
               property,
-              at,
+              start,
               current.target,
               current.spring,
               shifted(entry.segment, entry.offset),
@@ -3720,11 +3922,9 @@ export function createMotionEngine(
           : springFrom(
               current.owner,
               property,
-              at,
+              start,
               screen.value,
-              current.handedVelocity ??
-                // From rest, the call's own start velocity.
-                (entry.segment == null ? current.speed(0) : screen.velocity),
+              velocity,
               current.target,
               current.spring,
             );
@@ -3740,7 +3940,9 @@ export function createMotionEngine(
         );
       }
       owners.add(current.owner);
-      changed.push(property);
+      if (late) {
+        changed.push(property);
+      }
     }
     const restarted = new Set(changed.map(property => CHANNEL_OF[property]));
     if (restarted.size > 0) {
@@ -3897,6 +4099,26 @@ export function createMotionEngine(
     return to;
   };
 
+  /** An opacity as it is drawn: between 0 and 1. */
+  const unitOpacity = (value: number): number =>
+    Math.min(1, Math.max(0, value));
+
+  /**
+   * Whether opacity heads for a call's own target (a running animation's end,
+   * or a waiting dip back to one), not for the opacity the element rests at.
+   * An animation that has ended heads nowhere: its value is the rest.
+   */
+  const opacityHeadsForCall = (time: number): boolean => {
+    let named: boolean | undefined;
+    for (const landing of landings) {
+      if (landing.fadeIn != null || landing.restore != null) {
+        named = landing.fadeIn?.named === true;
+      }
+    }
+    const segment = segmentAt('opacity', time);
+    return named ?? (segment != null && !segment.returnsToRest);
+  };
+
   const endLanding = (landing: Landing) => {
     if (landing.timer != null) {
       clearTimeout(landing.timer);
@@ -4026,13 +4248,13 @@ export function createMotionEngine(
     const appears = landing.fadeIn != null && late >= landing.fadeIn.ms;
     if (landing.fadeIn != null && !appears) {
       const ms = landing.fadeIn.ms - late;
-      segments.set(
-        'opacity',
-        fadeSegment(landing.owner, time, [
+      segments.set('opacity', {
+        ...fadeSegment(landing.owner, time, [
           {at: 0, value: valueAt('opacity', time)},
           {at: ms, value: landing.fadeIn.to},
         ]),
-      );
+        returnsToRest: !landing.fadeIn.named,
+      });
       changed.push('opacity');
       end = time + ms;
     } else if (landing.fadeIn != null) {
@@ -4183,6 +4405,7 @@ export function createMotionEngine(
     role?: 'entrance' | 'exit',
   ): ReducedPlan => {
     const heading = opacityHeading();
+    const headsForCall = opacityHeadsForCall(time);
     // An entrance or an exit by role drives the opacity as a named one does.
     takeOverLandings(properties, targets.opacity != null || role != null);
     if (targets.opacity != null) {
@@ -4205,7 +4428,12 @@ export function createMotionEngine(
     return {
       next,
       holds: plan.holds,
-      landing: plan.landing,
+      // A dip back to the opacity a running call heads for keeps it, as a
+      // dip back to the call's own opacity does.
+      landing:
+        headsForCall && plan.landing?.fadeIn != null
+          ? {...plan.landing, fadeIn: {...plan.landing.fadeIn, named: true}}
+          : plan.landing,
       borrowed: plan.borrowed,
       joins: plan.joins,
     };
@@ -4216,13 +4444,11 @@ export function createMotionEngine(
       return target;
     },
 
-    reducedMotion(reducedOptions = {}) {
+    reducedMotion() {
       if (!prefersReducedMotion()) {
         return 'off';
       }
-      return isCoarsePointer() || reducedOptions.touchRelease === true
-        ? 'crossfade'
-        : 'instant';
+      return 'crossfade';
     },
 
     attach(next) {
@@ -4343,8 +4569,8 @@ export function createMotionEngine(
           new Set(
             (Object.keys(CHANNELS) as Channel[]).filter(
               channel =>
-                outgoing.style.getPropertyValue(channel) ===
-                IDENTITY_TEXT[channel],
+                outgoing.style.getPropertyValue(cssName(channel)) ===
+                identityOf(channel),
             ),
           );
       }
@@ -4445,7 +4671,7 @@ export function createMotionEngine(
           time,
           targets,
           properties,
-          isCoarsePointer() || animateOptions.touchRelease === true,
+          true,
           animateOptions.crossfadeAs,
         );
         Object.assign(next, plan.next);
@@ -4496,6 +4722,14 @@ export function createMotionEngine(
         animateOptions.at,
         animateOptions.start,
       );
+      // Ignored with `at`, which may join an earlier call's start.
+      if (
+        group != null &&
+        animateOptions.at == null &&
+        animateOptions.start === 'next-frame'
+      ) {
+        group.nextFrame = true;
+      }
       const waitsForFrame = noteShown(
         Object.keys(next) as MotionProperty[],
         time,
@@ -4557,6 +4791,7 @@ export function createMotionEngine(
       }
       const time = playOptions.at ?? callTime(now);
       const {owner, finished} = newOwner();
+      owner.shiftsWhole = true;
       const byProperty: Partial<Record<MotionProperty, MotionCurve>> = {};
       // `scale` first, so an explicit `scaleX` or `scaleY` beside it wins.
       const entries = (
@@ -4590,7 +4825,7 @@ export function createMotionEngine(
             time,
             targets,
             properties,
-            isCoarsePointer() || playOptions.touchRelease === true,
+            true,
             playOptions.crossfadeAs,
           )
         : null;
@@ -4633,6 +4868,14 @@ export function createMotionEngine(
         playOptions.at,
         playOptions.start,
       );
+      // Ignored with `at`, which may join an earlier call's start.
+      if (
+        group != null &&
+        playOptions.at == null &&
+        playOptions.start === 'next-frame'
+      ) {
+        group.nextFrame = true;
+      }
       const waitsForFrame = noteShown(
         Object.keys(next) as MotionProperty[],
         time,
@@ -4826,6 +5069,31 @@ export function createMotionEngine(
         if (delta === 0) {
           continue;
         }
+        // A curve's Reduce Motion move still waiting to land lands that much
+        // further: it shifts whole, its end included. A spring's lands on its
+        // target, which a shift keeps.
+        for (const landing of landings) {
+          const {fadeIn} = landing;
+          const end = landing.values.get(property);
+          const call = landing.owners.get(property) ?? landing.owner;
+          if (end != null && call.shiftsWhole) {
+            landing.values.set(property, end + delta);
+          }
+          // A dip comes back to the opacity the element rests at, which a
+          // shift moves as it moves a resting channel. The stylesheet cannot
+          // hold the shifted value, so a borrowed one becomes the animator's.
+          // A dip back to the call's own opacity keeps it, as a spring keeps
+          // its target.
+          if (property === 'opacity' && fadeIn != null && !fadeIn.named) {
+            landing.fadeIn = {
+              to: unitOpacity(fadeIn.to + delta),
+              ms: fadeIn.ms,
+            };
+          }
+        }
+        if (property === 'opacity') {
+          borrowedOpacity = null;
+        }
         const noted = shown.get(property);
         if (noted != null) {
           noted.offset += delta;
@@ -4833,7 +5101,14 @@ export function createMotionEngine(
         const segment = segmentAt(property, time);
         if (segment == null) {
           changed.push(property);
-          resting[property] = valueAt(property, time) + delta;
+          // A shift adds to the value as drawn: an opacity the animator holds
+          // none of is the stylesheet's. An opacity stays between 0 and 1.
+          const shifted =
+            (property === 'opacity' && !writesOwnOpacity()
+              ? ownOpacity()
+              : valueAt(property, time)) + delta;
+          resting[property] =
+            property === 'opacity' ? unitOpacity(shifted) : shifted;
           segments.delete(property);
           continue;
         }
@@ -4907,16 +5182,61 @@ export function createMotionEngine(
             owner: segment.owner,
             spring: segment.spring,
           });
-        } else {
+        } else if (segment.isFade === true) {
+          // A Reduce Motion fade is never left half done: from the shifted
+          // value, it plays the rest of its stops to its own end. A dip's fade
+          // back in comes back to the opacity the element rests at, which the
+          // shift moves too. Every value stays between 0 and 1.
+          const moved = segment.returnsToRest ? delta : 0;
+          const from = unitOpacity(valueAt(property, time) + delta);
           if (latest != null) {
             leaveWaitingCall(segment, CHANNEL_OF[property], latest);
           }
+          const elapsed = time - segment.start;
+          const ahead = (segment.fadeStops ?? [])
+            .filter(stop => stop.at > elapsed)
+            .map(stop => ({
+              at: stop.at - elapsed,
+              value: unitOpacity(stop.value + moved),
+            }));
           replace({
-            ...segment,
-            source: undefined,
-            target: segment.target + delta,
-            at: t => segment.at(t) + delta,
+            ...fadeSegment(segment.owner, group?.provisional ?? time, [
+              {at: 0, value: from},
+              ...(ahead.length > 0
+                ? ahead
+                : [{at: 0, value: unitOpacity(segment.target + moved)}]),
+            ]),
+            returnsToRest: segment.returnsToRest,
+            ...(group != null ? {group} : {}),
           });
+        } else {
+          const rebased = segment.source?.rebased?.(
+            valueAt(property, time) + delta,
+            velocityAt(property, time),
+          );
+          if (latest != null) {
+            leaveWaitingCall(segment, CHANNEL_OF[property], latest);
+          }
+          replace(
+            rebased == null
+              ? {
+                  ...segment,
+                  source: undefined,
+                  target: segment.target + delta,
+                  at: t => segment.at(t) + delta,
+                }
+              : {
+                  start: group?.provisional ?? time,
+                  ...(group != null ? {group} : {}),
+                  duration: Math.min(MAX_DURATION_MS, rebased.duration * 1000),
+                  target: rebased.at(rebased.duration),
+                  at: t => rebased.at(t / 1000),
+                  speed: t => rebased.velocity(t / 1000),
+                  jumps: [],
+                  owner: segment.owner,
+                  source: rebased,
+                },
+          );
         }
       }
       // A waiting channel shows its old curve, moved with the element, until
