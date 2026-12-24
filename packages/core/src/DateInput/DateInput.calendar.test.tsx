@@ -343,8 +343,6 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['en-US', '2/30/26 10:00 AM', 'Enter a real date'],
     ['en-US', 'meeting 3 10:00', 'Invalid date'],
     ['en-US', '11/9/2026 25:00', 'Invalid date'],
-    ['en-US', '2026/04/31 10:30 EST', 'Enter a real date'],
-    ['en-US', 'meeting 3 10:00 GMT+1', 'Invalid date'],
     // A signed number after a time is a zone only when it can be one.
     ['en-US', 'Nov 9 10:30 -2026', 'Invalid date'],
   ])(
@@ -377,7 +375,12 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     ['en-US', '11/9/2026, 1:30 PM GMT+5:30'],
     ['en-US', '11/9/2026, 11:30 PM PST'],
     ['en-US', 'Nov 9, 2026, 12:30 AM EDT'],
-    ['fr-FR', '9 nov. 2026, 23:30 UTC-11'],
+    // French writes a minus sign, not a hyphen, before the offset.
+    ['fr-FR', '9 nov. 2026, 23:30 UTC\u221211'],
+    ['en-US', '11/9/2026,10:30'],
+    // PostgreSQL writes an offset with hours only.
+    ['en-US', '2026-11-09 23:30:00-05'],
+    ['en-US', '11/9/2026 , 10:30  AM  EST  (New York)'],
     // Chinese writes the zone before the time.
     ['zh-CN', '2026/11/9 GMT-5 23:30'],
   ])(

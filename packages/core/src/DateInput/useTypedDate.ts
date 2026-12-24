@@ -60,11 +60,11 @@ import {
 registerEnglishFallback(english);
 
 // The date is the one written: a time or an offset never moves it.
-const UTC_ZONE = String.raw`(?:UTC|GMT)(?:[+-]\d{1,2}(?::?[0-5]\d)?)?`;
+const UTC_ZONE = String.raw`(?:UTC|GMT)(?:[+\-\u2212]\d{1,2}(?::?[0-5]\d)?)?`;
 const TRAILING_TIME = new RegExp(
-  String.raw`(\d\.?)(?:T|,?\s+(?:at\s+)?)(?:${UTC_ZONE}\s*)?` +
-    String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s?[ap]m)?` +
-    String.raw`(?:\s?(?:Z|${UTC_ZONE}|[+-][01]\d:?[0-5]\d|[ECMP][SD]T))?(?:\s\([^)]*\))?\s*$`,
+  String.raw`(\d\.?)(?:T|(?:\s*,\s*|\s+)(?:at\s+)?)(?:${UTC_ZONE}\s*)?` +
+    String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s*[ap]m)?` +
+    String.raw`(?:\s*(?:Z|${UTC_ZONE}|[+\-\u2212][01]\d(?::?[0-5]\d)?|[ECMP][SD]T))?(?:\s*\([^)]*\))?\s*$`,
   'i',
 );
 
