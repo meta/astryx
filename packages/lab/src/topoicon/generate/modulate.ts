@@ -1237,6 +1237,9 @@ const TANGENT_EPS = 0.02;
 /** The widest turn of a small arc, in radians. A wider one is a line end. */
 const MAX_CORNER_TURN = (170 * Math.PI) / 180;
 
+/** An arc with this radius is a straight line at icon size. */
+const STRAIGHT_RADIUS = 1000;
+
 /** The indices of the segments that draw something. */
 function drawnIndices(segs: Segment[]): number[] {
   return segs.flatMap((s, i) =>
@@ -1572,6 +1575,11 @@ export function apply(prepared: Prepared, delta: number): ExactPath[] {
                 s.end[0] + (e0[0] - s.end[0]) * t,
                 s.end[1] + (e0[1] - s.end[1]) * t,
               ];
+            }
+            // With both ends on one frame edge, only a straight line stays inside.
+            if (!s.arc.large && !arcInside(start, s.arc, dr, e, lo, hi)) {
+              dr = STRAIGHT_RADIUS;
+              e = e0;
             }
           }
           put(s.letter, [

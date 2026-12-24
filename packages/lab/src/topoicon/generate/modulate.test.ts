@@ -315,6 +315,16 @@ describe('weight modulation', () => {
     },
   );
 
+  it('a small corner on the frame edge does not bulge past the frame', () => {
+    const d = 'M19.5 9.1L23.917 6.155A.053 .053 0 0 1 24 6.199V16.5H19.5Z';
+    const [out] = M.weight([{rule: 'nonzero', d}], 0.1875);
+    for (const s of M.parse(out.d)) {
+      for (let i = 0; i <= 16; i++) {
+        expect(M.pointAt(s, i / 16)[0], out.d).toBeLessThanOrEqual(24.0001);
+      }
+    }
+  });
+
   it('lighter weights move frame points inward (as drawn light masters do); heavier ones hold them', () => {
     const lighter = M.weight(EDGE, -0.25)[0].d;
     const heavier = M.weight(EDGE, 0.25)[0].d;
