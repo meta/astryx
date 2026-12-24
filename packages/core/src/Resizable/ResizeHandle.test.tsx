@@ -505,6 +505,37 @@ describe('ResizeHandle', () => {
     expect(separator).toHaveAttribute('aria-valuetext', 'Collapsed');
   });
 
+  it('collapses once for a held Enter, while a held arrow keeps stepping', () => {
+    render(
+      <Harness
+        config={{
+          defaultSize: 200,
+          minSize: 100,
+          maxSize: 400,
+          collapsible: true,
+        }}
+      />,
+    );
+    const separator = getSeparator();
+    act(() => separator.focus());
+    fireEvent.keyDown(separator, {key: 'Enter'});
+    expect(separator).toHaveAttribute('aria-valuetext', 'Collapsed');
+    // fireEvent returns false when the default action was prevented.
+    expect(fireEvent.keyDown(separator, {key: 'Enter', repeat: true})).toBe(
+      false,
+    );
+    expect(separator).toHaveAttribute('aria-valuetext', 'Collapsed');
+
+    fireEvent.keyDown(separator, {key: 'Enter'});
+    expect(separator).toHaveAttribute('aria-valuenow', '200');
+    fireEvent.keyDown(separator, {key: 'ArrowRight'});
+    fireEvent.keyDown(separator, {key: 'ArrowRight', repeat: true});
+    expect(separator).toHaveAttribute(
+      'aria-valuenow',
+      String(200 + 2 * KEYBOARD_STEP),
+    );
+  });
+
   it('restores the previous size, not the minimum, when Enter reopens a collapsed pane', () => {
     render(
       <Harness
