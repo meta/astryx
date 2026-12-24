@@ -247,7 +247,7 @@ then have contradictory winners.
   Core default, an 8 × 8 px key stays a rounded square at every multiplier.
   A theme may override the value through `tokens`.
 - INV15 gap: Core's radius defaults have no `--radius-data-key`; a theme cannot
-  set it through `tokens`, and chart keys draw a fixed 2px corner.
+  set it through `tokens`.
 
 This record does not own:
 
