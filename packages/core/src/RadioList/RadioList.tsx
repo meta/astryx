@@ -466,7 +466,7 @@ export function RadioList({
 
       const target = e.target as HTMLElement;
       const targetIndex = radios.findIndex(radio => radio === target);
-      // Only correct when the focus target is one of our enabled radios (not a
+      // Only correct when the focus target is one of our radios (not a
       // nested control such as end-content).
       if (targetIndex === -1) {
         return;
@@ -476,7 +476,7 @@ export function RadioList({
       // (Shift+Tab) entry into an unselected group, browsers focus the *last*
       // radio; keep it as the deterministic backward tab stop. Any other entry
       // (forward Tab, or a browser that lands mid-group) is normalized to the
-      // *first* enabled radio, the APG default.
+      // *first* radio, the APG default.
       const isBackwardEntry = targetIndex === radios.length - 1;
       const intended = isBackwardEntry ? radios[radios.length - 1] : radios[0];
 
