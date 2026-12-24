@@ -39,6 +39,8 @@ import {heatmapGL, type HeatmapGLOptions} from './heatmapGL';
 import {streamGL, type StreamGLHandle, type StreamGLOptions} from './streamGL';
 import type {ChartValueFormat, SeriesDef} from '../types';
 import {readOverlayCanvas} from '../pointPick';
+import {computeLayout} from '../layout';
+import {timeScaleInfo} from '../timeScale';
 
 const DATA = [
   {m: 'A', v: 4},
@@ -630,5 +632,57 @@ describe('GL marks without WebGL', () => {
     // Hover belongs to ChartTooltip; the mark adds no pointer target.
     expect(plot.querySelector('rect[fill="transparent"]')).toBeNull();
     unmount();
+  });
+});
+
+describe('bar on a time axis', () => {
+  const T0 = Date.UTC(2024, 0, 1);
+  const DAY = 86_400_000;
+  const layoutOf = (data: Record<string, unknown>[], series: SeriesDef[]) =>
+    computeLayout({
+      data,
+      xKey: 'x',
+      series,
+      width: 440,
+      height: 100,
+      xScaleType: 'time',
+    });
+
+  it('lets a row with a missing value reserve its time, and a line-only row not', () => {
+    const sales = bar('sales');
+    const trend = line('trend');
+    const layout = layoutOf(
+      [
+        {x: T0, sales: 2},
+        {x: T0 + 2 * DAY, sales: null},
+        {x: T0 + 3 * DAY, trend: 4},
+        {x: T0 + 4 * DAY, sales: 3},
+      ],
+      [sales, trend],
+    );
+    // Bar instants at days 0, 2 and 4: a 2-day slot over the 4-day span.
+    const slot = (2 * 440) / (4 + 2.4);
+    expect(timeScaleInfo(layout.xScale)?.barGroupWidth).toBeCloseTo(
+      0.8 * slot,
+      9,
+    );
+    const points = layout.resolved.get(sales._uid ?? '') ?? [];
+    expect(Number.isFinite(points[1].py)).toBe(false);
+    expect(Number.isFinite(points[2].px)).toBe(true);
+  });
+
+  it('stacks on a time axis as on a category axis', () => {
+    const a = bar('a', {stack: 's'});
+    const b = bar('b', {stack: 's'});
+    const layout = layoutOf(
+      [
+        {x: T0, a: 2, b: 3},
+        {x: T0 + DAY, a: 1, b: 1},
+      ],
+      [a, b],
+    );
+    const [pa, pb] = [a, b].map(s => layout.resolved.get(s._uid ?? '') ?? []);
+    expect(pa.map(p => p.px)).toEqual(pb.map(p => p.px));
+    expect(pb[0].py0).toBeCloseTo(pa[0].py, 9);
   });
 });

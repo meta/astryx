@@ -59,6 +59,8 @@ import {chartAxisEdgeProps} from './privateAttributes/chartAxisEdge.stylex';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
 import {defaultValueText} from './valueText';
+import {generateTimeTicks, timeScaleInfo} from './timeScale';
+import {planTimeLabels, type TimeLabel} from './timeLabels';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
 export interface ChartAxisProps {
@@ -363,9 +365,95 @@ export function ChartAxis({
     ],
   );
 
+  // A time x axis keeps one line per label and thins at calendar boundaries.
+  const time = isHorizontal ? timeScaleInfo(xScale) : undefined;
+  const timePlan = useMemo(() => {
+    if (!time) {
+      return null;
+    }
+    const {step, instants} = generateTimeTicks(
+      time.domain,
+      time.zone,
+      tickCount,
+    );
+    const linear = xScale as ScaleLinear<number, number>;
+    const offsets = instants.map(instant => linear(instant));
+    const labels = step
+      ? planTimeLabels({
+          instants,
+          step,
+          zone: time.zone,
+          locale,
+          calendar,
+          formatTick,
+          truncate,
+          offsets,
+          length: width,
+          insetStart: margin.left,
+          insetEnd: margin.right,
+          room: labelRoom ? labelRoom.base[position] : margin[position],
+          maxTicks,
+          metrics,
+        })
+      : [];
+    return {instants, offsets, labels};
+  }, [
+    time,
+    xScale,
+    tickCount,
+    locale,
+    calendar,
+    formatTick,
+    truncate,
+    width,
+    margin,
+    labelRoom,
+    position,
+    maxTicks,
+    metrics,
+  ]);
+
+  const timeTargets = useMemo(
+    () =>
+      timePlan
+        ? timeLabelTargets(
+            timePlan.labels,
+            timePlan.offsets,
+            position,
+            axisId,
+            metrics,
+          )
+        : [],
+    [timePlan, position, axisId, metrics],
+  );
+
+  // Shortened time labels report their targets; time labels take no room.
+  const reportTimeTargets = useCallback(
+    (node: SVGGElement | null) => {
+      if (!node || !labelRoom || timeTargets.length === 0) {
+        return;
+      }
+      const originY = margin.top + (position === 'bottom' ? height : 0);
+      labelRoom.store.set(axisId, {
+        edge: position,
+        room: 0,
+        targets: timeTargets.map(target => ({
+          ...target,
+          box: {
+            ...target.box,
+            x: target.box.x + margin.left,
+            y: target.box.y + originY,
+          },
+        })),
+      });
+      return () => labelRoom.store.remove(axisId);
+    },
+    [labelRoom, timeTargets, axisId, position, margin, height],
+  );
+
   const minSideHeight = labelRoom?.sidePlotHeight ?? height;
   const {ticks, canAlignHeading} = useMemo(() => {
-    if (isBandScale(scale)) {
+    if (isBandScale(scale) || time) {
       return {ticks: [], canAlignHeading: false};
     }
     // Format each generated tick once so density and rendering share the same
@@ -420,6 +508,7 @@ export function ChartAxis({
     height,
     format,
     minSideHeight,
+    time,
   ]);
 
   const transform =
@@ -448,6 +537,60 @@ export function ChartAxis({
   const tickTransition = animated
     ? 'transform 150ms linear, opacity 150ms ease'
     : undefined;
+
+  if (timePlan) {
+    const y = position === 'bottom' ? TICK_SIZE : -TICK_SIZE;
+    return (
+      <g
+        ref={reportTimeTargets}
+        transform={transform}
+        role="group"
+        aria-label={`${position} axis`}>
+        {renderAxisLine && (
+          <line
+            x1={0}
+            x2={width}
+            y1={axisLineY}
+            y2={axisLineY}
+            {...stylex.props(styles.axisLine)}
+          />
+        )}
+        {timePlan.labels.length > 0 && (
+          <g
+            ref={probeRef}
+            aria-hidden="true"
+            {...stylex.props(styles.metricProbe, styles.labelType)}>
+            <rect {...stylex.props(styles.gapAndLeading)} />
+            <rect {...stylex.props(styles.fontSize)} />
+          </g>
+        )}
+        {timePlan.labels.map(label => (
+          <g
+            key={timePlan.instants[label.index]}
+            style={{
+              transform: `translateX(${timePlan.offsets[label.index]}px)`,
+              transition: tickTransition,
+            }}>
+            {showTicks && <line y2={y} {...stylex.props(styles.tickMark)} />}
+            <text
+              dominantBaseline={
+                position === 'bottom' ? 'text-before-edge' : 'text-after-edge'
+              }
+              textAnchor="middle"
+              direction={cutTextDirection(label.fullText).dir}
+              {...stylex.props(
+                styles.labelType,
+                styles.labelColor,
+                position === 'bottom' ? styles.bottomGap : styles.topGap,
+              )}>
+              {label.text}
+            </text>
+          </g>
+        ))}
+        <CategoryLabelTargetsInSvg targets={timeTargets} />
+      </g>
+    );
+  }
 
   if (category) {
     return (
@@ -798,4 +941,30 @@ function categoryTargets(
     });
   }
   return targets;
+}
+
+/**
+ * The targets of the shortened time labels, in the axis's own coordinates:
+ * each covers its label's estimated one-line box.
+ */
+function timeLabelTargets(
+  labels: readonly TimeLabel[],
+  offsets: readonly number[],
+  position: ChartAxisProps['position'],
+  axisId: string,
+  {gap, fontSize}: LabelMetrics,
+): LabelTarget[] {
+  const lineBox = estimatedLineBox(fontSize);
+  return labels
+    .filter(label => label.shortened)
+    .map(label => ({
+      key: `${axisId}-t${label.index}`,
+      box: {
+        x: offsets[label.index] - label.width / 2,
+        y: position === 'bottom' ? gap : -gap - lineBox,
+        width: label.width,
+        height: lineBox,
+      },
+      text: label.fullText,
+    }));
 }

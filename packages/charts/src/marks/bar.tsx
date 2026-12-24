@@ -16,9 +16,11 @@ import type {
   ColorAccessor,
   ChartValueFormat,
 } from '../types';
-import type {ScaleBand} from 'd3-scale';
+import type {ScaleBand, ScaleLinear} from 'd3-scale';
 import {pointFill} from '../markColor';
 import {barSlot} from '../utils';
+import {timeInstant, timeScaleInfo} from '../timeScale';
+import {barInGroup} from '../timeBars';
 
 export type {ColorAccessor};
 
@@ -138,6 +140,10 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
 
     resolve(ctx, stackOffsets, groupInfo) {
       const {data, xKey, xScale, yScale} = ctx;
+      const time = timeScaleInfo(xScale);
+      if (time) {
+        return resolveOnTime(time.barGroupWidth ?? 0, time.domain);
+      }
       if (!('bandwidth' in xScale)) {
         return [];
       }
@@ -172,6 +178,49 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
         points.push({px, py, py0, dataIndex: i});
       }
       return points;
+
+      /**
+       * On a time axis each group centers on its row's instant; a row outside
+       * the domain has no bar.
+       */
+      function resolveOnTime(
+        groupWidth: number,
+        domain: readonly [number, number] | null,
+      ): ResolvedPoint[] {
+        const slot = barInGroup(
+          groupWidth,
+          groupInfo?.index ?? 0,
+          groupInfo?.count ?? 1,
+        );
+        barWidth = slot.width;
+        barOffset = slot.offset;
+        const lo = domain ? Math.min(domain[0], domain[1]) : NaN;
+        const hi = domain ? Math.max(domain[0], domain[1]) : NaN;
+        const timePoints: ResolvedPoint[] = [];
+        for (let i = 0; i < data.length; i++) {
+          const d = data[i];
+          const instant = timeInstant(d[xKey]);
+          const px =
+            instant >= lo && instant <= hi
+              ? (xScale as ScaleLinear<number, number>)(instant) + barOffset
+              : NaN;
+          timePoints.push({px, ...barY(d, i), dataIndex: i});
+        }
+        return timePoints;
+      }
+
+      function barY(d: Record<string, unknown>, i: number) {
+        if (stackOffsets) {
+          const offset = stackOffsets[i];
+          return {
+            py: offset ? yScale(offset.y1) : NaN,
+            py0: offset ? yScale(offset.y0) : NaN,
+          };
+        }
+        const raw = d[dataKey];
+        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
+        return {py: yScale(v), py0: yScale(0)};
+      }
     },
 
     render(resolved, ctx) {

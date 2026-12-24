@@ -11,7 +11,6 @@
  */
 
 import type {ChartScale} from './types';
-import {chartsKey} from './sharedSlot';
 import {continuousXValue} from './utils';
 
 /** The largest distance from the epoch, in ms, that a JavaScript `Date` holds. */
@@ -480,13 +479,17 @@ export function generateTimeTicks(
 
 // ─── Scale identity ───────────────────────────────────────────────────────
 
-// A registered key, so a separately evaluated copy of the package reads it.
-const TIME_SCALE = /* @__PURE__ */ chartsKey('time-scale', 1);
+// A registered key in sharedSlot.ts's format, so a separately evaluated copy
+// of the package reads it. It is written out because `bar()` and `line()`
+// import this module and must not load the shared-slot code.
+const TIME_SCALE = Symbol.for('@astryxdesign/charts/time-scale/v1');
 
 /** What a time scale carries beside its linear millisecond mapping. */
 export interface TimeScaleInfo {
   readonly zone: TimeZoneID;
   readonly domain: readonly [number, number] | null;
+  /** The width of one time-bar group, in CSS pixels; absent or 0 draws no bar. */
+  readonly barGroupWidth?: number;
 }
 
 /** Marks `scale` as the time axis of a chart and returns it. */

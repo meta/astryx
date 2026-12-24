@@ -31,7 +31,12 @@ import {
   useLayoutEffect,
   useSyncExternalStore,
 } from 'react';
-import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
+import type {
+  ChartValueFormat,
+  ResolvedPoint,
+  SeriesDef,
+  YBaseline,
+} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
 import {
@@ -77,7 +82,10 @@ import {
   fitAxisTitles,
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
-import {isBandScale, whenIdle} from './utils';
+import {isBandScale, whenIdle, xPixel} from './utils';
+import {timeInstant, timeScaleInfo} from './timeScale';
+import {pickTimeBarRow, type TimeBarGroup} from './timeBars';
+import type {LayoutResult} from './layout';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -124,6 +132,23 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
    * is empty (stable streaming window). Ignored for categorical (band) scales.
    */
   xDomain?: [number, number];
+  /**
+   * `'time'` places each row at its instant on the x axis, so the distance
+   * between rows follows elapsed time and the ticks fall on calendar steps.
+   * x values are `Date` objects or epoch milliseconds; date strings are not
+   * parsed. Bars sit at their instants, sized from the closest pair of
+   * instants. Series with categorical rows, such as `heatmapGL`, draw
+   * nothing on a time axis. Without it, Chart picks the x scale from the
+   * data as before.
+   */
+  xScaleType?: 'time';
+  /**
+   * The timezone of a time axis's tick boundaries and default tick text:
+   * the viewer's local timezone, or UTC. It does nothing without
+   * `xScaleType="time"`.
+   * @default 'local'
+   */
+  xTimezoneID?: 'local' | 'UTC';
   /** Grid content rendered behind the series, normally `ChartGrid`. */
   grid?: ReactNode;
   /** Axis content rendered after the series, normally one or more `ChartAxis` elements. */
@@ -279,6 +304,26 @@ declare const process: {readonly env: {readonly NODE_ENV?: string}};
 // Each kind of mark gets one hook call, so each kind warns once per mount.
 // The build fixes which function runs, so every render calls the same hooks.
 // Production builds drop the development function and its text.
+const useTimeAxisWarnings: (
+  isTime: boolean,
+  hasTimezone: boolean,
+  excluded: readonly string[],
+) => void =
+  process.env.NODE_ENV !== 'production'
+    ? function useTimeAxisWarningsInDevelopment(isTime, hasTimezone, excluded) {
+        useDevWarning(
+          'Chart',
+          'xTimezoneID has no effect without xScaleType="time".',
+          !isTime && hasTimezone,
+        );
+        useDevWarning(
+          'Chart',
+          `A time x axis draws no series with categorical rows: ${excluded.join(', ')}.`,
+          isTime && excluded.length > 0,
+        );
+      }
+    : function skipTimeAxisWarnings() {};
+
 const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
   process.env.NODE_ENV !== 'production'
     ? function useLinkWarningsInDevelopment(markLinks) {
@@ -314,12 +359,14 @@ export function Chart({
   data,
   xKey,
   formatXValue,
-  series,
+  series: seriesProp,
   height = 300,
   margin: marginOverride,
   yBaseline,
   yDomain,
   xDomain,
+  xScaleType,
+  xTimezoneID,
   grid,
   axes,
   legend,
@@ -357,6 +404,26 @@ export function Chart({
   const pointerHandlers = useRef<Set<(e: ChartPointerEvent) => void>>(
     new Set(),
   );
+
+  // A time axis removes series with categorical rows before any derivation.
+  const isTimeAxis = xScaleType === 'time';
+  const series = useMemo(
+    () =>
+      isTimeAxis
+        ? seriesProp.filter(mark => mark.layout.yBandKey == null)
+        : seriesProp,
+    [seriesProp, isTimeAxis],
+  );
+  const excludedTypes = isTimeAxis
+    ? [
+        ...new Set(
+          seriesProp
+            .filter(mark => mark.layout.yBandKey != null)
+            .map(mark => mark.type),
+        ),
+      ]
+    : [];
+  useTimeAxisWarnings(isTimeAxis, xTimezoneID != null, excludedTypes);
 
   const legendConfig = legend === true ? {} : legend || null;
   const legendPosition = legendConfig?.position ?? 'bottom';
@@ -509,8 +576,21 @@ export function Chart({
         yBaseline,
         yDomain,
         xDomain,
+        xScaleType,
+        xTimezoneID,
       }),
-    [data, xKey, series, innerWidth, innerHeight, yBaseline, yDomain, xDomain],
+    [
+      data,
+      xKey,
+      series,
+      innerWidth,
+      innerHeight,
+      yBaseline,
+      yDomain,
+      xDomain,
+      xScaleType,
+      xTimezoneID,
+    ],
   );
 
   // Runs after palette assignment and layout, every render, because a theme
@@ -529,6 +609,13 @@ export function Chart({
       height: innerHeight,
     }),
     [data, xKey, layout, innerWidth, innerHeight],
+  );
+
+  // On a time axis with bars, the pointer compares group centers, not the
+  // offsets of each group's bars.
+  const timeBarGroups = useMemo(
+    () => buildTimeBarGroups(series, layout, data, xKey),
+    [series, layout, data, xKey],
   );
 
   // ─── Event dispatch ───────────────────────────────────────────────────
@@ -576,18 +663,25 @@ export function Chart({
       }
 
       // The nearest point by x only: the full plot column is the hover zone.
-      // The ref holds only the current layout's index.
+      // On a time axis that draws bars, the nearest group decides the row.
+      // Otherwise the ref holds only the current layout's index.
       const index = nearestIndexRef.current;
+      let nearest: ChartPointerEvent['nearest'];
+      if (timeBarGroups) {
+        nearest = nearestTimeBarPoint(timeBarGroups, cursor.x);
+      } else if (index) {
+        nearest = index(cursor.x);
+      } else {
+        nearest = scanNearestX(layout.resolved, cursor.x);
+      }
       dispatch({
         x: cursor.x,
         y: cursor.y,
-        nearest: index
-          ? index(cursor.x)
-          : scanNearestX(layout.resolved, cursor.x),
+        nearest,
         active: e.buttons > 0,
       });
     },
-    [layout.resolved, dispatch],
+    [layout.resolved, timeBarGroups, dispatch],
   );
 
   // A large layout builds its index when the browser is idle after its
@@ -597,7 +691,7 @@ export function Chart({
     (eventLayer: SVGRectElement | null) => {
       nearestIndexRef.current = null;
       const resolved = layout.resolved;
-      if (!eventLayer || !needsIndex(resolved)) {
+      if (!eventLayer || timeBarGroups || !needsIndex(resolved)) {
         return undefined;
       }
       return whenIdle(() => {
@@ -606,7 +700,7 @@ export function Chart({
         }
       });
     },
-    [layout.resolved],
+    [layout.resolved, timeBarGroups],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -674,8 +768,11 @@ export function Chart({
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
   const plotAnchorName = `--astryx-chart-plot-${chartId.replace(/[^\w-]/g, '')}`;
+  // Shortened time labels use the same targets as category labels.
   const hasCategoryScale =
-    isBandScale(layout.xScale) || layout.yBandScale != null;
+    isBandScale(layout.xScale) ||
+    layout.yBandScale != null ||
+    timeScaleInfo(layout.xScale) != null;
   const labelRoomValue = useMemo<ChartLabelRoomValue>(
     () => ({
       store: labelStore,
@@ -1151,4 +1248,106 @@ function ChartDataTable({
       </ul>
     </VisuallyHidden>
   );
+}
+
+/** A time-bar group with each row's resolved points, as the pointer sees it. */
+interface PointerTimeBarGroup extends TimeBarGroup {
+  readonly points: ReadonlyMap<number, ChartPointerEvent['nearest']>;
+}
+
+function isFinitePoint(point: {px: number; py: number; py0: number}): boolean {
+  return (
+    Number.isFinite(point.px) &&
+    Number.isFinite(point.py) &&
+    Number.isFinite(point.py0)
+  );
+}
+
+/**
+ * The groups of a time axis that draws bars: one per instant with a drawn bar
+ * or another series' point, its rows in input order. Null on any other chart.
+ */
+function buildTimeBarGroups(
+  series: readonly SeriesDef[],
+  layout: LayoutResult,
+  data: Record<string, unknown>[],
+  xKey: string,
+): PointerTimeBarGroup[] | null {
+  const time = timeScaleInfo(layout.xScale);
+  if (!time || !series.some(s => s.type === 'bar')) {
+    return null;
+  }
+  const hasWidth = (time.barGroupWidth ?? 0) > 0;
+  const pointsByRow = series.map(s => {
+    const rows = new Map<number, ResolvedPoint>();
+    for (const point of (s._uid && layout.resolved.get(s._uid)) || []) {
+      if (!rows.has(point.dataIndex)) {
+        rows.set(point.dataIndex, point);
+      }
+    }
+    return rows;
+  });
+  const byInstant = new Map<
+    number,
+    {
+      center: number;
+      rows: {index: number; hasBar: boolean}[];
+      points: Map<number, ChartPointerEvent['nearest']>;
+    }
+  >();
+  for (let index = 0; index < data.length; index++) {
+    const center = xPixel(data[index], xKey, layout.xScale);
+    if (!Number.isFinite(center)) {
+      continue;
+    }
+    let barPoint: ChartPointerEvent['nearest'] = null;
+    let otherPoint: ChartPointerEvent['nearest'] = null;
+    for (const [seriesIndex, s] of series.entries()) {
+      const point = pointsByRow[seriesIndex].get(index);
+      if (!point || !s._uid) {
+        continue;
+      }
+      if (s.type === 'bar') {
+        if (hasWidth && barPoint == null && isFinitePoint(point)) {
+          barPoint = {...point, seriesKey: s._uid};
+        }
+      } else if (
+        otherPoint == null &&
+        Number.isFinite(point.px) &&
+        Number.isFinite(point.py)
+      ) {
+        otherPoint = {...point, seriesKey: s._uid};
+      }
+    }
+    const nearest = barPoint ?? otherPoint;
+    if (nearest == null) {
+      continue;
+    }
+    const instant = timeInstant(data[index][xKey]);
+    let group = byInstant.get(instant);
+    if (!group) {
+      group = {center, rows: [], points: new Map()};
+      byInstant.set(instant, group);
+    }
+    group.rows.push({index, hasBar: barPoint != null});
+    group.points.set(index, nearest);
+  }
+  return [...byInstant].map(([instant, group]) => ({
+    center: group.center,
+    instant,
+    rows: group.rows,
+    points: group.points,
+  }));
+}
+
+/** The resolved point of the row the pointer selects: the nearest group's bar row first. */
+function nearestTimeBarPoint(
+  groups: readonly PointerTimeBarGroup[],
+  pointerX: number,
+): ChartPointerEvent['nearest'] {
+  const pick = pickTimeBarRow(groups, pointerX);
+  if (!pick) {
+    return null;
+  }
+  return (pick.group as PointerTimeBarGroup).points.get(pick.index) ?? null;
 }

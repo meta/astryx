@@ -12,6 +12,7 @@
 import {warnOnce} from '@astryxdesign/core/utils';
 import type {ChartScale, SeriesDef} from '../types';
 import {isBandScale} from '../utils';
+import {isInDateRange, timeScaleInfo} from '../timeScale';
 import {withDomainHint, type DomainHint} from '../domainHint';
 import {AnnotationLabel, BADGE_H, clamp, labelWidth} from './annotationLabel';
 
@@ -90,7 +91,12 @@ function domainHintFor(options: ReferenceLineOptions): DomainHint | undefined {
     return undefined;
   }
   const end = finite(b) ? b : a;
-  return {axis, lo: Math.min(a, end), hi: Math.max(a, end)};
+  return {
+    axis,
+    lo: Math.min(a, end),
+    hi: Math.max(a, end),
+    ends: finite(b) ? [a, b] : [a],
+  };
 }
 
 /**
@@ -112,6 +118,10 @@ function xExtent(
     return [center - halfStep, center + halfStep];
   }
   if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  const time = timeScaleInfo(xScale);
+  if (time && (time.domain == null || !isInDateRange(value))) {
     return null;
   }
   const px = xScale(value);
