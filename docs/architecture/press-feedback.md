@@ -129,6 +129,9 @@ touch. The recipe styles paint from that attribute.
   the whole row stays the tap target for the whole press. Under INV7, a press
   on the control's own box paints the control, and a press on the rest of the
   row paints the row, not the control.
+- INV9 gap: for a stretched Button, a finger's press on the Button's own box
+  shows the press layer across the whole row, and a mouse press on the rest of
+  the row also tints the Button. The whole row stays the tap target.
 - INV6 known limit: on a page that hydrates in parts, a press on server markup
   that React has not hydrated yet paints as usual; the `spec:AST-013` FR9 known
   limit states what that means when the markup hydrates.
