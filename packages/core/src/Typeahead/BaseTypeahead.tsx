@@ -21,6 +21,7 @@
  */
 
 import React, {
+  isValidElement,
   use,
   useCallback,
   useEffect,
@@ -57,7 +58,7 @@ import {
   useOutsidePress,
 } from '../Layer/outsidePress';
 import {isImeKeyEvent} from '../utils/ime';
-import {TypeaheadItem} from './TypeaheadItem';
+import {TypeaheadItem, type TypeaheadItemProps} from './TypeaheadItem';
 import {Icon} from '../Icon';
 import {Spinner} from '../Spinner';
 import {SpinnerOwnerContext} from '../Spinner/SpinnerOwnerContext';
@@ -91,6 +92,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {isDisabledControl} from '../utils/pressDisabled';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -596,6 +598,20 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
 // =============================================================================
 
 /**
+ * Whether a result's rendered content is a disabled TypeaheadItem in its
+ * usual layout. TypeaheadItem renders a truthy `item.element` as is, with no
+ * disabled state, so only a falsy one counts.
+ */
+function isDisabledTypeaheadItem(content: ReactNode): boolean {
+  return (
+    isValidElement<TypeaheadItemProps<SearchableItem>>(content) &&
+    content.type === TypeaheadItem &&
+    content.props.isDisabled === true &&
+    !content.props.item?.element
+  );
+}
+
+/**
  * Combobox engine: input, search, keyboard navigation, and dropdown.
  *
  * Renders only the `<input>` and the dropdown popover. No wrapper div,
@@ -675,6 +691,9 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // announced over a caller's element tells a screen-reader user something the
   // sighted user does not see.
   const emptyStateRef = useRef<HTMLDivElement>(null);
+  // A pick reads the disabled mark from the row it acts on, not from the
+  // item, so two results with the same id stay apart.
+  const optionElementsRef = useRef<(HTMLElement | null)[]>([]);
   const generatedId = useId();
   // Keep the released input-specific aliases authoritative when a caller uses
   // them, but do not let an omitted alias erase the equivalent native BaseProp.
@@ -1704,8 +1723,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   // Handle item selection
   const handleSelect = useCallback(
-    (item: T, option?: HTMLDivElement) => {
+    (item: T, index: number, option?: HTMLDivElement) => {
       if (isDisabled) {
+        return;
+      }
+      const row = optionElementsRef.current[index];
+      if (row != null && isDisabledControl(row)) {
         return;
       }
       if (!hasCurrentRows()) {
@@ -1815,8 +1838,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     hasEntriesOnFocus &&
     query === '' &&
     !isDialogMenu;
-  const handleOptionMouseDown = (event: React.MouseEvent) => {
-    if (canKeepFocusList || !hasCurrentRows()) {
+  // A press on a disabled option keeps focus in the input, so the list stays
+  // open.
+  const handleOptionMouseDown = (event: React.MouseEvent<HTMLElement>) => {
+    if (
+      canKeepFocusList ||
+      !hasCurrentRows() ||
+      isDisabledControl(event.currentTarget)
+    ) {
       event.preventDefault();
     }
   };
@@ -2103,7 +2132,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             break;
           }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
-            handleSelect(displayedResults[highlightedIndex]);
+            handleSelect(displayedResults[highlightedIndex], highlightedIndex);
           }
           break;
         case 'Escape':
@@ -2366,21 +2395,39 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             const index = flatIndex++;
             const itemKey = getKey(item.id, index);
             const isSelected = itemKey === selectedKey;
+            const content = renderItem ? (
+              renderItem(item)
+            ) : (
+              <TypeaheadItem item={item} xstyle={styles.defaultItem} />
+            );
             return (
               <div
                 key={itemKey}
+                ref={node => {
+                  optionElementsRef.current[index] = node;
+                }}
                 id={getItemId(index)}
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={isDisabledTypeaheadItem(content) || undefined}
                 tabIndex={-1}
                 onMouseDown={handleOptionMouseDown}
-                onClick={event => handleSelect(item, event.currentTarget)}
+                onClick={event =>
+                  handleSelect(item, index, event.currentTarget)
+                }
                 // Highlight follows pointer movement, not pointer
                 // presence: a menu that opens or reflows under a resting
                 // pointer keeps its keyboard highlight, so Enter acts on
                 // the option the user was shown, not the one that
                 // happened to appear under the cursor.
-                onMouseMove={() => highlightOnHover(index)}
+                onMouseMove={event => {
+                  // A disabled option cannot be picked, so the pointer on it
+                  // clears the highlight rather than leaving it on the
+                  // option the pointer left.
+                  highlightOnHover(
+                    isDisabledControl(event.currentTarget) ? -1 : index,
+                  );
+                }}
                 {...mergeProps(
                   themeProps('typeahead-option', {
                     size,
@@ -2397,11 +2444,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
                 )}>
                 <span {...stylex.props(styles.itemContent)}>
                   <InteractiveHostContext value={true}>
-                    {renderItem ? (
-                      renderItem(item)
-                    ) : (
-                      <TypeaheadItem item={item} xstyle={styles.defaultItem} />
-                    )}
+                    {content}
                   </InteractiveHostContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="primary" />}
