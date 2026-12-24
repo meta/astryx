@@ -120,5 +120,5 @@ packages/cli/api/theme/palette/generate/generator.mjs
 packages/cli/api/theme/palette/generate/mapping.mjs
 packages/cli/api/theme/palette/generate/types.mjs
 
-# Generated at install (prepare) and pack from their sources; never committed (spec:AST-149).
+# Generated at install (prepare) and pack from their sources; never committed.
 __generated__/

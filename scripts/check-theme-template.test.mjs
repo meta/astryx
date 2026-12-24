@@ -40,17 +40,9 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 const TEMPLATE = path.join(REPO_ROOT, 'packages/cli/assets/theme.template.ts');
 const THEME_SRC = path.join(REPO_ROOT, 'packages/core/src/theme');
 const CORE_SRC = path.join(REPO_ROOT, 'packages/core/src');
-const NEUTRAL_PALETTE = path.join(
-  REPO_ROOT,
-  'packages/themes/neutral/src/neutralPalettes.ts',
-);
 const NEUTRAL_GENERATED_PALETTE = path.join(
   REPO_ROOT,
   'packages/themes/neutral/src/neutralPalettes.generated.ts',
-);
-const NEUTRAL_PALETTE_REFS = path.join(
-  REPO_ROOT,
-  'packages/themes/neutral/src/neutralPaletteRefs.generated.ts',
 );
 const NEUTRAL_GENERATED_RECEIPT = path.join(
   REPO_ROOT,
