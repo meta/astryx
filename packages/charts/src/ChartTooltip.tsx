@@ -370,7 +370,9 @@ export function placeCellCard(
     } else if (rightToLeft) {
       x = leftX >= margin ? leftX : rightX;
     } else {
-      x = rightX + cardWidth <= viewportWidth - margin ? rightX : leftX;
+      x = fitsOnRight(rightX, cardWidth, viewportWidth, margin)
+        ? rightX
+        : leftX;
     }
     y = Math.max(
       margin,
@@ -470,10 +472,10 @@ export function ChartTooltip({
     () => chartSeries.some(s => readHeatmapCells(s) != null),
     [chartSeries],
   );
-  // Cell mode: on a chart whose only primary series is one built-in heatmap
-  // with both band scales, the tooltip describes the one cell whose steps
-  // hold the pointer. The steps and each pair's value are cached per layout,
-  // so a move costs one step lookup per axis.
+  // Cell mode applies when the only primary series is one built-in heatmap
+  // with both band scales. The tooltip then describes the cell under the
+  // pointer. The steps and each pair's value are cached per layout, so a move
+  // costs one step lookup per axis.
   const cellModel = useMemo(() => {
     const primary = chartSeries.filter(s => !isUtilityMarkType(s.type));
     const cells =
@@ -1425,6 +1427,13 @@ export function ChartTooltip({
         hideLayer();
         return;
       }
+      // Open the Layer before the first read, so the open and its placement
+      // cost one layout.
+      if (isCardHidden) {
+        hideLayer();
+      } else {
+        showLayer();
+      }
       const svg = svgRef.current;
       const parent = svg?.parentElement;
       if (svg && parent) {
@@ -1440,12 +1449,8 @@ export function ChartTooltip({
             : overlay,
         );
       }
-      if (isCardHidden) {
-        hideLayer();
-        return;
-      }
       const pointerEvent = lastPointerEventRef.current;
-      if (pointerEvent) {
+      if (!isCardHidden && pointerEvent) {
         positionCard(pointerEvent);
       }
     },
@@ -1462,6 +1467,7 @@ export function ChartTooltip({
       svgRef,
       margin,
       hideLayer,
+      showLayer,
       positionCard,
     ],
   );

@@ -956,7 +956,6 @@ describe('ChartTooltip cell mode', () => {
 
   describe('pick', () => {
     it.each([
-      ['inside a cell', 150, 50, '10Mon2'],
       ['in the gap left of a cell', 100.2, 50, '10Mon2'],
       ['on the boundary shared by two columns', 200, 50, '11MonNo data'],
       ['on the boundary shared by two rows', 50, 100, '9Tue4'],
@@ -1208,24 +1207,6 @@ describe('ChartTooltip cell mode', () => {
     it('clamps horizontally, starting a too-wide card at the margin', () => {
       expect(place(box, 'auto', false, {w: 1100, h: 40}).x).toBe(8);
     });
-
-    it('anchors the card to the hovered cell, not the plot top', () => {
-      const widthSpy = vi
-        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
-        .mockImplementation(function (this: HTMLElement) {
-          return this.hasAttribute('popover') ? 80 : 0;
-        });
-      try {
-        const {harness} = renderCells();
-        harness.dispatch(at(150, 150));
-        // svg left 0 + margin 48 + box right 199.5 + gap 8; top: margin 24 +
-        // box top 100.5.
-        expect(layerHost().style.left).toBe('255.5px');
-        expect(layerHost().style.top).toBe('124.5px');
-      } finally {
-        widthSpy.mockRestore();
-      }
-    });
   });
 
   describe('placement after the card commits', () => {
@@ -1272,6 +1253,31 @@ describe('ChartTooltip cell mode', () => {
         expect(layerHost().style.left).toBe('155.5px');
         expect(layerHost().style.top).toBe('124.5px');
       });
+    });
+
+    it('opens the card before it reads the chart box, so an open costs one layout', () => {
+      const order: string[] = [];
+      const show = HTMLElement.prototype.showPopover;
+      const rect = Element.prototype.getBoundingClientRect;
+      HTMLElement.prototype.showPopover = function (this: HTMLElement) {
+        order.push('open');
+        show?.call(this);
+      };
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        order.push('read');
+        return rect.call(this);
+      };
+      try {
+        const {harness} = renderCells();
+        order.length = 0;
+        harness.dispatch(at(150, 50));
+        expect(card().textContent).toBe('10Mon2');
+        expect(order[0]).toBe('open');
+        expect(order).toContain('read');
+      } finally {
+        HTMLElement.prototype.showPopover = show;
+        Element.prototype.getBoundingClientRect = rect;
+      }
     });
 
     it('moves the card and the tint with the plot when the cell stays', () => {
