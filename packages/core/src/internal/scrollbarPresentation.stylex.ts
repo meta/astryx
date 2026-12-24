@@ -26,8 +26,11 @@ export const scrollbarPresentationStyles = stylex.create({
       '@media (forced-colors: active)': 'auto',
     },
   },
+  // A drawn scrollbar has no platform indicator to give way to. It is not
+  // hidden from the accessibility tree.
   drawnTrack: {
     backgroundColor: 'transparent',
+    pointerEvents: {default: null, '@media (pointer: coarse)': 'none'},
   },
   drawnThumb: {
     backgroundColor: {
@@ -37,6 +40,10 @@ export const scrollbarPresentationStyles = stylex.create({
     forcedColorAdjust: {
       default: null,
       '@media (forced-colors: active)': 'none',
+    },
+    opacity: {
+      default: null,
+      '@media (pointer: coarse)': {default: 0, ':focus-visible': 1},
     },
   },
 });

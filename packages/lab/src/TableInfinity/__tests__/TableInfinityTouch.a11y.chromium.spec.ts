@@ -117,3 +117,41 @@ test('a finger drag moves the table, not the page', async ({browser}) => {
     await context.close();
   }
 });
+
+test('under a coarse pointer the drawn scrollbar takes no touches and shows only with keyboard focus', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: {width: 390, height: 844},
+  });
+  const page = await context.newPage();
+  try {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [
+        {name: 'pointer', value: 'coarse'},
+        {name: 'any-pointer', value: 'coarse'},
+      ],
+    });
+    await page.goto(
+      `${server.origin}/iframe.html?id=lab-infinitytable--archive&viewMode=story`,
+    );
+    const thumb = page.getByRole('scrollbar', {name: 'Scroll rows'});
+    await expect(thumb).toBeAttached();
+    const read = () =>
+      thumb.evaluate(node => ({
+        opacity: getComputedStyle(node).opacity,
+        trackPointerEvents: node.parentElement
+          ? getComputedStyle(node.parentElement).pointerEvents
+          : null,
+      }));
+    expect(await read()).toEqual({opacity: '0', trackPointerEvents: 'none'});
+    await page.keyboard.press('Tab');
+    await thumb.focus();
+    await expect.poll(async () => (await read()).opacity).toBe('1');
+  } finally {
+    await context.close();
+  }
+});
