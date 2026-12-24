@@ -12,7 +12,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import {act, cleanup, render, screen, within} from '@testing-library/react';
-import type {ComponentProps} from 'react';
+import type {ComponentProps, ReactNode} from 'react';
 import type * as Charts from '@astryxdesign/charts';
 import {afterEach, expect, it, vi} from 'vitest';
 import GroupedStackedBarChart from '../components/docs/chart-types-examples/GroupedStackedBarChart';
@@ -23,6 +23,7 @@ const chartProps = vi.hoisted(
     [] as Array<{
       series: RecordedSeries[];
       legend?: unknown;
+      tooltip?: unknown;
     }>,
 );
 
@@ -112,4 +113,54 @@ it("lists each channel once in the legend, in its bars' colors", () => {
       selector: 'span',
     }),
   ).toBeInTheDocument();
+});
+
+it('groups the tooltip by year, with Online and In-store in each and no total', () => {
+  renderMeasured();
+  const {series, tooltip} = chartProps.at(-1) ?? {series: []};
+  const renderCard = (
+    tooltip as {render?: (x: unknown, rows: unknown[]) => ReactNode}
+  )?.render;
+  expect(renderCard).toBeTypeOf('function');
+  const values: Record<string, number> = {
+    previousOnline: 49,
+    previousStore: 24,
+    online: 64,
+    store: 30,
+  };
+  const rows = series.map(item => ({
+    key: item.key,
+    label: item.label ?? item.key,
+    color: String(item.color),
+    type: 'bar',
+    value: values[item.key],
+    formattedValue: String(values[item.key]),
+  }));
+  cleanup();
+  render(<>{renderCard?.('Sneakers', rows)}</>);
+  expect(screen.getByText('Sneakers')).toBeInTheDocument();
+  expect(screen.getByText('2025')).toBeInTheDocument();
+  expect(screen.getByText('2026')).toBeInTheDocument();
+  expect(screen.getAllByText('Online')).toHaveLength(2);
+  expect(screen.getAllByText('In-store')).toHaveLength(2);
+  // Reading order pairs each value with its year and channel.
+  expect(
+    screen
+      .getAllByText(/^(Sneakers|2025|2026|Online|In-store|\d+)$/)
+      .map(node => node.textContent),
+  ).toEqual([
+    'Sneakers',
+    '2025',
+    'Online',
+    '49',
+    'In-store',
+    '24',
+    '2026',
+    'Online',
+    '64',
+    'In-store',
+    '30',
+  ]);
+  expect(screen.queryByText(/total/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('2025 Online')).not.toBeInTheDocument();
 });

@@ -6,9 +6,13 @@ import {
   Chart,
   ChartAxis,
   ChartGrid,
+  ChartSwatch,
   bar,
   useChartColors,
+  type TooltipSeriesValue,
 } from '@astryxdesign/charts';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Text} from '@astryxdesign/core/Text';
 
 const data = [
   {
@@ -33,6 +37,50 @@ const data = [
     previousStore: 26,
   },
 ];
+
+const years = [
+  {year: '2025', online: 'previousOnline', store: 'previousStore'},
+  {year: '2026', online: 'online', store: 'store'},
+];
+
+// The default card lists four rows. This one groups them by year, with the
+// default card's text styles and swatches.
+function YearTooltip(
+  product: unknown,
+  rows: TooltipSeriesValue[],
+  online: string,
+  store: string,
+) {
+  const rowFor = (key: string) => rows.find(row => row.key === key);
+  return (
+    <VStack gap={2}>
+      <Text type="body" weight="semibold">
+        {String(product)}
+      </Text>
+      {years.map(({year, ...keys}) => (
+        <VStack key={year} gap={1}>
+          <Text type="supporting" weight="semibold" color="primary">
+            {year}
+          </Text>
+          {(
+            [
+              ['Online', online, rowFor(keys.online)],
+              ['In-store', store, rowFor(keys.store)],
+            ] as const
+          ).map(([channel, color, row]) => (
+            <HStack key={channel} gap={2} vAlign="center">
+              <ChartSwatch color={color} variant="square" />
+              <Text type="supporting">{channel}</Text>
+              <Text type="supporting" weight="semibold">
+                {row?.formattedValue ?? 'No data'}
+              </Text>
+            </HStack>
+          ))}
+        </VStack>
+      ))}
+    </VStack>
+  );
+}
 
 export default function GroupedStackedBarChart() {
   // Color by channel, the same in both years, so readers compare each channel
@@ -85,7 +133,9 @@ export default function GroupedStackedBarChart() {
           {label: 'In-store', color: store, type: 'bar'},
         ],
       }}
-      tooltip
+      tooltip={{
+        render: (product, rows) => YearTooltip(product, rows, online, store),
+      }}
       series={series}
     />
   );
