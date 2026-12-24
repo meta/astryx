@@ -408,7 +408,7 @@ export const docs = {
             ],
             [
               'Bar',
-              'Fill with the series color. Use `--radius-inner` (6px in Neutral, 4px in the base theme, before the cap) on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
+              'Fill with the series color. Use `--radius-inner` (4px in the base theme and, at a 16px root, 6px in Neutral, before the cap) on the end away from the baseline and apply the shared corner limit ("Corner radius limits" under "Chart styling" in this guide). Keep the baseline square and the bar length unchanged.',
               '`--radius-inner` corners, within the corner limit',
               'Series color',
             ],
@@ -754,7 +754,7 @@ export const docs = {
             ],
             [
               'ReferenceLine `label`',
-              'Keep the label at the end of the line. Where it would cover a bar, render it through `content` with a `--color-background-surface` backing, as the `TargetLabel` in the example above does, instead of moving it off the line.',
+              'Keep the label at the end of the line. Where it would cover a bar, pass a label element with a `--color-background-surface` backing as `label`, as the `TargetLabel` in the example above does, instead of moving it off the line.',
             ],
             [
               'ReferenceLine layer',
