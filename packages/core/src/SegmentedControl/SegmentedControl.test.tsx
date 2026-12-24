@@ -2266,10 +2266,8 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     ].map(hint =>
       [...hint.querySelectorAll('kbd')].map(key => key.textContent),
     );
-    expect(openHints).toEqual([
-      ['←', '→'],
-      ['←', '→'],
-    ]);
+    // Only the innermost group's hint shows when keyboard groups nest.
+    expect(openHints).toEqual([['←', '→']]);
   });
 
   it('closes the keyboard hint on an arrow press the enclosing vertical toolbar handles', async () => {
