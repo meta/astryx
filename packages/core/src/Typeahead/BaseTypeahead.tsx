@@ -8,8 +8,8 @@
  * @output Exports BaseTypeahead. Empty feedback belongs to the current
  *   settled query. Focus bootstraps a replaced search source. A source shows
  *   partial lists through context.update, and later lists only append. A
- *   dismissed popup stays closed while pending work settles. The field owns
- *   and cancels a deferred pointer show
+ *   dismissed popup stays closed while pending work settles. A show asked for
+ *   during a press on the field runs after the release
  * @position Core implementation; used by Typeahead and Tokenizer
  *
  * Pure combobox engine: input, search, keyboard navigation, dropdown.
@@ -92,6 +92,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {subscribeInput} from '../utils/inputStream';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -873,10 +874,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     onLoadingChangeRef.current?.(next);
   }, []);
 
-  // Track active pointer to defer popover.show() past click events, so a
-  // list that opens during a press starts its outside-press watch after that
-  // press ends and never judges it.
-  const pointerActiveRef = useRef(false);
+  // A list that opens during a press on the field waits for the release, so
+  // its outside-press watch starts after that press ends and never judges it.
+  const pressRef = useRef<{
+    isShowPending: boolean;
+    unsubscribe: () => void;
+  } | null>(null);
   const showFrameRef = useRef<number | null>(null);
 
   // Whether the input was ALREADY the active element the moment the current
@@ -956,19 +959,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     }
   }
 
-  // Includes a show deferred during a press, until it runs or is cancelled.
-  const isShowingRef = useRef(false);
-  const cancelShowFrame = useCallback(() => {
-    if (showFrameRef.current == null) {
-      return;
-    }
-    cancelAnimationFrame(showFrameRef.current);
-    showFrameRef.current = null;
-    isShowingRef.current = false;
-  }, []);
-  // The browser's pending animation frame must not outlive the field.
-  useEffect(() => cancelShowFrame, [cancelShowFrame]);
-
   // Results that arrive from a replaced source must not land in the new
   // source's menu, so the replacement starts a new generation. That happens
   // when the replacement commits, not in render. React can render a
@@ -1007,7 +997,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // hand then answer older text, so the generation moves past them and the
   // next open searches what the field holds.
   const dismiss = useCallback(() => {
-    cancelShowFrame();
     dismissedRef.current = true;
     // The cancelled search's rejection is not a failed answer.
     closedGenRef.current = searchGenRef.current;
@@ -1021,7 +1010,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     }
     searchSource.cancel?.();
     setLoading(false);
-  }, [searchSource, setLoading, cancelShowFrame]);
+  }, [searchSource, setLoading]);
+
+  // True from the moment the list is asked to open until it closes, including
+  // a show deferred past the active click, so committed values that change in
+  // the same event that opened the list still reload it.
+  const isShowingRef = useRef(false);
 
   // Set by the handle's `open()`. A pick reads it to keep the menu open. The
   // open runs after the commit, so it uses the menu the caller rendered in
@@ -1166,18 +1160,17 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
 
   const hideList = useCallback(() => {
     if (!isDialogMenuRef.current) {
-      cancelShowFrame();
       popover.hide();
     }
-  }, [popover, cancelShowFrame]);
+  }, [popover]);
   // The latest hideList, read by the effect that runs when the field becomes
   // disabled, as an effect event.
   const hideListRef = useRef(hideList);
   useIsomorphicLayoutEffect(() => {
     hideListRef.current = hideList;
   });
-  // Show the layer, deferring past the active click if a pointer is down
-  // (see pointerActiveRef).
+  // Show the layer, or during a press on the field, after its release (see
+  // pressRef).
   // Read at show time, so a search or bootstrap that settles after the field
   // became disabled does not open the list.
   const isDisabledRef = useRef(isDisabled);
@@ -1186,7 +1179,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     if (!isDisabled) {
       return;
     }
-    cancelShowFrame();
     // Search work scheduled or in flight when the field became disabled is
     // dropped: a later answer lists, announces and spins nothing. Bumping the
     // generation fails its checks.
@@ -1204,31 +1196,87 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     if (isFocusListKeptRef.current) {
       hideListRef.current();
     }
-  }, [isDisabled, cancelShowFrame]);
+  }, [isDisabled]);
   const showLayer = useCallback(() => {
     if (isDisabledRef.current || isDialogMenuRef.current) {
       return;
     }
-    cancelShowFrame();
     isShowingRef.current = true;
-    if (pointerActiveRef.current && !popover.isOpen) {
-      const sourceGen = sourceGenRef.current;
-      showFrameRef.current = requestAnimationFrame(() => {
-        showFrameRef.current = null;
-        if (
-          isDisabledRef.current ||
-          isDialogMenuRef.current ||
-          sourceGenRef.current !== sourceGen
-        ) {
-          isShowingRef.current = false;
-          return;
-        }
-        popover.show();
-      });
+    if (pressRef.current != null) {
+      pressRef.current.isShowPending = true;
     } else {
       popover.show();
     }
-  }, [popover, cancelShowFrame]);
+  }, [popover]);
+
+  const trackPress = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      pressRef.current?.unsubscribe();
+      const view = event.currentTarget.ownerDocument.defaultView ?? window;
+      const {pointerId} = event;
+      const end = (isReleased: boolean) => {
+        const press = pressRef.current;
+        if (press !== thisPress) {
+          return;
+        }
+        press.unsubscribe();
+        pressRef.current = null;
+        if (!press.isShowPending) {
+          return;
+        }
+        if (!isReleased) {
+          isShowingRef.current = false;
+          return;
+        }
+        if (showFrameRef.current != null) {
+          cancelAnimationFrame(showFrameRef.current);
+        }
+        showFrameRef.current = requestAnimationFrame(() => {
+          showFrameRef.current = null;
+          if (
+            isShowingRef.current &&
+            !isDisabledRef.current &&
+            !isDialogMenuRef.current
+          ) {
+            popover.show();
+          }
+        });
+      };
+      const stopRelease = subscribeInput(view, 'pointerup', released => {
+        if (released.pointerId === pointerId) {
+          end(true);
+        }
+      });
+      const stopCancel = subscribeInput(view, 'pointercancel', cancelled => {
+        if (cancelled.pointerId === pointerId) {
+          end(false);
+        }
+      });
+      const thisPress = {
+        isShowPending: false,
+        unsubscribe: () => {
+          stopRelease();
+          stopCancel();
+        },
+      };
+      pressRef.current = thisPress;
+    },
+    [popover],
+  );
+
+  const endPressOnDetach = useCallback((input: HTMLInputElement | null) => {
+    if (input == null) {
+      return;
+    }
+    return () => {
+      pressRef.current?.unsubscribe();
+      pressRef.current = null;
+      if (showFrameRef.current != null) {
+        cancelAnimationFrame(showFrameRef.current);
+        showFrameRef.current = null;
+      }
+    };
+  }, []);
 
   // Set up anchor on the provided anchorRef or fall back to the input itself
   useEffect(() => {
@@ -1990,8 +2038,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       if (
         !popover.isOpen &&
         !loadingRef.current &&
-        searchTimeoutRef.current == null &&
-        showFrameRef.current == null
+        searchTimeoutRef.current == null
       ) {
         return;
       }
@@ -2031,9 +2078,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         return;
       }
 
-      // A press without a click must not defer a later keyboard open.
-      pointerActiveRef.current = false;
-
       // A focusable-disabled field opens no list and picks nothing; it only
       // lets a list that was open before it became disabled close.
       if (isDisabled) {
@@ -2055,12 +2099,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         if (isDialogMenu) {
           return;
         }
-        // Dismissal also cancels a pointer show that has not reached its frame.
+        // Escape before the first list shows still dismisses: the answer of a
+        // search that runs or waits on its debounce must not open the popup.
         if (
-          (e.key === 'Escape' || e.key === 'Tab') &&
-          (showFrameRef.current != null ||
-            (e.key === 'Escape' &&
-              (loadingRef.current || searchTimeoutRef.current != null)))
+          e.key === 'Escape' &&
+          (loadingRef.current || searchTimeoutRef.current != null)
         ) {
           dismiss();
           return;
@@ -2217,11 +2260,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         setOpenRequest(request => request + 1);
       },
       close() {
-        cancelShowFrame();
         popover.hide();
       },
     }),
-    [popover, pressedOpenerRef, cancelShowFrame],
+    [popover, pressedOpenerRef],
   );
 
   const handledOpenRequestRef = useRef(openRequest);
@@ -2458,10 +2500,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       )}
     </div>
   );
-  const closeMenu = () => {
-    cancelShowFrame();
-    popover.hide();
-  };
+  const closeMenu = () => popover.hide();
   let menuContent: ReactNode = listbox;
   if (menu?.role === 'dialog') {
     // The popover itself is the named dialog (usePopover's dialog role).
@@ -2481,7 +2520,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       <input
         {...fieldEditorProps}
         {...rest}
-        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
+        ref={useMergedRefs(
+          ref,
+          inputRef,
+          fallbackAnchorRef,
+          placeOpeningCaret,
+          endPressOnDetach,
+        )}
         id={inputId}
         type="text"
         role="combobox"
@@ -2512,13 +2557,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           wasAlreadyFocusedRef.current =
             event.currentTarget.ownerDocument.activeElement ===
             event.currentTarget;
-          pointerActiveRef.current = true;
+          trackPress(event);
         }, onPointerDownProp)}
         onFocus={composeEventHandlers(handleFocus, onFocusProp)}
-        onClick={composeEventHandlers(() => {
-          handleClick();
-          pointerActiveRef.current = false;
-        }, onClickProp)}
+        onClick={composeEventHandlers(handleClick, onClickProp)}
         onBlur={composeEventHandlers(handleBlur, onBlurProp)}
         onKeyDown={
           trailingKeyDown
