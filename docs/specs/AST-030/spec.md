@@ -484,9 +484,10 @@ they are separately named.
   longest wait looks once more and starts only if no other pull-request run
   started at its longest wait in the last ten minutes and no run that waited
   longer still waits; otherwise it stops with "CI is full: re-run all jobs or
-  push later", and its required checks report the stopped run. A run stopped
-  for no room fails its waiting job, so a re-run of its failed jobs waits again
-  from the start. A pull request that may not run CI admits nothing, and
+  push later", and its required checks report the stopped run. A pull-request
+  run stopped for no room fails no job (FR7), so a re-run of all its jobs waits
+  again from the start; another run stopped for no room fails its waiting job,
+  so a re-run of its failed jobs does. A pull request that may not run CI admits nothing, and
   waiting never fails a job, so every required context reports as before. A
   tool that grants CI capacity reads it through the same count admission uses
   (`.github/actions/ci-admission/count.mjs`), with no count of its own. A look reads each CI or Main run's jobs in pages of 100, so a run of up to 100 jobs costs DEC-16's one call. When GitHub answers 502 or 504 to a page, the look reads that run again in pages of 30, then 15, then 1, until it holds every job GitHub counts. A job that still fails alone, any other failure, or a read that keeps fewer jobs than GitHub counts fails the look as any failed lookup does. The contributor class of FR29 is granted by the capacity tool before this admission; its runs are then admitted like any pull request run.

@@ -93,7 +93,11 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
   const needed = [jobNeeds].flat().map(id => needs[id] ?? {result: 'success'});
   const succeeded = needed.every(need => need.result === 'success');
   const all = new Proxy(needs, {
-    get: (target, key) => target[key] ?? {result: 'success', outputs: {}},
+    get: (target, key) =>
+      target[key] ?? {
+        result: 'success',
+        outputs: key === 'admission' ? {go: 'true'} : {},
+      },
   });
   return Boolean(
     Function(
@@ -139,12 +143,17 @@ function heavyCi(github) {
 function starts(id, github, {others = 'success'} = {}) {
   const job = ci.jobs[id];
   const needs = Object.fromEntries(
-    [job.needs ?? []]
-      .flat()
-      .map(need => [
-        need,
-        need === 'heavy-ci' ? heavyCi(github) : {result: others, outputs: {}},
-      ]),
+    [job.needs ?? []].flat().map(need => [
+      need,
+      need === 'heavy-ci'
+        ? heavyCi(github)
+        : {
+            result: others,
+            // A succeeded admission admits the run.
+            outputs:
+              need === 'admission' && others === 'success' ? {go: 'true'} : {},
+          },
+    ]),
   );
   return evaluate(job.if, {github, needs, jobNeeds: job.needs ?? []});
 }
@@ -488,18 +497,16 @@ describe("heavy-ci's skip on every other run", () => {
           ),
         );
       results[id] = {
-        // When CI is full, admission fails at its first step.
-        result: !runs
-          ? 'skipped'
-          : id === 'admission' && full
-            ? 'failure'
-            : 'success',
+        // When room finds CI full, admission skips, and no job reads `go`.
+        result: runs ? 'success' : 'skipped',
         outputs:
           id === 'run-labels'
             ? {a11y: 'true', rtl: 'true', visual: 'true'}
             : id === 'room'
               ? {full: String(full)}
-              : {},
+              : id === 'admission' && runs
+                ? {go: 'true'}
+                : {},
       };
     }
     return results;
@@ -531,7 +538,7 @@ describe("heavy-ci's skip on every other run", () => {
     github.event.pull_request.head.repo.full_name = 'someone/astryx';
     github.event.pull_request.labels = [{name: 'ci:run'}];
     const results = plan(github, {}, {full: true});
-    expect(results.admission.result).toBe('failure');
+    expect(results.admission.result).toBe('skipped');
     expect(results['heavy-ci'].result).toBe('skipped');
     // test-native-swift always runs to report its runner, as on main.
     for (const id of HEAVY.filter(item => item !== 'test-native-swift'))

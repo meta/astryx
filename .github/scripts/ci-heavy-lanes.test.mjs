@@ -400,7 +400,7 @@ describe('visual, accessibility and RTL owners', () => {
     // It runs for the release check too, so its owners' needs succeed there.
     // `!cancelled()` keeps it running when heavy-ci skips.
     expect(ungated(gate.if)).toBe(
-      "!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
+      "!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
     );
   });
 
