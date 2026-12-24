@@ -2182,6 +2182,43 @@ describe('ChartTooltip touch input', () => {
       },
     );
 
+    it('ends on a scroll in an iframe whose document holds the chart', () => {
+      // The chart's nodes belong to the iframe's window, where this window's
+      // classes do not match them.
+      const frame = document.body.appendChild(document.createElement('iframe'));
+      const doc = frame.contentDocument!;
+      // The iframe's window gets the same test stubs as this one.
+      const view = frame.contentWindow as unknown as typeof window;
+      Object.assign(view.SVGElement.prototype, {
+        getScreenCTM: svgElementProto.getScreenCTM,
+      });
+      Object.assign(view.SVGSVGElement.prototype, {
+        createSVGPoint: svgRootProto.createSVGPoint,
+      });
+      Object.assign(view.HTMLElement.prototype, {
+        showPopover: HTMLElement.prototype.showPopover,
+        hidePopover: HTMLElement.prototype.hidePopover,
+      });
+      const host = doc.body.appendChild(doc.createElement('div'));
+      const shadow = host.attachShadow({mode: 'open'});
+      const scroller = shadow.appendChild(doc.createElement('div'));
+      const mount = scroller.appendChild(doc.createElement('div'));
+      try {
+        const {plot} = renderChart({}, mount);
+        expect(plot instanceof Node).toBe(false);
+        tap(plot, X.Feb);
+        expect(shown(shadow)).toBe('Feb7');
+        fireEvent.scroll(scroller);
+        expect(shown(shadow)).toBeNull();
+        tap(plot, X.Feb);
+        expect(shown(shadow)).toBe('Feb7');
+        fireEvent.scroll(doc);
+        expect(shown(shadow)).toBeNull();
+      } finally {
+        frame.remove();
+      }
+    });
+
     it('ends on a scroll of a shadow scroller that a chart is slotted into', () => {
       const host = document.body.appendChild(document.createElement('div'));
       const root = host.attachShadow({mode: 'open'});

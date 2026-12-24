@@ -55,6 +55,9 @@ import {useLayerDismissal} from '@astryxdesign/core/Layer';
 import {watchOutsidePress} from '@astryxdesign/core/internal/outside-press';
 import {
   containsAlongFlatTree,
+  isDocument,
+  isNode,
+  isShadowRoot,
   parentAcrossShadow,
 } from '@astryxdesign/core/internal/flat-tree';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
@@ -296,15 +299,17 @@ function watchContainingScroll(plot: Element, onScroll: () => void) {
   const targets = new Set<Document | ShadowRoot>([plot.ownerDocument]);
   for (let at: Node | null = plot; at; at = parentAcrossShadow(at)) {
     const root = at.getRootNode();
-    if (root instanceof ShadowRoot) {
+    if (isShadowRoot(root)) {
       targets.add(root);
     }
   }
   const handle = (event: Event) => {
     const target = event.target;
+    // The plot can belong to another window's document, such as an
+    // iframe's, so the checks read node types, not this window's classes.
     if (
-      target instanceof Document ||
-      (target instanceof Node && containsAlongFlatTree(target, plot))
+      isDocument(target) ||
+      (isNode(target) && containsAlongFlatTree(target, plot))
     ) {
       onScroll();
     }
@@ -888,7 +893,7 @@ export function ChartTooltip({
       plot,
       (path: ReadonlyArray<EventTarget>) => path.includes(plot),
       endTouchSelection,
-      {closesOnPan: true, root: root instanceof ShadowRoot ? root : null},
+      {closesOnPan: true, root: isShadowRoot(root) ? root : null},
     );
     const stopScroll = watchContainingScroll(plot, endTouchSelection);
     keptCleanupRef.current = () => {
