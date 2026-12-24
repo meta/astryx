@@ -14,6 +14,21 @@ export function isBandScale(scale: ChartScale): scale is ScaleBand<string> {
   return typeof scale === 'function' && 'bandwidth' in scale;
 }
 
+/**
+ * The smallest positive difference between neighbours in `sorted`, an
+ * ascending list; null when there is none. Equal neighbours are skipped.
+ */
+export function smallestPositiveGap(sorted: readonly number[]): number | null {
+  let gap = Infinity;
+  for (let i = 1; i < sorted.length; i++) {
+    const d = sorted[i] - sorted[i - 1];
+    if (d > 0 && d < gap) {
+      gap = d;
+    }
+  }
+  return Number.isFinite(gap) ? gap : null;
+}
+
 /** Whether a raw value is missing: null, undefined, a boolean or a blank string. */
 export function isMissingValue(raw: unknown): boolean {
   return (

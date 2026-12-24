@@ -12,6 +12,7 @@
 
 import {CATEGORY_PADDING, GROUP_GUTTER, TINT_PAD} from './barSpacing';
 import {timeInstant} from './timeScale';
+import {smallestPositiveGap} from './utils';
 
 /**
  * The distinct instants of the rows that take part in the bar width budget:
@@ -37,15 +38,6 @@ export function barInstants(
     }
   }
   return [...seen].sort((a, b) => a - b);
-}
-
-/** The smallest positive difference between ascending distinct instants. */
-export function smallestGap(instants: readonly number[]): number | null {
-  let gap = Infinity;
-  for (let i = 1; i < instants.length; i++) {
-    gap = Math.min(gap, instants[i] - instants[i - 1]);
-  }
-  return Number.isFinite(gap) ? gap : null;
 }
 
 export interface TimeBarBudget {
@@ -94,7 +86,7 @@ export function timeBarBudget({
     const collapsed = !(width - 2 * inset > 0) && domain[0] !== domain[1];
     return {inset, groupWidth: collapsed ? 0 : groupWidth};
   }
-  const gap = smallestGap(instants) ?? 0;
+  const gap = smallestPositiveGap(instants) ?? 0;
   const span = Math.abs(domain[1] - domain[0]);
   if (!(gap > 0) || !(span > 0)) {
     return {inset: Math.min(half, other), groupWidth: 0};

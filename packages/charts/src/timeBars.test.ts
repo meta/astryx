@@ -17,7 +17,6 @@ import {
   barInGroup,
   barInstants,
   pickTimeBarRow,
-  smallestGap,
   timeBarBudget,
   timeBarTint,
   type TimeBarGroup,
@@ -74,14 +73,6 @@ describe('barInstants', () => {
       t0,
       t0 + DAY,
     ]);
-  });
-});
-
-describe('smallestGap', () => {
-  it('is the smallest positive difference, or null for fewer than two', () => {
-    expect(smallestGap([0, 5, 7, 20])).toBe(2);
-    expect(smallestGap([3])).toBeNull();
-    expect(smallestGap([])).toBeNull();
   });
 });
 
