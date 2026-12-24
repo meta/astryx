@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Meta Platforms, Inc. and affiliates. -->
+<!-- View tags of the sticky-header cover row (accessibility/AstryxCoverRowView.kt): the rows of one list and whether TalkBack's focus holds their trees. -->
+<resources>
+    <item name="astryx_cover_list" type="id" />
+</resources>

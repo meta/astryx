@@ -24,6 +24,7 @@ import {isAndroid} from '../../platform/constants';
 import {useScreenBaseInsets, useScreenInsets} from '../core/insets';
 import {useHeaderSearchInset} from '../stack/HeaderSearchField';
 import {useScreenAndroidTopUnderBars} from './screen';
+import {StickyCoverContext, StickyHeaderRowContext} from './stickyCover';
 import {StickyScrollContext} from './stickyScroll';
 
 type StickyHeaderComponentType = NonNullable<
@@ -106,6 +107,7 @@ export function ScreenStickyHeader({
   nativeID,
 }: StickyHeaderProps): React.ReactNode {
   const screenValue = React.useContext(StickyScrollContext);
+  const cover = React.useContext(StickyCoverContext);
   const band = useStickyBand();
   const value = React.useMemo(
     () =>
@@ -141,11 +143,32 @@ export function ScreenStickyHeader({
     );
   }, [value, layout, nextY, inverted, scrollViewHeight]);
 
-  // The pinned translation mirrored into the shadow tree (debounced) so a press on a pinned header lands on it.
+  // The pinned translation mirrored into the shadow tree (debounced) so a press on a pinned header lands on it. A header
+  // pinned against the screen's value also publishes its bottom edge to the screen's cover (stickyCover.tsx). Rows under
+  // that edge leave the accessibility order.
   const [settled, setSettled] = React.useState<number | null>(null);
+  const token = React.useRef<object>({}).current;
+  const layoutRef = React.useRef<{y: number; height: number} | null>(null);
+  const mountedRef = React.useRef(false);
+  const covers = cover !== null && screenValue !== null && inverted !== true;
+  const publishCover = (translation: number | null) => {
+    if (!covers) {
+      return;
+    }
+    const at = layoutRef.current;
+    cover.publish(
+      token,
+      at !== null && translation !== null && translation > 0
+        ? at.y + translation + at.height
+        : null,
+    );
+  };
+  const publishRef = React.useRef(publishCover);
+  publishRef.current = publishCover;
   React.useEffect(() => {
     if (typeof translateY === 'number') {
       setSettled(null);
+      publishRef.current(null);
       return undefined;
     }
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -153,7 +176,13 @@ export function ScreenStickyHeader({
       if (timer !== null) {
         clearTimeout(timer);
       }
-      timer = setTimeout(() => setSettled(next), isAndroid() ? 15 : 64);
+      timer = setTimeout(
+        () => {
+          setSettled(next);
+          publishRef.current(next);
+        },
+        isAndroid() ? 15 : 64,
+      );
     });
     return () => {
       translateY.removeListener(id);
@@ -165,8 +194,17 @@ export function ScreenStickyHeader({
 
   const ref = React.useCallback(
     (node: (Instance & object) | null) => {
+      // Animated gives the ref again (null, then the node) when its props change; only a node that stays gone takes its
+      // edge with it.
+      mountedRef.current = node !== null;
       if (node !== null) {
         node.setNextHeaderY = setNextY;
+      } else if (cover !== null) {
+        queueMicrotask(() => {
+          if (!mountedRef.current) {
+            cover.publish(token, null);
+          }
+        });
       }
       if (typeof forwardedRef === 'function') {
         forwardedRef(node as never);
@@ -174,7 +212,7 @@ export function ScreenStickyHeader({
         (forwardedRef as {current: unknown}).current = node;
       }
     },
-    [forwardedRef],
+    [forwardedRef, cover, token],
   );
 
   const child = React.Children.only(children) as React.ReactElement<{
@@ -182,10 +220,13 @@ export function ScreenStickyHeader({
     onLayout?: ((event: LayoutChangeEvent) => void) | undefined;
   }>;
   const onHeaderLayout = (event: LayoutChangeEvent) => {
-    setLayout({
+    const next = {
       y: event.nativeEvent.layout.y,
       height: event.nativeEvent.layout.height,
-    });
+    };
+    layoutRef.current = next;
+    setLayout(next);
+    publishCover(settled);
     onLayout(event);
     child.props.onLayout?.(event);
   };
@@ -199,7 +240,9 @@ export function ScreenStickyHeader({
       passthroughAnimatedPropExplicitValues={
         settled !== null ? {style: {transform: [{translateY: settled}]}} : null
       }>
-      {React.cloneElement(child, {onLayout: undefined, style: styles.fill})}
+      <StickyHeaderRowContext.Provider value={token}>
+        {React.cloneElement(child, {onLayout: undefined, style: styles.fill})}
+      </StickyHeaderRowContext.Provider>
     </Animated.View>
   );
 }

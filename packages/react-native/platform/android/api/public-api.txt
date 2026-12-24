@@ -428,6 +428,7 @@ fun org.astryx.platform.seam.AstryxClipboardModule.getString  # native seam, gen
 fun org.astryx.platform.seam.AstryxClipboardModule.isSupported  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxClipboardModule.setString  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxClipboardModule.write  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+fun org.astryx.platform.seam.AstryxCoverRowViewHost.didUpdateProps  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxDatePickerEvents.onEditingChange  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxDatePickerEvents.onPickerSize  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 fun org.astryx.platform.seam.AstryxDatePickerEvents.onPillPress  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -794,6 +795,8 @@ interface org.astryx.platform.seam.AstryxBarcodeModule  # native seam, generated
 interface org.astryx.platform.seam.AstryxCameraViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxCameraViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxClipboardModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxCoverRowViewEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+interface org.astryx.platform.seam.AstryxCoverRowViewHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxDatePickerEvents  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxDatePickerHost  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 interface org.astryx.platform.seam.AstryxDatePickerModule  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
@@ -2109,6 +2112,7 @@ var org.astryx.platform.seam.AstryxCameraViewHost.mode  # native seam, generated
 var org.astryx.platform.seam.AstryxCameraViewHost.scanRegion  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxCameraViewHost.torch  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxCameraViewHost.zoom  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+var org.astryx.platform.seam.AstryxCoverRowViewHost.coverBottom  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDatePickerHost.appearance  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDatePickerHost.colorScheme  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 var org.astryx.platform.seam.AstryxDatePickerHost.eventSink  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds

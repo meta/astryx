@@ -722,7 +722,8 @@ export function StackHostView({
                             {/* Where the screen's sticky section headers pin (chrome/stickyScroll): the native bar's edge, which a large title moves. */}
                             <ScreenStickyProvider
                               routeKey={route.key}
-                              largeTravel={collapses ? LARGE_TITLE_TRAVEL : 0}>
+                              largeTravel={collapses ? LARGE_TITLE_TRAVEL : 0}
+                              focused={active && activeIndex === top}>
                               <HeaderSearch
                                 options={
                                   render === 'system' &&
