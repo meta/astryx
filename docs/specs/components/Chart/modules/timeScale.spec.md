@@ -47,7 +47,8 @@ references:
     "packages/charts/src/ChartAxis.tsx",
     "packages/charts/src/ChartGrid.tsx",
     "packages/charts/src/ChartTooltip.tsx",
-    "packages/charts/src/marks/bar.tsx"
+    "packages/charts/src/marks/bar.tsx",
+    "packages/charts/src/barSpacing.ts"
   ]
 }
 ```
@@ -96,6 +97,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   its tick instants (FR4), and the `xTimezoneID` option and the timezone of
   the ticks (FR5).
 - Time-bar group budgets, offsets, compatible series and inspection geometry (FR6, FR10).
+- The package-internal module `barSpacing.ts`, which holds the category band padding, the group gutter and the hover tint reach that category bars and time bars share (DEC-11).
 - What the time axis is to every reader of the chart's x scale (FR7), and the
   tick value a `formatTick` receives on a time axis (FR8).
 
@@ -221,6 +223,7 @@ An interval fits when it contributes at least one interior label and all its non
 | FR8       | `ChartAxis.test.tsx`                                                                                                                                                                        | a `formatTick` that records its arguments and call count during fitting, resize and hover                                                                                                                                                                                                                                       | a tick passed as a number, more than one call per generated tick in each axis fit or a call due to hover alone fails                                                                                                                                               |
 | FR9       | Browser and independent calendar fixtures                                                                                                                                                   | daily, monthly, irregular, DST, labels widening after context, narrow endpoints, a first end that cannot fit beside a narrow left inset while the other generated labels fit, a lone fitting interior tick, an omitted end that starts to fit with and without a cap, caps and resize                                           | a second baseline, angle, arbitrary stride, missing fitting singleton, generated labels dropped beside an omitted end although they and the full list fit, or label-driven grid change fails                                                                       |
 | FR10, AR2 | Group and inspection fixtures, browser and accessibility tree                                                                                                                               | missing dates, duplicate instants (a line-only row before a bar-only row), side-by-side and stacked bars, bar and line, hover disabled, a kept touch selection, Core's base theme and Neutral, close pairs, reversed domain, keyboard and table bounds                                                                          | a card that borrows values across rows, a per-bar tint, a tint other than hoverTint FR1 or a radius other than barShape FR2, a tint removed after a touch lift, incorrect midpoint, lost line dot, wrong card row, new focus stop or invented keyboard route fails |
+| DEC-11    | `timeBars.test.ts` and `ChartTooltip.test.tsx` cross-path parity cases                                                                                                                      | band width and group split through Chart's layout and the bar mark, and the tint reach through `ChartTooltip`, at evenly spaced instants                                                                                                                                                                                        | a path that keeps its own padding, gutter or tint reach fails                                                                                                                                                                                                      |
 
 ## Decision log
 
@@ -325,6 +328,15 @@ Rejected: current color with a fixed 4 px radius, because it ignores the theme's
 The first or last label is often a few pixels short of room at the chart's edge, for example beside a narrow left inset, while every other label fits. Dropping only that end keeps the axis on its generated step. The others must still fit as they would with every label printed, so when the end fits again it appears and no other label goes, as long as `maxTicks` permits every label.
 
 Rejected: counting the generated step as an interval once an end is omitted, because more room could then remove most labels.
+
+### DEC-11 — Category and time bars read one spacing module
+
+**Reference:** `module:Chart/timeScale/DEC-11`
+**Decider:** `<pending>`
+
+FR6 and FR10 give time bars the ordinary category bar's padding, group gutter and hover tint reach. `packages/charts/src/barSpacing.ts` holds those three values with no imports. Chart's layout reads the band padding, the bar mark reads the gutter, `ChartTooltip` reads the tint reach, and the time-bar geometry reads all three, so a retune changes both kinds of bar together. The module has no imports because the bar mark must not load the shared-slot code that the time-scale module reaches. The existing modules hold either the category path or the time path, not both.
+
+Rejected: a copy of each value in the time-bar geometry, because a retune of one path would silently break the match FR6 requires.
 
 ## Open questions
 
