@@ -217,6 +217,10 @@ const HOST_LOCALE_ORDER = [
   },
 ];
 
+// TypeScript source. The Vitest configs are `.mts`, so that Vite loads them as
+// ES modules. It keeps the rules that every other TypeScript file follows.
+const TYPESCRIPT_FILES = ['**/*.{ts,tsx}', '**/vitest.config.mts'];
+
 export default defineConfig(
   js.configs.recommended,
   tseslintRecommended,
@@ -271,7 +275,7 @@ export default defineConfig(
     ],
   },
   {
-    files: ['**/*.{ts,tsx}'],
+    files: TYPESCRIPT_FILES,
     languageOptions: {
       parserOptions: {
         ecmaFeatures: {
@@ -398,7 +402,7 @@ export default defineConfig(
   },
   // Copyright header — all source files must have the Meta copyright notice
   {
-    files: ['**/*.{ts,tsx}'],
+    files: TYPESCRIPT_FILES,
     ignores: ['**/*.d.ts', '**/dist/**'],
     plugins: {
       '@astryx': astryxEslintPlugin,
@@ -415,7 +419,7 @@ export default defineConfig(
   // copy into their own apps, and the @eslint-react DOM rules below are scoped
   // to packages/core/src.
   {
-    files: ['**/*.{ts,tsx}'],
+    files: TYPESCRIPT_FILES,
     ignores: ['**/*.d.ts', '**/dist/**'],
     plugins: {
       '@astryx': astryxEslintPlugin,
