@@ -52,10 +52,12 @@ import {
 import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
+  ChartBarShapeContext,
   ChartPointModeContext,
   ChartValueTextContext,
   useChart,
 } from './ChartContext';
+import {cornerRadius} from './marks/bar';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
 import {
   deriveTooltipSeriesValues,
@@ -154,6 +156,11 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  hoverBand: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
+  },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -249,6 +256,38 @@ function fitsOnRight(
   margin: number,
 ): boolean {
   return rightX + cardWidth <= viewportWidth - margin;
+}
+
+/**
+ * The tint rectangle that marks a hovered bar band. Its four corners are
+ * quarter circles of the theme radius the chart resolves, capped at half the
+ * rectangle's width and height and rounded down, as a bar's corners are.
+ * Internal to Charts; a time-bar group's tint draws it too.
+ */
+export function HoverBand({
+  x,
+  y,
+  width,
+  height,
+}: {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}) {
+  const {innerRadius} = useContext(ChartBarShapeContext);
+  const radius = cornerRadius(undefined, innerRadius, width, height);
+  return (
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius}
+      ry={radius}
+      {...stylex.props(styles.hoverBand)}
+    />
+  );
 }
 
 /** Default tooltip body — used when `render` is not provided. */
@@ -930,15 +969,11 @@ export function ChartTooltip({
       const rectWidth = rectRight - rectX;
       const topPad = Math.min(pad, margin.top);
       return (
-        <rect
+        <HoverBand
           x={rectX}
           y={-topPad}
           width={rectWidth}
           height={height + topPad}
-          fill="currentColor"
-          opacity={0.06}
-          rx={4}
-          pointerEvents="none"
         />
       );
     }
