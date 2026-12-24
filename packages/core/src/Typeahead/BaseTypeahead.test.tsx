@@ -26,7 +26,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import {StrictMode, createRef} from 'react';
+import {StrictMode, createRef, useState} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
@@ -1110,6 +1110,30 @@ describe('BaseTypeahead press on the field', () => {
     await nextFrame();
     expect(input).toHaveAttribute('aria-expanded', 'false');
 
+    fireEvent.pointerUp(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens after the release when the field re-renders during the press with an inline ref', async () => {
+    function Field() {
+      const [, setFocused] = useState(false);
+      return (
+        <BaseTypeahead
+          ref={() => {}}
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          onFocus={() => setFocused(true)}
+          hasEntriesOnFocus
+          aria-label="Framework"
+        />
+      );
+    }
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
     fireEvent.pointerUp(input);
     await nextFrame();
     expect(input).toHaveAttribute('aria-expanded', 'true');

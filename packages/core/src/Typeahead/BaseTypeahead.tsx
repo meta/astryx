@@ -874,8 +874,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     onLoadingChangeRef.current?.(next);
   }, []);
 
-  // A list that opens during a press on the field waits for the release, so
-  // its outside-press watch starts after that press ends and never judges it.
+  // A list that opens during a press on the field waits for the release. Its
+  // outside-press watch then never judges that press.
   const pressRef = useRef<{
     isShowPending: boolean;
     unsubscribe: () => void;
@@ -1013,7 +1013,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, setLoading]);
 
   // True from the moment the list is asked to open until it closes, including
-  // a show deferred past the active click, so committed values that change in
+  // a show that waits for the press's release, so committed values that change in
   // the same event that opened the list still reload it.
   const isShowingRef = useRef(false);
 
@@ -1263,20 +1263,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     },
     [popover],
   );
-
-  const endPressOnDetach = useCallback((input: HTMLInputElement | null) => {
-    if (input == null) {
-      return;
-    }
-    return () => {
-      pressRef.current?.unsubscribe();
-      pressRef.current = null;
-      if (showFrameRef.current != null) {
-        cancelAnimationFrame(showFrameRef.current);
-        showFrameRef.current = null;
-      }
-    };
-  }, []);
 
   // Set up anchor on the provided anchorRef or fall back to the input itself
   useEffect(() => {
@@ -2385,8 +2371,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [openingQuery],
   );
 
-  // Unmount: clear the pending debounce and cancel in-flight work, and stop
-  // announcing for a field that is gone. A flag rather than a generation bump,
+  // Unmount: clear the pending debounce, cancel in-flight work and a press's
+  // pending show, and stop announcing for a field that is gone. A flag rather than a generation bump,
   // so StrictMode's simulated unmount keeps a search or bootstrap started
   // during mount.
   useEffect(() => {
@@ -2397,6 +2383,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         clearTimeout(searchTimeoutRef.current);
       }
       prevSearchSourceRef.current.cancel?.();
+      pressRef.current?.unsubscribe();
+      pressRef.current = null;
+      if (showFrameRef.current != null) {
+        cancelAnimationFrame(showFrameRef.current);
+        showFrameRef.current = null;
+      }
     };
   }, []);
 
@@ -2520,13 +2512,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       <input
         {...fieldEditorProps}
         {...rest}
-        ref={useMergedRefs(
-          ref,
-          inputRef,
-          fallbackAnchorRef,
-          placeOpeningCaret,
-          endPressOnDetach,
-        )}
+        ref={useMergedRefs(ref, inputRef, fallbackAnchorRef, placeOpeningCaret)}
         id={inputId}
         type="text"
         role="combobox"
