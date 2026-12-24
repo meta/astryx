@@ -41,6 +41,7 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {deepActiveElement} from '../utils/flatTree';
 
 /** One selected value; activating the selected segment changes nothing. */
 interface SegmentedControlSelection {
@@ -586,7 +587,7 @@ SegmentedControl.displayName = 'SegmentedControl';
 // while it has focus, so Shift+Tab leaves the control in one press; once focus
 // leaves, the stop goes back to the first segment.
 const orderClearableTabStop = (list: HTMLElement) =>
-  orderTabStop(list, list.ownerDocument.activeElement);
+  orderTabStop(list, deepActiveElement(list.ownerDocument));
 
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled

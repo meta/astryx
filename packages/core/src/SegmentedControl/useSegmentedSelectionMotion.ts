@@ -589,7 +589,7 @@ export class SegmentedSelectionMotion {
     this.engage();
     const origin = this.segmentFor(track, from);
     const destination = this.segmentFor(track, to);
-    const isTouchCommit = this.committed === to;
+    const isTouchCommit = to != null && this.committed === to;
     // The commit's own styles take over from a drag's borrowed faces.
     this.clearFaces();
     this.committed = null;
