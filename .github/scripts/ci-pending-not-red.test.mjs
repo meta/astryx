@@ -140,12 +140,19 @@ function runningSteps(job, context) {
   });
 }
 
-/** Every need the job names, succeeded, with these results and outputs. */
+/**
+ * Every need the job names, succeeded, with these results and outputs. A
+ * succeeded admission admits the run.
+ */
 function needsFor(job, overrides = {}) {
   return Object.fromEntries(
-    [job.needs ?? []]
-      .flat()
-      .map(id => [id, overrides[id] ?? {result: 'success', outputs: {}}]),
+    [job.needs ?? []].flat().map(id => [
+      id,
+      overrides[id] ?? {
+        result: 'success',
+        outputs: id === 'admission' ? {go: 'true'} : {},
+      },
+    ]),
   );
 }
 

@@ -1,5 +1,9 @@
 # @astryxdesign/theme-stone
 
+# 0.7.35
+
+---
+
 # 0.7.34
 
 #### Fixes

@@ -288,18 +288,26 @@ jobs:
 
       - name: Stop for a superseded head
         if: steps.head.outputs.superseded == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
+          else
+            echo "::error title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
+            exit 1
+          fi
 
       # The one Node leg count (scripts/vitest-node-legs.mjs): test-node's
       # matrix, its full width and the jobs this run adds at full width all
       # read it. A Node suite that does not fit its budget even at the most
       # legs fails this step with the reason, and every test-node leg stops
       # with it; the run still waits for room and starts.
+      # A superseded run takes no room: it stops above, and nothing after
+      # this point runs for it.
       - name: Plan the Node legs
         id: node-legs
-        if: github.event_name != 'workflow_dispatch'
+        if: steps.head.outputs.superseded != 'true' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
         working-directory: .ci-admission
         run: |
@@ -317,7 +325,7 @@ jobs:
       # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
       - name: Plan the swizzle legs
         id: swizzle-legs
-        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        if: steps.head.outputs.superseded != 'true' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
         continue-on-error: true
         timeout-minutes: 3
         working-directory: .ci-admission
@@ -334,6 +342,7 @@ jobs:
 
       - name: Wait for room under the CI ceiling
         id: room
+        if: steps.head.outputs.superseded != 'true'
         uses: ./.ci-admission/.github/actions/ci-admission
         continue-on-error: true
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
@@ -348,17 +357,26 @@ jobs:
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || steps.node-legs.outputs.leg-widths }}
 
-      # A run stopped for no room fails here, so a re-run of its failed jobs
-      # waits again from this job, not from this look's result.
+      # A pull-request run stopped for no room fails no job (spec:AST-030
+      # FR7): it says why and stops, and a re-run of all jobs waits again.
+      # Another event's run fails here, so a re-run of its failed jobs waits
+      # again from this job, not from this look's result.
       - name: Stop when CI is full
         if: steps.room.outputs.full == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          else
+            echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+            exit 1
+          fi
 
   admission:
     needs: [room]
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
+    # A run room stopped, for no room or a superseded head, waits no further.
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true')
     # A dispatch (a main or release check) may wait longer than a pull
     # request's fifteen minutes, up to two hours (spec:AST-030 DEC-16).
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
@@ -372,13 +390,11 @@ jobs:
       full: ${{ steps.rest.outputs.full }}
       # How many legs of each widening matrix run at once (ci-admission).
       widths: ${{ steps.rest.outputs.widths }}
+      # 'true' only for a run admitted to start its work. Every job behind
+      # admission reads it, so a run that stopped, or whose admission failed
+      # or skipped, starts none.
+      go: ${{ steps.go.outputs.go }}
     steps:
-      - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true'
-        run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
-
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
@@ -443,20 +459,31 @@ jobs:
 
       # A pull-request run that waited its longest while another started at
       # its longest wait is turned away (spec:AST-030 DEC-16): ci-full stops
-      # the run, and the jobs behind admission skip.
+      # the run, and the jobs behind admission skip, since `go` stays empty.
       - name: Stop when CI is full at the longest wait
         if: steps.rest.outputs.full == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          else
+            echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+            exit 1
+          fi
+
+      - name: Admit the run
+        id: go
+        if: steps.rest.outputs.full != 'true'
+        run: echo "go=true" >> "$GITHUB_OUTPUT"
 
   # Stops a pull-request run that CI is full for, with the reason, so it builds
   # nothing: the run waited its longest while another started at its longest
   # wait, or a run that waited longer still waits. It cancels the run when its
-  # token can. A fork's read-only token cannot; then
-  # admission fails, the jobs behind it skip or stop, and build, test and
-  # docsite-test report under their waiting names, so they neither skip
-  # nor pass.
+  # token can. A fork's read-only token cannot; then the run goes on, the
+  # jobs behind admission skip, since `go` stays empty, and build, test and
+  # docsite-test report under their waiting names, so they neither skip nor
+  # pass. No job fails (spec:AST-030 FR7).
   ci-full:
     needs: [room, admission]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name == 'pull_request' && !cancelled() && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')) }}
@@ -470,9 +497,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
           gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
-          exit 1
 
   # Cancels this pull request's older unfinished runs for another head, or
   # this run when a newer run for another head supersedes it
@@ -1305,7 +1331,7 @@ jobs:
   # legs, behind the same admission.
   ui-test-list:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1421,7 +1447,7 @@ jobs:
   test-ui:
     name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci, ui-test-list]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
     # time. Each leg runs files chosen by their recorded time
     # (scripts/vitest-ui-durations.json, scripts/vitest-shard-sequencer.mjs),
@@ -1661,7 +1687,7 @@ jobs:
   # `test` requires this job (ci-test-join.mjs), as it requires test-ui.
   repo-checks:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1739,7 +1765,7 @@ jobs:
   # nothing and uploads nothing, as its legs skip their work.
   build-core:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1802,7 +1828,7 @@ jobs:
   test-node:
     name: test-node (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [room, admission, heavy-ci, build-core]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the Node project in ~12 minutes. Vitest's --shard splits
     # the files across the legs; `test` joins them.
     strategy:
@@ -2008,7 +2034,7 @@ jobs:
   # as the Node tests; `test` requires it.
   node-browser-contracts:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -2156,7 +2182,7 @@ jobs:
   # this job, and the legs whenever the scope is not `none`.
   swizzle-proof-scope:
     needs: [admission, heavy-ci, run-labels]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
@@ -2230,7 +2256,7 @@ jobs:
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
       # One leg per swizzle-proof.<n>.test.mjs file. The ci:run-swizzle label
@@ -2332,7 +2358,7 @@ jobs:
   # every test job; anything undecidable picks macOS.
   native-swift-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2357,7 +2383,7 @@ jobs:
           paths: '^packages/native/.*(\.swift|/Package\.swift)$|^\.github/scripts/native-swift\.sh$|^\.github/actions/test-scope/'
 
   test-native-swift:
-    needs: [admission, heavy-ci, native-swift-runner]
+    needs: [room, admission, heavy-ci, native-swift-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.native-swift-runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that Swift is out of scope, inside the
@@ -2366,18 +2392,26 @@ jobs:
     permissions:
       contents: read
     steps:
-      # A run CI admission turned away decides no runner either; say so, so the
-      # required check fails with the true reason. Admission skips when the
-      # first wait (room) stopped the run.
+      # A run CI admission did not admit decides no runner either. A
+      # pull-request run that stopped for a full CI or a superseded head says
+      # why and fails nothing (spec:AST-030 FR7); any other says why and fails
+      # with the true reason.
       - &stop-when-ci-admission-refused-the-run
         name: Stop when CI admission refused the run
-        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        if: needs.admission.outputs.go != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          STOPPED: ${{ needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || needs.admission.outputs.full == 'true' }}
         run: |
-          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
-          exit 1
+          if [ "$EVENT" = pull_request ] && [ "$STOPPED" = true ]; then
+            echo "::notice title=CI is full::This run stopped for a full CI or a newer head; it decides no runner. Re-run all jobs or push later."
+          else
+            echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+            exit 1
+          fi
 
       - name: Require a decided Swift runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.native-swift-runner.result != 'success'
+        if: needs.admission.outputs.go == 'true' && needs.native-swift-runner.result != 'success'
         run: |
           echo "The Swift runner could not be decided; refusing to skip required work."
           exit 1
@@ -2443,7 +2477,7 @@ jobs:
   # device.
   react-native-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2482,7 +2516,7 @@ jobs:
   # the runner could not be decided, and passes without work when its leg is
   # out of scope.
   test-react-native:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that; in scope or not, it stops at
@@ -2497,7 +2531,7 @@ jobs:
       - *stop-when-ci-admission-refused-the-run
       - &require-a-decided-react-native-runner
         name: Require a decided React Native runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        if: needs.admission.outputs.go == 'true' && needs.react-native-runner.result != 'success'
         run: |
           echo "The React Native runner could not be decided; refusing to skip required work."
           exit 1
@@ -2539,7 +2573,7 @@ jobs:
   # running a simulator, of a shell written by `create`, including the
   # platform's XCTest targets.
   test-react-native-ios:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.react-native-runner.outputs.ios == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that the leg is out of scope, inside the
@@ -2591,7 +2625,7 @@ jobs:
   # install leaves the test sources out). The shell's Gradle wrapper is
   # validated against Gradle's published checksums first.
   test-react-native-android:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that, inside the fifteen-minute job
@@ -2724,7 +2758,7 @@ jobs:
   # own copy. The test join fails when it fails.
   no-new-effects:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.outputs.go == 'true' && github.event_name == 'pull_request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -3051,7 +3085,7 @@ jobs:
   # sparse checkout, and a lookup that fails denies the suite.
   run-labels:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -3962,7 +3996,7 @@ jobs:
   breaking-changeset:
     name: Breaking Changeset for removed or newly required API
     needs: [admission, build-storybook]
-    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
+    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -4039,7 +4073,7 @@ jobs:
     needs: [admission, build-storybook]
     # A status check: heavy-ci, which skips on every run but an agent push,
     # is an ancestor (spec:AST-030 FR20); its skip must not skip this job.
-    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -4545,7 +4579,7 @@ jobs:
     needs: [admission, build-storybook]
     # A status check: heavy-ci, which skips on every run but an agent push,
     # is an ancestor (spec:AST-030 FR20); its skip must not skip this job.
-    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success'
     # Seven legs: at three, the slowest leg took ~20 minutes, held by its longest
     # spec file; files longer than a leg's share are now cut across legs
     # (spec:AST-030 FR23). One leg holds both isolated Table virtualization
@@ -5894,7 +5928,7 @@ jobs:
   # contracts, and the vibe-tests fixtures that need the same Playwright setup.
   test-build:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:

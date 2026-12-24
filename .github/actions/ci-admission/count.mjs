@@ -52,6 +52,9 @@ export const MAIN_YIELD_MS = 15 * 60_000;
 // minutes, about the time one run takes, and no run that has waited longer
 // still waits.
 export const AT_LIMIT_SPACING_MS = 10 * 60_000;
+
+/** Admission's step that turns a pull-request run away at its longest wait. */
+export const AT_LIMIT_STOP_STEP = 'Stop when CI is full at the longest wait';
 // A wait this close to the longest wait counts as one that ran out.
 export const AT_LIMIT_SLACK_MS = 30_000;
 // ci.yml's `room` job runs a step of this name, which says how many jobs its
@@ -361,15 +364,21 @@ export async function countLook({
         isPullRun(run) &&
         span.ended - span.began >= maxWaitMs - AT_LIMIT_SLACK_MS
       ) {
-        // Out of time: it started only once its admission job succeeded.
-        // Until admission decides, it ranks as a waiter; a run CI was full
-        // for never started.
+        // Out of time: it started only once its admission job admitted it.
+        // Until admission decides, it ranks as a waiter. A run CI was full
+        // for never started: its admission failed, or, for a pull request,
+        // succeeded after its stop at the longest wait (spec:AST-030 FR7).
         const decided = jobs.find(
           job => job.name === 'admission' && job.status === 'completed',
+        );
+        const turnedAway = (decided?.steps ?? []).some(
+          step =>
+            step.name === AT_LIMIT_STOP_STEP && step.conclusion === 'success',
         );
         if (decided == null) pullWaiters.push({id: run.id, began: span.began});
         else if (
           decided.conclusion === 'success' &&
+          !turnedAway &&
           Date.now() - span.ended < AT_LIMIT_SPACING_MS
         ) {
           startedAtLimit.push({id: run.id, ago: Date.now() - span.ended});
