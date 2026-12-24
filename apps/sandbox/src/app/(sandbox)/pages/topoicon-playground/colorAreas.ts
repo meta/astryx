@@ -15,6 +15,10 @@ import type {
   Loop,
   Point,
 } from '../../../../../../../packages/lab/src/topoicon/format/types';
+import {
+  loopArea,
+  pointInLoop,
+} from '../../../../../../../packages/lab/src/topoicon/generate/geometry';
 
 /** One part of an outline and the areas it encloses. */
 export interface PolygonPart {
@@ -43,28 +47,6 @@ export function boundsOf(loop: Loop): [number, number, number, number] {
   const xs = loop.map(p => p[0]);
   const ys = loop.map(p => p[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-}
-
-/** Whether a point is inside a polygon. */
-export function isInside([x, y]: Point, loop: Loop): boolean {
-  let inside = false;
-  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
-    const [ax, ay] = loop[i];
-    const [bx, by] = loop[j];
-    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-function areaOf(loop: Loop): number {
-  let twice = 0;
-  loop.forEach(([x, y], i) => {
-    const [nextX, nextY] = loop[(i + 1) % loop.length];
-    twice += x * nextY - nextX * y;
-  });
-  return Math.abs(twice / 2);
 }
 
 /** Points along the border, at most BORDER_STEP apart. */
@@ -108,7 +90,7 @@ export function colorAreas(
         part: index,
         outer: part.outer,
         hole,
-        size: areaOf(hole),
+        size: loopArea(hole),
         sides: [right - left, bottom - top].sort((a, b) => a - b),
         border: borderPoints(hole),
       };
@@ -125,7 +107,7 @@ export function colorAreas(
       other =>
         other !== area &&
         other.part !== area.part &&
-        isInside(area.outer[0], other.hole),
+        pointInLoop(area.outer[0], other.hole),
     );
   const followsBorderOf = (area: Area, other: Area): boolean =>
     area.border.filter(

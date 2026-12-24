@@ -464,7 +464,8 @@ export function Playground({
               </Grid>
             </VStack>
             <Text type="supporting" color="secondary" as="p" display="block">
-              Every axis runs the TopoIcon code in Astryx Lab. At extreme
+              Every axis runs the TopoIcon code in Astryx Lab, except the choice
+              of areas for the second colour, which this page makes. At extreme
               weights a few badge icons, such as user-plus, can close a gap.
             </Text>
             <Collapsible

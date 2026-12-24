@@ -3,8 +3,8 @@
 /**
  * @file engine.test.ts
  * @input The models and the shape data that the playground loads
- * @output Fails when the shape data does not fit a model or the Lab code, or
- *   when an icon does not build
+ * @output Fails when the icon list or the calendar and bell shape data do not
+ *   fit a model or the Lab code, or when an icon does not build
  * @position TopoIcon playground; runs in the repository's node Vitest project
  */
 

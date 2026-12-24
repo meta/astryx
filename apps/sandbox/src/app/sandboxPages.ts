@@ -356,7 +356,7 @@ export const categories: SandboxCategory[] = [
         name: 'TopoIcon Playground',
         href: '/pages/topoicon-playground/',
         description:
-          'Change the size, weight, corners, line ends, fill, second colour and pixel grid of Lucide, Heroicons and Phosphor icons at once',
+          'Change the size, weight, corners, line ends, fill, second colour and pixel grid of every Lucide, Heroicons or Phosphor icon at once',
       },
       {
         name: 'Foundations',

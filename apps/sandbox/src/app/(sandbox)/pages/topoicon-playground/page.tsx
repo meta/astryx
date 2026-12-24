@@ -6,7 +6,8 @@
  * @file page.tsx
  * @position Sandbox page: TopoIcon playground. Sliders and switches change
  *   the size, weight, corners, line ends, fill, second colour and pixel grid
- *   of three open icon libraries at once, with the Lab TopoIcon code.
+ *   of every icon in one of three open icon libraries at once, with the Lab
+ *   TopoIcon code.
  */
 
 import {useEffect, useState} from 'react';

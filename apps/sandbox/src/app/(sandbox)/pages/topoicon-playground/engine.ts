@@ -9,7 +9,8 @@
  *   every axis can change at once
  *
  * The order is: roundness, fill, weight, colour, pixels. Every step is Lab
- * code. This file only prepares the input of each step and nests the result.
+ * code, except the duotone area choice in colorAreas.ts. This file only
+ * prepares the input of each step and nests the result.
  * It reads no file and no URL, so the generator in Node uses it too.
  */
 
@@ -22,6 +23,7 @@ import type {
 } from '../../../../../../../packages/lab/src/topoicon/format/types';
 import {assign} from '../../../../../../../packages/lab/src/topoicon/generate/colorRoles';
 import {fill} from '../../../../../../../packages/lab/src/topoicon/generate/fillMorph';
+import {pointInLoop} from '../../../../../../../packages/lab/src/topoicon/generate/geometry';
 import {
   deltaForWeight,
   parse as parsePath,
@@ -52,7 +54,6 @@ import {
 import {
   boundsOf,
   colorAreas,
-  isInside,
   type ColorAreas,
   type PolygonPart,
 } from './colorAreas';
@@ -250,7 +251,7 @@ function partsByNesting(d: string): Part[] {
         other =>
           other !== item &&
           other.area > item.area &&
-          isInside(item.loop[0], other.loop),
+          pointInLoop(item.loop[0], other.loop),
       )
       .sort((a, b) => a.area - b.area)
       .map(other => other.contour),
@@ -400,7 +401,7 @@ function washOf(parts: readonly Part[], isShaded: readonly boolean[]): Part[] {
       .map(hole => {
         const area = polygon(hole);
         const onArea = drawn.filter(
-          other => other.part !== part && isInside(other.loop[0], area),
+          other => other.part !== part && pointInLoop(other.loop[0], area),
         );
         return {
           outer: hole,
@@ -408,7 +409,8 @@ function washOf(parts: readonly Part[], isShaded: readonly boolean[]): Part[] {
             .filter(
               item =>
                 !onArea.some(
-                  other => other !== item && isInside(item.loop[0], other.loop),
+                  other =>
+                    other !== item && pointInLoop(item.loop[0], other.loop),
                 ),
             )
             .map(item => item.part.outer),
