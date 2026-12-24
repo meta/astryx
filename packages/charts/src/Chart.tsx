@@ -678,8 +678,8 @@ export function Chart({
     key,
     format,
   }));
-  // Each built-in heatmap gets a table of its own, laid out as it paints: a
-  // row per category of the x band scale and a column per row category.
+  // A heatmap table follows the paint: rows are x categories, columns are row
+  // categories.
   const heatmapTables =
     isBandScale(layout.xScale) && layout.yBandScale
       ? primarySeries.flatMap(def => {
@@ -1197,11 +1197,10 @@ interface HeatmapDataTableProps {
 }
 
 /**
- * One heatmap's text alternative: a visually hidden table with a row per x
- * category and a column per row category, each cell the pair's value as
- * `String(value)` or the no-data text, while the grid has at most 100 cells.
- * Above that, a summary of the grid stands in. The summary walks only the
- * pairs that hold a value; every other cell of the grid counts missing.
+ * One heatmap's hidden text alternative. Within 100 grid cells it is a table,
+ * a row per x category and a column per row category. Above that, a summary
+ * stands in. The summary reads only the resolved pairs and counts every other
+ * cell missing, so it never builds the grid.
  */
 function HeatmapDataTable({
   data,
