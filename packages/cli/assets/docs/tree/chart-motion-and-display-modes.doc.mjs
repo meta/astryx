@@ -80,7 +80,7 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Keep series distinguishable without color where the chart type has a cue. Keep the cue each chart type uses in **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}), and add patterns, such as stripes, only where a forced-colors mode removes the fills. Legend highlight changes opacity, which a forced-colors mode keeps, so hovering or focusing a legend item still singles out its series. Without a highlight, the lines of a multi-line chart can look the same in a forced-colors mode; the tooltip and the data table still give each series\' values.',
+            'Keep series distinguishable without color where the chart type has a cue. Keep the cue each chart type uses in **Non-color cues** (see "Non-color cues" in {@link generic:chart-defaults}), and add patterns, such as stripes, only where a forced-colors mode removes the fills. Legend highlight changes opacity, which a forced-colors mode keeps, so hovering a legend item or giving it keyboard focus still singles out its series. Without a highlight, the lines of a multi-line chart can look the same in a forced-colors mode; the tooltip and the data table still give each series\' values.',
             'Keep values readable: the labels, legend, and data table still carry every value when the colors change.',
             'Keep focus and selection visible in forced-colors mode.',
           ],

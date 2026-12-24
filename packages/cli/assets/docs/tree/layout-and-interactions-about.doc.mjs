@@ -542,7 +542,7 @@ export const docs = {
             [
               'Interactive legend',
               'Use a real named control when a legend hides, shows, or filters a series. Expose its current state and keyboard behavior.',
-              'A series toggle reports whether Revenue is shown. A legend that only highlights a series needs no control state: its items are focusable list items, as "Non-color cues" in {@link generic:chart-defaults} says.',
+              "A series toggle reports whether Revenue is shown. A legend that only highlights a series needs no control state: its items are focusable list items, as the legend recipe in this guide's implementation shows.",
             ],
           ],
         },
@@ -846,7 +846,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: "Render the legend as page text below the chart, with the key sizes in \"Legend\" in {@link generic:chart-defaults}. In Recharts, leave out `Legend` and render this component below the chart, or pass it as an element: `content={<SeriesLegend items={items} onHighlight={setHighlighted} />}`. In Vega-Lite, set `legend: null` on the color encoding. In D3, render it after the SVG. Keep the highlighted series in state, such as `const [highlighted, setHighlighted] = useState<string | null>(null)`: pass `setHighlighted` to the legend as `onHighlight`, and pass `highlighted` to the chart, whose marks dim the other series to 20%. The legend items don\'t change. In Vega-Lite, `onHighlight` also calls `view.signal('highlight', name).run()`, so the plot follows the same state. Each item is a focusable list item, not a button, because there is nothing to press: the legend is one Tab stop, the arrow keys move between items, focus shows the focus ring, and hover and focus both highlight. Use this component instead of each library's built-in legend, and put `SeriesKey` next to each series name in your tooltip, so the keys look the same in the legend, the tooltip, and every renderer.",
+          text: "Render the legend as page text below the chart, with the key sizes in \"Legend\" in {@link generic:chart-defaults}. In Recharts, leave out `Legend` and render this component below the chart, or pass it as an element: `content={<SeriesLegend items={items} onHighlight={setHighlighted} />}`. In Vega-Lite, set `legend: null` on the color encoding. In D3, render it after the SVG. Keep the highlighted series in state, such as `const [highlighted, setHighlighted] = useState<string | null>(null)`: pass `setHighlighted` to the legend as `onHighlight`, and pass `highlighted` to the chart, whose marks dim the other series to 20%. The legend items don\'t change. In Vega-Lite, `onHighlight` also calls `view.signal('highlight', name).run()`, so the plot follows the same state. Each item is a focusable list item, not a button, because there is nothing to press: the legend is one Tab stop, the arrow keys move between items, focus shows the focus ring, and hover and keyboard focus both highlight; a click focuses an item without highlighting it. Use this component instead of each library's built-in legend, and put `SeriesKey` next to each series name in your tooltip, so the keys look the same in the legend, the tooltip, and every renderer.",
         },
         {
           type: 'code',
