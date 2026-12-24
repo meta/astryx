@@ -3535,7 +3535,7 @@ describe('NumberInput changeAction and isLoading', () => {
     'submits the proposed number while a save is pending, %s',
     async (_name, formatValue, valueText) => {
       const deferred = createDeferred();
-      const submitted: Array<FormDataEntryValue | null> = [];
+      const submitted: (FormDataEntryValue | null)[] = [];
       function PendingForm() {
         const [value, setValue] = useState(2);
         return (
