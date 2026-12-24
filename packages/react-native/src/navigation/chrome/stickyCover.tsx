@@ -2,19 +2,12 @@
 /**
  * What a pinned sticky header covers, for assistive technology. A pinned header sits over the rows scrolled under it,
  * and the rows above it lie under the bars or above the screen. They are still on screen to TalkBack and VoiceOver,
- * which order them by their layout: a swipe passes every covered part before it reaches the header, and TalkBack orders
- * the screen heading after them. While a screen sticky header is pinned:
+ * which order them by their layout: a swipe passes every covered row before it reaches the header. While a screen
+ * sticky header is pinned, each list row that ends at or above the header's bottom edge, and every row above it, leaves
+ * the accessibility order: a header the pinned one pushed off included, the pinned header's own row never. A row the
+ * header covers in part stays in the order whole (its covered parts too), and nothing changes while no header is pinned
+ * or after the list unmounts.
  *
- * - each list row that ends at or above the header's bottom edge, and every row above it, leaves the accessibility order
- *   (a header the pinned one pushed off included; the pinned header's own row never);
- * - on Android, the row the edge crosses leaves out only its parts that end at or above the edge (AstryxCoverRowView,
- *   platform/src/specs/AstryxCoverRowViewNativeComponent.ts). That is set only while the scroll rests: when the scroll
- *   moves (a drag, momentum, or TalkBack's own scroll action, which moves the offset with no finger), every part comes
- *   back at once, and the next rest sets it again. One edge crosses one row (rows do not overlap), and the native row
- *   walks at most 300 views.
- *
- * Nothing changes while no header is pinned or after the list unmounts. While the screen is not focused, the row the edge
- * crosses keeps its covered parts.
  * ScreenStickyHeader publishes its pinned bottom edge (in the list's content coordinates) to the screen's cover;
  * ScreenCell, the list cell renderer the screen scroll props give a FlatList or SectionList, reads it. A plain
  * ScrollView's children have no cell renderer and are not covered.
@@ -27,18 +20,14 @@ import type {
   ViewProps,
   ViewStyle,
 } from 'react-native';
-import {CoverRowView} from '../../../platform/src/coverRow/CoverRowView';
 
-/** The pinned bottom edges the screen's sticky headers publish (null: not pinned), and whether the scroll rests. */
+/** The pinned bottom edges the screen's sticky headers publish (null: not pinned). */
 export type StickyCover = {
   publish: (header: object, bottom: number | null) => void;
   /** The pinned bottom edge furthest down the content, or null while no header is pinned. */
   bottom: () => number | null;
   /** The header whose edge that is (the pinned one), or null. */
   pinned: () => object | null;
-  /** Whether the screen's scroll rests and the screen is focused: the row the edge crosses is covered only then. */
-  atRest: () => boolean;
-  setAtRest: (atRest: boolean) => void;
   subscribe: (listener: () => void) => () => void;
 };
 
@@ -47,7 +36,6 @@ export function createStickyCover(): StickyCover {
   const listeners = new Set<() => void>();
   let furthest: number | null = null;
   let pinned: object | null = null;
-  let resting = false;
   const notify = () => listeners.forEach(listener => listener());
   return {
     publish: (header, bottom) => {
@@ -73,14 +61,6 @@ export function createStickyCover(): StickyCover {
     },
     bottom: () => furthest,
     pinned: () => pinned,
-    atRest: () => resting,
-    setAtRest: atRest => {
-      if (atRest === resting) {
-        return;
-      }
-      resting = atRest;
-      notify();
-    },
     subscribe: listener => {
       listeners.add(listener);
       return () => {
@@ -107,20 +87,6 @@ export function isCoveredRow(
   return coverBottom !== null && height > 0 && top + height <= coverBottom;
 }
 
-/**
- * The edge in a row's own coordinates when the pinned edge crosses it (its top above the edge, its bottom below), else
- * −1 (pure): what the native row covers inside it.
- */
-export function crossingEdge(
-  top: number,
-  height: number,
-  coverBottom: number | null,
-): number {
-  return coverBottom !== null && top < coverBottom && top + height > coverBottom
-    ? coverBottom - top
-    : -1;
-}
-
 const noSubscription = () => () => undefined;
 
 type CellProps = {
@@ -132,13 +98,9 @@ type CellProps = {
   [key: string]: unknown;
 };
 
-/** A cell's state for the cover: hidden whole (−2), not covered (−1), or the edge inside it (0 or more). */
-const HIDDEN = -2;
-
 /**
  * The list cell renderer of the screen scroll props: the view React Native draws around each row (its style, layout and
- * focus reports), out of the accessibility order while a pinned screen sticky header covers the whole row, and on
- * Android with its covered parts out while the edge crosses it at rest.
+ * focus reports), out of the accessibility order while a pinned screen sticky header covers the whole row.
  */
 export function ScreenCell({
   children,
@@ -150,21 +112,17 @@ export function ScreenCell({
   const header = React.useContext(StickyHeaderRowContext);
   const frame = React.useRef<{top: number; height: number} | null>(null);
   const [, recheck] = React.useReducer((n: number) => n + 1, 0);
-  const read = (): number => {
+  const read = (): boolean => {
     if (cover === null || frame.current === null) {
-      return -1;
+      return false;
     }
     if (header !== null && cover.pinned() === header) {
-      return -1;
+      return false;
     }
     const {top, height} = frame.current;
-    const edge = cover.bottom();
-    if (isCoveredRow(top, height, edge)) {
-      return HIDDEN;
-    }
-    return cover.atRest() ? Math.round(crossingEdge(top, height, edge)) : -1;
+    return isCoveredRow(top, height, cover.bottom());
   };
-  const state = React.useSyncExternalStore(
+  const isCovered = React.useSyncExternalStore(
     cover?.subscribe ?? noSubscription,
     read,
     read,
@@ -178,25 +136,12 @@ export function ScreenCell({
     }
     onLayout?.(event);
   };
-  const hidden =
-    state === HIDDEN
-      ? {
-          importantForAccessibility: 'no-hide-descendants' as const,
-          accessibilityElementsHidden: true,
-        }
-      : null;
-  if (cover !== null) {
-    return (
-      <CoverRowView
-        style={style}
-        onLayout={onCellLayout}
-        onFocusCapture={onFocusCapture}
-        coverBottom={state >= 0 ? state : -1}
-        {...hidden}>
-        {children}
-      </CoverRowView>
-    );
-  }
+  const hidden = isCovered
+    ? {
+        importantForAccessibility: 'no-hide-descendants' as const,
+        accessibilityElementsHidden: true,
+      }
+    : null;
   return (
     <View
       style={style}

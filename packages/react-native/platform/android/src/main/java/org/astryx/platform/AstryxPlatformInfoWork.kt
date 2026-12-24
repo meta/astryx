@@ -157,7 +157,7 @@ internal class AstryxPlatformInfoWork(private val host: AstryxModuleHost) : Plat
     // (AstryxPlatformRegistry COMPONENT_REVISION). Read by the served-components test beside the registry's.
     internal val COMPONENT_REVISIONS: List<Pair<String, Int>> =
         listOf(
-            "AstryxCoverRowView" to 1, "AstryxDragItem" to 1, "AstryxDropZone" to 1, "AstryxGestureOwnerView" to 1, "AstryxGlassView" to 1, "AstryxIconView" to 1, "AstryxImageView" to 1,
+            "AstryxDragItem" to 1, "AstryxDropZone" to 1, "AstryxGestureOwnerView" to 1, "AstryxGlassView" to 1, "AstryxIconView" to 1, "AstryxImageView" to 1,
             "AstryxInertView" to 1, "AstryxKeyboardDock" to 1,
             "AstryxSafeAreaProvider" to 1, "AstryxSafeAreaView" to 1, "AstryxSelectableText" to 1, "AstryxTouchShieldView" to 1, "AstryxVectorView" to 1,
             "AstryxWindowStatusBar" to 1,

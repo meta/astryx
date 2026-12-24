@@ -833,27 +833,6 @@
       "specHash": "sha256:43406b070f779593fc60605f47691cd55d2c4875e9ae243abeca4177454b327d",
       "typesHash": "sha256:724b50d7e5704f98e0a32fe2afc8c46a9510eff173bcf51cb704e19da9f03413"
     },
-    "view:AstryxCoverRowView": {
-      "capability": "core",
-      "commands": [],
-      "events": [],
-      "host": false,
-      "kind": "view",
-      "name": "AstryxCoverRowView",
-      "platforms": [
-        "android"
-      ],
-      "props": [
-        "coverBottom"
-      ],
-      "revision": 1,
-      "revisions": {
-        "android": 1
-      },
-      "spec": "platform/src/specs/AstryxCoverRowViewNativeComponent.ts",
-      "specHash": "sha256:39907b705642eb4f25bfad6481a2c50b51f174bd5f3ae417040e4f010d8e88e5",
-      "typesHash": "sha256:be346fba47fe74e213b756d6c597b7c18bdbe3a4ab489cb837ef0c0145550450"
-    },
     "view:AstryxDatePicker": {
       "capability": "controls",
       "commands": [],

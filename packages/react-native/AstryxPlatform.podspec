@@ -95,7 +95,6 @@ Pod::Spec.new do |s|
     platform/ios/seam/AstryxBarcodeModule.h
     platform/ios/seam/AstryxCameraViewHost.h
     platform/ios/seam/AstryxClipboardModule.h
-    platform/ios/seam/AstryxCoverRowViewHost.h
     platform/ios/seam/AstryxDatePickerHost.h
     platform/ios/seam/AstryxDatePickerModule.h
     platform/ios/seam/AstryxDragItemHost.h

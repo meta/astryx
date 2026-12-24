@@ -14,7 +14,6 @@
 #import "AstryxBarcodeModule.h"
 #import "AstryxCameraViewHost.h"
 #import "AstryxClipboardModule.h"
-#import "AstryxCoverRowViewHost.h"
 #import "AstryxDatePickerHost.h"
 #import "AstryxDatePickerModule.h"
 #import "AstryxDragItemHost.h"

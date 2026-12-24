@@ -21,13 +21,10 @@
 import React from 'react';
 import {Animated, useWindowDimensions} from 'react-native';
 import {useChromeScroll} from '../../platform/chromeScroll';
-import {subscribeChromeScrollRest} from '../../platform/internal/chromeScrollRest';
-import {isCoverRowViewAvailable} from '../../../platform/src/coverRow/CoverRowView';
 import {isIOS} from '../../platform/constants';
 import {useScreenBaseInsets} from '../core/insets';
 import {useScrollTargetFed} from './scrollTarget';
 import {StickyCoverContext, createStickyCover} from './stickyCover';
-import type {StickyCover} from './stickyCover';
 
 export type StickyScroll =
   Animated.AnimatedInterpolation<number> | Animated.AnimatedAddition;
@@ -158,42 +155,6 @@ export function useScreenTravel(
 }
 
 /**
- * Keeps the cover's rest state (stickyCover.tsx): at rest after the screen's keyed chrome scroll source rests, not at
- * rest from its first move after that (a drag, momentum, a programmatic or an accessibility scroll: anything that moves
- * the offset), and never while the screen is not focused. Syncs with the source's rest notices and its value, and only
- * where the state is read: a binary with the native row (Android) while a header is pinned. Elsewhere the screen keeps
- * no listener on the scroll value, so no value update crosses to JavaScript on a scroll frame.
- */
-function useCoverRest(
-  cover: StickyCover,
-  routeKey: string,
-  focused: boolean,
-): void {
-  const source = useChromeScroll({key: routeKey});
-  const pinned = React.useSyncExternalStore(
-    cover.subscribe,
-    () => cover.pinned() !== null,
-    () => cover.pinned() !== null,
-  );
-  const watched = focused && pinned && isCoverRowViewAvailable();
-  React.useEffect(() => {
-    if (!watched) {
-      cover.setAtRest(false);
-      return undefined;
-    }
-    const offRest = subscribeChromeScrollRest(source, () =>
-      cover.setAtRest(true),
-    );
-    const moved = source.scrollY.addListener(() => cover.setAtRest(false));
-    return () => {
-      offRest();
-      source.scrollY.removeListener(moved);
-      cover.setAtRest(false);
-    };
-  }, [cover, source, watched]);
-}
-
-/**
  * Provides a stack screen's sticky scroll value (no header search row: the bar's edge alone). The header search field,
  * inside it, provides its own (the bar's edge plus its row). `largeTravel`: how far the native bar collapses with a large
  * title (0 without one, or without a native bar).
@@ -201,13 +162,10 @@ function useCoverRest(
 export function ScreenStickyProvider({
   routeKey,
   largeTravel,
-  focused = true,
   children,
 }: {
   routeKey: string;
   largeTravel: number;
-  /** Whether the screen is the focused one: an unfocused screen covers nothing inside its rows. */
-  focused?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
   const travel = useScreenTravel(routeKey, largeTravel > 0);
@@ -216,7 +174,6 @@ export function ScreenStickyProvider({
     [travel, largeTravel],
   );
   const [cover] = React.useState(createStickyCover);
-  useCoverRest(cover, routeKey, focused);
   return (
     <StickyScrollContext.Provider value={value}>
       <StickyCoverContext.Provider value={cover}>

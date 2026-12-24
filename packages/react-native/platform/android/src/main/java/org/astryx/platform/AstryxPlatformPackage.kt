@@ -87,8 +87,6 @@ public class AstryxPlatformPackage : BaseReactPackage() {
           ModuleSpec.viewManagerSpec { org.astryx.platform.appearance.AstryxWindowStatusBarManager() },
           // An inert container (focus/AstryxInertView.kt): its subtree takes no keyboard focus while inert (an unselected drawn tab).
           ModuleSpec.viewManagerSpec { org.astryx.platform.focus.AstryxInertViewManager() },
-          // A list row a pinned sticky header covers in part (accessibility/AstryxCoverRowView.kt): its covered parts leave the accessibility tree.
-          ModuleSpec.viewManagerSpec { org.astryx.platform.accessibility.AstryxCoverRowViewManager() },
       ) +
           // A capability's view managers, through its public createViewManagers (getViewManagers is protected).
           capabilities.flatMap { capability -> capability.createViewManagers(reactContext).map { manager -> ModuleSpec.viewManagerSpec { manager } } }
