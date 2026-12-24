@@ -199,17 +199,19 @@ These requirements apply to the text fields of `DateInput` and
   Enter or blur when it is a known form: an ISO date, or, with a four-digit year
   or no year, an English month name with a day or a numeric day and month in the
   other order. `13/5/2026` in `en-US` commits 13 May 2026. When a Gregorian date
-  that ends in a number has a time after it, the time is ignored: a time from
-  `0:00` to `23:59` in ASCII digits and colons, after a space, a comma, `T` or
-  `at`, with or without seconds and AM or PM, such as `10:30` or `10:30:00 AM`.
-  A zone with the time is ignored too: `Z`, `UTC` or `GMT` with or without an
-  offset, a numeric offset such as `+05:30`, `EST`, `EDT`, `CST`, `CDT`, `MST`,
-  `MDT`, `PST` or `PDT`, and text in parentheses after it. The date is the one
+  that ends in an ASCII digit, with or without a period after it, has a time
+  after it, the time is ignored. The time follows a space, a comma, `T` or `at`,
+  and is written in ASCII digits and colons from `0:00` to `23:59`, with or
+  without seconds, a decimal fraction of a second, and AM or PM, such as `10:30`
+  or `10:30:00.123`. Also ignored are `UTC` or `GMT`, with or without an offset,
+  before or after the time; after the time, `Z`, an offset with a two-digit
+  hour, such as `+05:30` or `-05`, or `EST`, `EDT`, `CST`, `CDT`, `MST`, `MDT`,
+  `PST` or `PDT`; and text in parentheses at the end. The date is the one
   written, no zone moves it, and it commits on Enter or blur. Text with another
   time form, such as `22.30` or `um 22:30`, or with a time after a date that
-  ends in a word, such as `2026年11月9日 22:30`, is not a date. The field never
-  uses the runtime's `Date` parsing. Otherwise FR11 applies. A one-digit year is
-  not a date.
+  ends in anything else, such as `2026年11月9日 22:30`, is not a date. The field
+  never uses the runtime's `Date` parsing. Otherwise FR11 applies. A one-digit
+  year is not a date.
 - **FR10 — Years are years of the calendar.** A typed year is a year of the
   active calendar, never a converted Gregorian year: `2026` in a Buddhist field
   is Buddhist year 2026. The format hint and the committed text show the era
