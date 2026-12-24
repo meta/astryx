@@ -212,10 +212,12 @@ shared icon names under FR17.
     supersedes DEC-19's private `packages/contracts`). The Swift generated
     from them is built at install and pack into `__generated__` and never
     committed (`spec:AST-149` FR6); Kotlin is generated the same way once an
-    Android package exists (`spec:AST-082` DEC-7). FR4 gap: the contracts live in
-    `packages/contracts`, and the generated Swift is committed with a CI check
-    that fails when it drifts. No published package depends on the contracts package, and
-    web pages gain 0 bytes from it. `@astryxdesign/native` is deprecated: the
+    Android package exists (`spec:AST-082` DEC-7). FR4 gap: the contracts and their
+    Swift generator live in `packages/native` (`src/contract/`), and the
+    generated Swift is committed under
+    `packages/native/apple/Sources/AstryxNative/Generated/` with a test that
+    fails when it drifts. No published package depends on the contracts, and
+    web pages gain 0 bytes from them. `@astryxdesign/native` is deprecated: the
     shared contracts replace it (DEC-19).
 
 - **FR5 — The public surface is deliberate.** Each package declares its entries
