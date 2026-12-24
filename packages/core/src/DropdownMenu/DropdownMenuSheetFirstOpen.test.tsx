@@ -5,11 +5,11 @@
  * @input vitest (jsdom), Testing Library, DropdownMenu, module mocks that
  *   count each request for the lazily loaded sheet modules
  * @output Checks that a bottom-sheet DropdownMenu requests its sheet and rows
- *   at the trigger's first intent, never at rest: a mouse entering the
- *   trigger, a finger's pointer down, or focus. So the first open after that
- *   intent renders the actions in the same commit. Each case loads a new copy
- *   of DropdownMenu, so the cases pass in any order. It waits on the loads,
- *   never on a clock.
+ *   at the trigger's first intent or after idle on a compact touch screen,
+ *   and never at rest or after idle on a desktop.
+ *   After intent, the first open renders the actions in the same commit.
+ *   Each case loads a new copy of DropdownMenu and lets its requests finish
+ *   before the next case resets the mocks.
  * @position Testing for DropdownMenu.tsx and lazyMenuBottomSheet.ts
  */
 
@@ -17,22 +17,32 @@ import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {beforeEach, expect, it, vi} from 'vitest';
 import type * as DropdownMenuModule from './DropdownMenu';
 
-const requests = vi.hoisted(() => ({sheet: 0, rows: 0}));
+const requests = {sheet: 0, rows: 0};
+const pendingLoads: Promise<unknown>[] = [];
 
 let DropdownMenu: typeof DropdownMenuModule.DropdownMenu;
+
+async function recordRequest<T>(
+  part: keyof typeof requests,
+  load: () => Promise<T>,
+): Promise<T> {
+  requests[part] += 1;
+  const pending = load();
+  pendingLoads.push(pending);
+  return pending;
+}
 
 beforeEach(async () => {
   requests.sheet = 0;
   requests.rows = 0;
+  pendingLoads.length = 0;
   vi.resetModules();
-  vi.doMock('./MenuBottomSheet', async importOriginal => {
-    requests.sheet += 1;
-    return importOriginal();
-  });
-  vi.doMock('./MenuBottomSheetActionList', async importOriginal => {
-    requests.rows += 1;
-    return importOriginal();
-  });
+  vi.doMock('./MenuBottomSheet', async importOriginal =>
+    recordRequest('sheet', importOriginal),
+  );
+  vi.doMock('./MenuBottomSheetActionList', async importOriginal =>
+    recordRequest('rows', importOriginal),
+  );
   ({DropdownMenu} = await import('./DropdownMenu'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
     this: HTMLDialogElement,
@@ -62,27 +72,18 @@ async function nextTask() {
   });
 }
 
-/** Waits for one request of each module, without importing either. */
-async function expectBothRequested() {
-  await vi.waitFor(
-    () => {
-      expect(requests).toEqual({sheet: 1, rows: 1});
-    },
-    {timeout: 25_000},
-  );
-}
-
-/** Lets every load and lazy resolution that is ready run. */
-async function settle() {
+/** Checks the requests the trigger started and drains them before mocks reset. */
+async function expectBothRequested(trigger: () => void) {
+  // Let React start the lazy render before waiting for the imports it starts.
   await act(async () => {
-    await Promise.all([
-      import('./MenuBottomSheet'),
-      import('./MenuBottomSheetActionList'),
-    ]);
-    // A task boundary, not a wait: what the loads let through runs in
-    // microtasks, and they have all run once the next task starts.
-    await new Promise(resolve => setTimeout(resolve, 0));
+    trigger();
   });
+  await act(async () => {
+    await vi.dynamicImportSettled();
+    // A mock factory can still be resolving after its module has loaded.
+    await Promise.all(pendingLoads);
+  });
+  expect(requests).toEqual({sheet: 1, rows: 1});
 }
 
 it('requests neither the sheet nor its rows at rest', async () => {
@@ -94,9 +95,9 @@ it('requests neither the sheet nor its rows at rest', async () => {
 
 it('requests them when a mouse enters the trigger, so the first open renders the actions in the same commit', async () => {
   const trigger = renderMenu();
-  fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
-  await expectBothRequested();
-  await settle();
+  await expectBothRequested(() => {
+    fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+  });
 
   // The rows render in the same commit as the opening: nothing suspends.
   act(() => {
@@ -112,17 +113,16 @@ it('waits for a finger to press: a finger entering the trigger requests nothing,
   await nextTask();
   expect(requests).toEqual({sheet: 0, rows: 0});
 
-  fireEvent.pointerDown(trigger, {pointerType: 'touch'});
-  await expectBothRequested();
+  await expectBothRequested(() => {
+    fireEvent.pointerDown(trigger, {pointerType: 'touch'});
+  });
 });
 
 it('requests them when the trigger takes focus, so Enter opens the actions', async () => {
   const trigger = renderMenu();
-  act(() => {
+  await expectBothRequested(() => {
     trigger.focus();
   });
-  await expectBothRequested();
-  await settle();
 
   act(() => {
     fireEvent.keyDown(trigger, {key: 'Enter'});
@@ -146,8 +146,9 @@ it('requests them when a mouse enters a caller-rendered trigger', async () => {
   const trigger = screen.getByRole('button', {name: 'Project actions'});
   await nextTask();
   expect(requests).toEqual({sheet: 0, rows: 0});
-  fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
-  await expectBothRequested();
+  await expectBothRequested(() => {
+    fireEvent.pointerEnter(trigger, {pointerType: 'mouse'});
+  });
 });
 
 /** Makes the screen a compact touch screen, or not, and runs idle work on call. */
@@ -192,8 +193,7 @@ it('requests them once the page goes idle on a compact touch screen', async () =
     );
     await nextTask();
     expect(requests).toEqual({sheet: 0, rows: 0});
-    screenStub.runIdle();
-    await expectBothRequested();
+    await expectBothRequested(screenStub.runIdle);
   } finally {
     // Unmount first: the unmount cancels the idle load through the stubs.
     cleanup();
@@ -235,8 +235,7 @@ it('waits for the page to load before its idle load on a compact touch screen', 
     act(() => {
       window.dispatchEvent(new Event('load'));
     });
-    screenStub.runIdle();
-    await expectBothRequested();
+    await expectBothRequested(screenStub.runIdle);
   } finally {
     // Unmount first: the unmount cancels the idle load through the stubs.
     cleanup();
