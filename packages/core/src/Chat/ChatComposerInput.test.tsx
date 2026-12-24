@@ -504,6 +504,19 @@ describe('ChatComposerInput', () => {
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
+    it('does not submit when the Enter that committed a composition is still held', () => {
+      const onSubmit = vi.fn();
+      render(<ChatComposerInput onSubmit={onSubmit} />);
+      const textbox = screen.getByRole('textbox');
+      textbox.textContent = 'こんにちは';
+      fireEvent.input(textbox);
+      fireEvent.keyDown(textbox, {key: 'Enter', isComposing: true});
+      fireEvent.keyDown(textbox, {key: 'Enter', repeat: true});
+      expect(onSubmit).not.toHaveBeenCalled();
+      fireEvent.keyDown(textbox, {key: 'Enter'});
+      expect(onSubmit).toHaveBeenCalledWith('こんにちは');
+    });
+
     it('lets onKeyDown suppress the default submit via preventDefault (touch-newline recipe)', () => {
       // The documented "insert a newline instead of sending" pattern: a
       // consumer preventDefaults Enter (e.g. on a coarse pointer).
@@ -2091,6 +2104,39 @@ describe('ChatComposerInput', () => {
       expect(editable).toHaveAttribute('aria-expanded', 'false');
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
       expect(screen.queryByRole('option')).not.toBeInTheDocument();
+    });
+
+    it('a held Enter that picks a mention does not also send the draft; a new press does', async () => {
+      const onSubmit = vi.fn();
+      const onSelect = vi.fn(item => ({value: item.id, label: item.label}));
+      render(
+        <ChatComposerInput
+          triggers={[createMentionTrigger({onSelect})]}
+          debounceMs={0}
+          onSubmit={onSubmit}
+        />,
+      );
+      const editable = screen.getByRole('combobox');
+      editable.focus();
+      typeAtEnd(editable, 'hello @ci');
+      await waitFor(() => {
+        expect(screen.getAllByRole('option', {hidden: true})).toHaveLength(1);
+      });
+
+      fireEvent.keyDown(editable, {key: 'Enter'});
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(editable).toHaveAttribute('aria-expanded', 'false');
+
+      // fireEvent returns false when the default action was prevented, so the
+      // repeat adds no line break either.
+      expect(fireEvent.keyDown(editable, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(editable).toHaveTextContent('hello');
+
+      fireEvent.keyDown(editable, {key: 'Enter'});
+      expect(onSubmit).toHaveBeenCalledTimes(1);
     });
 
     it('forgets an Escape-dismissed mention when the message is sent, so the next message can mention', async () => {
