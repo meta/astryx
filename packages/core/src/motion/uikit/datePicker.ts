@@ -4,7 +4,7 @@
  * @file datePicker.ts
  * @input Nothing; data only
  * @output Exports `datePicker`: the rules UIDatePicker adds to its calendar
- *   and wheels. Its calendar pages, selects and toggles to the wheels.
+ *   and wheels. Its calendar pages and toggles to the wheels.
  *   The month/year wheels change the date, and the AM/PM column follows the
  *   hour. A column turns back onto a bound, and a day clamps to its month.
  * @position The date picker domain of the UIKit constants table
@@ -17,18 +17,6 @@
 
 export const datePicker = {
   calendar: {
-    selection: {
-      /**
-       * A tap on a day selects it at once, with no animation. The new day's
-       * circle and numeral take their style in the frame of the lift, and
-       * `valueChanged` fires then.
-       * @source measured: UIKit lab, iOS 26.2 simulator, `.date` `.inline`,
-       *   taps on two days with every CAAnimation logged (none on the day
-       *   cells) and `valueChanged` timestamps 81–95 ms after touch-down,
-       *   Oct 23 2026
-       */
-      tapAnimates: false,
-    },
     monthYearToggle: {
       /**
        * A tap on the title fades the month and year wheels in while the day

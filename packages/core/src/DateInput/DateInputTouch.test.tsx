@@ -3937,58 +3937,45 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     );
   });
 
-  it('under the touch presentation, a mouse or pen pick keeps the fade', () => {
-    renderAndOpen();
-    const day = pane('March 2026').querySelector<HTMLElement>(
-      '[data-date="2026-03-12"]',
-    );
-    const puck = day?.firstElementChild as HTMLElement | null;
-    if (day == null || puck == null) {
-      throw new Error('no day');
-    }
-    const resting = puck.className;
-    const press = (pointerType: string) => {
-      const event = new Event('pointerdown', {bubbles: true});
-      Object.assign(event, {pointerType});
-      act(() => {
-        day.dispatchEvent(event);
-      });
-      return puck.className;
-    };
-    // A finger's press leaves the puck as it rests; a mouse's or a pen's
-    // gives it the fade before the selection lands.
-    expect(press('touch')).toBe(resting);
-    expect(press('pen')).not.toBe(resting);
-    expect(press('mouse')).not.toBe(resting);
-    expect(press('touch')).toBe(resting);
-  });
-
-  it('in the scroller presentation, a finger\u2019s tap selects at once and a mouse pick fades', () => {
-    stubTouchscreenLaptop();
-    renderAndOpen(
-      <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
-    );
-    const day = pane('March 2026').querySelector<HTMLElement>(
-      '[data-date="2026-03-12"]',
-    );
-    const puck = day?.firstElementChild as HTMLElement | null;
-    if (day == null || puck == null) {
-      throw new Error('no day');
-    }
-    // The scroller fades a pick before any press: a keyboard pick fades.
-    const resting = puck.className;
-    const press = (pointerType: string) => {
-      const event = new Event('pointerdown', {bubbles: true});
-      Object.assign(event, {pointerType});
-      act(() => {
-        day.dispatchEvent(event);
-      });
-      return puck.className;
-    };
-    expect(press('touch')).not.toBe(resting);
-    expect(press('mouse')).toBe(resting);
-    expect(press('pen')).toBe(resting);
-  });
+  /**
+   * The toggle leaves date picking as it was: a day's selection fades the
+   * same way whatever pointer presses it, in either presentation.
+   */
+  it.each([
+    ['the touch sheet', undefined],
+    ['the scroller sheet', 'scroller'],
+  ] as const)(
+    'in %s, a finger, a mouse and a pen press leave a day\u2019s selection fade as it is',
+    (_, presentation) => {
+      if (presentation === 'scroller') {
+        stubTouchscreenLaptop();
+        renderAndOpen(
+          <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
+        );
+      } else {
+        renderAndOpen();
+      }
+      const day = pane('March 2026').querySelector<HTMLElement>(
+        '[data-date="2026-03-12"]',
+      );
+      const puck = day?.firstElementChild as HTMLElement | null;
+      if (day == null || puck == null) {
+        throw new Error('no day');
+      }
+      const resting = puck.className;
+      expect(getComputedStyle(puck).transitionProperty).toContain(
+        'background-color',
+      );
+      for (const pointerType of ['touch', 'mouse', 'pen', 'touch']) {
+        const event = new Event('pointerdown', {bubbles: true});
+        Object.assign(event, {pointerType});
+        act(() => {
+          day.dispatchEvent(event);
+        });
+        expect(puck.className, pointerType).toBe(resting);
+      }
+    },
+  );
 
   it('keeps the virtual keyboard down on the touch field', () => {
     const source = read('TouchDateField.tsx');
