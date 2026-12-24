@@ -12,6 +12,8 @@ owners: [marie-lucas, cixzhang]
 applies_to:
   [
     packages/charts/src/pointPick.ts,
+    packages/charts/src/pointMode.tsx,
+    packages/charts/src/marks/pointModeHook.ts,
     packages/charts/src/ChartContext.ts,
     packages/charts/src/ChartTooltip.tsx,
     packages/charts/src/Chart.tsx,
@@ -100,12 +102,19 @@ lifecycle re-checks INV1–INV5 and the pick oracle in
   exact index (INV1, INV3).
 - `packages/charts/src/ChartContext.ts` — the private series and input-type
   channel's shape (INV2).
+- `packages/charts/src/pointMode.tsx` — the point mode that the dot
+  factories install: the index lifecycle, the query and card placement per
+  mounted `ChartTooltip` (INV3, INV5).
+- `packages/charts/src/marks/pointModeHook.ts` — the realm slot that holds
+  the installed point mode. `ChartTooltip` imports only this slot, so a page
+  without a dot mark ships no point-mode code.
 - `packages/charts/src/marks/dot.tsx`, `marks/dotGL.tsx`,
-  `marks/dotGLInteractive.tsx` — register dot geometry (INV1, INV4).
+  `marks/dotGLInteractive.tsx` — register dot geometry and install point mode
+  (INV1, INV4).
 - `packages/charts/src/Chart.tsx` — private series and pointer-type channels
   (INV2).
-- `packages/charts/src/ChartTooltip.tsx` — reads capabilities, owns the index
-  and the query (INV3, INV5).
+- `packages/charts/src/ChartTooltip.tsx` — reads capabilities through the
+  installed point mode and runs it while it is mounted (INV3, INV5).
 
 ## Deciding specs
 
