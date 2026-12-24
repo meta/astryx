@@ -750,12 +750,14 @@ judged on its own.
 **Decider:** `marie-lucas`, `2026-12-23`
 
 Chart's legend config takes a new behavior prop, `highlightBehavior: 'series' |
-'none'`, and it defaults to `'series'`, not to the shipped behavior; `'none'`
-keeps the shipped behavior (`module:Chart/seriesHighlight` DEC-5). The Decider
-chose this default on the legend highlight's spec decision card, so readers of
-every multi-series chart get the highlight without a code change. It is an
-exception to INV3's rule that a new behavior prop defaults to the shipped
-behavior, and it covers this prop only.
+'none'`, and it defaults to `'series'`, not to the shipped behavior
+(`module:Chart/seriesHighlight` DEC-5). On a derived legend where the highlight
+applies, with two or more items and no heatmap (`module:Chart/seriesHighlight`
+FR3), the default adds the highlight interaction and `'none'` keeps the shipped
+interaction. The Decider chose this default on the legend highlight's spec
+decision card, so readers of those charts get the highlight without a code
+change. It is an exception to INV3's rule that a new behavior prop defaults to
+the shipped behavior, and it covers this prop only.
 
 Rejected: `'none'` as the default with the docs setting `'series'`, because few charts would gain the highlight.
 
