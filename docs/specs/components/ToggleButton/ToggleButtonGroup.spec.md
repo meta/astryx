@@ -148,8 +148,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   Any other group reads no box. When a press begins, the tracker reads the
   group's box once. It reads each enabled toggle's box three times for a
   finger or a pen, which picks the nearest target. A press that
-  lands on a toggle reads that toggle's box once more, one read per press and
-  none per frame (`architecture:react-component-runtime` INV18). Only when the
+  lands on a toggle reads that toggle's box twice more, once for the group's
+  check and once for the toggle's own press check. Each read happens once
+  per press and none per frame (`architecture:react-component-runtime` INV18). Only when the
   press is on the toggle's band outside its box does it also read the controls
   under the pointer, so the band takes no tap on a control outside the group
   (`spec:AST-094` DEC-33). A finger's or a
