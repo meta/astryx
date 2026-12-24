@@ -132,6 +132,11 @@ for (const direction of ['ltr', 'rtl'] as const) {
       }
 
       // The keyboard, from the last segment back to the first.
+      await page.keyboard.press('End');
+      await expect
+        .poll(async () => (await readSelected(page, row)).index)
+        .toBe(count - 1);
+      await expectRevealed(page, row);
       for (let i = count - 1; i > 0; i--) {
         await page.keyboard.press(
           direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft',
@@ -144,3 +149,26 @@ for (const direction of ['ltr', 'rtl'] as const) {
     }
   });
 }
+
+test('a mouse press on a scrolling control is tracked: Escape takes it back', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 390, height: 600});
+  await page.goto(
+    `${storybook()}/iframe.html?id=core-segmentedcontrol--overflow-scroll&viewMode=story`,
+  );
+  await expect(page.locator('[role="radiogroup"]').first()).toBeVisible();
+  await page.evaluate(async () => document.fonts.ready);
+  const row = 'scroll-first';
+  const track = page.locator(`[data-testid="${row}"] [role="radiogroup"]`);
+  const before = (await readSelected(page, row)).index;
+  const box = await track.locator('[role="radio"]').nth(1).boundingBox();
+  if (box == null) {
+    throw new Error('second segment has no box');
+  }
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect((await readSelected(page, row)).index).toBe(before);
+});

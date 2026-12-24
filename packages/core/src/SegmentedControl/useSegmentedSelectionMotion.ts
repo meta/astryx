@@ -1627,20 +1627,22 @@ export class SegmentedSelectionMotion {
  * Wires `SegmentedSelectionMotion` to a SegmentedControl. While enabled,
  * every change of `value` slides the selection in the commit that shows the
  * new value, so no frame shows it unanimated. A press drives the lens while
- * `isTracking`.
+ * `isTracking`. With `isScroll`, a drag carries the lens only while the track
+ * does not scroll, so a swipe then scrolls it.
  */
 export function useSegmentedSelectionMotion(
   trackRef: RefObject<HTMLElement | null>,
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
-  isDraggable: boolean = true,
+  isScroll: boolean = false,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
   readonly attachTrack: RefCallback<HTMLElement>;
 } {
   const [motion] = useState(() => new SegmentedSelectionMotion());
+  const [isOverflowing, setOverflowing] = useState(false);
   const previousValueRef = useRef(value);
   // The lens is the radiogroup's own pseudo-elements. The motion holds the
   // radiogroup while the touch presentation applies or while a press can drag
@@ -1668,12 +1670,13 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  // A track that scrolls leaves a swipe to the browser: a press selects
-  // through the segment's own click.
+  // A track that scrolls leaves a swipe to the browser: the press is still
+  // tracked, and only the drag that carries the lens is off.
   const clickWait = useSegmentedTouchTracking(
     trackRef,
     motion,
-    isTracking && isDraggable,
+    isTracking,
+    !(isScroll && isOverflowing),
   );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
@@ -1684,14 +1687,19 @@ export function useSegmentedSelectionMotion(
         return undefined;
       }
       motion.attachTrack(track);
-      const unobserve = observeResize(track, () => motion.resized(track));
+      const unobserve = observeResize(track, () => {
+        motion.resized(track);
+        if (isScroll) {
+          setOverflowing(track.scrollWidth > track.clientWidth);
+        }
+      });
       return () => {
         unobserve();
         motion.settle();
         motion.attachTrack(null);
       };
     },
-    [isEnabled, motion],
+    [isEnabled, isScroll, motion],
   );
 
   const [selection] = useState<SegmentedSelection>(() => ({

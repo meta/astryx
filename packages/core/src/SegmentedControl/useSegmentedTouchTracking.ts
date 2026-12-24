@@ -224,7 +224,8 @@ export function createSegmentLiftTarget(
  * pointer each segment's box grown toward 44 px, as its touch band grows, so
  * a tap on a band selects its segment. Between segments the grown boxes
  * overlap inside the control's box, where `segmentTargetAt` splits the gap.
- * Under a fine pointer the segments sit inside the control's box.
+ * Under a fine pointer the segments sit inside the control's box. A track that
+ * scrolls clips each band to its own box.
  */
 export function measureLiftArea(
   track: HTMLElement,
@@ -234,12 +235,23 @@ export function measureLiftArea(
   if (!isCoarsePointer(track.ownerDocument.defaultView)) {
     return [{left, top, right, bottom}];
   }
-  return [
-    {left, top, right, bottom},
-    ...segments.map(({element}) =>
-      touchTargetRect(element.getBoundingClientRect()),
-    ),
-  ];
+  const bands = segments.map(({element}) =>
+    touchTargetRect(element.getBoundingClientRect()),
+  );
+  // A scrolling track counts a lift only on its visible part.
+  if (track.scrollWidth > track.clientWidth) {
+    return [
+      {left, top, right, bottom},
+      ...bands
+        .map(band => ({
+          ...band,
+          left: Math.max(band.left, left),
+          right: Math.min(band.right, right),
+        }))
+        .filter(band => band.right > band.left),
+    ];
+  }
+  return [{left, top, right, bottom}, ...bands];
 }
 
 /**
@@ -264,6 +276,7 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
+  isDraggable: boolean = true,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
@@ -456,7 +469,7 @@ export function useSegmentedTouchTracking(
         tracker.move(x, y);
       }
     },
-    {isEnabled},
+    {isEnabled: isEnabled && isDraggable},
   );
   return clickWait;
 }

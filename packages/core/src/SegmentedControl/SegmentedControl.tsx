@@ -366,7 +366,7 @@ export function SegmentedControl({
     value,
     isTouchPresentation,
     !isDisabled,
-    !isScroll,
+    isScroll,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -434,7 +434,9 @@ export function SegmentedControl({
       // scrolls nothing, so the segment stays under the pointer.
       const target = e.target as HTMLElement;
       if (isScroll && target.matches(':focus-visible')) {
-        revealInScrollport(e.currentTarget, target);
+        // After the selected label turns semibold and widens.
+        const track = e.currentTarget;
+        requestAnimationFrame(() => revealInScrollport(track, target));
       }
       if (isDisabled) {
         return;
