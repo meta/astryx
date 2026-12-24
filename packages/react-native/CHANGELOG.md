@@ -5,13 +5,14 @@
 - **Content under a pinned sticky header leaves the accessibility order.** On a stack screen, a FlatList or
   SectionList that spreads the screen scroll props pins its sticky header under the bars; the content scrolled under
   it stayed on screen to TalkBack and VoiceOver, so a swipe passed content no one could see, and on Android a forward
-  swipe from the screen heading skipped the pinned header. While the header is pinned, a row it covers in full, every
+  swipe from the screen heading skipped the pinned header. While the header is pinned (on Android, once the scroll rests), a row it covers in full, every
   row above it and a section header it pushed off are now out of the accessibility order (the screen scroll props'
   new `CellRendererComponent`). On Android the row it crosses also leaves out its covered parts, and its parts that
-  cross the edge are clipped to what shows, once the scroll rests; while TalkBack's focus is inside the list, its
-  accessibility tree stays as it is until a finger touches the list. On iOS the row the header crosses stays whole.
+  cross the edge are clipped to what shows; while TalkBack's focus is inside the list, the list adds no cover (it only
+  gives covered parts back) until a finger touches or explores it. On iOS the row the header crosses stays whole.
   Nothing changes while no header is pinned. A `CellRendererComponent` of your own after the spread wins; one set
-  before the spread is now replaced. A plain ScrollView's children are not covered. No app change is needed.
+  before the spread is now replaced. A plain ScrollView's children are not covered. An app that sets its own `CellRendererComponent` before the spread now
+  gets the screen's instead; no other app change is needed.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen

@@ -15,10 +15,11 @@
 // region or has a node provider of its own stays in the tree as itself, uncovered. A row with more than MAX_NODES views
 // is not covered (one log line).
 //
-// TalkBack scrolls the list itself as its focus moves, and a tree that changes under that scroll sends its focus back to
-// the header and skips rows. So once TalkBack's focus is on a row of a list, that list's rows keep the tree they have:
-// a new edge waits until a finger touches a row of the list (−1 waits too). −2 (the screen is not focused) clears at
-// once. A detached or recycled row covers nothing.
+// TalkBack scrolls the list itself as its focus moves, and a tree that takes nodes away under that scroll sends its focus
+// back to the header and skips rows. So once TalkBack's focus is on a row of a list, that list's rows only give nodes
+// back: a request that covers less than the tree does now (−1, or an edge higher up) applies at once, and one that covers
+// more waits until a finger touches a row of the list or explores it (a hover). −2 (the screen is not focused) clears at
+// once and ends the hold. A detached or recycled row covers nothing.
 package org.astryx.platform.accessibility
 
 import android.graphics.Rect
@@ -84,9 +85,12 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
       uncover()
       return
     }
-    if (listState()?.frozen == true) return
+    if (listState()?.frozen == true && !coversLess(px)) return
     apply()
   }
+
+  /** Whether an edge covers less of this row than the tree does now: it only gives nodes back. */
+  private fun coversLess(px: Float): Boolean = tree != null && (px < 0 || px < appliedPx)
 
   /** Builds the tree for the requested edge (at most MAX_NODES views). */
   internal fun apply() {
@@ -268,7 +272,7 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
 
   private fun sendVirtualEvent(virtualId: Int, type: Int) {
     if (!accessibilityEnabled()) return
-    val event = AccessibilityEvent(type)
+    val event = newEvent(type)
     event.setSource(this, virtualId)
     event.packageName = context.packageName
     virtuals.getOrNull(virtualId)?.let { event.className = it.view.accessibilityClassName }
@@ -277,16 +281,21 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
 
   private fun notifyChanged() {
     if (!accessibilityEnabled()) return
-    val event = AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
+    val event = newEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     event.contentChangeTypes = AccessibilityEvent.CONTENT_CHANGE_TYPE_SUBTREE
     parent?.requestSendAccessibilityEvent(this, event)
   }
+
+  /** The public constructor is API 30; `obtain` serves the platform floor (API 24) below it. */
+  private fun newEvent(type: Int): AccessibilityEvent =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) AccessibilityEvent(type)
+      else @Suppress("DEPRECATION") AccessibilityEvent.obtain(type)
 
   private fun accessibilityEnabled(): Boolean =
       (context.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isEnabled ==
           true
 
-  /** TalkBack's focus entered a view inside: this list's rows keep their trees until a finger touches a row. */
+  /** TalkBack's focus entered a view inside: this list's rows add no cover until a finger touches or explores a row. */
   override fun onRequestSendAccessibilityEvent(child: View, event: AccessibilityEvent): Boolean {
     if (event.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) listState()?.frozen = true
     return super.onRequestSendAccessibilityEvent(child, event)
@@ -295,6 +304,12 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     if (event.actionMasked == MotionEvent.ACTION_DOWN) listState()?.thaw()
     return super.dispatchTouchEvent(event)
+  }
+
+  /** TalkBack's touch exploration comes as hover events: a finger on the list ends the hold too. */
+  override fun dispatchHoverEvent(event: MotionEvent): Boolean {
+    if (event.actionMasked == MotionEvent.ACTION_HOVER_ENTER) listState()?.thaw()
+    return super.dispatchHoverEvent(event)
   }
 
   override fun onAttachedToWindow() {

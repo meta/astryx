@@ -5,8 +5,8 @@
 // badge and a visible link. With the edge set, the row answers through its own node provider: covered parts are not in
 // its tree, the post (it crosses the edge) is a virtual node clipped to its part below the edge whose actions go to the
 // post, and the visible parts are in the tree as themselves. Nothing on the post changes, its delegate included. Once
-// TalkBack's focus is on a row, the list's rows keep their trees until a finger touches a row; clearing (−2) works at
-// once. A crossing view that scrolls stays as itself; a row covered in full has an empty tree; a row over the limit is
+// TalkBack's focus is on a row, the list's rows give nodes back at once but add cover only after a finger touches or
+// explores a row; clearing (−2) works at once. A crossing view that scrolls stays as itself; a row covered in full has an empty tree; a row over the limit is
 // not covered. Runs on an emulator: `:astryxdesign_react-native:connectedDebugAndroidTest`, or the test APK through
 // `am instrument`.
 package org.astryx.platform.accessibility
@@ -192,27 +192,49 @@ internal class AstryxCoverRowViewTest {
     assertTrue(out.any { it.contentDescription == "Badge" })
   }
 
+  private fun focus(row: AstryxCoverRowView, virtualId: Int) {
+    instrumentation.runOnMainSync {
+      val provider = row.accessibilityNodeProvider!!
+      provider.performAction(virtualId, AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS, null)
+      assertTrue(provider.performAction(virtualId, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
+    }
+  }
+
   @Test
-  fun talkBackFocusHoldsTheListsTreesUntilAFingerTouchesARow() {
+  fun whileTalkBackHoldsTheListRowsGiveNodesBackAtOnceAndAddCoverOnlyAfterAFingerTouchesOrExplores() {
     val r = mountRow()
     val other = mountRow(top = 600)
     cover(r.row, 250)
-    // TalkBack puts its focus on the clipped post.
-    instrumentation.runOnMainSync {
-      assertTrue(r.row.accessibilityNodeProvider!!.performAction(0, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
-    }
-    // TalkBack scrolls: the scroll leaves rest (−1) and rests at a new edge. Both rows of the list keep their trees.
+    // TalkBack puts its focus on the clipped post: the hold starts.
+    focus(r.row, 0)
+    // TalkBack scrolls: the scroll leaves rest (−1), which only gives nodes back, so it applies at once.
     cover(r.row, -1)
+    assertNull(tree(r.row))
+    // It rests at new edges: they would take nodes away, so both rows wait.
     cover(other.row, 100)
-    assertEquals("v0(Post)[Share],Link", tree(r.row))
-    assertNull(tree(other.row))
     cover(r.row, 150)
-    assertEquals("v0(Post)[Share],Link", tree(r.row))
+    assertNull(tree(other.row))
+    assertNull(tree(r.row))
     // A finger touches a row: every row of the list takes its newest edge.
     touch(other.row)
     // At 150 px Reply crosses the edge (a clipped virtual node of its own); at 100 px it starts at the edge (itself).
     assertEquals("v0(Post)[v1(Reply)[],Share],Link", tree(r.row))
     assertEquals("v0(Post)[Reply,Share],Link", tree(other.row))
+    // Held again: an edge higher up covers less, so it applies at once; one lower down waits.
+    focus(r.row, 0)
+    cover(r.row, 100)
+    assertEquals("v0(Post)[Reply,Share],Link", tree(r.row))
+    cover(other.row, 250)
+    assertEquals("v0(Post)[Reply,Share],Link", tree(other.row))
+    // TalkBack's touch exploration (a hover) ends the hold too.
+    instrumentation.runOnMainSync {
+      val now = SystemClock.uptimeMillis()
+      val hover = MotionEvent.obtain(now, now, MotionEvent.ACTION_HOVER_ENTER, 10f, 550f, 0)
+      hover.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
+      other.row.dispatchGenericMotionEvent(hover)
+      hover.recycle()
+    }
+    assertEquals("v0(Post)[Share],Link", tree(other.row))
   }
 
   @Test

@@ -1,24 +1,9 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /**
- * What a pinned sticky header covers, for assistive technology. A pinned header sits over the rows scrolled under it,
- * and the rows above it lie under the bars or above the screen. They are still on screen to TalkBack and VoiceOver,
- * which order them by their layout: a swipe passes every covered row before it reaches the header. While a screen
- * sticky header is pinned, each list row that ends at or above the header's bottom edge, and every row above it, leaves
- * the accessibility order. A sticky header's own row is judged by its header instead (its cell lies inside the header,
- * so its layout is the header's, not the list's): it leaves the order only while that header holds an edge and is not
- * the pinned one, that is, the pinned header pushed it off; the pinned header and the headers still below it stay.
- * Nothing changes while no header is pinned or after the list unmounts.
- *
- * On Android each row is drawn in the native AstryxCoverRowView (platform/src/specs/AstryxCoverRowViewNativeComponent.ts),
- * which takes both covers: a row covered in full, and in the row the edge crosses, each part that ends at or above the
- * edge (its parts that cross the edge clipped to what shows). The row gets the edge only while the screen's scroll rests
- * and the screen is focused, and it changes nothing while TalkBack's focus is inside the list: a tree that changes under
- * TalkBack's own scroll sends its focus back to the header and skips rows. On iOS whole rows leave the order and the row
- * the edge crosses stays whole.
- *
- * ScreenStickyHeader publishes its pinned bottom edge (in the list's content coordinates) to the screen's cover;
- * ScreenCell, the list cell renderer the screen scroll props give a FlatList or SectionList, reads it. A plain
- * ScrollView's children have no cell renderer and are not covered.
+ * What a pinned screen sticky header covers, for assistive technology. ScreenStickyHeader publishes its pinned bottom
+ * edge in the list's content coordinates. ScreenCell, the screen scroll props' cell renderer, hides a row that ends at or
+ * above it (a sticky header's own row follows its header: hidden only once the pinned one pushed it off). On Android the
+ * cell is the native AstryxCoverRowView, which also trims the row the edge crosses while the scroll rests.
  */
 import React from 'react';
 import {

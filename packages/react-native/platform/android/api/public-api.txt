@@ -19,6 +19,8 @@ class org.astryx.platform.ClientCertificate  # registry seam type: what a client
 class org.astryx.platform.ComponentRevision  # registry seam type: a native component's behaviour revision
 class org.astryx.platform.ConsentRequest  # registry seam type: what CapabilityPolicy.check receives for the consent sheet
 class org.astryx.platform.ContractFeature  # registry seam type: a named contract feature
+class org.astryx.platform.accessibility.AstryxCoverRowView  # the view `AstryxCoverRowViewManager` creates and names in its signature (React Native's component contract, not a host API)
+class org.astryx.platform.accessibility.AstryxCoverRowViewManager  # view manager of the native component `AstryxCoverRowView`, created through the package; its contract is the component spec
 class org.astryx.platform.app.AstryxReactActivity  # host API: the main activity a generated app shell subclasses (MainActivity : AstryxReactActivity())
 class org.astryx.platform.app.AstryxReactApplication  # host API: the application class a generated app shell subclasses (MainApplication : AstryxReactApplication())
 class org.astryx.platform.appearance.AstryxAppearanceModule  # React Native module `AstryxAppearance`, created by name through the package; its contract is the JavaScript spec
@@ -345,6 +347,7 @@ enum org.astryx.platform.seam.AstryxTabsHostSeamTabBarMinimizeBehavior  # native
 enum org.astryx.platform.seam.AstryxVideoViewSeamControls  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 enum org.astryx.platform.seam.AstryxVideoViewSeamResizeMode  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
 enum org.astryx.platform.seam.AstryxZoomPagerSeamDecelerationRate  # native seam, generated from the specs (platform/seam/README.md): the typed interface an engine binds
+fun org.astryx.platform.accessibility.AstryxCoverRowViewManager.setCoverBottom  # `@ReactProp` setter React Native finds by reflection on `AstryxCoverRowViewManager`
 fun org.astryx.platform.dragdrop.AstryxDragItemController.onDetached  # engine hook of the React-free drag item: its view left the window (the drag ends)
 fun org.astryx.platform.dragdrop.AstryxDragItemController.onTouch  # engine hook of the React-free drag item: every touch that reaches the engine's view
 fun org.astryx.platform.dragdrop.AstryxDropZoneController.onDetached  # engine hook of the React-free drop zone: its view left the window
