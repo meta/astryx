@@ -27,7 +27,7 @@ export const scrollbarPresentationStyles = stylex.create({
     },
   },
   drawnTrack: {
-    backgroundColor: 'transparent',
+    backgroundColor: colorVars['--color-background-surface'],
   },
   drawnThumb: {
     backgroundColor: {

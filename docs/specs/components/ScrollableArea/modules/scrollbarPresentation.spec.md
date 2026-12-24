@@ -27,7 +27,7 @@ references: [architecture:theme-tokens, spec:AST-025]
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public contract         | None. `@astryxdesign/core/internal/scrollbarPresentation.stylex` is internal, like the other `internal/*.stylex` entries.                                                                                             |
 | Behavior                | `native` colors a native scrollbar (`component:ScrollableArea` FR3). `drawnTrack` and `drawnThumb` present a scrollbar that a component draws for a viewport that clips its overflow and moves its content by script. |
-| End-user impact         | None: a drawn thumb keeps the color the Lab InfinityScrollbar thumb already paints.                                                                                                                                   |
+| End-user impact         | None: a drawn track paints `--color-background-surface` and a drawn thumb paints `--color-text-secondary`.                                                                                                            |
 | Builder impact          | None.                                                                                                                                                                                                                 |
 | Compatibility/readiness | Internal; no public API, default, or DOM change. `native` is ScrollableArea's existing presentation.                                                                                                                  |
 | Review checks           | Reject a second copy of the scrollbar presentation.                                                                                                                                                                   |
@@ -73,10 +73,10 @@ TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 
 ## Behavioral contract
 
-| ID  | Invariant                                                                                                                                                                                                                  | Basis                          | Draft review state |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------ |
-| FR1 | `native` MUST present `component:ScrollableArea` FR3: with a fine pointer the thumb uses `--color-neutral` and the track is transparent, and a coarse primary pointer and forced colors restore the platform presentation. | `component:ScrollableArea` FR3 | settled            |
-| FR2 | `drawnThumb` uses `--color-text-secondary`, the color the Lab InfinityScrollbar thumb already paints, and `CanvasText` in forced colors. `drawnTrack` MUST be transparent.                                                 | Current source                 | settled            |
+| ID  | Invariant                                                                                                                              | Basis                          | Draft review state |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------ |
+| FR1 | `native` MUST present `component:ScrollableArea` FR3, including FR3's gap: platform presentation is keyed on a coarse primary pointer. | `component:ScrollableArea` FR3 | settled            |
+| FR2 | `drawnThumb` uses `--color-text-secondary`, and `CanvasText` in forced colors. `drawnTrack` uses `--color-background-surface`.         | Current source                 | settled            |
 
 ### Performance and resources
 
@@ -103,10 +103,10 @@ TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 
 ## Verification map
 
-| Contract | Verification                                                                        | Representative states                | Mutation or failure expectation                       |
-| -------- | ----------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------- |
-| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases                    | fine pointer, coarse pointer, forced | A custom color under a coarse pointer fails the case. |
-| FR2      | `scrollbarPresentation.stylex.test.tsx` (the thumb paints `--color-text-secondary`) | light and dark                       | A thumb in another token fails the unit case.         |
+| Contract | Verification                                                                                                    | Representative states                | Mutation or failure expectation                       |
+| -------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------- |
+| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases (FR3's gap: keyed on a coarse primary pointer) | fine pointer, coarse pointer, forced | A custom color under a coarse pointer fails the case. |
+| FR2      | `scrollbarPresentation.stylex.test.tsx` (the thumb paints `--color-text-secondary`)                             | light and dark                       | A thumb in another token fails the unit case.         |
 
 ## Decision log
 
