@@ -27,6 +27,19 @@ affects_consumer_docs:
 
 # Status announcement delivery system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/hooks/useAnnounceRenderedText.ts",
+    "packages/core/src/hooks/useBusyAnnouncement.ts",
+    "packages/core/src/CommandPalette/busyStartSettle.ts",
+    "packages/core/src/EmptyState/EmptyState.tsx"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

@@ -135,12 +135,12 @@ export const doc = {
   throws: [
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: '`from` is missing (and neither `list` nor `registry` is set); `list` and `registry` are both set; `list` is combined with `from`, `force`, `apply`, `path` (non-default), `codemod`, `skipCodemod`, `integration` or `installDeps`; `registry` is combined with `from`, `force`, `codemod`, `skipCodemod`, `integration` or `installDeps`; an `integration` specifier is invalid or not installed; or astryx.config fails to load or validate and no pending config codemod repairs it (when core codemods already wrote files, the error carries their receipt on `receipt`)',
+      when: '`from` is missing (and neither `list` nor `registry` is set); `codemod` is an empty string; `list` and `registry` are both set; `list` is combined with `from`, `force`, `apply`, `path` (non-default), `codemod`, `skipCodemod`, `integration` or `installDeps`; `registry` is combined with `from`, `force`, `codemod`, `skipCodemod`, `integration` or `installDeps`; an `integration` specifier is invalid or not installed; or astryx.config fails to load or validate and no pending config codemod repairs it (when core codemods already wrote files, the error carries their receipt on `receipt`)',
     },
     {code: 'ERR_INVALID_VERSION', when: '`from` is not a valid semver string'},
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: '`path` resolves outside the project root',
+      when: '`path` resolves outside the project root or its location cannot be checked',
     },
     {
       code: 'ERR_VERSION_DETECT',

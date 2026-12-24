@@ -67,7 +67,6 @@ import {
   REPO_ROOT,
   GOLDEN,
   LEAK_WORDS,
-  withoutThemeEditor,
   REGENERATING,
   NUDGE_COMMANDS,
   NUDGE_CALL,
@@ -203,8 +202,7 @@ describe('with no icon set, stable output is unchanged', () => {
       const visit = each => {
         if (typeof each === 'string') {
           for (const sentence of each.split(/(?<=[.!?])\s+/u)) {
-            if (LEAK_WORDS.test(withoutThemeEditor(sentence)))
-              found.add(sentence);
+            if (LEAK_WORDS.test(sentence)) found.add(sentence);
           }
         } else if (Array.isArray(each)) {
           each.forEach(visit);
@@ -452,9 +450,7 @@ describe('with no icon set, stable output is unchanged', () => {
 
   it('help gains only the experimental group', async () => {
     const help = astryx(['help']).stdout.split('\n');
-    const added = help.filter(line =>
-      /experimental|\bicon\b/i.test(withoutThemeEditor(line)),
-    );
+    const added = help.filter(line => /experimental|\bicon\b/i.test(line));
     if (!REGENERATING) {
       expect(added).toHaveLength(1);
       expect(added[0]).toMatch(/^\s+experimental\s+\[experimental\] /);
@@ -727,20 +723,5 @@ describe('with no icon-set package and no experimental.iconSet, discover reads n
       walk(path.join(CLI_ROOT, dir));
     }
     expect(readers.sort()).toEqual(Object.keys(ICON_SET_READERS).sort());
-  });
-});
-
-describe('the theme editor exception is only the theme editor', () => {
-  it.each([
-    [
-      'use the experimental theme editor: astryx experimental theme editor new b',
-      false,
-    ],
-    ['look at it with astryx experimental theme preview add', false],
-    ['run astryx experimental icon search', true],
-    ['an experimental theme feature', true],
-    ['astryx experimental theme compile', true],
-  ])('%j leaks: %s', (sentence, leaks) => {
-    expect(LEAK_WORDS.test(withoutThemeEditor(sentence))).toBe(leaks);
   });
 });

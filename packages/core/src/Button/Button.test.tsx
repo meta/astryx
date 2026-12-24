@@ -415,6 +415,18 @@ describe('Button', () => {
     expect(button).toHaveAttribute('data-size', 'sm');
   });
 
+  it('reflects a caller aria-pressed on the theme target as data-is-pressed', () => {
+    const {rerender} = render(<Button label="Bold" aria-pressed />);
+    const button = screen.getByRole('button', {name: 'Bold'});
+    expect(button).toHaveAttribute('data-is-pressed', 'true');
+    rerender(<Button label="Bold" aria-pressed={false} />);
+    expect(button).toHaveAttribute('data-is-pressed', 'false');
+    rerender(<Button label="Bold" aria-pressed="mixed" />);
+    expect(button).toHaveAttribute('data-is-pressed', 'mixed');
+    rerender(<Button label="Bold" />);
+    expect(button).not.toHaveAttribute('data-is-pressed');
+  });
+
   it('applies string width as-is', () => {
     render(<Button label="Sign in" width="100%" />);
     const button = screen.getByRole('button');
@@ -880,6 +892,47 @@ describe('Button', () => {
 
     await user.keyboard('{Escape}');
     expect(handleKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a held Enter key', () => {
+    it('cancels the auto-repeated keydowns and leaves the first one alone', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      // fireEvent returns false when the event's default was prevented, which
+      // is what stops the native button from clicking again.
+      expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+      expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+    });
+
+    it('still lets a caller onKeyDown see the repeats', () => {
+      const onKeyDown = vi.fn();
+      render(<Button label="Add" onKeyDown={onKeyDown} />);
+      const button = screen.getByRole('button');
+
+      fireEvent.keyDown(button, {key: 'Enter'});
+      fireEvent.keyDown(button, {key: 'Enter', repeat: true});
+
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cancel a repeated key that is not Enter', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      expect(fireEvent.keyDown(button, {key: 'ArrowDown', repeat: true})).toBe(
+        true,
+      );
+    });
+
+    it('cancels the repeats on a Button that renders as a link', () => {
+      render(<Button label="Docs" href="https://example.com" />);
+      const link = screen.getByRole('link');
+
+      expect(fireEvent.keyDown(link, {key: 'Enter', repeat: true})).toBe(false);
+    });
   });
 
   it('uses aria-disabled (not native disabled) when isDisabled, even without a tooltip (AST-085)', () => {

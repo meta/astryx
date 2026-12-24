@@ -77,9 +77,10 @@ function $cellSelection(selection: BaseSelection): CellSelection | null {
  * Writes a pasted table into the table cell by cell, starting at the
  * top-left selected cell and adding the rows and columns it reaches past the
  * table's edge; selected cells bound it instead. Each pasted cell replaces
- * what its cell held. A merged pasted cell fills only the cell where it
- * starts: the rest of its span, like the missing end of a short row, leaves
- * the cells under it as they were, so no cell is merged or emptied.
+ * what its cell held, and pasted cells that land on one merged cell all go
+ * into it. A merged pasted cell fills only the cell where it starts: the rest
+ * of its span, like the missing end of a short row, leaves the cells under it
+ * as they were, so no cell is merged or emptied.
  */
 function $pasteTableIntoCells(
   pasted: TableNode,
@@ -116,6 +117,10 @@ function $pasteTableIntoCells(
     );
   }
   const [target] = $computeTableMapSkipCellCheck(table, null, null);
+  // A merged cell under the paste covers several grid positions. The first
+  // pasted cell that lands on it replaces its content; the next ones append,
+  // so no pasted cell is lost.
+  const written = new Set<TableCellNode>();
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < columns; column++) {
       const entry = source[row][column];
@@ -127,11 +132,12 @@ function $pasteTableIntoCells(
         continue;
       }
       const cell = target[minRow + row][minColumn + column].cell;
-      const replaced = cell.getChildren();
+      const replaced = written.has(cell) ? [] : cell.getChildren();
       cell.append(...entry.cell.getChildren());
       for (const node of replaced) {
         node.remove();
       }
+      written.add(cell);
     }
   }
   target[minRow][minColumn].cell.selectEnd();

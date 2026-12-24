@@ -232,6 +232,20 @@ describe('generated files to regenerate', () => {
     expect(read('app/theme.css')).toBe(FRESH_THEME);
   });
 
+  it('never read as up to date after the declared regeneration rebuilds the file', () => {
+    const rebuild = `require('node:fs').writeFileSync('app/theme.css', ${JSON.stringify(FRESH_THEME)})`;
+    seed({
+      config: `export default {hooks: {postCodemod: [{name: 'theme', buildCommand: () => ({command: process.execPath, args: ['-e', ${JSON.stringify(rebuild)}]})}]}};\n`,
+    });
+    write('app/theme.css', STALE_THEME);
+
+    const text = run([...ONLY, '--path', '.', '--apply'], {json: false});
+
+    expect(text.status, text.stderr).toBe(0);
+    expect(read('app/theme.css')).toBe(FRESH_THEME);
+    expect(`${text.stdout}\n${text.stderr}`).not.toMatch(/No changes needed/);
+  });
+
   it('report one nothing protects as a codemod error, not ERR_CODEMOD_PROTECTED', () => {
     seed();
     write('app/theme.css', UNPROTECTED_STALE_THEME);

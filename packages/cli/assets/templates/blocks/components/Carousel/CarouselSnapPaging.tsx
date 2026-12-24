@@ -30,7 +30,7 @@ export default function CarouselSnapPaging() {
         value={isOneCard}
         onChange={setIsOneCard}
       />
-      <Carousel gap={2} hasSnap={paging} aria-label="Onboarding">
+      <Carousel gap={2} hasSnap={paging} label="Onboarding">
         {SCREENS.map(screen => (
           <Card key={screen.title} width={220} minHeight={160}>
             <Stack direction="vertical" gap={1}>

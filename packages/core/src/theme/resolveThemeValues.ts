@@ -42,6 +42,7 @@ import {expandRadiusScale, type RadiusScaleConfig} from './expandRadiusScale';
 import {easeDefaults} from './tokens.stylex';
 import {expandColorScale, type ColorScaleConfig} from './expandColorScale';
 import {deepMergeComponents, withoutUnsetComponents} from './mergeComponents';
+import {borderReachesControlEdge} from './statusRoleDefaults';
 
 // =============================================================================
 // Types
@@ -288,8 +289,17 @@ export function resolveThemeValues(
     strictTokens = false,
     inheritedCharacter,
     standardBeneath,
+    generatedControlEdgeBeneath = false,
+    localTokens,
   }: {
     strictTokens?: boolean;
+    /** Theme-local tokens a border may read through. */
+    localTokens?: Partial<Record<string, TokenValue>>;
+    /**
+     * The layer beneath has a `--color-border-control` that its color seed
+     * generated, not one an author set.
+     */
+    generatedControlEdgeBeneath?: boolean;
     /**
      * The motion character in effect beneath this layer, from a base theme or
      * the theme an adaptation rule belongs to, for a layer that sets none.
@@ -305,6 +315,9 @@ export function resolveThemeValues(
   const typeScaleConfig = typo ? buildTypeScaleConfig(typo) : undefined;
 
   // 1. Color-generated tokens (lowest precedence for colors)
+  const controlBeneath = generatedControlEdgeBeneath
+    ? undefined
+    : tokens['--color-border-control'];
   if (input.color) {
     Object.assign(tokens, expandColorScale(input.color));
   }
@@ -369,6 +382,32 @@ export function resolveThemeValues(
           tokens[preTempo] = tokens[key];
         }
       }
+    }
+  }
+
+  // A seed's computed control edge yields to a border the author sets. The
+  // compiler then derives the control edge from that border. A border that
+  // reaches the control edge keeps the seed's edge, because deriving from it
+  // is a cycle.
+  const authored = input.tokens;
+  if (
+    (input.color || generatedControlEdgeBeneath) &&
+    authored?.['--color-border'] !== undefined &&
+    authored['--color-border-control'] === undefined &&
+    !borderReachesControlEdge({
+      ...Object.fromEntries(
+        Object.entries(localTokens ?? {}).map(([name, value]) => [
+          name,
+          resolveTokenValue(value as TokenValue),
+        ]),
+      ),
+      ...tokens,
+    })
+  ) {
+    if (controlBeneath === undefined) {
+      delete tokens['--color-border-control'];
+    } else {
+      tokens['--color-border-control'] = controlBeneath;
     }
   }
 

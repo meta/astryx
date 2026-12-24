@@ -6,7 +6,9 @@
  *   press controller
  * @output Checks a delegated row's pressed state for a finger: a press on the
  *   control the row delegates to paints the row, since it is the row's
- *   action; a press on another control inside the row paints none
+ *   action, also when that control is itself a pressable surface (a Link),
+ *   which then paints no press of its own; a press on another control inside
+ *   the row paints none
  * @position Testing; validates useClickableContainer's pointerdown callback
  *   through Item
  */
@@ -16,6 +18,8 @@ import {useRef} from 'react';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {PRESS_ONSET_MS} from '../utils/pressGesture';
 import {PRESSED_ATTRIBUTE} from '../utils/pressFeedback';
+import {Button} from '../Button/Button';
+import {Link} from '../Link/Link';
 import {Item} from './Item';
 
 function DelegatingRow() {
@@ -30,6 +34,41 @@ function DelegatingRow() {
           ⋯
         </button>
       }
+    />
+  );
+}
+
+function LinkDelegatingRow({isDisabled = false}: {isDisabled?: boolean}) {
+  const ref = useRef<HTMLAnchorElement>(null);
+  return (
+    <Item
+      label={
+        <Link ref={ref} href="#change-1">
+          Change 1
+        </Link>
+      }
+      interactiveRef={ref}
+      isDisabled={isDisabled}
+    />
+  );
+}
+
+function ButtonDelegatingRow() {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <Item
+      label={<Button ref={ref} label="Open" onClick={() => {}} />}
+      interactiveRef={ref}
+    />
+  );
+}
+
+function DisabledButtonDelegatingRow() {
+  const ref = useRef<HTMLButtonElement>(null);
+  return (
+    <Item
+      label={<Button ref={ref} label="Open" isDisabled onClick={() => {}} />}
+      interactiveRef={ref}
     />
   );
 }
@@ -82,6 +121,69 @@ it('keeps the row marked as a pressable container while a finger on another cont
   expect(row.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   expect(row.getAttribute('data-pressable-container')).toBe('true');
   fireEvent.pointerUp(more, {pointerType: 'touch', pointerId: 1});
+});
+
+it("paints the row, not the link, for a finger on a delegated Link: the press is the row's action", () => {
+  render(<LinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fingerOn(link);
+  expect(rowOf(link).getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  expect(link.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+it("turns off a delegated Link's own paint for a mouse press, so the press paints the row once", () => {
+  render(<LinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
+  fireEvent.pointerDown(link, {pointerType: 'mouse', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe(
+    'var(--_nested-press-rest)',
+  );
+  fireEvent.pointerUp(link, {pointerType: 'mouse', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
+});
+
+it("turns off a delegated Link's own paint for a finger press too, for a touch screen whose primary pointer is fine", () => {
+  render(<LinkDelegatingRow />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  fireEvent.pointerDown(link, {pointerType: 'touch', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe(
+    'var(--_nested-press-rest)',
+  );
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
+});
+
+it('leaves a delegated Button its own paint for a Space press where the primary pointer is fine', () => {
+  expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
+  render(<ButtonDelegatingRow />);
+  const button = screen.getByRole('button', {name: 'Open'});
+  button.focus();
+  fireEvent.keyDown(button, {key: ' '});
+  // The overlay draws `:active` through this property; left unset, a Space
+  // press paints the button.
+  expect(button.style.getPropertyValue('--_nested-press-paint')).toBe('');
+  expect(rowOf(button).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.keyUp(button, {key: ' '});
+});
+
+it('leaves a Link its own press when its row is disabled', () => {
+  render(<LinkDelegatingRow isDisabled />);
+  const link = screen.getByRole('link', {name: 'Change 1'});
+  expect(link.style.getPropertyValue('--_nested-press-paint')).toBe('');
+  fingerOn(link);
+  expect(link.getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+  fireEvent.pointerUp(link, {pointerType: 'touch', pointerId: 1});
+});
+
+it('paints nothing for a finger on a disabled delegated Button in an enabled row', () => {
+  render(<DisabledButtonDelegatingRow />);
+  const button = screen.getByRole('button', {name: 'Open'});
+  fingerOn(button);
+  expect(rowOf(button).hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  expect(button.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  fireEvent.pointerUp(button, {pointerType: 'touch', pointerId: 1});
 });
 
 function LabelledDelegatingRow() {

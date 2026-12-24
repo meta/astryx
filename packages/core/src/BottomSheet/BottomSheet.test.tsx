@@ -989,6 +989,138 @@ describe('BottomSheet', () => {
       }
     });
 
+    function OpenOnlyContentHarness() {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          hasScrim={false}
+          label="Filters">
+          {isOpen && (
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          )}
+        </BottomSheet>
+      );
+    }
+
+    it('returns focus to its opener when the focused content closes with the sheet', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // Done closes the sheet and leaves with it, in one commit.
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person left the sheet before content closed with it', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      // A press on the page keeps the page focused.
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // A press on the page body takes focus out of the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(document.body);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('returns focus to its opener when a tab switch blurred the content before it closed', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // The person switches tabs: the page loses focus, not the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        hasFocus.mockReturnValue(true);
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person focused the page after the content left', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      const pageField = document.createElement('input');
+      document.body.append(opener, pageField);
+      opener.focus();
+      function Harness() {
+        const [isOpen, setIsOpen] = useState(true);
+        const [hasContent, setHasContent] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Close from page
+            </button>
+            <BottomSheet
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              hasScrim={false}
+              label="Filters">
+              {hasContent && (
+                <button type="button" onClick={() => setHasContent(false)}>
+                  Remove me
+                </button>
+              )}
+            </BottomSheet>
+          </>
+        );
+      }
+      try {
+        render(<Harness />);
+        const remove = screen.getByRole('button', {name: 'Remove me'});
+        remove.focus();
+        // The content leaves while the sheet stays open; focus falls to the
+        // page body without a blur.
+        fireEvent.click(remove);
+        // The person then focuses a page field, and leaves it for the page.
+        act(() => pageField.focus());
+        act(() => pageField.blur());
+        fireEvent.click(screen.getByRole('button', {name: 'Close from page'}));
+        finishSheetExit();
+        expect(document.activeElement).not.toBe(opener);
+      } finally {
+        opener.remove();
+        pageField.remove();
+      }
+    });
+
     it('always focuses finalFocusRef on close, even when focus had left the sheet', () => {
       const elsewhere = document.createElement('input');
       const target = document.createElement('button');
@@ -1490,11 +1622,11 @@ describe('BottomSheet', () => {
       // would lurch away from the detent before coming back to it.
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       // Transitions come back for the next gesture.
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('restores the layout height in the same task as the transform when a drag crosses its detent, without a synchronous render', async () => {
@@ -1809,14 +1941,14 @@ describe('BottomSheet', () => {
 
       expect(sheet.style.transform).toBe('translateY(240px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 240});
       // Release remains transform-only until the snap finishes.
       // p50 is a visible 400px sheet: 784 - 48 - 400 = 336px offset.
       expect(sheet.style.transform).toBe('translateY(336px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
       const reconciliationFrames: FrameRequestCallback[] = [];
       vi.mocked(requestAnimationFrame).mockImplementation(callback => {
         reconciliationFrames.push(callback);
@@ -1827,10 +1959,10 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('448px');
       // The transform reset is transition-free so it cannot produce a second
       // fly-in animation after the snap has already reached its destination.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       expect(reconciliationFrames.length).toBeGreaterThan(0);
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
 
       // Ignore ResizeObserver frames from the height reconciliation. The
       // next drag must still use the original 784px border-box height.
@@ -2056,9 +2188,9 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('348px');
       expect(sheet.style.transform).toBe('');
       // Re-anchoring is not a gesture, so it does not animate.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('keeps its detents when the keyboard shrinks the visual viewport', () => {
@@ -2223,8 +2355,12 @@ describe('BottomSheet', () => {
         });
       });
 
-      // The committed stop is still half the window: 336px of travel.
-      dragHandleTo(336);
+      // The committed stop is still half the window: 336px of travel. The
+      // drag's own update commits when React's work for it is done, as a
+      // browser runs it after the events.
+      await act(async () => {
+        dragHandleTo(336);
+      });
 
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
@@ -4993,7 +5129,7 @@ describe('BottomSheet', () => {
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it leaves at once again', () => {
+    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it fades out again', () => {
       stubReducedMotion(false);
       function Reopenable() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5023,12 +5159,14 @@ describe('BottomSheet', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Open'}));
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control dismissal: its collapsed transform end closes the dialog.
+      // A control dismissal fades out too, on every pointer.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control leaves at once', () => {
+    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control fades out', () => {
       stubReducedMotion(false);
       function Guarded() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5061,27 +5199,32 @@ describe('BottomSheet', () => {
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Unlock'}));
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control close: its collapsed transform end closes the dialog; the
-      // spent swipe request does not turn it into a cross-fade.
+      // A control close fades out, as every close does under reduced motion.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a mouse drag dismissal under reduced motion on a fine pointer leaves at once (DR3): a mouse or pen drag is not a touch drag', () => {
+    it('a mouse drag dismissal under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       drag(getHandle(), [{y: 0}, {y: 40}, {y: 120}], 'mouse');
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a dismissal from a control under reduced motion on a fine pointer leaves at once (DR3): its (collapsed) transform end closes the dialog', () => {
+    it('a dismissal from a control under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
