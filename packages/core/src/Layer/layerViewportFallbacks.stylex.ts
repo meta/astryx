@@ -39,12 +39,10 @@ export const viewportFitSuffix = stylex.defineVars({
   },
 });
 
-// Chromium before 135 crashes the tab when it tries a flip tactic for an
-// anchored layer (reproduced in Chrome 133 for Android; Chromium 134 does not
-// crash). A list of named options alone does not crash there. So engines that
-// have `app-region` (Chromium only) but not `appearance: base-select`
-// (Chromium 135 and later) get no flip tactics, and keep the named slide.
-// Remove this when Chrome 134 leaves the supported browser range.
+// Chromium 133 crashes the tab when it tries a flip tactic for an anchored
+// layer. Named options alone do not crash. No CSS feature tells 133 from 134,
+// so Chromium before 135 gets no flip tactics. Remove this when Chrome 134
+// leaves the supported range.
 export const layerFlipTactics = stylex.defineVars({
   standard: {
     default: 'flip-block, flip-inline, flip-block flip-inline,',
