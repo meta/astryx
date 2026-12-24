@@ -262,7 +262,7 @@ function fitsOnRight(
  * The tint rectangle that marks a hovered bar band. Its four corners are
  * quarter circles of the theme radius the chart resolves, capped at half the
  * rectangle's width and height and rounded down, as a bar's corners are.
- * Internal to Charts; a time-bar group's tint draws it too.
+ * Internal to Charts.
  */
 export function HoverBand({
   x,
