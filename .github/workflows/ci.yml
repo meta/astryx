@@ -4016,10 +4016,12 @@ jobs:
 
       # A Core component or hook page whose docs file this pull request adds
       # needs an example (knowledge-contracts INV34). HEAD^1 is the base of the
-      # merge commit this job checks out. With no example index, this step fails.
+      # merge commit this job checks out, and HEAD^2 the pull request's head.
+      # With no example index, this step fails, unless the head's docsite
+      # generator predates the index: then it passes with a notice.
       - name: Require a docsite example for a new Core component or hook
         timeout-minutes: 1
-        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --index docsite-example-index.json
+        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --head HEAD^2 --index docsite-example-index.json
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox

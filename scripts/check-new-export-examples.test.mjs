@@ -8,7 +8,7 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {missingExamples} from './check-new-export-examples.mjs';
+import {missingExamples, withoutIndex} from './check-new-export-examples.mjs';
 
 const index = pages => ({packages: {'@astryxdesign/core': pages}});
 const page = (doc, isHook, live, setup) => ({doc, isHook, live, setup});
@@ -50,6 +50,19 @@ describe('missingExamples', () => {
       },
     };
     expect(missingExamples(pages, core(), core())).toEqual([]);
+  });
+});
+
+describe('withoutIndex', () => {
+  it('passes with a notice when the head generator predates the index', () => {
+    expect(withoutIndex('const docs = generate();').code).toBe(0);
+  });
+
+  it('fails when the head generator writes the index or cannot be read', () => {
+    expect(
+      withoutIndex("if (args.includes('--example-index-only'))").code,
+    ).toBe(1);
+    expect(withoutIndex(null).code).toBe(1);
   });
 });
 

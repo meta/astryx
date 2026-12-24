@@ -132,8 +132,39 @@ export function missingExamples(index, base, head) {
   return missing;
 }
 
+/**
+ * What the check does without an example index: a branch whose docsite
+ * generator predates the index passes with a notice, because merging `main`
+ * runs the check; any other branch fails, because the index step broke.
+ */
+export function withoutIndex(generatorSource) {
+  return generatorSource != null &&
+    !generatorSource.includes('--example-index-only')
+    ? {
+        code: 0,
+        line: '::notice title=Docsite example::This branch predates the docsite example check, so its docsite generator writes no example index. Merge main to run the check.',
+      }
+    : {
+        code: 1,
+        line: '::error title=Docsite example::The docsite example index is missing, so the check cannot run. See the "Write the docsite example index" step in build-storybook.',
+      };
+}
+
+function generatorAt(ref) {
+  try {
+    return git('show', `${ref}:apps/docsite/scripts/generate-data.mjs`);
+  } catch {
+    return null;
+  }
+}
+
 function main(argv) {
   const arg = flag => argv[argv.indexOf(flag) + 1];
+  if (!fs.existsSync(arg('--index'))) {
+    const {code, line} = withoutIndex(generatorAt(arg('--head')));
+    console.log(line);
+    return code;
+  }
   const index = JSON.parse(fs.readFileSync(arg('--index'), 'utf8'));
   const missing = missingExamples(index, coreAt(arg('--base')), {
     ...coreAt('HEAD'),
