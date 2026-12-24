@@ -135,6 +135,12 @@ function WorkspaceCard() {
       default: "'hug'",
     },
     {
+      name: 'overflow',
+      type: "'truncate' | 'scroll'",
+      description: 'What the segments do when they are wider than the container. truncate (default) shrinks them and truncates their labels; scroll keeps every label whole and scrolls the segments sideways; a segment cut by the edge shows there is more. With layout="fill", scroll fills the width while the segments fit.',
+      default: "'truncate'",
+    },
+    {
       name: 'isDisabled',
       type: 'boolean',
       description: 'Whether the entire control is disabled. The selected segment keeps the Tab stop, announced as disabled (aria-disabled), and nothing can be selected.',

@@ -305,14 +305,20 @@ function scaleOf(track: HTMLElement, rect: DOMRect): number {
     : rect.width / track.offsetWidth;
 }
 
-/** Boxes relative to the track's padding box. */
+/**
+ * Boxes relative to the track's padding box, at its scroll origin: a track
+ * that scrolls carries the lens with its segments.
+ */
 function boxesIn(track: HTMLElement): (element: HTMLElement) => Box {
   const trackRect = track.getBoundingClientRect();
   const scale = scaleOf(track, trackRect);
   return element => {
     const rect = element.getBoundingClientRect();
     return {
-      x: (rect.left - trackRect.left) / scale - track.clientLeft,
+      x:
+        (rect.left - trackRect.left) / scale -
+        track.clientLeft +
+        track.scrollLeft,
       y: (rect.top - trackRect.top) / scale - track.clientTop,
       width: rect.width / scale,
       height: rect.height / scale,
@@ -324,7 +330,8 @@ function boxesIn(track: HTMLElement): (element: HTMLElement) => Box {
 function trackXIn(track: HTMLElement): (clientX: number) => number {
   const rect = track.getBoundingClientRect();
   const scale = scaleOf(track, rect);
-  return clientX => (clientX - rect.left) / scale - track.clientLeft;
+  const scrolled = track.scrollLeft;
+  return clientX => (clientX - rect.left) / scale - track.clientLeft + scrolled;
 }
 
 function segmentsOf(track: HTMLElement): HTMLElement[] {
@@ -1620,13 +1627,15 @@ export class SegmentedSelectionMotion {
  * Wires `SegmentedSelectionMotion` to a SegmentedControl. While enabled,
  * every change of `value` slides the selection in the commit that shows the
  * new value, so no frame shows it unanimated. A press drives the lens while
- * `isTracking`.
+ * `isTracking`. With `isScroll`, no drag carries the lens, so a swipe scrolls
+ * the track.
  */
 export function useSegmentedSelectionMotion(
   trackRef: RefObject<HTMLElement | null>,
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
+  isScroll: boolean = false,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1660,7 +1669,14 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
+  // A scrolling track leaves a swipe to the browser: the press is still
+  // tracked, and only the drag that carries the lens is off.
+  const clickWait = useSegmentedTouchTracking(
+    trackRef,
+    motion,
+    isTracking,
+    !isScroll,
+  );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
   // measured when its motion began, so a resize hands the surface back.

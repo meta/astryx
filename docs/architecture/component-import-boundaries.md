@@ -394,6 +394,17 @@ passes (INV6).
   feature, and an engineering owner accepts its cost over the allowance
   (`module:SelectableCard/labelField` DEC-1).
 
+  Named entry: SegmentedControl's scrolling overflow (`overflow="scroll"`, its
+  track reveal and the selected surface's slide while the track scrolls) costs
+  at most 435 B gzip on a page that renders SegmentedControl without it, and at
+  most 415 B on a page that renders DateTimeInput. It cannot sit inside the
+  allowance: the reveal that scrolls only the track and the slide inside a
+  scrolling track load with every SegmentedControl. Its own import (INV7)
+  would replace the approved `overflow="scroll"` prop, and a track visible at
+  first paint cannot load on demand (INV1). It is an unused optional feature,
+  and the owner, `cixzhang`, accepts its cost over the allowance, 2026-12-23
+  (`component:SegmentedControl`, Scrolling overflow).
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.

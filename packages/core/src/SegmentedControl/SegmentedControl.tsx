@@ -29,6 +29,7 @@ import {useTooltip} from '../Tooltip';
 import type {
   SegmentedControlSize,
   SegmentedControlLayout,
+  SegmentedControlOverflow,
 } from './SegmentedControlContext';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
@@ -41,6 +42,7 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {revealInScrollport} from '../utils/revealInScrollport';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -72,6 +74,14 @@ export interface SegmentedControlProps extends Omit<
    * @default 'hug'
    */
   layout?: SegmentedControlLayout;
+  /**
+   * What the control does when its segments are wider than its container.
+   * - `'truncate'` (default): segments shrink and their labels truncate.
+   * - `'scroll'`: labels stay whole and the track scrolls sideways. With
+   *   `layout="fill"`, segments fill the width while they fit.
+   * @default 'truncate'
+   */
+  overflow?: SegmentedControlOverflow;
   /**
    * Whether the entire control is disabled. The selected segment keeps the
    * control's Tab stop, announced as disabled (`aria-disabled`), and nothing
@@ -133,6 +143,23 @@ const styles = stylex.create({
   fill: {
     display: 'flex',
     width: '100%',
+  },
+  // Segments keep their width; the track scrolls inside its container. The
+  // lens is the track's own pseudo-element, so it scrolls with the segments.
+  scroll: {
+    maxWidth: '100%',
+    minWidth: 0,
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    overscrollBehaviorX: 'contain',
+    // No bar: a permanent one (Windows, Linux) would add height and pull the
+    // control off its row's center. The clipped segment shows there is more.
+    scrollbarWidth: 'none',
+    '::-webkit-scrollbar': {
+      display: 'none',
+    },
+    // A revealed segment stops inside the track's padding.
+    scrollPaddingInline: 'var(--_segmented-control-padding)',
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
@@ -311,6 +338,7 @@ export function SegmentedControl({
   label,
   size: sizeProp,
   layout = 'hug',
+  overflow = 'truncate',
   isDisabled = false,
   disabledMessage,
   children,
@@ -332,11 +360,13 @@ export function SegmentedControl({
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
+  const isScroll = overflow === 'scroll';
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
     value,
     isTouchPresentation,
     !isDisabled,
+    isScroll,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -400,6 +430,14 @@ export function SegmentedControl({
     (e: React.FocusEvent<HTMLDivElement>) => {
       hint.onFocus(e);
       handleFocus(e);
+      // A scrolling track shows the segment keyboard focus lands on. A press
+      // scrolls nothing, so the segment stays under the pointer.
+      const target = e.target as HTMLElement;
+      if (isScroll && target.matches(':focus-visible')) {
+        // After the selected label turns semibold and widens.
+        const track = e.currentTarget;
+        requestAnimationFrame(() => revealInScrollport(track, target));
+      }
       if (isDisabled) {
         return;
       }
@@ -429,7 +467,7 @@ export function SegmentedControl({
         onChange(nextValue);
       }
     },
-    [hint, handleFocus, isDisabled, onChange, selection, value],
+    [hint, handleFocus, isDisabled, isScroll, onChange, selection, value],
   );
 
   const contextValue = useMemo(
@@ -438,6 +476,7 @@ export function SegmentedControl({
       onChange,
       size,
       layout,
+      overflow,
       isDisabled,
       disabledReasonID: showsDisabledMessage
         ? disabledMessageTooltip.describedBy
@@ -449,11 +488,27 @@ export function SegmentedControl({
       onChange,
       size,
       layout,
+      overflow,
       isDisabled,
       showsDisabledMessage,
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
     ],
+  );
+
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
+
+  // The selected segment comes into view when the track opens, and again
+  // when what sizes its segments changes (size, layout, the pointer's
+  // presentation): a new callback identity makes React call the ref again.
+  const segmentSizing = `${size} ${layout} ${String(isTouchPresentation)}`;
+  const revealOnResize = useCallback(
+    (track: HTMLDivElement | null) => {
+      if (track != null && segmentSizing !== '') {
+        revealSelected(track);
+      }
+    },
+    [segmentSizing],
   );
 
   return (
@@ -465,8 +520,9 @@ export function SegmentedControl({
           trackRef,
           attachTrack,
           disabledMessageTooltip.ref,
+          isScroll ? revealOnResize : null,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -476,6 +532,11 @@ export function SegmentedControl({
           showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
         )}
         onKeyDown={handleContainerKeyDown}
+        onClick={
+          isScroll
+            ? chainEventHandlers(callerProps.onClick, revealClicked)
+            : callerProps.onClick
+        }
         // The public API promises no cancellation of focus behavior, so a
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.
@@ -489,6 +550,7 @@ export function SegmentedControl({
             touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
+            isScroll && styles.scroll,
             (isTouchPresentation || !isDisabled) && styles.lens,
             isDisabled && styles.disabled,
             xstyle,
@@ -506,6 +568,27 @@ export function SegmentedControl({
 }
 
 SegmentedControl.displayName = 'SegmentedControl';
+
+/**
+ * After a click or tap selects a segment of a scrolling track, the track
+ * shows all of it. It waits a frame for the selected label's new width, so
+ * nothing moves under the pointer during the press.
+ */
+function revealClicked(e: React.MouseEvent<HTMLDivElement>): void {
+  const track = e.currentTarget;
+  const segment = (e.target as Element).closest('[role="radio"]');
+  if (segment != null) {
+    requestAnimationFrame(() => revealInScrollport(track, segment));
+  }
+}
+
+/** A scrolling track opens showing its selected segment. */
+function revealSelected(track: HTMLDivElement): void {
+  const selected = track.querySelector('[role="radio"][aria-checked="true"]');
+  if (selected != null) {
+    revealInScrollport(track, selected);
+  }
+}
 
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled

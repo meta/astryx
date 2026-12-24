@@ -145,6 +145,15 @@ const styles = stylex.create({
   iconOnly: {
     flexShrink: 0,
   },
+  // A scrolling track keeps every label whole.
+  scroll: {
+    flexShrink: 0,
+  },
+  // Filling while the segments fit, each at least as wide as its label.
+  fillScroll: {
+    minWidth: 'max-content',
+  },
+
   icon: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -279,6 +288,8 @@ export function SegmentedControlItem({
           sizeStyles[size],
           isFill && styles.fill,
           isLabelHidden && styles.iconOnly,
+          ctx.overflow === 'scroll' &&
+            (isFill ? styles.fillScroll : styles.scroll),
           isSelected && styles.selected,
           // The shared hover and pressed overlay, on the segments a press can
           // change: the selected segment keeps its raised surface as it is.

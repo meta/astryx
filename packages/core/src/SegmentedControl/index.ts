@@ -18,4 +18,5 @@ export type {SegmentedControlItemProps} from './SegmentedControlItem';
 export type {
   SegmentedControlSize,
   SegmentedControlLayout,
+  SegmentedControlOverflow,
 } from './SegmentedControlContext';

@@ -464,3 +464,58 @@ export const SelectionMotion: Story = {
     );
   },
 };
+
+const SECTIONS = ['Overview', 'Activity', 'Members', 'Settings', 'Billing'];
+
+function ScrollRow({
+  testID,
+  size,
+  layout,
+  initial,
+}: {
+  testID: string;
+  size: 'sm' | 'md' | 'lg';
+  layout?: 'hug' | 'fill';
+  initial: string;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <div data-testid={testID}>
+      <SegmentedControl
+        value={value}
+        onChange={setValue}
+        label="Section"
+        size={size}
+        layout={layout}
+        overflow="scroll">
+        {SECTIONS.map(section => (
+          <SegmentedControlItem key={section} value={section} label={section} />
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}
+
+/**
+ * With `overflow="scroll"`, labels stay whole and the track scrolls sideways
+ * when the segments are wider than the box. The cut segment at the edge shows
+ * there is more.
+ */
+export const OverflowScroll: Story = {
+  name: 'Overflow: scroll',
+  render: () => (
+    <div style={{width: 300}}>
+      <VStack gap={4}>
+        <ScrollRow testID="scroll-first" size="lg" initial="Overview" />
+        <ScrollRow testID="scroll-last" size="lg" initial="Billing" />
+        <ScrollRow testID="scroll-middle" size="md" initial="Members" />
+        <ScrollRow
+          testID="scroll-fill"
+          size="md"
+          layout="fill"
+          initial="Billing"
+        />
+      </VStack>
+    </div>
+  ),
+};
