@@ -731,7 +731,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'These recipes apply **Defaults by chart type** (see {@link generic:chart-defaults}) in Recharts, D3, and Vega-Lite. Each draws the marks only; add the name, keyboard, and tooltip from "Recharts, D3, and Vega-Lite" in this guide. A recipe with several series takes `highlighted`, the name of the series the legend highlights, or the `highlight` param in Vega-Lite; see "Legend below the chart" in this guide. The D3 recipes import from `d3-scale` and `d3-shape`, which the `d3` package also exports.',
+          text: 'These recipes apply **Defaults by chart type** (see {@link generic:chart-defaults}) in Recharts, D3, and Vega-Lite. Each draws the marks only; add the name, keyboard, and tooltip from "Recharts, D3, and Vega-Lite" in this guide. A recipe with several series takes `highlighted`, the name of the series the legend highlights, or the `highlight` param in Vega-Lite; see "Legend below the chart" under "Line, legend, and data recipes" in this guide. The D3 recipes import from `d3-scale` and `d3-shape`, which the `d3` package also exports.',
         },
         {
           type: 'heading',
