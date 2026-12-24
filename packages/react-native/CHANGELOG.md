@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
+  under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
+  pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen
+  heading after it. The pin line now counts the same bars the content's top padding clears, so the header pins where the
+  content starts. iOS is unchanged. No app change is needed.
 - **On a phone, a drawn popover that fits neither side of its trigger but fits the window opens as the bottom
   sheet.** On a compact window (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar
   included) whose whole content fits neither above nor below its trigger, but fits the window, now presents that
