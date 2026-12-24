@@ -13,6 +13,22 @@ import {pkgOf} from '../../../foundation/discovery/template-adapter.mjs';
 import {AstryxError} from '../../error.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 
+const VALID_TYPES = ['page', 'block'];
+
+/**
+ * Throw `ERR_INVALID_ARGUMENT` when `type` is not `page` or `block`.
+ * @param {string} type
+ */
+export function assertTemplateType(type) {
+  if (!VALID_TYPES.includes(type)) {
+    throw new AstryxError(
+      `Unknown template type "${type}". Valid types: ${VALID_TYPES.join(', ')}.`,
+      VALID_TYPES.map(t => ({name: t, reason: 'valid type'})),
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+}
+
 /**
  * Project a discovered template set into the `template.list` envelope.
  * @param {import('../../../foundation/discovery/template-adapter.mjs').DiscoveredTemplate[]} templates
@@ -21,16 +37,9 @@ import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
  */
 export function templateList(templates, options = {}) {
   const {type, package: packageFilter} = options;
-  const VALID_TYPES = ['page', 'block'];
   let filtered = templates;
-  if (type) {
-    if (!VALID_TYPES.includes(type)) {
-      throw new AstryxError(
-        `Unknown template type "${type}". Valid types: ${VALID_TYPES.join(', ')}.`,
-        VALID_TYPES.map(t => ({name: t, reason: 'valid type'})),
-        ERROR_CODES.ERR_INVALID_ARGUMENT,
-      );
-    }
+  if (type != null) {
+    assertTemplateType(type);
     filtered = filtered.filter(t => t.type === type);
   }
   if (packageFilter) {

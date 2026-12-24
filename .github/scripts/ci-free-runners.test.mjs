@@ -1,16 +1,18 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Contract: every workflow job runs on a free GitHub-hosted runner.
+ * @file Contract: every workflow job runs on a standard GitHub-hosted runner.
  * @input Every workflow under .github/workflows
- * @output Each job's runner labels against the free standard set
+ * @output Each job's runner labels against the standard set
  * @position Node contract for the repository's Actions spend
  *
- * This repository is public, so GitHub's standard hosted runners cost nothing:
+ * GitHub's standard hosted runners cost less than its larger runners:
  * `ubuntu-latest` has the same four vCPUs and 16 GB as the paid
- * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. Paid larger-runner
- * labels billed every minute and exhausted the yearly Actions budget, so a job
- * may use one only with a measured need recorded in PAID_ALLOWED below.
+ * `4-core-ubuntu`, and `ubuntu-24.04-arm` has four vCPUs. A short job on
+ * `ubuntu-latest` still costs about three times one on `ubuntu-slim`. Paid
+ * larger-runner labels billed every minute and exhausted the yearly Actions
+ * budget, so a job may use one only with a measured need recorded in
+ * PAID_ALLOWED below.
  */
 
 import fs from 'node:fs';
@@ -31,7 +33,7 @@ const workflows = fs
     yaml.parse(fs.readFileSync(path.join(dir, name), 'utf8')),
   ]);
 
-/** Standard hosted runners: free on a public repository. */
+/** Standard hosted runners: the set a job uses unless PAID_ALLOWED names it. */
 const FREE = STANDARD_RUNNERS;
 
 /**
@@ -51,6 +53,29 @@ const PAID_ALLOWED = {
   // changes a release spec or a module one imports.
   'ci.yml/release-specs':
     'the release check contract runner, for timing budgets; started only when a release spec is planned',
+  'release-recheck.yml/recheck': `${RELEASE_POOL}; a re-check github-actions[bot] starts stays standard`,
+  // ubuntu-slim runs only a few jobs at once (4 running, 58 queued at
+  // 2026-12-15 19:05Z), so a required join waited 15 to 25 minutes. These
+  // jobs take ubuntu-latest, and the paid pool only on a release merge-back
+  // (required-context-runners.test.mjs).
+  ...Object.fromEntries(
+    [
+      'room',
+      'admission',
+      'superseded-runs',
+      'build',
+      'test',
+      'docsite-test',
+      'run-labels',
+      'swizzle-proof-scope',
+      'native-swift-runner',
+      'react-native-runner',
+      'a11y-dependent-audits-plan',
+    ].map(id => [
+      `ci.yml/${id}`,
+      `${RELEASE_POOL}: a required join, admission or scope job, on the paid pool only for this repository's chore/merge-v*-to-main head`,
+    ]),
+  ),
 };
 /** Jobs that use the paid pool only for a release-check a person dispatches. */
 const RELEASE_CHECK_JOBS = [
@@ -66,6 +91,11 @@ const RELEASE_CHECK_JOBS = [
   'pr-visual',
   'pr-rtl-shard',
   'pr-rtl-merge',
+  'release-authority',
+  'pr-a11y',
+  'a11y-contracts',
+  'pr-rtl',
+  'release-check',
 ];
 const RELEASE_GATE =
   "github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check' && github.triggering_actor != 'github-actions[bot]'";
@@ -116,20 +146,17 @@ describe('runner labels', () => {
     ).toEqual(['${{ matrix.os }}']);
   });
 
-  it.each(workflows)(
-    '%s runs every job on a free standard runner',
-    (name, wf) => {
-      for (const [id, job] of Object.entries(wf.jobs ?? {})) {
-        if (job.uses) continue; // a reusable workflow call names no runner
-        const key = `${name}/${id}`;
-        if (key in PAID_ALLOWED) continue;
-        if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
-        for (const label of labelsOf(job)) {
-          expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
-        }
+  it.each(workflows)('%s runs every job on a standard runner', (name, wf) => {
+    for (const [id, job] of Object.entries(wf.jobs ?? {})) {
+      if (job.uses) continue; // a reusable workflow call names no runner
+      const key = `${name}/${id}`;
+      if (key in PAID_ALLOWED) continue;
+      if (name === 'ci.yml' && RELEASE_CHECK_JOBS.includes(id)) continue;
+      for (const label of labelsOf(job)) {
+        expect(FREE.has(label), `${key} runs on ${label}`).toBe(true);
       }
-    },
-  );
+    }
+  });
 
   it('puts a release-check job on the paid pool only for a dispatched release gate, keeping its architecture', () => {
     const ci = Object.fromEntries(workflows)['ci.yml'];

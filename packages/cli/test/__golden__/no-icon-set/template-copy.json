@@ -13,9 +13,10 @@
       "<text>"
     ],
     "missingPackages": [
+      "@astryxdesign/theme-neutral",
       "@heroicons/react"
     ],
-    "installCommand": "pnpm add @heroicons/react@\"^2.2.0\"",
+    "installCommand": "pnpm add @astryxdesign/theme-neutral @heroicons/react@\"^2.2.0\"",
     "components": [
       "VStack",
       "Text",
@@ -45,6 +46,8 @@
       "SideNavSection",
       "SideNavItem",
       "LayoutContent",
+      "TabList",
+      "Tab",
       "Center",
       "Dialog",
       "Layout"

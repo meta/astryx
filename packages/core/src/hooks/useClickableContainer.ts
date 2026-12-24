@@ -5,7 +5,8 @@
 /**
  * @file useClickableContainer.ts
  * @input Container ref, interactive element ref, click/href handlers
- * @output onClick, onMouseUp and onPointerDown handlers for the container;
+ * @output onClick, onMouseUp and onPointerDown handlers for the container
+ *   (and, from the internal proxy, onPointerDownCapture);
  *   INTERACTIVE_SELECTORS list; hasInteractiveAncestor, pressBelongsToControl
  *   and the shared innermostInteractive walk; the internal useClickableContainerProxy, the
  *   handlers without the marker, and delegatePressToRow, which gives a press
@@ -23,6 +24,7 @@
  * - /packages/core/src/privateAttributes/press.stylex.ts
  * - /packages/core/src/ClickableCard/ClickableCard.tsx
  * - /packages/core/src/SelectableCard/SelectableCard.tsx
+ * - /packages/core/src/Thumbnail/Thumbnail.tsx
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts (export)
@@ -31,6 +33,7 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   type RefObject,
   type MouseEvent,
   type PointerEvent,
@@ -53,6 +56,28 @@ import {isElement, isHTMLElement} from '../utils/nodeType';
 export const PRESSABLE_CONTAINER_ATTRIBUTE = 'data-pressable-container';
 
 /**
+ * ARIA roles that make an element a control. INTERACTIVE_SELECTORS matches
+ * them in the DOM; a component that knows its own role, such as an Item row,
+ * reads the list directly.
+ */
+export const INTERACTIVE_ROLES: ReadonlyArray<string> = [
+  'button',
+  'link',
+  'checkbox',
+  'radio',
+  'switch',
+  'tab',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'combobox',
+  'listbox',
+  'slider',
+  'spinbutton',
+];
+
+/**
  * Canonical list of interactive element selectors — native controls plus
  * role-based interactive elements. Clicks on these (or their descendants)
  * should NOT bubble to a clickable container's click handler.
@@ -71,20 +96,7 @@ export const INTERACTIVE_SELECTORS = [
   'textarea',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-  '[role="switch"]',
-  '[role="tab"]',
-  '[role="menuitem"]',
-  '[role="menuitemcheckbox"]',
-  '[role="menuitemradio"]',
-  '[role="option"]',
-  '[role="combobox"]',
-  '[role="listbox"]',
-  '[role="slider"]',
-  '[role="spinbutton"]',
+  ...INTERACTIVE_ROLES.map(role => `[role="${role}"]`),
   `[${PRESSABLE_CONTAINER_ATTRIBUTE}]`,
 ].join(',');
 
@@ -398,7 +410,52 @@ export function useClickableContainer(
       el.setAttribute(PRESSABLE_CONTAINER_ATTRIBUTE, 'true');
     }
   }, [containerRef]);
-  return useClickableContainerProxy(options);
+  const {onClick, onMouseUp, onPointerDown} =
+    useClickableContainerProxy(options);
+  return {onClick, onMouseUp, onPointerDown};
+}
+
+interface ClickableContainerProxyOptions extends UseClickableContainerOptions {
+  /**
+   * A click in the container's padding, on the container itself, activates
+   * it only when the press was a touch. The padding grows a finger's target
+   * and not a mouse's or a pen's.
+   */
+  isPaddingTouchOnly?: boolean;
+  /**
+   * A press that starts inside an element that matches this selector is not
+   * the container's press, so the click that ends it does not activate the
+   * container. Such an element can stop its press from bubbling, so the
+   * container hears the press in the capture phase.
+   */
+  ignoresPressFrom?: string;
+  /**
+   * Whether a press on `target` belongs to a control inside `container`, so
+   * it does not activate or paint the container. Defaults to
+   * `hasInteractiveAncestor`; a container whose record counts more elements
+   * as nested controls passes a wider test.
+   */
+  belongsToControl?: (target: Element, container: Element) => boolean;
+}
+
+interface ClickableContainerProxyResult extends ClickableContainerResult {
+  /** Spread on the container with `onClick`; it reads where a press starts. */
+  onPointerDownCapture: (event: PointerEvent<HTMLElement>) => void;
+}
+
+/** Whether a point in `element` lies in its padding, outside its content box. */
+function inPadding(element: HTMLElement, x: number, y: number): boolean {
+  const box = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  const edge = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    (parseFloat(style[`padding${side}`]) || 0) +
+    (parseFloat(style[`border${side}Width`]) || 0);
+  return (
+    x < box.left + edge('Left') ||
+    x > box.right - edge('Right') ||
+    y < box.top + edge('Top') ||
+    y > box.bottom - edge('Bottom')
+  );
 }
 
 /**
@@ -413,15 +470,50 @@ export function useClickableContainerProxy({
   href,
   target,
   disabled = false,
-}: UseClickableContainerOptions): ClickableContainerResult {
+  isPaddingTouchOnly = false,
+  ignoresPressFrom,
+  belongsToControl = hasInteractiveAncestor,
+}: ClickableContainerProxyOptions): ClickableContainerProxyResult {
+  // Where the press that ends in the next click started, and with which
+  // pointer.
+  const pressRef = useRef({pointerType: '', isIgnored: false});
+  const onPointerDownCapture = useCallback(
+    (event: PointerEvent<HTMLElement>) => {
+      const pressTarget = event.target;
+      pressRef.current = {
+        pointerType: event.pointerType,
+        isIgnored:
+          ignoresPressFrom != null &&
+          isElement(pressTarget) &&
+          pressTarget.closest(ignoresPressFrom) != null,
+      };
+    },
+    [ignoresPressFrom],
+  );
+
   const onClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
+      const press = pressRef.current;
+      pressRef.current = {pointerType: '', isIgnored: false};
       if (disabled) {
         return;
       }
 
       const containerEl = containerRef.current;
       if (!containerEl) {
+        return;
+      }
+
+      if (press.isIgnored) {
+        return;
+      }
+
+      if (
+        isPaddingTouchOnly &&
+        press.pointerType !== 'touch' &&
+        event.target === containerEl &&
+        inPadding(containerEl, event.clientX, event.clientY)
+      ) {
         return;
       }
 
@@ -436,7 +528,7 @@ export function useClickableContainerProxy({
 
       if (
         eventTarget !== event.currentTarget &&
-        hasInteractiveAncestor(eventTarget, containerEl)
+        belongsToControl(eventTarget, containerEl)
       ) {
         return;
       }
@@ -465,7 +557,6 @@ export function useClickableContainerProxy({
         }
       }
 
-      // Proxy click to the interactive ref if no explicit handler
       if (href == null && onClickProp == null && interactiveRef?.current) {
         const clickEvent = new MouseEvent('click', {
           bubbles: event.bubbles,
@@ -480,7 +571,16 @@ export function useClickableContainerProxy({
         event.stopPropagation();
       }
     },
-    [containerRef, interactiveRef, onClickProp, href, target, disabled],
+    [
+      containerRef,
+      interactiveRef,
+      onClickProp,
+      href,
+      target,
+      disabled,
+      isPaddingTouchOnly,
+      belongsToControl,
+    ],
   );
 
   const onMouseUp = useCallback(
@@ -507,12 +607,12 @@ export function useClickableContainerProxy({
         href != null &&
         isSafeUrl(href) &&
         (eventTarget === event.currentTarget ||
-          !hasInteractiveAncestor(eventTarget, containerEl))
+          !belongsToControl(eventTarget, containerEl))
       ) {
         window.open(href, '_blank', 'noopener');
       }
     },
-    [containerRef, href, disabled],
+    [containerRef, href, disabled, belongsToControl],
   );
 
   // The press-state counterpart of onClick's rule: a press that would not
@@ -526,10 +626,11 @@ export function useClickableContainerProxy({
         event,
         containerRef.current,
         interactiveRef?.current ?? null,
+        belongsToControl,
       );
     },
-    [containerRef, interactiveRef, disabled],
+    [containerRef, interactiveRef, disabled, belongsToControl],
   );
 
-  return {onClick, onMouseUp, onPointerDown};
+  return {onClick, onMouseUp, onPointerDown, onPointerDownCapture};
 }

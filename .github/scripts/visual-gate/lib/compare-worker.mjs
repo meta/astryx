@@ -66,7 +66,7 @@ for (const key of workerData.keys) {
     width,
     height,
     {
-      threshold: workerData.threshold,
+      threshold: workerData.thresholds?.[key] ?? workerData.threshold,
       includeAA: false,
       alpha: 0.2,
       diffMask: false,

@@ -29,6 +29,7 @@ import {
   keepsPressOutsideCoarse,
   layerOnlyWhilePressed,
   releasesOnLayer,
+  rulesDeclaredFor,
   showsLayerPress,
 } from '../__tests__/pressState';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
@@ -45,6 +46,30 @@ const narrowRowProbe = stylex.create({
 });
 
 describe('Button', () => {
+  it('takes no text selection on a device whose every pointer is coarse, unless it renders a link', () => {
+    render(
+      <>
+        <Button label="Save" />
+        <Button label="Docs" href="/docs" />
+      </>,
+    );
+    const underCoarseOnly = {
+      insideMedia: /\(pointer: coarse\) and \(not \(any-pointer: fine\)\)/,
+    };
+    const noSelection = (el: Element) =>
+      rulesDeclaredFor(el, underCoarseOnly).some(rule =>
+        /user-select:\s*none/.test(rule),
+      );
+    expect(noSelection(screen.getByRole('button', {name: 'Save'}))).toBe(true);
+    expect(noSelection(screen.getByRole('link', {name: 'Docs'}))).toBe(false);
+    // Outside that query the label selects as before.
+    expect(
+      rulesDeclaredFor(screen.getByRole('button', {name: 'Save'}), {
+        outsideMedia: /pointer/,
+      }).some(rule => rule.includes('user-select')),
+    ).toBe(false);
+  });
+
   it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
     render(
       <div dir="rtl">
@@ -413,6 +438,18 @@ describe('Button', () => {
     expect(button.className).toContain('astryx-button');
     expect(button).toHaveAttribute('data-variant', 'secondary');
     expect(button).toHaveAttribute('data-size', 'sm');
+  });
+
+  it('reflects a caller aria-pressed on the theme target as data-is-pressed', () => {
+    const {rerender} = render(<Button label="Bold" aria-pressed />);
+    const button = screen.getByRole('button', {name: 'Bold'});
+    expect(button).toHaveAttribute('data-is-pressed', 'true');
+    rerender(<Button label="Bold" aria-pressed={false} />);
+    expect(button).toHaveAttribute('data-is-pressed', 'false');
+    rerender(<Button label="Bold" aria-pressed="mixed" />);
+    expect(button).toHaveAttribute('data-is-pressed', 'mixed');
+    rerender(<Button label="Bold" />);
+    expect(button).not.toHaveAttribute('data-is-pressed');
   });
 
   it('applies string width as-is', () => {

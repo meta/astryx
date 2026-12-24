@@ -18,6 +18,14 @@ affects_consumer_docs: []
 
 # Accessibility spec-test authoring system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Field/inputStyles.stylex.ts"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

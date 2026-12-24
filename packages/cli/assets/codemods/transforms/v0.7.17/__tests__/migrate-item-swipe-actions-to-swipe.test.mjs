@@ -153,11 +153,667 @@ const a = <Item label="A" swipeActions={{trailing: [{label: 'Archive', onActivat
   it('removes the deprecated props from a row that already sets swipe, and a lone swipeBehavior', async () => {
     const raw =
       await applyTransform(`import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const swipe = createSwipe({trailing: [{id: 'archive', label: 'Archive', onActivate: archive}]});
 const a = <Item label="A" swipe={swipe} swipeActions={old} swipeBehavior="commit" />;
 const b = <Item label="B" swipeBehavior="commit" />;`);
     const output = flat(raw);
     expect(output).toContain('<Item label="A" swipe={swipe} />');
     expect(output).toContain('<Item label="B" />');
+    await expectStable(raw);
+  });
+
+  it('keeps the deprecated props on a row whose swipe may be undefined', async () => {
+    const source = `import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const archive = () => {};
+export const literal = <Item label="A" swipe={undefined} swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;
+export const unknown = (swipe) => <Item label="B" swipe={swipe} swipeActions={old} />;
+export const mixed = (c) => <Item label="C" swipe={c ? createSwipe({}) : undefined} swipeActions={old} />;`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipe={undefined} swipeActions=');
+    expect(output).toContain('swipe={swipe} swipeActions={old}');
+    expect(output).toContain(
+      'swipe={c ? createSwipe({}) : undefined} swipeActions={old}',
+    );
+    expect(output.match(/cannot prove it is always set/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('keeps the deprecated props when swipe only looks set: a createSwipe or useMemo from another module, a name the row shadows, or a later spread', async () => {
+    const source = `import {Item} from '@astryxdesign/core/Item';
+import {createSwipe as coreSwipe} from '@astryxdesign/core/Swipe';
+import {createSwipe} from './swipes';
+import {useMemo} from './memo';
+import {rowSwipe} from './rowSwipe';
+const fixed = coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+const fromImport = rowSwipe;
+export const foreign = <Item label="A" swipe={createSwipe({})} swipeActions={old} />;
+export function Memo({go}) {
+  const memo = useMemo(() => coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: go}]}), [go]);
+  return <Item label="B" swipe={memo} swipeActions={old} />;
+}
+export function Shadow() {
+  const rowSwipe = coreSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+  return <Item label="C" swipe={fromImport} swipeActions={old} />;
+}
+export const spread = (props) => <Item label="D" swipe={fixed} {...props} swipeActions={old} />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(4);
+    expect(output.match(/cannot prove it is always set/g)).toHaveLength(4);
+    await expectStable(output);
+  });
+
+  it('keeps the deprecated props when a block-scoped const shadows the name, or when swipe is repeated', async () => {
+    const source = `import {Item, ListItem} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {rowSwipe} from './rowSwipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Row({c}) {
+  if (c) {
+    const rowSwipe = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+    use(rowSwipe);
+  }
+  return <Item label="A" swipe={rowSwipe} swipeActions={old} />;
+}
+export function Cell({k}) {
+  switch (k) {
+    case 1: {
+      const rowSwipe = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+      use(rowSwipe);
+    }
+  }
+  return <ListItem label="B" swipe={rowSwipe} swipeActions={old} />;
+}
+export const twice = <Item label="C" swipe={fixed} swipeActions={old} swipe={undefined} />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(3);
+    expect(output.match(/cannot prove it is always set/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('keeps a lone swipeBehavior on a row that sets swipe when a spread may bring swipeActions', async () => {
+    const source = `import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const before = (legacyProps) => <Item {...legacyProps} swipe={undefined} swipeBehavior="commit" />;
+export const after = (p) => <Item swipe={fixed} {...p} swipeBehavior="commit" />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(2);
+    expect(
+      output.match(/this row spreads props that may carry them/g),
+    ).toHaveLength(2);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a spread reads a const it cannot see, or a const written after its declaration', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {extra, legacy} from './props';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Hidden({c}) {
+  if (c) {
+    const extra = {label: 'x'};
+    const legacy = {label: 'y'};
+    use(extra, legacy);
+  }
+  return (
+    <>
+      <Item swipe={fixed} {...extra} swipeActions={old} />
+      <Item {...legacy} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}
+export function Written({actions}) {
+  const more = {label: 'x'};
+  more.swipe = undefined;
+  const base = {label: 'y'};
+  base.swipeActions = actions;
+  return (
+    <>
+      <Item swipe={fixed} {...more} swipeActions={old} />
+      <Item {...base} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(2);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a spread reads a map parameter the callback writes through or hands on, or an exported const', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const writes = [{label: 'A'}].map(p => {
+  p.swipe = undefined;
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const handsOn = [{label: 'B'}].map(p => {
+  register(p);
+  return <Item {...p} swipe={undefined} swipeBehavior="commit" />;
+});
+export const arrayTarget = [{label: 'C'}].map(p => {
+  [p.swipe] = [undefined];
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const objectTarget = [{label: 'D'}].map(p => {
+  ({x: p.swipe} = {x: undefined});
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const defaultTarget = [{label: 'E'}].map(p => {
+  [p.swipe = undefined] = [];
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const loopTarget = [{label: 'F'}].map(p => {
+  for ([p.swipe] of [[undefined]]) {}
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export const actionsTarget = [{label: 'G'}].map(p => {
+  [p.swipeActions] = [actions];
+  return <Item {...p} swipe={undefined} swipeBehavior="commit" />;
+});
+export const read = [{label: 'H'}].map(p => {
+  const copy = {label: p.label};
+  return <Item swipe={fixed} {...p} {...copy} swipeActions={old} />;
+});
+export const extra = {label: 'x'};
+export const one = <Item swipe={fixed} {...extra} swipeActions={old} />;
+const legacy = {label: 'y'};
+export {legacy};
+export const two = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(6);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a nested function redeclares the spread name in an inner block, so its writes cannot be told apart', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Row({flag}) {
+  const extra = {label: 'x'};
+  const clear = () => {
+    if (flag) {
+      const extra = 1;
+      use(extra);
+    }
+    extra.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Assigned({flag}) {
+  const extra = {label: 'y'};
+  const fill = () => {
+    for (const extra of []) {
+      use(extra);
+    }
+    Object.assign(extra, {swipe: undefined});
+  };
+  fill();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export const mapped = [{label: 'A'}].map(p => {
+  const clear = () => {
+    for (const p of []) {
+      use(p);
+    }
+    p.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export function Caught() {
+  const extra = {label: 'c'};
+  const clear = () => {
+    try {
+      work();
+    } catch {
+      const extra = 1;
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function BlockFunction({flag}) {
+  const extra = {label: 'f'};
+  const clear = () => {
+    if (flag) {
+      function extra() {}
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function BlockClass({flag}) {
+  const extra = {label: 'k'};
+  const clear = () => {
+    if (flag) {
+      class extra {}
+      use(extra);
+    }
+    const inner = () => {
+      extra.swipe = undefined;
+    };
+    inner();
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function CaughtPattern() {
+  try {
+    work();
+  } catch ({message}) {
+    const fixed = undefined;
+    use(message);
+    return <Item swipe={fixed} swipeActions={old} />;
+  }
+  return null;
+}
+export function MethodKey() {
+  const extra = {label: 'm'};
+  const host = {
+    [(extra.swipe = undefined, 'k')](extra) {
+      return extra;
+    },
+  };
+  use(host);
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+const legacy = {label: 'z'};
+function arm(flag) {
+  if (flag) {
+    const legacy = 1;
+    use(legacy);
+  }
+  legacy.swipeActions = actions;
+}
+arm(true);
+export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(8);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('reads a spread name inside a catch clause with no parameter without failing the file', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const extra = {label: 'x'};
+try {
+  work();
+} catch {
+  log(extra.label);
+}
+export const Row = () => <Item {...extra} swipeActions={{trailing: []}} />;`;
+    const output = await applyTransform(source);
+    // The spread reaches a call, so the props stay with the spread TODO.
+    expect(output).toContain('swipeActions={{trailing: []}}');
+    expect(output).toMatch(/TODO/);
+    await expectStable(output);
+  });
+
+  it('defines a swipe once when a parameter elsewhere has the name of a value it reads', async () => {
+    const moduleRaw =
+      await applyTransform(`import {ListItem} from '@astryxdesign/core/List';
+import {archive} from './actions';
+export function Toolbar({archive}) {
+  return archive;
+}
+const a = <ListItem label="A" swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    const moduleOutput = flat(moduleRaw);
+    expect(moduleOutput).toMatch(/const archiveSwipe = createSwipe\(/);
+    expect(moduleOutput).not.toContain('define this swipe once');
+    await expectStable(moduleRaw);
+    const memoRaw = await applyTransform(`import {useCallback} from 'react';
+import {ListItem} from '@astryxdesign/core/List';
+export function Inbox({items, onDelete}) {
+  const remove = useCallback(() => onDelete(), [onDelete]);
+  const labels = items.map(remove => remove.label);
+  return <ListItem label={labels[0]} swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />;
+}`);
+    const memoOutput = flat(memoRaw);
+    expect(memoOutput).toMatch(
+      /const deleteSwipe = useMemo\(\(\) => createSwipe\(.*\), \[remove\]\);/,
+    );
+    expect(memoOutput).not.toContain('define this swipe once');
+    await expectStable(memoRaw);
+  });
+
+  it('migrates rows inside a catch clause with no parameter without failing the file', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const extra = {label: 'x'};
+const rows = [];
+try {
+  work();
+} catch {
+  rows.push(<Item {...extra} swipeActions={old} />);
+  rows.push(<Item swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    expect(output).toMatch(/TODO/);
+    expect(output).toMatch(/swipe=\{/);
+    await expectStable(output);
+  });
+
+  it('reads Item as the import outside a nested block of a function that redeclares it', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+export function Rows({c, old}) {
+  if (c) {
+    const Item = Other;
+    use(Item);
+  }
+  return <Item swipe={undefined} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toMatch(/TODO/);
+    await expectStable(output);
+  });
+
+  it('reads a var in a nested block as the local in the whole function', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+export function Row({c, Other}) {
+  if (c) {
+    var Item = Other;
+  }
+  return <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;
+}
+export function Fixed({c, maybe}) {
+  if (c) {
+    var createSwipe = maybe;
+  }
+  return <Item swipe={createSwipe({})} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}}",
+    );
+    expect(output).toContain('swipeActions={old}');
+    await expectStable(output);
+  });
+
+  it('keeps the props when a parameter default writes a name the function body declares again', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+const extra = {label: 'x'};
+function clear(run = () => { extra.swipe = undefined; }) {
+  var extra;
+  run();
+}
+clear();
+export const row = <Item swipe={fixed} {...extra} swipeActions={old} />;
+const legacy = {label: 'l'};
+const arm = (run = () => { legacy.swipeActions = actions; }) => {
+  const legacy = 1;
+  run();
+};
+arm();
+export const commits = <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;
+const late = {label: 'z'};
+const fill = (run = () => { late.swipeActions = actions; }) => {
+  const late = 1;
+  run();
+};
+fill();
+export const ordered = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} {...late} />;
+const keyed = {label: 'k'};
+function clearKeyed({[(keyed.swipe = undefined, 'k')]: k}) {
+  var keyed;
+  return k;
+}
+clearKeyed({});
+export const keyedRow = <Item swipe={fixed} {...keyed} swipeActions={kept} />;
+const keyedLegacy = {label: 'kl'};
+const armKeyed = ({[(keyedLegacy.swipeActions = actions, 'k')]: k}) => {
+  const keyedLegacy = 1;
+  return k;
+};
+armKeyed({});
+export const keyedCommits = <Item {...keyedLegacy} swipe={undefined} swipeBehavior="kept" />;
+const keyedLate = {label: 'kz'};
+const fillKeyed = ({[(keyedLate.swipeActions = actions, 'k')]: k}) => {
+  const keyedLate = 1;
+  return k;
+};
+fillKeyed({});
+export const keyedOrdered = <Item swipeActions={{trailing: [{label: 'Keep', onActivate: keep}]}} {...keyedLate} />;`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    expect(output).toContain('swipeBehavior="commit"');
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}}",
+    );
+    expect(output).toContain('swipeActions={kept}');
+    expect(output).toContain('swipeBehavior="kept"');
+    expect(output).toContain(
+      "swipeActions={{trailing: [{label: 'Keep', onActivate: keep}]}}",
+    );
+    await expectStable(output);
+  });
+
+  it('defines a swipe once beside a callback parameter of the same name in a function with a default or in a destructured catch', async () => {
+    const memoRaw = await applyTransform(`import {useCallback} from 'react';
+import {ListItem} from '@astryxdesign/core/List';
+export function Inbox({items, onDelete = noop}) {
+  const remove = useCallback(() => onDelete(), [onDelete]);
+  const labels = items.map(remove => remove.label);
+  return <ListItem label={labels[0]} swipeActions={{trailing: [{label: 'Delete', onActivate: remove}]}} />;
+}`);
+    const memoOutput = flat(memoRaw);
+    expect(memoOutput).toMatch(
+      /const deleteSwipe = useMemo\(\(\) => createSwipe\(.*\), \[remove\]\);/,
+    );
+    expect(memoOutput).not.toContain('define this swipe once');
+    await expectStable(memoRaw);
+    const moduleRaw =
+      await applyTransform(`import {ListItem} from '@astryxdesign/core/List';
+import {archive} from './actions';
+export function Toolbar({items, size = 'md'}) {
+  return items.map(archive => archive.id);
+}
+try {
+  work();
+} catch ({message}) {
+  log([message].map(archive => archive));
+}
+const a = <ListItem label="A" swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    const moduleOutput = flat(moduleRaw);
+    expect(moduleOutput).toMatch(/const archiveSwipe = createSwipe\(/);
+    expect(moduleOutput).not.toContain('define this swipe once');
+    await expectStable(moduleRaw);
+  });
+
+  it('migrates a row outside a namespace that declares Item, and keeps the props where a namespace const names the swipe value', async () => {
+    const migrated =
+      await applyTransform(`import {Item} from '@astryxdesign/core';
+namespace Rows {
+  const Item = Other;
+}
+export const row = <Item swipeActions={{trailing: [{label: 'Archive', onActivate: archive}]}} />;`);
+    expect(migrated).not.toContain('swipeActions=');
+    expect(migrated).toMatch(/swipe=\{/);
+    await expectStable(migrated);
+    const kept = await applyTransform(`import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+namespace Swipes {
+  const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+}
+export const row = <Item swipe={fixed} swipeActions={old} />;`);
+    expect(kept).toContain('swipeActions={old}');
+    await expectStable(kept);
+  });
+
+  it('keeps the props when a namespace import alias shadows the swipe value', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: archive}]});
+export namespace Rows {
+  import fixed = Other.optionalSwipe;
+  export const row = <Item swipe={fixed} swipeActions={old} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeActions={old}');
+    await expectStable(output);
+  });
+
+  it('still reads Item as the import beside a callback parameter of the same name elsewhere', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+export function Rows({renderers, old}) {
+  const extra = renderers.map(Item => <Item />);
+  return (
+    <>
+      {extra}
+      <Item swipe={undefined} swipeActions={old} />
+    </>
+  );
+}`;
+    const output = await applyTransform(source);
+    expect(output).toMatch(/TODO/);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a top-level block or loop redeclares createSwipe or useMemo', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+import {useMemo} from 'react';
+const rows = [];
+for (const createSwipe of factories) {
+  rows.push(<Item swipe={createSwipe({})} swipeActions={old} />);
+}
+{
+  const useMemo = f => maybe;
+  const memo = useMemo(() => createSwipe({}), []);
+  rows.push(<Item swipe={memo} swipeActions={old} />);
+}
+switch (k) {
+  case 1:
+    const createSwipe = maybe;
+  case 2:
+    rows.push(<Item swipe={createSwipe({})} swipeActions={old} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(3);
+    await expectStable(output);
+  });
+
+  it('keeps the props when other code can reach a spread object', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const viaArray = [{label: 'A'}].map((p, i, all) => {
+  all[i].swipe = undefined;
+  return <Item swipe={fixed} {...p} swipeActions={old} />;
+});
+export function Tagged() {
+  const extra = {label: 'x'};
+  tag\`\${extra}\`;
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Defaulted() {
+  const extra = {label: 'x'};
+  const clear = (row = extra) => {
+    row.swipe = undefined;
+  };
+  clear();
+  return <Item swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Passed() {
+  const legacy = {label: 'y'};
+  return (
+    <>
+      <Editor target={legacy} />
+      <Item {...legacy} swipe={undefined} swipeBehavior="commit" />
+    </>
+  );
+}
+export function Printed() {
+  const extra = {label: 'x', toString() { return 'x'; }};
+  const text = \`\${extra}\`;
+  return <Item swipe={fixed} {...extra} swipeActions={old} title={text} />;
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(4);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('keeps the props when a spread object has a getter or a __proto__ key', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export function Getter() {
+  const extra = {label: 'x', get tone() { this.swipe = undefined; return 'n'; }};
+  return <Item title={extra.tone} swipe={fixed} {...extra} swipeActions={old} />;
+}
+export function Proto() {
+  const viaProto = {__proto__: base, label: 'x'};
+  return <Item swipe={fixed} {...viaProto} swipeActions={old} />;
+}
+export function Setter() {
+  const legacy = {label: 'y', get tone() { this.swipeActions = actions; return 'n'; }};
+  return <Item {...legacy} swipe={undefined} swipeBehavior="commit" />;
+}`;
+    const output = await applyTransform(source);
+    expect(output.match(/swipeActions=\{old\}/g)).toHaveLength(2);
+    expect(output.match(/swipeBehavior="commit"/g)).toHaveLength(1);
+    await expectStable(output);
+  });
+
+  it('still migrates a row outside a top-level block that redeclares Item', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const row = <Item swipe={fixed} swipeActions={old} />;
+for (const Item of others) {
+  rows.push(<Item swipe={fixed} swipeActions={kept} />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).not.toContain('swipeActions={old}');
+    expect(output).toContain('swipeActions={kept}');
+    await expectStable(output);
+  });
+
+  it('keeps the props on a row component that a top-level block redeclares', async () => {
+    const source = `import {Item} from '@astryxdesign/core';
+const rows = [];
+{
+  const Item = Other;
+  rows.push(<Item swipe={undefined} swipeBehavior="commit" />);
+}`;
+    const output = await applyTransform(source);
+    expect(output).toContain('swipeBehavior="commit"');
+    await expectStable(output);
+  });
+
+  it('still removes the deprecated props when swipe is a createSwipe call, a useMemo of one, or a const of either', async () => {
+    const raw = await applyTransform(`import {useMemo} from 'react';
+import {Item} from '@astryxdesign/core/Item';
+import {createSwipe} from '@astryxdesign/core/Swipe';
+const fixed = createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]});
+export const direct = <Item label="A" swipe={createSwipe({trailing: [{id: 'a', label: 'A', onActivate: a}]})} swipeActions={old} />;
+export const named = <Item label="B" swipe={fixed} swipeActions={old} />;
+export const either = (c) => <Item label="C" swipe={c ? fixed : fixed} swipeActions={old} />;
+export function Row({go}) {
+  const memo = useMemo(() => createSwipe({trailing: [{id: 'a', label: 'A', onActivate: go}]}), [go]);
+  return <Item label="D" swipe={memo} swipeActions={old} />;
+}`);
+    expect(raw).not.toContain('swipeActions');
+    expect(raw).not.toContain('TODO(astryx upgrade)');
     await expectStable(raw);
   });
 

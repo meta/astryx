@@ -923,9 +923,17 @@ function enclosingEditorFolder(dir, projectDir) {
  * @param {string} outputDir fork folder, relative to cwd
  * @param {string[]} files
  * @param {string} cwd
+ * @param {{astryxPackages?: boolean}} [options] `astryxPackages: false`
+ *   leaves `@astryxdesign/*` packages out of `missingPackages`, for a shared
+ *   `theme add`, which installs those itself from `missingAstryx`
  * @returns {{missingPackages: string[], installCommand: string | null, installGuidance: string | null, missingAstryx: string[]}}
  */
-export function forkNeeds(outputDir, files, cwd) {
+export function forkNeeds(
+  outputDir,
+  files,
+  cwd,
+  {astryxPackages = true} = {},
+) {
   const source = files
     .filter(
       name => /\.(?:[cm]?[jt]sx?)$/.test(name) && !/\.d\.[cm]?ts$/.test(name),
@@ -940,7 +948,7 @@ export function forkNeeds(outputDir, files, cwd) {
     .join('\n');
   const projectDir = findPackageRoot(cwd) ?? path.resolve(cwd);
   const {missingPackages, installCommand, installGuidance} =
-    analyzeTemplateNeeds(source, projectDir);
+    analyzeTemplateNeeds(source, projectDir, projectDir, {astryxPackages});
   /** @type {Record<string, string>} */
   let declared = {};
   try {
@@ -1148,6 +1156,10 @@ export function resolveRecordedThemes(state, available) {
       return resolveThemeImports(theme, {
         cwd: state.projectDir,
         ownerThemeCount: ownerCounts.get(owner) ?? 1,
+        sharedSlug: available.some(
+          candidate =>
+            candidate.slug === slug && themeImportPackage(candidate) !== owner,
+        ),
       });
     } catch (error) {
       if (error instanceof ThemeImportError) throw asThemeError(error);
@@ -1203,10 +1215,19 @@ async function writeThemeApp(
     )
       continue;
     delete kept[recorded];
+    // A bare add of a slug that another theme shares picks the local theme,
+    // or refuses between packages. So the note names the package.
+    const select =
+      !isLocalThemeOwner(owner) &&
+      available.some(theme => theme.slug === recorded)
+        ? ` --package ${quoteCommandArgument(owner)}`
+        : '';
     notes.push(
-      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}`, state.projectDir)}\` to add it again.`,
+      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}${select}`, state.projectDir)}\` to add it again.`,
     );
   }
+  // Leaving a theme out changes the record, even when the command's own change did not.
+  if (Object.keys(kept).length < Object.keys(themes).length) changed = true;
   themes = kept;
   const finalState = {...state, themes, defaultSlug, configured: true};
   const resolved = resolveRecordedThemes(finalState, available);
@@ -2008,7 +2029,7 @@ export async function addSharedThemeToApp(source, options) {
         takenSlugs: new Set(),
       });
       const install = installSharedThemeNeeds(
-        forkNeeds(outputDir, files, cwd),
+        forkNeeds(outputDir, files, cwd, {astryxPackages: false}),
         projectDir,
       );
       newlyInstalled = install.installed

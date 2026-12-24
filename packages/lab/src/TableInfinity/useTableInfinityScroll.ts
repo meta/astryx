@@ -4,7 +4,7 @@
 
 /**
  * @file useTableInfinityScroll.ts
- * @input A bounded row and column viewport and physical wheel deltas
+ * @input A bounded row and column viewport, physical wheel deltas and pan deltas
  * @output One committed window and two logical positions
  * @position Frame controller for the Lab Table plugin
  */
@@ -206,8 +206,10 @@ export function useTableInfinityScroll(
   }, [commit]);
 
   const plannedAxes = useRef(axes);
-  // Effect: syncs the logical position, the mounted window and the table's
-  // transforms with new geometry before the browser paints.
+  // Effect: synchronizes the scroll container's table transforms and mounted
+  // window with new axis geometry before the browser paints. Not a callback,
+  // ref callback or CSS because the geometry arrives as props, not from an
+  // event, and the repaint must land before the first frame that shows it.
   useLayoutEffect(() => {
     const previous = plannedAxes.current;
     if (previous === axes) {
@@ -327,6 +329,20 @@ export function useTableInfinityScroll(
     (axis: keyof Axes<unknown>) => position.current[axis],
     [],
   );
+  const panBy = useCallback(
+    (deltaX: number, deltaY: number) => {
+      const current = position.current;
+      return navigate({
+        row: movePosition(axes.row, current.row, deltaY),
+        column: movePosition(
+          axes.column,
+          current.column,
+          deltaX * inlineSign.current,
+        ),
+      });
+    },
+    [axes, navigate],
+  );
 
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
@@ -423,6 +439,7 @@ export function useTableInfinityScroll(
     moveAxis,
     readPosition,
     readInlineSign,
+    panBy,
     isRowAtEnd,
     refreshRows,
     startDrag,

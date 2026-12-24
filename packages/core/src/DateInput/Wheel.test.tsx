@@ -417,27 +417,23 @@ describe('Wheel — where it comes to rest', () => {
       expect(scrollTo).not.toHaveBeenCalled();
     });
 
-    it('changes at once after an earlier touch on a fine pointer, for a key or a tap', () => {
-      // This is a laptop's touch screen: its primary pointer is fine. Only a
-      // touch drag's release fades. A key step or a row tap lands at once.
+    it('dips for a key step on a fine pointer too', async () => {
+      // A laptop's touch screen: its primary pointer is fine. Every change
+      // cross-fades under reduced motion, a key step included.
       stubReducedMotion('fine');
       const {scrollTo} = renderWheel(10);
       const scroller = screen.getByRole('listbox', {name: 'Hour'});
-      const animate = vi.fn();
-      scroller.animate = animate as HTMLElement['animate'];
+      const {animate, animations} = fakeAnimate();
+      scroller.animate = animate;
       fireEvent.pointerDown(scroller, {pointerType: 'touch'});
       pressArrowDown();
+      expect(animations).toHaveLength(1);
+      expect(animations[0].keyframes[0].opacity).toBe(1);
+      await act(async () => animations[0].finish());
       expect(scrollTo).toHaveBeenLastCalledWith({
         top: 11 * ROW,
         behavior: 'auto',
       });
-      fireEvent.pointerDown(scroller, {pointerType: 'touch'});
-      fireEvent.click(screen.getByRole('option', {name: '13'}));
-      expect(scrollTo).toHaveBeenLastCalledWith({
-        top: 13 * ROW,
-        behavior: 'auto',
-      });
-      expect(animate).not.toHaveBeenCalled();
     });
 
     it('cross-fades the travel after a touch drag on a fine pointer', async () => {
@@ -473,17 +469,17 @@ describe('Wheel — where it comes to rest', () => {
       scroller.hasPointerCapture = () => true;
     };
 
-    it('travels at once after a mouse drag that follows a touch, on a fine pointer', () => {
+    it('cross-fades the travel after a mouse drag that follows a touch, on a fine pointer', () => {
       // usePointerDragScroll stops a primary mouse press from bubbling, so that
       // it does not reach BottomSheet's drag. So the wheel reads the pointer in
       // the capture phase, before that.
       stubReducedMotion('fine');
       vi.useFakeTimers();
-      const {scrollTo, stopOn} = renderWheel(10);
+      const {stopOn} = renderWheel(10);
       const scroller = screen.getByRole('listbox', {name: 'Hour'});
       capturable(scroller);
-      const animate = vi.fn();
-      scroller.animate = animate as HTMLElement['animate'];
+      const {animate} = fakeAnimate();
+      scroller.animate = animate;
       fireEvent.pointerDown(scroller, {pointerType: 'touch'});
       act(() => {
         scroller.dispatchEvent(mouse('pointerdown', 200));
@@ -492,11 +488,7 @@ describe('Wheel — where it comes to rest', () => {
         scroller.dispatchEvent(mouse('pointerup', 200 + 3 * ROW));
       });
       stopOn(7);
-      expect(animate).not.toHaveBeenCalled();
-      expect(scrollTo).toHaveBeenLastCalledWith({
-        top: 9 * ROW,
-        behavior: 'auto',
-      });
+      expect(animate).toHaveBeenCalled();
     });
 
     it('waits for a mouse drag’s release before travelling back inside the bounds', () => {
@@ -527,16 +519,18 @@ describe('Wheel — where it comes to rest', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
-    it('travels at once after a trackpad scroll that follows a touch, on a fine pointer', () => {
+    it('cross-fades the travel after a trackpad scroll that follows a touch, on a fine pointer', async () => {
       stubReducedMotion('fine');
       const {scrollTo, stopOn} = renderWheel(10);
       const scroller = screen.getByRole('listbox', {name: 'Hour'});
-      const animate = vi.fn();
-      scroller.animate = animate as HTMLElement['animate'];
+      const {animate, animations} = fakeAnimate();
+      scroller.animate = animate;
       fireEvent.pointerDown(scroller, {pointerType: 'touch'});
       fireEvent.wheel(scroller, {deltaY: -120});
       stopOn(7);
-      expect(animate).not.toHaveBeenCalled();
+      expect(animations).toHaveLength(1);
+      expect(scrollTo).not.toHaveBeenCalled();
+      await act(async () => animations[0].finish());
       expect(scrollTo).toHaveBeenCalledWith({top: 9 * ROW, behavior: 'auto'});
     });
   });

@@ -8,14 +8,14 @@ archive_reason: null
 superseded_by: null
 approved_by: null
 approved_at: null
-owners: [cixzhang]
+owners: [cixzhang, marie-lucas]
 review_triggers: [public-api, behavior, layout, theming, accessibility]
 verified_by:
   [
     packages/charts/src/ChartLegend.test.tsx,
     apps/storybook/stories/charts/Legend.stories.tsx,
   ]
-modules: []
+modules: [module:ChartLegend/itemLayout]
 families: []
 design_specs: []
 architecture:

@@ -53,7 +53,7 @@ export function ChartLegend({
   // Rows are stateless, but labels aren't guaranteed unique (two series can
   // share a label), so disambiguate with the index to keep keys collision-free.
   const legendItems = items.map((item, i) => (
-    <HStack key={`${item.label}-${i}`} gap={2} vAlign="center" role="listitem">
+    <HStack key={`${item.label}-${i}`} gap={1} vAlign="center" role="listitem">
       <ChartSwatch
         color={item.color}
         variant={swatchVariantForType(item.type)}
@@ -65,7 +65,7 @@ export function ChartLegend({
   if (isVertical) {
     return (
       <VStack
-        gap={2}
+        gap={3}
         hAlign={alignment}
         role="list"
         aria-label={t('@astryx.chartLegend.label')}>
@@ -76,7 +76,7 @@ export function ChartLegend({
 
   return (
     <HStack
-      gap={4}
+      gap={3}
       justify={alignment}
       vAlign="center"
       wrap="wrap"

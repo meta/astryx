@@ -22,7 +22,14 @@ import {
   resolveLocalModule,
 } from '../../foundation/discovery/module-exports.mjs';
 import {sourceExportTarget} from '../../foundation/discovery/package-exports.mjs';
-import {COMPONENT_PACKAGES, NOT_SHIPPED, REPO, runScope} from './scope.mjs';
+import {
+  COMPONENT_PACKAGES,
+  NOT_SHIPPED,
+  REPO,
+  docTargets,
+  proofPackages,
+  runScope,
+} from './scope.mjs';
 
 const requireFromRepo = createRequire(path.join(REPO, 'package.json'));
 
@@ -119,8 +126,9 @@ async function cliApi() {
 }
 
 /**
- * Every target swizzle can copy: Core's components as `swizzle --list` offers
- * them, and each integration package's components (copied with `--package`).
+ * Every target the proof copies: Core's components as `swizzle --list` offers
+ * them, and the components of each other package in `COMPONENT_PACKAGES`
+ * (copied with `--package`).
  * @param {string} project
  * @returns {Promise<Array<{name: string, pkg: string, key: string}>>}
  */
@@ -134,7 +142,8 @@ export async function listTargets(project) {
     .components;
   for (const entries of Object.values(groups)) {
     for (const entry of entries) {
-      if (entry.package && entry.package !== '@astryxdesign/core') {
+      const short = entry.package?.replace('@astryxdesign/', '');
+      if (short && short !== 'core' && COMPONENT_PACKAGES.includes(short)) {
         list.push({name: entry.name, pkg: entry.package});
       }
     }
@@ -343,9 +352,13 @@ export async function runSlice({
   createProject(project);
   const timings = {};
   const listStart = Date.now();
-  const slice = (await listTargets(project)).filter(
-    (_, i) => i % count === index,
+  // Only the packages this run proves (proofPackages), spread over the slices.
+  const packages = new Set(
+    proofPackages().map(short => `@astryxdesign/${short}`),
   );
+  const slice = (await listTargets(project))
+    .filter(t => packages.has(t.pkg))
+    .filter((_, i) => i % count === index);
   timings.list = Date.now() - listStart;
   /** @type {Map<string, any>} */
   const ejected = new Map();
@@ -363,10 +376,13 @@ export async function runSlice({
     const memo = new Map();
     const closures = new Map();
     const changedFiles = new Set(relevant.map(file => path.join(REPO, file)));
+    const changedDocs = docTargets(relevant);
     const affectStart = Date.now();
     affected = slice.filter(t => {
       // A target that did not eject is proven, so its failure shows.
       if (!ejected.has(t.key)) return true;
+      // Its own doc changed: the copy renders from the doc's playground defaults.
+      if (changedDocs.has(`${t.pkg}:${t.name}`)) return true;
       const sources = sourcesOf(
         t,
         ejected.get(t.key),
