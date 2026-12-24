@@ -299,6 +299,8 @@ holds only `endContent` and the status icon (FR17, FR32).
 
 FR33 gap: the sheet presentation's create row (FR22) still adds its query as one token; `delimiters` does not split there yet.
 
+FR33 gap: text dropped into the field does not split; it stays in the input as the browser inserts it.
+
 ### Allowed variation
 
 - **AV1 — Token presentation.** Default Token controls and custom `renderToken`

@@ -98,6 +98,65 @@ function typeText(text: string) {
   }
 }
 
+function compose(text: string) {
+  const field = input();
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set;
+  const caret = field.selectionStart ?? field.value.length;
+  fireEvent.compositionStart(field);
+  act(() => {
+    setValue?.call(
+      field,
+      field.value.slice(0, caret) + text + field.value.slice(caret),
+    );
+    field.setSelectionRange(caret + text.length, caret + text.length);
+    field.dispatchEvent(
+      new InputEvent('input', {
+        bubbles: true,
+        isComposing: true,
+        inputType: 'insertCompositionText',
+        data: text,
+      }),
+    );
+  });
+  act(() => {
+    fireEvent.compositionEnd(field, {data: text});
+  });
+}
+
+// A paste the field leaves to the browser: the input inserts the text with
+// its line breaks as spaces, then fires the paste's own input event.
+function browserPaste(text: string) {
+  let isLeftToBrowser = false;
+  act(() => {
+    isLeftToBrowser = fireEvent.paste(input(), {
+      clipboardData: {getData: () => text},
+    });
+  });
+  if (!isLeftToBrowser) {
+    return;
+  }
+  const field = input();
+  const setValue = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value',
+  )?.set;
+  const caret = field.selectionStart ?? field.value.length;
+  const flat = text.replace(/\r\n?|\n/g, ' ');
+  act(() => {
+    setValue?.call(
+      field,
+      field.value.slice(0, caret) + flat + field.value.slice(caret),
+    );
+    field.setSelectionRange(caret + flat.length, caret + flat.length);
+    field.dispatchEvent(
+      new InputEvent('input', {bubbles: true, inputType: 'insertFromPaste'}),
+    );
+  });
+}
+
 function labels(items: SearchableItem[]): string[] {
   return items.map(item => item.label);
 }
@@ -318,10 +377,54 @@ describe('Tokenizer delimiters', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(field.value).toBe('りんご、');
     act(() => {
-      fireEvent.compositionEnd(field);
+      fireEvent.compositionEnd(field, {data: 'りんご、'});
     });
     expect(labels(onChange.mock.calls[0][0])).toEqual(['りんご']);
     expect(field.value).toBe('');
+  });
+
+  it('makes a token per value an input method commits', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={['、']} onChange={onChange} />);
+    compose('りんご、みかん、');
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['りんご', 'みかん']);
+    expect(input().value).toBe('');
+  });
+
+  it('makes a token per value composed in a comma field', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[',']} onChange={onChange} />);
+    compose('red,green,');
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['red', 'green']);
+  });
+
+  it('splits a composed list, then a typed delimiter commits only the text after it', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[',']} onChange={onChange} />);
+    compose('apple,banana');
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['apple']);
+    expect(input().value).toBe('banana');
+    typeText(',');
+    expect(labels(onChange.mock.calls[1][0])).toEqual(['apple', 'banana']);
+  });
+
+  it('leaves text an earlier paste joined alone when another paste follows', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[' ']} onChange={onChange} />);
+    browserPaste('red\ngreen');
+    browserPaste('blue');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe('red greenblue');
+  });
+
+  it('leaves a pasted remainder whole when typing follows', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[' ']} onChange={onChange} />);
+    browserPaste('red green\nblue');
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['red']);
+    typeText('x');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(input().value).toBe('green bluex');
   });
 
   it('splits nothing in a disabled field', () => {

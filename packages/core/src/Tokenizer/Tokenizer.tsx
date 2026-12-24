@@ -1786,18 +1786,28 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
-  // The delimited values become tokens under handleAdd's create rules; the
-  // last segment stays in the input. A single-line input turns a line break
-  // into a space, so values do too. Returns false when nothing splits.
-  const commitSegments = (
+  // Splits only `inserted`, the text an edit puts between `before` and
+  // `after`, so text already in the field never splits. Its first value joins
+  // `before`, and its last stays in the input with `after`. The values become
+  // tokens under handleAdd's create rules. A single-line input turns a line
+  // break into a space, so values do too. Returns false when `inserted` holds
+  // no delimiter.
+  const splitInsertion = (
     input: HTMLInputElement,
-    segments: string[] | null | undefined,
+    before: string,
+    inserted: string,
+    after: string,
   ) => {
+    const segments =
+      hasCreate && delimiters != null && !isDisabled
+        ? splitOnDelimiters(inserted, delimiters)
+        : null;
     if (segments == null) {
       return false;
     }
+    segments[0] = before + segments[0];
     const values = segments.map(segment => segment.replace(/\r\n?|\n/g, ' '));
-    setInputValue(input, values.pop() ?? '');
+    setInputValue(input, values.pop() + after);
     const seen = new Set(selectedLabels);
     const created: T[] = [];
     for (const segment of values) {
@@ -1830,24 +1840,27 @@ export function Tokenizer<T extends SearchableItem>({
     }
     return true;
   };
-  const splits = hasCreate && delimiters != null && !isDisabled;
-  // A typed edit splits only at the delimiter that ends at the caret, so the
-  // text before it stays one value. Only a pasted line break the input
-  // flattened leaves a delimiter (a space) inside it, so a space rejoins it.
-  const splitTyped = (input: HTMLInputElement) => {
-    const caret = input.selectionStart ?? input.value.length;
-    const before = splits
-      ? splitOnDelimiters(input.value.slice(0, caret), delimiters)
-      : null;
-    if (before?.pop() === '') {
-      commitSegments(input, [before.join(' '), input.value.slice(caret)]);
-    }
+  // A typed key or an input method's text, `data`, ends at the caret. A
+  // string delimiter longer than one character can end inside it, so the
+  // characters such a delimiter needs before `data` count as inserted too.
+  const splitTyped = (input: HTMLInputElement, data: string) => {
+    const {value: text} = input;
+    const caret = input.selectionStart ?? text.length;
+    const start = Math.max(
+      0,
+      caret -
+        data.length -
+        (delimiters instanceof RegExp
+          ? 0
+          : Math.max(1, ...(delimiters ?? []).map(d => d.length)) - 1),
+    );
+    splitInsertion(
+      input,
+      text.slice(0, start),
+      text.slice(start, caret),
+      text.slice(caret),
+    );
   };
-  // The input's text with `inserted` over its selection.
-  const withInserted = (input: HTMLInputElement, inserted: string) =>
-    input.value.slice(0, input.selectionStart ?? input.value.length) +
-    inserted +
-    input.value.slice(input.selectionEnd ?? input.value.length);
 
   // Handle removing an item. Single removal path: both Backspace on an empty
   // input and the per-token remove buttons route through here, so the
@@ -2211,31 +2224,28 @@ export function Tokenizer<T extends SearchableItem>({
                     onInput={composeEventHandlers(
                       rest.onInput,
                       (event: React.FormEvent<HTMLInputElement>) => {
-                        // Only typing splits here. A paste splits in
-                        // onPaste from its own text, a deletion splits
-                        // nothing, and the split's own write-back and an
-                        // input method's text carry no typed delimiter.
-                        if (
-                          (event.nativeEvent as InputEvent).inputType ===
-                          'insertText'
-                        ) {
-                          splitTyped(event.currentTarget);
+                        // A typed key splits here. A paste splits in
+                        // onPaste, an input method's text at its end, and a
+                        // deletion or the split's own write-back inserts
+                        // nothing typed.
+                        const {inputType, data} =
+                          event.nativeEvent as InputEvent;
+                        if (inputType === 'insertText' && data) {
+                          splitTyped(event.currentTarget, data);
                         }
                       },
                     )}
                     onPaste={composeEventHandlers(
                       rest.onPaste,
                       (event: React.ClipboardEvent<HTMLInputElement>) => {
+                        const input = event.currentTarget;
                         if (
-                          splits &&
-                          commitSegments(
-                            event.currentTarget,
-                            splitOnDelimiters(
-                              withInserted(
-                                event.currentTarget,
-                                event.clipboardData.getData('text'),
-                              ),
-                              delimiters,
+                          splitInsertion(
+                            input,
+                            input.value.slice(0, input.selectionStart ?? 0),
+                            event.clipboardData.getData('text'),
+                            input.value.slice(
+                              input.selectionEnd ?? input.value.length,
                             ),
                           )
                         ) {
@@ -2246,7 +2256,7 @@ export function Tokenizer<T extends SearchableItem>({
                     onCompositionEnd={composeEventHandlers(
                       rest.onCompositionEnd,
                       (event: React.CompositionEvent<HTMLInputElement>) => {
-                        splitTyped(event.currentTarget);
+                        splitTyped(event.currentTarget, event.data);
                       },
                     )}
                     anchorRef={wrapperRef}
