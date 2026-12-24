@@ -309,6 +309,18 @@ describe('defaultTimeTickTexts: other locales, calendars and steps', () => {
     ]);
   });
 
+  it('writes ISO 8601 calendar dates in full with Gregorian month names', () => {
+    expect(
+      texts(
+        [0, 1, 2, 3].map(month => Date.UTC(2024, month, 1)),
+        MONTH,
+        'UTC',
+        'en-US',
+        'iso8601',
+      ),
+    ).toEqual(['Jan 1, 2024', 'Feb 1, 2024', 'Mar 1, 2024', 'Apr 1, 2024']);
+  });
+
   it('reads day ticks in the local date at +05:30 and +05:45', () => {
     useProcessTimeZone('Asia/Kolkata', -330);
     const kolkata = ms('2024-01-31T18:30:00Z'); // 1 February 00:00 +05:30

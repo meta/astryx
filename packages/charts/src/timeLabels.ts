@@ -7,7 +7,7 @@
  *   `formatTick`, `truncate` and `maxTicks`
  * @output The default date text of time ticks, and the labels a time axis
  *   shows: each on one line at its tick, thinned at calendar boundaries
- * @position Package-internal; ChartAxis reads it for a time x axis
+ * @position Package-internal; the tick text and label fit of a time x axis
  *
  * Default text holds the fields of the step's unit, plus the larger date
  * fields of the first label and the larger fields that change at each later
@@ -98,7 +98,12 @@ function fieldsFor(
   timeZone: string,
   calendar: CalendarSystem,
 ): DateTimeFields {
-  const options: DateTimeFields = {calendar, timeZone};
+  // Intl has no month names for the ISO 8601 calendar; its dates are
+  // Gregorian, so they are written with Gregorian names.
+  const options: DateTimeFields = {
+    calendar: calendar === 'iso8601' ? 'gregory' : calendar,
+    timeZone,
+  };
   if (fields.year) {
     options.year = 'numeric';
   }
