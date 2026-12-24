@@ -3,12 +3,21 @@
 /**
  * @file src/internal/chromeScrollReveal.ts
  * @input a chrome scroll source (platform/chromeScroll) and the reveal scroller it builds on its recorded scroll view
- * @output `ChromeScrollReveal`, `setChromeScrollReveal`, `chromeScrollReveal`: the reveal type, its registration, and the reveal of a source, or null
+ * @output `ChromeScrollReveal`, `setChromeScrollReveal`, `chromeScrollReveal`: the reveal type, its registration, and the reveal of a source, or null;
+ *   `ChromeScrollContext`: the provided chrome scroll source (platform/chromeScroll provides it; a modal surface clears it)
  * @position A screen whose scroll view takes `useScreenScrollProps` has no RevealScrollerProvider (ScreenScroll's).
  *   Its chrome scroll source records the scroll view, so a surface that must keep its trigger in view (Popover's
  *   sheet) scrolls through the source instead.
  */
+import React from 'react';
+import type {ChromeScroll} from '../platform/chromeScroll';
 import type {Rect} from '../platform/keyboardReveal';
+
+/** The chrome scroll source provided to a screen's content, or null. */
+export const ChromeScrollContext = React.createContext<ChromeScroll | null>(
+  null,
+);
+ChromeScrollContext.displayName = 'AstryxChromeScrollContext';
 
 /**
  * Scrolls the source's scroll view so `rect` (window coordinates) and `below` dp under it sit inside the view's frame.

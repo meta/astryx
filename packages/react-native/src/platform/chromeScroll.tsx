@@ -41,7 +41,10 @@ import {
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
-import {setChromeScrollReveal} from '../internal/chromeScrollReveal';
+import {
+  ChromeScrollContext,
+  setChromeScrollReveal,
+} from '../internal/chromeScrollReveal';
 import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
@@ -851,9 +854,6 @@ function retain(source: ChromeScroll): () => void {
     }
   };
 }
-
-const ChromeScrollContext = React.createContext<ChromeScroll | null>(null);
-ChromeScrollContext.displayName = 'AstryxChromeScrollContext';
 
 /**
  * Windowed content that anchors its own part while it lies wholly above the visible rows (Markdown's groups): it moves

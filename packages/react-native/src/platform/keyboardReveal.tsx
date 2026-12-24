@@ -14,8 +14,9 @@
  *   past the visible area's bottom — the keyboard's top or the scroll view's own bottom, whichever is higher — and never
  *   so far that the field's top passes the visible top (the scroll view's top plus `topInset`: the header under a
  *   transparent navigation bar). It resolves once the scroll has settled, so the caller can measure its field again.
- * - `reveal(rect, below, target)` with the field's view scrolls only when the field sits inside this scroll view (it
- *   measures against it), so a field in a modal sheet over the screen leaves the screen alone.
+ * - `reveal(rect, below, target)` with the field's view scrolls only when the field measures against this scroll view:
+ *   a field outside its content leaves it alone. A modal surface clears the provider for its content
+ *   (internal/pageScrollCleared), so a field there reaches no scroller of the page under it.
  * - Reduce Motion: the scroll jumps instead of animating.
  * Render-model facts; what UIKit and Android do with the offset is the platform's.
  */
@@ -37,7 +38,7 @@ export interface RevealScroller {
   /**
    * Scrolls so `rect` (window coordinates) and `below` dp under it sit above the keyboard; resolves true once a scroll
    * settled, false when none was needed or possible. With `target`, it scrolls only when the target measures against
-   * this scroll view: a field in a modal sheet over the screen leaves the screen alone.
+   * this scroll view.
    */
   reveal(
     rect: Rect,
@@ -187,7 +188,7 @@ export function useRevealScroller({
             scroll();
             return;
           }
-          // measureLayout calls back only when the target sits inside this scroll view; otherwise nothing scrolls.
+          // measureLayout fails for a target outside this scroll view's tree; then nothing scrolls.
           try {
             target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
               resolve(false),

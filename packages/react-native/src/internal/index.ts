@@ -41,6 +41,7 @@ export * from './nativeDriver';
 export * from './navHeadingClose';
 export * from './nearestSurface';
 export * from './overMaterial';
+export * from './pageScrollCleared';
 export * from './paint';
 export * from './platformRoles';
 export * from './pressProps';

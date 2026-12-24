@@ -11,6 +11,7 @@ import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
+import {Dialog} from '../Dialog/Dialog';
 import * as a11y from '../internal/a11y';
 import {renderWithTheme} from '../../test/render';
 import {findByTestID} from '../../test/tree';
@@ -267,11 +268,12 @@ describe('a popover whose content fits neither side', () => {
   );
 
   /**
-   * Opens the modal form's calendar mid-screen with content that fits neither side, and checks it opened as a sheet of
-   * its own (stacked on the form's). In the modal's own window the trigger does not measure against the page's scroll
-   * view (measureLayout fails).
+   * Opens the calendar mid-screen with content that fits neither side, and checks it opened as a sheet (in a modal: a
+   * sheet of its own, stacked on the modal). The trigger measures against the page's scroll view, as React Native's
+   * renderer reports for a modal rendered in the page's scroll content (its walk stops at the modal's root node), so
+   * only the modal's cleared providers keep the page still.
    */
-  function openModalCalendar(tree: ReactTestRenderer, inside = false) {
+  function openModalCalendar(tree: ReactTestRenderer, modal = true) {
     const wrapper = findByTestID(tree.root, 'p');
     const owner = wrapper.instance ? wrapper : wrapper.parent!;
     const host = owner.instance as {
@@ -279,20 +281,18 @@ describe('a popover whose content fits neither side', () => {
       measureLayout: (
         relative: unknown,
         success: unknown,
-        fail: () => void,
+        fail?: () => void,
       ) => void;
     };
     host.measureInWindow = callback =>
       callback(FIELD.x, midTop, FIELD.width, FIELD.height);
-    host.measureLayout = (_relative, success, fail) =>
-      inside
-        ? (success as Parameters<Measure>[0])(
-            FIELD.x,
-            midTop,
-            FIELD.width,
-            FIELD.height,
-          )
-        : fail();
+    host.measureLayout = (_relative, success) =>
+      (success as Parameters<Measure>[0])(
+        FIELD.x,
+        midTop,
+        FIELD.width,
+        FIELD.height,
+      );
     act(() =>
       wrapper.props.onTouchStart({
         nativeEvent: {pageX: 20, pageY: midTop + 10, touches: [{}]},
@@ -316,7 +316,7 @@ describe('a popover whose content fits neither side', () => {
         nativeEvent: {layout: {x: 0, y: 0, width: 240, height: tall}},
       }),
     );
-    if (!inside) {
+    if (modal) {
       expect(surface.parent).toBeNull();
     }
     expect(
@@ -389,7 +389,7 @@ describe('a popover whose content fits neither side', () => {
         </Screen>,
       );
       trees.push(tree);
-      openModalCalendar(tree, true);
+      openModalCalendar(tree, false);
       expect(scrollTo).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();
@@ -403,6 +403,29 @@ describe('a popover whose content fits neither side', () => {
       const tree = renderWithTheme(<Screen>{modalForm}</Screen>);
       trees.push(tree);
       openModalCalendar(tree);
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("a date field inside a Dialog on a ScreenScroll screen (a ModalWindow surface): the page's scroll view does not move", () => {
+    jest.useFakeTimers();
+    try {
+      const {Screen, scrollTo} = screenScroll();
+      const tree = renderWithTheme(
+        <Screen>
+          <LayerProvider id="layers">
+            <Dialog isOpen onOpenChange={() => undefined}>
+              <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+                <Button label="Due date" variant="secondary" />
+              </Popover>
+            </Dialog>
+          </LayerProvider>
+        </Screen>,
+      );
+      trees.push(tree);
+      openModalCalendar(tree, false);
       expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
