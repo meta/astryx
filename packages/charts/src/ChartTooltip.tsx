@@ -1001,7 +1001,7 @@ export function ChartTooltip({
       const center = xPixel(hoveredDatum, xKey, xScale);
       if (Number.isFinite(center)) {
         const tint = timeBarTint(center, groupWidth, timeBarCenters, width);
-        const topPad = Math.min(8, margin.top);
+        const topPad = Math.min(TINT_PAD, margin.top);
         const tintHeight = height + topPad;
         return (
           <rect

@@ -55,7 +55,7 @@ function Axes() {
 /**
  * Bars at their days, with the weekends left empty, and a line through the
  * group centers. Check: each weekend is a gap two bars wide, the ticks read
- * days with "Jan 1, 2024" first, and every label is horizontal on one line.
+ * Mondays, and every label is horizontal on one line.
  */
 export const WeekdayBars: StoryObj = {
   render: () => (
@@ -102,9 +102,9 @@ export const WeekdayBarsOnACategoryAxis: StoryObj = {
 };
 
 /**
- * Two years of months. Check: ticks fall on the first of a month or a
- * quarter, the first tick and the first tick of 2024 show the year, and on
- * a narrow screen the labels thin to quarters instead of turning.
+ * Two years of months. Check: grid lines fall on the first day of each
+ * quarter, the first label of 2024 shows the year, and every label is one
+ * horizontal line.
  */
 export const MonthlyLine: StoryObj = {
   render: () => (

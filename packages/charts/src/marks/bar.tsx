@@ -181,8 +181,8 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
 
       /**
        * On a time axis each group centers on its row's instant. A row outside
-       * the domain, a missing y and a slot with no width draw no bar, so they
-       * get no position and are not inspected as bars.
+       * the domain, a missing y or a slot with no width draws no bar. Such a
+       * row gets no position, so inspection skips it.
        */
       function resolveOnTime(
         groupWidth: number,
