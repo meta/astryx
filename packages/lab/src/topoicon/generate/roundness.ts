@@ -26,6 +26,7 @@ import {
   cornerCentre,
   findFeatures,
   type Corner,
+  type Cover,
   type CutCorner,
   type DrawingFeatures,
   type Feature,
@@ -42,6 +43,7 @@ import {
 import {
   GRAPH_PARAMS,
   along,
+  cross,
   distance,
   dot,
   flattenSegment,
@@ -356,8 +358,11 @@ function roomOnSides(
     }
     const p = features[(i - 1 + n) % n];
     const next = features[(i + 1) % n];
-    const first = p.side ? p.joint : p.corner;
-    const second = x.joint ?? (next.side ? null : next.corner);
+    // A covered corner uses the side that it shows, not the one that covers it.
+    const first = p.side ? p.joint : p.cover?.atEnd ? null : p.corner;
+    const second =
+      x.joint ??
+      (next.side || next.cover?.atEnd === false ? null : next.corner);
     const free = distance(first?.tip ?? x.p0, second?.tip ?? x.p1);
     const limit = (c: Corner | null, other: Corner | null, drawn: number) => {
       if (!c) {
@@ -502,6 +507,43 @@ function drawCorner(out: ContourWriter, c: Corner, radius: number): void {
   out.arcTo(radius, c.turn > 0 ? 1 : 0, along(c.tip, c.b, t));
 }
 
+/** Draws the part of a corner that the other stroke leaves visible. */
+function drawCoveredCorner(
+  out: ContourWriter,
+  c: Corner,
+  {p, atEnd}: Cover,
+  radius: number,
+): void {
+  const t = tangentLength(c, radius);
+  const {centre} = cornerCentre(c, radius);
+  // The visible side runs along `side` to the corner; the covering edge is
+  // parallel to the hidden side and leaves the corner along `edge`.
+  const side: Point = atEnd ? c.a : [-c.b[0], -c.b[1]];
+  const edge: Point = atEnd ? c.b : [-c.a[0], -c.a[1]];
+  const smooth = along(c.tip, side, -t);
+  const meeting = along(
+    c.tip,
+    side,
+    cross(sub(p, c.tip), edge) / cross(side, edge),
+  );
+  let visible = meeting;
+  if (dot(sub(meeting, smooth), side) > 0) {
+    const w = sub(meeting, centre);
+    const b = dot(w, edge);
+    const root = b * b - dot(w, w) + radius * radius;
+    visible = along(meeting, edge, -b - Math.sqrt(Math.max(0, root)));
+  }
+  if (visible === meeting) {
+    out.lineTo(meeting);
+  } else if (atEnd) {
+    out.lineTo(smooth);
+    out.arcTo(radius, 1, visible);
+  } else {
+    out.lineTo(visible);
+    out.arcTo(radius, 1, smooth);
+  }
+}
+
 function drawCutCorner(out: ContourWriter, k: CutCorner, scale: number): void {
   // The gap may cut into the arc: the arc ends there at the latest.
   const t = Math.min(
@@ -626,7 +668,12 @@ function drawLoop(
         drawCorner(out, f.joint, radii.get(f.joint) ?? 0);
       }
     } else if (f.corner && changes(f.corner)) {
-      drawCorner(out, f.corner, radii.get(f.corner) ?? 0);
+      const radius = radii.get(f.corner) ?? 0;
+      if (f.cover) {
+        drawCoveredCorner(out, f.corner, f.cover, radius);
+      } else {
+        drawCorner(out, f.corner, radius);
+      }
     } else if (f.cut && isCut(f)) {
       drawCutCorner(out, f.cut, P.cornerScale);
     } else if (isEnd(f)) {

@@ -67,6 +67,11 @@ const DRAWINGS: Drawing[] = [
   ),
 );
 
+/** The segments of every contour. */
+function parsedContours(paths: readonly ExactPath[]) {
+  return paths.flatMap(p => (p.d.match(/M[^M]*/g) ?? []).map(d => parse(d)));
+}
+
 function drawing(id: string): Drawing {
   const d = DRAWINGS.find(x => x.id === id);
   if (!d) {
@@ -369,6 +374,65 @@ describe('roundness: corners', () => {
     for (const p of drawnCorners) {
       expect(hasPoint(mail.paths, p)).toBe(false);
       expect(hasPoint(sharp, p), 'corner ' + p.join()).toBe(true);
+    }
+  });
+});
+
+describe('roundness: corners that run under another stroke', () => {
+  const COVERED = ['calendar', 'calendar-days', 'folder'].map(name =>
+    drawing('heroicons outline ' + name),
+  );
+  const coveredOf = (d: Drawing) =>
+    d.prepared.drawing.loops.flatMap(
+      l => l.features?.flatMap(f => (f.cover && f.corner) || []) ?? [],
+    );
+
+  it('finds both ends of the line and pairs them with the corners below it', () => {
+    for (const d of COVERED) {
+      const corners = coveredOf(d);
+      expect(corners.length, d.id).toBe(2);
+      for (const c of corners) {
+        expect(c.mate?.mate, d.id).toBe(c);
+        expect(Math.abs((c.width ?? 0) - 1.55), d.id).toBeLessThan(0.1);
+      }
+    }
+  });
+
+  it('makes the holes on both sides of the line rectangles at sharp', () => {
+    const [calendar] = COVERED;
+    const [, below, above] = parsedContours(styled(calendar, SHARP));
+    for (const hole of [below, above]) {
+      expect(hole.filter(s => s.kind !== 'M' && s.kind !== 'Z').length).toBe(3);
+      expect(hole.every(s => s.kind !== 'A' && s.kind !== 'Q')).toBe(true);
+    }
+    const [low, high] = [below, above].map(hole =>
+      bounds([hole.map(s => s.end)]),
+    );
+    expect(low.y0 - high.y1).toBeCloseTo(1.6, 1);
+  });
+
+  it.each([0.5, 1.25, 1.75])('keeps the width of the line at %s', scale => {
+    for (const d of COVERED) {
+      const radii = cornerRadii(
+        d.prepared.drawing,
+        resolveRoundnessParams({...d.set, cornerScale: scale}),
+      );
+      for (const c of coveredOf(d)) {
+        const inner = c.mate ? (radii.get(c.mate) ?? 0) : 0;
+        const outer = radii.get(c) ?? 0;
+        expect(outer, d.id).not.toBeCloseTo(c.radius, 1);
+        if (inner > 0) {
+          expect(outer - inner, d.id).toBeCloseTo(1.6, 0);
+        }
+        // The visible arc has the radius of the whole corner.
+        const arcs = parsedContours(
+          styled(d, {cornerScale: scale, keepBox: 0}),
+        ).flat();
+        expect(
+          arcs.some(s => s.kind === 'A' && Math.abs(s.arc.rx - outer) < 0.01),
+          d.id,
+        ).toBe(true);
+      }
     }
   });
 });
