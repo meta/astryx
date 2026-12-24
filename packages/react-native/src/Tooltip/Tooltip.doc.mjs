@@ -66,14 +66,14 @@ export default {
     },
     {
       name: "focusTrigger",
-      type: "'auto' | 'always' | 'none'",
+      type: "'auto' | 'always' | 'none' /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */ | 'never'",
       description: "focusTrigger.",
       default: "'auto'",
     },
     {
       name: "touchTrigger",
-      type: "'auto' | 'always' | 'none'",
-      description: "auto opens nothing on touch here (a phone tooltip is for a pointer and keyboard focus; its words are the trigger’s accessibility hint), so a tap stays the trigger’s.",
+      type: "'auto' | 'always' | 'none' /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */ | 'tap'",
+      description: "auto opens nothing on touch here (a phone tooltip is for a pointer and keyboard focus; its words are the trigger’s accessibility hint), so a tap stays the trigger’s. The deprecated tap does the same as always; astryx upgrade rewrites it.",
       default: "'auto'",
     },
     {

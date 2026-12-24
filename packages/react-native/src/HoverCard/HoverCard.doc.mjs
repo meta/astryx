@@ -83,14 +83,14 @@ export default {
     },
     {
       name: "focusTrigger",
-      type: "'auto' | 'always' | 'none'",
-      description: "auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a member of a focus group opens when focus reaches it.",
+      type: "'auto' | 'always' | 'none' /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */ | 'never'",
+      description: "auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a member of a focus group opens when focus reaches it. The deprecated never does the same as none; astryx upgrade rewrites it.",
       default: "'auto'",
     },
     {
       name: "touchTrigger",
-      type: "'auto' | 'always' | 'none'",
-      description: "auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; a disabled control that stays focusable performs none, so a tap on it opens its reason.",
+      type: "'auto' | 'always' | 'none' /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */ | 'tap'",
+      description: "auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; a disabled control that stays focusable performs none, so a tap on it opens its reason. The deprecated tap does the same as always; astryx upgrade rewrites it.",
       default: "'auto'",
     },
     {
