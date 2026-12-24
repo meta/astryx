@@ -631,8 +631,6 @@ author `aria-*`, and each family moves it into Core:
 
 - `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
   name, keyboard model and selected state.
-- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
-  or `aria-labelledby`, not a named prop.
 - `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
   `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
   `useTooltip` example writes `aria-describedby` by hand.
@@ -646,9 +644,8 @@ author `aria-*`, and each family moves it into Core:
   `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` doc has a caller name the listbox through `aria-label`,
-  and a caller with a button control write `role`, `aria-expanded`,
-  `aria-controls` and `aria-activedescendant` on it.
+- The `useCombobox` doc has a caller with a button control write `role`,
+  `aria-expanded`, `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the

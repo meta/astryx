@@ -310,6 +310,7 @@
     "RadialGrid",
     "RadialSlice",
     "RadialTooltip",
+    "Rating",
     "SYNC_TOKENIZE_THRESHOLD",
     "SankeyChart",
     "SankeyGrid",

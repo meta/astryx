@@ -8,7 +8,8 @@
  *   Drawer that opens or closes over it moves the viewport. The toast does not
  *   enter again: its row and card start no transition. A Dialog that closes
  *   after a save does not hide the toast for a frame. A move before anything
- *   has seen the entrance start shows one entrance
+ *   has seen the entrance start shows one entrance. A toast dismissed just
+ *   before a move finishes its exit and unmounts
  * @position Testing; validates ToastViewport.tsx and Toast.tsx in a real
  *   browser
  */
@@ -522,5 +523,49 @@ test.describe('a toast in a top-layer viewport', () => {
         starts.filter(start => start === 'row grid-template-rows'),
       ).toHaveLength(1);
     }
+  });
+
+  test('a toast dismissed just before its Dialog closes finishes its exit and unmounts', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    // A slow collapse, so the Dialog closes during it on any runner.
+    await page.addStyleTag({
+      content:
+        '[data-toast-id], [data-toast-id] * { --duration-fast: 1500ms !important; }',
+    });
+    const dialog = await openDialog(page);
+    await dialog.getByRole('button', {name: 'Show toast'}).click();
+    await expect(toastText(page)).toBeVisible();
+    await waitForRest(toastRow(page));
+    // The card's own dismiss button, the only button in its row.
+    await toastRow(page).getByRole('button').click();
+    await dialog.getByRole('button', {name: 'Close'}).click();
+    await expect(dialog).toBeHidden();
+    // The row finishes collapsing and unmounts. A row left behind keeps the
+    // notifications landmark and F6 reaches its hidden dismiss button.
+    await expect(toastRow(page)).toHaveCount(0, {timeout: 10_000});
+    await expect(page.getByRole('region')).toHaveCount(0);
+  });
+
+  test('a toast dismissed just before a Dialog opens finishes its exit and unmounts', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    await page.addStyleTag({
+      content:
+        '[data-toast-id], [data-toast-id] * { --duration-fast: 1500ms !important; }',
+    });
+    const dialog = await openDialog(page);
+    await dialog.getByRole('button', {name: 'Show toast'}).click();
+    await expect(toastText(page)).toBeVisible();
+    await dialog.getByRole('button', {name: 'Close'}).click();
+    await expect(dialog).toBeHidden();
+    await waitForRest(toastRow(page));
+    await toastRow(page).getByRole('button').click();
+    await page.getByRole('button', {name: 'Open dialog'}).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(toastRow(page)).toHaveCount(0, {timeout: 10_000});
+    await expect(page.getByRole('region')).toHaveCount(0);
   });
 });

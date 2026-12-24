@@ -102,6 +102,19 @@ function markSample(React, Pkg, series, props) {
   });
 }
 
+/**
+ * A rich text editor plugin's copy renders inside a real RichTextEditor, from
+ * the copy's module when it exports one, through `plugins`: a plugin reads
+ * the editor's context and renders nothing on its own.
+ */
+function editorPluginSample({C, React, mod, Pkg}) {
+  const Editor = mod.RichTextEditor ?? Pkg.RichTextEditor;
+  return React.createElement(Editor, {
+    label: 'Notes',
+    plugins: React.createElement(C),
+  });
+}
+
 export const samples = {
   core__AlertDialog: ({C, React}) =>
     React.createElement(C, {
@@ -293,13 +306,8 @@ export const samples = {
       toolbar: React.createElement(C),
     });
   },
-  richtext__RichTextEditorAutoLinkPlugin: ({C, React, mod, Pkg}) => {
-    const Editor = mod.RichTextEditor ?? Pkg.RichTextEditor;
-    return React.createElement(Editor, {
-      label: 'Notes',
-      plugins: React.createElement(C),
-    });
-  },
+  richtext__RichTextEditorAutoLinkPlugin: editorPluginSample,
+  richtext__RichTextEditorLinkPopoverPlugin: editorPluginSample,
   richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
     React.createElement(Pkg.RichTextEditor, {
       label: 'Notes',

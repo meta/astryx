@@ -211,6 +211,9 @@ int main(void) {
   printf("fs-unseen %d\\n", AstryxLargeTitleFirstShowEligible(true, false, -1));
   printf("fs-below-root %d\\n", AstryxLargeTitleFirstShowEligible(false, true, 0));
   printf("fs-below %d\\n", AstryxLargeTitleFirstShowEligible(false, false, 0));
+  printf("sv-top %d\\n", AstryxStackReportsScrollViewChange(true, false));
+  printf("sv-top-moving %d\\n", AstryxStackReportsScrollViewChange(true, true));
+  printf("sv-below %d\\n", AstryxStackReportsScrollViewChange(false, false));
   return 0;
 }
 `;
@@ -565,6 +568,18 @@ describe('iOS stack host decisions', () => {
         1, 0, -1,
       ]);
       expect([r['fs-below-root'], r['fs-below']]).toEqual([0, 0]);
+    },
+  );
+
+  (compiler ? it : it.skip)(
+    "reports a new content scroll view of the settled top screen to the tabs host, never a covered screen's or one mid-transition",
+    () => {
+      const r = run();
+      // The top screen's scroll target moved to another list (a feed switch): the tabs host follows the new one at once.
+      // During a push or pop the settled transition re-reads it; a screen below the top is not the tab's page.
+      expect([r['sv-top'], r['sv-top-moving'], r['sv-below']]).toEqual([
+        1, 0, 0,
+      ]);
     },
   );
 });
