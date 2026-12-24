@@ -18,7 +18,7 @@ export type SegmentedControlSize = 'sm' | 'md' | 'lg';
 export type SegmentedControlLayout = 'hug' | 'fill';
 
 export interface SegmentedControlContextValue {
-  value: string;
+  value: string | null;
   onChange: (value: string) => void;
   size: SegmentedControlSize;
   layout: SegmentedControlLayout;
@@ -35,6 +35,11 @@ export interface SegmentedControlContextValue {
    * segments drop their CSS transitions.
    */
   isTouchPresentation?: boolean;
+  /**
+   * A clearable control's clear, called by a click on the selected segment:
+   * `onChange` receives `null`. `null` without `isClearable`.
+   */
+  clear?: ((segment: HTMLElement) => void) | null;
 }
 
 export const SegmentedControlContext =

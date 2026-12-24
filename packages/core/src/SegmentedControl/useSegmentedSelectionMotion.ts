@@ -371,6 +371,8 @@ export interface SegmentedSelection {
   readonly isPressing: () => boolean;
   /** A key went down: a focus move it causes is the keyboard's, and selects. */
   readonly keyPressed: () => void;
+  /** Hands the surface back to its segment now and hides the lens. */
+  readonly settle: () => void;
 }
 
 export interface SegmentedSelectionMotionOptions {
@@ -572,21 +574,22 @@ export class SegmentedSelectionMotion {
   }
 
   /** The segment that commits `value`, if the track has one. */
-  segmentFor(track: HTMLElement, value: string): HTMLElement | null {
-    return (
-      segmentsOf(track).find(segment => segment.dataset.value === value) ?? null
-    );
+  segmentFor(track: HTMLElement, value: string | null): HTMLElement | null {
+    return value == null
+      ? null
+      : (segmentsOf(track).find(segment => segment.dataset.value === value) ??
+          null);
   }
 
   /** The selection moved from `from` to `to`; the DOM already shows `to`. */
-  select(track: HTMLElement, from: string, to: string): void {
+  select(track: HTMLElement, from: string | null, to: string | null): void {
     if (this.track !== track) {
       return;
     }
     this.engage();
     const origin = this.segmentFor(track, from);
     const destination = this.segmentFor(track, to);
-    const isTouchCommit = this.committed === to;
+    const isTouchCommit = to != null && this.committed === to;
     // The commit's own styles take over from a drag's borrowed faces.
     this.clearFaces();
     this.committed = null;
@@ -1624,9 +1627,10 @@ export class SegmentedSelectionMotion {
  */
 export function useSegmentedSelectionMotion(
   trackRef: RefObject<HTMLElement | null>,
-  value: string,
+  value: string | null,
   isPresenting: boolean,
   isTracking: boolean,
+  isClearable = false,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1660,7 +1664,12 @@ export function useSegmentedSelectionMotion(
 
   // Every pointer's press is tracked. The lift commits the segment nearest
   // the pointer, through that segment's click.
-  const clickWait = useSegmentedTouchTracking(trackRef, motion, isTracking);
+  const clickWait = useSegmentedTouchTracking(
+    trackRef,
+    motion,
+    isTracking,
+    isClearable,
+  );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes
   // measured when its motion began, so a resize hands the surface back.
@@ -1683,6 +1692,7 @@ export function useSegmentedSelectionMotion(
   const [selection] = useState<SegmentedSelection>(() => ({
     isPressing: () => motion.isPressed || clickWait.isAwaiting(),
     keyPressed: clickWait.end,
+    settle: () => motion.settle(),
   }));
   return {selection, attachTrack};
 }
