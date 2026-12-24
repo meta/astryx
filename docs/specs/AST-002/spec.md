@@ -18,6 +18,18 @@ affects_consumer_docs: []
 
 # Public API admission and operation shape
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/hooks/AnnounceRenderedText.tsx",
+    "packages/core/src/hooks/useAnnounceRenderedText.ts",
+    "packages/core/src/hooks/useRenamedProp.ts"
+  ]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json
@@ -251,18 +263,16 @@ still determine whether the implementation satisfies it.
   or other behavior its mechanism cannot perform. Solve the component behavior
   first; consider API only when a clear, enforceable caller-owned distinction
   remains.
-- [PR #5373](https://github.com/meta/astryx/pull/5373) is evidence that
-  parallel public and package-internal operations for one semantic action create
-  avoidable surface area. Its particular operation names and options are not
-  policy.
+- Parallel public and package-internal operations for one semantic action
+  create avoidable surface area.
 - `TableRowStatus.color` is the motivating overloaded-input counterexample. Its
   palette and raw values control tone only, while `success`, `warning`, and
   `error` also select a default themed icon; the optional `icon` then
   conditionally overrides that representation. This shape would be rejected
   under FR16 pending a canonical `component:Table` contract. AST-002 does not
   prescribe the replacement API.
-- Implementing the mechanical API gate and its benchmark is follow-up work. This
-  policy and template change does not add gate implementation code.
+- AST-002 defines no automated API gate; the benchmark rows under Verification
+  measure reviews against it.
 
 ## Verification
 
@@ -273,7 +283,7 @@ still determine whether the implementation satisfies it.
 | FR4, FR6   | API surface review for utility, mid-range, and composition components                                  | existing slot, theme, style, layout, and behavior seams                                            | High-level component accumulates one-off tuning props instead of using its owning layer                                                                |
 | FR7, FR8   | Consumer examples and behavior tests                                                                   | default, each public value, composed use, and unsupported use                                      | Meaning depends on implementation knowledge or tests assert only classes/data attributes                                                               |
 | FR9, FR10  | Component ownership and accessibility review                                                           | owned content, external sibling content, missing or incorrect context                              | A state is correct only when the caller fulfills a promise the component cannot verify                                                                 |
-| FR11       | Public and package-internal operation inventory; PR #5373                                              | one component module and one semantic action                                                       | One semantic action gains parallel operation names distinguished only by implementation needs                                                          |
+| FR11       | Public and package-internal operation inventory                                                        | one component module and one semantic action                                                       | One semantic action gains parallel operation names distinguished only by implementation needs                                                          |
 | FR12, FR13 | Public-delta/canonical-owner check and exact authority routing                                         | missing delta/update; matching, contradictory, draft-only, or absent authority                     | Missing delta/owner update passes, contradiction is accepted, draft becomes policy, or automation decides semantics                                    |
 | FR14       | Focused regression tests against the current contract or standard                                      | defect state, representative unchanged states, and any adjacent public delta                       | A restoration invents a new decision, lacks regression evidence, or hides an additional public change under a bug-fix label                            |
 | FR15       | Type-level constraints plus runtime validation and behavior tests                                      | invalid values, unsupported combinations, and legitimate composition                               | The API silently renders a broken state or prevents a valid composition                                                                                |

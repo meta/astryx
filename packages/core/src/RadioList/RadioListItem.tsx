@@ -18,14 +18,24 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
-import React, {use, useId, useRef, type ReactNode} from 'react';
+import React, {
+  use,
+  useId,
+  useRef,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {RadioListContext} from './RadioList';
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
 import {isRenderable} from '../utils/isRenderable';
+import {isImeKeyEvent} from '../utils/ime';
+import {handleClearableRadioSpace} from '../utils/clearableRadioSpace';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -55,6 +65,10 @@ registerBoxHold();
 const ROW_PRESS = '--_radio-row-press';
 
 const styles = stylex.create({
+  // The slot is as big as the indicator it holds. So a circle a theme sizes,
+  // or a replacement indicator, sets the row's spacing, and the pressed layer
+  // fits it. The hidden input keeps the full size for its hit area
+  // (wrapperSizeStyles), centered on the circle.
   radioWrapper: {
     position: 'relative',
     display: 'flex',
@@ -199,7 +213,7 @@ export interface RadioListItemProps extends BaseProps<HTMLDivElement> {
    */
   isDisabled?: boolean;
   /**
-   * Content to render before the radio circle.
+   * Content to render after the radio circle, before the label.
    */
   startContent?: ReactNode;
   /**
@@ -209,7 +223,7 @@ export interface RadioListItemProps extends BaseProps<HTMLDivElement> {
 }
 
 /**
- * An individual radio item within an RadioList.
+ * An individual radio item within a RadioList.
  *
  * @example
  * ```
@@ -245,20 +259,22 @@ export function RadioListItem({
   const context = use(RadioListContext);
   const disabledReasonID = use(RadioListReasonContext);
   if (!context) {
-    throw new Error('RadioListItem must be used within an RadioList');
+    throw new Error('RadioListItem must be used within a RadioList');
   }
 
   const id = useId();
   const labelID = useId();
   const descriptionID = useId();
   const isDisabled = context.isDisabled || isItemDisabled;
-  // When the whole group is disabled with a disabledMessage, radios stay
-  // focusable via aria-disabled (instead of native `disabled`) so the group's
-  // reason tooltip is keyboard-discoverable. Per-item disabling is unaffected
-  // and always uses the native disabled attribute.
-  const keepsFocusableForMessage =
-    context.hasDisabledMessage && !isItemDisabled;
+  // A radio of a disabled group stays focusable through aria-disabled, with or
+  // without a disabledMessage, so it keeps its place in the tab order. A
+  // disabled item uses the native disabled attribute.
+  const keepsFocusableWhileDisabled = context.isDisabled && !isItemDisabled;
   const isChecked = context.value === value;
+  // A native radio stays checked when it is activated again. In a clearable
+  // group, a click, a tap, or Space on the checked radio clears the group.
+  const clear = use(RadioListClearContext);
+  const clearsWhenChecked = clear != null && isChecked && !isDisabled;
   // One predicate for both the rendered element and the aria-describedby that
   // points at it. A ReactNode description can be `false` or `''`, which render
   // nothing — a `!= null` check would leave the link dangling.
@@ -285,10 +301,9 @@ export function RadioListItem({
 
   // Under a coarse pointer an option's row grows toward 44 px through an
   // invisible band, and the row keeps its size. A tap on the band lands on
-  // the row, which hands it to the radio. The band's insets stay live while
-  // the row takes taps, and clear when it stops.
-  const watchRowHitArea = useTouchHitArea(!isDisabled);
-  const mergedRowRef = useMergedRefs(ref, watchRowHitArea);
+  // the row, which hands it to the radio.
+  const rowHitAreaRef = useTouchHitArea(!isDisabled);
+  const mergedRowRef = useMergedRefs(ref, rowHitAreaRef);
 
   const radioCircle = (
     <div
@@ -298,7 +313,6 @@ export function RadioListItem({
       {...(isDisabled ? undefined : pressBoxProps)}
       {...stylex.props(
         styles.radioWrapper,
-        wrapperSizeStyles[size],
         !isDisabled && styles.indicatorPressOverlay,
         !isDisabled && indicatorPressPaintStyles.image,
       )}
@@ -310,16 +324,16 @@ export function RadioListItem({
         name={context.name}
         value={value}
         checked={isChecked}
-        disabled={isDisabled && !keepsFocusableForMessage}
-        aria-disabled={keepsFocusableForMessage ? 'true' : undefined}
+        disabled={isDisabled && !keepsFocusableWhileDisabled}
+        aria-disabled={keepsFocusableWhileDisabled ? 'true' : undefined}
         // A focusable-disabled radio is not natively disabled, so detach it
         // from the form instead: it keeps its name (grouping) but is excluded
         // from submission, matching a natively disabled control.
-        form={keepsFocusableForMessage ? '' : undefined}
+        form={keepsFocusableWhileDisabled ? '' : undefined}
         required={context.isRequired}
         // Chromium reports an unanswered native-required radio invalid before
         // any interaction; the invalid state follows the group's status
-        // instead (RadioList FR6).
+        // instead.
         aria-invalid={
           context.isRequired ? context.status?.type === 'error' : undefined
         }
@@ -333,9 +347,31 @@ export function RadioListItem({
         // both direct control clicks and row-surface clicks the row delegates
         // to the input — the same routing CheckboxListItem uses. A disabled
         // radio that stays focusable (`aria-disabled`, not native `disabled`)
-        // is not silenced by the browser, so drop the handler here
-        // (`spec:AST-085` FR2), as CheckboxInput does.
-        onClick={isDisabled ? undefined : onClick}
+        // is not silenced by the browser, so drop the handler here, as
+        // CheckboxInput does.
+        onClick={
+          isDisabled
+            ? undefined
+            : clearsWhenChecked
+              ? (event: MouseEvent<HTMLInputElement>) => {
+                  onClick?.(event);
+                  // A click on a checked radio fires no change, so the clear
+                  // reads the click, after the caller's onClick.
+                  clear?.();
+                }
+              : onClick
+        }
+        // Space on the checked radio clears; Enter never clears.
+        onKeyDown={
+          clear != null && !isDisabled
+            ? (event: KeyboardEvent<HTMLInputElement>) => {
+                if (event.key !== ' ' || isImeKeyEvent(event.nativeEvent)) {
+                  return;
+                }
+                handleClearableRadioSpace(event, clearsWhenChecked);
+              }
+            : undefined
+        }
         // The radio names itself from the visible label element, which works
         // for a rich label as well as a plain string. `aria-label` replaces
         // that name rather than adding to it, so the two are mutually
@@ -410,6 +446,7 @@ export function RadioListItem({
           rowStyles.root,
           !isDisabled && rowPressPaintStyles.radioRow,
           !isDisabled && touchHitAreaStyles.layer,
+          !isDisabled && touchHitAreaStyles.member,
           xstyle,
         ] as StyleXStyles
       }

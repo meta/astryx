@@ -36,6 +36,35 @@ concurrency:
   group: "${{ github.event_name == 'push' && 'main-validation' || (inputs.sha != '' && github.triggering_actor != 'github-actions[bot]' && format('main-validation-sha-{0}', github.run_id)) || 'main-unit-tests' }}"
   cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.recheck && github.triggering_actor == 'github-actions[bot]' }}
 
+env:
+  # Clears the folder a timed-out first checkout try left: a step runs it
+  # with bash -c "$CLEAR_FIRST_TRY" - <folder>. It first stops each git that
+  # try left running in that folder (from /proc, or pgrep and lsof where there
+  # is no /proc) and waits up to 2 s for them; an empty name clears nothing.
+  # Where pgrep lists its caller's own shell (Linux procps pgrep, which the
+  # test uses for this branch), the script skips its own process id; macOS
+  # pgrep already leaves out its ancestors.
+  CLEAR_FIRST_TRY: |
+    dir="$GITHUB_WORKSPACE/${1:?names no folder to clear}"; dir="${dir%/.}"
+    pids=
+    if [ -r /proc/self/cwd ]; then
+      for p in /proc/[0-9]*; do
+        case "$(cat "$p/comm" 2>/dev/null)" in git | git-remote-http*) ;; *) continue ;; esac
+        case "$(readlink "$p/cwd" 2>/dev/null)" in "$dir" | "$dir"/*) pids="$pids ${p#/proc/}" ;; esac
+      done
+    else
+      for p in $(pgrep -x git; pgrep -f git-remote-http); do
+        [ "$p" = "$$" ] && continue
+        case "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" in "$dir" | "$dir"/*) pids="$pids $p" ;; esac
+      done
+    fi
+    for p in $pids; do kill "$p" 2>/dev/null; done
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      alive=; for p in $pids; do kill -0 "$p" 2>/dev/null && alive=1; done
+      [ -z "$alive" ] && break; sleep 0.1
+    done
+    find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+
 jobs:
   # The one commit every lane and leg of this run tests. A push validates the
   # pushed commit; a dispatch, its `sha` input when given (it must be in main's
@@ -118,7 +147,7 @@ jobs:
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-          path: .ci-admission
+          path: .ci-admission-primary
           persist-credentials: false
 
       - name: Check out the admission action (second try)
@@ -132,7 +161,8 @@ jobs:
             .github/actions/ci-admission
             .github/scripts/lib
             scripts/lib
-          path: .ci-admission
+          # A timed-out checkout can leave its index or cleanup in flight.
+          path: .ci-admission-retry
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
@@ -141,10 +171,16 @@ jobs:
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within five minutes; the two checkout steps above show why."
           exit 1
 
+      - name: Use the successful admission checkout
+        if: steps.checkout.outcome == 'success' || steps.checkout-again.outcome == 'success'
+        env:
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
+        run: ln -s "$CHECKOUT_PATH" .ci-admission
+
       # The unit run's Node legs, from the recorded times: as many as shorten
-      # the slowest leg, at most twelve (spec:AST-030 FR22, DEC-17), with the
+      # the slowest leg, at most fifteen (spec:AST-030 FR22, DEC-17), with the
       # swizzle proof's slices, which run in Main's Node legs. A plan that
-      # cannot run leaves test-node at its widest, twelve legs.
+      # cannot run leaves test-node at its widest, fifteen legs.
       - name: Plan the Node legs
         id: node-legs
         if: github.event_name != 'push'
@@ -159,8 +195,8 @@ jobs:
         with:
           # A push runs only the fast checks (main-commit, sync-exports,
           # typecheck, test); a dispatched unit run holds every leg: six UI
-          # legs and at most twelve Node legs beside the other lanes.
-          peak: ${{ github.event_name == 'push' && 4 || 20 }}
+          # legs and at most fifteen Node legs beside the other lanes.
+          peak: ${{ github.event_name == 'push' && 4 || 23 }}
           main: true
           # It waits for room, up to its own job's limit, looking about every
           # four minutes, and never yields to a pull-request run.
@@ -184,6 +220,10 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -212,7 +252,7 @@ jobs:
   # same budget.
   #
   # Nothing is dropped and nothing runs twice. The two Vitest projects are
-  # independent by construction (vitest.config.ts), so they split cleanly; the
+  # independent by construction (vitest.config.mts), so they split cleanly; the
   # typecheck needs the `pnpm build` it follows, so they stay together in
   # their own lane and take the build with them.
   #
@@ -221,7 +261,7 @@ jobs:
   # finish sooner, so the release train can re-check a fix within minutes
   # (spec:AST-030 FR22, DEC-17). Six UI legs bring every UI leg near the
   # typecheck lane (~5 minutes). test-node runs as many legs as shorten its
-  # slowest leg, at most twelve, which main-commit plans from the recorded
+  # slowest leg, at most fifteen, which main-commit plans from the recorded
   # times. `test` joins the legs.
   # The unit lanes run the full suites only in a dispatched run (about hourly,
   # from main-heavy-lanes.yml; spec:AST-030 FR21), never on a push.
@@ -246,6 +286,10 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -279,9 +323,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      # The legs main-commit planned from the recorded times; at most twelve.
+      # The legs main-commit planned from the recorded times; at most fifteen.
       matrix:
-        shard: ${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}
+        shard: ${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     # Vitest runs one test file per CPU beyond the first, so the 2-core runner
     # ran this suite one file at a time (~23 min). Four cores give it three.
     runs-on: ubuntu-latest
@@ -301,6 +345,10 @@ jobs:
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
           fetch-depth: 2
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -325,15 +373,31 @@ jobs:
         if: inputs.recheck
         run: npx playwright install chromium
 
-      - run: pnpm test:node --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      # The shard watchdog (scripts/vitest-shard-watchdog.mjs) lists the test files
+      # still running a minute before the job's 15-minute limit, counted from
+      # the job's start, as a warning: it does not end the leg, so the limit
+      # still cancels it and the unit run stays incomplete for the scheduler,
+      # which runs it again (spec:AST-030 FR21).
+      - name: Run this shard of the Node tests
         env:
           # A release re-check proves every swizzle target, in Chromium too
           # (spec:AST-110 FR7).
           SWIZZLE_PROOF_ALL: ${{ inputs.recheck && '1' || '' }}
           SWIZZLE_PROOF_BROWSER: ${{ inputs.recheck && '1' || '' }}
-          # The full run draws the theme editor's pages for real in every
-          # test (a pull request's tests stand in for the drawing).
-          THEME_EDIT_REAL_RENDERS: '1'
+          VITEST_SHARD_WATCHDOG_NAME_ONLY: '1'
+        run: |
+          started=$(ps -o etimes= -C Runner.Worker 2>/dev/null | sort -n | tail -1 | tr -d ' ')
+          VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ${started:-180} ))
+          export VITEST_SHARD_WATCHDOG_SECONDS
+          pnpm test:node --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=./scripts/vitest-shard-watchdog.mjs
+
+      # An early warning, never a failure: past one Node test file in twenty
+      # without a recorded time, the run's summary says so and names the
+      # count. The record refresh (node-record-refresh.yml) corrects it.
+      - name: Warn when the Node test record misses more than one file in twenty
+        if: ${{ always() && matrix.shard == 1 }}
+        continue-on-error: true
+        run: node .github/scripts/node-record-refresh.mjs warn
 
   # The typecheck mirroring the PR `build` job in ci.yml. ci.yml only runs
   # on pull_request/merge_group, so a typecheck error can land on main (its
@@ -355,6 +419,10 @@ jobs:
         continue-on-error: true
         with:
           ref: ${{ needs.main-commit.outputs.sha }}
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
 
       - name: Check out the commit under test (second try)
         id: checkout-again
@@ -408,6 +476,8 @@ jobs:
         continue-on-error: true
         run: node scripts/api-report/cli.mjs --surface api-surface
 
+      # Kept 90 days: breaking-changeset also reads the surface of the commit
+      # the latest release was cut from, and a 0.x release can be weeks old.
       - name: Keep this commit's API surface for PR API changes
         if: hashFiles('api-surface/surface.json') != ''
         continue-on-error: true
@@ -415,7 +485,7 @@ jobs:
         with:
           name: api-surface-main-${{ needs.main-commit.outputs.sha }}
           path: api-surface/
-          retention-days: 14
+          retention-days: 90
 
       - name: Verify package exports
         run: node scripts/verify-exports.mjs

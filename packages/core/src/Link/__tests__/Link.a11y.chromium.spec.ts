@@ -156,3 +156,58 @@ for (const state of LINK_A11Y_STATES) {
     expect(report.counts.unexpectedPass).toBe(0);
   });
 }
+
+test('a focused native Link keeps focus when disabled and when enabled again', async ({
+  page,
+}) => {
+  const storyId = 'core-link--default';
+  await page.goto(storyUrl(storyId));
+  const link = page.getByRole('link', {name: 'Documentation'});
+  await expect(link).toHaveAttribute('href', '/docs');
+  await holdMotionStill(page);
+  await page.keyboard.press('Tab');
+  await expect(link).toBeFocused();
+
+  await setDisabled(page, storyId, true);
+
+  await expect(link).toHaveAttribute('aria-disabled', 'true');
+  await expect(link).toBeFocused();
+  await expect(link).toMatchAriaSnapshot('- link "Documentation" [disabled]');
+  await expect(link).not.toHaveCSS('outline-style', 'none');
+  await expect(link).not.toHaveCSS('outline-width', '0px');
+  const navigations = await countNavigations(
+    page,
+    await page.context().newCDPSession(page),
+  );
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await link.dispatchEvent('click');
+  expect(await navigations()).toBe(0);
+  await page.keyboard.press('Tab');
+  await expect(link).not.toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(link).toBeFocused();
+
+  await setDisabled(page, storyId, false);
+  await expect(link).toHaveAttribute('href', '/docs');
+  await expect(link).toBeFocused();
+});
+
+async function setDisabled(page: Page, storyId: string, isDisabled: boolean) {
+  await page.evaluate(
+    ([id, disabled]) => {
+      const channel = (
+        window as unknown as {
+          __STORYBOOK_ADDONS_CHANNEL__: {
+            emit: (event: string, payload: unknown) => void;
+          };
+        }
+      ).__STORYBOOK_ADDONS_CHANNEL__;
+      channel.emit('updateStoryArgs', {
+        storyId: id,
+        updatedArgs: {isDisabled: disabled},
+      });
+    },
+    [storyId, isDisabled] as const,
+  );
+}

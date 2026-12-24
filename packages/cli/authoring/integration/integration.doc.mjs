@@ -65,7 +65,7 @@ export const doc = {
       name: 'themeProvider',
       type: '{ export: string; from: string; themeProp?: string; modeProp?: string }',
       description:
-        "The one provider component that wires every theme under `themes` into an app, when your package wires its themes itself rather than through Astryx's Theme. `export` is the component's named export and `from` the module an app imports it from. `themeProp`, when the provider takes a theme object, names that prop: `{@command theme add}` then shows the wiring that passes the added theme to it. `modeProp`, only beside `themeProp`, names the prop that takes a color mode: for a theme with one color mode, that wiring passes the mode too. The field is a hint: a part this CLI cannot use (an export that is no component name, a prop that names no prop, a `modeProp` with no `themeProp`) is dropped with an `ignored_manifest_field` warning, and the rest of the manifest loads. `{@command doctor}` counts a theme as wired when the app renders that component, and `{@command theme list}` names it beside each of your themes. Each theme's stylesheet stays the one your package exports for it. A CLI older than this field ignores it with a warning and keeps the rest of the manifest.",
+        "The one provider component that wires every theme under `themes` into an app, when your package wires its themes itself rather than through Astryx's `Theme`. `export` is the component's named export and `from` the module an app imports it from. `themeProp`, when the provider takes a theme object, names that prop: `{@command theme add}` then shows the wiring that passes the added theme to it. `modeProp`, only beside `themeProp`, names the prop that takes a color mode: for a theme with one color mode, that wiring passes the mode too. The field is a hint: a part this CLI cannot use (an export that is no component name, a prop that names no prop, a `modeProp` with no `themeProp`) is dropped with an `ignored_manifest_field` warning, and the rest of the manifest loads. `{@command doctor}` counts a theme as wired when the app renders that component, and `{@command theme list}` names it beside each of your themes. Each theme's stylesheet stays the one your package exports for it. A CLI older than this field ignores it with a warning and keeps the rest of the manifest.",
       example:
         "{export: 'AcmeThemeProvider', from: '@acme/ui/theme', themeProp: 'theme', modeProp: 'themeMode'}",
     },
@@ -121,6 +121,14 @@ export const doc = {
       description:
         'The command your users run the Astryx CLI with, when it is not their package manager, such as a wrapper your company ships. Every command the CLI prints in an app that loads your package starts with it, in place of `pnpm exec astryx` or `yarn astryx`: hints, errors, Doctor fixes, and doc text. One line, without a subcommand. If two loaded packages set different commands, neither is used and `{@command doctor}` warns. An invalid value is ignored with an `invalid_cli_command` warning, and the rest of the manifest still loads. JSON output keeps commands bare.',
       example: "'acme astryx'",
+    },
+    {
+      name: 'installGuidance',
+      type: 'string',
+      description:
+        "How an app that uses your package adds a dependency, when its package manager's add command (`pnpm add`, `yarn add`, `npm install`) is the wrong step there, for example because your apps share one lockfile that a script rebuilds. One line; `{packages}` stands for the packages to add. The CLI prints it in place of the package-manager command wherever it prints a step that adds packages the app lacks: template readiness, the theme step of `{@command init}`, `{@command doctor}` fixes, theme hints and errors, `{@command theme eject}`, and `{@command discover}` add commands; a receipt with an `installCommand` gives it beside that as `installGuidance`. A step that moves Astryx's own packages to another release, or adds `@astryxdesign/cli` at the release of the project's Core, is not an add and keeps the package-manager command. If two loaded packages give different guidance, neither is used and `{@command doctor}` warns. An invalid value is ignored with an `invalid_install_guidance` warning, and the rest of the manifest still loads.",
+      example:
+        "'Add {packages} to package.json, commit, then run the repository relock script'",
     },
     {
       name: 'base',

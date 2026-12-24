@@ -5,7 +5,7 @@
 /**
  * @file useTypedDate.ts
  * @input Provider locale and calendar, a field's format, bounds and constraints;
- *   calendarDateParser, parseDateInput for other Gregorian text,
+ *   calendarDateParser, parseKnownDateInput for other Gregorian text,
  *   Field/useEntryErrorReport for the rejection status, alert and report,
  *   Field/useValueReplacesEntry for when a new value replaces a kept entry, and
  *   the field's resolved entry error behavior
@@ -20,7 +20,11 @@
 import {useCallback, useMemo, useState} from 'react';
 import type {InputStatus} from '../Field/types';
 import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
-import {useEntryErrorReport} from '../Field/useEntryErrorReport';
+import {
+  useEntryErrorReport,
+  useGroupRejectionMessage,
+  type GroupRejectionMessage,
+} from '../Field/useEntryErrorReport';
 import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
@@ -42,7 +46,7 @@ import {
   parseCalendarDate,
 } from '../utils/calendarDateParser';
 import type {ISODateString, PlainDate} from '../utils/dateTypes';
-import {parseDateInput} from '../utils/dateParser';
+import {parseKnownDateInput} from '../utils/dateParser';
 import {
   type SharedDateFormat,
   nearestAcceptedDate,
@@ -54,6 +58,15 @@ import {
 } from '../utils/plainDate';
 
 registerEnglishFallback(english);
+
+// The date is the one written: a time or an offset never moves it.
+const UTC_ZONE = String.raw`(?:UTC|GMT)(?:[+\-\u2212]\d{1,2}(?::?[0-5]\d)?)?`;
+const TRAILING_TIME = new RegExp(
+  String.raw`(\d\.?)(?:T|(?:\s*,\s*|\s+)(?:at\s+)?)(?:${UTC_ZONE}\s*)?` +
+    String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s*[ap]m)?` +
+    String.raw`(?:\s*(?:Z|${UTC_ZONE}|[+\-\u2212][01]\d(?::?[0-5]\d)?|[ECMP][SD]T))?(?:\s*\([^)]*\))?\s*$`,
+  'i',
+);
 
 /** A rejected typed date, by the message it announces. */
 export type TypedDateError = 'unreadable' | 'nonexistent' | 'outOfRange';
@@ -208,23 +221,30 @@ export function useTypedDate({
   }, [locale, calendar]);
 
   const parse = useCallback(
-    (text: string): CalendarDateParseResult => {
+    (typed: string): CalendarDateParseResult => {
+      const text = isGregorian ? typed.replace(TRAILING_TIME, '$1') : typed;
       const result = parseCalendarDate(
         text,
         getCalendarDateLexicon(locale, calendar),
-        {isoIsGregorian: format === 'system_date', isDateDisabled},
+        {
+          isoIsGregorian: format === 'system_date' || text !== typed,
+          isDateDisabled,
+        },
       );
       if (
         !isGregorian ||
         (result.kind !== 'unreadable' && result.kind !== 'nonexistent')
       ) {
-        return result;
+        // Text with a time commits on Enter or blur only.
+        return text !== typed && 'isComplete' in result
+          ? {...result, isComplete: false}
+          : result;
       }
-      // Gregorian text that only parseDateInput reads still commits, on Enter
-      // or blur only: it is never complete while the person types. This
+      // Gregorian text that only parseKnownDateInput reads still commits, on
+      // Enter or blur only: it is never complete while the person types. This
       // includes a day-first date in a month-first locale, which
-      // parseDateInput reads by swapping the order.
-      const date = parseDateInput(text, locale);
+      // parseKnownDateInput reads by swapping the order.
+      const date = parseKnownDateInput(text, locale);
       if (date == null) {
         return result;
       }
@@ -380,8 +400,10 @@ export interface TypedDateField {
   isInvalid: boolean;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element that shows `alertMessage`. */
+  alertRef: GroupRejectionMessage['alertRef'];
   handleChange: (text: string) => void;
   /** Commits typed text, on Enter or blur. */
   commit: () => void;
@@ -475,14 +497,15 @@ export function useTypedDateField({
   const isKeptUnreadable =
     isRejectionCommitted && typedResult?.kind === 'unreadable';
 
-  const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
-    entryError,
-    rejectionMessage: errorMessage,
-    status,
-    isStatusAnnounced,
-    callerErrorPrecedence: 'withCallback',
-    onEntryErrorChange,
-  });
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: errorMessage,
+      status,
+      isStatusAnnounced,
+      callerErrorPrecedence: 'withCallback',
+      onEntryErrorChange,
+    });
 
   const reset = useCallback(() => {
     setPendingInput(null);
@@ -501,13 +524,20 @@ export function useTypedDateField({
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
     setPrevValue(value);
-    if (value !== lastFiredDate) {
+    const valueRetiresLastFiredDate = value !== lastFiredDate;
+    if (valueRetiresLastFiredDate) {
       setFiredEpoch(epoch => epoch + 1);
-      if (pendingInput !== null && isEntryReplaced) {
-        setPendingInput(null);
-        setIsRejectionCommitted(false);
-        setKeptText(null);
-      }
+    }
+    // Typing never reports `undefined` while text is held, so a clear to
+    // `undefined` always comes from outside.
+    if (
+      pendingInput !== null &&
+      isEntryReplaced &&
+      (valueRetiresLastFiredDate || value === undefined)
+    ) {
+      setPendingInput(null);
+      setIsRejectionCommitted(false);
+      setKeptText(null);
     }
   }
 
@@ -670,6 +700,7 @@ export function useTypedDateField({
     isInvalid: shown != null,
     fieldStatus,
     alertMessage,
+    alertRef,
     handleChange,
     commit,
     handleFocus,
@@ -707,8 +738,10 @@ export interface NativeDateRejection {
   message: string | null;
   /** The status the field shows. */
   fieldStatus: InputStatus | undefined;
-  /** The rejection message that the field status does not announce. */
+  /** The rejection message that no shown status announces. */
   alertMessage: string;
+  /** The ref of the alert element that shows `alertMessage`. */
+  alertRef: GroupRejectionMessage['alertRef'];
   /** Whether a refused date waits for the next commit or shows. */
   isRefused: boolean;
   /** Holds a date that the field refuses until the next commit. */
@@ -792,10 +825,13 @@ export function useNativeDateRejection({
     setRepeat({isRejected, message: null});
   }
 
+  const {isAlertSilent, alertRef} = useGroupRejectionMessage(
+    !isStatusAnnounced && callerErrorMessage == null ? message : null,
+  );
   let alertMessage = '';
   if (message != null) {
     if (!isStatusAnnounced) {
-      alertMessage = callerErrorMessage ?? message;
+      alertMessage = isAlertSilent ? '' : (callerErrorMessage ?? message);
     } else if (
       callerErrorMessage != null &&
       callerErrorMessage === repeat.message
@@ -811,6 +847,7 @@ export function useNativeDateRejection({
         ? {type: 'error', message}
         : status,
     alertMessage,
+    alertRef,
     isRefused: refusal !== NO_REFUSAL,
     refuse,
     clear,

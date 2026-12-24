@@ -200,7 +200,12 @@ function startRegistry({latest = null, throttleBytesPerSec = 0} = {}) {
           req.headers.accept && req.headers.accept.includes('install-v1')
             ? 'application/vnd.npm.install-v1+json'
             : 'application/json';
-        const p = await upstreamPackument(name, accept);
+        // The update check needs only the simulated CLI releases, not the
+        // public packument with every published CLI version.
+        const p =
+          latest && name === '@astryxdesign/cli'
+            ? {_id: name, name, versions: {}}
+            : await upstreamPackument(name, accept);
         if (!p) {
           res.writeHead(404);
           return res.end('{}');
@@ -711,9 +716,13 @@ async function main() {
       continue;
     }
     const printed = line.replace(/^command:\s+/, '').trim();
-    const target = printed.includes('<path>')
-      ? `out-${Math.random().toString(36).slice(2, 6)}/Settings.tsx`
-      : 'src/pages/settings/page.tsx';
+    const destination = printed.split(/\s+/).at(-1);
+    const target =
+      destination === '<path>'
+        ? `out-${Math.random().toString(36).slice(2, 6)}/Settings.tsx`
+        : destination.endsWith('.tsx')
+          ? destination
+          : `${destination}/page.tsx`;
     const cmd = printed.replace('<path>', target);
     const shells = WIN
       ? [
@@ -726,7 +735,10 @@ async function main() {
         ]
       : [['sh', '/bin/sh', ['-c', cmd]]];
     for (const [sname, exe, argv] of shells) {
-      const t = path.join(dir, path.dirname(target));
+      const t = path.join(
+        dir,
+        destination.endsWith('.tsx') ? target : path.dirname(target),
+      );
       fs.rmSync(t, {recursive: true, force: true});
       const r = await run(exe, argv, {cwd: dir, env: envA, timeoutMs: 300_000});
       const made = fs.existsSync(path.join(dir, target));

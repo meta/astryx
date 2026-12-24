@@ -17,9 +17,12 @@
  * @position clients/cli/lib — read by commands/mcp.mjs and lib/mcp-server.mjs
  */
 
+import {renderProjectAgentDocsBlock} from '../../../api/docs/_adapter.mjs';
 import {Option} from 'commander';
 import {isAstryxPromptInReach} from '../../../foundation/agent-docs/agent-doc-state.mjs';
-import {renderAgentDocsBlock} from '../../../foundation/agent-docs/agent-docs.mjs';
+import {
+  REMOVE_LINE,
+} from '../../../foundation/agent-docs/agent-docs.mjs';
 import {assertWithin, PathSafetyError} from '../../../foundation/fs/path-safety.mjs';
 
 /**
@@ -243,10 +246,13 @@ export function mcpTools(manifest, {docsOnly = false} = {}) {
 export async function projectAgentText(root) {
   if (isAstryxPromptInReach(root)) return null;
   try {
-    const block = await renderAgentDocsBlock(root);
+    const block = await renderProjectAgentDocsBlock(root);
+    // The remove line is about a block in an agent file; these instructions
+    // are no file, so it goes with the markers.
     return block
       .split('\n')
       .filter(line => !/^<!-- ASTRYX:(START|END) -->$/.test(line.trim()))
+      .filter(line => line !== REMOVE_LINE)
       .join('\n')
       .trim();
   } catch {
@@ -273,7 +279,8 @@ export function mcpInstructions(manifest, {agentText = null, docsOnly = false} =
     manifest.description,
     docsOnly
       ? 'This server offers only the astryx commands that read the docs, and it answers for the Astryx release it has, which can differ from the one your project uses. ' +
-        `Each tool runs one of those commands with --json and answers with its JSON output unchanged. ${toolRule}`
+        `Each tool runs one of those commands with --json and answers with its JSON output unchanged. ${toolRule} ` +
+        `A tool description is the command's own, but here the tools leave out the inputs that name a package or write a file (${DOCS_ONLY_OMITTED_INPUTS.join(', ')}): template lists and shows templates and writes none, and a selector reads only this release, so one that names another version (@version) is an error.`
       : `Each tool runs one astryx command in this folder with --json and answers with its JSON output unchanged. ${toolRule}`,
     ['Every tool also takes the root options, which change only the reads their text names:', ...rootLines].join('\n'),
     ...(docsOnly

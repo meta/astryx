@@ -9,6 +9,7 @@
  *   Vitest routing over the same lanes is pinned in ci-test-routing.test.mjs.
  */
 
+import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
@@ -35,10 +36,10 @@ describe('main validation legs', () => {
     expectUnheld(job);
   });
 
-  it('test-node runs the legs main-commit plans from the recorded times, at most twelve, each inside the job budget', () => {
+  it('test-node runs the legs main-commit plans from the recorded times, at most fifteen, each inside the job budget', () => {
     const job = workflow.jobs['test-node'];
     expect(job.strategy.matrix.shard).toBe(
-      "${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}",
+      "${{ fromJSON(needs.main-commit.outputs.node-shards || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}",
     );
     expectUnheld(job);
     const commit = workflow.jobs['main-commit'];
@@ -55,7 +56,7 @@ describe('main validation legs', () => {
     });
     // The sparse checkout holds the planner and what it reads.
     const checkout = commit.steps.find(
-      step => step.with?.path === '.ci-admission',
+      step => step.with?.path === '.ci-admission-primary',
     );
     expect(checkout.with['sparse-checkout'].split('\n')).toEqual(
       expect.arrayContaining(['scripts/lib', '.github/scripts/lib']),
@@ -100,9 +101,23 @@ describe('main validation checkouts', () => {
         expect(step['timeout-minutes'], id).toBe(5);
         expect(step['continue-on-error'], id).toBe(true);
       }
-      // The second try checks out the same thing, only after the first failed.
-      expect(again.step.with, id).toEqual(first.step.with);
-      expect(again.index, id).toBe(first.index + 1);
+      // The second try checks out the same thing, only after the first failed,
+      // into its own folder when the first names one.
+      expect(again.step.with, id).toEqual(
+        first.step.with?.path === '.ci-admission-primary'
+          ? {...first.step.with, path: '.ci-admission-retry'}
+          : first.step.with,
+      );
+      // A second try into the first try's folder comes after the step that
+      // clears it; an admission try has a folder of its own and needs none.
+      expect(
+        job.steps.slice(first.index + 1, again.index).map(step => step.name),
+        id,
+      ).toEqual(
+        (again.step.with?.path ?? '.') === (first.step.with?.path ?? '.')
+          ? ["Clear the first try's folder"]
+          : [],
+      );
       expect(String(again.step.if), id).toContain(
         "steps.checkout.outcome != 'success'",
       );
@@ -335,5 +350,41 @@ describe('main validation dispatch', () => {
     await expect(
       resolve({eventName: 'workflow_dispatch', sha}),
     ).rejects.toThrow('full 40-character commit SHA');
+  });
+});
+
+describe("main validation's Node watchdog", () => {
+  it('names the files still running before the job limit without ending the leg, so an overrun stays incomplete and is run again', () => {
+    const job = workflow.jobs['test-node'];
+    const step = job.steps.find(each =>
+      /pnpm test:node --shard=/.test(each.run ?? ''),
+    );
+    expect(step.run).toContain('VITEST_SHARD_WATCHDOG_SECONDS=$(( 14 * 60 - ');
+    expect(step.run).toContain('export VITEST_SHARD_WATCHDOG_SECONDS');
+    expect(step.run).toContain(
+      '--reporter=default --reporter=github-actions --reporter=./scripts/vitest-shard-watchdog.mjs',
+    );
+    // Name-only: the reporter warns and the job limit cancels the leg.
+    expect(step.env.VITEST_SHARD_WATCHDOG_NAME_ONLY).toBe('1');
+    // The script holds only shell: an environment entry that slipped into it
+    // would run as a command after the tests and fail every leg.
+    const script = step.run.replace(/\$\{\{[^}]*\}\}/g, 'X');
+    expect(
+      script.split('\n').filter(line => /^\s*[A-Z_]+:\s/.test(line)),
+    ).toEqual([]);
+    const bash = spawnSync('bash', ['-n'], {input: script, encoding: 'utf8'});
+    expect(bash.status, bash.stderr).toBe(0);
+    expect(script.trim().split('\n').at(-1)).toMatch(
+      /^pnpm test:node --shard=/,
+    );
+    expect(job['timeout-minutes']).toBe(15);
+    // A cancelled unit run is incomplete to the scheduler, which dispatches
+    // the next one and reports it (spec:AST-030 FR21).
+    const heavy = fs.readFileSync(
+      new URL('../workflows/main-heavy-lanes.yml', import.meta.url),
+      'utf8',
+    );
+    const incomplete = /const INCOMPLETE = \[([^\]]+)\]/.exec(heavy)?.[1] ?? '';
+    expect(incomplete).toContain("'cancelled'");
   });
 });

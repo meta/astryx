@@ -1,0 +1,335 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file StatusFieldFocusA11y.stories.tsx
+ * @input Every Core field that applies the shared status focus styles, each
+ *   with an error status shown as a tooltip button and a clear button where it
+ *   has one, in its popover, bottom-sheet and native presentations
+ * @output Fixtures for the Chromium check that only a status field's editor
+ *   draws the field's focus paint; excluded from the visual matrix
+ * @position Browser fixtures for the status field focus paint in
+ *   `privateAttributes/focusOwner`
+ */
+
+import type {ReactElement} from 'react';
+import type {Meta, StoryObj} from '@storybook/react';
+import {DateInput} from '@astryxdesign/core/DateInput';
+import {DateRangeInput} from '@astryxdesign/core/DateRangeInput';
+import {
+  DateTimeInput,
+  type ISODateTimeString,
+} from '@astryxdesign/core/DateTimeInput';
+import {MultiSelector} from '@astryxdesign/core/MultiSelector';
+import {NumberInput} from '@astryxdesign/core/NumberInput';
+import {
+  PowerSearch,
+  type PowerSearchConfig,
+} from '@astryxdesign/core/PowerSearch';
+import {Selector} from '@astryxdesign/core/Selector';
+import {TextArea} from '@astryxdesign/core/TextArea';
+import {TextInput} from '@astryxdesign/core/TextInput';
+import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
+import {Tokenizer} from '@astryxdesign/core/Tokenizer';
+import {RichTextEditor, RichTextEditorToolbar} from '@astryxdesign/richtext';
+import {Typeahead, createStaticSource} from '@astryxdesign/core/Typeahead';
+
+const meta = {
+  title: 'A11y/StatusFieldFocus',
+  tags: ['no-visual', '!autodocs'],
+  parameters: {layout: 'padded'},
+} satisfies Meta;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const status = {type: 'error', message: 'Check this value'} as const;
+const noop = () => {};
+const source = createStaticSource([{id: 'a', label: 'Apple'}]);
+const config: PowerSearchConfig = {
+  name: 'Issues',
+  fields: [
+    {
+      key: 'status',
+      label: 'Status',
+      operators: [
+        {
+          key: 'is',
+          label: 'is',
+          value: {type: 'enum', values: [{value: 'open', label: 'Open'}]},
+        },
+      ],
+    },
+  ],
+};
+
+const statusProps = {status, statusVariant: 'tooltip'} as const;
+const FILTER = {
+  field: 'status',
+  operator: 'is',
+  value: {type: 'enum', value: 'open'},
+} as const;
+
+/** Each field, by the name the browser check reports. */
+const STATUS_FIELDS: Record<string, ReactElement> = {
+  TextInput: (
+    <TextInput
+      label="Name"
+      value="Ada"
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  TextArea: (
+    <TextArea label="Notes" value="Ada" onChange={noop} {...statusProps} />
+  ),
+  NumberInput: (
+    <NumberInput
+      label="Count"
+      value={1}
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  Typeahead: (
+    <Typeahead
+      label="Fruit"
+      value={null}
+      onChange={noop}
+      searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Typeahead with value': (
+    <Typeahead
+      label="Fruit"
+      value={{id: 'a', label: 'Apple'}}
+      onChange={noop}
+      searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  Selector: (
+    <Selector
+      label="Size"
+      options={['Small', 'Large']}
+      value="Small"
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  MultiSelector: (
+    <MultiSelector
+      label="Sizes"
+      options={['Small', 'Large']}
+      value={['Small', 'Large']}
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Tokenizer with a field in endContent': (
+    <Tokenizer
+      label="Fruits"
+      value={[{id: 'a', label: 'Apple'}]}
+      onChange={noop}
+      searchSource={source}
+      endContent={
+        <Selector
+          label="Match"
+          isLabelHidden
+          size="sm"
+          options={['Any', 'All']}
+          value="Any"
+          onChange={noop}
+        />
+      }
+      {...statusProps}
+    />
+  ),
+  'RichTextEditor with toolbar': (
+    <RichTextEditor
+      label="Notes"
+      toolbar={<RichTextEditorToolbar />}
+      {...statusProps}
+    />
+  ),
+  'Tokenizer collapsed': (
+    <Tokenizer
+      label="Fruits"
+      value={[
+        {id: 'a', label: 'Apple'},
+        {id: 'b', label: 'Banana'},
+        {id: 'c', label: 'Cherry'},
+      ]}
+      onChange={noop}
+      searchSource={source}
+      tokenOverflowBehavior="unfocusedLayer"
+      {...statusProps}
+    />
+  ),
+  Tokenizer: (
+    <Tokenizer
+      label="Fruits"
+      value={[{id: 'a', label: 'Apple'}]}
+      onChange={noop}
+      searchSource={source}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'Tokenizer sheet': (
+    <Tokenizer
+      label="Fruits"
+      value={[{id: 'a', label: 'Apple'}]}
+      onChange={noop}
+      searchSource={source}
+      presentation="bottom-sheet"
+      {...statusProps}
+    />
+  ),
+  PowerSearch: (
+    <PowerSearch
+      label="Search"
+      config={config}
+      filters={[]}
+      onChange={noop}
+      {...statusProps}
+    />
+  ),
+  'PowerSearch collapsed': (
+    <PowerSearch
+      label="Search"
+      config={config}
+      filters={[FILTER, FILTER]}
+      onChange={noop}
+      tokenOverflowBehavior="unfocusedLayer"
+      {...statusProps}
+    />
+  ),
+  'PowerSearch sheet': (
+    <PowerSearch
+      label="Search"
+      config={config}
+      filters={[]}
+      onChange={noop}
+      presentation="bottom-sheet"
+      {...statusProps}
+    />
+  ),
+  DateInput: (
+    <DateInput
+      label="Date"
+      value="2026-12-21"
+      onChange={noop}
+      presentation="popover"
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'DateInput sheet': (
+    <DateInput
+      label="Date"
+      value="2026-12-21"
+      onChange={noop}
+      presentation="bottom-sheet"
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'DateInput native': (
+    <DateInput
+      label="Date"
+      value="2026-12-21"
+      onChange={noop}
+      presentation="native"
+      hasClear
+      {...statusProps}
+    />
+  ),
+  DateRangeInput: (
+    <DateRangeInput
+      label="Stay"
+      value={{start: '2026-12-21', end: '2026-12-24'}}
+      onChange={noop}
+      hasClear
+      {...statusProps}
+    />
+  ),
+  DateTimeInput: (
+    <DateTimeInput
+      label="Meeting"
+      value={'2026-12-21T10:30' as ISODateTimeString}
+      onChange={noop}
+      presentation="popover"
+      hasClear
+      status={status}
+    />
+  ),
+  'DateTimeInput sheet': (
+    <DateTimeInput
+      label="Meeting"
+      value={'2026-12-21T10:30' as ISODateTimeString}
+      onChange={noop}
+      presentation="bottom-sheet"
+      hasClear
+      status={status}
+    />
+  ),
+  'DateTimeInput native': (
+    <DateTimeInput
+      label="Meeting"
+      value={'2026-12-21T10:30' as ISODateTimeString}
+      onChange={noop}
+      presentation="native"
+      hasClear
+      status={status}
+    />
+  ),
+  TimeInput: (
+    <TimeInput
+      label="Start"
+      value={'10:30' as ISOTimeString}
+      onChange={noop}
+      presentation="popover"
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'TimeInput sheet': (
+    <TimeInput
+      label="Start"
+      value={'10:30' as ISOTimeString}
+      onChange={noop}
+      presentation="bottom-sheet"
+      hasClear
+      {...statusProps}
+    />
+  ),
+  'TimeInput native': (
+    <TimeInput
+      label="Start"
+      value={'10:30' as ISOTimeString}
+      onChange={noop}
+      presentation="native"
+      hasClear
+      {...statusProps}
+    />
+  ),
+};
+
+export const AllStatusFields: Story = {
+  render: () => (
+    <div style={{display: 'grid', gap: 24, maxWidth: 480}}>
+      {Object.entries(STATUS_FIELDS).map(([name, field]) => (
+        <div key={name} data-testid={`status-field:${name}`}>
+          {field}
+        </div>
+      ))}
+    </div>
+  ),
+};

@@ -191,8 +191,25 @@ describe('init() — receipts + side effects', () => {
     expect(exists('AGENTS.md')).toBe(true);
     const res = await init({removeAgents: true}, {cwd: tmpDir});
     expect(res.type).toBe('init.remove');
-    expect(res.data).toEqual({removed: true});
+    expect(res.data).toEqual({removed: true, from: ['agents-md'], skills: [], user: null});
     expect(exists('AGENTS.md')).toBe(false);
+  });
+
+  it('--features skips empty items from a trailing comma', async () => {
+    const res = await init({features: 'agents,'}, {cwd: tmpDir});
+    expect(res.type).toBe('init.run');
+    if (res.type !== 'init.run') return;
+    expect(res.data.features).toEqual(['agents']);
+    expect(exists('AGENTS.md')).toBe(true);
+  });
+
+  it('--features skips empty items and trims whitespace around commas', async () => {
+    const res = await init({features: ' agents , ,theme '}, {cwd: tmpDir});
+    expect(res.type).toBe('init.run');
+    if (res.type !== 'init.run') return;
+    expect(res.data.features).toEqual(['agents', 'theme']);
+    expect(exists('AGENTS.md')).toBe(true);
+    expect(exists('theme.template.ts')).toBe(true);
   });
 });
 
@@ -202,6 +219,13 @@ describe('init() — errors', () => {
       code: ERROR_CODES.ERR_UNKNOWN_FEATURE,
     });
     // Nothing written on rejection.
+    expect(fs.readdirSync(tmpDir)).toEqual([]);
+  });
+
+  it('throws AstryxError(ERR_INVALID_ARGUMENT) when --features names no feature', async () => {
+    await expect(init({features: ','}, {cwd: tmpDir})).rejects.toMatchObject({
+      code: ERROR_CODES.ERR_INVALID_ARGUMENT,
+    });
     expect(fs.readdirSync(tmpDir)).toEqual([]);
   });
 
@@ -449,13 +473,16 @@ describe('init() — what changed in each agent-doc file', () => {
       templatePath: null,
       nextSteps: false,
     });
-    // docsChanges and agentDocsStatus are the new fields; docsChanges lines up with docsWritten.
+    // New fields are only added: docsChanges, which lines up with
+    // docsWritten, agentDocsStatus, and the skill places (to, skills, user).
     expect(Object.keys(receipt.data).sort()).toEqual(
       [
         'mode', 'features', 'docsWritten', 'agentDocsStatus', 'docsChanges', 'docsError', 'theme',
         'themeTemplate', 'themeTemplatePath', 'template', 'templatePath', 'nextSteps',
+        'to', 'once', 'skills', 'user',
       ].sort(),
     );
+    expect(receipt.data).toMatchObject({to: ['agents-md'], once: false, skills: [], user: null});
     expect(receipt.data.docsChanges.map(c => c.path)).toEqual(receipt.data.docsWritten);
   });
 });

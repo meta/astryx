@@ -529,23 +529,24 @@ describe('AlertDialog', () => {
  * cover AlertDialog's wiring of it.
  */
 describe('AlertDialog action tracking', () => {
-  let touchClock = 10_000;
   let touchId = 500;
 
+  // Stamp each event on the page clock, as a browser does. jsdom stamps an
+  // event with whole milliseconds of `Date.now()`, which can date a touch
+  // that comes just after the entrance hold inside that hold.
   function touch(
     type: 'touchstart' | 'touchmove' | 'touchend',
     target: Element,
     point: {x: number; y: number},
     id: number,
   ): void {
-    touchClock += 16;
     const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperty(event, 'timeStamp', {value: performance.now()});
     const entry = {identifier: id, clientX: point.x, clientY: point.y, target};
     Object.defineProperty(event, 'changedTouches', {value: [entry]});
     Object.defineProperty(event, 'touches', {
       value: type === 'touchend' ? [] : [entry],
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 
@@ -560,7 +561,6 @@ describe('AlertDialog action tracking', () => {
     point: {x: number; y: number},
     pointerType: 'mouse' | 'pen' = 'mouse',
   ): void {
-    touchClock += 16;
     const event = new PointerEvent(type, {
       bubbles: true,
       cancelable: true,
@@ -572,7 +572,6 @@ describe('AlertDialog action tracking', () => {
       clientX: point.x,
       clientY: point.y,
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 
@@ -734,6 +733,20 @@ describe('AlertDialog action tracking', () => {
     }
   });
 
+  it("runs the action for a finger's or a pen's tap on its band just past its box (spec:AST-094 FR42)", async () => {
+    const {onAction, action} = renderOpen();
+    await completePresentation();
+    // 3 px above the action's box: inside its 44 px target, clear of Cancel.
+    const onBand = {x: 60, y: 97};
+    const id = touchId++;
+    touch('touchstart', action, onBand, id);
+    touch('touchend', action, onBand, id);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    mouse('pointerdown', action, onBand, 'pen');
+    mouse('pointerup', action, onBand, 'pen');
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
   it('tracks only the actions: a press that lands on the title, the message or the backdrop and slides onto an action runs nothing', () => {
     const {onOpenChange, onAction, cancel} = renderOpen();
     const dialog = screen.getByRole('alertdialog');
@@ -755,23 +768,24 @@ describe('AlertDialog action tracking', () => {
 });
 
 describe('AlertDialog touch motion', () => {
-  let touchClock = 20_000;
   let touchId = 900;
 
+  // Stamp each event on the page clock, as a browser does. jsdom stamps an
+  // event with whole milliseconds of `Date.now()`, which can date a touch
+  // that comes just after the entrance hold inside that hold.
   function touch(
     type: 'touchstart' | 'touchend',
     target: Element,
     point: {x: number; y: number},
     id: number,
   ): void {
-    touchClock += 16;
     const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperty(event, 'timeStamp', {value: performance.now()});
     const entry = {identifier: id, clientX: point.x, clientY: point.y, target};
     Object.defineProperty(event, 'changedTouches', {value: [entry]});
     Object.defineProperty(event, 'touches', {
       value: type === 'touchend' ? [] : [entry],
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 

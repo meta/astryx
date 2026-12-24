@@ -77,9 +77,13 @@ export function classifyVisualScope(
   const stableVisualInfrastructure =
     paths.length === 0 ||
     surfaces.some(surface =>
-      ['shared-or-unknown', 'storybook-visual', 'runtime:build'].includes(
-        surface,
-      ),
+      [
+        'shared-or-unknown',
+        'storybook-visual',
+        'runtime:build',
+        // Test configuration beside other paths, as change-scope counts it.
+        'node-times',
+      ].includes(surface),
     ) ||
     paths.includes('packages/core/package.json');
   // The gate's probe theme: a private fixture that styles every theming
@@ -164,7 +168,11 @@ export function classifyVisualScope(
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const files = fs.readFileSync(0, 'utf8').split('\n');
   const manifestsFlag = process.argv.indexOf('--manifests');
   const manifests =

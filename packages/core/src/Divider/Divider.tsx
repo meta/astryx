@@ -95,6 +95,12 @@ const lineStyles = stylex.create({
   subtle: {
     backgroundColor: colorVars['--color-border'],
   },
+  // Subtle until a theme paints the root. A paint copied to
+  // `--_divider-root-paint` is not a number, so the `calc()` is invalid and
+  // the line is transparent: the root keeps the theme's paint.
+  themeAdded: {
+    backgroundColor: `color-mix(in srgb, ${colorVars['--color-border']} calc(100% * var(--_divider-root-paint, 1)), transparent)`,
+  },
   strong: {
     backgroundColor: colorVars['--color-border-emphasized'],
   },
@@ -102,6 +108,9 @@ const lineStyles = stylex.create({
 
 const labelStyles = stylex.create({
   label: {
+    // The root's paint inherits. Stop it here, so a Divider in the label
+    // draws its own line.
+    '--_divider-root-paint': 'initial',
     flexShrink: 0,
     paddingInline: spacingVars['--spacing-3'],
     // Small secondary text styling
@@ -156,6 +165,10 @@ export function Divider({
 }: DividerProps) {
   const isHorizontal = orientation === 'horizontal';
   const hasLabel = isRenderable(label);
+  const ruleStyle =
+    variant === 'subtle' || variant === 'strong'
+      ? lineStyles[variant]
+      : lineStyles.themeAdded;
   const labelId = useId();
 
   // A separator does not derive its accessible name from its content, so the
@@ -189,7 +202,7 @@ export function Divider({
       <div
         {...stylex.props(
           isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-          lineStyles[variant],
+          ruleStyle,
         )}
       />
       {hasLabel && (
@@ -206,7 +219,7 @@ export function Divider({
         <div
           {...stylex.props(
             isHorizontal ? lineStyles.horizontalLine : lineStyles.verticalLine,
-            lineStyles[variant],
+            ruleStyle,
           )}
         />
       )}
