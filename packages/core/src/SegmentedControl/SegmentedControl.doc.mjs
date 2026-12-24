@@ -146,7 +146,7 @@ function WorkspaceCard() {
       name: 'onChange',
       type: '(value: string) => void',
       description:
-        'Callback fired when a segment is selected. The arrow keys select the segment they land on, except inside a Toolbar: there they only move focus, through the segments and on to the next control, and Space or Enter selects.',
+        "Callback fired when a segment is selected. The arrow keys select the segment they land on, except in a Toolbar's row (not in a popover or dialog it opens): there they only move focus, through the segments and on to the next control, and Space or Enter selects.",
       required: true,
     },
     {

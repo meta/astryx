@@ -35,7 +35,7 @@ import {NumberInput} from '../NumberInput';
 import {Selector} from '../Selector';
 import {Text} from '../Text';
 import {useAnnounce} from '../hooks/useAnnounce';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {focusForLastInput} from '../utils/focusReturn';
@@ -562,9 +562,12 @@ export function Pagination({
     listRef: dotsListRef,
     handleKeyDown: handleDotsKeyDown,
     handleFocus: handleDotsRovingFocus,
-  } = useListFocus<HTMLDivElement>({
+  } = useInternalListFocus<HTMLDivElement>({
     itemSelector: 'button',
     hasRovingTabIndex: true,
+    // The one Tab stop stays on the current page's dot, also while the arrows
+    // move focus through the dots in a toolbar without choosing a page.
+    tabStopOrder: orderDotsTabStop,
     wrap: true,
     orientation: 'horizontal',
   });
@@ -1069,3 +1072,17 @@ export function Pagination({
 }
 
 Pagination.displayName = 'Pagination';
+
+/**
+ * The dots' Tab stop order: the current page's dot first, else every dot in
+ * order.
+ */
+function orderDotsTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
+  const dots = Array.from(
+    list.querySelectorAll<HTMLElement>('button[data-page]'),
+  );
+  const current = dots.find(dot => dot.getAttribute('aria-checked') === 'true');
+  return current == null
+    ? dots
+    : [current, ...dots.filter(dot => dot !== current)];
+}

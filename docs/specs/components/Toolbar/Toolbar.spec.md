@@ -239,7 +239,7 @@ not claimed.
 
 **Reference:** `component:Toolbar/DEC-1`
 
-**Decider:** `cixzhang`, `2026-12-23` 21:42 PT, in her review of the nested-control pull request: "in a toolbar, the toolbar's arrow keys move focus through a nested control and out the other side, without changing its selection. Space or Enter selects."
+**Decider:** `cixzhang`, `2026-12-23` (review of this pull request)
 
 Inside an element with `role="toolbar"`, the toolbar's arrow keys move focus through a nested control with arrow keys of its own and out the other side. The nested control does not wrap on them, and moving focus in a SegmentedControl or Pagination's dots, Home and End included, does not change the selection; Space, Enter, or a click selects. This follows the WAI-ARIA guide's pattern for a radio group in a toolbar. The rule holds only for `role="toolbar"`, not for every container with arrow keys, and not for a control in a popover or dialog the toolbar opens. Outside a toolbar, nothing changes. Rejected: keeping each nested control's wrap, which traps the keyboard inside it; selecting on the way through, which changes a value the person only passed.
 
