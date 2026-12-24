@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
@@ -50,6 +51,7 @@ import type {
   TooltipLayerReturn,
   TooltipOptions,
   TooltipReturn,
+  TooltipTriggerProps,
 } from './useTooltip';
 
 // The layer module. The first tooltip a page wants loads it; every tooltip
@@ -86,6 +88,21 @@ export async function loadTooltipLayer(): Promise<boolean> {
  */
 export function isTooltipLayerLoaded(): boolean {
   return tooltipLayer.loaded() != null;
+}
+
+/**
+ * The WAI-ARIA button pattern's keys on an element that is not a button:
+ * Enter clicks on its press, and Space on its release. Neither scrolls the
+ * page.
+ */
+function handleButtonKey(event: KeyboardEvent<HTMLElement>): void {
+  const {key} = event;
+  if (key === ' ' || key === 'Enter') {
+    event.preventDefault();
+    if (event.type === (key === ' ' ? 'keyup' : 'keydown') && !event.repeat) {
+      event.currentTarget.click();
+    }
+  }
 }
 
 /** An attached trigger element and how to release it. */
@@ -161,10 +178,16 @@ function attachTrigger(
 export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const {
     focusTrigger = 'auto',
+    clickTrigger,
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
   } = options;
+  const isToggle = clickTrigger === 'toggle' && isEnabled;
+  // Under 'toggle': whether a click or show() pinned the tooltip, as the
+  // layer reports it, and whether the trigger needs the button role and keys.
+  const [isPinned, setIsPinned] = useState(false);
+  const [isNotButton, setIsNotButton] = useState(false);
   // The layer's id. The layer, once loaded, takes it, so the ids below stay.
   const layerId = useId();
   const describes = use(TooltipDescribesContext);
@@ -565,12 +588,19 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (el == null) {
         return;
       }
+      if (clickTrigger === 'toggle') {
+        setIsNotButton(
+          !el.matches(
+            'button,input:is([type=button],[type=submit],[type=reset],[type=image])',
+          ),
+        );
+      }
       return () => {
         detachInteraction?.();
         detachPosition?.();
       };
     },
-    [positionRef, interactionRef],
+    [positionRef, interactionRef, clickTrigger],
   );
 
   const show = useCallback(() => {
@@ -606,6 +636,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             descriptionId,
             presentInterest: givenInterest ?? interestRef,
             layerRef,
+            onPinChange: setIsPinned,
           }}
           renderProps={props}>
           {children}
@@ -626,14 +657,32 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     );
   };
 
+  const describedBy = describes ? descriptionId : '';
+  const triggerProps: TooltipTriggerProps = {
+    ref,
+    'aria-describedby': describedBy || undefined,
+  };
+  if (isToggle) {
+    triggerProps['aria-expanded'] = isPinned && isOpen !== false;
+    // Before the layer loads, a click shows the tooltip once it has.
+    triggerProps.onClick = event =>
+      layerRef.current ? layerRef.current.toggleClick(event) : show();
+    if (isNotButton) {
+      triggerProps.role = 'button';
+      triggerProps.tabIndex = 0;
+      triggerProps.onKeyDown = triggerProps.onKeyUp = handleButtonKey;
+    }
+  }
+
   return {
     ref,
     positionRef,
     interactionRef,
     anchorId,
-    describedBy: describes ? descriptionId : '',
+    describedBy,
     renderTooltip,
     show,
     hide,
+    triggerProps,
   };
 }

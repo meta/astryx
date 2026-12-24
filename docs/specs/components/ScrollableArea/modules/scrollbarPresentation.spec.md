@@ -24,23 +24,22 @@ references: [architecture:theme-tokens, spec:AST-025]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None. `@astryxdesign/core/internal/scrollbarPresentation.stylex` is internal, like the other `internal/*.stylex` entries.                                                                                              |
-| Behavior                | `native` colors a native scrollbar (`component:ScrollableArea` FR3). `drawnTrack` and `drawnThumb` present a scrollbar that a component draws for a viewport that clips its overflow and moves its content by script.  |
-| End-user impact         | A drawn thumb keeps the color the Lab InfinityScrollbar thumb already paints. Under a coarse primary pointer a drawn bar takes no touches and shows its thumb only with keyboard focus, so a finger moves the content. |
-| Builder impact          | None.                                                                                                                                                                                                                  |
-| Compatibility/readiness | Internal; no public API, default, or DOM change. `native` is ScrollableArea's existing presentation.                                                                                                                   |
-| Review checks           | Reject a second copy of the scrollbar presentation, a drawn bar that takes touches under a coarse primary pointer, or a drawn bar removed from the accessibility tree.                                                 |
-| Governing rules         | `component:ScrollableArea` FR3; `spec:AST-025` FR15.                                                                                                                                                                   |
+| Area                    | Contract                                                                                                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. `@astryxdesign/core/internal/scrollbarPresentation.stylex` is internal, like the other `internal/*.stylex` entries.                                                                                                                     |
+| Behavior                | `native` colors a native scrollbar (`component:ScrollableArea` FR3). `drawnTrack` and `drawnThumb` present a scrollbar that a component draws for a viewport that clips its overflow and moves its content by script.                         |
+| End-user impact         | Under a coarse primary pointer a drawn bar takes no touches and shows its thumb only with keyboard focus, so a finger moves the content. A drawn track paints `--color-background-surface` and a drawn thumb paints `--color-text-secondary`. |
+| Builder impact          | None.                                                                                                                                                                                                                                         |
+| Compatibility/readiness | Internal; no public API, default, or DOM change. `native` is ScrollableArea's existing presentation.                                                                                                                                          |
+| Review checks           | Reject a second copy of the scrollbar presentation, a drawn bar that takes touches under a coarse primary pointer, or a drawn bar removed from the accessibility tree.                                                                        |
+| Governing rules         | `component:ScrollableArea` FR3; `spec:AST-025` FR15.                                                                                                                                                                                          |
 
 This table is a review projection; the body below is authoritative.
 
 ## Intent
 
 One module holds the scrollbar presentation, so a native scrollbar and a
-scrollbar that a component draws take their colors and pointer rules from one
-place. ScrollableArea's viewport takes `native`. A component whose viewport
+scrollbar that a component draws take their colors and pointer rules from one place. ScrollableArea's viewport takes `native`. A component whose viewport
 clips its overflow and moves its content by script, such as Lab's
 TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 `drawnThumb`.
@@ -76,11 +75,11 @@ TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 
 ## Behavioral contract
 
-| ID  | Invariant                                                                                                                                                                                                                  | Basis                                                           | Draft review state |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------ |
-| FR1 | `native` MUST present `component:ScrollableArea` FR3: with a fine pointer the thumb uses `--color-neutral` and the track is transparent, and a coarse primary pointer and forced colors restore the platform presentation. | `component:ScrollableArea` FR3                                  | settled            |
-| FR2 | `drawnThumb` uses `--color-text-secondary`, the color the Lab InfinityScrollbar thumb already paints, and `CanvasText` in forced colors. `drawnTrack` MUST be transparent.                                                 | Current source                                                  | settled     |
-| FR3 | Under a coarse primary pointer, a drawn track MUST take no pointer input and a drawn thumb MUST show only while it has keyboard focus, so a finger moves the content.                                                      | Touch evidence: a thin drawn thumb is not a usable touch target | human decision     |
+| ID  | Invariant                                                                                                                                                             | Basis                                                           | Draft review state |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------ |
+| FR1 | `native` MUST present `component:ScrollableArea` FR3, including FR3's gap: platform presentation is keyed on a coarse primary pointer.                                | `component:ScrollableArea` FR3                                  | settled            |
+| FR2 | `drawnThumb` uses `--color-text-secondary`, and `CanvasText` in forced colors. `drawnTrack` uses `--color-background-surface`.                                        | Current source                                                  | settled            |
+| FR3 | Under a coarse primary pointer, a drawn track MUST take no pointer input and a drawn thumb MUST show only while it has keyboard focus, so a finger moves the content. | Touch evidence: a thin drawn thumb is not a usable touch target | human decision     |
 
 ### Performance and resources
 
@@ -109,7 +108,7 @@ TableInfinity, draws its own track and thumb and takes `drawnTrack` and
 
 | Contract | Verification                                                                                                                 | Representative states                | Mutation or failure expectation                                              |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
-| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases                                                             | fine pointer, coarse pointer, forced | A custom color under a coarse pointer fails the case.                        |
+| FR1      | `ScrollableArea.test.tsx` coarse-pointer and forced-colors cases (FR3's gap: keyed on a coarse primary pointer)              | fine pointer, coarse pointer, forced | A custom color under a coarse pointer fails the case.                        |
 | FR2      | `scrollbarPresentation.stylex.test.tsx` (the thumb paints `--color-text-secondary`)                                          | light and dark                       | A thumb in another token fails the unit case.                                |
 | FR3, AR1 | `scrollbarPresentation.stylex.test.tsx` coarse-pointer cases; `TableInfinityTouch.a11y.chromium.spec.ts` coarse-pointer case | coarse pointer, thumb focused        | A track that takes touches, or a thumb that shows without focus, fails both. |
 
