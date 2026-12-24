@@ -126,6 +126,19 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
+  // On a device whose every pointer is coarse, such as a phone, a finger held
+  // on a Button selects none of its label. Where a mouse, a trackpad or a pen
+  // exists, the label selects as before.
+  noHoldSelection: {
+    userSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
+    WebkitUserSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
+  },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
     // it now defaults to the shared token: removing it would break any theme
@@ -948,6 +961,7 @@ export function Button({
     rowPressLayerStyles.cellOnImage,
     controlPressLayerStyles.control,
     isGroupTracked && styles.trackedOverlay,
+    !renderAsLink && styles.noHoldSelection,
     buttonDisabled && styles.inactive,
     isTrueDisabled && styles.disabled,
     buttonDisabled && styles.ariaDisabled,
