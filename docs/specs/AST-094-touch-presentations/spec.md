@@ -1808,7 +1808,8 @@ text selection or the long-press menu. The rule above holds in every other
 respect.
 
 **Amended (pending the owner's decision):** the pressed control's own
-box is read when the press begins, and its neighbors' boxes at the click. So a
+box is read when the press begins. When the press began on its band, its box
+and its neighbors' boxes are read again at the click. So a
 control that moves between the press and the click and still gets the click,
 such as the Done button of List's reorder hint while the hint follows its moved
 row, keeps the tap the finger began on.

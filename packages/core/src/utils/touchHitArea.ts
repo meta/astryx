@@ -151,9 +151,8 @@ export function targetUnderFinger(
   host: Element,
   x: number,
   y: number,
-  hostDistance: number = distanceTo(host.getBoundingClientRect(), x, y),
 ): HTMLElement | SVGElement | false | null {
-  let nearestDistance = hostDistance;
+  let nearestDistance = distanceTo(host.getBoundingClientRect(), x, y);
   if (nearestDistance === 0) {
     return null;
   }
@@ -299,7 +298,7 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
       if (pressDistance === 0) {
         return;
       }
-      const target = targetUnderFinger(host, clientX, clientY, pressDistance);
+      const target = targetUnderFinger(host, clientX, clientY);
       if (target != null) {
         click.preventDefault();
         click.stopPropagation();
