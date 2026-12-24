@@ -3528,6 +3528,61 @@ describe('NumberInput changeAction and isLoading', () => {
     expect(input).not.toHaveAttribute('aria-busy');
   });
 
+  it.each([
+    ['without formatValue', undefined, undefined],
+    ['with formatValue', (value: number) => `${value} seats`, '3 seats'],
+  ] as const)(
+    'submits the proposed number while a save is pending, %s',
+    async (_name, formatValue, valueText) => {
+      const deferred = createDeferred();
+      const submitted: Array<FormDataEntryValue | null> = [];
+      function PendingForm() {
+        const [value, setValue] = useState(2);
+        return (
+          <form
+            data-testid="form"
+            onSubmit={event => {
+              event.preventDefault();
+              submitted.push(new FormData(event.currentTarget).get('seats'));
+            }}>
+            <NumberInput
+              label="Seats"
+              htmlName="seats"
+              value={value}
+              formatValue={formatValue}
+              hasNumberSteppers
+              onChange={() => {}}
+              changeAction={async next => {
+                await deferred.promise;
+                setValue(next);
+              }}
+            />
+          </form>
+        );
+      }
+      render(<PendingForm />);
+      const input = screen.getByRole<HTMLInputElement>('spinbutton');
+
+      fireEvent.click(screen.getByLabelText(/increment/i));
+      expect(input).toHaveAttribute('aria-busy', 'true');
+      expect(input).toHaveAttribute('aria-valuenow', '3');
+      if (valueText == null) {
+        expect(input).not.toHaveAttribute('aria-valuetext');
+      } else {
+        expect(input).toHaveAttribute('aria-valuetext', valueText);
+      }
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3']);
+
+      await act(async () => {
+        deferred.resolve();
+      });
+      expect(input).not.toHaveAttribute('aria-busy');
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3', '3']);
+    },
+  );
+
   it('does not show duplicate spinners when both isLoading and changeAction are active', () => {
     const deferred = createDeferred();
     render(
