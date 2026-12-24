@@ -438,8 +438,7 @@ function NameField({person}: {person: Person}) {
 
 /**
  * Enter on a button outside the table mounts a focused field in a row; focus
- * stays in the field. The grid moves an entry to the stop row only after Tab
- * or Shift+Tab.
+ * stays in the field.
  */
 export const WithRenameField: Story = {
   render: () => {
