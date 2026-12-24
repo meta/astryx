@@ -418,12 +418,10 @@ export const controlPressLayerStyles = stylex.create({
    * scale runs as a transition: the browser makes a layer for it and drops
    * that layer at its end, which repaints the button. Under a coarse primary
    * pointer, a layer kept from the touch to the end of the release keeps the
-   * release free of Paint. The hint names opacity, not transform. A caller
-   * can make the control static, with no transform, so that its `::after`
-   * covers an ancestor as the tap target. A transform hint would make the
-   * control that pseudo-element's containing block, so it would shrink to the
-   * control mid-press and a tap on the ancestor would miss. With any other
-   * pointer nothing here applies.
+   * release free of Paint. The hint names opacity, not transform. A transform
+   * hint makes the control the containing block of its `::after`. A caller's
+   * static control whose `::after` covers a row then loses the row as its tap
+   * target mid-press. With any other pointer nothing here applies.
    */
   control: {
     willChange: {
