@@ -165,8 +165,12 @@ const IN_LIGHT_SURFACE = `[data-${dataAttrNamespace}-media="light"] *`;
  * A surface marked `inverted` takes the side its theme's fill takes on a light
  * page, and inside a dark surface the side it takes on a dark page.
  */
+function marksInverted(): boolean {
+  return invertedSides?.light != null && invertedSides.dark != null;
+}
+
 function invertedAlias(side: MediaSide): string | null {
-  if (invertedSides?.light == null || invertedSides.dark == null) {
+  if (!marksInverted() || invertedSides == null) {
     return null;
   }
   const {light, dark} = invertedSides;
@@ -1604,7 +1608,12 @@ function generateComponentRules(
           // weight (no scope proximity).
           const inside = (resting: string, ancestor: string) =>
             `:is(${resting}):where(${ancestor} *)`;
-          const outsideSurfaces = `:where(:not(:scope [data-${dataAttrNamespace}-media] *))`;
+          // A surface marked `inverted` that no side rule matches is no
+          // surface here: the root's block reaches inside it.
+          const surfaces = marksInverted()
+            ? `[data-${dataAttrNamespace}-media]`
+            : `[data-${dataAttrNamespace}-media]:not([data-${dataAttrNamespace}-media="inverted"])`;
+          const outsideSurfaces = `:where(:not(:scope ${surfaces} *))`;
           modeEmit(
             resting =>
               `${inside(resting, `:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,

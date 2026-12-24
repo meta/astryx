@@ -79,12 +79,19 @@ describe('theme build with a surface marked inverted', () => {
     ).toBe(true);
   });
 
-  it('leaves the marked surface to a theme that colors the tooltip itself', async () => {
+  it('leaves the marked surface, and its color-mode blocks, to a theme that colors the tooltip itself', async () => {
     const css = await build({
       name: 'inverted-own-tooltip',
       tokens: {'--color-background-inverted': '#0a1317'},
-      components: {tooltip: {base: {color: '#ffd166'}}},
+      components: {
+        tooltip: {base: {color: '#ffd166'}},
+        text: {base: {'@dark': {fontSize: '22px'}}},
+      },
     });
-    expect(css).not.toContain(INVERTED);
+    expect(css).not.toContain(`, ${INVERTED}`);
+    // Its color-mode blocks reach inside the marked surface.
+    expect(css).toContain(
+      `:where(:not(:scope [data-astryx-media]:not(${INVERTED}) *))`,
+    );
   });
 });

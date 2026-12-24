@@ -3123,6 +3123,24 @@ describe('a media surface that flips with the page', () => {
       ).component;
       expect(ownText).not.toContain('[data-astryx-media="inverted"]');
     }
+    // Where no side rule matches the marked surface, a color-mode block reaches
+    // inside it.
+    const ownWithBlock = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-own-tooltip-block',
+        tokens: KEEPS_SIDE,
+        components: {
+          tooltip: {base: {color: '#ffd166'}},
+          text: {base: {'@dark': {fontSize: '22px'}}},
+        },
+      }),
+    ).component;
+    expect(ownWithBlock).toContain(
+      ':where(:not(:scope [data-astryx-media]:not([data-astryx-media="inverted"]) *))',
+    );
+    expect(ownWithBlock).not.toContain(
+      ':where(:not(:scope [data-astryx-media] *))',
+    );
     // A tooltip rule that colors nothing keeps the match.
     const sizeOnly = generateThemeCSS(
       defineTheme({
