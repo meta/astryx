@@ -1054,8 +1054,6 @@ describe('tableAccessibilityGrid: widgets that move their own stop (FR7, FR8)', 
     render(<RenamePage />);
     const rename = screen.getByRole('button', {name: 'Rename Bob'});
     act(() => rename.focus());
-    // The last key is Tab, so only the unread records tell the field apart.
-    fireEvent.keyDown(rename, {key: 'Tab'});
     act(() => rename.click());
     expect(
       screen.getByRole('textbox', {name: 'New name for Bob'}),

@@ -7,10 +7,9 @@
  * @input React, Table plugin types, shared focus and input-modality helpers,
  *   Core's shared MutationObserver, focus tokens
  * @output Exports tableAccessibilityGrid, the grid accessibility module: the
- *   grid role, aria-multiselectable with a multiple-selection plugin, and the
- *   row-focus key model for a flat data table
+ *   grid role and the row-focus key model for a flat data table
  * @position Accessibility module; Table calls its runtime through the
- *   `accessibility` prop, and the runtime admits only flat, unwindowed data
+ *   `accessibility` prop, and Table admits only flat, unwindowed data
  *   rows with unique keys (tableAccessibility).
  *
  * SYNC: When modified, update these files to stay in sync:
