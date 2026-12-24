@@ -377,13 +377,12 @@ export function SegmentedControl({
       orientation: 'both',
     });
 
-  // The hint names the arrows that move between segments: all four, except
-  // inside a vertical toolbar, where ArrowDown and ArrowUp move between the
-  // toolbar's controls.
-  const [isInVerticalToolbarFocus, setIsInVerticalToolbarFocus] =
-    useState(false);
+  // The hint names all four arrows, except inside a toolbar. A vertical toolbar
+  // keeps ArrowDown and ArrowUp. A horizontal toolbar draws its own two-arrow
+  // hint on top of this one, so a wider hint shows past its edge.
+  const [isFocusInToolbar, setIsFocusInToolbar] = useState(false);
   const hint = useKeyboardHint({
-    orientation: isInVerticalToolbarFocus ? 'horizontal' : 'both',
+    orientation: isFocusInToolbar ? 'horizontal' : 'both',
     isEnabled: !isDisabled,
   });
 
@@ -401,7 +400,8 @@ export function SegmentedControl({
       // ArrowUp, so inside one those keys stay with the toolbar.
       if (
         (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-        isInVerticalToolbar(e.currentTarget)
+        enclosingToolbar(e.currentTarget)?.getAttribute('aria-orientation') ===
+          'vertical'
       ) {
         return;
       }
@@ -419,7 +419,7 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
-      setIsInVerticalToolbarFocus(isInVerticalToolbar(e.currentTarget));
+      setIsFocusInToolbar(enclosingToolbar(e.currentTarget) != null);
       hint.onFocus(e);
       handleFocus(e);
       if (isDisabled) {
@@ -548,13 +548,10 @@ function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
 }
 
 /**
- * Whether the nearest toolbar around the control is a vertical one. A popover
- * ends the search, as it does for Toolbar's own navigation.
+ * The nearest toolbar around the control. A popover ends the search, as it does
+ * for Toolbar's own navigation.
  */
-function isInVerticalToolbar(group: HTMLElement): boolean {
+function enclosingToolbar(group: HTMLElement): Element | null {
   const boundary = group.parentElement?.closest('[role="toolbar"], [popover]');
-  return (
-    boundary?.getAttribute('role') === 'toolbar' &&
-    boundary.getAttribute('aria-orientation') === 'vertical'
-  );
+  return boundary?.getAttribute('role') === 'toolbar' ? boundary : null;
 }

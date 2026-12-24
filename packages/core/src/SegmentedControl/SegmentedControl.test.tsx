@@ -2238,6 +2238,40 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     expect(hintKeys()).toEqual(['←', '→']);
   });
 
+  it('opens no hint wider than the hint of an enclosing horizontal toolbar', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <SegmentedControl value="list" onChange={() => {}} label="View">
+                <SegmentedControlItem value="list" label="List" />
+                <SegmentedControlItem value="grid" label="Grid" />
+              </SegmentedControl>
+              <button type="button">After</button>
+            </>
+          }
+        />
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    const openHints = [
+      ...document.querySelectorAll('[popover="manual"][popover-open]'),
+    ].map(hint =>
+      [...hint.querySelectorAll('kbd')].map(key => key.textContent),
+    );
+    expect(openHints).toEqual([
+      ['←', '→'],
+      ['←', '→'],
+    ]);
+  });
+
   it('closes the keyboard hint on an arrow press the enclosing vertical toolbar handles', async () => {
     treatFocusAsKeyboardFocus();
     const user = userEvent.setup();
