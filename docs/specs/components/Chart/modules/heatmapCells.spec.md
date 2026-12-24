@@ -29,6 +29,7 @@ references:
 {
   "paths": [
     "packages/charts/src/marks/heatmapGL.tsx",
+    "packages/charts/src/marks/heatmapHook.ts",
     "packages/charts/src/Chart.tsx"
   ]
 }
@@ -124,6 +125,10 @@ color domain is found, and the structure of its hidden data table.
 
 - `module:ChartTooltip/cellMode` FR5 resolves a missing value to `null`, so the
   card says "No data" over the empty cell.
+- `packages/charts/src/marks/heatmapHook.ts` is the realm slot that the
+  `heatmapGL()` factory fills. Chart and ChartTooltip find a chart's built-in
+  heatmaps, and run heatmap code, only through it, so a chart without a
+  heatmap ships none of that code.
 
 ## Verification map
 
