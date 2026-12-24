@@ -195,6 +195,30 @@ describe('a pull-request run that CI stops (spec:AST-030 FR7, FR16)', () => {
       expect(started, id).toContain(id);
   });
 
+  it('room takes no room for a superseded run: every step after its stop skips', () => {
+    const steps = ci.jobs.room.steps;
+    const stop = steps.findIndex(
+      step => step.name === 'Stop for a superseded head',
+    );
+    const later = steps.slice(stop + 1);
+    expect(later.map(step => step.name)).toContain(
+      'Wait for room under the CI ceiling',
+    );
+    for (const step of later) {
+      // These read only the outputs of steps above that skip for a superseded
+      // run, so they skip too: the CI-full stop reads the wait's, and the
+      // two holds read the leg plans'.
+      if (
+        /^steps\.(room|node-legs|swizzle-legs)\./.test(String(step.if)) &&
+        !/steps\.(?!room|node-legs|swizzle-legs)/.test(String(step.if))
+      )
+        continue;
+      expect(String(step.if), step.name).toMatch(
+        /^steps\.head\.outputs\.superseded != 'true'( && |$)/,
+      );
+    }
+  });
+
   it('admits a run only after its wait found room', () => {
     const admission = ci.jobs.admission;
     expect(String(admission.if)).toContain(

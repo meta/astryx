@@ -303,9 +303,11 @@ jobs:
       # read it. A Node suite that does not fit its budget even at the most
       # legs fails this step with the reason, and every test-node leg stops
       # with it; the run still waits for room and starts.
+      # A superseded run takes no room: it stops above, and nothing after
+      # this point runs for it.
       - name: Plan the Node legs
         id: node-legs
-        if: github.event_name != 'workflow_dispatch'
+        if: steps.head.outputs.superseded != 'true' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
         working-directory: .ci-admission
         run: |
@@ -323,7 +325,7 @@ jobs:
       # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
       - name: Plan the swizzle legs
         id: swizzle-legs
-        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        if: steps.head.outputs.superseded != 'true' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
         continue-on-error: true
         timeout-minutes: 3
         working-directory: .ci-admission
@@ -340,6 +342,7 @@ jobs:
 
       - name: Wait for room under the CI ceiling
         id: room
+        if: steps.head.outputs.superseded != 'true'
         uses: ./.ci-admission/.github/actions/ci-admission
         continue-on-error: true
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
