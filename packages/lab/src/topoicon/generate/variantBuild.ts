@@ -21,6 +21,11 @@ import {
   weight,
 } from './modulate';
 import {decode} from './pointDelta';
+import {
+  PARAMS as ROUNDNESS_PARAMS,
+  resolveRoundnessParams,
+  roundness,
+} from './roundness';
 import type {ExactPath, Morph} from '../format/types';
 
 /** Set-level parameters: one flat table; each morph reads its own names. */
@@ -52,7 +57,7 @@ export interface VariantRequest {
 }
 
 export interface MaterializeOptions {
-  /** Set-level parameters (weight modulation and fill). */
+  /** Set-level parameters (weight modulation, fill and roundness). */
   params?: SetParams;
   /** The style whose anchor every other style's anchor starts from. Default 'outline'. */
   baseStyle?: string;
@@ -104,6 +109,12 @@ export const MORPHS: Readonly<Record<string, MorphFn>> = {
       paths,
       params.mask === undefined ? null : {mask: params.mask},
       own(FILL_PARAMS, setParams),
+    ),
+  // Restyles the corners and line ends. Apply it to a drawing before size.
+  roundness: (paths, params, setParams) =>
+    roundness(
+      paths,
+      resolveRoundnessParams(own(ROUNDNESS_PARAMS, setParams), params),
     ),
   // Scales the 24px drawing to px, then modulates by delta (px per side at
   // the target size) inside a px frame. The output is in px coordinates.
