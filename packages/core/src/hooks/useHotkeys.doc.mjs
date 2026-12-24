@@ -28,7 +28,7 @@ export const docs = {
   returns: [],
   usage: {
     description:
-      'Registers global keyboard shortcuts with a single window keydown listener per hook instance. Handlers live in a ref, so re-renders never re-subscribe. Skips events from typing targets (input, textarea, select, contenteditable) unless allowInInputs, skips defaultPrevented events, and calls preventDefault() on match. SSR-safe.',
+      'Registers global keyboard shortcuts with a single window keydown listener per hook instance. Handlers live in a ref, so re-renders never re-subscribe. Skips events from typing targets (input, textarea, select, contenteditable) unless allowInInputs, skips defaultPrevented events, and calls preventDefault() on match. While a modal layer is open, only hooks inside the topmost one fire; anchored menus and popovers and tooltips leave page shortcuts working, and a menu or popover shown as a bottom sheet is a modal layer. SSR-safe.',
     bestPractices: [
       {
         guidance: true,
@@ -43,7 +43,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use isDisabled to suspend shortcuts while a modal or wizard owns the keyboard, instead of unmounting the hook.',
+          'Page shortcuts already stand down while a modal layer (Dialog, scrim Drawer or BottomSheet, Lightbox, MobileNav, a bottom-sheet menu or popover) is open; shortcuts registered inside it still fire. Use isDisabled for a user-facing off switch instead of unmounting the hook.',
       },
       {
         guidance: false,
@@ -61,7 +61,7 @@ export const docs = {
 /** @type {import('@astryxdesign/cli/authoring').HookTranslationDoc} */
 export const docsDense = {
   description:
-    'Global keyboard shortcuts w/ one window keydown listener per hook instance. Handlers kept in ref; re-renders never re-subscribe. Skips typing targets (input/textarea/select/contenteditable) unless allowInInputs, skips defaultPrevented and IME key events (even with allowInInputs), preventDefault() on match. "mod" = ⌘ on macOS, Ctrl elsewhere. SSR-safe.',
+    'Global keyboard shortcuts w/ one window keydown listener per hook instance. Handlers kept in ref; re-renders never re-subscribe. Skips typing targets (input/textarea/select/contenteditable) unless allowInInputs, skips defaultPrevented and IME key events (even with allowInInputs), preventDefault() on match. Under an open modal layer (:modal dialog) only hooks inside the topmost one fire; anchored menus/popovers and tooltips do not hold page shortcuts, bottom-sheet menus/popovers do. "mod" = ⌘ on macOS, Ctrl elsewhere. SSR-safe.',
   paramDescriptions: {
     hotkeys:
       'array of { keys, onPress, allowInInputs?, isDisabled? }. keys = "+"-separated combo ("mod+k", "?", "escape"). Shifted punctuation = produced char ("?", not "shift+/"); final key compared vs event.key; on Apple platforms (macOS; iPadOS/iOS with a hardware keyboard) an alt combo (letter/digit/punctuation/space) also matches the US key position (event.code) when Option typed a dead key or non-ASCII char, else the typed char; there shifted punctuation as alt+shift+/.',
@@ -83,7 +83,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Use isDisabled to suspend shortcuts while modal/wizard owns keyboard, instead of unmounting hook.',
+          'Page shortcuts stand down under an open modal layer automatically; shortcuts inside it still fire. Use isDisabled for an off switch instead of unmounting hook.',
       },
       {
         guidance: false,

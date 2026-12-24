@@ -25,8 +25,8 @@ const SUITE_LABELS = Object.freeze({
   visual: 'ci:run-visual',
   a11y: 'ci:run-a11y',
   rtl: 'ci:run-rtl',
-  // The swizzle proof runs on main; a change to the swizzle tooling opts in
-  // (spec:AST-110/DEC-3).
+  // Every pull request proves its own Core swizzle targets; this label, for a
+  // change to the swizzle tooling, proves every package's (spec:AST-110/DEC-3).
   swizzle: 'ci:run-swizzle',
 });
 

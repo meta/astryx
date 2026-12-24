@@ -10,5 +10,5 @@ export const doc = {
     'Navigation bar with a branded logo icon, heading link, nav items, and a profile action.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['TopNav', 'NavIcon', 'Button'],
+  componentsUsed: ['TopNav', 'NavIcon', 'Button', 'TopNavHeading', 'TopNavItem', 'Icon'],
 };

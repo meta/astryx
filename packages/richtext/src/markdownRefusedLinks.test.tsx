@@ -2,7 +2,7 @@
 
 import {describe, expect, it} from 'vitest';
 import {render, waitFor} from '@testing-library/react';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$getRoot, $isTextNode} from 'lexical';
 import {parseInlineAst} from '@astryxdesign/core/Markdown/parser';
 import {DEFAULT_NODES} from './editorNodes';
@@ -83,7 +83,7 @@ describe('links core refuses (spec:AST-061 FR7)', () => {
     expect(editorStateJSONToMarkdown(markdownToEditorStateJSON(markdown))).toBe(
       markdown,
     );
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

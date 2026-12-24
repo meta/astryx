@@ -2,29 +2,17 @@
 
 /**
  * @file reducedMotion.test.ts
- * @input reducedMotion.ts, reducedMotion.stylex.ts, the timing table, and
- *   every StyleX source file in core
+ * @input reducedMotion.ts, reducedMotion.stylex.ts and the timing table
  * @output Proof of the Reduced Motion policy beside the animator. Its fade is
- *   200 ms at most on a coarse pointer or touch release, else at once. Its dip
- *   lands a change on its own timeline. Its CSS constants match the table, and
- *   every StyleX key splitting Reduce Motion by pointer spells the two queries.
+ *   200 ms at most under every pointer. Its dip lands a change on its own
+ *   timeline. Its CSS fade constants match the table.
  * @position Testing for /packages/core/src/motion/reducedMotion.ts
  */
 
-import {readdirSync, readFileSync} from 'node:fs';
-import {join, resolve} from 'node:path';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fakeAnimate} from './__tests__/fakeWebAnimation';
-import {
-  REDUCED_MOTION_FADE_QUERY,
-  REDUCED_MOTION_INSTANT_QUERY,
-  playReducedMotionDip,
-  reducedMotionFade,
-} from './reducedMotion';
-import {
-  reducedMotionFadeConsts,
-  reducedMotionKeys,
-} from './reducedMotion.stylex';
+import {playReducedMotionDip, reducedMotionFade} from './reducedMotion';
+import {reducedMotionFadeConsts} from './reducedMotion.stylex';
 import {timing} from './uikit/timing';
 
 /** The person's settings, through `matchMedia`: no option overrides them. */
@@ -60,9 +48,11 @@ describe('reducedMotionFade', () => {
     expect(fade?.duration).toBeLessThanOrEqual(200);
   });
 
-  it('completes at once on any other pointer, unless a touch release started it', () => {
+  it('fades the same way on a fine pointer, with or without a touch release', () => {
     settings(true, false);
-    expect(reducedMotionFade(null)).toEqual({duration: 0, easing: 'linear'});
+    expect(reducedMotionFade(null)?.duration).toBe(
+      timing.reducedMotionCrossFadeMs,
+    );
     expect(reducedMotionFade(null, {touchRelease: true})?.duration).toBe(
       timing.reducedMotionCrossFadeMs,
     );
@@ -188,55 +178,5 @@ describe('the CSS side of the policy', () => {
     expect(reducedMotionFadeConsts.easing).toBe(
       `cubic-bezier(${timing.curves.move.join(', ')})`,
     );
-  });
-
-  it('spells the two media keys from the queries', () => {
-    expect(reducedMotionKeys.fade).toBe(`@media ${REDUCED_MOTION_FADE_QUERY}`);
-    expect(reducedMotionKeys.instant).toBe(
-      `@media ${REDUCED_MOTION_INSTANT_QUERY}`,
-    );
-  });
-
-  it('every key that splits Reduce Motion by pointer is one of the two constants, spelled exactly', () => {
-    const allowed = new Set<string>([
-      reducedMotionKeys.fade,
-      reducedMotionKeys.instant,
-    ]);
-    const root = resolve(__dirname, '..');
-    const offenders: string[] = [];
-    const walk = (dir: string) => {
-      for (const entry of readdirSync(dir, {withFileTypes: true})) {
-        const path = join(dir, entry.name);
-        if (entry.isDirectory()) {
-          if (entry.name !== 'node_modules' && entry.name !== '__tests__') {
-            walk(path);
-          }
-        } else if (
-          /\.tsx?$/.test(entry.name) &&
-          !/\.(test|spec|stories)\.tsx?$/.test(entry.name)
-        ) {
-          for (const match of readFileSync(path, 'utf8').matchAll(
-            /'(@media[^']*prefers-reduced-motion: reduce[^']*pointer[^']*)'/g,
-          )) {
-            if (!allowed.has(match[1])) {
-              offenders.push(`${path.slice(root.length)}: ${match[1]}`);
-            }
-          }
-          // A constant as a computed key lands in a later priority layer.
-          if (
-            !/[/\\]motion[/\\]reducedMotion\.ts$/.test(path) &&
-            /\[reducedMotionKeys\.(fade|instant)\]/.test(
-              readFileSync(path, 'utf8'),
-            )
-          ) {
-            offenders.push(
-              `${path.slice(root.length)}: a computed reducedMotionKeys key`,
-            );
-          }
-        }
-      }
-    };
-    walk(root);
-    expect(offenders).toEqual([]);
   });
 });

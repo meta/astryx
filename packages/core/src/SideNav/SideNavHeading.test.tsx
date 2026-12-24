@@ -10,8 +10,8 @@
  */
 
 import React, {createRef, type ReactNode} from 'react';
-import {describe, it, expect} from 'vitest';
-import {render, screen, within} from '@testing-library/react';
+import {describe, it, expect, vi} from 'vitest';
+import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {SideNavHeading, type SideNavHeadingProps} from './SideNavHeading';
@@ -19,6 +19,16 @@ import {SideNavCollapseContext} from './SideNavCollapseContext';
 import {NavHeadingMenu, NavHeadingMenuItem} from '../NavMenu';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
+
+/** The menu hover delay a first hover-open waits (FR5). */
+const MENU_HOVER_DELAY_MS = 150;
+
+/** Waits past the menu hover delay, so a hover that would open has opened. */
+async function afterHoverDelay(): Promise<void> {
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, MENU_HOVER_DELAY_MS + 50));
+  });
+}
 
 const TARGET = 'astryx-side-nav-heading';
 
@@ -606,13 +616,40 @@ describe('SideNavHeading', () => {
       );
       for (const link of screen.getAllByRole('link', {name: 'Acme'})) {
         await user.hover(link);
+        await afterHoverDelay();
         expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
       }
       await user.hover(screen.getByRole('button', {name: 'Switch org'}));
+      await afterHoverDelay();
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
       const root = container.querySelector(`.${TARGET}`) as HTMLElement;
       await user.hover(within(root).getByText('Account'));
+      await afterHoverDelay();
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('does not open the menu on a hover over a disclosure summary in its icon', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          subheading="Account"
+          icon={
+            <details>
+              <summary>Org</summary>
+              Plan
+            </details>
+          }
+          menu={menu}
+        />,
+      );
+      // The heading renders its icon in each of its two layouts.
+      for (const summary of screen.getAllByText('Org')) {
+        await user.hover(summary);
+        await afterHoverDelay();
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
     });
 
     it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
@@ -633,6 +670,7 @@ describe('SideNavHeading', () => {
       await user.click(anchor as HTMLElement);
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
       await user.hover(anchor as HTMLElement);
+      await afterHoverDelay();
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
     });
 
@@ -700,5 +738,176 @@ describe('SideNavHeading', () => {
         expectSharedFocusRing(headingButton!);
       },
     );
+  });
+});
+
+describe('first hover-open delay', () => {
+  function openMenuButton() {
+    return screen.getByRole('button', {name: /Open menu/});
+  }
+
+  it.each([
+    ['whole trigger', {}],
+    ['links plus trigger', {headingHref: '#home'}],
+  ] as [string, Partial<SideNavHeadingProps>][])(
+    'waits the menu hover delay before a hover opens the menu: %s',
+    (_name, props) => {
+      __resetMenuPressForTest();
+      vi.useFakeTimers();
+      try {
+        const {container} = render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            menu={menu}
+            {...props}
+          />,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        fireEvent.mouseOver(within(root).getByText('Account'));
+        act(() => {
+          vi.advanceTimersByTime(MENU_HOVER_DELAY_MS - 10);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+        act(() => {
+          vi.advanceTimersByTime(10);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it.each([
+    ['whole trigger', {}],
+    ['links plus trigger', {headingHref: '#home'}],
+  ] as [string, Partial<SideNavHeadingProps>][])(
+    'keeps a hover-opened menu open when a click lands on its heading row within the click guard: %s',
+    (_name, props) => {
+      __resetMenuPressForTest();
+      vi.useFakeTimers();
+      try {
+        const {container} = render(
+          <SideNavHeading
+            heading="Acme"
+            subheading="Account"
+            menu={menu}
+            {...props}
+          />,
+        );
+        const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+        fireEvent.mouseOver(within(root).getByText('Account'));
+        act(() => {
+          vi.advanceTimersByTime(MENU_HOVER_DELAY_MS);
+        });
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        // The open panel covers the heading, so the click that confirms a
+        // hover-open lands on the panel's heading row.
+        const headingRow = screen.getByRole('menu', {
+          name: 'Acme',
+          hidden: true,
+        }).previousElementSibling as HTMLElement;
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getAllByRole('menuitem', {hidden: true})[0],
+        ).toHaveFocus();
+        // A later click on the row closes it, as before.
+        fireEvent.click(headingRow);
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it('opens at once on a click, with no hover delay', async () => {
+    __resetMenuPressForTest();
+    const user = userEvent.setup();
+    render(<SideNavHeading heading="Acme" menu={menu} />);
+    await user.click(openMenuButton());
+    expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('long heading lines', () => {
+  const LONG = 'A very long product name that cannot fit in a narrow rail';
+
+  function truncatesOnOneLine(element: Element | null): void {
+    expect(element).not.toBeNull();
+    const style = getComputedStyle(element as Element);
+    expect(style.whiteSpace).toBe('nowrap');
+    expect(style.textOverflow).toBe('ellipsis');
+    expect(style.overflow).toBe('hidden');
+  }
+
+  function wraps(element: Element | null, root: Element): void {
+    expect(element).not.toBeNull();
+    for (
+      let node: Element | null = element;
+      node != null && node !== root;
+      node = node.parentElement
+    ) {
+      expect(getComputedStyle(node).whiteSpace).not.toBe('nowrap');
+    }
+  }
+
+  it('keeps each plain-text line on one line with an ellipsis', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        heading={LONG}
+        subheading={`Account: ${LONG}`}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    for (const text of [`Suite: ${LONG}`, LONG, `Account: ${LONG}`]) {
+      truncatesOnOneLine(within(root).getByText(text));
+    }
+  });
+
+  it('keeps the lines of a whole-heading link on one line with an ellipsis', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        heading={LONG}
+        headingHref="#home"
+        subheading={`Account: ${LONG}`}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    for (const text of [`Suite: ${LONG}`, LONG, `Account: ${LONG}`]) {
+      truncatesOnOneLine(within(root).getByText(text));
+    }
+  });
+
+  it('keeps the menu-configuration heading link on one line with an ellipsis, and wraps the lines rendered through Link', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        superheadingHref="#suite"
+        heading={LONG}
+        headingHref="#home"
+        subheading={`Account: ${LONG}`}
+        subheadingHref="#account"
+        menu={menu}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    const headingLink = within(root).getByText(LONG).closest('a');
+    expect(headingLink).toHaveAttribute('href', '#home');
+    truncatesOnOneLine(headingLink);
+    for (const [text, href] of [
+      [`Suite: ${LONG}`, '#suite'],
+      [`Account: ${LONG}`, '#account'],
+    ]) {
+      const link = within(root).getByText(text).closest('a');
+      expect(link).toHaveAttribute('href', href);
+      wraps(within(root).getByText(text), root);
+    }
   });
 });

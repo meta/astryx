@@ -65,7 +65,7 @@ export default {
         },
         {
           type: 'prose',
-          text: 'That covers hints, errors, suggestions, Doctor fixes, `--help`, the setup reminder, the agent block `init` writes, and doc text. `--json` output keeps every command without a runner, as in `"command": "astryx theme add ocean"`, so a script reads the same fields in every app.',
+          text: 'That covers hints, errors, suggestions, Doctor fixes, `--help`, the setup reminder, the agent block `init` writes, and doc text. In `--json` data, `command` fields keep the command without a runner, as in `"command": "astryx theme add ocean"`, so a script reads the same fields in every app. A `--json` error\'s `error` text and `suggestions` carry the command as printed, runner included.',
         },
       ],
     },

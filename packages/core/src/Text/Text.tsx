@@ -96,14 +96,17 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Display type. Text defaults to inline.
-   * Note: Silently overridden to 'block' when maxLines > 0 or hasCapsize is true.
+   * Note: Overridden when hasCapsize is true or maxLines > 0. hasCapsize renders
+   * 'block'; otherwise maxLines above 1 renders a line-clamp box and
+   * maxLines={1} renders 'block'.
    * @default 'inline'
    */
   display?: TextDisplay;
 
   /**
    * Maximum lines before truncation. 0 = no truncation.
-   * When set, shows tooltip on hover if content is truncated.
+   * When the content is cut off and hasTruncateTooltip is not false, a tooltip
+   * shows the full text on hover or tap.
    * @default 0
    */
   maxLines?: number;
@@ -119,7 +122,7 @@ export interface TextProps extends Omit<BaseProps, 'children'> {
 
   /**
    * Word break behavior for truncated text.
-   * @default 'break-all' for maxLines=1, 'break-word' otherwise
+   * @default 'break-word'
    */
   wordBreak?: WordBreak;
 
@@ -258,9 +261,9 @@ export function Text({
   // class (see themeProps below).
   const styleColor = resolveStyleColor(resolvedColor);
 
-  // Resolve wordBreak with smart default
-  const resolvedWordBreak =
-    wordBreak ?? (maxLines === 1 ? 'break-all' : 'break-word');
+  // A single-line clamp does not wrap. If a caller restores wrapping,
+  // lines break where a multi-line clamp breaks them.
+  const resolvedWordBreak = wordBreak ?? 'break-word';
 
   // Resolve display - force block when maxLines > 0 or hasCapsize
   const resolvedDisplay = maxLines > 0 || hasCapsize ? 'block' : display;

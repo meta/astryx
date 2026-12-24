@@ -186,6 +186,7 @@ describe('a left-out file that a proof imports', () => {
 
   it('does not exist: no proof, story or Storybook preview in the repository loads a file the scopes leave out', () => {
     const listed = execFileSync('git', ['ls-files'], {
+      maxBuffer: 1 << 28,
       cwd: root,
       encoding: 'utf8',
     })
