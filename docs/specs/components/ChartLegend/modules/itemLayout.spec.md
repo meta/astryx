@@ -149,9 +149,9 @@ FR4 gap: the filled key paints a fixed 2px corner and does not read
 **Decider:** `marie-lucas`, `2026-12-22`
 
 The key-to-label gap is the smallest spacing step and the gap between items
-is three steps, so each key reads as part of its own label. The gap is a stack gap from the key's box, so labels line up across bar and
-line keys. Legend labels use
-the supporting text size, as tick labels do.
+is three steps, so each key reads as part of its own label. The gap is
+measured from the key's box, so labels line up across bar and line keys.
+Legend labels use the supporting text size, as tick labels do.
 
 The Decider's words: "label 12px, key-to-label gap --spacing-1 (4px), between
 items --spacing-3 (12px), border radius 2px."
