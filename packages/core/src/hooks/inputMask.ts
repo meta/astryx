@@ -408,10 +408,16 @@ export function createInputMask({
   htmlName,
   isDisabled = false,
 }: InputMaskOptions): InputMask {
+  const display = formatMaskedValue(value, mask);
   const inputProps: InputMaskElement = {
-    value: formatMaskedValue(value, mask),
+    value: display,
     onChange: event => {
       const input = event.target as HTMLInputElement;
+      // An edit that leaves the text as it was changes nothing. React fires
+      // no change event for it, so the hook never sees it either.
+      if (input.value === display) {
+        return;
+      }
       onChange(
         applyMaskedEdit(
           input,

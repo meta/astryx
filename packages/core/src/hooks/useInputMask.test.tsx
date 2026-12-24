@@ -678,6 +678,30 @@ describe('createInputMask parity with useInputMask', () => {
     },
   );
 
+  it('changes nothing for a digit typed over an equal selected literal digit', () => {
+    // React fires no change event when the text stays the same, so the hook
+    // reports nothing; the factory hears the native input event and must not
+    // enter the digit either.
+    const plainReport = vi.fn();
+    const plain = createInputMask({
+      mask: '(+1) ###',
+      value: '5',
+      onChange: plainReport,
+    });
+    const input = document.createElement('input');
+    input.value = '(+1) 5';
+    input.setSelectionRange(3, 3);
+    const plainEvent = new InputEvent('input', {
+      inputType: 'insertText',
+      data: '1',
+    });
+    Object.defineProperty(plainEvent, 'target', {value: input});
+    plain.inputProps.onChange(plainEvent);
+
+    expect(plainReport).not.toHaveBeenCalled();
+    expect(input.value).toBe('(+1) 5');
+  });
+
   it('returns no hidden input props without a name', () => {
     const plain = createInputMask({mask: PHONE, value: '', onChange: () => {}});
     expect(Object.keys(plain).sort()).toEqual(['inputProps']);
