@@ -343,7 +343,7 @@ export const docs = {
       {
         name: '--_textarea-inline-padding',
         description:
-          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon, status/spinner, and character counter align to it.",
+          "Inline padding of the textarea's text. The wrapper stays flush (padding: 0) so the native resize grip sits in the true corner; this var carries the inset on the inner <textarea>, and the start icon and status/spinner align to it; with a counter, the text and the counter end 8px further in.",
         default: 'var(--spacing-2)',
         private: true,
       },
@@ -659,7 +659,7 @@ export const docsZh = {
       {
         name: '--_textarea-inline-padding',
         description:
-          '文本域文本的行内内边距。外层容器保持无内边距（padding: 0），使原生缩放手柄位于真正的角落；该变量在内部 <textarea> 上承载内边距，起始图标、状态/加载指示器和字符计数器都与之对齐。',
+          '文本域文本的行内内边距。外层容器保持无内边距（padding: 0），使原生缩放手柄位于真正的角落；该变量在内部 <textarea> 上承载内边距，起始图标和状态/加载指示器与之对齐；显示字符计数器时，文本和计数器的结束边再向内 8px。',
         default: 'var(--spacing-2)',
         private: true,
       },

@@ -141,31 +141,30 @@ export type ModulateParams = Record<ModulateParamName, number>;
 /** One override level: parameter names to values. Unknown names throw. */
 export type ParamLevel = Readonly<Record<string, unknown>>;
 
-const PARAM_NAMES = Object.keys(PARAMS) as ModulateParamName[];
-
-function isParamName(k: string): k is ModulateParamName {
-  return Object.prototype.hasOwnProperty.call(PARAMS, k);
-}
-
 /**
- * Merges parameter levels over the declared defaults. Later levels win
- * (set, then glyph, then theme). Values are clamped to the declared range.
+ * Merges parameter levels over the defaults of one parameter table. Later
+ * levels win (set, then glyph, then theme). Values are clamped to the
+ * declared range. `what` names the transform in the error for an unknown name.
  */
-export function resolveParams(
-  ...levels: Array<ParamLevel | null | undefined>
-): ModulateParams {
+export function resolveTable<K extends string>(
+  table: Readonly<Record<K, ParamSpec>>,
+  what: string,
+  levels: ReadonlyArray<ParamLevel | null | undefined>,
+): Record<K, number> {
+  const isName = (k: string): k is K =>
+    Object.prototype.hasOwnProperty.call(table, k);
   const out = Object.fromEntries(
-    PARAM_NAMES.map(k => [k, PARAMS[k].default]),
-  ) as ModulateParams;
+    (Object.keys(table) as K[]).map(k => [k, table[k].default]),
+  ) as Record<K, number>;
   for (const level of levels) {
     if (!level) {
       continue;
     }
     Object.keys(level).forEach(k => {
-      if (!isParamName(k)) {
-        throw new Error('unknown weight-modulation parameter: ' + k);
+      if (!isName(k)) {
+        throw new Error('unknown ' + what + ' parameter: ' + k);
       }
-      const spec = PARAMS[k];
+      const spec = table[k];
       const v = level[k];
       if (typeof v !== 'number' || !isFinite(v)) {
         throw new TypeError(k + ' must be a finite number');
@@ -174,6 +173,13 @@ export function resolveParams(
     });
   }
   return out;
+}
+
+/** Merges weight-modulation parameter levels over the declared defaults. */
+export function resolveParams(
+  ...levels: Array<ParamLevel | null | undefined>
+): ModulateParams {
+  return resolveTable(PARAMS, 'weight-modulation', levels);
 }
 
 /** Delta per side for a weight, from the declared stroke rate. */
@@ -425,7 +431,7 @@ function same(a: Point, b: Point): boolean {
 }
 
 /** SVG arc endpoint to centre parameterisation (SVG 1.1 F.6.5). */
-function arcCenter(p0: Point, s: ArcSegment): Point | null {
+export function arcCenter(p0: Point, s: ArcSegment): Point | null {
   const a = s.arc;
   const phi = (a.rot * Math.PI) / 180;
   const cos = Math.cos(phi);

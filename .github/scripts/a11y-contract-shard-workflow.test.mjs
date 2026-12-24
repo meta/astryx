@@ -132,18 +132,27 @@ describe('the single contract-leg dispatch', () => {
     const legs = releaseLeg.strategy.matrix.shard.length;
     const find = step('Find the leg that holds the spec').run;
     expect(find).toContain(
-      `node .github/scripts/a11y-contract-shard.mjs --shard "$leg/${legs}" > "leg-$leg.txt"`,
+      `node .github/scripts/a11y-contract-shard.mjs --shard "$leg/${legs}" --workers-file "workers-$leg.txt" > "leg-$leg.txt"`,
+    );
+    // A run that includes the timing proofs' leg takes its single worker.
+    expect(find).toContain(
+      'workers=$(for leg in $found; do cat "workers-$leg.txt" 2>/dev/null || echo 4; done | sort -n | head -1)',
+    );
+    expect(run.env.A11Y_CONTRACT_WORKERS).toBe(
+      '${{ steps.legs.outputs.workers }}',
     );
     expect(find).toContain(
       `for leg in ${releaseLeg.strategy.matrix.shard.join(' ')}; do`,
     );
     expect(releaseStep.run).toContain(
-      'node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt',
+      'node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --workers-file contract-workers.txt > contract-tests.txt',
     );
     expect(releaseLeg.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6, 7]);
     const release =
       'pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium';
-    expect(releaseStep.run).toContain(release);
+    expect(releaseStep.run).toContain(
+      `A11Y_CONTRACT_WORKERS="$(cat contract-workers.txt)" ${release}`,
+    );
     // One pass after another, each with its own output: a component audit
     // writes one evidence folder that passes running together would share.
     expect(run.run).not.toContain('--repeat-each');
@@ -177,9 +186,11 @@ describe('the single contract-leg dispatch', () => {
       item => item.name === 'Stamp Storybook source revision',
     );
     expect(ciStamp.run).toBe(stamp.run);
+    // The workers the found legs plan, as the release-check's leg takes them.
     expect(run.env.A11Y_CONTRACT_WORKERS).toBe(
-      releaseStep.env.A11Y_CONTRACT_WORKERS,
+      '${{ steps.legs.outputs.workers }}',
     );
+    expect(releaseStep.env.A11Y_CONTRACT_WORKERS).toBe(4);
     expect(run.env.ASTRYX_HEAD_SHA).toBe('${{ inputs.expected-head }}');
     // The Table timing receipt reports without gating, as off the release
     // runner path.
@@ -246,15 +257,17 @@ describe('the single contract-leg dispatch', () => {
     expect(minutes(10)).toBeLessThanOrEqual(360);
   });
 
-  /** Runs the leg-finding step with a fake `node` that lists each leg. */
-  function findLegs(legs) {
+  /** Runs the leg-finding step with a fake `node` that lists each leg; `one` names legs on one worker. */
+  function findLegs(legs, one = [], oldPlanner = false) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a11y-legs-'));
     try {
       const bin = path.join(dir, 'bin');
       fs.mkdirSync(bin);
       fs.writeFileSync(
         path.join(bin, 'node'),
-        `#!/bin/bash\nleg=\${3%%/*}\ncase "$leg" in\n${Object.entries(legs)
+        `#!/bin/bash\nleg=\${3%%/*}\n${oldPlanner ? '' : `case " ${one.join(' ')} " in *" $leg "*) echo 1 > "$5";; *) echo 4 > "$5";; esac\n`}case "$leg" in\n${Object.entries(
+          legs,
+        )
           .map(
             ([leg, lines]) =>
               `  ${leg}) printf '%s\\n' ${lines.map(line => `'${line}'`).join(' ')};;`,
@@ -305,7 +318,7 @@ describe('the single contract-leg dispatch', () => {
     expect(one.list).toBe(
       `${more}\npackages/core/src/Link/__tests__/Link.a11y.chromium.spec.ts\n`,
     );
-    expect(one.output).toBe('legs=5\n');
+    expect(one.output).toBe('legs=5\nworkers=4\n');
     // A spec cut across two legs runs with both.
     const cut = findLegs({
       3: [
@@ -314,8 +327,15 @@ describe('the single contract-leg dispatch', () => {
       ],
       4: [`${more}:746`],
     });
-    expect(cut.output).toBe('legs=3 4\n');
+    expect(cut.output).toBe('legs=3 4\nworkers=4\n');
     expect(cut.list.split('\n').filter(Boolean)).toHaveLength(3);
+    // A run that includes the timing proofs' leg runs on its one worker.
+    const timing = findLegs({7: [more]}, [7]);
+    expect(timing.output).toBe('legs=7\nworkers=1\n');
+    // A commit from before the planner wrote a worker count runs on 4.
+    const old = findLegs({5: [more]}, [], true);
+    expect(old.status, old.log).toBe(0);
+    expect(old.output).toBe('legs=5\nworkers=4\n');
   });
 
   it('fails by name when no leg lists the spec', () => {

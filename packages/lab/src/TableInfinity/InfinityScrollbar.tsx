@@ -11,11 +11,8 @@
 import {useMemo, useRef, type RefObject} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  radiusVars,
-  spacingVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
+import {scrollbarPresentationStyles} from '@astryxdesign/core/internal/scrollbarPresentation.stylex';
+import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {focusOutlineStyles, mergeRefs} from '@astryxdesign/core/utils';
 import {
   endPosition,
@@ -27,10 +24,7 @@ import {
 } from './scrollWindow';
 
 const styles = stylex.create({
-  track: {
-    position: 'relative',
-    backgroundColor: colorVars['--color-background-surface'],
-  },
+  track: {position: 'relative'},
   trackVertical: (extent: number) => ({
     inlineSize: spacingVars['--spacing-3'],
     blockSize: extent,
@@ -46,11 +40,6 @@ const styles = stylex.create({
     cursor: {
       default: 'grab',
       ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    forcedColorAdjust: {'@media (forced-colors: active)': 'none'},
-    backgroundColor: {
-      default: colorVars['--color-text-secondary'],
-      '@media (forced-colors: active)': 'CanvasText',
     },
   },
   vertical: (size: number) => ({
@@ -131,6 +120,7 @@ export function InfinityScrollbar({
     <div
       {...stylex.props(
         styles.track,
+        scrollbarPresentationStyles.drawnTrack,
         vertical ? styles.trackVertical(extent) : styles.trackHorizontal,
       )}
       onPointerDown={event => {
@@ -148,6 +138,7 @@ export function InfinityScrollbar({
       <div
         {...stylex.props(
           styles.thumb,
+          scrollbarPresentationStyles.drawnThumb,
           vertical
             ? styles.vertical(thumbHeight)
             : styles.horizontal(thumbHeight),

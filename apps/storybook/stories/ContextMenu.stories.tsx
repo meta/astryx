@@ -20,6 +20,7 @@ import {
   ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline';
 import * as stylex from '@stylexjs/stylex';
+import {openContextMenuInPlay} from './openContextMenuInPlay';
 
 const triggerStyles = stylex.create({
   area: {
@@ -119,12 +120,10 @@ export const PointerPresentation: Story = {
       '[data-testid="pointer-context-menu"]',
     );
     const box = trigger?.getBoundingClientRect();
-    trigger?.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        clientX: (box?.left ?? 0) + 40,
-        clientY: (box?.top ?? 0) + 40,
-      }),
+    await openContextMenuInPlay(
+      trigger,
+      (box?.left ?? 0) + 40,
+      (box?.top ?? 0) + 40,
     );
   },
 };

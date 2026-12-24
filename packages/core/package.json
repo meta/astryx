@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.34",
+  "version": "0.7.35",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -879,6 +879,11 @@
       "types": "./dist/internal/reorderHandle.stylex.d.ts",
       "default": "./dist/internal/reorderHandle.stylex.js"
     },
+    "./internal/scrollbarPresentation.stylex": {
+      "source": "./src/internal/scrollbarPresentation.stylex.ts",
+      "types": "./dist/internal/scrollbarPresentation.stylex.d.ts",
+      "default": "./dist/internal/scrollbarPresentation.stylex.js"
+    },
     "./internal/touchHitArea.stylex": {
       "source": "./src/internal/touchHitArea.stylex.ts",
       "types": "./dist/internal/touchHitArea.stylex.d.ts",
@@ -1021,7 +1026,7 @@
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
     "intl-messageformat": "^11.2.9",
-    "next": "16.5.1",
+    "next": "16.5.2",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
   }
