@@ -1806,7 +1806,7 @@ cannot place the text cursor where the finger landed, and it cannot start a
 text selection or the long-press menu. The rule above holds in every other
 respect.
 
-**Amended:** `cixzhang`, `2026-12-23` (option A): the pressed control's own
+**Amended (pending the owner's decision):** the pressed control's own
 box is read when the press begins, and its neighbors' boxes at the click. So a
 control that moves between the press and the click, such as the Done button of
 List's reorder hint while the hint follows its moved row, keeps the tap the
