@@ -28,7 +28,11 @@ import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, candlestick, dot, line} from './marks';
-import {heatmapGL, resolveHeatmapPairs} from './marks/heatmapGL';
+import {
+  heatmapGL,
+  resolveHeatmapPairs,
+  summarizePairs,
+} from './marks/heatmapGL';
 import {
   heatmapTables,
   installHeatmapTable,
@@ -1037,7 +1041,105 @@ describe('Chart heatmap tables', () => {
     ).not.toBe(first);
     expect(resolveHeatmapPairs([...small], cells, layout)).not.toBe(first);
     expect(resolveHeatmapPairs(small, cells, {})).not.toBe(first);
-    expect(first.pairs.get('10')?.get('Tue')?.value).toBe(4);
+    expect(first.valueAt('10', 'Tue')).toBe(4);
+  });
+
+  it('reads each data row once when it resolves the pairs', () => {
+    // heatmapCells PR1: resolving duplicate rows reads each data row once.
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const reads = new Map<number, number>();
+    const rows = new Proxy([...small], {
+      get(target, property, receiver) {
+        if (typeof property === 'string' && /^\d+$/.test(property)) {
+          const index = Number(property);
+          reads.set(index, (reads.get(index) ?? 0) + 1);
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    resolveHeatmapPairs(rows, cells, {});
+    expect([...reads.values()]).toEqual(small.map(() => 1));
+  });
+
+  it('keeps the values it resolved until it resolves again', () => {
+    // Resolved pairs belong to one layout; a row changed in place shows at
+    // the next layout, not inside this one.
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const rows = small.map(row => ({...row}));
+    const resolved = resolveHeatmapPairs(rows, cells, {});
+    rows[4].v = null;
+    expect(resolved.valueAt('10', 'Tue')).toBe(4);
+  });
+
+  it('summarizes resolved pairs once', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const resolved = resolveHeatmapPairs(small, cells, {});
+    const summary = summarizePairs(resolved, ['9', '10'], ['Mon', 'Tue']);
+    expect(summary).toEqual({
+      filled: 4,
+      min: {value: 1, index: 0, x: '9', row: 'Mon'},
+      max: {value: 4, index: 4, x: '10', row: 'Tue'},
+    });
+    expect(summarizePairs(resolved, ['9', '10'], ['Mon', 'Tue'])).toBe(summary);
+  });
+
+  it('resolves pairs as a last-finite oracle does, over generated rows', () => {
+    // An independent oracle: for each pair, the last finite number in data
+    // order; the summary counts the pairs inside the categories and names
+    // the lowest and highest, ties by data order.
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const pick = <T,>(items: readonly T[]) =>
+      items[Math.floor(random() * items.length)];
+    const cells = {xKey: 'x', yKey: 'y', valueKey: 'v', cellGap: 1};
+    for (let run = 0; run < 150; run++) {
+      const xs = ['a', 'b', 'c', 'd'].slice(0, 1 + Math.floor(random() * 4));
+      const ys = ['p', 'q', 'r'].slice(0, 1 + Math.floor(random() * 3));
+      const data = Array.from({length: Math.floor(random() * 30)}, () => ({
+        x: pick([...xs, 'z']),
+        y: pick([...ys, 'w']),
+        v: pick([1, 2, 2, 5, -3, 0, null, Number.NaN, '7', Infinity]),
+      }));
+      const oracle = new Map<string, {value: number; index: number}>();
+      data.forEach((d, index) => {
+        if (typeof d.v === 'number' && Number.isFinite(d.v)) {
+          oracle.set(`${d.x}|${d.y}`, {value: d.v, index});
+        }
+      });
+      const resolved = resolveHeatmapPairs(data, cells, {});
+      for (const x of [...xs, 'z']) {
+        for (const y of [...ys, 'w']) {
+          expect(resolved.valueAt(x, y)).toBe(oracle.get(`${x}|${y}`)?.value);
+        }
+      }
+      const inside = [...oracle]
+        .filter(([key]) => {
+          const [x, y] = key.split('|');
+          return xs.includes(x) && ys.includes(y);
+        })
+        .map(([key, pair]) => {
+          const [x, row] = key.split('|');
+          return {...pair, x, row};
+        });
+      const by = (sign: number) =>
+        inside.reduce<(typeof inside)[number] | null>(
+          (best, pair) =>
+            best == null ||
+            sign * (pair.value - best.value) < 0 ||
+            (pair.value === best.value && pair.index < best.index)
+              ? pair
+              : best,
+          null,
+        );
+      expect(summarizePairs(resolved, xs, ys)).toEqual({
+        filled: inside.length,
+        min: by(1),
+        max: by(-1),
+      });
+    }
   });
 
   it('reads rows changed in place once the chart lays out again', () => {
