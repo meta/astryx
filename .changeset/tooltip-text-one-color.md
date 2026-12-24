@@ -1,7 +1,8 @@
 ---
 '@astryxdesign/core': patch
+'@astryxdesign/theme-gothic': patch
 ---
 
-[fix] Tooltip: text and icons in the primary, secondary and accent roles inside a tooltip, and inline code, now take the tooltip's own text color. Before, a `Text`, an icon or accent text in a tooltip drew in the page's text colors on the tooltip's inverted surface, so in light mode it was dark on dark and could not be read. Disabled, status and palette colors keep their own.
+[fix] Everything inside a tooltip takes the side of the tooltip's fill: its text in one readable color, and its buttons, badges, links and code chips in that side's colors, as they would on a page of that mode. The theme decides the side, so it follows the page when the page changes mode. A theme built before this version keeps the tooltip's text readable in the tooltip's own text color. Gothic's inline code takes dark ink on a light surface.
 
 @cixzhang

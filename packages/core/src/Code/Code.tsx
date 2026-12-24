@@ -32,9 +32,7 @@ const styles = stylex.create({
     fontFamily: typographyVars['--font-family-code'],
     fontSize: typeScaleVars['--text-code-size'],
     lineHeight: 'inherit',
-    // A surface that draws its own text color, such as a tooltip, sets these
-    // two so the chip follows it.
-    backgroundColor: `var(--_astryx-code-fill, ${colorVars['--color-background-muted']})`,
+    backgroundColor: colorVars['--color-background-muted'],
     paddingInline: spacingVars['--spacing-1'],
     paddingBlock: spacingVars['--spacing-0'],
     borderRadius: radiusVars['--radius-inner'],
@@ -47,10 +45,10 @@ const styles = stylex.create({
 
 const colorStyles = stylex.create({
   primary: {
-    color: `var(--_astryx-code-ink, ${colorVars['--color-text-primary']})`,
+    color: colorVars['--color-text-primary'],
   },
   secondary: {
-    color: `var(--_astryx-code-ink, ${colorVars['--color-text-secondary']})`,
+    color: colorVars['--color-text-secondary'],
   },
   inherit: {
     color: 'inherit',

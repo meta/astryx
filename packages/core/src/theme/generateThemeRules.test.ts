@@ -2919,7 +2919,7 @@ describe('declaration assembly keeps values as values', () => {
     );
     expect(css).not.toContain('example.com');
     expect(css).toContain(
-      ':is([data-astryx-media="dark"]) :is(.astryx-heading[data-weight="bold"]) { font-weight: var(--font-weight-bold); }',
+      ':is(:is([data-astryx-media="dark"], [data-astryx-media="inverted"])) :is(.astryx-heading[data-weight="bold"]) { font-weight: var(--font-weight-bold); }',
     );
   });
 
@@ -3033,6 +3033,40 @@ describe('a media surface that flips with the page', () => {
     );
   });
 
+  it("marks a surface inverted with the side the theme's inverted fill takes in each page mode", () => {
+    const flips = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-flips',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+      }),
+    ).component;
+    // Dark on a light page, outside a dark surface...
+    expect(flips).toContain(
+      '[data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))',
+    );
+    // ...and light on a dark page, outside a light surface.
+    expect(flips).toContain(
+      ':is([data-astryx-media-dark-page="light"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="light"] *)))',
+    );
+    const keeps = generateThemeCSS(
+      defineTheme({name: 'inverted-keeps', tokens: KEEPS_SIDE}),
+    ).component;
+    expect(keeps).toContain(
+      ':is([data-astryx-media="dark"], [data-astryx-media="inverted"])',
+    );
+    const unread = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-unread',
+        tokens: {'--color-background-inverted': 'var(--app-fill)'},
+      }),
+    ).component;
+    expect(unread).not.toContain('[data-astryx-media="inverted"]');
+  });
+
   it('draws a root color-mode block by the side a flipped surface takes on a dark page', () => {
     const css = generateThemeCSS(
       defineTheme({
@@ -3054,7 +3088,7 @@ describe('a media surface that flips with the page', () => {
     ).component;
     const rules = css.split('}').map(rule => rule.trim());
     const flipped =
-      ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"] *';
+      ':scope[data-theme="dark"] :is([data-astryx-media-dark-page="light"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="light"] *))) *';
     // Inside the flipped surface on a dark page the light block applies...
     expect(
       rules.some(

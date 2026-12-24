@@ -146,7 +146,6 @@ No current design record prescribes exact Code pixels; exact tuning stays in cod
 - `architecture:public-component-api` owns export reachability, accepted root props, styling composition, ref reachability, released defaults, and consumer documentation.
 - `architecture:component-theming-surface` owns target qualification, target placement, visual-axis reflection, and metadata ownership.
 - `architecture:component-test-sufficiency` owns the rational evidence set.
-- Inside a surface that draws its own text color, the chip follows it: `component:Tooltip` sets two private variables, `--_astryx-code-ink` and `--_astryx-code-fill`, which the chip's text and fill read before their tokens (Tooltip's "Tooltip text" row). Inside a tooltip, a theme's own Code color gives way to the tooltip's. Outside such a surface nothing changes.
 
 ## Verification map
 

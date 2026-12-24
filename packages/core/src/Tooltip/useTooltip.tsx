@@ -56,6 +56,7 @@ import {
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {HoverGestureRecognizer, type HoverIntent} from './hoverIntent';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {dataAttr} from '../naming';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {registerLayerSurface} from '../Layer/layerSurfacePress';
 import {noteOutsideDismissal} from '../Layer/outsidePress';
@@ -144,8 +145,7 @@ const styles = stylex.create({
   container: {
     backgroundColor: colorVars['--color-background-inverted'],
     color: colorVars['--color-background-surface'],
-    // Content takes the tooltip's text color. Page text roles would land on
-    // the inverted fill. A code chip takes a tint of that color.
+    // Without a side from the theme, content takes the tooltip's text color.
     [colorVars['--color-text-primary']]: 'currentColor',
     [colorVars['--color-text-secondary']]: 'currentColor',
     [colorVars['--color-text-accent']]: 'currentColor',
@@ -153,8 +153,6 @@ const styles = stylex.create({
     [colorVars['--color-icon-secondary']]: 'currentColor',
     [colorVars['--color-icon-accent']]: 'currentColor',
     [colorVars['--color-accent']]: 'currentColor',
-    '--_astryx-code-ink': 'currentColor',
-    '--_astryx-code-fill': 'color-mix(in srgb, currentColor 16%, transparent)',
     borderRadius: radiusVars['--radius-container'],
     // Typography
     fontFamily: typographyVars['--font-family-body'],
@@ -163,7 +161,21 @@ const styles = stylex.create({
   },
   // Position-based margin styles
   // Content wrapper for padding
+  // One text color inside, and a muted fill that reads on either side.
+  side: {
+    display: 'contents',
+    [colorVars['--color-text-secondary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-text-accent']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-primary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-secondary']]: colorVars['--color-text-primary'],
+    [colorVars['--color-icon-accent']]: colorVars['--color-text-primary'],
+    [colorVars['--color-background-muted']]:
+      `color-mix(in srgb, ${colorVars['--color-text-primary']} 16%, transparent)`,
+  },
+  // The theme's rules for its inverted fill's side set the tokens inside:
+  // color-scheme, text, icons and accent. Text takes that side's color.
   content: {
+    color: colorVars['--color-text-primary'],
     paddingBlockStart: spacingVars['--spacing-1'],
     paddingBlockEnd: spacingVars['--spacing-1'],
     paddingInlineStart: spacingVars['--spacing-2'],
@@ -1278,12 +1290,13 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
               // readable: its text is announced and the pinning button
               // controls it.
               aria-hidden={describes || isHoldShown ? undefined : true}
+              {...{[dataAttr('media')]: 'inverted'}}
               {...stylex.props(
                 styles.content,
                 maxWidthValue != null &&
                   dynamicStyles.contentMaxWidth(maxWidthValue),
               )}>
-              {children}
+              <div {...stylex.props(styles.side)}>{children}</div>
             </div>,
             {
               ...renderProps,

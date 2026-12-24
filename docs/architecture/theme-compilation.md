@@ -348,6 +348,18 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   user: its card's fill is `--color-background-inverted` or
   `--color-background-error-inverted`, and its attribute's owner is
   `privateAttributes/mediaDarkPage.ts`, which `theme/MediaThemeSurface` writes beside its own side when its caller names a dark-page side.
+- **INV22 — A surface on the inverted fill takes the side the theme gives that
+  fill.** A media surface marked `inverted` names no side of its own. The web
+  compiler reads the side `--color-background-inverted` takes in each page
+  mode from the theme's tokens, by the rule of INV21, and writes that side's
+  surface rules to match the marked surface too: the light-page side's rules
+  on a light page, and the dark-page side's rules under INV21's dark-page
+  conditions. Inside a dark media surface the marked surface takes the
+  dark-page side, and inside a light one the light-page side. The added match
+  carries the weight of a surface's own side selector, so no other rule's
+  order changes. A theme whose inverted fill the compiler cannot read in a
+  mode writes no such match, and the marked surface keeps the page's tokens.
+  Tooltip content is the first user.
 
 This record does not own:
 

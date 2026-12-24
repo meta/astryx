@@ -61,15 +61,15 @@ describe('color-mode blocks', () => {
       .map(line => line.trim())
       .find(line =>
         line.startsWith(
-          ':is(.astryx-button):where(:scope [data-astryx-media="dark"] *:not(',
+          ':is(.astryx-button):where(:scope :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) *:not(',
         ),
       );
     expect(nearestDark).toBeDefined();
     expect(nearestDark).toContain(
-      ':scope [data-astryx-media="dark"] *:not(:scope [data-astryx-media="dark"] [data-astryx-media="light"] *)',
+      ':scope :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) *:not(:scope :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) :is([data-astryx-media="light"], [data-astryx-media="inverted"]:where([data-astryx-media="dark"] *)) *)',
     );
     expect(nearestDark).toContain(
-      ':scope [data-astryx-media="light"] [data-astryx-media="dark"] *:not(:scope [data-astryx-media="light"] [data-astryx-media="dark"] [data-astryx-media="light"] *)',
+      ':scope :is([data-astryx-media="light"], [data-astryx-media="inverted"]:where([data-astryx-media="dark"] *)) :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) *:not(:scope :is([data-astryx-media="light"], [data-astryx-media="inverted"]:where([data-astryx-media="dark"] *)) :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) :is([data-astryx-media="light"], [data-astryx-media="inverted"]:where([data-astryx-media="dark"] *)) *)',
     );
     expect(out).not.toContain('@scope ([data-astryx-media');
     // The mode rules are component rules, after the block's own rule.
@@ -131,7 +131,7 @@ describe('color-mode blocks', () => {
       .map(line => line.trim())
       .find(line =>
         line.startsWith(
-          ':is(.astryx-button):where(:scope [data-astryx-media="dark"] *:not(',
+          ':is(.astryx-button):where(:scope :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) *:not(',
         ),
       );
     const where = /^:is\(\.astryx-button\):where\((.*)\) \{$/.exec(
@@ -185,10 +185,13 @@ describe('color-mode blocks', () => {
         base: {'@light': {color: 'black'}, '@dark': {color: 'white'}},
       },
     });
+    const surfaces: Record<string, string> = {
+      dark: ':is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *)))',
+      light:
+        ':is([data-astryx-media="light"], [data-astryx-media="inverted"]:where([data-astryx-media="dark"] *))',
+    };
     const surface = (mode: string) =>
-      out.indexOf(
-        `:is(.astryx-button):where(:scope [data-astryx-media="${mode}"] *:not(`,
-      );
+      out.indexOf(`:is(.astryx-button):where(:scope ${surfaces[mode]} *:not(`);
     expect(surface('dark')).toBeGreaterThan(-1);
     expect(surface('light')).toBeGreaterThan(surface('dark'));
   });
@@ -313,9 +316,10 @@ describe('color-mode blocks inside a surface a dark page flips', () => {
       base: {'@light': {color: '#111111'}, '@dark': {color: '#ffffff'}},
     },
   };
+  // A surface marked `inverted` takes the light side on a dark page too.
   const FLIPPED =
-    ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"]';
-  const NESTED_DARK = `${FLIPPED} [data-astryx-media="dark"] *`;
+    ':scope[data-theme="dark"] :is([data-astryx-media-dark-page="light"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="light"] *)))';
+  const NESTED_DARK = `${FLIPPED} :is([data-astryx-media="dark"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))) *`;
   const rulesWith = (out: string, color: string) =>
     out
       .split('}')
@@ -356,12 +360,15 @@ describe('color-mode blocks inside a surface a dark page flips', () => {
         },
       }),
     ).component;
+    // Generated alone, outside the theme's CSS, it marks no inverted surface.
+    const flipped =
+      ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"]';
     expect(
-      rulesWith(out, '#111111').some(rule => rule.includes(`${FLIPPED} *`)),
+      rulesWith(out, '#111111').some(rule => rule.includes(`${flipped} *`)),
     ).toBe(true);
     expect(
       rulesWith(out, '#ffffff').some(rule =>
-        rule.includes(`:where(:not(${FLIPPED} *`),
+        rule.includes(`:where(:not(${flipped} *`),
       ),
     ).toBe(true);
   });
