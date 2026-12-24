@@ -635,8 +635,8 @@ export function Chart({
   const pointerInputRef = useRef<ChartPointerInput | null>(null);
   const nearestIndexRef = useRef<NearestX | null>(null);
   const pointModeValue = useMemo(
-    () => ({series, inputRef: pointerInputRef}),
-    [series],
+    () => ({series, inputRef: pointerInputRef, timeBarGroups}),
+    [series, timeBarGroups],
   );
 
   const handlePointerMove = useCallback(

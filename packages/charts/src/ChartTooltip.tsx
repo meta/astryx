@@ -918,39 +918,22 @@ export function ChartTooltip({
     resolved,
   ]);
 
-  // On a time axis, the rows that draw a bar and the distinct on-screen
-  // centers of their groups bound the group tint. They come from the chart's
-  // own series: `series` only picks the card's rows.
+  // On a time axis, the rows that draw a bar and the on-screen centers of
+  // their groups bound the group tint. They come from Chart's own groups:
+  // `series` only picks the card's rows.
+  const timeBarGroups = pointModeContext?.timeBarGroups;
   const {timeBarRows, timeBarCenters} = useMemo(() => {
     const rows = new Set<number>();
-    const time = timeScaleInfo(xScale);
-    if (!time || !((time.barGroupWidth ?? 0) > 0)) {
-      return {timeBarRows: rows, timeBarCenters: [] as number[]};
-    }
-    for (const s of chartSeries) {
-      if (s.type !== 'bar' || !s._uid) {
-        continue;
-      }
-      for (const p of resolved.get(s._uid) ?? []) {
-        if (
-          Number.isFinite(p.px) &&
-          Number.isFinite(p.py) &&
-          Number.isFinite(p.py0)
-        ) {
-          rows.add(p.dataIndex);
-        }
+    const centers: number[] = [];
+    for (const group of timeBarGroups ?? []) {
+      const bars = group.rows.filter(row => row.hasBar);
+      bars.forEach(row => rows.add(row.index));
+      if (bars.length > 0 && group.center >= 0 && group.center <= width) {
+        centers.push(group.center);
       }
     }
-    const centers = new Set<number>();
-    for (const index of rows) {
-      const row = data[index];
-      const center = row ? xPixel(row, xKey, xScale) : NaN;
-      if (Number.isFinite(center) && center >= 0 && center <= width) {
-        centers.add(center);
-      }
-    }
-    return {timeBarRows: rows, timeBarCenters: [...centers]};
-  }, [chartSeries, resolved, xScale, data, xKey, width]);
+    return {timeBarRows: rows, timeBarCenters: centers};
+  }, [timeBarGroups, width]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
