@@ -349,7 +349,9 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
   /**
    * Splits typed and pasted text into tokens, with `hasCreate`. Strings match
    * literally; a RegExp matches as written. Typing a delimiter creates a token
-   * from the text before it. A paste creates one token per value, read before
+   * from the text before it. Typed text splits on a one-character delimiter;
+   * a longer one, or a RegExp that needs more than one character, splits only
+   * pasted text. A paste creates one token per value, read before
    * the input turns its line breaks into spaces. Values are trimmed; an empty value, or
    * one that equals a token ignoring case, is skipped, and tokens past
    * `maxEntries` are dropped. Text after the last delimiter stays in the
@@ -1840,24 +1842,16 @@ export function Tokenizer<T extends SearchableItem>({
     }
     return true;
   };
-  // A typed key or an input method's text, `data`, ends at the caret. A
-  // string delimiter longer than one character can end inside it, so the
-  // characters such a delimiter needs before `data` count as inserted too.
+  // A typed key or an input method's text, `data`, ends at the caret and
+  // splits on its own, so a delimiter longer than one key splits only when
+  // it is pasted or composed whole.
   const splitTyped = (input: HTMLInputElement, data: string) => {
     const {value: text} = input;
     const caret = input.selectionStart ?? text.length;
-    const start = Math.max(
-      0,
-      caret -
-        data.length -
-        (delimiters instanceof RegExp
-          ? 0
-          : Math.max(1, ...(delimiters ?? []).map(d => d.length)) - 1),
-    );
     splitInsertion(
       input,
-      text.slice(0, start),
-      text.slice(start, caret),
+      text.slice(0, caret - data.length),
+      data,
       text.slice(caret),
     );
   };

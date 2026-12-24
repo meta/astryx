@@ -391,13 +391,6 @@ describe('Tokenizer delimiters', () => {
     expect(input().value).toBe('');
   });
 
-  it('makes a token per value composed in a comma field', () => {
-    const onChange = vi.fn();
-    render(<Field delimiters={[',']} onChange={onChange} />);
-    compose('red,green,');
-    expect(labels(onChange.mock.calls[0][0])).toEqual(['red', 'green']);
-  });
-
   it('splits a composed list, then a typed delimiter commits only the text after it', () => {
     const onChange = vi.fn();
     render(<Field delimiters={[',']} onChange={onChange} />);
@@ -417,14 +410,36 @@ describe('Tokenizer delimiters', () => {
     expect(input().value).toBe('red greenblue');
   });
 
-  it('leaves a pasted remainder whole when typing follows', () => {
+  it('splits typed text on a one-character delimiter only; a longer one splits a paste', () => {
     const onChange = vi.fn();
-    render(<Field delimiters={[' ']} onChange={onChange} />);
-    browserPaste('red green\nblue');
-    expect(labels(onChange.mock.calls[0][0])).toEqual(['red']);
+    render(<Field delimiters={/, /} onChange={onChange} />);
+    typeText('red, green');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe('red, green');
+    act(() => {
+      input().setSelectionRange(0, input().value.length);
+    });
+    act(() => paste('red, green, '));
+    expect(labels(onChange.mock.calls[0][0])).toEqual(['red', 'green']);
+  });
+
+  it('leaves dropped text alone when a key follows it', () => {
+    const onChange = vi.fn();
+    render(<Field delimiters={[',', ', ']} onChange={onChange} />);
+    const field = input();
+    act(() => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )?.set?.call(field, 'red,');
+      field.setSelectionRange(4, 4);
+      field.dispatchEvent(
+        new InputEvent('input', {bubbles: true, inputType: 'insertFromDrop'}),
+      );
+    });
     typeText('x');
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(input().value).toBe('green bluex');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(input().value).toBe('red,x');
   });
 
   it('splits nothing in a disabled field', () => {
