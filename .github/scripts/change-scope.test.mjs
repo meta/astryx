@@ -664,7 +664,7 @@ describe('full-suite scope', () => {
     for (const file of [
       'package.json',
       'pnpm-lock.yaml',
-      'vitest.config.ts',
+      'vitest.config.mts',
       '.github/workflows/ci.yml',
       '.github/scripts/change-scope.cjs',
       'internal/interaction-harness/src/busy.ts',
@@ -729,7 +729,7 @@ describe('shared infrastructure only the Vitest module graph reaches (spec:AST-0
       'internal/test-utils/src/setup.ts',
       'eslint.config.mjs',
       'package.json',
-      'vitest.config.ts',
+      'vitest.config.mts',
       '.github/workflows/ci.yml',
       // Scripts stay shared: generators run by package scripts, and
       // CommonJS files Vitest's graph does not follow.

@@ -283,8 +283,8 @@ state it needs.
 **Decider:** `cixzhang`, `2026-11-17 08:01 PT`
 
 The proof ejects and builds every offered component, which is heavy work for
-each pull request while CI room is held to about 120 jobs
-(`spec:AST-030` DEC-16). It runs in `main`'s checks and, for every pull
+each pull request while CI room is held to the ceiling `spec:AST-030` DEC-16
+sets. It runs in `main`'s checks and, for every pull
 request, for the Core targets that change reaches; release checks keep the full
 proof, so no release ships an unproven copy.
 

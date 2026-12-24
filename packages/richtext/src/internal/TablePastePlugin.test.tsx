@@ -251,6 +251,23 @@ describe('pasting into a table cell', () => {
   });
 });
 
+describe('pasting onto a merged cell', () => {
+  it('keeps every pasted cell that lands on one merged cell', async () => {
+    const editor = mountTable();
+    await select(editor, () => {
+      const cell = $cellHolding('d1');
+      cell.getNextSibling()?.remove();
+      cell.setColSpan(2);
+    });
+    await select(editor, () => $cellHolding('d1').selectEnd());
+    await paste(
+      editor,
+      '<table><tr><td>Fortran</td><td>COBOL</td></tr></table>',
+    );
+    expect(tableShape(editor)[1]).toEqual(['Fortran/COBOL[2×1]', 'd3']);
+  });
+});
+
 describe('pasting over selected cells', () => {
   it('pastes a table with a merged cell inside the selected cells, emptying none', async () => {
     const editor = mountTable();

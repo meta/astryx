@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
+  its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
+  header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
+  after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
+  scrolled list keeps the bar as it is. A first list that mounts after a push has settled, or a tab's first list, also
+  shows a minimized bar in full when it rests at its top. On every iOS version the navigation bar's large title and
+  scroll-edge appearance also follow the new list. Android is unchanged. No app change is needed.
+- **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
+  open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
+  stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides
+  back), and when neither side holds it, takes the roomier side and slides over the trigger by the shortfall, whole. It
+  scrolls only when its content is taller than the whole room between the bars (largest text, a small screen). On
+  Android, a drawn large-title `AppHeader` keeps reporting its expanded height after it collapses, so the screen's
+  insets do not jump; a layer host inside the screen now takes the collapsed rows' room, so a popover over a field low
+  on the screen fits above it. Other top chrome the screen reports keeps the room. On iOS the header keeps its height,
+  so its room is unchanged.
 - **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
   hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
   content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it

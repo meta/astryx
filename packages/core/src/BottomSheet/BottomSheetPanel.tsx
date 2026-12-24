@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -780,6 +781,28 @@ function parseTransitionTime(value: string): number | null {
   return normalizedValue.endsWith('ms') ? time : time * 1000;
 }
 
+/**
+ * Each transition longhand that `style` sets, unset. Spread over the style, it
+ * leaves the shorthand alone in it.
+ */
+function unsetTransitionLonghands(style: CSSProperties): CSSProperties {
+  const unset: CSSProperties = {};
+  for (const key of TRANSITION_LONGHANDS) {
+    if (style[key] !== undefined) {
+      unset[key] = undefined;
+    }
+  }
+  return unset;
+}
+
+const TRANSITION_LONGHANDS = [
+  'transitionBehavior',
+  'transitionDelay',
+  'transitionDuration',
+  'transitionProperty',
+  'transitionTimingFunction',
+] as const satisfies ReadonlyArray<keyof CSSProperties>;
+
 /** Internal visual and gesture surface shared by every BottomSheet host. */
 export function BottomSheetPanel({
   ref,
@@ -1249,11 +1272,21 @@ export function BottomSheetPanel({
     }
   });
   const gestureStyle = {
-    transition: contentProps.style.transition,
     touchAction: contentProps.style.touchAction,
     overscrollBehavior: contentProps.style.overscrollBehavior,
     height: hostHeight,
   };
+  // A shorthand write resets every transition longhand, and its removal clears
+  // them. So the suppression comes last, in the caller's form: the shorthand
+  // over a caller's shorthand, else `transition-property`. Over a shorthand,
+  // the caller's longhands step aside, so React writes them back after it.
+  const suppression = contentProps.style.transitionProperty;
+  const dragSuppression =
+    isInteractive && suppression != null
+      ? style?.transition != null
+        ? {...unsetTransitionLonghands(style), transition: suppression}
+        : {transitionProperty: suppression}
+      : {};
   return (
     <div
       {...props}
@@ -1290,6 +1323,7 @@ export function BottomSheetPanel({
               ? {height: hostHeight}
               : {}),
           ...style,
+          ...dragSuppression,
         },
       )}>
       <div
