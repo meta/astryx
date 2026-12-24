@@ -10,7 +10,7 @@
  * @position Colocated test for the marks/ directory (issue #4295 viz coverage)
  */
 
-import {createRef} from 'react';
+import {createRef, useContext} from 'react';
 import {
   describe,
   it,
@@ -22,6 +22,7 @@ import {
 } from 'vitest';
 import {render, act, screen, cleanup} from '@testing-library/react';
 import {Chart} from '../Chart';
+import {ChartThemeCornerContext} from '../ChartContext';
 import {bar, type BarOptions} from './bar';
 import {line, type LineOptions} from './line';
 import {dot, type DotOptions} from './dot';
@@ -711,6 +712,62 @@ describe('bar corners', () => {
         container.querySelector('g[aria-hidden="true"] > rect'),
       ).toBeNull();
       expect(probeReads(spy)).toBe(0);
+    });
+
+    it("gives the chart the theme's corner rule on each read, for the tooltip's band", () => {
+      stubInnerRadius('6.5px');
+      const seen: (number | undefined)[] = [];
+      function Band() {
+        seen.push(useContext(ChartThemeCornerContext)?.corner?.(100, 9));
+        return null;
+      }
+      const series = [bar('v'), bar('w', {radius: 2})];
+      const {container} = render(
+        <Chart
+          data={[{m: 'A', v: 10, w: 5}]}
+          xKey="m"
+          series={series}
+          height={200}
+          yDomain={[0, 200]}>
+          <Band />
+        </Chart>,
+      );
+      reportWidth(600);
+      // Capped at half the 9 px height, rounded down.
+      expect(seen.at(-1)).toBe(4);
+      const renders = seen.length;
+      const probe = container.querySelector('g[aria-hidden="true"] > rect')!;
+      probeWidth = '2px';
+      resizeElement(probe, 2);
+      expect(seen.at(-1)).toBe(2);
+      // The same radius again does not re-render the chart.
+      const after = seen.length;
+      resizeElement(probe, 2);
+      expect(seen.length).toBe(after);
+      expect(after).toBeGreaterThan(renders);
+    });
+
+    it("gives the chart the theme's corner when every bar series has its own radius", () => {
+      // The tooltip's band takes the theme's corner whatever radius the bars
+      // draw with.
+      stubInnerRadius('6.5px');
+      let corner: ((width: number, height: number) => number) | undefined;
+      function Band() {
+        corner = useContext(ChartThemeCornerContext)?.corner;
+        return null;
+      }
+      render(
+        <Chart
+          data={[{m: 'A', v: 10, w: 5}]}
+          xKey="m"
+          series={[bar('v', {radius: 2}), bar('w', {radius: 0})]}
+          height={200}
+          yDomain={[0, 200]}>
+          <Band />
+        </Chart>,
+      );
+      reportWidth(600);
+      expect(corner?.(100, 100)).toBe(6);
     });
 
     it('redraws the corners when the token changes, reading it once more', () => {
