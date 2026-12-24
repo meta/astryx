@@ -150,8 +150,9 @@ export function targetUnderFinger(
   host: Element,
   x: number,
   y: number,
+  hostDistance: number = distanceTo(host.getBoundingClientRect(), x, y),
 ): HTMLElement | SVGElement | false | null {
-  let nearestDistance = distanceTo(host.getBoundingClientRect(), x, y);
+  let nearestDistance = hostDistance;
   if (nearestDistance === 0) {
     return null;
   }
@@ -253,10 +254,11 @@ function activate(target: HTMLElement | SVGElement): void {
 
 /**
  * Checks each tap on `host` until the returned function runs: a finger's, a
- * pen's or a mouse's, while the band exists. The press reads nothing, so a
- * scroll it starts never waits. At the click,
- * `targetUnderFinger` may send the tap on; a keyboard or assistive-technology
- * click (detail 0) goes through.
+ * pen's or a mouse's, while the band exists. The press reads the host's box
+ * once: a finger that went down on it keeps the tap for the host, even when
+ * the host moves before the click, such as a hint that follows its anchor.
+ * At the click, `targetUnderFinger` may send a tap on the band on; a keyboard
+ * or assistive-technology click (detail 0) goes through.
  */
 function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
   const view = host.ownerDocument.defaultView;
@@ -277,6 +279,11 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
     ) {
       return;
     }
+    const pressDistance = distanceTo(
+      host.getBoundingClientRect(),
+      clientX,
+      clientY,
+    );
     const onClick = (click: MouseEvent): void => {
       end();
       const clicked = originOf(click);
@@ -287,7 +294,10 @@ function checkTaps(host: Element, ownsDescendantTouches: boolean): () => void {
       ) {
         return;
       }
-      const target = targetUnderFinger(host, clientX, clientY);
+      if (pressDistance === 0) {
+        return;
+      }
+      const target = targetUnderFinger(host, clientX, clientY, pressDistance);
       if (target != null) {
         click.preventDefault();
         click.stopPropagation();
