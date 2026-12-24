@@ -10,40 +10,16 @@
  * @position Bundle evidence for the development-only link warnings
  */
 
-import {execFileSync} from 'node:child_process';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterAll, describe, expect, it} from 'vitest';
+import {createBundler} from '../__tests__/bundle';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(here, '../../../..');
-// Inside the repo so the script resolves `esbuild` by bare specifier, and
-// under node_modules so it is ignored and swept with the install.
-const workspace = mkdtempSync(
-  path.join(repoRoot, 'node_modules', '.astryx-charts-follow-bundle-'),
-);
+const bundler = createBundler('follow-bundle');
 afterAll(() => {
-  rmSync(workspace, {recursive: true, force: true});
+  bundler.dispose();
 });
-
-const script = path.join(workspace, 'bundle.mjs');
-writeFileSync(
-  script,
-  [
-    "import {build} from 'esbuild';",
-    'const [dir, contents, nodeEnv] = process.argv.slice(2);',
-    'const out = await build({',
-    "  stdin: {contents, resolveDir: dir, loader: 'tsx'},",
-    "  bundle: true, minify: true, format: 'esm', write: false, logLevel: 'silent',",
-    "  jsx: 'automatic',",
-    "  define: {'process.env.NODE_ENV': JSON.stringify(nodeEnv)},",
-    "  external: ['react', 'react-dom', 'react/jsx-runtime', '@stylexjs/stylex',",
-    "    '@astryxdesign/core', '@astryxdesign/core/*'],",
-    '});',
-    'console.log(JSON.stringify(out.outputFiles[0].text));',
-  ].join('\n'),
-);
 
 /**
  * The minified bundle of a page that renders a line, a bar, two bands and two
@@ -67,13 +43,7 @@ function bundle(nodeEnv: 'development' | 'production'): string {
     "  errorBar({series: follow(column), high: 'hi', low: 'lo'}),",
     "  errorBar({high: 'hi', low: 'lo'}));",
   ].join('\n');
-  const args = [script, here, page, nodeEnv];
-  return JSON.parse(
-    execFileSync(process.execPath, args, {encoding: 'utf8', timeout: 120_000})
-      .trim()
-      .split('\n')
-      .pop() ?? '""',
-  ) as string;
+  return bundler.bundle(page, here, nodeEnv).text;
 }
 
 /** Text that only the link diagnostics use. */
