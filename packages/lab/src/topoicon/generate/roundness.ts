@@ -562,7 +562,6 @@ class ContourWriter {
     this.leavesAlong = b;
   }
 
-  /** Draws a curved side. */
   curve(segs: readonly Segment[]): void {
     const [first, ...others] = segs;
     this.draw([
@@ -573,7 +572,6 @@ class ContourWriter {
     ]);
   }
 
-  /** Joins the end of the contour to its start. */
   close(): void {
     if (!this.start || !this.current) {
       return;

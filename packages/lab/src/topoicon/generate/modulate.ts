@@ -1240,7 +1240,6 @@ const MAX_CORNER_TURN = (170 * Math.PI) / 180;
 /** An arc with this radius is a straight line at icon size. */
 const STRAIGHT_RADIUS = 1000;
 
-/** The indices of the segments that draw something. */
 function drawnIndices(segs: Segment[]): number[] {
   return segs.flatMap((s, i) =>
     i === 0 || (s.kind === 'Z' && same(s.p0, s.end)) ? [] : [i],
@@ -1576,7 +1575,7 @@ export function apply(prepared: Prepared, delta: number): ExactPath[] {
                 s.end[1] + (e0[1] - s.end[1]) * t,
               ];
             }
-            // With both ends on one frame edge, only a straight line stays inside.
+            // An arc that still leaves the frame, such as a small corner with both ends on one frame edge, is drawn straight.
             if (!s.arc.large && !arcInside(start, s.arc, dr, e, lo, hi)) {
               dr = STRAIGHT_RADIUS;
               e = e0;
