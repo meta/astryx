@@ -23,7 +23,7 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
-import {chartsSlot} from '../sharedSlot';
+import {heatmapHook} from './heatmapHook';
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -32,38 +32,6 @@ export interface HeatmapGLOptions {
   colorRange: string[];
   domain?: [number, number];
   cellGap?: number;
-}
-
-/** What a built-in heatmap series reads, for the chart's tooltip and table. */
-export interface HeatmapCells {
-  readonly xKey: string;
-  readonly yKey: string;
-  readonly valueKey: string;
-  readonly cellGap: number;
-}
-
-interface HeatmapRegistry {
-  readonly records: WeakMap<object, HeatmapCells>;
-}
-
-// Copies of Charts share one registry per realm, so a series that a copy's
-// heatmapGL built is a built-in heatmap to every copy.
-const heatmapRegistry: HeatmapRegistry = chartsSlot(
-  'heatmap/registry',
-  1,
-  (): HeatmapRegistry => ({records: new WeakMap()}),
-  (value): value is HeatmapRegistry =>
-    typeof value === 'object' &&
-    value !== null &&
-    (value as HeatmapRegistry).records instanceof WeakMap,
-);
-
-/**
- * What the built-in heatmapGL factory recorded for `def`, or undefined for a
- * series that factory did not build, whatever its `type`.
- */
-export function readHeatmapCells(def: SeriesDef): HeatmapCells | undefined {
-  return heatmapRegistry.records.get(def);
 }
 
 const VERT = `
@@ -430,6 +398,6 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
       );
     },
   };
-  heatmapRegistry.records.set(def, {xKey, yKey, valueKey, cellGap});
+  heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
   return def;
 }

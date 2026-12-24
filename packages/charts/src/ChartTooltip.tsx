@@ -66,7 +66,7 @@ import {
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, xPixel} from './utils';
 import {formatValueText} from './valueText';
-import {readHeatmapCells} from './marks/heatmapGL';
+import {readHeatmapCells} from './marks/heatmapHook';
 import {
   buildPointIndex,
   collectEligibleDots,
