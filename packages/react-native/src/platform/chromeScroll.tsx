@@ -765,10 +765,11 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
   setChromeScrollRest(source, subscribeRest);
-  // So does the reveal (internal/chromeScrollReveal): it scrolls the recorded scroll view so a window rect and the room
-  // under it sit inside the scroll view's visible frame, as ScreenScroll's reveal scroller does.
-  setChromeScrollReveal(source, {
-    reveal: (rect, below) =>
+  // The reveal also stays internal (internal/chromeScrollReveal). It scrolls the recorded scroll view so a window rect
+  // and the room under it sit inside the view's frame.
+  setChromeScrollReveal(
+    source,
+    (rect, below, animated) =>
       new Promise<boolean>(resolve => {
         const host = (
           current === null ? null : (scrollHostOf(current) ?? current)
@@ -783,14 +784,14 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         }
         host.measureInWindow((_x, y, _width, height) => {
           const shift = revealShift(rect, below, y, y + height);
-          if (shift <= 0 || !scrollTo(readOffset() + shift, true)) {
+          if (shift <= 0 || !scrollTo(readOffset() + shift, animated)) {
             resolve(false);
             return;
           }
-          setTimeout(() => resolve(true), REVEAL_SETTLE_MS);
+          setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
         });
       }),
-  });
+  );
   return source;
 }
 

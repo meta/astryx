@@ -10,6 +10,8 @@ import React from 'react';
 import {Dimensions, StyleSheet, Text} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
+import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {BottomSheet} from '../BottomSheet/BottomSheet';
 import * as a11y from '../internal/a11y';
 import {renderWithTheme} from '../../test/render';
 import {findByTestID} from '../../test/tree';
@@ -75,8 +77,15 @@ function mount(
   trees.push(tree);
   const wrapper = findByTestID(tree.root, 'p');
   const owner = wrapper.instance ? wrapper : wrapper.parent!;
-  (owner.instance as {measureInWindow: Measure}).measureInWindow = callback =>
+  const host = owner.instance as {
+    measureInWindow: Measure;
+    measureLayout: (relative: unknown, success: Parameters<Measure>[0]) => void;
+  };
+  host.measureInWindow = callback =>
     callback(FIELD.x, fieldTop, FIELD.width, FIELD.height);
+  // Inside the screen's scroll view: the trigger measures against it.
+  host.measureLayout = (_relative, success) =>
+    success(FIELD.x, fieldTop, FIELD.width, FIELD.height);
   const tap = () => {
     act(() =>
       wrapper.props.onTouchStart({
@@ -193,26 +202,122 @@ describe('a popover whose content fits neither side', () => {
     expect(below).toBeGreaterThan(tall);
   });
 
+  /** A chrome scroll source fed by a scroll view filling the window; `scrollTo` records its calls. */
+  function fedSource() {
+    const {height: H, width: W} = Dimensions.get('window');
+    const source = createChromeScroll();
+    const scrollTo = jest.fn();
+    act(() =>
+      source.scrollViewRef({
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(0, 0, W, H),
+        scrollTo,
+      }),
+    );
+    return {source, scrollTo};
+  }
+
   it("a screen whose scroll view takes useScreenScrollProps (no reveal provider): the sheet scrolls it through the screen's chrome scroll source", () => {
     jest.useFakeTimers();
     try {
-      const {height: H, width: W} = Dimensions.get('window');
-      const source = createChromeScroll();
-      const scrollTo = jest.fn();
-      act(() =>
-        source.scrollViewRef({
-          measureInWindow: (callback: Parameters<Measure>[0]) =>
-            callback(0, 0, W, H),
-          scrollTo,
-        }),
-      );
+      const {height: H} = Dimensions.get('window');
+      const {source, scrollTo} = fedSource();
       const {tree} = mount(midTop, null, source);
       layOut(tree.root, tall);
       expect(sheets(tree.root)).toHaveLength(1);
       expect(scrollTo).toHaveBeenCalledTimes(1);
-      const [{y}] = scrollTo.mock.calls[0] as [{y: number}];
+      const [{y, animated}] = scrollTo.mock.calls[0] as [
+        {y: number; animated: boolean},
+      ];
+      expect(animated).toBe(true);
       // The field's bottom plus the sheet's room clears the scroll view's bottom (8 dp margin).
       expect(midTop + FIELD.height - y).toBeLessThanOrEqual(H - tall - 8);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('Reduce Motion: the chrome scroll source jumps (no animation, no settle wait)', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const {source, scrollTo} = fedSource();
+      const {tree} = mount(midTop, null, source);
+      await act(async () => {});
+      layOut(tree.root, tall);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(
+        (scrollTo.mock.calls[0] as [{animated: boolean}])[0].animated,
+      ).toBe(false);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('a date field inside a modal BottomSheet on the screen: its calendar sheet leaves the page behind the modal alone', () => {
+    jest.useFakeTimers();
+    try {
+      const {source, scrollTo} = fedSource();
+      const tree = renderWithTheme(
+        <ChromeScrollProvider source={source}>
+          <LayerProvider id="layers">
+            <BottomSheet isOpen onOpenChange={() => undefined} label="Form">
+              <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+                <Button label="Due date" variant="secondary" />
+              </Popover>
+            </BottomSheet>
+          </LayerProvider>
+        </ChromeScrollProvider>,
+      );
+      trees.push(tree);
+      // In the modal's own window the trigger does not measure against the page's scroll view (measureLayout fails).
+      const wrapper = findByTestID(tree.root, 'p');
+      const owner = wrapper.instance ? wrapper : wrapper.parent!;
+      const host = owner.instance as {
+        measureInWindow: Measure;
+        measureLayout: (
+          relative: unknown,
+          success: unknown,
+          fail: () => void,
+        ) => void;
+      };
+      host.measureInWindow = callback =>
+        callback(FIELD.x, midTop, FIELD.width, FIELD.height);
+      host.measureLayout = (_relative, _success, fail) => fail();
+      act(() =>
+        wrapper.props.onTouchStart({
+          nativeEvent: {pageX: 20, pageY: midTop + 10, touches: [{}]},
+        }),
+      );
+      act(() => wrapper.props.onTouchEnd({nativeEvent: {}}));
+      const surface = tree.root.findAll(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function' &&
+          typeof node.props.onTouchStart === 'function' &&
+          StyleSheet.flatten(node.props.style)?.position === 'absolute' &&
+          node.findAll(
+            child =>
+              typeof child.type === 'string' &&
+              child.props.testID === 'p-surface',
+          ).length > 0,
+      )[0]!;
+      act(() =>
+        surface.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 240, height: tall}},
+        }),
+      );
+      // The calendar opened as a sheet of its own (stacked on the form's).
+      expect(surface.parent).toBeNull();
+      expect(
+        tree.root.findAll(
+          node =>
+            typeof node.type === 'string' && node.props.testID === 'p-surface',
+        ).length,
+      ).toBeGreaterThan(0);
+      act(() => {
+        jest.runAllTimers();
+      });
+      expect(scrollTo).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
     }

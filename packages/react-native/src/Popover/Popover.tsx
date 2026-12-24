@@ -62,6 +62,7 @@ import {useProvidedChromeScroll} from '../platform/chromeScroll';
 import {MIN_TOUCH_TARGET} from '../platform/constants';
 import {useInsets} from '../platform/insets';
 import {useRevealScrollerContext} from '../platform/keyboardReveal';
+import {useMotion} from '../platform/useMotion';
 import {useAssistiveTechnologyEnabled} from '../platform/useSystemSettings';
 import {spaceValue} from '../Stack/Stack.styles';
 import {TOOLTIP_TOUCH_SLOP} from '../Tooltip/Tooltip.styles';
@@ -180,10 +181,9 @@ export function Popover({
         : null;
   }
   wasOpen.current = open;
-  // On a compact window a popover whose content fits neither side of its trigger opens as the bottom sheet instead of
-  // sliding over the trigger, so the trigger stays in view. Decided as it opens, before the surface shows; a popover
-  // already on screen whose room shrinks (a bar returns) stays a popover and slides: switching then would move focus
-  // and the content mid-interaction.
+  // On a compact window, content that fits neither side opens as the bottom sheet, so the trigger stays in view. The
+  // choice is made once, before the surface shows. A popover already on screen stays a popover when its room shrinks:
+  // a switch then would move focus and remount the content.
   const [noSideSheet, setNoSideSheet] = React.useState(false);
   if (!open && noSideSheet) {
     setNoSideSheet(false);
@@ -406,14 +406,13 @@ export function Popover({
     open && (!isSheet || noSideSheet),
   );
 
-  // The sheet hugs the same content under its head and over the window's bottom inset. Its head is the handle strip
-  // (BottomSheet.styles `handle.strip`, space.s6) and the close row tucked up into it (a 44 dp target, `close.row`'s
-  // marginTop). Scrolling the trigger up by what the sheet takes keeps it in view above the sheet (a no-op where
-  // nothing scrolls).
-  // A screen whose scroll view takes useScreenScrollProps has no reveal provider: its chrome scroll source reveals.
+  // The sheet hugs the same content. Its head is the handle strip (BottomSheet.styles `handle.strip`) and the close row
+  // tucked up into it (a 44 dp target). The page scrolls the trigger up by what the sheet takes, as far as it can.
+  // Without a reveal provider (a screen whose scroll view takes useScreenScrollProps) the chrome scroll source scrolls,
+  // but only a trigger inside its scroll view: a trigger in a modal sheet or dialog leaves the page behind it alone.
   const chromeSource = useProvidedChromeScroll();
-  const scroller =
-    useRevealScrollerContext() ?? chromeScrollReveal(chromeSource);
+  const provided = useRevealScrollerContext();
+  const reduced = useMotion().reduced;
   const naturalHeight = React.useRef(0);
   const onNaturalHeight = React.useCallback((height: number) => {
     naturalHeight.current = height;
@@ -432,10 +431,27 @@ export function Popover({
     opening.current = null;
     setNoSideSheet(true);
     const below = naturalHeight.current + sheetRoom;
-    anchor.ref.current?.measureInWindow((x, y, width, height) => {
-      void scroller?.reveal({x, y, width, height}, below);
-    });
-  }, [srTrigger, scroller, sheetRoom, anchor.ref]);
+    const node = anchor.ref.current;
+    if (node === null) {
+      return;
+    }
+    if (provided !== null) {
+      node.measureInWindow((x, y, width, height) => {
+        void provided.reveal({x, y, width, height}, below);
+      });
+      return;
+    }
+    const reveal = chromeScrollReveal(chromeSource);
+    if (chromeSource === null || reveal === null) {
+      return;
+    }
+    // measureInContent calls back only when the trigger measures against the source's scroll view.
+    chromeSource.measureInContent(node, () =>
+      node.measureInWindow((x, y, width, height) => {
+        void reveal({x, y, width, height}, below, !reduced);
+      }),
+    );
+  }, [srTrigger, provided, chromeSource, reduced, sheetRoom, anchor.ref]);
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === 'activate') {
       setOpen(!openRef.current);
