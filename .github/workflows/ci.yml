@@ -3004,7 +3004,7 @@ jobs:
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
-          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, its API delta was unavailable, or a new Core component or hook page shows no docsite example. Its log names each item and what to do (spec:AST-017 FR7, DEC-36; architecture:knowledge-contracts INV34)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -3741,6 +3741,17 @@ jobs:
             --base-surface .api-surface-released --base-record "$record" --out .api-released
           cp .api-released/api-changes.json api-changes-released.json
 
+      # What each docsite page shows, for breaking-changeset's check that a new
+      # Core component or hook has a docsite example. It writes only the
+      # example index and the registries it reads.
+      - name: Write the docsite example index
+        if: steps.scope.outputs.tooling_only != 'true' && steps.api-report.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          node apps/docsite/scripts/generate-data.mjs --example-index-only
+          cp apps/docsite/src/generated/docsite-example-index.json .
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3753,6 +3764,7 @@ jobs:
             api-changes.json
             api-changes-released.json
             api-changes.md
+            docsite-example-index.json
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
           retention-days: 3
@@ -4001,6 +4013,15 @@ jobs:
             --merge-base "$MERGE_BASE" --base HEAD^1 --head HEAD \
             --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
             --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
+
+      # A Core component or hook page whose docs file this pull request adds
+      # needs an example (knowledge-contracts INV34). HEAD^1 is the base of the
+      # merge commit this job checks out, and HEAD^2 the pull request's head.
+      # With no example index, this step fails, unless the head's docsite
+      # generator predates the index: then it passes with a notice.
+      - name: Require a docsite example for a new Core component or hook
+        timeout-minutes: 1
+        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --head HEAD^2 --index docsite-example-index.json
 
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
