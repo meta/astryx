@@ -173,9 +173,12 @@ describe('where runs wait', () => {
     const [stop] = job.steps;
     expect(stop['continue-on-error']).toBeUndefined();
     expect(stop.run).toContain('CI is full: re-run all jobs or push later.');
-    // It cancels the run when its token can, and fails either way.
-    expect(stop.run).toContain('gh run cancel "$GITHUB_RUN_ID"');
-    expect(stop.run.trim().split('\n').at(-1)).toBe('exit 1');
+    // It cancels the run when its token can, and fails nothing either way
+    // (spec:AST-030 FR7; ci-stopped-run.test.mjs runs it).
+    expect(stop.run).toContain(
+      'gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true',
+    );
+    expect(stop.run).not.toContain('exit 1');
     // It reads who applied a release-critical label.
     expect(admission.permissions).toEqual({
       actions: 'read',
@@ -190,20 +193,15 @@ describe('where runs wait', () => {
   it("holds a fork's run that CI is full for, which cannot cancel itself, in every required context", () => {
     const ROOM_FULL = "needs.room.outputs.full == 'true'";
     const EITHER_FULL = `${ROOM_FULL} || needs.admission.outputs.full == 'true'`;
-    const isStop = (step, condition = ROOM_FULL) =>
-      step.name === 'Stop when CI is full' &&
-      step.if === condition &&
-      step.run.includes('CI is full: re-run all jobs or push later.') &&
-      step.run.trim().endsWith('exit 1') &&
-      step['continue-on-error'] === undefined;
-    // Admission fails first, so every job behind it without its own status
-    // rule skips; at its longest wait it fails after the wait.
-    expect(isStop(admission.steps[0])).toBe(true);
-    const last = admission.steps.at(-1);
+    // Room's stop skips admission, so no job behind it is admitted; at its
+    // longest wait admission says why and admits nothing (`go` stays empty).
+    // On a pull request neither fails (ci-stopped-run.test.mjs runs them).
+    expect(String(admission.if)).toContain(`needs.room.outputs.full != 'true'`);
+    const last = admission.steps.at(-2);
     expect(last.name).toBe('Stop when CI is full at the longest wait');
     expect(last.if).toBe("steps.rest.outputs.full == 'true'");
     expect(last.run).toContain('CI is full: re-run all jobs or push later.');
-    expect(last.run.trim().endsWith('exit 1')).toBe(true);
+    expect(admission.steps.at(-1).if).toBe("steps.rest.outputs.full != 'true'");
     // The required contexts run before any work, whichever wait found CI
     // full, and report under their waiting name: the required check stays
     // expected, never failed and never passed.
@@ -244,7 +242,7 @@ describe('where runs wait', () => {
       );
     const FULL_GUARD = "needs.admission.outputs.full != 'true'";
     const ADMITTED =
-      /needs\.(admission|run-labels)\.result == 'success'|needs\.run-labels\.outputs\./;
+      /needs\.admission\.outputs\.go == 'true'|needs\.run-labels\.result == 'success'|needs\.run-labels\.outputs\./;
     const DISPATCH_ONLY =
       /^(always\(\) && )?\(?github\.event_name == 'workflow_dispatch' && inputs\.operation == '(release-check|webkit-weekly)'/;
     // Its every step after the runner pick reads native-swift-runner's
@@ -257,7 +255,7 @@ describe('where runs wait', () => {
     ];
     expect(ADMITTED.test(String(ci.jobs['run-labels'].if))).toBe(true);
     expect(String(ci.jobs['run-labels'].if)).toContain(
-      "needs.admission.result == 'success'",
+      "needs.admission.outputs.go == 'true'",
     );
     const guarded = [];
     for (const [id, job] of Object.entries(ci.jobs)) {
@@ -303,15 +301,17 @@ describe('where runs wait', () => {
     ]);
   });
 
-  it('makes a re-run of the failed jobs wait again after a stop for no room', () => {
+  it('makes a re-run wait again after a stop for no room', () => {
     const room = ci.jobs.room;
-    // A stop for no room fails room itself, so a re-run of the failed jobs
-    // repeats room's look instead of reusing its earlier result.
+    // A main or release check's stop for no room fails room itself, so a
+    // re-run of the failed jobs repeats room's look instead of reusing its
+    // earlier result. A pull request's stop fails no job (spec:AST-030 FR7),
+    // so its message asks for a re-run of all jobs.
     const stop = room.steps.at(-1);
     expect(stop.name).toBe('Stop when CI is full');
     expect(stop.if).toBe("steps.room.outputs.full == 'true'");
     expect(stop.run).toContain('CI is full: re-run all jobs or push later.');
-    expect(stop.run.trim().endsWith('exit 1')).toBe(true);
+    expect(stop.run).toMatch(/else\n[^\n]*::error[^\n]*\n\s*exit 1\n\s*fi\s*$/);
     // A re-run of admission alone carries on no earlier attempt's clock: it
     // waits for the whole run from its own start.
     expect(room.outputs.attempt).toBe('${{ github.run_attempt }}');
@@ -324,7 +324,10 @@ describe('where runs wait', () => {
     // The pull-request gate every job carries: a draft or an unlabelled fork
     // runs no CI (FR17). Every other event is admitted.
     expect(ci.jobs.room.if).toBe(PR_CI_GATE);
-    expect(admission.if).toBe(PR_CI_GATE);
+    // A run room stopped waits no further.
+    expect(admission.if).toBe(
+      `${PR_CI_GATE} && (needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true')`,
+    );
     expect(needsOf(ci.jobs.room)).toEqual([]);
     // Whatever a wait does, a lookup error or its own time limit, its job
     // succeeds, and it finishes before the job's own limit. Only a run CI is
@@ -370,12 +373,12 @@ describe('where runs wait', () => {
     expect(
       withoutCheckoutRetries(admission.steps).filter(step => step !== wait),
     ).toEqual([
-      expect.objectContaining({name: 'Stop when CI is full'}),
       expect.objectContaining({uses: 'actions/checkout@v7'}),
       expect.objectContaining({name: WIDE_STEP}),
       expect.objectContaining({
         name: 'Stop when CI is full at the longest wait',
       }),
+      expect.objectContaining({name: 'Admit the run', id: 'go'}),
     ]);
     // Room's only other steps: its checkout, its head check and stop for a
     // superseded head (superseded-runs.test.mjs), the Node leg plan and the
@@ -1742,7 +1745,7 @@ describe('ci admission', () => {
       id,
       endedAt,
       waited,
-      {jobs = 12, admission = 'success'} = {},
+      {jobs = 12, admission = 'success', turnedAway = false} = {},
     ) => ({
       id,
       status: 'in_progress',
@@ -1767,7 +1770,23 @@ describe('ci admission', () => {
               name: 'admission',
               status: 'completed',
               conclusion: admission,
-              steps: [],
+              // A pull-request run admission turned away at its longest wait
+              // ends in success: its stop step said why and failed nothing
+              // (spec:AST-030 FR7).
+              steps: turnedAway
+                ? [
+                    {
+                      name: 'Stop when CI is full at the longest wait',
+                      status: 'completed',
+                      conclusion: 'success',
+                    },
+                    {
+                      name: 'Admit the run',
+                      status: 'completed',
+                      conclusion: 'skipped',
+                    },
+                  ]
+                : [],
             },
         ...busy(jobs),
       ],
@@ -1862,6 +1881,9 @@ describe('ci admission', () => {
         startedRun(83, 9, 6),
         // A run CI was full for: its admission failed, so it never started.
         startedRun(84, 9, 12, {admission: 'failure'}),
+        // A pull-request run admission turned away: its admission succeeded
+        // without admitting it, so it never started either.
+        startedRun(87, 9, 12, {turnedAway: true}),
         // A main check that waited its longest.
         {...startedRun(85, 9, 15), event: 'workflow_dispatch'},
       ]);
