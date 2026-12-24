@@ -30,6 +30,7 @@ import {
   openStory,
   touchDriver,
   withStorybook,
+  writeEvidence,
 } from '@astryxdesign/interaction-harness';
 
 const storybook = withStorybook(test);
@@ -80,9 +81,13 @@ async function actions(page: Page): Promise<ActionBox[]> {
   );
 }
 
+function browserName(page: Page): string {
+  return page.context().browser()?.browserType().name() ?? 'browser';
+}
+
 /**
  * The labels Tab reaches from the first action, in order. With `shots`, each
- * step's focus is attached to the report as a picture of the alert.
+ * step's focus is saved as interaction evidence, a picture of the alert.
  */
 async function tabOrder(
   page: Page,
@@ -90,7 +95,9 @@ async function tabOrder(
 ): Promise<string[]> {
   const labels: string[] = [];
   await page.evaluate(() => {
-    const before = document.createElement('button');
+    const before =
+      document.getElementById('before-alert') ??
+      document.createElement('button');
     before.id = 'before-alert';
     before.textContent = 'before';
     document.body.prepend(before);
@@ -110,17 +117,19 @@ async function tabOrder(
     labels.push(label);
     if (shots != null) {
       const alert = page.locator('#storybook-root [role="group"]').first();
-      await shots.testInfo.attach(`${shots.name} tab ${i + 1}: ${label}`, {
-        body: await alert.screenshot(),
-        contentType: 'image/png',
-      });
+      await writeEvidence(
+        `tab-order/alertdialog-${shots.name}.${browserName(page)}`,
+        {[`tab-${i + 1}-${label}.png`]: await alert.screenshot()},
+        shots.testInfo,
+      );
     }
   }
   if (shots != null) {
-    shots.testInfo.annotations.push({
-      type: 'tab-order',
-      description: `${shots.name}: ${labels.join(' -> ')}`,
-    });
+    await writeEvidence(
+      `tab-order/alertdialog-${shots.name}.${browserName(page)}`,
+      {'order.txt': `${labels.join(' -> ')}\n`},
+      shots.testInfo,
+    );
   }
   return labels;
 }
