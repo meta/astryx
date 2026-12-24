@@ -160,7 +160,7 @@ one inside a Dialog, Drawer, or BottomSheet, keeps its own block spacing (FR2).
   screen reader that reaches it, including as a browser-made Tab stop,
   announces it.
   A caller's `role` takes only the caller's `label` (AR1), so a single main
-  landmark relies on its role (`spec:AST-025` FR12). While it scrolls and its content holds no Tab stop, it is a Tab stop itself, so a keyboard reaches and scrolls it in every engine. While its content holds a Tab stop, Tab behavior is the browser's. A caller's `role` or `tabIndex` keeps its own behavior. Limit: a change to the content's Tab stops made only through an attribute (`disabled`, `tabindex`, `href`, `inert`) takes effect at the next change to its children or size.
+  landmark relies on its role (`spec:AST-025` FR12). While the region's content overflows it, the region is a Tab stop, as `component:ScrollableArea`'s scroll area is, so a keyboard reaches and scrolls it in every engine; a region that also holds controls is one more Tab stop before them. When it does not overflow, Tab behavior is the browser's. A caller's `role` or `tabIndex` keeps its own behavior.
 
 ## Design relationships
 

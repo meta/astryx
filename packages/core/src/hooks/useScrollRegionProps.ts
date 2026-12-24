@@ -5,9 +5,8 @@
 /**
  * @file useScrollRegionProps.ts
  * @input Whether a region may scroll, and the caller's role and label
- * @output useScrollRegionProps: a ref for the region, and the role,
- *   accessible name and Tab stop that the region carries while its content
- *   overflows
+ * @output useScrollRegionProps: a ref for the region, and the role and
+ *   accessible name that the region carries while its content overflows
  * @position Internal hook for LayoutContent, LayoutPanel and StackItem.
  *
  * SYNC: When modified, update:
@@ -47,11 +46,9 @@ export interface ScrollRegionProps {
  * The region's ref, role and accessible name. While the region may scroll
  * and its content overflows, it is a group named by the caller's `label`, or
  * by the translated "Content". A caller's `role` is kept with only the
- * caller's `label`: a single main landmark relies on its role alone. A
- * group whose content holds no Tab stop is one itself, so a keyboard reaches
- * and scrolls it where the browser makes no Tab stop of a scroller. When the
- * region does not scroll, the caller's own `role`, `label` and `tabIndex`
- * pass through unchanged.
+ * caller's `label`: a single main landmark relies on its role alone. When
+ * the region does not scroll, the caller's own `role` and `label` pass
+ * through unchanged.
  */
 export function useScrollRegionProps({
   isScrollable,
@@ -61,7 +58,6 @@ export function useScrollRegionProps({
 }: ScrollRegionOptions): ScrollRegionProps {
   const t = useComponentTranslator();
   const [overflows, setOverflows] = useState(false);
-  const [holdsTabStop, setHoldsTabStop] = useState(false);
   // A caller's role takes no default name, so its region is not observed.
   const hasRole = role != null;
   const ref = useCallback(
@@ -70,14 +66,7 @@ export function useScrollRegionProps({
         setOverflows(false);
         return undefined;
       }
-      return observeMainOverflow(
-        element,
-        (nextOverflows, nextHoldsTabStop) => {
-          setOverflows(nextOverflows);
-          setHoldsTabStop(nextHoldsTabStop === true);
-        },
-        true,
-      );
+      return observeMainOverflow(element, setOverflows);
     },
     [hasRole, isScrollable],
   );
@@ -87,6 +76,6 @@ export function useScrollRegionProps({
     role: role ?? (isGroup ? 'group' : undefined),
     'aria-label':
       label ?? (isGroup ? t('@astryx.scrollRegion.label') : undefined),
-    tabIndex: tabIndex ?? (isGroup && !holdsTabStop ? 0 : undefined),
+    tabIndex: tabIndex ?? (isGroup ? 0 : undefined),
   };
 }

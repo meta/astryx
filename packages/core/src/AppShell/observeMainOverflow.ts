@@ -7,9 +7,8 @@
  * @input A scroll container that holds its content as direct children with
  *   no wrapper: AppShell's main region under `height="fill"`, or a scrolling
  *   LayoutContent, LayoutPanel or StackItem
- * @output observeMainOverflow(main, onChange, readsTabStops): reports whether
- *   main's content overflows it on either axis, and when asked whether that
- *   content holds a Tab stop, once the browser first lays it out and on
+ * @output observeMainOverflow(main, onChange): reports whether main's content
+ *   overflows it on either axis, once the browser first lays it out and on
  *   every change, and returns the function that stops observing
  * @position Internal and never exported. AppShell makes main a
  *   keyboard stop only while it overflows. useScrollRegionProps names a
@@ -28,7 +27,6 @@ import {
   measureLogicalScrollAxis,
 } from '../hooks/scrollGeometry';
 import {observeMutations} from '../utils/sharedMutationObserver';
-import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {
   observeResizeAfterLayout,
   splitFirstResizeDelivery,
@@ -62,14 +60,12 @@ const CONTENT_MUTATIONS: MutationObserverInit = {
  */
 export function observeMainOverflow(
   main: HTMLElement,
-  onChange: (overflows: boolean, holdsTabStop?: boolean) => void,
-  readsTabStops = false,
+  onChange: (overflows: boolean) => void,
 ): () => void {
   let isActive = true;
   let frame: number | null = null;
   let task: ReturnType<typeof setTimeout> | null = null;
   let overflows: boolean | null = null;
-  let holdsTabStop = false;
   // Before the first notification, a signal reads nothing: the layout that
   // the notification follows includes the change.
   let isLaidOut = false;
@@ -95,22 +91,9 @@ export function observeMainOverflow(
       return;
     }
     const next = inline.isScrollable || block.isScrollable;
-    // The same content mutations that change the overflow add and remove
-    // links and controls, so the content's Tab stops are read here too.
-    const nextHoldsTabStop =
-      readsTabStops &&
-      [...main.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].some(
-        element =>
-          element.tabIndex >= 0 && element.closest('[hidden], [inert]') == null,
-      );
-    if (next !== overflows || nextHoldsTabStop !== holdsTabStop) {
+    if (next !== overflows) {
       overflows = next;
-      holdsTabStop = nextHoldsTabStop;
-      if (readsTabStops) {
-        onChange(next, nextHoldsTabStop);
-      } else {
-        onChange(next);
-      }
+      onChange(next);
     }
   };
 

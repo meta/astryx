@@ -23,17 +23,14 @@ const observers = vi.hoisted(
   () =>
     new Map<
       Element,
-      {
-        onChange: (overflows: boolean, holdsTabStop?: boolean) => void;
-        stopped: boolean;
-      }
+      {onChange: (overflows: boolean) => void; stopped: boolean}
     >(),
 );
 
 vi.mock('../AppShell/observeMainOverflow', () => ({
   observeMainOverflow: (
     element: Element,
-    onChange: (overflows: boolean, holdsTabStop?: boolean) => void,
+    onChange: (overflows: boolean) => void,
   ) => {
     const entry = {onChange, stopped: false};
     observers.set(element, entry);
@@ -48,7 +45,7 @@ function setOverflow(element: Element, overflows: boolean) {
   if (entry == null) {
     throw new Error('the region is not observed');
   }
-  act(() => entry.onChange(overflows, false));
+  act(() => entry.onChange(overflows));
 }
 
 afterEach(() => {
@@ -151,17 +148,6 @@ describe('a scrolling LayoutContent', () => {
       </LayoutContent>,
     );
     expect(screen.getByTestId('region')).not.toHaveAttribute('tabindex');
-  });
-
-  it('is no Tab stop while its content holds one', () => {
-    render(<LayoutContent data-testid="region">Body</LayoutContent>);
-    const region = screen.getByTestId('region');
-    const entry = observers.get(region);
-    act(() => entry?.onChange(true, true));
-    expect(region).toHaveAttribute('role', 'group');
-    expect(region).not.toHaveAttribute('tabindex');
-    act(() => entry?.onChange(true, false));
-    expect(region).toHaveAttribute('tabindex', '0');
   });
 
   it("still gives the caller's ref the root, and stops observing on unmount", () => {
