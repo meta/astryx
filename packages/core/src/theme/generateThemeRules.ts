@@ -188,6 +188,20 @@ function mediaDarkPageIs(side: MediaSide): string {
     : own;
 }
 
+/**
+ * Whether a theme's `tooltip` rules color the tooltip themselves: a fill, a
+ * text color, or a text or icon role.
+ */
+function colorsOwnTooltip(components: ComponentStyleMap | undefined): boolean {
+  const rules = components?.tooltip;
+  return (
+    rules != null &&
+    /"(background(Color)?|color|--color-(text|icon)-[\w-]+)"\s*:/.test(
+      JSON.stringify(rules),
+    )
+  );
+}
+
 /** The side a surface key draws. */
 function sideOf(surface: MediaSurface): MediaSide {
   return surface.split('@')[0] as MediaSide;
@@ -3467,15 +3481,19 @@ export function generateThemeCSS(
  * entry point (runtime CSS and `astryx theme build`) writes the same rules.
  */
 function withInvertedSides<R>(
-  theme: Pick<ThemeRuleSource, 'tokens' | 'localTokens'>,
+  theme: Pick<ThemeRuleSource, 'tokens' | 'localTokens' | 'components'>,
   generate: () => R,
 ): R {
   const previousSides = invertedSides;
   const resolved = resolveModes({...theme.localTokens, ...theme.tokens});
-  invertedSides = {
-    light: invertedSideIn(resolved.light, '--color-background-inverted'),
-    dark: invertedSideIn(resolved.dark, '--color-background-inverted'),
-  };
+  // A theme that colors the tooltip itself keeps its colors, so no surface is
+  // marked from the inverted fill.
+  invertedSides = colorsOwnTooltip(theme.components)
+    ? null
+    : {
+        light: invertedSideIn(resolved.light, '--color-background-inverted'),
+        dark: invertedSideIn(resolved.dark, '--color-background-inverted'),
+      };
   try {
     return generate();
   } finally {

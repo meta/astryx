@@ -3072,6 +3072,40 @@ describe('a media surface that flips with the page', () => {
       }),
     ).component;
     expect(unread).not.toContain('[data-astryx-media="inverted"]');
+    // A theme that colors the tooltip itself keeps its colors: a fill...
+    const ownFill = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-own-tooltip-fill',
+        tokens: KEEPS_SIDE,
+        components: {
+          tooltip: {base: {backgroundColor: '#f9bc43', color: '#183508'}},
+        },
+      }),
+    ).component;
+    expect(ownFill).not.toContain('[data-astryx-media="inverted"]');
+    // So does one that sets only the tooltip's text color, or a text role.
+    for (const base of [
+      {color: '#1d1d1f'},
+      {'--color-text-primary': 'currentColor'},
+    ] as Record<string, string>[]) {
+      const ownText = generateThemeCSS(
+        defineTheme({
+          name: 'inverted-own-tooltip-text',
+          tokens: KEEPS_SIDE,
+          components: {tooltip: {base}},
+        }),
+      ).component;
+      expect(ownText).not.toContain('[data-astryx-media="inverted"]');
+    }
+    // A tooltip rule that colors nothing keeps the match.
+    const sizeOnly = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-tooltip-size',
+        tokens: KEEPS_SIDE,
+        components: {tooltip: {base: {borderRadius: '4px'}}},
+      }),
+    ).component;
+    expect(sizeOnly).toContain('[data-astryx-media="inverted"]');
   });
 
   it('draws a root color-mode block by the side a flipped surface takes on a dark page', () => {

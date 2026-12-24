@@ -359,7 +359,9 @@ var(--text-body-leading)` for its own theme (`component:Theme` FR1), so text
   dark-page side, and inside a light one the light-page side. The added match
   carries the weight of a surface's own side selector, so no other rule's
   order changes. A theme whose inverted fill the compiler cannot read in a
-  mode writes no such match, and the marked surface keeps the page's tokens.
+  mode, or whose `tooltip` rules color the tooltip themselves (a fill, a text
+  color, or a text or icon role), writes no such match, and the marked surface
+  keeps the page's tokens.
   `Tooltip/useTooltip.tsx` marks the tooltip's content.
 
 This record does not own:
