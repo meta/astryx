@@ -171,27 +171,18 @@ No visual representation is owned by this hook. The field's look is
 ### DEC-1 — A mask is a hook that returns props to spread, with a `#` pattern and raw values
 
 **Reference:** `module:TextInput/useInputMask/DEC-1`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment)
+**Decider:** `cixzhang`, `2026-08-15` (public comment)
 
-The owner said: "Not a component.", "Not a TextInput prop either.", "Masking is
-rare and opinionated, and TextInput should stay light.", "So: a `useInputMask`
-hook that returns props to spread, following
-`useInputContainer`/`useClickableContainer`.", and "Raw digits in and out — the
-parens never reach the form. Going straight to `{pattern}` rather than named
-masks, per your note above."
+A mask is not a component and not a `TextInput` prop: masking is rare and opinionated, and TextInput stays light. It is a `useInputMask` hook that returns props to spread, like `useInputContainer` and `useClickableContainer`. Raw digits go in and come out, so the separators never reach the form, and the mask is a `{pattern}`, not a named mask.
 
-Rejected: an input-mask component and a `TextInput` mask prop, in the owner's
-words above.
+Rejected: an input-mask component and a `TextInput` mask prop.
 
 ### DEC-2 — Formatting is pure and the hook is controlled only
 
 **Reference:** `module:TextInput/useInputMask/DEC-2`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment)
+**Decider:** `cixzhang`, `2026-08-15` (public comment)
 
-The owner said: "Keep formatting pure and render-time — `format(value, mask)`
-with no DOM access — so server HTML matches first client render; all imperative
-work stays in event handlers, which never run on the server." and "Explicit
-patterns and controlled-only keep this boring."
+Formatting is pure and runs at render, `format(value, mask)` with no DOM access, so the server HTML matches the first client render; all imperative work stays in event handlers, which never run on the server. Explicit patterns and controlled-only entry keep the hook simple.
 
 Rejected: separators from `Intl` or the locale, and uncontrolled or
 `defaultValue` entry, which break hydration.
@@ -199,21 +190,16 @@ Rejected: separators from `Intl` or the locale, and uncontrolled or
 ### DEC-3 — The change event corrects the DOM, with no layout effect
 
 **Reference:** `module:TextInput/useInputMask/DEC-3`
-**Decider:** `cixzhang`, `2026-08-15 13:43 PT` (public comment)
+**Decider:** `cixzhang`, `2026-08-15` (public comment)
 
-The owner said: "No layout effect.", "Correct the DOM inside the change event,
-while the caret is still the browser's own edit", "No ref, no pending-caret
-state.", "Share the pending-input cycle.", and "Worth a test either way: a
-parent that ignores `onChange`."
+There is no layout effect. The change event corrects the DOM while the caret is still the browser's own edit, with no ref and no pending-caret state, and it shares the pending-input cycle. A test covers a parent that ignores `onChange`.
 
 Rejected: a layout effect that restores the caret after the commit.
 
-### DEC-4 — The returned shape follows the owner's outcomes and the system's rules
+### DEC-4 — The returned shape follows DEC-1, DEC-3 and the system's rules
 
 **Reference:** `module:TextInput/useInputMask/DEC-4`
-**Decider:** Specs consistency ruling, `2026-12-05`, applying DEC-1, DEC-3,
-`architecture:public-component-api` INV21 and INV22, and `component:TextInput`'s
-`onChange`
+**Decider:** none of its own; it follows DEC-1 and DEC-3, `architecture:public-component-api` INV21 and INV22, and `component:TextInput`'s `onChange`
 
 The returned props hold only what the hook sets, with no `ref`, so the type
 promises nothing the hook does not deliver (DEC-3, INV21). The raw value posts
