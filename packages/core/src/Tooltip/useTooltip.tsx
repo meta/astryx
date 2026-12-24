@@ -145,14 +145,14 @@ const styles = stylex.create({
   container: {
     backgroundColor: colorVars['--color-background-inverted'],
     color: colorVars['--color-background-surface'],
-    // Without a side from the theme, content takes the tooltip's text color.
+    // Under a theme without side rules for the inverted fill, text and icons
+    // take the tooltip's own text color.
     [colorVars['--color-text-primary']]: 'currentColor',
     [colorVars['--color-text-secondary']]: 'currentColor',
     [colorVars['--color-text-accent']]: 'currentColor',
     [colorVars['--color-icon-primary']]: 'currentColor',
     [colorVars['--color-icon-secondary']]: 'currentColor',
     [colorVars['--color-icon-accent']]: 'currentColor',
-    [colorVars['--color-accent']]: 'currentColor',
     borderRadius: radiusVars['--radius-container'],
     // Typography
     fontFamily: typographyVars['--font-family-body'],
@@ -161,7 +161,8 @@ const styles = stylex.create({
   },
   // Position-based margin styles
   // Content wrapper for padding
-  // One text color inside, and a muted fill that reads on either side.
+  // One text color inside: the side's primary text. Inline code's chip takes
+  // a tint of it.
   side: {
     display: 'contents',
     [colorVars['--color-text-secondary']]: colorVars['--color-text-primary'],
@@ -172,8 +173,7 @@ const styles = stylex.create({
     [colorVars['--color-background-muted']]:
       `color-mix(in srgb, ${colorVars['--color-text-primary']} 16%, transparent)`,
   },
-  // The theme's rules for its inverted fill's side set the tokens inside:
-  // color-scheme, text, icons and accent. Text takes that side's color.
+  // The theme's rules for its inverted fill's side set the tokens inside.
   content: {
     color: colorVars['--color-text-primary'],
     paddingBlockStart: spacingVars['--spacing-1'],

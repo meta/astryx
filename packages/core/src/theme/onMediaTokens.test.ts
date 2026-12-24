@@ -2,7 +2,13 @@
 
 import {describe, it, expect, beforeAll} from 'vitest';
 import {defineTheme} from './defineTheme';
-import {generateOnMediaCSS} from './generateThemeRules';
+import {generateOnMediaCSS as generateOnMediaCSSWithInverted} from './generateThemeRules';
+import {stripInvertedAlias} from './__tests__/stripInvertedAlias';
+
+// These tests read each side's own selectors.
+const generateOnMediaCSS = (
+  ...args: Parameters<typeof generateOnMediaCSSWithInverted>
+) => stripInvertedAlias(generateOnMediaCSSWithInverted(...args));
 import {
   defaultOnDarkTokens,
   defaultOnLightTokens,

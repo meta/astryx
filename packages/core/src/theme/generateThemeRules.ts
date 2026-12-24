@@ -1169,6 +1169,15 @@ export function generateThemeRules(
   theme: ThemeRuleSource,
   warnings?: string[],
 ): string[] {
+  return withInvertedSides(theme, () =>
+    generateThemeRulesOnce(theme, warnings),
+  );
+}
+
+function generateThemeRulesOnce(
+  theme: ThemeRuleSource,
+  warnings?: string[],
+): string[] {
   const parts: string[] = [];
   const sink = diagnosticSink(warnings);
 
@@ -2150,6 +2159,15 @@ export function generateThemeRulesSplit(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeRulesSplit {
+  return withInvertedSides(theme, () =>
+    generateThemeRulesSplitOnce(theme, warnings),
+  );
+}
+
+function generateThemeRulesSplitOnce(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeRulesSplit {
   const allRules = generateThemeRules(theme, warnings);
 
   const prose: string[] = [];
@@ -2652,6 +2670,15 @@ function overlappingRuleBlocks(
  * via onDark.components / onLight.components.
  */
 export function generateOnMediaCSS(
+  theme: DefinedTheme,
+  warnings?: string[],
+): string {
+  return withInvertedSides(theme, () =>
+    generateOnMediaCSSOnce(theme, warnings),
+  );
+}
+
+function generateOnMediaCSSOnce(
   theme: DefinedTheme,
   warnings?: string[],
 ): string {
@@ -3260,6 +3287,15 @@ export function generateAdaptationCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {
+  return withInvertedSides(theme, () =>
+    generateAdaptationCSSOnce(theme, warnings),
+  );
+}
+
+function generateAdaptationCSSOnce(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeCSSOutput {
   const sink = diagnosticSink(warnings);
   // Built themes can reach this compiler without passing through defineTheme.
   // Resolve retained metadata so width points remain observable through
@@ -3423,6 +3459,17 @@ export function generateThemeCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {
+  return withInvertedSides(theme, () => generateThemeCSSOnce(theme, warnings));
+}
+
+/**
+ * Runs `generate` with the sides the theme's inverted fill takes, so every
+ * entry point (runtime CSS and `astryx theme build`) writes the same rules.
+ */
+function withInvertedSides<R>(
+  theme: Pick<ThemeRuleSource, 'tokens' | 'localTokens'>,
+  generate: () => R,
+): R {
   const previousSides = invertedSides;
   const resolved = resolveModes({...theme.localTokens, ...theme.tokens});
   invertedSides = {
@@ -3430,7 +3477,7 @@ export function generateThemeCSS(
     dark: invertedSideIn(resolved.dark, '--color-background-inverted'),
   };
   try {
-    return generateThemeCSSOnce(theme, warnings);
+    return generate();
   } finally {
     invertedSides = previousSides;
   }

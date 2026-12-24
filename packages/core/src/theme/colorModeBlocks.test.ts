@@ -360,15 +360,12 @@ describe('color-mode blocks inside a surface a dark page flips', () => {
         },
       }),
     ).component;
-    // Generated alone, outside the theme's CSS, it marks no inverted surface.
-    const flipped =
-      ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"]';
     expect(
-      rulesWith(out, '#111111').some(rule => rule.includes(`${flipped} *`)),
+      rulesWith(out, '#111111').some(rule => rule.includes(`${FLIPPED} *`)),
     ).toBe(true);
     expect(
       rulesWith(out, '#ffffff').some(rule =>
-        rule.includes(`:where(:not(${flipped} *`),
+        rule.includes(`:where(:not(${FLIPPED} *`),
       ),
     ).toBe(true);
   });

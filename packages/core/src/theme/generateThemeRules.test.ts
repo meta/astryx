@@ -12,7 +12,7 @@ import {
   defineTheme,
   generateAdaptationCSS,
   generateThemeCSS,
-  generateOnMediaCSS,
+  generateOnMediaCSS as generateOnMediaCSSWithInverted,
   generateThemeRules,
   type DefinedTheme,
 } from './index';
@@ -22,6 +22,13 @@ import {inlinePaddingSides, radiusCorners} from './generateThemeRules';
  * Inverted surfaces that keep one side in both page modes, so a test about
  * other rules sees no dark-page scoping (INV21 has its own tests).
  */
+import {stripInvertedAlias} from './__tests__/stripInvertedAlias';
+
+// Most tests here read each side's own selectors.
+const generateOnMediaCSS = (
+  ...args: Parameters<typeof generateOnMediaCSSWithInverted>
+) => stripInvertedAlias(generateOnMediaCSSWithInverted(...args));
+
 const KEEPS_SIDE = {
   '--color-background-inverted': '#0a1317',
   '--color-background-error-inverted': '#a8071e',
