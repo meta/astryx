@@ -62,6 +62,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 // =============================================================================
 // Styles — only the interactive layer, Card handles everything else
@@ -522,6 +523,7 @@ export function ClickableCard({
           aria-label={label}
           aria-disabled={isDisabled || undefined}
           onClick={onClickProp}
+          onKeyDown={cancelHeldEnter}
           // Focusable while disabled (FR1), but inert (FR2).
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}

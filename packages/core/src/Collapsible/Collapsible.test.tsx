@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, within} from '@testing-library/react';
+import {fireEvent, render, screen, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {hasPressedArm} from '../__tests__/pressState';
 import {Collapsible} from './Collapsible';
@@ -665,5 +665,26 @@ describe('Collapsible close focus (AR4)', () => {
     elsewhere.focus();
     rerender(<Example isOpen />);
     expect(elsewhere).toHaveFocus();
+  });
+});
+
+describe('Collapsible — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it('cancels the repeated keydowns on the trigger and leaves the first one alone', () => {
+    render(<Collapsible trigger="Details">Body</Collapsible>);
+    const trigger = screen.getByRole('button', {name: 'Details'});
+    expect(fireEvent.keyDown(trigger, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(trigger, {key: 'Enter', repeat: true})).toBe(
+      false,
+    );
+  });
+
+  it('leaves the repeats of other keys alone', () => {
+    render(<Collapsible trigger="Details">Body</Collapsible>);
+    const trigger = screen.getByRole('button', {name: 'Details'});
+    expect(fireEvent.keyDown(trigger, {key: 'ArrowDown', repeat: true})).toBe(
+      true,
+    );
   });
 });

@@ -82,6 +82,7 @@ import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
@@ -1016,6 +1017,7 @@ export function Item({
           ref={actionButtonRef}
           type="button"
           onClick={onClick}
+          onKeyDown={cancelHeldEnter}
           aria-current={ariaCurrent}
           aria-disabled={isDisabled || undefined}
           {...(isDisabled
