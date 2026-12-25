@@ -35,6 +35,12 @@ import type {ChartValueFormat, SeriesDef, YBaseline} from './types';
 import type {ChartContext, ChartMargin, ChartPointerEvent} from './types';
 import {computeLayout} from './layout';
 import {
+  buildNearestX,
+  needsIndex,
+  scanNearestX,
+  type NearestX,
+} from './nearestX';
+import {
   ChartPointModeContext,
   ChartProvider,
   ChartValueTextContext,
@@ -46,11 +52,14 @@ import {
   HStack,
   VisuallyHidden,
   useLocale,
-  useTranslator,
   type BaseProps,
 } from '@astryxdesign/core';
 import {useDevWarning, useMergedRefs} from '@astryxdesign/core/hooks';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
 import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -71,7 +80,7 @@ import {
   fitAxisTitles,
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
-import {isBandScale} from './utils';
+import {isBandScale, whenIdle} from './utils';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -84,6 +93,9 @@ import {
   type ChartLabelRoomValue,
   type LabelRoomStore,
 } from './labelRoom';
+import english from './i18n/generated-english/Chart.generated';
+
+registerEnglishFallback(english);
 
 export interface ChartProps extends BaseProps<HTMLDivElement> {
   /** Ref forwarded to the root chart container. */
@@ -340,7 +352,7 @@ export function Chart({
   const titleRef = useRef<HTMLDivElement>(null);
   const [titleLabelInset, setTitleLabelInset] =
     useState<TitleLabelInset | null>(null);
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
   const noDataText = t('@astryx.chart.noData');
@@ -540,6 +552,7 @@ export function Chart({
   }, []);
 
   const pointerInputRef = useRef<ChartPointerInput | null>(null);
+  const nearestIndexRef = useRef<NearestX | null>(null);
   const pointModeValue = useMemo(
     () => ({series, inputRef: pointerInputRef}),
     [series],
@@ -564,22 +577,42 @@ export function Chart({
         buttons: e.buttons,
         pressure: e.pressure,
       };
-
-      // Find nearest point by x-distance only (full vertical column is the hover zone)
-      let nearest: ChartPointerEvent['nearest'] = null;
-      let bestXDist = Infinity;
-      for (const [seriesKey, points] of layout.resolved) {
-        for (const p of points) {
-          const xDist = Math.abs(p.px - cursor.x);
-          if (xDist < bestXDist) {
-            bestXDist = xDist;
-            nearest = {...p, seriesKey};
-          }
-        }
+      if (pointerHandlers.current.size === 0) {
+        return;
       }
-      dispatch({x: cursor.x, y: cursor.y, nearest, active: e.buttons > 0});
+
+      // The nearest point by x only: the full plot column is the hover zone.
+      // The ref holds only the current layout's index.
+      const index = nearestIndexRef.current;
+      dispatch({
+        x: cursor.x,
+        y: cursor.y,
+        nearest: index
+          ? index(cursor.x)
+          : scanNearestX(layout.resolved, cursor.x),
+        active: e.buttons > 0,
+      });
     },
     [layout.resolved, dispatch],
+  );
+
+  // A large layout builds its index when the browser is idle after its
+  // commit, so the first hover usually finds it ready. The cleanup cancels a
+  // build that has not run; a new layout drops the old index.
+  const scheduleNearestIndex = useCallback(
+    (eventLayer: SVGRectElement | null) => {
+      nearestIndexRef.current = null;
+      const resolved = layout.resolved;
+      if (!eventLayer || !needsIndex(resolved)) {
+        return undefined;
+      }
+      return whenIdle(() => {
+        if (pointerHandlers.current.size > 0) {
+          nearestIndexRef.current = buildNearestX(resolved);
+        }
+      });
+    },
+    [layout.resolved],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -915,6 +948,7 @@ export function Chart({
 
           {/* 4. Event capture + interactions */}
           <rect
+            ref={scheduleNearestIndex}
             x={0}
             y={0}
             width={innerWidth}
@@ -1049,7 +1083,7 @@ function ChartDataTable({
   label,
   textContext,
 }: ChartDataTableProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   if (data.length === 0 || columns.length === 0) {
     return null;
   }
