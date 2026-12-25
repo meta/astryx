@@ -89,9 +89,12 @@ function dependencies(job, result = 'success') {
 
 describe('CI baseline maintenance routing', () => {
   it('has explicit capture/release dispatch without a new workflow or test owner', () => {
+    // webkit-weekly runs only the WebKit proofs (ci-webkit-weekly.test.mjs).
     expect(workflow.on.workflow_dispatch.inputs.operation.options).toEqual([
       'capture',
       'release-check',
+      'interaction-full',
+      'webkit-weekly',
     ]);
     expect(visual.name).toBe('Stable visual regression');
     expect(visual['runs-on']).toContain(
@@ -180,7 +183,9 @@ describe('canonical capture and checked-in baseline separation', () => {
     expect(capture.run).not.toMatch(
       /--(?:sample|only|components|themes|max-shots|tiers)\b/,
     );
+    // actions: read lists main's release reports for the blocking decision.
     expect(visual.permissions).toEqual({
+      actions: 'read',
       contents: 'read',
       'pull-requests': 'read',
     });

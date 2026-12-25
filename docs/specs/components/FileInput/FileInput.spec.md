@@ -19,7 +19,8 @@ verified_by:
 modules: []
 families: [family:input-fields]
 design_specs: []
-architecture: [architecture:component-theming-surface]
+architecture:
+  [architecture:component-theming-surface, architecture:component-size-cascade]
 contributing: []
 system_specs: []
 ---
@@ -34,14 +35,18 @@ ownership for the upload affordance that FileInput paints through Icon.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes`
-- Compatibility class: additive public theming target; no existing target,
-  runtime default, DOM, prop, interaction, or accessibility behavior changes
+- Released default preserved: `no`; in dropzone mode an unset
+  `statusVariant` resolves to `detached` (FR6, DEC-2), and an unset `size`
+  inside a size provider takes the provider's size (FR7)
+- Compatibility class: additive public theming target and an additive `size`
+  prop; no other target, DOM, interaction, or accessibility behavior changes
+- FileInput gains `size`, a patch `[feat]`; unset, it follows a wrapping size
+  provider, else `md` (FR7)
 - Controlled/uncontrolled behavior: unchanged; FileInput remains controlled
 - Migration decision: `component:FileInput/DEC-1`
-- Dropzone status placement (FR6): the docs mark `attached` unsupported in
-  dropzone mode, and the released `attached` rendering stays until the next
-  minor release
+- Dropzone status placement (FR6): a dropzone defaults to `detached`; an
+  explicit `statusVariant="attached"` keeps the released attached rendering
+  until the next minor release (DEC-2)
 
 Consumer migration instructions belong in consumer docs and release notes.
 
@@ -52,6 +57,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The visible file-selection surface and its input/dropzone mode.
 - Whether, where, and at what default size the upload affordance appears.
 - Reflecting FileInput's mode on its locally owned theme targets.
+- Marking its drop zone, whose click opens the file chooser for the touch press check. FileInput writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and gives a tap on the drop zone to the drop zone's own click (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -60,25 +70,26 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Label, description, clear-control, and validation-message presentation — owned
   by `component:Field` and `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`.
-- A new prop, variant, icon slot, or custom property.
+- A prop other than `size` (FR7), a variant, an icon slot, or a custom property.
 
 ## Public concepts
 
-No consumer prop changes. The `file-input-icon` target gives themes a
+Consumers can set `size` (FR7). The `file-input-icon` target gives themes a
 same-element seam for the Upload icon and reflects the existing `mode` axis. The
-existing `file-input` target remains on the visible selection surface and keeps
-its `mode` and `status` axes.
+existing `file-input` target remains on the visible selection surface and
+reflects its `mode`, `size` and `status` axes.
 
 ## Behavioral and layout contract
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                        | Basis                                                                     | Review state                                 |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------- |
-| FR1 | The visible selection surface carries `file-input` and reflects the existing `mode` and resolved status.                                                                                                                                                                                                                                                                                                   | Current source, public docs, and focused tests                            | Verified current behavior                    |
-| FR2 | When not loading, input mode renders an upload affordance at the small Icon size. Dropzone mode renders it at the medium Icon size only while no file is selected.                                                                                                                                                                                                                                         | Current source and focused tests                                          | Verified current behavior                    |
-| FR3 | Icon owns the rendered glyph's base size, color, and accessibility semantics; FileInput owns the affordance's mode-dependent placement and default size.                                                                                                                                                                                                                                                   | Current composition and component boundaries                              | Verified current composition                 |
-| FR4 | The rendered upload affordance MUST carry `file-input-icon` with the existing `mode` reflected, so a theme can restyle the glyph box without structural selectors or changing every Icon that uses the same artwork.                                                                                                                                                                                       | Owner-approved target contract                                            | Approved additive contract                   |
-| FR5 | Adding the target MUST NOT change the default artwork, computed layout, interaction, file-selection behavior, accessible name, or decorative Icon semantics.                                                                                                                                                                                                                                               | Compatibility policy and focused regression tests                         | Required compatibility behavior              |
-| FR6 | Dropzone mode does not offer `attached` status placement: its tall, custom surface cannot meet the attached conditions of `family:input-fields` FR8, so under AV6 it offers `detached` and `tooltip`. Dropzone resolves `attached` to `detached` and defaults to `detached` from the next minor release; until then the released `attached` rendering is kept. Input mode keeps `attached` as its default. | `family:input-fields` FR8, AV6, and its status placement conformance note | Approved; rendering change at the next minor |
+| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Basis                                                                                                 | Review state                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| FR1 | The visible selection surface carries `file-input` and reflects the existing `mode` and resolved status.                                                                                                                                                                                                                                                                                                                                                                                    | Current source, public docs, and focused tests                                                        | Verified current behavior                                                                                           |
+| FR2 | When not loading, input mode renders an upload affordance at the small Icon size. Dropzone mode renders it at the medium Icon size only while no file is selected.                                                                                                                                                                                                                                                                                                                          | Current source and focused tests                                                                      | Verified current behavior                                                                                           |
+| FR3 | Icon owns the rendered glyph's base size, color, and accessibility semantics; FileInput owns the affordance's mode-dependent placement and default size.                                                                                                                                                                                                                                                                                                                                    | Current composition and component boundaries                                                          | Verified current composition                                                                                        |
+| FR4 | The rendered upload affordance MUST carry `file-input-icon` with the existing `mode` reflected, so a theme can restyle the glyph box without structural selectors or changing every Icon that uses the same artwork.                                                                                                                                                                                                                                                                        | Owner-approved target contract                                                                        | Approved additive contract                                                                                          |
+| FR5 | Adding the target MUST NOT change the default artwork, computed layout, interaction, file-selection behavior, accessible name, or decorative Icon semantics.                                                                                                                                                                                                                                                                                                                                | Compatibility policy and focused regression tests                                                     | Required compatibility behavior                                                                                     |
+| FR6 | Dropzone mode does not offer `attached` status placement: its tall, custom surface cannot meet the attached conditions of `family:input-fields` FR8, so under AV6 it offers `detached` and `tooltip`. Dropzone defaults to `detached`; an explicit `attached` keeps the released attached rendering until the next minor release, when dropzone resolves `attached` to `detached`. Input mode keeps `attached` as its default.                                                              | Owner direction 2026-11-10: the default changes in a patch; the attached cleanup waits for the minor. | Approved; the default ships in a patch, explicit `attached` resolves at the next minor (owner direction 2026-11-10) |
+| FR7 | FileInput takes `size` (`sm \| md \| lg`), resolved by the size cascade (`architecture:component-size-cascade` INV2–INV5): an explicit `size` wins, else the nearest size provider, else `md`. In input mode the row's minimum height matches same-size single-line inputs, and `md` keeps the released geometry. Dropzone mode keeps its own geometry. Both modes reflect the resolved size as `data-size` on the `file-input` target. `size` does not change FR2's affordance Icon sizes. | Owner decision 2026-12-21: FileInput takes `size` and joins the cascade                               | Approved additive contract                                                                                          |
 
 ### Allowed variation
 
@@ -175,12 +186,13 @@ target owns only this stable upload position and its existing mode distinction.
 
 ## Verification map
 
-| Contract            | Verification                                                                      | Representative states                              | Mutation or failure expectation                                                                             | Audit section             |
-| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------- |
-| FR1, FR2            | `FileInput.test.tsx` rendering and target suites                                  | Input/dropzone; empty/selected/loading             | Moving the root target or changing when/at what size the affordance renders breaks focused assertions.      | `audit:FileInput/theming` |
-| FR3, FR4, FR5       | `FileInput.test.tsx`, `themingTargets.test.ts`, probe-theme check                 | Both modes and same-element Icon target            | Missing the target, reflecting the wrong mode, or moving it off the glyph fails source/docs/probe coverage. | `audit:FileInput/theming` |
-| FR6                 | `FileInput.doc.mjs` `statusVariant` entry and the prop's JSDoc in `FileInput.tsx` | Dropzone and input modes                           | A doc or JSDoc that offers `attached` in dropzone mode, or drops it from input mode, fails review.          | —                         |
-| Theming anatomy map | `scripts/check-knowledge.mjs`                                                     | Nine anatomy entries and two locally owned targets | Missing, extra, prefixed, stale, or unclaimed current mappings fail validation.                             | `audit:FileInput/anatomy` |
+| Contract            | Verification                                                                                                                                                                                                                                                 | Representative states                                 | Mutation or failure expectation                                                                                                                                                                                       | Audit section             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| FR1, FR2            | `FileInput.test.tsx` rendering and target suites                                                                                                                                                                                                             | Input/dropzone; empty/selected/loading                | Moving the root target or changing when/at what size the affordance renders breaks focused assertions.                                                                                                                | `audit:FileInput/theming` |
+| FR3, FR4, FR5       | `FileInput.test.tsx`, `themingTargets.test.ts`, probe-theme check                                                                                                                                                                                            | Both modes and same-element Icon target               | Missing the target, reflecting the wrong mode, or moving it off the glyph fails source/docs/probe coverage.                                                                                                           | `audit:FileInput/theming` |
+| FR6                 | `FileInput.test.tsx` "defaults a dropzone status to detached" and "keeps an explicit attached on a dropzone until the next minor release"; `FileInput.doc.mjs` `statusVariant` entry and the prop's JSDoc in `FileInput.tsx`                                 | Dropzone unset and explicit `attached`; input mode    | A dropzone whose unset placement is not detached, a dropzone that drops an explicit `attached` before the minor, or a doc or JSDoc that offers `attached` as the dropzone default or drops it from input mode, fails. | —                         |
+| FR7                 | `FileInput.test.tsx` "defaults to md when no size is passed", "inherits size sm from a wrapping SizeProvider when no size is passed", "explicit size lg overrides a wrapping SizeProvider size sm" and "keeps dropzone geometry while still reflecting size" | Input and dropzone; unset, provided and explicit size | A FileInput that ignores an explicit `size` or a provider, does not default to `md`, changes dropzone geometry, or does not reflect the resolved size fails.                                                          | —                         |
+| Theming anatomy map | `scripts/check-knowledge.mjs`                                                                                                                                                                                                                                | Nine anatomy entries and two locally owned targets    | Missing, extra, prefixed, stale, or unclaimed current mappings fail validation.                                                                                                                                       | `audit:FileInput/anatomy` |
 
 ## Decision log
 
@@ -193,6 +205,20 @@ The upload icon is a stable, consumer-recognizable FileInput affordance whose
 mode-dependent placement and default size belong to FileInput. It receives the
 `file-input-icon` target on the same Icon element that paints the glyph, while
 Icon retains its general target and base glyph semantics.
+
+### DEC-2 — The dropzone default changes in a patch; the attached cleanup waits for the minor
+
+**Reference:** `component:FileInput/DEC-2`
+**Decider:** cixzhang, 2026-11-10
+
+A dropzone defaults to `detached`. An explicit
+`attached` keeps its released rendering until the next minor release, which
+resolves it to `detached`. The owner asked: "9259 can we have a non breaking
+version that just updates thw default then saves the cleanup of the attached
+version for the minor".
+
+Rejected: one breaking change in the next minor for both the default and the
+explicit `attached`.
 
 ## Open questions
 

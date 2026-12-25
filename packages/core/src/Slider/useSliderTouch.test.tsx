@@ -18,7 +18,13 @@ import {
   screen,
   type RenderResult,
 } from '@testing-library/react';
-import {useState, type ReactElement} from 'react';
+import {
+  Suspense,
+  startTransition,
+  use,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   afterEach,
   beforeEach,
@@ -179,12 +185,14 @@ function Controlled({
   onChange,
   onChangeEnd,
   orientation,
+  step,
   valueDisplay = 'none',
 }: {
   initial: number | [number, number];
   onChange?: (value: number | [number, number]) => void;
   onChangeEnd?: (value: number | [number, number]) => void;
   orientation?: 'horizontal' | 'vertical';
+  step?: number;
   valueDisplay?: 'none' | 'tooltip' | 'text';
 }) {
   const [value, setValue] = useState<number | [number, number]>(initial);
@@ -197,6 +205,7 @@ function Controlled({
       label="Level"
       valueDisplay={valueDisplay}
       orientation={orientation}
+      step={step}
       value={value}
       onChange={report}
       onChangeEnd={onChangeEnd}
@@ -206,6 +215,7 @@ function Controlled({
       label="Level"
       valueDisplay={valueDisplay}
       orientation={orientation}
+      step={step}
       value={value}
       onChange={report}
       onChangeEnd={onChangeEnd}
@@ -421,6 +431,35 @@ describe('Slider touch presentation (UISlider tracking)', () => {
     expect(high).toHaveAttribute('aria-valuenow', '40');
   });
 
+  // Guards the drag of an upper thumb into a fractional gap.
+  it('holds a dragged upper thumb at a fractional gap', async () => {
+    stubMatchMedia(true);
+    stubControlGeometry();
+    const onChange = vi.fn();
+    function UpperGap() {
+      const [value, setValue] = useState<[number, number]>([0.85, 1]);
+      return (
+        <Slider
+          label="Level"
+          value={value}
+          min={0}
+          max={1}
+          step={0.1}
+          minStepsBetweenThumbs={1}
+          onChange={(next: [number, number]) => {
+            onChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    await renderTouch(<UpperGap />);
+    const [, high] = screen.getAllByRole('slider');
+    dragThumb(hitOf(high), {x: 290, y: 12}, {dx: -150, lift: false});
+    expect(high).toHaveAttribute('aria-valuenow', '0.95');
+    expect(onChange).toHaveBeenLastCalledWith([0.85, 0.95]);
+  });
+
   it('vetoes an ancestor pan along the travel for a touch on a thumb, not one across it', async () => {
     stubMatchMedia(true);
     stubControlGeometry();
@@ -615,7 +654,9 @@ describe('Slider touch presentation (UISlider tracking)', () => {
     stubControlGeometry();
     haptics.playHaptic.mockClear();
     const onChangeEnd = vi.fn();
-    await renderTouch(<Controlled initial={50} onChangeEnd={onChangeEnd} />);
+    await renderTouch(
+      <Controlled initial={50} step={3} onChangeEnd={onChangeEnd} />,
+    );
     const control = document.querySelector(
       '.astryx-slider-control',
     ) as HTMLElement;
@@ -630,6 +671,7 @@ describe('Slider touch presentation (UISlider tracking)', () => {
       });
     }
     expect(onChangeEnd).toHaveBeenLastCalledWith(100);
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '100');
     expect(haptics.playHaptic).not.toHaveBeenCalled();
     // A drag from there into the minimum plays it once.
     dragThumb(
@@ -996,5 +1038,39 @@ describe('Slider touch presentation (UISlider tracking)', () => {
     expect(onChange).toHaveBeenLastCalledWith(liftValue);
     expect(onChangeEnd).toHaveBeenCalledTimes(1);
     expect(thumb.style.translate).toBe('');
+  });
+});
+
+describe('Slider touch presentation after a render React discards', () => {
+  // A transition that suspends for good: React renders it, then keeps the
+  // committed tree and never commits that render.
+  const forever = new Promise<never>(() => {});
+  function Forever(): null {
+    use(forever);
+    return null;
+  }
+
+  it('drags a thumb with the committed onChange', async () => {
+    stubMatchMedia(true);
+    stubControlGeometry();
+    const committed = vi.fn();
+    const discarded = vi.fn();
+    const slider = (onChange: (value: number) => void, isPending = false) => (
+      <Suspense fallback={null}>
+        <Slider label="Level" value={50} onChange={onChange} />
+        {isPending ? <Forever /> : null}
+      </Suspense>
+    );
+    const {rerender} = await renderTouch(slider(committed));
+    await act(async () => {
+      startTransition(() => {
+        rerender(slider(discarded, true));
+      });
+    });
+
+    dragThumb(hitOf(screen.getByRole('slider')), {x: 150, y: 12}, {dx: 30});
+
+    expect(discarded).not.toHaveBeenCalled();
+    expect(committed).toHaveBeenCalled();
   });
 });

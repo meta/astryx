@@ -21,6 +21,10 @@
 
 ## Scope
 
+Components: <!-- the components and modules this PR changes, comma-separated -->
+
+<!-- Claim only what this change does, and check each claim you make against the case that would make it false. Do not list every path that keeps its earlier behavior: each path you list is one more claim that reviewers must verify. Where this template asks for a representative unchanged path, show one, and link a follow-up issue for the others. -->
+
 - [ ] No intended public API, product behavior, visual direction, or policy change.
 - [ ] Product changes discovered during the work were removed or split.
 - [ ] Public text and artifacts contain no internal Meta context.

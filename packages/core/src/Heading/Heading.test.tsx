@@ -322,7 +322,7 @@ describe('Heading long unbroken tokens', () => {
     expect(wrapOf(screen.getByText(token))).toBe(DEFAULT_WRAP);
   });
 
-  it('leaves single-line truncation clipping on one line', () => {
+  it('keeps single-line truncation on one line by default', () => {
     render(
       <Heading level={1} maxLines={1}>
         {token}
@@ -331,7 +331,33 @@ describe('Heading long unbroken tokens', () => {
     const style = getComputedStyle(screen.getByText(token));
     expect(style.whiteSpace).toBe('nowrap');
     expect(style.textOverflow).toBe('ellipsis');
-    expect(style.overflowWrap).not.toBe('break-word');
+    expect(style.wordBreak).toBe('normal');
+    expect(style.overflowWrap).toBe('break-word');
+  });
+
+  it('breaks between words when a caller allows the line to wrap', () => {
+    const sentence =
+      'Understanding accessibility requirements for design systems';
+    render(
+      <Heading level={1} maxLines={1} style={{whiteSpace: 'normal'}}>
+        {sentence}
+      </Heading>,
+    );
+    const style = getComputedStyle(screen.getByText(sentence));
+    expect(style.whiteSpace).toBe('normal');
+    expect(style.wordBreak).toBe('normal');
+    expect(style.overflowWrap).toBe('break-word');
+  });
+
+  it('splits inside words when a caller passes wordBreak="break-all"', () => {
+    render(
+      <Heading level={1} maxLines={1} wordBreak="break-all">
+        {token}
+      </Heading>,
+    );
+    expect(getComputedStyle(screen.getByText(token)).wordBreak).toBe(
+      'break-all',
+    );
   });
 });
 
@@ -503,6 +529,41 @@ describe('the truncation tooltip mounts on the first interaction', () => {
     };
   }
 
+  it('runs a caller\u2019s onPointerEnter and onPointerMove, and mounts the tooltip on the first move', async () => {
+    const {showPopover, restore} = withOverflowAndPopover();
+    try {
+      const onPointerEnter = vi.fn();
+      const onPointerMove = vi.fn();
+      render(
+        <Heading
+          level={2}
+          maxLines={1}
+          onPointerEnter={onPointerEnter}
+          onPointerMove={onPointerMove}>
+          {TITLE}
+        </Heading>,
+      );
+      const heading = screen.getByText(TITLE);
+      fireEvent.pointerEnter(heading, {pointerType: 'mouse'});
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 300));
+      });
+      // An arrival with no move is not a hover.
+      expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
+      fireEvent.pointerMove(heading, {pointerType: 'mouse'});
+      expect(onPointerEnter).toHaveBeenCalledTimes(1);
+      expect(onPointerMove).toHaveBeenCalledTimes(1);
+      await waitFor(
+        () => {
+          expect(showPopover).toHaveBeenCalled();
+        },
+        {timeout: 3000},
+      );
+    } finally {
+      restore();
+    }
+  });
+
   it('mounts no tooltip layer before any interaction, and one on the first hover', async () => {
     const {showPopover, restore} = withOverflowAndPopover();
     try {
@@ -516,15 +577,72 @@ describe('the truncation tooltip mounts on the first interaction', () => {
       });
       expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
 
-      fireEvent.pointerEnter(screen.getByText(TITLE), {pointerType: 'mouse'});
+      const heading = screen.getByText(TITLE);
+      fireEvent.pointerEnter(heading, {pointerType: 'mouse'});
+      fireEvent.pointerMove(heading, {pointerType: 'mouse'});
       await waitFor(
         () => {
           expect(showPopover).toHaveBeenCalled();
         },
         {timeout: 3000},
       );
+      // The tooltip's text is the heading's own: no description, read once.
+      expect(screen.getByRole('heading', {level: 2})).not.toHaveAttribute(
+        'aria-describedby',
+      );
     } finally {
       restore();
     }
+  });
+});
+
+describe('Heading without a valid level', () => {
+  it('renders an h2 at the level 2 scale and warns in development', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    // A JavaScript caller or a generated page can omit the required level.
+    const props = {children: 'Overview'} as unknown as Parameters<
+      typeof Heading
+    >[0];
+    render(<Heading {...props} />);
+    const heading = screen.getByRole('heading', {name: 'Overview'});
+    expect(heading.tagName).toBe('H2');
+    expect(heading).toHaveAttribute('data-level', '2');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain(
+      'Heading: level must be 1, 2, 3, 4, 5 or 6, but it is undefined.',
+    );
+    warn.mockRestore();
+  });
+
+  it('reads a level given as a numeric string, and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = {level: '3', children: 'Details'} as unknown as Parameters<
+      typeof Heading
+    >[0];
+    render(<Heading {...props} />);
+    expect(screen.getByRole('heading', {name: 'Details'}).tagName).toBe('H3');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('but it is "3".');
+    warn.mockRestore();
+  });
+
+  it('renders an h2 for a bare level, which passes true, and warns', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const props = {level: true, children: 'Summary'} as unknown as Parameters<
+      typeof Heading
+    >[0];
+    render(<Heading {...props} />);
+    expect(screen.getByRole('heading', {name: 'Summary'}).tagName).toBe('H2');
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0][0])).toContain('but it is true.');
+    warn.mockRestore();
+  });
+
+  it('does not warn for a valid level', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Heading level={4}>Notes</Heading>);
+    expect(screen.getByRole('heading', {name: 'Notes'}).tagName).toBe('H4');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

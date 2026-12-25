@@ -13,6 +13,7 @@
  * - /packages/core/src/SegmentedControl/SegmentedControl.doc.mjs
  * - /packages/core/src/SegmentedControl/index.ts
  * - /packages/core/src/SegmentedControl/SegmentedControl.test.tsx
+ * - /packages/core/src/SegmentedControl/SegmentedControlItem.test.tsx
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
@@ -21,6 +22,7 @@ import {joinAriaIDs} from '../utils/inputAria';
 import {segmentDisabledProps} from '../privateAttributes/segmentDisabled.stylex';
 import {segmentTitleProps} from '../privateAttributes/segmentTitle.stylex';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {
   colorVars,
   spacingVars,
@@ -41,8 +43,10 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {isRenderable} from '../utils/isRenderable';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
+import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 export interface SegmentedControlItemProps extends BaseProps<HTMLButtonElement> {
   ref?: React.Ref<HTMLButtonElement>;
@@ -90,7 +94,7 @@ const styles = stylex.create({
     fontFamily: 'inherit',
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     cursor: {
       default: 'pointer',
@@ -163,20 +167,22 @@ const styles = stylex.create({
 const CONCENTRIC_RADIUS =
   'max(0px, calc(var(--_segmented-control-radius) - var(--_segmented-control-padding)))';
 
+// A label line taller than the size grows the segment.
 const sizeStyles = stylex.create({
   sm: {
-    height: `calc(${sizeVars['--size-element-sm']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-sm']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-2'],
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   md: {
-    height: `calc(${sizeVars['--size-element-md']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-md']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-3'],
   },
   lg: {
-    height: `calc(${sizeVars['--size-element-lg']} - 4px)`,
+    height: `max(calc(${sizeVars['--size-element-lg']} - 4px), 1lh)`,
     borderRadius: CONCENTRIC_RADIUS,
     paddingInline: spacingVars['--spacing-3'],
   },
@@ -189,7 +195,7 @@ const iconSizeStyles = stylex.create({
 });
 
 /**
- * Individual segment item within an SegmentedControl.
+ * Individual segment item within a SegmentedControl.
  * Renders as a radio button with visual segment styling.
  *
  * @example
@@ -206,6 +212,8 @@ export function SegmentedControlItem({
   isDisabled = false,
   onClick: onClickProp,
   xstyle,
+  className,
+  style,
   'aria-describedby': ariaDescribedByProp,
   ...rest
 }: SegmentedControlItemProps) {
@@ -218,10 +226,10 @@ export function SegmentedControlItem({
   const isFill = ctx.layout === 'fill';
 
   // Consumer-first: a consumer onClick can call preventDefault() to opt out of
-  // selection; otherwise selection proceeds when enabled and not selected.
-  // A disabled segment invokes no caller callback (spec:AST-085 FR2), so the
-  // consumer onClick is left out while it is disabled, including the selected
-  // segment of a group disabled with a reason, which stays focusable.
+  // selection; otherwise selection proceeds when enabled and not selected. A
+  // disabled segment invokes no caller callback, so the consumer onClick is
+  // left out while it is disabled, including the selected segment of a group
+  // disabled with a reason, which stays focusable.
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
     () => {
@@ -242,7 +250,7 @@ export function SegmentedControlItem({
   return (
     <button
       ref={segmentRef}
-      {...rest}
+      {...withholdCallerHandlers(rest, isItemDisabled)}
       type="button"
       role="radio"
       aria-checked={isSelected}
@@ -255,9 +263,9 @@ export function SegmentedControlItem({
       // The group's fallback Tab stop skips segments disabled on their own.
       {...segmentDisabledProps(isDisabled)}
       {...(!isSelected && !isItemDisabled ? pressable : undefined)}
-      // The selected segment holds the Tab stop, disabled or not (spec:AST-085
-      // FR1); activation stays blocked by the isItemDisabled guard. With no
-      // selected segment, the group places the stop (SegmentedControl FR2).
+      // The selected segment holds the Tab stop, disabled or not; activation
+      // stays blocked by the isItemDisabled guard. With no selected segment,
+      // the group places the stop.
       tabIndex={isSelected ? 0 : -1}
       onClick={handleClick}
       {...mergeProps(
@@ -279,16 +287,24 @@ export function SegmentedControlItem({
             interactionOverlayStyles.backgroundColor,
           isItemDisabled && styles.disabled,
           hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.member,
           ctx.isTouchPresentation === true && styles.touchPresentation,
           xstyle,
         ),
+        className,
+        style,
       )}>
-      {iconElement}
-      {!isLabelHidden && (
-        <span {...segmentTitleProps} {...stylex.props(styles.labelText)}>
-          {label}
-        </span>
-      )}
+      <InteractiveHostContext value={true}>
+        {iconElement}
+        {!isLabelHidden && (
+          <span
+            {...segmentTitleProps}
+            {...cutTextDirection(label)}
+            {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
+            {label}
+          </span>
+        )}
+      </InteractiveHostContext>
     </button>
   );
 }

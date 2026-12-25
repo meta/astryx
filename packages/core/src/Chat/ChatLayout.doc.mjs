@@ -32,7 +32,7 @@ export const docs = {
     {
       name: 'emptyState',
       type: 'ReactNode',
-      description: 'Content shown when children is empty. Centered vertically in the message area.',
+      description: 'Content shown when children is empty (null, undefined, false, or an empty array). Centered vertically in the message area. A ChatMessageList element is never empty, even with no messages: give the list its own emptyState, or pass no list until the first message.',
       slotElements: [
         {
           __element: 'EmptyState',
@@ -69,7 +69,7 @@ export const docs = {
       },
       {
         guidance: true,
-        description: 'Provide an emptyState so new conversations show a prompt instead of a blank screen.',
+        description: 'Provide an emptyState so new conversations show a prompt instead of a blank screen. It shows only while children is empty, so pass no ChatMessageList until the first message, or use the emptyState of ChatMessageList.',
       },
       {
         guidance: true,
@@ -78,6 +78,10 @@ export const docs = {
       {
         guidance: true,
         description: "Give a full-page ChatLayout a container 100dvh tall, not 100vh: where a phone browser's toolbar collapses, 100vh is the viewport with the toolbar hidden, so the composer would start below the screen's edge.",
+      },
+      {
+        guidance: true,
+        description: 'Markdown prose keeps its 680px measure, while code blocks and tables span the message column. To give a reply one right edge, pass contentWidth="100%" to its Markdown.',
       },
       {
         guidance: false,
@@ -112,7 +116,7 @@ export const docs = {
       {
         name: 'Empty state',
         required: false,
-        description: 'Centered placeholder shown when no messages exist. Use EmptyState for a consistent look.',
+        description: 'Centered placeholder shown when children is empty. A ChatMessageList with no messages is not empty; it shows its own emptyState. Use EmptyState for a consistent look.',
       },
     ],
   },
@@ -125,7 +129,8 @@ export const docsZh = {
   propDescriptions: {
     children: '消息内容，通常是 ChatMessageList。在页面中自然流动。',
     composer: '编写器元素，通常是 ChatComposer。固定在底部，带有毛玻璃底座。',
-    emptyState: '子元素为空时显示的内容。',
+    emptyState:
+      '子元素为空（null、undefined、false 或空数组）时显示的内容。ChatMessageList 元素即使没有消息也不为空：请使用列表自身的 emptyState，或在第一条消息之前不传入列表。',
     scrollButton: '编写器上方的滚动到底部按钮。默认使用 ChatLayoutScrollButton。传入 null 隐藏。',
     scrollRef: '外部滚动容器引用。提供时，自动滚动和滚动到底部将目标指向此元素。',
     density: '视觉密度：控制底座内边距、消息区最大宽度和毛玻璃层高度。',
@@ -139,9 +144,10 @@ export const docsDense = {
   usage: {
     bestPractices: [
       {guidance: true, description: 'Pass ChatMessageList as children and ChatComposer as composer prop for complete chat.'},
-      {guidance: true, description: 'Provide emptyState so new conversations show a prompt, not blank screen.'},
+      {guidance: true, description: 'Provide emptyState so new conversations show a prompt, not blank screen; shows only while children is empty, so pass no ChatMessageList until the first message or use the list emptyState.'},
       {guidance: true, description: 'Use scrollRef when chat is embedded in a page where a parent element handles scrolling.'},
       {guidance: true, description: 'full-page: container 100dvh not 100vh (100vh = viewport w/ phone toolbar hidden; composer starts below screen edge)'},
+      {guidance: true, description: 'Markdown prose keeps 680px measure; code/tables span column. One right edge: pass contentWidth="100%" to Markdown.'},
       {guidance: false, description: 'Apply fixed height on layout; let it fill container with flex: 1.'},
       {guidance: false, description: 'Render multiple ChatLayout instances in same scroll container; each expects to own its scroll context.'},
     ],
@@ -149,7 +155,7 @@ export const docsDense = {
   propDescriptions: {
     children: 'msg content; typically ChatMessageList',
     composer: 'composer element; typically ChatComposer; fixed bottom w/ frosted glass',
-    emptyState: 'content when children empty',
+    emptyState: 'content when children empty (null/undefined/false/[]); a ChatMessageList is never empty, use its emptyState',
     scrollButton: 'scroll-to-bottom btn; defaults to ChatLayoutScrollButton; pass null to hide',
     scrollRef: 'external scroll container ref; targets parent/body instead of layout root',
     density: 'visual density; dock padding, message max-width, blur height',

@@ -77,13 +77,17 @@ function discoverChangelogs() {
 // entry whose body has several paragraphs renders as `- head`, prose, blank
 // line, indented prose — so treating every blank line as a terminator dropped
 // each paragraph after the first, silently, on its way into the changelog.
+//
+// Only an unindented `- ` starts an entry. An indented `- ` is a list inside
+// the entry's own body (renderReleaseLine indents the body two spaces), so it
+// stays under that entry.
 function splitBullets(body) {
   const lines = body.split('\n');
   const bullets = [];
   let cur = null;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^\s*-\s+/.test(line)) {
+    if (/^-\s+/.test(line)) {
       if (cur) bullets.push(cur);
       cur = line;
     } else if (cur && line.trim() !== '') {
@@ -219,6 +223,11 @@ function formatVersionBlock(version, body) {
       let line = `- ${it.text}`;
       if (it.extra) line += '\n' + it.extra;
       out.push(line);
+      // An entry whose body holds a blank line is a loose list item. Prettier
+      // puts a blank line after a loose item, so write it here. A one-line
+      // entry has an empty body and stays tight. At the end of the
+      // section, the join below merges it with the section's own blank line.
+      if (it.extra && /^$/m.test(it.extra)) out.push('');
     }
     out.push('');
   }
@@ -327,7 +336,11 @@ function main() {
 }
 
 // Run as a script, but stay importable for unit tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }
 

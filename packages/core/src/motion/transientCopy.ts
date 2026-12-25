@@ -4,13 +4,14 @@
  * @file transientCopy.ts
  * @input The DOM
  * @output Exports `isCopyable`, `inertCopy`, `restoreScrollOffsets`,
- *   `visiblePartCopy`, `placeOver`, `paintedBackground` and `wrapText`: how
- *   Core makes, lays out and fades one transient copy of old content
+ *   `visiblePartCopy`, `placeOver` and `wrapText`: how Core makes, lays out
+ *   and fades one transient copy of old content, on inertClone.ts's clone
  * @position Motion foundation, internal to core; the copy mechanism the
  *   in-place swap uses (`spec:AST-105` FR8,
  *   `architecture:component-style-authoring` INV7). It also makes the
- *   layer's exit copy. motion/animatedLayout.ts and Layer/layerExitCopy.ts
- *   import it.
+ *   layer's exit copy and the Reduce Motion cross-fade's copy.
+ *   motion/animatedLayout.ts, Layer/layerExitCopy.ts and
+ *   motion/reducedMotionCrossFade.ts import it.
  *
  * A copy takes no part in the page: it is inert and hidden from assistive
  * technology, carries no ids or test ids, joins no form or radio group (a
@@ -32,6 +33,7 @@
  * SYNC: When modified, update:
  * - /packages/core/src/motion/animatedLayout.ts
  * - /packages/core/src/Layer/layerExitCopy.ts
+ * - /packages/core/src/motion/reducedMotionCrossFade.ts
  */
 
 import {
@@ -39,6 +41,12 @@ import {
   saveAnimations,
   type SavedAnimations,
 } from './carryAnimations';
+import {inertClone} from './inertClone';
+import {
+  readScrollOffsets,
+  scrollToOffsets,
+  type ScrollOffsets,
+} from './scrollOffsets';
 
 /** Above this many elements, old content is not copied: the new one enters. */
 const MAX_COPIED_ELEMENTS = 1500;
@@ -46,37 +54,6 @@ const MAX_COPIED_ELEMENTS = 1500;
 /** Whether `element` is small enough to copy. */
 export function isCopyable(element: Element): boolean {
   return element.getElementsByTagName('*').length <= MAX_COPIED_ELEMENTS;
-}
-
-/**
- * Paints `canvas` with `source`'s pixels at its own size; false when they
- * read back empty: unreadable (a WebGL canvas without
- * `preserveDrawingBuffer`, a tainted one) or blank.
- */
-function paintCanvas(
-  canvas: HTMLCanvasElement,
-  source: HTMLCanvasElement,
-): boolean {
-  if (canvas.width === 0 || canvas.height === 0) {
-    return true;
-  }
-  const context = canvas.getContext('2d', {willReadFrequently: true});
-  if (context == null) {
-    // No 2D canvas here (a test environment): nothing to paint or tell.
-    return true;
-  }
-  try {
-    context.drawImage(source, 0, 0);
-    const {data} = context.getImageData(0, 0, canvas.width, canvas.height);
-    for (let index = 3; index < data.length; index += 4) {
-      if (data[index] !== 0) {
-        return true;
-      }
-    }
-    return false;
-  } catch {
-    return false;
-  }
 }
 
 /** Inherited properties a copy carries when laid outside its ancestors. */
@@ -158,27 +135,8 @@ function readInherited(element: Element): Map<string, string> {
   return values;
 }
 
-/** The listed controls a form can own. */
-const FORM_CONTROLS =
-  'button, fieldset, input, object, output, select, textarea';
-
-function isFormAssociated(
-  node: Element,
-  registry: CustomElementRegistry | undefined,
-): boolean {
-  if (!node.localName.includes('-')) {
-    return false;
-  }
-  const definition = registry?.get(node.localName) as
-    {formAssociated?: boolean} | undefined;
-  return definition?.formAssociated === true;
-}
-
 /** Scroll offsets a copy restores once laid out (a clone carries none). */
-const scrollOffsets = new WeakMap<
-  HTMLElement,
-  ReadonlyArray<readonly [Element, number, number]>
->();
+const scrollOffsets = new WeakMap<HTMLElement, ScrollOffsets>();
 
 /**
  * The CSS animations and transitions a copy's element ran, and the copy of
@@ -199,64 +157,23 @@ const carriedMotion = new WeakMap<
  * is laid out (`placeOver`).
  */
 export function inertCopy(element: HTMLElement): HTMLElement | null {
-  const copy = element.cloneNode(true) as HTMLElement;
-  const sourceNodes = [element, ...element.querySelectorAll('*')];
-  const copyNodes = [copy, ...copy.querySelectorAll('*')];
-  const offsets: [Element, number, number][] = [];
-  sourceNodes.forEach((source, index) => {
-    if (source.scrollTop !== 0 || source.scrollLeft !== 0) {
-      offsets.push([copyNodes[index], source.scrollTop, source.scrollLeft]);
-    }
-  });
-  scrollOffsets.set(copy, offsets);
-  inheritedValues.set(copy, readInherited(element));
-  carriedMotion.set(copy, {
-    saved: saveAnimations(element),
-    copyOf: new Map(sourceNodes.map((node, index) => [node, copyNodes[index]])),
-  });
-  for (const node of copyNodes) {
-    for (const name of ['id', 'data-testid', 'name', 'for', 'autofocus']) {
-      node.removeAttribute(name);
-    }
-  }
-  // A second element with a live anchor's name makes the engine lay out
-  // every frame while the copy moves.
-  const view = element.ownerDocument.defaultView;
-  sourceNodes.forEach((source, index) => {
-    const name = view?.getComputedStyle(source).getPropertyValue('anchor-name');
-    if (name != null && name !== '' && name !== 'none') {
-      (copyNodes[index] as Partial<ElementCSSInlineStyle>).style?.setProperty(
-        'anchor-name',
-        'none',
-      );
-    }
-  });
-  // A copy laid inside a `<form>` would join it, and a copied empty
-  // `required` field would block its submit. `form=""` matches no form's id,
-  // so no form owns a copied control, a form-associated custom element too.
-  const registry = element.ownerDocument.defaultView?.customElements;
-  for (const node of copyNodes) {
-    if (node.matches(FORM_CONTROLS) || isFormAssociated(node, registry)) {
-      node.setAttribute('form', '');
-    }
-  }
-  for (const node of copy.querySelectorAll(
-    'iframe, video, audio, source, embed, object',
-  )) {
-    for (const name of ['src', 'srcdoc', 'data', 'autoplay']) {
-      node.removeAttribute(name);
-    }
-  }
-  // A clone's canvas is blank: paint each with its source's pixels. Content
-  // with a canvas that reads back empty is not copied.
-  const sources = element.querySelectorAll('canvas');
-  const canvases = Array.from(copy.querySelectorAll('canvas'));
-  if (!canvases.every((canvas, index) => paintCanvas(canvas, sources[index]))) {
+  const copy = inertClone(element);
+  if (copy == null) {
     return null;
   }
-  copy.setAttribute('aria-hidden', 'true');
-  copy.setAttribute('inert', '');
-  copy.style.pointerEvents = 'none';
+  const sourceNodes = [element, ...element.querySelectorAll('*')];
+  const copyNodes = [copy, ...copy.querySelectorAll('*')];
+  const copyOf = new Map(
+    sourceNodes.map((node, index) => [node, copyNodes[index]]),
+  );
+  scrollOffsets.set(
+    copy,
+    readScrollOffsets(element).map(
+      ([node, top, left]) => [copyOf.get(node) ?? node, top, left] as const,
+    ),
+  );
+  inheritedValues.set(copy, readInherited(element));
+  carriedMotion.set(copy, {saved: saveAnimations(element), copyOf});
   return copy;
 }
 
@@ -266,25 +183,7 @@ export function inertCopy(element: HTMLElement): HTMLElement | null {
  * `scroll-behavior`. A box keeps no scroll position until it is laid out.
  */
 export function restoreScrollOffsets(copy: HTMLElement): void {
-  for (const [node, top, left] of scrollOffsets.get(copy) ?? []) {
-    if (typeof node.scrollTo === 'function') {
-      node.scrollTo({top, left, behavior: 'instant'});
-    } else {
-      node.scrollTop = top;
-      node.scrollLeft = left;
-    }
-  }
-}
-
-/** The background `element` shows: its own, or the nearest ancestor's. */
-export function paintedBackground(element: Element): string {
-  for (let node: Element | null = element; node; node = node.parentElement) {
-    const color = getComputedStyle(node).backgroundColor;
-    if (color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)) {
-      return color;
-    }
-  }
-  return 'Canvas';
+  scrollToOffsets(scrollOffsets.get(copy) ?? []);
 }
 
 /**
@@ -310,14 +209,16 @@ export function keepInherited(copy: HTMLElement, host: Element): void {
  * Lay `element` over `rect` (viewport coordinates), absolutely, as a child of
  * `host` (before `beforeNode`, else last), wherever its containing block is:
  * no ancestor's position changes. A copy's scrolled descendants then restore their offsets, and the
- * CSS animations and transitions its element ran carry on in it.
+ * CSS animations and transitions its element ran carry on in it. Returns the
+ * host's scale on each axis, so a caller converts viewport pixels to the
+ * element's own without reading its box again.
  */
 export function placeOver(
   element: HTMLElement,
   host: Element,
   rect: DOMRect,
   beforeNode: Node | null = null,
-): void {
+): {x: number; y: number} {
   Object.assign(element.style, {
     position: 'absolute',
     boxSizing: 'border-box',
@@ -362,6 +263,7 @@ export function placeOver(
       node => carried.copyOf.get(node) ?? null,
     );
   }
+  return {x: scaleX, y: scaleY};
 }
 
 /**

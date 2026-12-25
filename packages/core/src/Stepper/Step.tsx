@@ -41,6 +41,8 @@
 import {useId, useLayoutEffect, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 
 import {
   colorVars,
@@ -60,6 +62,7 @@ import {
 } from '../utils';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import type {BaseProps} from '../BaseProps';
 import {Icon} from '../Icon';
 import {VisuallyHidden} from '../VisuallyHidden';
@@ -77,8 +80,8 @@ registerEnglishFallback(english);
 /**
  * Built-in indicator presets. Anything other than these strings passed to
  * `indicator` is treated as a custom ReactNode (e.g. an `<Icon />`).
- * - 'auto': numbered badge for not-yet-reached steps, a check once completed
- *   (default)
+ * - 'auto': numbered badge for not-yet-reached steps, a ring on the current
+ *   step, a check once completed (default)
  * - 'number': always a numbered badge
  * - 'none': no indicator — just the progress bar and label
  */
@@ -124,7 +127,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   status?: StepStatus;
   /**
-   * Disable interaction for this step.
+   * Block activation of this step. In a clickable Stepper outside compact mode
+   * the step keeps its button, focusable and announced as disabled.
    * @default false
    */
   isDisabled?: boolean;
@@ -142,7 +146,8 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
   /**
    * What to show as the step indicator. Accepts a preset string or any
    * ReactNode:
-   * - 'auto': numbered badge until completed, then a check (default)
+   * - 'auto': numbered badge until reached, a ring on the current step, then
+   *   a check once completed (default)
    * - 'number': always a numbered badge
    * - 'none': no indicator, just the bar + label
    * - ReactNode: any custom icon or element to render as the indicator
@@ -150,8 +155,9 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
    */
   indicator?: StepIndicatorPreset | ReactNode;
   /**
-   * Controls vertical padding of the step. Falls back to the stepper-level
-   * density when unset.
+   * Controls the padding of the step: block padding in every layout, inline
+   * padding too for spacious separated steps, and both axes for vertical
+   * on-track steps. Falls back to the stepper-level density when unset.
    * - 'compact': minimal padding (4px block)
    * - 'balanced': default (8px block)
    * - 'spacious': generous (12px block, 12px inline)
@@ -183,6 +189,19 @@ export interface StepProps extends BaseProps<HTMLLIElement> {
 // controlled by tokens on the wrapper (never hardcoded), and the wrapper
 // carries the `astryx-step-indicator` theme target.
 
+const checkStyles = stylex.create({
+  // Forced colors set the disc to the forced text color, but not this stroke.
+  // A surface stroke then matches the disc when the page mode and the system
+  // palette differ, and the check disappears. Canvas is the forced
+  // background, so the check reads against the forced disc.
+  mark: {
+    stroke: {
+      default: colorVars['--color-background-surface'],
+      '@media (forced-colors: active)': 'Canvas',
+    },
+  },
+});
+
 /** Filled circle with a check — shown for a completed step in 'auto' mode. */
 function CheckCircleIcon() {
   return (
@@ -190,10 +209,10 @@ function CheckCircleIcon() {
       <circle cx="8" cy="8" r="8" fill="currentColor" />
       <path
         d="M4.75 8.25 7 10.5l4.25-4.5"
-        stroke={colorVars['--color-background-surface']}
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
+        {...stylex.props(checkStyles.mark)}
       />
     </svg>
   );
@@ -346,6 +365,10 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     flex: 1,
+    // A flex item's default `min-width: auto` keeps the body at least as wide
+    // as its content. A wide field then pushes the body past the step. Zero
+    // releases that floor.
+    minWidth: 0,
   },
 
   // ===================== HORIZONTAL LAYOUT =====================
@@ -554,7 +577,7 @@ const styles = stylex.create({
   numberBadge: {
     display: 'grid',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -643,10 +666,12 @@ const styles = stylex.create({
   // Optional tag
   optionalDot: {
     fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
     color: colorVars['--color-text-secondary'],
   },
   optionalText: {
     fontSize: typeScaleVars['--text-body-size'],
+    lineHeight: typeScaleVars['--text-body-leading'],
     color: colorVars['--color-text-secondary'],
   },
 
@@ -837,7 +862,9 @@ const styles = stylex.create({
   // Flexible segment (below the node) — grows to fill the step height and
   // meets the next node's leading segment.
   otSegFlexV: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '0%',
     minHeight: spacingVars['--spacing-2'],
   },
   // Fixed leading segment (above the node) — its height offsets the node down
@@ -1079,10 +1106,9 @@ export function Step({
   // summary row. Its track — including the on-track indicators — stays purely
   // presentational so it does not expose a second, denser set of click targets.
   const hasButton = onStepClick != null && !isCompact;
-  // A disabled step keeps its button, focusable and aria-disabled, so it
-  // keeps its tab stop, is announced as unavailable, and keeps focus when it
-  // becomes disabled while focused (`spec:AST-085` FR1, FR4, FR5); only
-  // activation is withheld.
+  // A disabled step keeps its button, focusable and aria-disabled, so it keeps
+  // its tab stop, is announced as unavailable, and keeps focus when it becomes
+  // disabled while focused; only activation is withheld.
   const isClickable = hasButton && !isDisabled;
 
   const handleClick = () => {
@@ -1107,6 +1133,8 @@ export function Step({
   // duration, so it lands at once and carries no stale delay into a later
   // change.
   const isSingleAdvance = activeStep === previousActiveStep + 1;
+  // Under reduced motion, from the setting or a theme, the fill lands at once.
+  const reducesMotion = useReducesMotion();
   const animatedSpan = previousActiveStep;
 
   /**
@@ -1114,7 +1142,7 @@ export function Step({
    * `spanIndex`, both expressed as fractions of that span.
    */
   const fillTiming = (spanIndex: number, offset: number, share: number) => {
-    if (!isSingleAdvance || spanIndex !== animatedSpan) {
+    if (reducesMotion || !isSingleAdvance || spanIndex !== animatedSpan) {
       return styles.connectorTiming('0s', '0s');
     }
     return styles.connectorTiming(
@@ -1190,6 +1218,8 @@ export function Step({
             themeProps('step-indicator', {
               progress,
               status: status ?? undefined,
+              disabled: isDisabled ? 'disabled' : null,
+              selected: isActive ? 'selected' : null,
             }),
             stylex.props(styles.numberBadge, numberColorStyle),
           )}>
@@ -1264,10 +1294,12 @@ export function Step({
             themeProps('step-indicator', {
               progress,
               status: status ?? undefined,
+              disabled: isDisabled ? 'disabled' : null,
+              selected: isActive ? 'selected' : null,
             }),
             stylex.props(styles.icon, iconColorStyle),
           )}>
-          {iconContent}
+          <StaticInteractiveHost>{iconContent}</StaticInteractiveHost>
         </div>
       );
     }
@@ -1315,15 +1347,14 @@ export function Step({
         : undefined;
 
   // Both text parts carry {progress, status}, the phase vocabulary of
-  // `step-indicator` above. The label additionally owns Stepper's disabled
-  // paint, so it alone carries disabled below.
+  // `step-indicator` above. The indicator and the label each own disabled
+  // paint, so each carries disabled; the description does not. The label also
+  // carries `selected` on the current step, as the step and indicator do.
   const labelThemeProps = themeProps('step-label', {
     progress,
     status: status ?? undefined,
-    // The label owns Stepper's disabled paint (`styles.labelDisabled` above),
-    // so it owns the selector too. The description does not change under
-    // disabled and deliberately keeps the smaller {progress, status} surface.
     disabled: isDisabled ? 'disabled' : null,
+    selected: isActive ? 'selected' : null,
   });
   const descriptionThemeProps = themeProps('step-description', {
     progress,
@@ -1362,7 +1393,7 @@ export function Step({
 
   // A clickable step's name is its number, label and status word; the
   // description describes it, so a disabled step's reason reaches assistive
-  // technology too (spec:AST-085 FR5).
+  // technology too.
   const descriptionID = useId();
   const descriptionNode = isRenderable(description) ? (
     <div
@@ -1398,10 +1429,15 @@ export function Step({
     </div>
   ) : null;
 
-  // Theme data attributes reflect progress + optional semantic status.
+  // The step paints nothing of its own when disabled, so it carries no
+  // `disabled` selector. The progress bar owns its painted disabled state in
+  // the separated layout, where there is no indicator node on the bar. The
+  // current step is also `selected`, the state that marks the chosen item of
+  // tabs, navigation items and other selection controls.
   const stepThemeProps = themeProps('step', {
     progress,
     status: status ?? undefined,
+    selected: isActive ? 'selected' : null,
   });
 
   // ======= SUMMARY: this step, drawn below a collapsed track =======
@@ -1423,7 +1459,13 @@ export function Step({
             {...mergeProps(stepThemeProps, stylex.props(styles.summaryRoot))}>
             {iconLabelNode}
             {isRenderable(description) ? (
-              <span {...stylex.props(styles.description)}>{description}</span>
+              <span
+                {...mergeProps(
+                  descriptionThemeProps,
+                  stylex.props(styles.description),
+                )}>
+                {description}
+              </span>
             ) : null}
           </div>,
           summarySlot,
@@ -1435,10 +1477,15 @@ export function Step({
   // complete ordered sequence with `aria-current` intact, while the summary row
   // below it owns the compact navigation controls and remains decorative apart
   // from those buttons.
+  // A compact step has no button to carry `aria-disabled`, and a list item
+  // cannot carry it, so a disabled step adds a hidden status word.
   const compactNameNode = isCompact ? (
     <>
       <VisuallyHidden>{label}</VisuallyHidden>
       {statusTextNode}
+      {isDisabled ? (
+        <VisuallyHidden>{t('@astryx.step.status.unavailable')}</VisuallyHidden>
+      ) : null}
     </>
   ) : null;
 
@@ -1624,9 +1671,10 @@ export function Step({
             className,
             style,
           )}
-          aria-current={isActive ? 'step' : undefined}
           data-testid={dataTestId}
-          {...rest}>
+          {...rest}
+          // Keep this after `{...rest}` so a caller's `aria-current` cannot replace it.
+          aria-current={isActive ? 'step' : undefined}>
           {hasButton ? (
             <button
               type="button"
@@ -1644,7 +1692,9 @@ export function Step({
                 styles.otRowPadV(densitySpace),
                 focusOutlineStyles.focusVisible,
               )}>
-              {inner}
+              <InteractiveHostContext value={true}>
+                {inner}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1720,9 +1770,10 @@ export function Step({
           className,
           style,
         )}
-        aria-current={isActive ? 'step' : undefined}
         data-testid={dataTestId}
-        {...rest}>
+        {...rest}
+        // Keep this after `{...rest}` so a caller's `aria-current` cannot replace it.
+        aria-current={isActive ? 'step' : undefined}>
         {hasButton ? (
           <button
             type="button"
@@ -1740,7 +1791,9 @@ export function Step({
               styles.otPadBlock(densitySpace),
               focusOutlineStyles.focusVisible,
             )}>
-            {innerH}
+            <InteractiveHostContext value={true}>
+              {innerH}
+            </InteractiveHostContext>
           </button>
         ) : (
           <div
@@ -1769,13 +1822,16 @@ export function Step({
           className,
           style,
         )}
-        aria-current={isActive ? 'step' : undefined}
         data-testid={dataTestId}
-        {...rest}>
+        {...rest}
+        // Keep this after `{...rest}` so a caller's `aria-current` cannot replace it.
+        aria-current={isActive ? 'step' : undefined}>
         {/* 4px progress bar */}
         <div
           {...mergeProps(
-            themeProps('step-bar'),
+            themeProps('step-bar', {
+              disabled: isDisabled ? 'disabled' : null,
+            }),
             stylex.props(
               styles.verticalBar,
               styles.connectorTrack,
@@ -1806,8 +1862,10 @@ export function Step({
                 density === 'spacious' && styles.densitySpacious,
                 styles.densityInline(separatedDensityInline),
               )}>
-              {iconLabelNode}
-              {descriptionNode}
+              <InteractiveHostContext value={true}>
+                {iconLabelNode}
+                {descriptionNode}
+              </InteractiveHostContext>
             </button>
           ) : (
             <div
@@ -1837,13 +1895,16 @@ export function Step({
         className,
         style,
       )}
-      aria-current={isActive ? 'step' : undefined}
       data-testid={dataTestId}
-      {...rest}>
+      {...rest}
+      // Keep this after `{...rest}` so a caller's `aria-current` cannot replace it.
+      aria-current={isActive ? 'step' : undefined}>
       {/* 4px progress bar segment for this step */}
       <div
         {...mergeProps(
-          themeProps('step-bar'),
+          themeProps('step-bar', {
+            disabled: isDisabled ? 'disabled' : null,
+          }),
           stylex.props(
             styles.horizontalBar,
             styles.connectorTrack,
@@ -1868,6 +1929,7 @@ export function Step({
             isRenderable(description) ? descriptionID : undefined
           }
           aria-disabled={isDisabled || undefined}
+          {...pressable}
           {...stylex.props(
             styles.buttonReset,
             interactionOverlayStyles.backgroundColor,
@@ -1877,8 +1939,10 @@ export function Step({
             density === 'spacious' && styles.densitySpacious,
             styles.densityInline(separatedDensityInline),
           )}>
-          {iconLabelNode}
-          {descriptionNode}
+          <InteractiveHostContext value={true}>
+            {iconLabelNode}
+            {descriptionNode}
+          </InteractiveHostContext>
         </button>
       ) : (
         <div

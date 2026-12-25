@@ -60,9 +60,11 @@ export {useGestureRecognizer} from '../gestures/useGestureRecognizer';
 // only the theme's state-change motion.
 export {createMotionEngine} from '../motion/animator';
 export type {
+  AnimateOptions,
   Animator as MotionEngine,
   AnimatorOptions as MotionEngineOptions,
   MotionCurve,
+  MotionHandle,
 } from '../motion/animator';
 export {cubicBezier} from '../motion/bezier';
 export {mapProgress} from '../motion/progress';
@@ -87,13 +89,18 @@ export {resolveMotion} from '../motion/resolveMotion';
 export {solveSpring, toSpring} from '../motion/spring';
 export type {SpringDescription} from '../motion/spring';
 export {navigation} from '../motion/uikit/navigation';
+export {timing} from '../motion/uikit/timing';
 export {
   NAVIGATION_BAR_ELEMENTS_SPRING,
   NAVIGATION_INTERACTIVE_POP_FINISH_SPRING,
   NAVIGATION_POP_SPRING,
   NAVIGATION_PUSH_SPRING,
 } from '../motion/uikit/springs';
-export {focusForLastInput, isFocusLost} from '../utils/focusReturn';
+export {
+  focusForLastInput,
+  isFocusLost,
+  prepareFocusReturnOnRemoval,
+} from '../utils/focusReturn';
 export {useInteractionModalityTracking} from '../utils/interactionModality';
 
 // Lab components that watch a finger's scroll read whether a scroller's
@@ -117,3 +124,22 @@ export {touchHitAreaStyles} from './touchHitArea.stylex';
 // Lab's TabBar tracks its press with the shared action-group tracker.
 export {useActionGroupTracking} from '../hooks/useActionGroupTracking';
 export type {ActionGroupTrackingOptions} from '../hooks/useActionGroupTracking';
+
+// Lab's TabBar finds a panel's scroll area with Core's scroll test.
+export {measureLogicalScrollAxis} from '../hooks/scrollGeometry';
+
+// Lab's RefreshControl cross-fades its list through a copy under Reduce
+// Motion, so the list shows on every frame where the copy covers it.
+export {playReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
+export type {ReducedMotionCrossFade} from '../motion/reducedMotionCrossFade';
+
+// Lab's Comments carries focus to the control that replaces a pressed one,
+// Mark as resolved and Reopen, with the same focus hand-off as Core.
+export {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+
+// A Lab group shares Core's group press tracking and the group-item mark.
+export {
+  useGroupPressTracking,
+  GROUP_PRESS_POINTERS,
+} from '../hooks/useGroupPressTracking';
+export {pressGroupItemProps} from '../privateAttributes/pressGroupItem.stylex';

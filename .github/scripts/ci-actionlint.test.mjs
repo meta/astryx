@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const lint = yaml.parse(
@@ -35,7 +36,9 @@ const HOSTED = /^(ubuntu|windows|macos)-/;
 describe('Lint: actionlint on workflow changes', () => {
   it('runs on pull requests and skips unless a workflow, action or the config changed', () => {
     expect(step).toBeDefined();
-    expect(step.if).toBe("github.event_name == 'pull_request'");
+    expect(withoutReportGate(step.if)).toBe(
+      "github.event_name == 'pull_request'",
+    );
     expect(step.run).toContain(
       'git diff --quiet "$MERGE_BASE"...HEAD -- .github/workflows .github/actions .github/actionlint.yaml',
     );
@@ -45,6 +48,20 @@ describe('Lint: actionlint on workflow changes', () => {
     const names = job.steps.map(candidate => candidate.name);
     expect(names.indexOf('Classify changed files')).toBeLessThan(
       names.indexOf(step.name),
+    );
+  });
+
+  it('retries a failed download, and checks the checksum before unpacking', () => {
+    expect(step.run).toContain(
+      'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 60 -o "$archive"',
+    );
+    const lines = step.run.split('\n').map(line => line.trim());
+    const at = text => lines.findIndex(line => line.startsWith(text));
+    expect(
+      at('echo "$ACTIONLINT_SHA256  $archive" | sha256sum -c -'),
+    ).toBeGreaterThan(at('curl -fsSL'));
+    expect(at('tar -xzf "$archive"')).toBeGreaterThan(
+      at('echo "$ACTIONLINT_SHA256  $archive" | sha256sum -c -'),
     );
   });
 

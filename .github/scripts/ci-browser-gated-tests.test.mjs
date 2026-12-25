@@ -157,10 +157,13 @@ describe('browser-gated script tests in the workflows', () => {
     },
   );
 
-  it('runs the offline-media cases in the Node test job, with the browser required', () => {
+  it('runs the offline-media cases in the Node browser contracts job, with the browser required', () => {
     const [run, ...more] = stepsRunning(OFFLINE_MEDIA_TEST, WORKFLOWS);
     expect(more).toEqual([]);
-    expect([run.workflow, run.jobName]).toEqual(['ci.yml', 'test-node']);
+    expect([run.workflow, run.jobName]).toEqual([
+      'ci.yml',
+      'node-browser-contracts',
+    ]);
     expect(run.step.name).toBe('Offline-media browser cases');
     expect(run.step.env).toEqual({ASTRYX_OFFLINE_MEDIA_BROWSER: '1'});
     expect(run.step.run).toBe(

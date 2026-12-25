@@ -9,6 +9,7 @@ import {createRepository} from './lib/git-fixture.mjs';
 import {
   CHECKS,
   applicableChecks,
+  reportChecks,
   fileClass,
   findingChecks,
   formatReport,
@@ -16,6 +17,16 @@ import {
 } from './pre-review.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
+
+/** The text of the former size guideline and its split advice. */
+const SIZE_ADVICE = [
+  /\b2,?000\b/,
+  /guideline/i,
+  /prefer (?:pull requests )?under/i,
+  /suggest a split/i,
+  /consider splitting/i,
+  /authored lines/i,
+];
 
 /** A unified diff that adds `lines` to `file`. */
 function diffAdding(file, lines) {
@@ -37,28 +48,51 @@ function idsFor(entries) {
 }
 
 describe('applicableChecks', () => {
+  it('lists item j for a Core or Lab source file whose diff adds an Effect, and not for one whose Effects it leaves alone', () => {
+    const file = 'packages/core/src/Toast/ToastViewport.tsx';
+    expect(idsFor([[file, ['  useLayoutEffect(() => {}, []);']]])).toContain(
+      'j',
+    );
+    expect(idsFor([[file, ['const y = 2;']]])).not.toContain('j');
+    // A call after a leading inline block comment is still an added Effect.
+    expect(idsFor([[file, ['  /* sync */ useEffect(() => {});']]])).toContain(
+      'j',
+    );
+    // So is a call on the line that closes a block comment.
+    expect(idsFor([[file, ['   */ useEffect(() => {']]])).toContain('j');
+    // A line inside a block comment that names an Effect is not.
+    expect(
+      idsFor([[file, ['   * useEffect(() => {}) is not used here.']]]),
+    ).not.toContain('j');
+    // A changed comment that only names an Effect is no added Effect.
+    expect(
+      idsFor([[file, ['  // useLayoutEffect(() => {}) is not needed here.']]]),
+    ).not.toContain('j');
+    // Outside the record's scope, and in a test file, item j is not listed.
+    expect(
+      idsFor([['packages/richtext/src/x.tsx', ['useEffect(() => {});']]]),
+    ).not.toContain('j');
+    expect(
+      idsFor([
+        ['packages/core/src/Toast/Toast.test.tsx', ['useEffect(() => {});']],
+      ]),
+    ).not.toContain('j');
+    // An item the change triggers and that also has findings is listed once.
+    expect(
+      reportChecks([file], diffAdding(file, ['  useEffect(() => {});']), [
+        {item: 'j'},
+      ]).filter(item => item.id === 'j'),
+    ).toHaveLength(1);
+  });
+
   it('always applies the public boundary item', () => {
     expect(idsFor([['README.md', ['text']]])).toEqual(['d']);
   });
 
-  it('routes a new hook row to the API delta and hook example items', () => {
+  it('routes published package code to the API delta item', () => {
     expect(
-      idsFor([['packages/core/api-report.md', ['hook useThing: () => void']]]),
-    ).toEqual(['a', 'd', 'e']);
-  });
-
-  it('routes a behavior or boolean prop row to the behavior prop item', () => {
-    expect(
-      idsFor([
-        [
-          'packages/core/api-report.md',
-          ["  prop openBehavior?: 'hover' | 'press'"],
-        ],
-      ]),
-    ).toEqual(['a', 'c', 'd']);
-    expect(
-      idsFor([['packages/core/api-report.md', ['  prop isPinned?: boolean']]]),
-    ).toEqual(['a', 'c', 'd']);
+      idsFor([['packages/core/src/Button/Button.tsx', ['const x = 1;']]]),
+    ).toEqual(['a', 'b', 'd']);
   });
 
   it('routes published source to the behavior item and its comments to the comment item', () => {
@@ -72,7 +106,7 @@ describe('applicableChecks', () => {
           ],
         ],
       ]),
-    ).toEqual(['b', 'd', 'f']);
+    ).toEqual(['a', 'b', 'd', 'f']);
   });
 
   it('routes a hook export from an entry point to the hook example item', () => {
@@ -83,7 +117,7 @@ describe('applicableChecks', () => {
           ["export {useThing} from './useThing/useThing';"],
         ],
       ]),
-    ).toEqual(['b', 'd', 'e']);
+    ).toEqual(['a', 'b', 'd', 'e']);
   });
 
   it('ignores directives and the copyright line', () => {
@@ -97,7 +131,7 @@ describe('applicableChecks', () => {
           ],
         ],
       ]),
-    ).toEqual(['b', 'd']);
+    ).toEqual(['a', 'b', 'd']);
   });
 
   it('keeps tests, stories, and docs out of the source items', () => {
@@ -113,10 +147,10 @@ describe('applicableChecks', () => {
   it('routes published code outside src and shipped catalogs to the behavior item', () => {
     expect(
       idsFor([['packages/cli/clients/cli/bin/astryx.mjs', ['run();']]]),
-    ).toEqual(['b', 'd']);
+    ).toEqual(['a', 'b', 'd']);
     expect(
       idsFor([['packages/core/locales/fr-FR.json', ['"key": "value"']]]),
-    ).toEqual(['b', 'd']);
+    ).toEqual(['a', 'b', 'd']);
   });
 
   it('keeps private packages out of the behavior item', () => {
@@ -157,7 +191,6 @@ describe('fileClass', () => {
     expect(
       fileClass('docs/x.md', {specRecord: true, ownerGatedRecord: true}),
     ).toBe('record, owner-gated');
-    expect(fileClass('packages/core/api-report.md', plain)).toBe('API report');
     expect(fileClass('packages/lab/src/A/A.tsx', plain)).toBe('Lab');
     expect(fileClass('packages/core/src/A/A.tsx', plain)).toBe(
       'published package code',
@@ -200,7 +233,7 @@ describe('formatReport', () => {
       records: [{id: 'component:A', path: 'docs/specs/components/A/A.spec.md'}],
       claims: [],
       baselines: {command: null, claims: []},
-      authoredLines: 12,
+      churn: {files: 1, added: 10, removed: 2},
       merge: {conflicts: []},
       findings: [finding],
       checks: [
@@ -208,7 +241,7 @@ describe('formatReport', () => {
       ],
       checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
     });
-    expect(text).toContain('Authored lines: 12 (limit 2000;');
+    expect(text).toContain('Churn: 1 file, +10 −2 (');
     expect(text).toContain('Merge into origin/main: clean');
     expect(text).toContain(
       '  [i] packages/core/src/A/A.tsx:12  A new ResizeObserver; Core owns this concern\n      fix: Call `observeResize`.',
@@ -218,6 +251,37 @@ describe('formatReport', () => {
     expect(text).toContain(
       'Checklist: docs/contributing/pull-requests.md#pre-review-checklist',
     );
+  });
+
+  it('reports a large change as churn, with no size advice', () => {
+    const text = formatReport({
+      base: 'origin/main',
+      head: 'working tree',
+      mergeBase: 'a'.repeat(40),
+      scope: 'changes include another surface',
+      files: [
+        {file: 'packages/core/src/Resizable/window-splitter.ts', class: 'x'},
+      ],
+      records: [],
+      claims: [],
+      baselines: {command: null, claims: []},
+      churn: {files: 40, added: 9000, removed: 1200},
+      merge: {conflicts: []},
+      findings: [],
+      checks: [],
+      checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
+    });
+    const lines = text.split('\n');
+    const at = lines.findIndex(line => line.startsWith('Churn: '));
+    expect(lines[at]).toBe(
+      'Churn: 40 files, +9000 −1200 (lockfiles, snapshots, and generated files excluded; an observation, not a finding)',
+    );
+    // No advice line follows the churn.
+    expect(lines[at + 1]).toBe('Merge into origin/main: clean');
+    // A path may hold "split"; the advice text may not appear anywhere.
+    expect(text).toContain('window-splitter.ts');
+    for (const advice of SIZE_ADVICE) expect(text).not.toMatch(advice);
+    expect(text).toContain('Findings in this change (0):\n  none');
   });
 });
 

@@ -9,7 +9,8 @@
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {StrictMode} from 'react';
+import userEvent from '@testing-library/user-event';
+import {startTransition, StrictMode, Suspense, use} from 'react';
 import {BaseTypeahead} from './BaseTypeahead';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {__resetDevWarnings} from '../utils/devWarning';
@@ -186,10 +187,13 @@ describe('BaseTypeahead incremental results (spec:AST-092)', () => {
     const input = renderTypeahead(source);
     const announced: string[] = [];
     let lastText = '';
+    // Result announcements only. The busy start is announced once per query
+    // too (AST-086); whether it is written before the query settles depends on
+    // frame timing, so it does not count here.
     const observer = new MutationObserver(() => {
       const text = liveRegion()?.textContent ?? '';
       if (text !== lastText) {
-        if (text !== '') {
+        if (text !== '' && text !== 'Loading') {
           announced.push(text);
         }
         lastText = text;
@@ -261,6 +265,187 @@ describe('BaseTypeahead incremental results (spec:AST-092)', () => {
     await settle(latest(), []);
     expect(optionLabels()).toEqual(['No results found']);
   });
+
+  it('ignores a click on held rows until the current query shows its own rows', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onChangeQuery = vi.fn();
+    const onOpenChange = vi.fn();
+    const cancel = vi.fn();
+    const {source, latest} = createPendingSource({be: [beaLin], ben: []});
+    render(
+      <BaseTypeahead
+        aria-label="Assign to"
+        searchSource={{...source, cancel}}
+        value={null}
+        onChange={onChange}
+        onChangeQuery={onChangeQuery}
+        onOpenChange={onOpenChange}
+        debounceMs={0}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    await user.tab();
+    await type(input, 'be');
+    await settle(latest(), [beaLin]);
+    await type(input, 'ben');
+    const current = latest();
+    cancel.mockClear();
+    onOpenChange.mockClear();
+
+    await user.click(
+      screen.getByRole('option', {name: 'Bea Lin', hidden: true}),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeQuery.mock.calls).toEqual([['be'], ['ben']]);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+    expect(input).toHaveValue('ben');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(optionLabels()).toEqual(['Bea Lin']);
+
+    await act(async () => current.context?.update([benOrtiz]));
+    await user.click(
+      screen.getByRole('option', {name: 'Ben Ortiz', hidden: true}),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(benOrtiz);
+    expect(input).toHaveValue('');
+    expect(input).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('does not select an old row while the new answer waits to render', async () => {
+    const onChange = vi.fn();
+    const renderingCurrentRow = vi.fn();
+    let resolveLabel: (value: string) => void = () => {};
+    const label = new Promise<string>(resolve => {
+      resolveLabel = resolve;
+    });
+    const {source, latest} = createPendingSource({be: [beaLin]});
+    function CurrentRow() {
+      renderingCurrentRow();
+      return <span>{use(label)}</span>;
+    }
+    render(
+      <Suspense fallback={null}>
+        <BaseTypeahead
+          aria-label="Assign to"
+          searchSource={source}
+          value={null}
+          onChange={onChange}
+          debounceMs={0}
+          renderItem={item =>
+            item === benOrtiz ? <CurrentRow /> : <span>{item.label}</span>
+          }
+        />
+      </Suspense>,
+    );
+    const input = screen.getByRole('combobox');
+    await type(input, 'be');
+    await settle(latest(), [beaLin]);
+    await type(input, 'ben');
+    await act(async () => {
+      startTransition(() => latest().context?.update([benOrtiz]));
+    });
+    expect(renderingCurrentRow).toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Bea Lin', hidden: true}),
+    );
+    expect(onChange).not.toHaveBeenCalled();
+
+    await act(async () => resolveLabel(benOrtiz.label));
+    fireEvent.click(
+      screen.getByRole('option', {name: 'Ben Ortiz', hidden: true}),
+    );
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(benOrtiz);
+  });
+
+  it.each(['typed search', 'focus bootstrap'])(
+    'keeps visible %s rows selectable when the caller recreates the source',
+    async mode => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const source = {
+        search: () => [benOrtiz],
+        bootstrap: () => [benOrtiz],
+      };
+      const field = () => (
+        <BaseTypeahead
+          aria-label="Assign to"
+          searchSource={{...source}}
+          value={null}
+          onChange={onChange}
+          hasEntriesOnFocus={mode === 'focus bootstrap'}
+          debounceMs={0}
+        />
+      );
+      const {rerender} = render(field());
+      const input = screen.getByRole('combobox');
+      await user.tab();
+      if (mode === 'typed search') {
+        await type(input, 'ben');
+      }
+      const option = await screen.findByRole('option', {
+        name: 'Ben Ortiz',
+        hidden: true,
+      });
+
+      rerender(field());
+      await user.click(option);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(benOrtiz);
+      expect(input).toHaveFocus();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+    },
+  );
+
+  it.each(['option', 'another control'])(
+    'rejects a row that becomes stale while pressed, with focus on %s',
+    async focus => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const onChangeQuery = vi.fn();
+      const {source, latest} = createPendingSource({be: [beaLin]});
+      render(
+        <>
+          <BaseTypeahead
+            aria-label="Assign to"
+            searchSource={source}
+            value={null}
+            onChange={onChange}
+            onChangeQuery={onChangeQuery}
+            debounceMs={0}
+          />
+          <button type="button">Next field</button>
+        </>,
+      );
+      const input = screen.getByRole('combobox');
+      const other = screen.getByRole('button', {name: 'Next field'});
+      await user.tab();
+      await type(input, 'be');
+      await settle(latest(), [beaLin]);
+      const option = screen.getByRole('option', {
+        name: 'Bea Lin',
+        hidden: true,
+      });
+
+      await user.pointer({target: option, keys: '[MouseLeft>]'});
+      expect(option).toHaveFocus();
+      await type(input, 'ben');
+      expect(option).toHaveFocus();
+      if (focus === 'another control') {
+        act(() => other.focus());
+      }
+      await user.pointer({target: option, keys: '[/MouseLeft]'});
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onChangeQuery.mock.calls).toEqual([['be'], ['ben']]);
+      expect(input).toHaveValue('ben');
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(focus === 'option' ? input : other).toHaveFocus();
+    },
+  );
 
   it('keeps the last non-empty list when the answer fails (FR9)', async () => {
     const {source, latest} = createPendingSource({

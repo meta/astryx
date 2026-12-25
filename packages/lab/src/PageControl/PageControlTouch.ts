@@ -45,18 +45,15 @@ import {
 const PC = pageControl;
 
 /**
- * Under Reduce Motion, the held look's release takes the one policy's fade:
- * 200 ms on a coarse pointer, and none on any other. It is null when motion
- * is not reduced.
+ * Under Reduce Motion, the held look's release takes the one policy's fade,
+ * 200 ms on every pointer. It is null when motion is not reduced.
  */
 function reducedFadeOf(root: Element): string | null {
   const fade = reducedMotionFade(root);
   if (fade == null) {
     return null;
   }
-  return fade.duration === 0
-    ? 'none'
-    : `opacity ${fade.duration / 1000}s ${fade.easing}`;
+  return `opacity ${fade.duration / 1000}s ${fade.easing}`;
 }
 
 /** What the touch layer reads from the control and writes back. */
@@ -437,7 +434,7 @@ export function usePageControlTouch({
       switch (hold.state) {
         case 'began':
           begin(landingX(hold, x));
-          // The held look commits in the hold timer's own task. A render
+          // The held look commits in the task where the hold begins. A render
           // scheduled after it can wait behind a busy page's other tasks.
           flushSync(showHeld);
           break;

@@ -19,8 +19,9 @@
  *
  * Expansion state flows through an external store (TreeStore) so each
  * row's expander subscribes independently — a toggle re-renders only the
- * affected cells, not the whole body. A ref callback on each <tr> sets its
- * aria-level, as selection's row styling does. Each subscription ends when
+ * affected cells, not the whole body. A ref callback on each <tr> records
+ * its depth and links the expander to its child rows (disclosure pattern),
+ * as selection's row styling does. Each subscription ends when
  * its row disconnects.
  *
  * When `hasExpandableRows` is false (flat data), every transform is a
@@ -32,6 +33,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -46,7 +48,7 @@ import {
 } from '../../../theme/tokens.stylex';
 import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
-import {mergeRefs} from '../../../utils';
+import {mergeRefs} from '../../../utils/mergeRefs';
 import {
   hasInteractiveAncestor,
   hasTextSelection,
@@ -66,6 +68,9 @@ import {createSharedContext} from '../../../utils/sharedContext';
 
 registerEnglishFallback(english);
 import {TableContext} from '../../TableContext';
+import {defaultCellRenderer} from '../../columnUtils';
+import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 // =============================================================================
 // Types
@@ -81,6 +86,16 @@ export interface TableTreeRowMeta {
   hasChildren: boolean;
   /** Whether the row is currently expanded. */
   isExpanded: boolean;
+  /**
+   * 1-based position of the row in its complete sibling group.
+   * `useTableTreeState` supplies it.
+   */
+  posInSet?: number;
+  /**
+   * Number of rows in the row's complete sibling group.
+   * `useTableTreeState` counts the siblings in its `data`.
+   */
+  setSize?: number;
 }
 
 /**
@@ -154,6 +169,10 @@ interface TreeStore<T extends Record<string, unknown>> {
   subscribe: (listener: () => void) => () => void;
   notify: () => void;
   getConfig: () => UseTableTreeDataConfig<T>;
+  /** The depth of each rendered row, so an expander can find its children. */
+  rowLevels: WeakMap<Element, number>;
+  /** Each rendered expander button, by row id. */
+  expanders: Map<string, HTMLButtonElement>;
 }
 
 function createTreeStore<T extends Record<string, unknown>>(
@@ -174,6 +193,8 @@ function createTreeStore<T extends Record<string, unknown>>(
     getConfig() {
       return configRef.current;
     },
+    rowLevels: new WeakMap(),
+    expanders: new Map(),
   };
 }
 
@@ -231,18 +252,71 @@ function useRowSnapshot<T extends Record<string, unknown>>(
 // Row ARIA (imperative, mirrors selection's row styling)
 // =============================================================================
 
-// aria-expanded is valid on a row only in a treegrid, so it stays on the
-// expander button. aria-level is also treegrid-only, but Chromium exposes it
-// as the row's depth, so rows keep it.
-function applyRowTreeAria(
+// Tree tables follow the disclosure pattern, not a treegrid: Table has no
+// grid keyboard model (arrow keys between cells and rows), so claiming
+// treegrid would promise navigation that isn't there. Rows therefore carry
+// no aria-level or aria-expanded. Each parent row's expander button carries
+// aria-expanded and, while expanded, aria-controls naming its child rows.
+// Indentation stays visual.
+
+/**
+ * A DOM id for a row, from the table's id prefix and the row's own id. Every
+ * character outside [A-Za-z0-9-], `_` included, becomes `_<hex code>_`, so
+ * distinct row ids always give distinct DOM ids.
+ */
+function rowDomId(prefix: string, id: string): string {
+  const encoded = id.replace(
+    /[^A-Za-z0-9-]/gu,
+    ch => `_${ch.codePointAt(0)?.toString(16)}_`,
+  );
+  return `${prefix}-${encoded}`;
+}
+
+function applyRowTreeAria<T extends Record<string, unknown>>(
   el: HTMLTableRowElement,
   meta: TableTreeRowMeta | undefined,
+  idPrefix: string,
+  store: TreeStore<T>,
 ): void {
+  // Rows rendered by an earlier version may still carry aria-level.
+  el.removeAttribute('aria-level');
+  const ownsId = el.id === '' || el.id.startsWith(`${idPrefix}-`);
   if (!meta) {
-    el.removeAttribute('aria-level');
+    store.rowLevels.delete(el);
+    if (ownsId) {
+      el.removeAttribute('id');
+    }
     return;
   }
-  el.setAttribute('aria-level', String(meta.level + 1));
+  store.rowLevels.set(el, meta.level);
+  if (ownsId) {
+    el.id = rowDomId(idPrefix, meta.id);
+  }
+  const expander = store.expanders.get(meta.id);
+  if (expander == null || !el.contains(expander)) {
+    return;
+  }
+  const childIds: string[] = [];
+  if (meta.hasChildren && meta.isExpanded) {
+    for (
+      let row = el.nextElementSibling;
+      row != null;
+      row = row.nextElementSibling
+    ) {
+      const level = store.rowLevels.get(row);
+      if (level == null || level <= meta.level) {
+        break;
+      }
+      if (level === meta.level + 1 && row.id !== '') {
+        childIds.push(row.id);
+      }
+    }
+  }
+  if (childIds.length > 0) {
+    expander.setAttribute('aria-controls', childIds.join(' '));
+  } else {
+    expander.removeAttribute('aria-controls');
+  }
 }
 
 // =============================================================================
@@ -287,7 +361,12 @@ const treeStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     transitionProperty: 'color, background-color',
     transitionDuration: '150ms',
     padding: 0,
@@ -299,13 +378,13 @@ const treeStyles = stylex.create({
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
     },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
-    },
   },
   chevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: {
+      default: `calc(150ms * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
   },
   // The RTL mirror is folded into each state's transform rather than living on
   // a parent span. Both are `transform`, so on one element the later value
@@ -355,10 +434,12 @@ function TreeExpander({
   isExpanded,
   onToggle,
   rowLabel,
+  buttonRef,
 }: {
   isExpanded: boolean;
   onToggle: () => void;
   rowLabel?: string;
+  buttonRef: React.RefCallback<HTMLButtonElement>;
 }) {
   const t = useComponentTranslator();
   const isCompact = use(TableContext)?.density === 'compact';
@@ -383,7 +464,8 @@ function TreeExpander({
         onToggle();
       }}
       aria-label={ariaLabel}
-      aria-expanded={isExpanded}>
+      aria-expanded={isExpanded}
+      ref={buttonRef}>
       <Icon
         icon="chevronRight"
         size="xsm"
@@ -509,6 +591,17 @@ function TreeCellContentInner<T extends Record<string, unknown>>({
           isExpanded={meta.isExpanded}
           onToggle={() => store.getConfig().onToggleItem(item)}
           rowLabel={config.getRowLabel?.(item)}
+          buttonRef={button => {
+            if (!button) {
+              return;
+            }
+            store.expanders.set(meta.id, button);
+            return () => {
+              if (store.expanders.get(meta.id) === button) {
+                store.expanders.delete(meta.id);
+              }
+            };
+          }}
         />
       ) : (
         <span {...stylex.props(treeStyles.leafSpacer)} />
@@ -533,6 +626,7 @@ export function useTableTreeData<T extends Record<string, unknown>>(
     storeRef.current = createTreeStore(configRef);
   }
   const store = storeRef.current;
+  const rowIdPrefix = useId();
 
   // Notify subscribers on every render — useSyncExternalStore only
   // re-renders cells whose snapshot actually changed. Row ref subscribers
@@ -566,7 +660,7 @@ export function useTableTreeData<T extends Record<string, unknown>>(
   // internally no-ops when hasExpandableRows is false. Swapping between
   // an empty and a context-wrapping plugin would change the element tree
   // and remount the whole table when flat data turns nested.
-  return useMemo((): TablePlugin<T> => {
+  const plugin = useMemo((): TablePlugin<T> => {
     const getCachedColumns = (
       columns: TableColumn<T>[],
       treeKey: string | undefined,
@@ -591,6 +685,7 @@ export function useTableTreeData<T extends Record<string, unknown>>(
     };
 
     return {
+      rowModel: 'tree',
       transformTableContext(children: ReactNode) {
         return <TreeStoreContext value={store}>{children}</TreeStoreContext>;
       },
@@ -629,10 +724,7 @@ export function useTableTreeData<T extends Record<string, unknown>>(
                   <TreeCellContent item={item}>
                     {originalRenderCell
                       ? originalRenderCell(item)
-                      : String(
-                          (item[col.key] as
-                            string | number | null | undefined) ?? '',
-                        )}
+                      : defaultCellRenderer(item, col.key)}
                   </TreeCellContent>
                 ),
               };
@@ -704,6 +796,8 @@ export function useTableTreeData<T extends Record<string, unknown>>(
             applyRowTreeAria(
               el,
               cfg.hasExpandableRows ? cfg.getRowMeta(item) : undefined,
+              rowIdPrefix,
+              store,
             );
           };
           apply();
@@ -750,19 +844,6 @@ export function useTableTreeData<T extends Record<string, unknown>>(
               if (target !== row && hasInteractiveAncestor(target, row)) {
                 return;
               }
-              // A click inside a contenteditable region is an edit
-              // action, not a row toggle. The shared guard does not
-              // include contenteditable (it would change ClickableCard
-              // and other consumers), so the Table row-click path
-              // checks it separately.
-              if (
-                target !== row &&
-                target.closest(
-                  '[contenteditable]:not([contenteditable="false"])',
-                )
-              ) {
-                return;
-              }
               if (hasTextSelection(row)) {
                 return;
               }
@@ -773,5 +854,6 @@ export function useTableTreeData<T extends Record<string, unknown>>(
         };
       },
     };
-  }, [store]);
+  }, [store, rowIdPrefix]);
+  return registerCountIndependentPlugin(plugin);
 }

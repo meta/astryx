@@ -3,24 +3,37 @@
 /**
  * @file ListInput.stories.tsx
  * @input Uses ListInput with controlled data, Astryx field controls, column width helpers, the Theme provider, React, and StyleX
- * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, tokenized collection motion, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
- * @position Lab component stories; documents the consumer-facing ListInput API
+ * @output Storybook examples spanning realistic use cases, validation scopes, density, responsiveness, add and remove motion with an animatedLayout handle, reordering, the disabled and loading states, row volume, and a pinned light/dark theme matrix
+ * @position Core component stories; documents the consumer-facing ListInput API
  */
 
 import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
-import {useCallback, useMemo, useState} from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type {ISODateString} from '@astryxdesign/core/Calendar';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
+import {
+  createReorderable,
+  FormLayout,
+  type ReorderHandleOptions as ReorderHandle,
+} from '@astryxdesign/core';
 import {pixel, proportional} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme} from '@astryxdesign/core';
 import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
-import {ListInput, type ListInputColumn} from '@astryxdesign/lab';
+import {useAnimatedLayout} from '@astryxdesign/core/hooks';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 const storyStyles = stylex.create({
   canvas: {
     width: 680,
@@ -53,7 +66,7 @@ const storyStyles = stylex.create({
 });
 
 const meta: Meta<typeof ListInput> = {
-  title: 'Lab/ListInput',
+  title: 'Core/ListInput',
   component: ListInput,
   tags: ['autodocs'],
   parameters: {
@@ -189,8 +202,45 @@ function createTagColumns(
   ];
 }
 
-function TagOptionsExample({isReorderable}: {isReorderable?: boolean}) {
+/**
+ * The owner's reorder: each move ListInput reports lands in the records,
+ * found by `getItemKey`'s key.
+ */
+function useRecordReorder<T extends {id: string}>(
+  setRecords: Dispatch<SetStateAction<T[]>>,
+  handle?: ReorderHandle,
+) {
+  const revealBehavior = handle?.revealBehavior;
+  const placement = handle?.placement;
+  return useMemo(
+    () =>
+      createReorderable({
+        handle: {revealBehavior, placement},
+        onReorder: ({key, to}: {key: string | number; to: number}) =>
+          setRecords(current => {
+            const moved = current.find(record => record.id === key);
+            if (moved == null) {
+              return current;
+            }
+            const rest = current.filter(record => record !== moved);
+            return [...rest.slice(0, to), moved, ...rest.slice(to)];
+          }),
+      }),
+    [setRecords, revealBehavior, placement],
+  );
+}
+
+function TagOptionsExample({
+  isReorderable,
+  handle,
+  animatedLayout,
+}: {
+  isReorderable?: boolean;
+  handle?: ReorderHandle;
+  animatedLayout?: ReturnType<typeof useAnimatedLayout>;
+}) {
   const [tags, setTags] = useState(INITIAL_TAGS);
+  const reorderable = useRecordReorder(setTags, handle);
   const {isFieldTouched, markFieldTouched} = useTouchedFields();
   const columns = useMemo(
     () => createTagColumns(markFieldTouched),
@@ -235,10 +285,55 @@ function TagOptionsExample({isReorderable}: {isReorderable?: boolean}) {
           ? {type: 'error', message: 'Enter a label.'}
           : undefined
       }
-      isReorderable={isReorderable || undefined}
+      reorderable={isReorderable ? reorderable : undefined}
+      animatedLayout={animatedLayout}
     />
   );
 }
+
+/** The container the handle's motion stays inside. */
+function AnimatedTagOptionsExample() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const animatedLayout = useAnimatedLayout({containerRef});
+  return (
+    <div ref={containerRef}>
+      <TagOptionsExample isReorderable animatedLayout={animatedLayout} />
+    </div>
+  );
+}
+
+type ReorderHandleArgs = {
+  placement: 'start' | 'end';
+  revealBehavior: 'always' | 'adaptive';
+  labelLayout?: 'vertical' | 'horizontal-labels';
+};
+
+/** The reorderable's `handle` option: the handle's edge and how it reveals. */
+export const ReorderHandleOptions: StoryObj<ReorderHandleArgs> = {
+  args: {
+    placement: 'end',
+    revealBehavior: 'adaptive',
+    labelLayout: 'vertical',
+  },
+  argTypes: {
+    placement: {control: 'inline-radio', options: ['end', 'start']},
+    revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+    labelLayout: {
+      control: 'inline-radio',
+      options: ['vertical', 'horizontal-labels'],
+    },
+  },
+  render: ({revealBehavior, placement, labelLayout}) => {
+    const example = (
+      <TagOptionsExample isReorderable handle={{revealBehavior, placement}} />
+    );
+    return labelLayout === 'horizontal-labels' ? (
+      <FormLayout direction="horizontal-labels">{example}</FormLayout>
+    ) : (
+      example
+    );
+  },
+};
 
 /** Controlled tag options with validation at list, item, and field scope. */
 export const TagOptions: Story = {
@@ -247,7 +342,20 @@ export const TagOptions: Story = {
     docs: {
       description: {
         story:
-          'Pointer-activate Add near the bottom of the viewport to keep the action under the pointer while available scroll containers absorb the inserted row from nearest to outermost. The new row receives focus and uses a live translate entrance. Remove one to see stable-size survivors close the gap; reduced-motion preferences use an instant change.',
+          'Pointer-activate Add near the bottom of the viewport to keep the action under the pointer while available scroll containers absorb the inserted row from nearest to outermost. The new row receives focus. Without an animatedLayout handle the list changes at once; the Animated add and remove story passes one.',
+      },
+    },
+  },
+};
+
+/** Tag options with an animatedLayout handle: adds and removals animate. */
+export const AnimatedAddAndRemove: Story = {
+  render: () => <AnimatedTagOptionsExample />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Passes the handle from useAnimatedLayout({containerRef}). An added record enters, a removed record collapses in place, and the records and Add glide to their new places, on the same shared motion as List. Under Reduce Motion it cross-fades under a finger; with a mouse it changes at once for now.',
       },
     },
   },
@@ -800,6 +908,7 @@ const INITIAL_TRIP_LEGS: TripLeg[] = [
 
 function ResponsiveItineraryExample() {
   const [legs, setLegs] = useState(INITIAL_TRIP_LEGS);
+  const reorderable = useRecordReorder(setLegs);
   const {isFieldTouched, markFieldTouched} = useTouchedFields();
   const columns = useMemo<ListInputColumn<TripLeg>[]>(
     () => [
@@ -906,7 +1015,7 @@ function ResponsiveItineraryExample() {
           }
           return undefined;
         }}
-        isReorderable
+        reorderable={reorderable}
         isRequired
       />
     </div>
@@ -940,6 +1049,7 @@ function StaticTagsExample({
   status?: React.ComponentProps<typeof ListInput<TagOption>>['status'];
 }) {
   const [tags, setTags] = useState(INITIAL_TAGS.slice(0, 3));
+  const reorderable = useRecordReorder(setTags);
   const columns = useMemo(() => createTagColumns(() => {}), []);
 
   return (
@@ -955,7 +1065,7 @@ function StaticTagsExample({
       isDisabled={isDisabled}
       isLoading={isLoading}
       status={status}
-      isReorderable
+      reorderable={reorderable}
     />
   );
 }
@@ -1025,6 +1135,7 @@ const STRESS_TAGS: TagOption[] = Array.from({length: 25}, (_, index) => ({
 
 function StressExample() {
   const [tags, setTags] = useState(STRESS_TAGS);
+  const reorderable = useRecordReorder(setTags);
   const columns = useMemo(() => createTagColumns(() => {}), []);
 
   return (
@@ -1037,7 +1148,7 @@ function StressExample() {
       createItem={() => ({id: crypto.randomUUID(), color: 'blue', label: ''})}
       columns={columns}
       itemName="tag"
-      isReorderable
+      reorderable={reorderable}
     />
   );
 }

@@ -16,6 +16,7 @@
  */
 
 import React, {
+  use,
   useCallback,
   useMemo,
   useRef,
@@ -31,6 +32,11 @@ import type {
   DateTimeRangePart,
 } from './types';
 import type {InternalConfig} from './useInternalConfig';
+import {
+  entityListValueOf,
+  stringListValueOf,
+  stringValueOf,
+} from './searchItemValues';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import type {ISODateString} from '../utils/dateTypes';
 import type {ISOTimeString} from '../utils';
@@ -53,18 +59,20 @@ import {
 import type {ISODateTimeString} from '../DateTimeInput/DateTimeInput';
 import {HStack} from '../HStack/HStack';
 import {DateRangeInput, type DateRange} from '../DateRangeInput';
+import {Calendar} from '../Calendar/Calendar';
 import {resolveDateTimeRangePart} from './resolveDateTimeRangePart';
 import {TimeInput} from '../TimeInput';
 import {Selector} from '../Selector';
 import {Tokenizer} from '../Tokenizer/Tokenizer';
 import {Typeahead} from '../Typeahead';
 import {useLocale} from '../i18n';
-import type {TranslatorFn} from '../i18n';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearchValueEditor.generated';
+import {buildRelativeDateOptions} from './relativeDateOptions';
+import {createSharedContext} from '../utils/sharedContext';
 
 registerEnglishFallback(english);
 
@@ -162,8 +170,8 @@ function StringEditor({
   const width = presentation === 'bottom-sheet' ? '100%' : undefined;
   const currentValue = filterValue?.type === 'string' ? filterValue.value : '';
 
-  // When a searchSource is provided, render a typeahead instead of a plain
-  // text input so users get suggestions (#1103).
+  // When a searchSource is provided, render a typeahead instead of a plain text
+  // input so users get suggestions.
   if (operatorValue.searchSource) {
     const selectedItem: SearchableItem | null = currentValue
       ? {id: currentValue, label: currentValue}
@@ -178,7 +186,7 @@ function StringEditor({
         value={selectedItem}
         onChange={item => {
           if (item) {
-            onChange({type: 'string', value: item.label}, true);
+            onChange(stringValueOf(item), true);
           } else {
             onChange({type: 'string', value: ''});
           }
@@ -243,8 +251,8 @@ function StringListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Enable creatable mode when no searchSource is provided (free-text tags)
-  // or when isArbitraryStringAllowed is explicitly set (#1107).
+  // Enable creatable mode when no searchSource is provided (free-text tags) or
+  // when isArbitraryStringAllowed is explicitly set.
   const hasCreate =
     operatorValue.isArbitraryStringAllowed || !operatorValue.searchSource;
 
@@ -263,10 +271,7 @@ function StringListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'string_list',
-          value: items.map(item => item.label),
-        });
+        onChange(stringListValueOf(items));
       }}
       placeholder={t('@astryx.powersearch.valueEditor.addValuesPlaceholder')}
       debounceMs={operatorValue.searchSource ? 150 : 0}
@@ -495,6 +500,7 @@ function TimeEditor({
     <TimeInput
       label={t('@astryx.powersearch.valueEditor.time')}
       isLabelHidden
+      entryErrorBehavior="complete"
       isDisabled={isDisabled}
       value={currentValue}
       onChange={value => {
@@ -565,6 +571,7 @@ function DateTimeEditor({
       <DateInput
         label={label}
         isLabelHidden
+        entryErrorBehavior="complete"
         isDisabled={isDisabled}
         value={date}
         onChange={value => {
@@ -576,6 +583,7 @@ function DateTimeEditor({
       <TimeInput
         label={t('@astryx.powersearch.valueEditor.time')}
         isLabelHidden
+        entryErrorBehavior="complete"
         isDisabled={isDisabled}
         value={time}
         onChange={value => {
@@ -628,6 +636,7 @@ function DateAbsoluteEditor({
     <DateInput
       label={label}
       isLabelHidden
+      entryErrorBehavior="complete"
       isDisabled={isDisabled}
       value={
         unixSeconds == null
@@ -645,64 +654,6 @@ function DateAbsoluteEditor({
       width={presentation === 'bottom-sheet' ? '100%' : undefined}
     />
   );
-}
-
-const RELATIVE_DATE_UNITS = [
-  {
-    unit: 'day',
-    plural: 'days',
-    amounts: [1, 3, 7, 14, 30],
-    ago: '@astryx.powersearch.sheet.relativeDaysAgo',
-    fromNow: '@astryx.powersearch.sheet.relativeDaysFromNow',
-  },
-  {
-    unit: 'week',
-    plural: 'weeks',
-    amounts: [1, 2, 4],
-    ago: '@astryx.powersearch.sheet.relativeWeeksAgo',
-    fromNow: '@astryx.powersearch.sheet.relativeWeeksFromNow',
-  },
-  {
-    unit: 'month',
-    plural: 'months',
-    amounts: [1, 3, 6, 12],
-    ago: '@astryx.powersearch.sheet.relativeMonthsAgo',
-    fromNow: '@astryx.powersearch.sheet.relativeMonthsFromNow',
-  },
-] as const;
-
-/**
- * The relative-date choices an operator offers, in display order. Shared by
- * the popover's Selector and the sheet presentation's rows so both list the
- * same values. With `t` the labels resolve through the catalog's ICU plural
- * messages (the sheet presentation's rows); without it they are the popover
- * editor's own literals. In English the two read identically.
- */
-export function buildRelativeDateOptions(
-  operatorValue: OperatorValue & {type: 'date_relative'},
-  t?: TranslatorFn,
-): {value: string; label: string}[] {
-  const result: {value: string; label: string}[] = [];
-  for (const {unit, plural, amounts, ago, fromNow} of RELATIVE_DATE_UNITS) {
-    for (const amount of amounts) {
-      const unitWord = amount === 1 ? unit : plural;
-      if (operatorValue.isPastAllowed !== false) {
-        result.push({
-          value: `${amount}${unit[0]}_ago`,
-          label: t ? t(ago, {count: amount}) : `${amount} ${unitWord} ago`,
-        });
-      }
-      if (operatorValue.isFutureAllowed !== false) {
-        result.push({
-          value: `${amount}${unit[0]}_from_now`,
-          label: t
-            ? t(fromNow, {count: amount})
-            : `${amount} ${unitWord} from now`,
-        });
-      }
-    }
-  }
-  return result;
 }
 
 function DateRelativeEditor({
@@ -725,12 +676,15 @@ function DateRelativeEditor({
   const {isPastAllowed, isFutureAllowed} = operatorValue;
   const options = useMemo(
     () =>
-      buildRelativeDateOptions({
-        type: 'date_relative',
-        isPastAllowed,
-        isFutureAllowed,
-      }),
-    [isPastAllowed, isFutureAllowed],
+      buildRelativeDateOptions(
+        {
+          type: 'date_relative',
+          isPastAllowed,
+          isFutureAllowed,
+        },
+        t,
+      ),
+    [isPastAllowed, isFutureAllowed, t],
   );
 
   return (
@@ -806,6 +760,16 @@ function DateRangeEditor({
     }
   }, []);
 
+  // A sheet opens no popover over itself.
+  if (presentation === 'bottom-sheet') {
+    return (
+      // A disabled editor takes no input: the calendar has no disabled state.
+      <div inert={isDisabled === true}>
+        <Calendar mode="range" value={currentValue} onChange={handleChange} />
+      </div>
+    );
+  }
+
   return (
     <div onKeyDown={handleKeyDown}>
       <DateRangeInput
@@ -815,9 +779,9 @@ function DateRangeEditor({
         value={currentValue}
         onChange={handleChange}
         hasClear={false}
-        // A phone-wide sheet fits one month; the popover keeps the default.
-        numberOfMonths={presentation === 'bottom-sheet' ? 1 : undefined}
-        width={presentation === 'bottom-sheet' ? '100%' : undefined}
+        // The editor sits in PowerSearch's popover. A sheet over that popover
+        // would cover the filter it edits, so the calendar stays a popover.
+        presentation="popover"
       />
     </div>
   );
@@ -944,7 +908,7 @@ function EntityListEditor({
     };
   }, [operatorValue.searchSource]);
 
-  // Preserve photo in auxiliaryData so it round-trips through the tokenizer (#1106).
+  // Preserve photo in auxiliaryData so it round-trips through the tokenizer.
   const currentValue: SearchableItem[] = useMemo(() => {
     if (filterValue?.type !== 'entity_list') {
       return [];
@@ -970,18 +934,7 @@ function EntityListEditor({
       searchSource={source}
       value={currentValue}
       onChange={items => {
-        onChange({
-          type: 'entity_list',
-          // Round-trip photo from auxiliaryData back to PowerSearchEntity (#1106).
-          value: items.map(item => {
-            const aux = item.auxiliaryData as {photo?: string} | undefined;
-            return {
-              id: item.id,
-              label: item.label,
-              ...(aux?.photo ? {photo: aux.photo} : {}),
-            };
-          }),
-        });
+        onChange(entityListValueOf(items));
       }}
       renderItem={operatorValue.renderItem}
       placeholder={t('@astryx.powersearch.valueEditor.searchPlaceholder')}
@@ -993,6 +946,17 @@ function EntityListEditor({
   );
 }
 
+/**
+ * Tells the edit popover that a custom editor called `onSave`. The popover
+ * skips its own Enter save for that key event. Only the popover provides it.
+ */
+export const CustomEditorSaveContext = createSharedContext<(() => void) | null>(
+  'CustomEditorSaveContext',
+  1,
+  null,
+);
+CustomEditorSaveContext.displayName = 'CustomEditorSaveContext';
+
 function CustomEditor({
   operatorValue,
   filterValue,
@@ -1001,13 +965,14 @@ function CustomEditor({
 }: {
   operatorValue: OperatorValue & {type: 'custom'};
   filterValue: FilterValue | undefined;
-  onChange: (value: FilterValue) => void;
+  onChange: (value: FilterValue, shouldSave?: boolean) => void;
   isDisabled?: boolean;
 }) {
   const t = useComponentTranslator();
   const currentValue =
     filterValue?.type === 'custom' ? filterValue.value : null;
   const EditorComponent = operatorValue.Editor;
+  const onEditorSave = use(CustomEditorSaveContext);
 
   return (
     <EditorComponent
@@ -1015,6 +980,12 @@ function CustomEditor({
       onChange={value => {
         if (value != null) {
           onChange({type: 'custom', value});
+        }
+      }}
+      onSave={value => {
+        onEditorSave?.();
+        if (value != null) {
+          onChange({type: 'custom', value}, true);
         }
       }}
       placeholder={t('@astryx.powersearch.valueEditor.enterValuePlaceholder')}

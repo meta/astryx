@@ -5,7 +5,8 @@
 /**
  * @file Toast.tsx
  * @input Uses React timers, touch/pen gesture events, Toast options, Button/Icon,
- *   MediaTheme, tokens, and placement motion inherited from ToastViewport
+ *   the fixed-mode media surface, tokens, and placement motion inherited from
+ *   ToastViewport
  * @output Exports the rendered Toast surface and its pause/swipe/dismiss behavior
  * @position Core implementation; rendered by ToastViewport and documented by Toast.doc.mjs
  *
@@ -17,11 +18,11 @@
  * - /packages/cli/assets/templates/blocks/components/Toast/ (showcase blocks)
  */
 
-import {useCallback, useEffect, useRef} from 'react';
+import {use, useCallback, useEffect, useMemo, useRef} from 'react';
 import type {FocusEvent, ReactNode, RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
 import {
   colorVars,
   spacingVars,
@@ -32,26 +33,37 @@ import {
   typographyVars,
   typeScaleDefaults,
 } from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {INTERACTIVE_SELECTORS} from '../hooks/useClickableContainer';
-import {useTheme} from '../theme';
-import {MediaTheme} from '../theme/MediaTheme';
+import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import type {AnnounceFn} from '../hooks/useAnnounce';
+import {ThemeContext, useTheme, useThemeDefinition} from '../theme/useTheme';
+import {useIsHydrating} from '../hooks/useIsHydrating';
+import {resolveThemeTokens} from '../theme/tokens';
+import {invertedSideIn} from '../theme/invertedSurfaceSide';
+import {MediaThemeSurface} from '../theme/MediaThemeSurface';
+import {useSurfaceMediaMode} from '../hooks/useAutoMediaMode';
+import {pickInvertedSide} from '../hooks/mediaSide';
 import type {
   ToastType,
   ToastDismissReason,
   ToastContentRenderFn,
 } from './types';
-import {themeProps} from '../utils/themeProps';
+import {pickDataAttributes, themeProps} from '../utils/themeProps';
 import {useToastGesture, type ToastGestureDirection} from './useToastGesture';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Toast/Toast.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
-const SWIPE_INTERACTIVE_TARGET_SELECTOR = `${INTERACTIVE_SELECTORS},[tabindex],[contenteditable]:not([contenteditable="false"])`;
+const SWIPE_INTERACTIVE_TARGET_SELECTOR = `${INTERACTIVE_SELECTORS},[tabindex]`;
+
+const TOAST_ANNOUNCEMENT_EXCLUDED_SELECTOR =
+  'button, input, select, textarea, a[href], [role="button"], [role="link"], [tabindex], [contenteditable]:not([contenteditable="false"]), svg, [role="img"]';
 
 function isInteractiveTarget(
   target: EventTarget | null,
@@ -86,12 +98,21 @@ const styles = stylex.create({
     lineHeight: typeScaleDefaults['--text-body-leading'],
     transform:
       'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
-    transitionProperty: 'opacity, transform',
-    transitionDuration: {
-      default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce)': '0.01ms',
+    // Under reduced motion the card does not slide: it fades in and out in
+    // place in 200 ms on easeInOut.
+    transitionProperty: {
+      default: 'opacity, transform',
+      '@media (prefers-reduced-motion: reduce)': 'opacity',
     },
-    transitionTimingFunction: easeVars['--ease-standard'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
+    transitionTimingFunction: {
+      default: easeVars['--ease-standard'],
+      '@media (prefers-reduced-motion: reduce)':
+        'cubic-bezier(0.42, 0, 0.58, 1)',
+    },
   },
   // A card enters from its edge only when it first renders. A move between
   // modal outlets renders it again, and it must not enter again.
@@ -115,6 +136,19 @@ const styles = stylex.create({
   variantError: {
     backgroundColor: colorVars['--color-background-error-inverted'],
   },
+  // Restate the token as well as the color, so a caller's text follows the
+  // side too.
+  sideText: {
+    display: 'contents',
+  },
+  sideTextOnDark: {
+    '--color-text-primary': colorVars['--color-on-dark'],
+    color: colorVars['--color-on-dark'],
+  },
+  sideTextOnLight: {
+    '--color-text-primary': colorVars['--color-on-light'],
+    color: colorVars['--color-on-light'],
+  },
   content: {
     flex: 1,
     minWidth: 0,
@@ -124,7 +158,17 @@ const styles = stylex.create({
   },
   exiting: {
     opacity: 0,
-    transform: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+    // Under reduced motion the card fades where it is.
+    transform: {
+      default: `translateY(var(--_toast-swipe-exit-y, var(--_toast-swipe-y, var(--_toast-slide-y, ${TOAST_EDGE_DRIFT})))) scale(var(--_toast-swipe-scale, 1))`,
+      '@media (prefers-reduced-motion: reduce)':
+        'translateY(var(--_toast-swipe-y, 0px)) scale(var(--_toast-swipe-scale, 1))',
+    },
+  },
+  // The close button draws in the card's text color, the color the card's
+  // body text inherits.
+  close: {
+    color: 'inherit',
   },
   endContent: {
     flexShrink: 0,
@@ -158,16 +202,15 @@ export interface ToastProps {
 
 interface ToastSurfaceProps extends ToastProps {
   gestureDirection: ToastGestureDirection;
+  /** The viewport's modal-aware announcement channel. */
+  announce?: AnnounceFn;
+  /** Read the body after render when its text comes from a child component. */
+  isRenderedBodyAnnouncement?: boolean;
   /**
    * Changes when a uniqueID overwrite updates this card in place: the new
    * toast's auto-hide timer starts over.
    */
   timerKey?: string;
-  /**
-   * False when the viewport announces the toast: the card then carries no
-   * live region of its own, so an update in place is announced once.
-   */
-  isLiveRegion?: boolean;
   /**
    * True once the toast's row has started to open. The card then has no
    * starting style, so a move between modal outlets starts no transition.
@@ -179,9 +222,10 @@ interface ToastSurfaceProps extends ToastProps {
  * Individual toast notification.
  *
  * Renders with inverted surface colors for the default variant,
- * and error-inverted for the error variant. Applies MediaTheme for that
- * surface, unless the painted colors make the chosen side unreadable —
- * a theme is free to define an "inverted" background that is not.
+ * and error-inverted for the error variant. Applies the media side for that
+ * surface through MediaThemeSurface, unless the painted colors make that side
+ * unreadable. A theme can define an "inverted" background that is not
+ * inverted.
  * Pauses auto-dismiss on hover and focus.
  *
  * @example
@@ -213,10 +257,14 @@ export function ToastSurface({
   renderContent,
   gestureDirection,
   timerKey,
-  isLiveRegion = true,
+  announce,
+  isRenderedBodyAnnouncement = false,
   hasEntryStarted = false,
+  ...rest
 }: ToastSurfaceProps) {
   const t = useComponentTranslator();
+  const isError = type === 'error';
+  const bodyRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Every condition that holds the auto-hide timer (pointer over the card,
   // focus inside it, a touch or pen gesture, the window blurred) is tracked on
@@ -372,7 +420,11 @@ export function ToastSurface({
   const dismissFromGesture = useCallback(() => {
     onDismissRef.current('manual');
   }, []);
-  const {rootRef, bindings: gestureBindings} = useToastGesture({
+  const {
+    rootRef,
+    setRoot,
+    bindings: gestureBindings,
+  } = useToastGesture({
     direction: gestureDirection,
     enabled: !isExiting,
     canPauseTimer: isAutoHide,
@@ -384,23 +436,109 @@ export function ToastSurface({
   });
   cardRootRef.current = rootRef;
 
+  // The viewport announces a plain-text body when it dispatches the toast.
+  // This reads a component body or a custom layout after commit. A body is
+  // read whole, links included. A custom layout leaves out its controls.
+  // Only the viewport passes `announce`. The card never holds a live role, so
+  // a Toast rendered on its own announces nothing; its caller owns that.
+  useAnnounceRenderedText(
+    renderContent != null ? rootRef : bodyRef,
+    announce != null && (renderContent != null || isRenderedBodyAnnouncement),
+    timerKey ?? '',
+    {
+      politeness: isError ? 'assertive' : 'polite',
+      announce,
+      isOncePerOccasion: true,
+      exclude:
+        renderContent != null
+          ? TOAST_ANNOUNCEMENT_EXCLUDED_SELECTOR
+          : undefined,
+    },
+  );
+
   const handleDismiss = useCallback(() => {
     onDismiss('manual');
   }, [onDismiss]);
 
-  const isError = type === 'error';
-  // The surface is *usually* dark in light mode and light in dark mode, but a
-  // theme can define --color-background-inverted as anything — so the mode is
-  // measured, not assumed. This is only the pre-measurement fallback.
-  const {mode} = useTheme();
-  const fallbackMediaMode = isError || mode === 'light' ? 'dark' : 'light';
+  // Before the measurement, take the side from the theme's resolved surface by
+  // the measurement's rule. If the surface is translucent, or an on-color
+  // cannot be read, use the mode.
+  const {mode, tokens} = useTheme();
+  const surfaceToken = isError
+    ? '--color-background-error-inverted'
+    : '--color-background-inverted';
+  const fromTokens = invertedSideIn(tokens, surfaceToken);
+  // A system-mode page's scheme is the reader's, which the server does not
+  // know. The card takes its light-page side, and the side it takes on a
+  // dark page rides beside it; the theme writes that side's rules for a dark
+  // page, so the first paint is right in both.
+  const theme = useThemeDefinition();
+  // While a system-mode page renders on the server (or hydrates the server's
+  // markup), its scheme is the reader's and unknown; later renders know it.
+  const isHydrating = useIsHydrating();
+  const themeMode = use(ThemeContext)?.mode ?? 'system';
+  const isSchemeUnknown = themeMode === 'system' && isHydrating;
+  const sides = useMemo(
+    () =>
+      theme == null
+        ? null
+        : {
+            light: invertedSideIn(
+              resolveThemeTokens(theme, {mode: 'light'}),
+              surfaceToken,
+            ),
+            dark: invertedSideIn(
+              resolveThemeTokens(theme, {mode: 'dark'}),
+              surfaceToken,
+            ),
+          },
+    [theme, surfaceToken],
+  );
+  const pageSide = isSchemeUnknown ? sides?.light : fromTokens;
+  const fallbackMediaMode =
+    pageSide ?? (isError || mode === 'light' ? 'dark' : 'light');
+  const darkPageSide =
+    isSchemeUnknown && sides?.dark != null && sides.dark !== fallbackMediaMode
+      ? sides.dark
+      : null;
+  // Once painted, the card's text takes the side that reads best on it.
+  const measuredMediaMode = useSurfaceMediaMode(
+    rootRef,
+    true,
+    pickInvertedSide,
+  );
+  const mediaMode = measuredMediaMode ?? fallbackMediaMode;
+  // On a system-mode page the server does not know the reader's scheme.
+  // If the card's two sides differ, keep the ambient text until the client
+  // knows it. With no theme, Core's defaults give the two sides.
+  const textSides = useMemo(
+    () =>
+      sides ??
+      (isSchemeUnknown
+        ? {
+            light: invertedSideIn(
+              resolveThemeTokens(null, {mode: 'light'}),
+              surfaceToken,
+            ),
+            dark: invertedSideIn(
+              resolveThemeTokens(null, {mode: 'dark'}),
+              surfaceToken,
+            ),
+          }
+        : null),
+    [sides, isSchemeUnknown, surfaceToken],
+  );
+  const isSideUnknown =
+    measuredMediaMode == null &&
+    isSchemeUnknown &&
+    textSides != null &&
+    textSides.light !== textSides.dark;
+  const textSide = isSideUnknown ? 'off' : mediaMode;
 
   return (
     <div
-      ref={rootRef}
-      role={isLiveRegion ? (isError ? 'alert' : 'status') : undefined}
-      aria-live={isLiveRegion ? (isError ? 'assertive' : 'polite') : undefined}
-      aria-atomic={isLiveRegion ? 'true' : undefined}
+      {...pickDataAttributes(rest)}
+      ref={setRoot}
       onMouseEnter={pauseForPointer}
       onMouseLeave={resumeForPointer}
       onFocusCapture={pauseForFocus}
@@ -415,34 +553,47 @@ export function ToastSurface({
           isExiting && styles.exiting,
         ),
       )}>
-      <MediaTheme mode="auto" fallback={fallbackMediaMode}>
-        {renderContent ? (
-          renderContent({
-            body,
-            endContent,
-            type,
-            isAutoHide,
-            autoHideDuration,
-            dismiss: handleDismiss,
-          })
-        ) : (
-          <div {...stylex.props(styles.inner)}>
-            <div {...stylex.props(styles.content)}>{body}</div>
+      <MediaThemeSurface
+        side={mediaMode}
+        darkPageSide={measuredMediaMode == null ? darkPageSide : null}>
+        <div
+          {...stylex.props(
+            styles.sideText,
+            textSide === 'dark' && styles.sideTextOnDark,
+            textSide === 'light' && styles.sideTextOnLight,
+          )}>
+          {renderContent ? (
+            renderContent({
+              body,
+              endContent,
+              type,
+              isAutoHide,
+              autoHideDuration,
+              dismiss: handleDismiss,
+            })
+          ) : (
+            <div {...stylex.props(styles.inner)}>
+              <div ref={bodyRef} {...stylex.props(styles.content)}>
+                {body}
+              </div>
 
-            <div {...stylex.props(styles.endContent)}>
-              {endContent}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<Icon icon="close" size="sm" color="inherit" />}
-                label={t('@astryx.toast.dismiss')}
-                onClick={handleDismiss}
-                isIconOnly
-              />
+              <div {...stylex.props(styles.endContent)}>
+                {endContent}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<Icon icon="close" size="sm" color="inherit" />}
+                  className={themeProps('toast-close').className}
+                  xstyle={styles.close}
+                  label={t('@astryx.toast.dismiss')}
+                  onClick={handleDismiss}
+                  isIconOnly
+                />
+              </div>
             </div>
-          </div>
-        )}
-      </MediaTheme>
+          )}
+        </div>
+      </MediaThemeSurface>
     </div>
   );
 }

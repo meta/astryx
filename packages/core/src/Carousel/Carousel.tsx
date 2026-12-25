@@ -16,7 +16,7 @@
  *   aria-roledescription="carousel" and each item wrapper is a group with
  *   aria-roledescription="slide" named "Slide N of M". The scroll area is a
  *   group named like the carousel and a tab stop only while its content
- *   overflows (AST-025 FR12).
+ *   overflows.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Carousel/index.ts (exports)
@@ -75,6 +75,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Carousel/Carousel.generated';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 /**
@@ -168,10 +169,11 @@ export interface CarouselProps extends BaseProps<HTMLDivElement> {
    */
   padding?: SpacingStep;
   /**
-   * Accessible label for the carousel region.
+   * Names the carousel region for assistive technology, such as
+   * "Featured products".
    * @default 'Carousel'
    */
-  'aria-label'?: string;
+  label?: string;
   'data-testid'?: string;
 }
 
@@ -249,21 +251,27 @@ const styles = stylex.create({
     transitionDuration: durationVars['--duration-fast'],
     transitionTimingFunction: easeVars['--ease-standard'],
   },
+  // The overlay is in the top layer, above the root's focus ring. Each pill
+  // sits inside the ring, by the ring's offset and width, so it never covers it.
   buttonPillStart: {
-    transform: {
-      default: 'translateX(-50%)',
-      ':is([dir="rtl"] *)': 'translateX(50%)',
-    },
+    marginInlineStart: `calc(${focusVars['--focus-outline-offset']} + ${focusVars['--focus-outline-width']})`,
   },
   buttonPillEnd: {
-    transform: {
-      default: 'translateX(50%)',
-      ':is([dir="rtl"] *)': 'translateX(-50%)',
-    },
+    marginInlineEnd: `calc(${focusVars['--focus-outline-offset']} + ${focusVars['--focus-outline-width']})`,
   },
   buttonHidden: {
     opacity: 0,
     pointerEvents: 'none' as const,
+  },
+  // The first measurement sets the edges before any frame shows them. A pill
+  // takes them at once: a fade would paint the first frame without it.
+  buttonPillUnfaded: {
+    transitionProperty: 'none',
+  },
+  // Its button leaves the disabled state at once too. A hover and a press
+  // keep their transitions.
+  buttonUnfaded: {
+    transitionProperty: 'background-image, background-color, color, transform',
   },
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion, @typescript-eslint/consistent-type-assertions -- CSS custom property requires type widening for StyleX
   buttonRadiusOverride: {
@@ -406,6 +414,7 @@ export function Carousel({
   hasLoop = false,
   hasSnap = false,
   padding,
+  label,
   'aria-label': ariaLabelFromProps,
   xstyle,
   className,
@@ -414,7 +423,7 @@ export function Carousel({
   ...htmlProps
 }: CarouselProps) {
   const t = useComponentTranslator();
-  const ariaLabel = ariaLabelFromProps ?? t('@astryx.carousel.label');
+  const ariaLabel = label ?? ariaLabelFromProps ?? t('@astryx.carousel.label');
   const scrollElRef = useRef<HTMLElement | null>(null);
   const runningOwnCallsRef = useRef(0);
   const startButtonRef = useRef<HTMLButtonElement>(null);
@@ -424,8 +433,14 @@ export function Carousel({
   // transition it is allowed to act on.
   const focusedNavRef = useRef<'start' | 'end' | null>(null);
   const prevCanScrollRef = useRef<{start: boolean; end: boolean} | null>(null);
-  const {scrollRef, followShown, overflowStart, overflowEnd, hasOverflow} =
-    useShownScrollOverflow();
+  const {
+    scrollRef,
+    followShown,
+    overflowStart,
+    overflowEnd,
+    hasOverflow,
+    isFirstMeasurement,
+  } = useShownScrollOverflow();
 
   // Children.toArray drops null/undefined/boolean children and assigns
   // stable keys, so slide numbering ("Slide N of M") matches what actually
@@ -539,14 +554,10 @@ export function Carousel({
       ) {
         return;
       }
-      // Respect the user's reduced-motion preference — mirrors the CSS
-      // scroll-behavior override so button-driven scrolling doesn't animate
-      // for users who opted out of motion.
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const behavior = prefersReducedMotion ? 'auto' : 'smooth';
+      // Under reduced motion (the person's setting, or a theme's
+      // reducedMotion: 'always') button-driven scrolling does not animate,
+      // as the CSS scroll-behavior override does.
+      const behavior = reducesMotion(el) ? 'auto' : 'smooth';
       // Under RTL the scroll axis is inverted (start is scrollLeft 0, the end
       // is negative), so flip the physical delta sign.
       const rtlSign = isRtlElement(el) ? -1 : 1;
@@ -600,10 +611,7 @@ export function Carousel({
     }
     const clamped = Math.max(0, Math.min(index, items.length - 1));
     const target = items[clamped] as HTMLElement;
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isReducedMotion = reducesMotion(target);
     // Bring the item to the start edge by scrolling the container by the
     // measured gap between the item and the container edge. Using scrollBy
     // (not scrollIntoView) keeps the scroll contained to the carousel and
@@ -630,7 +638,7 @@ export function Carousel({
     }
     el.scrollBy({
       left: delta,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      behavior: isReducedMotion ? 'auto' : 'smooth',
     });
   }, []);
 
@@ -663,10 +671,9 @@ export function Carousel({
   // the scroll, the position before it plus the step, and the settled position
   // reported by `scrollend` -- were each wrong somewhere, under reduced motion,
   // under mandatory scroll-snap, and on a browser that never fires the event.
-  // Ruled acceptable by the
-  // maintainer, 2026-08-27, on the conditions encoded below: it acts only on
-  // the transition that newly disables the focused button, it moves focus and
-  // nothing else, and it cannot fire twice for one transition.
+  // The conditions below keep the Effect narrow: it acts only on the transition
+  // that newly disables the focused button, it moves focus and nothing else,
+  // and it cannot fire twice for one transition.
   //
   // Which button the person is on is tracked by the buttons' own focus and blur
   // handlers, and the blur has to ignore the one the commit itself causes: a
@@ -700,7 +707,7 @@ export function Carousel({
       return;
     }
 
-    // The scroll area is the receiver (component:Carousel FR2). It takes focus
+    // The scroll area is the receiver. It takes focus
     // programmatically even when it is out of the tab order.
     const receiver = scrollElRef.current;
     if (receiver == null) {
@@ -811,6 +818,7 @@ export function Carousel({
               {...stylex.props(
                 styles.buttonPill,
                 styles.buttonPillStart,
+                isFirstMeasurement && styles.buttonPillUnfaded,
                 !canScrollStart && styles.buttonHidden,
               )}>
               <Button
@@ -843,7 +851,10 @@ export function Carousel({
                   }
                 }}
                 onClick={() => scrollBy(-1)}
-                xstyle={styles.buttonRadiusOverride}
+                xstyle={[
+                  styles.buttonRadiusOverride,
+                  isFirstMeasurement && styles.buttonUnfaded,
+                ]}
               />
             </div>
             <div
@@ -853,6 +864,7 @@ export function Carousel({
               {...stylex.props(
                 styles.buttonPill,
                 styles.buttonPillEnd,
+                isFirstMeasurement && styles.buttonPillUnfaded,
                 !canScrollEnd && styles.buttonHidden,
               )}>
               <Button
@@ -883,7 +895,10 @@ export function Carousel({
                   }
                 }}
                 onClick={() => scrollBy(1)}
-                xstyle={styles.buttonRadiusOverride}
+                xstyle={[
+                  styles.buttonRadiusOverride,
+                  isFirstMeasurement && styles.buttonUnfaded,
+                ]}
               />
             </div>
           </>,

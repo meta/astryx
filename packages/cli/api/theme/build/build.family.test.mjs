@@ -5,12 +5,13 @@ import {execFileSync} from 'node:child_process';
 // prettier-ignore
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as fs from 'node:fs';
-import {createRequire} from 'node:module';
+import nodeModule, {createRequire} from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {defineTheme as defineCoreTheme} from '@astryxdesign/core/theme';
 import {themeBuild, themeBuildFamily} from './build.mjs';
+import {logger} from '../../logger.mjs';
 import {interceptCore} from './core-interception.mjs';
 import {ensureCoreBuilt} from '../../../clients/cli/commands/ensure-core-built.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
@@ -99,11 +100,16 @@ export const resolvedOceanCalmTheme=defineTheme({
   // prettier-ignore
   write(hidden, 'ocean-calm-deep.mjs', `import {defineTheme} from '@astryxdesign/core/theme';\nimport {oceanCalmTheme} from './ocean-calm.mjs';\nexport const oceanCalmDeepTheme=defineTheme({name:'ocean-calm-deep',extends:oceanCalmTheme});\n`);
   // prettier-ignore
-  write(themes, 'ocean-midnight.mjs', `import {oceanTheme} from './ocean.mjs';\nexport const oceanMidnightTheme={name:'ocean-midnight',extends:oceanTheme,tokens:{'--color-background-body':'rgb(4 20 32)'},components:{button:{base:{color:'rgb(235 250 255)'}}}};export default oceanMidnightTheme;\n`);
+  write(themes, 'ocean-midnight.mjs', `import {oceanTheme} from './ocean.mjs';\nexport const oceanMidnightTheme={name:'ocean-midnight',extends:oceanTheme,tokens:{'--color-background-body':'rgb(4 20 32)'},components:{button:{base:{color:'rgb(235 250 255)',':hover':{backgroundColor:'rgb(10 10 10)'}}}}};export default oceanMidnightTheme;\n`);
   // prettier-ignore
   return ['themes/ocean.mjs', 'themes/.hidden/ocean-calm.mjs', 'themes/.hidden/ocean-calm-deep.mjs', 'themes/ocean-midnight.mjs'];
 }
 const count = (text, needle) => text.split(needle).length - 1;
+// Node runs module hooks in the loading thread from 22.15; a theme build loads
+// imported stylesheets as empty modules only there.
+const hasModuleHooks =
+  typeof (/** @type {any} */ (nodeModule).registerHooks) === 'function';
+const STYLESHEET_RAN = '__astryxFamilyStylesheetRan';
 /** @param {string} source */
 // prettier-ignore
 function executableDependencies(source) {
@@ -164,14 +170,32 @@ describe('themeBuildFamily()', () => {
     expect(css).toContain('--tide: 10px;');
     expect(count(css, '--tide: 8px;')).toBe(1);
     expect(count(css, '--tide: 10px;')).toBe(1);
+    // A hover rule, which compiles inside a hover query, is shared like any
+    // other rule, and a member that changes only its hover style keeps its own.
+    expect(count(css, 'background-color: rgb(220 40 40);')).toBe(1);
+    expect(count(css, 'background-color: rgb(10 10 10);')).toBe(1);
+    // prettier-ignore
+    expect(css).toContain('@scope (:where([data-astryx-theme="ocean"], [data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])) to ([data-astryx-theme]) {\n  @media (hover: hover) {\n  .astryx-button:hover:where(:not(:disabled,[aria-disabled="true"])) {\n    background-color: rgb(220 40 40);\n  }\n  }\n}');
+    // prettier-ignore
+    expect(css).toContain('@scope (:where([data-astryx-theme="ocean-midnight"])) to ([data-astryx-theme]) {\n  @media (hover: hover) {\n  .astryx-button:hover:where(:not(:disabled,[aria-disabled="true"])) {\n    background-color: rgb(10 10 10);\n  }\n  }\n}');
     expect(css).toContain('--astryx-card-padding: 24px;');
     expect(css).toContain('--astryx-card-padding-inline: 16px;');
     expect(css).toContain('@media (width < 768px)');
     expect(css).toContain('@media (width < 900px)');
     expect(css).toContain('[data-astryx-media="dark"]');
     // prettier-ignore
-    for (const text of [':root:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])', ':where(:scope:not([data-theme]):not(html[data-theme] *))', ':where(:scope:not([data-theme]):is(html[data-theme="dark"] *))', 'html[data-theme="dark"]:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])']) expect(css).toContain(text);
-    expect(css).not.toContain('\n  :root { color-scheme: light dark; }');
+    for (const text of [':where(:scope:not([data-theme]):is(html[data-theme="dark"] *))', 'html[data-theme="dark"]:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])']) expect(css).toContain(text);
+    // The two-mode members' page scheme is written once, and no scope sets
+    // `light dark`.
+    expect(count(css, ':root { color-scheme: light dark; }')).toBe(1);
+    // A mode the page forces still wins on a page whose main theme is outside
+    // the family.
+    expect(css).toContain('html[data-theme="light"] { color-scheme: light; }');
+    expect(css).toContain('html[data-theme="dark"] { color-scheme: dark; }');
+    expect(css.replace(':root { color-scheme: light dark; }', '')).not.toMatch(
+      /color-scheme:\s*light dark/,
+    );
+    expect(css).not.toContain(':root:where(');
     // prettier-ignore
     expect(css).not.toContain('@scope (:where([data-astryx-theme="ocean-calm-deep"]))');
     // prettier-ignore
@@ -265,6 +289,31 @@ describe('themeBuildFamily()', () => {
     expect(fs.existsSync(dtsPath)).toBe(false);
   });
 
+  it('replaces a header-less file at a family output path, as an output of a CLI before 0.6.7, with a warning naming it', async () => {
+    const dir = makeDir();
+    const files = writeFamily(dir);
+    const jsPath = path.join(dir, 'themes', `${FAMILY_KEY}.js`);
+    fs.writeFileSync(jsPath, 'export const oceanFamily = {};\n');
+    /** @type {string[]} */
+    const warned = [];
+    const warn = logger.warn;
+    const silent = logger.silent;
+    logger.setSilent(false);
+    logger.warn = (/** @type {string} */ line) => warned.push(line);
+    try {
+      await build(dir, files);
+    } finally {
+      logger.warn = warn;
+      logger.setSilent(silent);
+    }
+    expect(fs.readFileSync(jsPath, 'utf8')).toMatch(
+      /@generated by `astryx theme build`/,
+    );
+    expect(warned.join('\n')).toContain(
+      `themes/${FAMILY_KEY}.js has no build header (an output of an earlier build`,
+    );
+  });
+
   it('refuses to write family outputs outside cwd, and checks them read-only', async () => {
     const dir = makeDir();
     const files = writeFamily(dir).map(file => path.join(dir, file));
@@ -281,7 +330,11 @@ describe('themeBuildFamily()', () => {
     );
     expect(checked?.type).toBe('theme.build.check');
     expect(checked?.data.upToDate).toBe(false);
-    // The `.css.d.ts` import stub may be absent in check mode.
+    // Every output is checked; a missing `.css.d.ts` stub warns instead of
+    // making the check stale.
+    expect(checked?.data.checked).toEqual(
+      OUTPUTS.map(file => `../themes/${file}`),
+    );
     expect(checked?.data.stale).toEqual(
       OUTPUTS.filter(file => !file.endsWith('.css.d.ts')).map(file => ({
         path: `../themes/${file}`,
@@ -328,17 +381,18 @@ describe('themeBuildFamily()', () => {
     expect(JSON.parse(checked.stdout).data.upToDate).toBe(true);
   });
 
-  it('fails without publishing a mixed trio when staging a write fails', async () => {
+  it('fails without publishing a mixed trio when an output path is a folder', async () => {
     const dir = makeDir();
     const files = writeFamily(dir);
     const outputDir = path.join(dir, 'themes');
-    // A directory where the JS output goes fails its staging after the CSS
-    // output was already staged.
+    // A directory where the JS output goes is refused before any output is
+    // staged.
     fs.mkdirSync(path.join(outputDir, `${FAMILY_KEY}.js`));
 
-    await expect(build(dir, files)).rejects.toThrow(
-      /Failed to write theme outputs/,
-    );
+    await expect(build(dir, files)).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      message: expect.stringContaining(`${FAMILY_KEY}.js is a folder`),
+    });
     expect(fs.existsSync(path.join(outputDir, `${FAMILY_KEY}.css`))).toBe(
       false,
     );
@@ -373,7 +427,7 @@ describe('themeBuildFamily()', () => {
     // prettier-ignore
     fs.writeFileSync(path.join(dir, emptyParent), `import {defineTheme} from '@astryxdesign/core/theme';const invalid={name:'',tokens:{}};export default defineTheme({name:'empty-parent',extends:invalid});\n`);
     const sourceCollision = 'themes/Theme-family.js';
-    const sourceBytes = `export const baseTheme={name:'base',tokens:{},extends:undefined};\n`;
+    const sourceBytes = `import {defineTheme} from '@astryxdesign/core/theme';export const baseTheme=defineTheme({name:'base'});\n`;
     fs.writeFileSync(path.join(dir, sourceCollision), sourceBytes);
     const sourceChild = 'themes/source-child.mjs';
     // prettier-ignore
@@ -417,10 +471,10 @@ describe('themeBuildFamily()', () => {
       {files: [files[0]], key: FAMILY_KEY, message: /at least two/i}, {files: [files[0], files[0]], key: FAMILY_KEY, message: /duplicate/i},
       {files: [files[0], duplicate], key: FAMILY_KEY, message: /duplicate.*ocean/i}, {files: [files[1], unrelated], key: FAMILY_KEY, message: /ancestor|parent/i},
       {files: [files[0], unrelated], key: FAMILY_KEY, message: /one selected root/i}, {files: [files[0], impostorChild], key: FAMILY_KEY, message: /does not extend the selected/i},
-      {files: [files[0], bypass], key: FAMILY_KEY, message: /exact family ancestry could not be observed/i},
+      {files: [files[0], bypass], key: FAMILY_KEY, message: /is a plain object, so a family build cannot see which theme it extends/i},
       {files: [cycleA, cycleB], key: FAMILY_KEY, message: /cycle/i},
       {files: [graphRoot, graphChild], key: 'graph-family', message: /registry graph imports CSS/i},
-      {files: [emptyParent, unrelated], key: FAMILY_KEY, message: /invalid normalized parent/i},
+      {files: [emptyParent, unrelated], key: FAMILY_KEY, message: /`extends` must be a theme from defineTheme\(\)/},
       {files: [sourceCollision, sourceChild], key: 'theme-family', message: /collides with a selected source/i},
       {files, key: 'ocean', message: /collides.*standalone/i},
       {files, key: '../escaped', message: /family key/i},
@@ -436,14 +490,16 @@ describe('themeBuildFamily()', () => {
     fs.writeFileSync(path.join(dir, graphIcons), `export {icons} from './nested-icons';\n`);
     // prettier-ignore
     fs.writeFileSync(path.join(dir, 'themes/nested-icons.mjs'), `export const icons={close:'x'};\n`);
+    // An import without its extension resolves as the single build's loader
+    // reads it (nested-icons.mjs).
     // prettier-ignore
-    await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family'}, {cwd: dir})).rejects.toThrow(/cannot resolve registry import/i);
+    await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family'}, {cwd: dir})).resolves.toMatchObject({type: 'theme.build'});
     // prettier-ignore
     for (const [name, source] of [['graph-icons.mjs', `export const icons={close:'x'};\n`], ['graph-leaf.mjs', `export const other={};\n`], ['broken-icons.mjs', `import {missing} from './graph-leaf.mjs';export {missing as icons};\n`], ['compiled-icons.mjs', `export const icons={close:'x'};\n`]]) fs.writeFileSync(path.join(dir, 'themes', name), source);
     // prettier-ignore
     await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family', iconsSpecifier: './broken-icons.mjs'}, {cwd: dir})).rejects.toThrow(/cannot import family registry|does not export/i);
     // prettier-ignore
-    await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family', iconsSpecifier: './compiled-icons'}, {cwd: dir})).rejects.toThrow(/cannot resolve registry import/i);
+    await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family', iconsSpecifier: './compiled-icons'}, {cwd: dir})).resolves.toMatchObject({type: 'theme.build'});
     // prettier-ignore
     await expect(themeBuildFamily([graphRoot, graphChild], {familyKey: 'graph-family', iconsSpecifier: '@fixture/external-registry'}, {cwd: dir})).rejects.toThrow(/cannot resolve registry import/i);
     // prettier-ignore
@@ -472,6 +528,64 @@ describe('themeBuildFamily()', () => {
     // prettier-ignore
     for (const [file, content] of Object.entries(before)) expect(fs.readFileSync(path.join(dir, 'themes', file), 'utf8')).toBe(content);
   });
+
+  it.skipIf(!hasModuleHooks)(
+    'loads a stylesheet that a module between members imports, without running it',
+    async () => {
+      const dir = makeDir();
+      const pkg = path.join(dir, 'node_modules/@acme/brand');
+      fs.mkdirSync(path.join(pkg, 'dist/themes'), {recursive: true});
+      fs.mkdirSync(path.join(pkg, 'dist/Theme'), {recursive: true});
+      fs.writeFileSync(
+        path.join(pkg, 'package.json'),
+        JSON.stringify({
+          name: '@acme/brand',
+          type: 'module',
+          exports: {'./themes/brand': './dist/themes/brand.mjs'},
+        }),
+      );
+      // Valid JavaScript, so a stylesheet that ran would leave this mark.
+      fs.writeFileSync(
+        path.join(pkg, 'dist/Theme/brand.css'),
+        `globalThis.${STYLESHEET_RAN} = true;\n`,
+      );
+      fs.writeFileSync(
+        path.join(pkg, 'dist/Theme/brand-theme.mjs'),
+        "export const brandTheme = {name: 'brand', tokens: {}};\n",
+      );
+      fs.writeFileSync(
+        path.join(pkg, 'dist/themes/brand.mjs'),
+        "import '../Theme/brand.css';\nexport {brandTheme} from '../Theme/brand-theme.mjs';\n",
+      );
+      const themes = path.join(dir, 'themes');
+      // The barrel is not a member: the family loads it between the members,
+      // and it also re-exports the package's theme entry.
+      fs.writeFileSync(
+        path.join(themes, 'sea.mjs'),
+        "import {defineTheme} from '@astryxdesign/core/theme';\nexport const seaTheme = defineTheme({name: 'sea', tokens: {'--radius-element': '6px'}});\n",
+      );
+      fs.writeFileSync(
+        path.join(themes, 'barrel.mjs'),
+        "export {brandTheme} from '@acme/brand/themes/brand';\nexport {seaTheme} from './sea.mjs';\n",
+      );
+      fs.writeFileSync(
+        path.join(themes, 'harbor.mjs'),
+        "import {defineTheme} from '@astryxdesign/core/theme';\nimport {seaTheme} from './barrel.mjs';\nexport const harborTheme = defineTheme({name: 'harbor', extends: seaTheme, tokens: {'--color-accent': 'rgb(220 40 40)'}});\n",
+      );
+      try {
+        await build(dir, ['themes/sea.mjs', 'themes/harbor.mjs']);
+        const css = fs.readFileSync(
+          path.join(themes, `${FAMILY_KEY}.css`),
+          'utf8',
+        );
+        expect(css).toContain('--radius-element: 6px;');
+        expect(css).toContain('--color-accent: rgb(220 40 40);');
+        expect(Reflect.get(globalThis, STYLESHEET_RAN)).toBeUndefined();
+      } finally {
+        Reflect.deleteProperty(globalThis, STYLESHEET_RAN);
+      }
+    },
+  );
 });
 describe('theme build --family CLI', () => {
   it('requires the key exactly with family mode and closes incompatible flags', async () => {

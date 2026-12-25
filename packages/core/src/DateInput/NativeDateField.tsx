@@ -4,7 +4,7 @@
 
 /**
  * @file NativeDateField.tsx
- * @input Uses React, Field, Icon, InputClearButton, Spinner, useCalendarConstraints, hasEditableDateSegments
+ * @input Uses React, Field, Icon, InputClearButton, Spinner, useCalendarConstraints, hasEditableDateSegments, useNativeDateRejection
  * @output Exports NativeDateField — the OS-picker touch surface
  * @position One of DateInput's three surfaces. `DateInput` picks the pointer
  *   field on a mouse and, on touch, either `TouchDateField` (the default) or
@@ -36,10 +36,16 @@ import {
   useTransition,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useCalendarConstraints} from '../Calendar';
 import type {DateInputProps} from './DateInput';
 import {hasEditableDateSegments} from './nativeDateSegments';
+import {useNativeDateRejection} from './useTypedDate';
 import {
   Field,
   InputClearButton,
@@ -54,39 +60,41 @@ import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 import {useInputGroup} from '../InputGroup';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useSize} from '../SizeContext';
 import {Spinner} from '../Spinner';
 import {
   colorVars,
   radiusVars,
-  sizeVars,
   spacingVars,
   typeScaleVars,
   typographyVars,
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOutlineStyles,
   formatSharedDate,
-  getInputARIA,
-  mergeProps,
-  parseDateInput,
   plainDateFromISO,
   plainDateToISO,
-  themeProps,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
+import {mergeProps} from '../utils/mergeProps';
+import {parseDateInput} from '../utils/dateParser';
+import {themeProps} from '../utils/themeProps';
+import type {ISODateString} from '../utils/dateTypes';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/DateInput/NativeDateField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -244,9 +252,9 @@ const styles = stylex.create({
 });
 
 const sizeStyles = stylex.create({
-  sm: {height: sizeVars['--size-element-sm'], minWidth: 180},
-  md: {height: sizeVars['--size-element-md'], minWidth: 180},
-  lg: {height: sizeVars['--size-element-lg'], minWidth: 180},
+  sm: {minWidth: 180},
+  md: {minWidth: 180},
+  lg: {minWidth: 180},
 });
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -273,6 +281,9 @@ export function NativeDateField({
   placeholder: placeholderFromProps,
   size: sizeProp,
   status,
+  // The control takes no typed text, so it never reports a rejection. With
+  // the callback, the caller's error status words a refused date.
+  onEntryErrorChange,
   statusVariant = 'attached',
   labelTooltip,
   hasClear = false,
@@ -302,10 +313,13 @@ export function NativeDateField({
     'aria-labelledby': ariaLabelledByProp,
     onFocus: onFocusProp,
     onBlur: onBlurProp,
+    onKeyDown: onKeyDownProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   const t = useComponentTranslator();
   const locale = useLocale();
+  // A date the locale formats reads in the locale's direction.
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.dateInput.placeholder');
@@ -326,8 +340,7 @@ export function NativeDateField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), inputRef);
   // Keep the OS picker mounted and focusable while its own Action is pending.
   // Native TimeInput follows the same pattern: commit guards block duplicates,
@@ -336,7 +349,7 @@ export function NativeDateField({
   const isEffectivelyDisabled = isDisabled || isLoading;
 
   // Same contract as the other two surfaces: a disabled field never renders
-  // native `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // native `disabled`; the input stays focusable via
   // aria-disabled and readOnly. The disabled-reason tooltip's listeners
   // attach to the wrapper.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
@@ -348,9 +361,24 @@ export function NativeDateField({
 
   const {isDateDisabled} = useCalendarConstraints({min, max, dateConstraints});
 
+  const rejection = useNativeDateRejection({
+    source: 'DateInput',
+    format,
+    min,
+    max,
+    isDateDisabled,
+    value,
+    isLocked: isEffectivelyDisabled || isBusy,
+    status,
+    hasEntryErrorCallback: onEntryErrorChange != null,
+    isStatusAnnounced: !inputGroup,
+  });
+  const {fieldStatus} = rejection;
+  const isInputValid = rejection.message == null;
+
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
-      status,
+      status: fieldStatus,
       statusVariant,
       isInGroup: !!inputGroup,
     });
@@ -359,7 +387,9 @@ export function NativeDateField({
     inputLabelID,
     [
       description ? descriptionID : null,
-      statusVariant !== 'tooltip' && status?.message ? statusMessageID : null,
+      statusVariant !== 'tooltip' && fieldStatus?.message
+        ? statusMessageID
+        : null,
       statusTooltipDescribedBy,
       showsDisabledMessage ? disabledMessageTooltip.describedBy : null,
       ariaDescribedByProp,
@@ -367,9 +397,6 @@ export function NativeDateField({
     inputGroup,
   );
 
-  // A date the picker produced that `dateConstraints` refuses, held so the
-  // refusal can be announced instead of looking like a dead tap.
-  const [rejectedValue, setRejectedValue] = useState<string | null>(null);
   // Whether the control has focus — which, on a touch device, means its
   // picker is open.
   const [isFocused, setIsFocused] = useState(false);
@@ -378,23 +405,24 @@ export function NativeDateField({
   // probe touches the DOM, and unfocused the answer changes nothing.
   const [isSegmentEditable, setIsSegmentEditable] = useState(false);
   // The raw value the control last reported and we acted on, so the same edit
-  // arriving through both commit paths only fires one change.
-  const lastCommitRef = useRef<string | null>(null);
+  // arriving through both commit paths only fires one change. Each entry
+  // belongs to the commit epoch it was made in.
+  const lastCommitRef = useRef<{text: string; epoch: number} | null>(null);
 
-  const prevValueRef = useRef(value);
-  if (value !== prevValueRef.current) {
-    prevValueRef.current = value;
-    lastCommitRef.current = null;
-    if (rejectedValue !== null) {
-      setRejectedValue(null);
-    }
+  // The value as last rendered, and an epoch that a value change moves on,
+  // retiring the last commit. Both are state: refs written here would keep a
+  // value from a render React discards.
+  const [prevValue, setPrevValue] = useState(value);
+  const [commitEpoch, setCommitEpoch] = useState(0);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    setCommitEpoch(epoch => epoch + 1);
   }
 
   // The control's own value is always ISO — the only form it accepts, and
   // what the picker reads and writes. `format` rides on the overlay instead.
   const nativeValue =
     optimisticValue && ISO_DATE.test(optimisticValue) ? optimisticValue : '';
-  const isInputValid = rejectedValue === null;
 
   const formatValue = useCallback(
     (iso: ISODateString): string =>
@@ -437,13 +465,18 @@ export function NativeDateField({
       }
       // The same edit can arrive twice — React's synthetic change and the
       // native listener below both report it — so act on a raw value once.
-      if (lastCommitRef.current === newValue) {
+      const last = lastCommitRef.current;
+      if (
+        last !== null &&
+        last.epoch === commitEpoch &&
+        last.text === newValue
+      ) {
         return;
       }
-      lastCommitRef.current = newValue;
+      lastCommitRef.current = {text: newValue, epoch: commitEpoch};
 
       if (!newValue) {
-        setRejectedValue(null);
+        rejection.clear();
         if (value !== undefined) {
           fireChange(undefined);
         }
@@ -457,19 +490,28 @@ export function NativeDateField({
       if (isDateDisabled(parsed)) {
         // iOS does not enforce min/max in its picker — those attributes are
         // constraint-validation flags, not clamps, and the sheet lets the
-        // user land on any date. Refuse it here and let the sync effect snap
-        // the control back; the live region below announces the refusal.
-        setRejectedValue(newValue);
+        // user land on any date. Refuse it here; the sync effect snaps the
+        // control back at blur.
+        rejection.refuse(parsed);
         return;
       }
 
-      setRejectedValue(null);
+      rejection.clear();
       const parsedISO = plainDateToISO(parsed);
       if (parsedISO !== value) {
         fireChange(parsedISO);
       }
     },
-    [value, fireChange, isDateDisabled, isEffectivelyDisabled, isBusy, locale],
+    [
+      value,
+      commitEpoch,
+      fireChange,
+      isDateDisabled,
+      isEffectivelyDisabled,
+      isBusy,
+      locale,
+      rejection,
+    ],
   );
 
   const handleChange = useCallback(
@@ -539,16 +581,22 @@ export function NativeDateField({
   const handleBlur = useCallback(() => {
     const domValue = inputRef.current?.value;
     setIsFocused(false);
-    // A refused date is reverted by the sync effect the moment focus leaves,
-    // so the field is once again showing a date that IS valid. Keeping the
-    // rejection past that point would mark good data invalid, with no way
-    // back except changing the field again. The live region announced the
-    // refusal while it happened; that is the feedback.
-    setRejectedValue(null);
     if (domValue !== undefined && domValue !== nativeValue) {
       commitValue(domValue);
     }
-  }, [commitValue, nativeValue]);
+    // The sync effect restores the committed date once focus leaves. The
+    // rejection stays shown, so the restore is never silent.
+    rejection.commit();
+  }, [commitValue, nativeValue, rejection]);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        rejection.commit();
+      }
+    },
+    [rejection],
+  );
 
   // Focusing a date control is what raises the OS picker, so the usual
   // focus-restore after a clear would pop the picker the tap just dismissed —
@@ -581,30 +629,33 @@ export function NativeDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         disabledMessageTooltip.ref(el);
       }}
+      {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('date-input', {
           size,
-          status: status?.type ?? null,
+          status: fieldStatus?.type ?? null,
           disabled: isDisabled ? 'disabled' : null,
         }),
         stylex.props(
           inputWrapperStyles.base,
+          inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
-          status && inputStatusBorderStyles[status.type],
-          status &&
+          fieldStatus && inputStatusBorderStyles[fieldStatus.type],
+          fieldStatus &&
             !isEffectivelyDisabled &&
-            inputStatusHoverShadowStyles[status.type],
-          status && inputStatusFocusWithinStyles[status.type],
+            inputStatusHoverShadowStyles[fieldStatus.type],
+          fieldStatus && inputStatusFocusWithinStyles[fieldStatus.type],
           inputGroup && groupStyles.inGroup,
           controlXstyle,
         ),
@@ -632,6 +683,7 @@ export function NativeDateField({
       </button>
       <span {...stylex.props(styles.slot)}>
         <input
+          {...fieldEditorProps}
           {...controlProps}
           onClick={isEffectivelyDisabled ? undefined : controlProps.onClick}
           ref={mergedInputRef}
@@ -643,6 +695,7 @@ export function NativeDateField({
           onChange={handleChange}
           onFocus={chainEventHandlers(handleFocus, onFocusProp)}
           onBlur={chainEventHandlers(handleBlur, onBlurProp)}
+          onKeyDown={chainEventHandlers(handleKeyDown, onKeyDownProp)}
           min={min}
           max={max}
           aria-disabled={isEffectivelyDisabled ? 'true' : undefined}
@@ -655,11 +708,13 @@ export function NativeDateField({
           aria-describedby={ariaDescribedBy}
           aria-required={isEffectivelyRequired ? 'true' : undefined}
           aria-invalid={
-            status?.type === 'error' || !isInputValid ? 'true' : undefined
+            fieldStatus?.type === 'error' || !isInputValid ? 'true' : undefined
           }
           aria-busy={isBusy || undefined}
+          dir={controlProps.dir ?? textDirection}
           {...stylex.props(
             styles.input,
+            localeTextStyles.pageAlign,
             showsOverlay && styles.inputTextHidden,
             isEffectivelyDisabled && styles.inputDisabled,
             !isInputValid && styles.inputInvalid,
@@ -668,8 +723,10 @@ export function NativeDateField({
         {showsOverlay && (
           <span
             aria-hidden="true"
+            dir={textDirection}
             {...stylex.props(
               styles.overlay,
+              localeTextStyles.pageAlign,
               nativeValue ? styles.overlayValue : styles.overlayPlaceholder,
               isEffectivelyDisabled && styles.inputDisabled,
               !isInputValid && !!nativeValue && styles.inputInvalid,
@@ -679,12 +736,15 @@ export function NativeDateField({
         )}
       </span>
       {/*
-          Live region announcing a refused date. The value snaps back on its
-          own, so without this a screen-reader user would get no feedback that
-          their pick was rejected (WCAG 3.3.1).
+          Announces the rejection message that no status announces. The field
+          status, or the group status of a grouped field, announces the rest.
         */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
-        {!isInputValid ? t('@astryx.dateInput.invalidDate') : ''}
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={rejection.alertRef}>
+        {rejection.alertMessage}
       </VisuallyHidden>
       {hasClear && value !== undefined && !isEffectivelyDisabled && !isBusy && (
         <InputClearButton
@@ -716,11 +776,11 @@ export function NativeDateField({
       isRequired={isRequired}
       isDisabled={isDisabled}
       status={
-        status
+        fieldStatus
           ? {
-              type: status.type,
-              message: status.message,
-              messageID: status.message ? statusMessageID : undefined,
+              type: fieldStatus.type,
+              message: fieldStatus.message,
+              messageID: fieldStatus.message ? statusMessageID : undefined,
             }
           : undefined
       }

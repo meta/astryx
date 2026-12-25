@@ -28,6 +28,7 @@ references:
     architecture:public-component-api,
     architecture:layer-runtime,
     family:overlay-dismissal,
+    family:action-groups,
   ]
 ---
 
@@ -132,6 +133,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Keyboard navigation, typeahead and Enter/Space activation — owned by
   `useListFocus`, `useTypeahead` and the component records.
 - Hover-to-open of sub-menu flyouts — owned by `useMenuHover`.
+- Tracking a held pointer across a group's actions outside menus and
+  Selector's and MultiSelector's options — owned by the one internal module
+  `architecture:interaction-modality` INV13 names for `family:action-groups`
+  members; this module covers menus and those options only.
 - The right mouse button inside a menu: it is not modelled.
 
 ## Public API and concepts
@@ -148,6 +153,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 | long-press delay         | released 500 ms when set; unset, as `spec:AST-094` FR29 states (none in a fixed bar; 150 ms in a scroll view) | how long a held finger waits on a trigger before the menu opens. A caller that sets `longPressDelayMs` gets that wait in a fixed bar and in a scroll view alike, which keeps the released behavior (`spec:AST-094` FR25). | `longPressDelayMs`            | `module:DropdownMenu/useMenuPress` | stable    |
 | `data-astryx-menu-press` | present or absent                                                                                             | the root carries this model; a host controller of its own stands aside                                                                                                                                                    | present on every mounted root | `module:DropdownMenu/useMenuPress` | stable    |
 | activation click         | `click` with `detail: 0`, the release's button and modifiers                                                  | how the model acts on a row, marked for the synchronous extent by `isMenuPressActivation()`; `detail === 0` alone therefore no longer means "keyboard" on a menu row                                                      | —                             | `module:DropdownMenu/useMenuPress` | stable    |
+
+`useMenuPressInternal` (not exported from any entry) also reports the accepted
+press's pointer type, which DropdownMenu reads to choose its grow; the public
+hook does not expose it.
 
 ## Behavioral contract
 
@@ -201,6 +210,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **PR3 — Autoscroll.** One interval while a tracked pointer rests in an
   edge zone of an overflowing menu; it stops when the pointer leaves the zone,
   the scroller reaches its edge, or the gesture ends.
+- **PR4 — The press model is the menus' own.** It builds on the layer
+  runtime's gesture counter and input hold. No engine that
+  `architecture:react-component-runtime` INV19 names models a menu's press,
+  where the row under the release acts, so none fits.
 
 ## Accessibility contract
 
@@ -245,10 +258,17 @@ lit row with the pressed overlay instead (AR1).
   visibility; this module reads them and adds no modality definition.
 - `architecture:layer-runtime` owns native light dismiss, which this module
   leaves in place: a press outside a `popover="auto"` menu still dismisses it
-  through the browser. Proposed FR8 holds the trigger as the popover's
-  invoker for the extent of a press-open so the release over the trigger is
-  not read as a dismissal, the same mechanism the layer runtime's keep-open
-  props use.
+  through the browser. The press that opens the menu is claimed when its show is
+  accepted at once (`component:DropdownMenu` FR8, `spec:AST-003` FR11–FR13).
+  Wherever that press is released, the browser's light dismiss does not read the
+  release as a dismissal, and the press model decides what it does. The trigger
+  stays the popover's invoker for the extent of the press, the same mechanism
+  the layer runtime's keep-open props use. Under a mouse, the trigger holds the
+  pointer while the pointer is over it. The menu's layer holds it while the
+  pointer is outside both. When a menu's show waits for another popover
+  operation, or a controlled menu opens during a mouse press, the menu takes
+  that press at its show, and the press model decides its release as for a
+  show accepted at once.
 - `family:overlay-dismissal` owns Escape ordering; unchanged here.
 
 ## Verification map
@@ -262,6 +282,7 @@ lit row with the pressed overlay instead (AR1).
 | FR4 (scroll)           | `MenuPress.a11y.chromium.spec.ts` (real Chromium)                                                                                                                                                               | Chromium touch pan in an overflowing menu; touch-action by overflow; finger slide and its stray click                                                                               | Not provable in jsdom; a pan that acts on a row, or a slide that acts on the press row, fails                                                       |
 | FR4 (pinch)            | `MenuPinchZoom.a11y.chromium.spec.ts` (real Chromium, phone emulation)                                                                                                                                          | two-finger pinch over a menu whose rows fit, over one that scrolls, and over a picker listbox                                                                                       | Not provable in jsdom; a pinch that leaves the page at scale 1, or acts on a row, fails                                                             |
 | FR8 (proposed), FR9    | `menuPressGesture.test.ts` trigger states; `useMenuPress.test.tsx` trigger suite; `DropdownMenu.test.tsx` press-open cases                                                                                      | mouse opens at once, settle before/after, cancel; finger opening per `spec:AST-094` FR29; press-open + drag-release, unsettled release, trigger toggle, held touch, tap             | A menu that does not open on a mouse press, an unsettled release that acts, or a trigger that reopens in the same gesture fails                     |
+| FR8 (proposed)         | `DropdownMenuOpeningRelease.interaction.browser.spec.ts`, Chromium and WebKit                                                                                                                                   | opening release off the trigger, under a trigger that moved away, and after a show that waited; settled release outside                                                             | An unsettled opening release that the browser's light dismiss closes fails                                                                          |
 | FR10, FR11, AR5        | `DropdownMenuSubMenu.test.tsx` press cases and a real-browser finger case for the resting row; `useMenuPress.test.tsx` continuation suite plus a real-browser handoff case; open and close event counts for AR5 | a finger released on and resting on a sub-menu row; a continued finger, the distance from the first sample, a lift before it, a mouse; the menu's open and close each observed once | A sub-menu that opens on a resting finger, a continued finger that picks before the handoff, or an open withdrawn, or opened or closed twice, fails |
 | ORD1a (proposed)       | `DropdownMenuSubMenu.test.tsx` press cases; `SubMenuHeaderFooter.a11y.chromium.spec.ts` press-drag case                                                                                                         | a mouse press on a menu row released on a row of a sub-menu rendered beside the menu; the same press released on that sub-menu's header field                                       | A release on such a row that acts on nothing or closes the menu, or a release on its header field that acts, fails.                                 |
 

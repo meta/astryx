@@ -6,8 +6,9 @@
  *   theme's move curve and duration (themeTiming.ts), the Reduce Motion
  *   cross-fade clock (uikit/timing.ts) and the block measure (frameBlock.ts)
  * @output Exports `createAnimatedLayout`, the opaque `AnimatedLayout` handle,
- *   `reportLayoutChange`, `playLayoutChange` and `layoutStartFor`. It also
- *   exports the exit hold (`holdLayoutExit`, `releaseLayoutExit`), the
+ *   `reportLayoutChange`, `playLayoutChange`, `layoutStartFor` and
+ *   `layoutStartReaderFor`. It also exports the exit hold (`holdLayoutExit`,
+ *   `releaseLayoutExit`), the
  *   in-place swap (`holdLayoutSwap`, `playLayoutSwap`), the edge reveal's
  *   two-state form (`holdLayoutEdge`, `playLayoutEdge`), `playLayoutFrames`
  *   and `applyLayoutChangeTransition`. It exports `glideOf` and the glide
@@ -33,6 +34,12 @@
  * - `animate()` runs after the commit (a layout effect). Every change in the
  *   same area reported in one frame is measured together after the commit,
  *   once, in a microtask, so each element moves once, by its total change.
+ * - A change made from rest holds each motion it makes at its first keyframe,
+ *   the content's old place. The first frame drawn after its task starts them
+ *   all. So the rest of that task, however long it runs, delays the motion
+ *   instead of skipping into its curve. A change made while one of this
+ *   module's motions runs starts at the change instead, so the running motion
+ *   carries on unbroken.
  * - An element moves only when its rectangle changed and it is in the area's
  *   visible part, before or after. Absolute, fixed, top-layer, hidden and
  *   zero-size elements are skipped (an absolute child rides with its moving
@@ -64,29 +71,39 @@
  *   motion, and removes it when the swap ends (`holdLayoutSwap`,
  *   `playLayoutSwap`; `spec:AST-105` FR8). The caller shapes the frames over
  *   the swap's progress and, riding a gliding element, how far it has moved,
- *   so every part keeps to that glide; under Reduce Motion with a coarse
- *   pointer only opacity changes.
+ *   so every part keeps to that glide; under Reduce Motion only opacity
+ *   changes.
  * - FR9's two-state form holds an element's old state as the swap's copy
  *   while its edge rides a gliding element, such as a rail beside its
  *   content (`holdLayoutEdge`, `playLayoutEdge`): the larger state is
  *   clipped on that edge, from the extent the element shows, and the caller
  *   adds only its own fades.
+ * - A motion reads layout only at its change's start. What a running edge
+ *   reveal shows later (`LayoutEdgeMotion.shown()`) comes from the glide its
+ *   clip rides, so asking it on every frame lays out nothing.
  * - Frames on elements the page renders can play on the same motion with no
  *   copy (`playLayoutFrames`), such as a surface reaching over a gap a glide
  *   opens, and are released when the motion ends.
  * - Every pointer (`spec:AST-105` FR5). Under Reduce Motion nothing travels
- *   (`design:reduced-motion` DR1–DR3): a cross-fade under a coarse primary
- *   pointer, an immediate change otherwise.
+ *   (`design:reduced-motion` DR1–DR3): a cross-fade on every pointer.
  * - Without a handle nothing happens: the component keeps its jump
  *   (`spec:AST-105` FR2).
  */
 
 import {LATE_START_MS} from './frameBlock';
-import {sharedKey} from '../utils/sharedRealm';
+import {linearEasing, sampleCount} from './linearEasing';
+import {
+  sharedKey,
+  sharedMap,
+  sharedState,
+  sharedWeakMap,
+  sharedWeakSet,
+} from '../utils/sharedRealm';
+import {paintedBackground} from './inertClone';
+import {LIST_LAYOUT} from './listLayoutKey';
 import {
   inertCopy,
   isCopyable,
-  paintedBackground,
   placeOver,
   visiblePartCopy,
   wrapText,
@@ -98,7 +115,7 @@ import {
   toSpring,
   type SpringDescription,
 } from './spring';
-import {themeReducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {reducedMotionCrossFade} from './uikit/timing';
 import {
   batchPresented,
@@ -111,8 +128,6 @@ import {
 const MIN_SHIFT_PX = 0.5;
 /** The touch cross-fade's cap (`design:reduced-motion` DR2). */
 const CROSS_FADE_CAP_MS = 200;
-/** Keyframes per second the motion is sampled at. */
-const SAMPLES_PER_SECOND = 60;
 
 // ---------------------------------------------------------------------------
 // Motion
@@ -135,13 +150,6 @@ export interface GlideProgress {
   readonly easing: string;
   /** Remaining fraction of the move at `t` ms. */
   remaining(t: number): number;
-}
-
-function matches(element: Element, query: string): boolean {
-  const view = element.ownerDocument.defaultView;
-  return (
-    typeof view?.matchMedia === 'function' && view.matchMedia(query).matches
-  );
 }
 
 /**
@@ -168,7 +176,10 @@ function glideProgress(area: Element): GlideProgress | null {
 }
 
 // A glide a gesture's release asks for, for the changes in one area.
-const releaseGlides = new WeakMap<Element, GlideProgress>();
+const releaseGlides = sharedWeakMap<Element, GlideProgress>(
+  'motion/animated-layout/release-glides',
+  1,
+);
 
 /**
  * Times the changes `area` and what it holds play in the next frame by
@@ -197,21 +208,11 @@ export function springGlide(
     settlingDuration(physics, {initialVelocity: velocity}) * 1000;
   const remaining = (t: number) =>
     t >= durationMs ? 0 : 1 - curve.value(t / 1000);
-  return {durationMs, easing: linearEasing(durationMs, remaining), remaining};
-}
-
-/** A move's remaining fraction over time as CSS `linear()` easing text. */
-function linearEasing(
-  durationMs: number,
-  remaining: (t: number) => number,
-): string {
-  const count = sampleCount(durationMs);
-  const stops: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const done = 1 - remaining((i / (count - 1)) * durationMs);
-    stops.push(String(Math.round(done * 10000) / 10000));
-  }
-  return `linear(${stops.join(', ')})`;
+  return {
+    durationMs,
+    easing: linearEasing(durationMs, t => 1 - remaining(t)),
+    remaining,
+  };
 }
 
 function releaseGlideFor(area: Element): GlideProgress | undefined {
@@ -226,13 +227,8 @@ function releaseGlideFor(area: Element): GlideProgress | undefined {
 
 /** The motion a change in `area` plays now. */
 function layoutMotion(area: Element): LayoutMotion {
-  if (
-    matches(area, '(prefers-reduced-motion: reduce)') ||
-    themeReducesMotion(area)
-  ) {
-    if (!matches(area, '(pointer: coarse)')) {
-      return {kind: 'instant'};
-    }
+  if (reducesMotion(area)) {
+    // Reduce Motion cross-fades on every pointer (design:reduced-motion DR2).
     const [x1, y1, x2, y2] = reducedMotionCrossFade.curve;
     return {
       kind: 'fade',
@@ -247,22 +243,64 @@ function layoutMotion(area: Element): LayoutMotion {
   return progress == null ? {kind: 'instant'} : {kind: 'glide', progress};
 }
 
-function sampleCount(durationMs: number): number {
-  return Math.max(2, Math.ceil((durationMs / 1000) * SAMPLES_PER_SECOND) + 1);
-}
-
-/** Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`. */
+/**
+ * Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`, plus
+ * one at each of `extraTimes` inside it.
+ */
 function sampleOver(
   durationMs: number,
   frame: (t: number) => Keyframe,
+  extraTimes: ReadonlyArray<number> = [],
 ): Keyframe[] {
   const count = sampleCount(durationMs);
-  const keyframes: Keyframe[] = [];
+  // A frame sample keeps its exact offset, so the frames match the grid.
+  const samples: [time: number, offset: number][] = [];
   for (let i = 0; i < count; i++) {
     const offset = i / (count - 1);
-    keyframes.push({...frame(offset * durationMs), offset});
+    samples.push([offset * durationMs, offset]);
   }
-  return keyframes;
+  for (const t of extraTimes) {
+    if (t > 0 && t < durationMs && !samples.some(([at]) => at === t)) {
+      samples.push([t, t / durationMs]);
+    }
+  }
+  samples.sort((a, b) => a[0] - b[0]);
+  return samples.map(([t, offset]) => ({...frame(t), offset}));
+}
+
+/**
+ * For each frame interval over `durationMs` whose two samples lie on opposite
+ * sides of a bound, the time `value` crosses it. A value clamped to a bound
+ * turns there. Linear frames between two samples cut that turn, so a keyframe
+ * must mark it.
+ */
+function boundCrossings(
+  durationMs: number,
+  value: (t: number) => number,
+  bounds: ReadonlyArray<number>,
+): number[] {
+  const count = sampleCount(durationMs);
+  const crossings: number[] = [];
+  for (let i = 1; i < count; i++) {
+    for (const bound of bounds) {
+      let low = ((i - 1) / (count - 1)) * durationMs;
+      let high = (i / (count - 1)) * durationMs;
+      const sideAtLow = Math.sign(value(low) - bound);
+      if (sideAtLow === 0 || sideAtLow === Math.sign(value(high) - bound)) {
+        continue;
+      }
+      for (let step = 0; step < 30; step++) {
+        const middle = (low + high) / 2;
+        if (Math.sign(value(middle) - bound) === sideAtLow) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      crossings.push(high);
+    }
+  }
+  return crossings;
 }
 
 /** Linear keyframes sampled from the move curve, one per frame. */
@@ -282,7 +320,10 @@ function round(value: number): number {
 // ---------------------------------------------------------------------------
 
 /** The glide each element reports now, so that only its end clears it. */
-const presentedGlides = new WeakMap<Element, object>();
+const presentedGlides = sharedWeakMap<Element, object>(
+  'motion/animated-layout/presented-glides',
+  1,
+);
 
 /** A glide's report in the presented hit-test registry. */
 interface GlideReport {
@@ -291,10 +332,18 @@ interface GlideReport {
   readonly remove: () => void;
 }
 
-const glideReports = new Set<GlideReport>();
+const glideReports = sharedState(
+  'motion/animated-layout/glide-reports',
+  1,
+  () => new Set<GlideReport>(),
+);
 
 /** The reports of ended glides, removed together in a later task. */
-const endedReports: GlideReport[] = [];
+const endedReports = sharedState(
+  'motion/animated-layout/ended-reports',
+  1,
+  (): GlideReport[] => [],
+);
 
 /**
  * Removes the reports of ended glides with one notice to the registry's
@@ -339,6 +388,267 @@ function translatesOf(
   return points.length > 0 ? points : null;
 }
 
+/** How near its end, px or percent, an animated value counts as there. */
+const SETTLED_PX = 0.5;
+
+/** How near its end an animated value with no unit, an opacity, counts. */
+const SETTLED_RATIO = 0.005;
+
+/** Keyframe members that time a keyframe rather than style it. */
+const KEYFRAME_TIMING = new Set([
+  'offset',
+  'computedOffset',
+  'easing',
+  'composite',
+]);
+
+type KeyframeValue = string | number | null | undefined;
+
+/** Whether a CSS value is within the settle tolerance of `end`. */
+function isNearEnd(value: KeyframeValue, end: KeyframeValue): boolean {
+  const numbers = (text: KeyframeValue) => [
+    ...String(text ?? '').matchAll(/(-?\d*\.?\d+(?:e[+-]?\d+)?)([a-z%]*)/gi),
+  ];
+  const ats = numbers(value);
+  const ends = numbers(end);
+  return (
+    ats.length === ends.length &&
+    ats.every(([, at, unit], index) => {
+      const tolerance = ['px', '%'].includes(unit.toLowerCase())
+        ? SETTLED_PX
+        : SETTLED_RATIO;
+      return Math.abs(Number(at) - Number(ends[index][1])) <= tolerance;
+    })
+  );
+}
+
+/**
+ * The offset from which linear `keyframes` stay near their last one, or null
+ * when only the last one is.
+ */
+function settledOffset(keyframes: ReadonlyArray<Keyframe>): number | null {
+  const last = keyframes[keyframes.length - 1];
+  if (last == null) {
+    return null;
+  }
+  const styles = Object.keys(last).filter(key => !KEYFRAME_TIMING.has(key));
+  let from: number | null = null;
+  for (let index = keyframes.length - 2; index >= 0; index -= 1) {
+    const frame = keyframes[index];
+    if (!styles.every(key => isNearEnd(frame[key], last[key]))) {
+      break;
+    }
+    from = frame.offset ?? index / (keyframes.length - 1);
+  }
+  return from;
+}
+
+/**
+ * When an animation's sampled linear frames come within reach of their end,
+ * ms, or null. An eased two-keyframe fade, the Reduce Motion one, has none:
+ * WebKit draws its end values at its end.
+ */
+function settleTime(
+  keyframes: ReadonlyArray<Keyframe>,
+  timing: KeyframeAnimationOptions,
+): number | null {
+  const duration = Number(timing.duration);
+  const fraction =
+    (timing.easing ?? 'linear') === 'linear' ? settledOffset(keyframes) : null;
+  return fraction == null || !(duration > 0)
+    ? null
+    : (timing.delay ?? 0) + fraction * duration;
+}
+
+interface Settling {
+  readonly element: Element;
+  /** Reads one frame; true once it needs no more frames. */
+  readonly frame: () => boolean;
+}
+
+/** Each window's motions that have not settled yet, read once a frame. */
+const settling = sharedWeakMap<Window, Set<Settling>>(
+  'motion/animated-layout/settling',
+  1,
+);
+
+/**
+ * Reads `entry` in each frame until it is done or its element leaves its
+ * document. One frame loop per window runs while any motion waits. Returns
+ * the stop.
+ */
+function watchSettle(view: Window, entry: Settling): () => void {
+  if (typeof view.requestAnimationFrame !== 'function') {
+    return () => {};
+  }
+  let waiting = settling.get(view);
+  if (waiting == null) {
+    const entries = new Set<Settling>();
+    waiting = entries;
+    settling.set(view, entries);
+    const frame = () => {
+      for (const next of entries) {
+        if (!next.element.isConnected || next.frame()) {
+          entries.delete(next);
+        }
+      }
+      if (entries.size === 0) {
+        settling.delete(view);
+        return;
+      }
+      view.requestAnimationFrame(frame);
+    };
+    view.requestAnimationFrame(frame);
+  }
+  const entries = waiting;
+  entries.add(entry);
+  return () => {
+    entries.delete(entry);
+  };
+}
+
+/** Each running animation's retime, for a ride that replaces its frames. */
+const settleRetimes = sharedWeakMap<
+  Animation,
+  (keyframes: ReadonlyArray<Keyframe>, durationMs: number) => void
+>('motion/animated-layout/settle-retimes', 1);
+
+/**
+ * WebKit can draw a compositor animation's last frame with the values it last
+ * resolved for the element (presentation.ts). Every frame of a long task over
+ * its end can show them too. It resolved them at the start or at a later
+ * style write. One resolve once the animation is drawn near its end makes that
+ * frame its end. `onResolve` hears it, for a reported glide's hit test.
+ * Review condition: re-measure on each WebKit release, and remove these
+ * resolves once WebKit draws an ended compositor animation at its final
+ * values.
+ */
+function settleAnimation(
+  element: Element,
+  animation: Animation,
+  keyframes: ReadonlyArray<Keyframe>,
+  options: KeyframeAnimationOptions,
+  onResolve?: () => void,
+): void {
+  const view = element.ownerDocument.defaultView;
+  if (view == null || !('style' in element)) {
+    return;
+  }
+  const styled = element as Element & ElementCSSInlineStyle;
+  let at = settleTime(keyframes, options);
+  let isWritten = false;
+  settleRetimes.set(animation, (next, durationMs) => {
+    at = settleTime(next, {...options, duration: durationMs});
+  });
+  const stop = watchSettle(view, {
+    element,
+    frame: () => {
+      if (at == null) {
+        return true;
+      }
+      // The engine's own time when it has one; otherwise the clock against
+      // the settle's moment, which a subtraction would round short of.
+      const isSettled =
+        animation.currentTime != null
+          ? Number(animation.currentTime) >= at
+          : animation.startTime != null &&
+            view.performance.now() >= Number(animation.startTime) + at;
+      if (!isSettled) {
+        return false;
+      }
+      writePresentedResolve(styled);
+      isWritten = true;
+      onResolve?.();
+      return true;
+    },
+  });
+  // A reported glide's report clears its write; any other clears at its end.
+  const end = () => {
+    stop();
+    settleRetimes.delete(animation);
+    if (isWritten && onResolve == null) {
+      clearPresentedResolve(styled);
+    }
+  };
+  animation.addEventListener?.('finish', end);
+  animation.addEventListener?.('cancel', end);
+}
+
+/** Retimes `animation`'s settle after a ride replaced its frames. */
+function retimeSettle(
+  animation: Animation,
+  keyframes: ReadonlyArray<Keyframe>,
+  durationMs: number,
+): void {
+  settleRetimes.get(animation)?.(keyframes, durationMs);
+}
+
+/** Each indicator's settle, stopped when the next change retimes it. */
+const transitionSettles = sharedWeakMap<Element, () => void>(
+  'motion/animated-layout/transition-settles',
+  1,
+);
+
+/**
+ * An indicator's CSS transition runs on the compositor too, so it resolves
+ * once as it settles. Its time is read from the page's clock from now, when
+ * the change starts it: reading the transition itself would flush style.
+ */
+function settleTransition(
+  element: HTMLElement | SVGElement,
+  progress: GlideProgress,
+): void {
+  transitionSettles.get(element)?.();
+  transitionSettles.delete(element);
+  const view = element.ownerDocument.defaultView;
+  const {durationMs} = progress;
+  // The first sample from which its curve stays near its end.
+  const count = sampleCount(durationMs);
+  let settled: number | null = null;
+  for (let index = count - 2; index >= 0; index -= 1) {
+    const at = (index / (count - 1)) * durationMs;
+    if (Math.abs(progress.remaining(at)) > SETTLED_RATIO) {
+      break;
+    }
+    settled = at;
+  }
+  if (view == null || settled == null || !(durationMs > 0)) {
+    return;
+  }
+  // Its moments on the clock, so a frame that lands on one counts: a
+  // subtraction from the frame's time can round short of it.
+  const start = view.performance.now();
+  const settleAt = start + settled;
+  const endAt = start + durationMs;
+  let isWritten = false;
+  const stop = watchSettle(view, {
+    element,
+    frame: () => {
+      const now = view.performance.now();
+      if (!isWritten && now >= settleAt) {
+        writePresentedResolve(element);
+        isWritten = true;
+      }
+      if (now < endAt) {
+        return false;
+      }
+      clear();
+      return true;
+    },
+  });
+  const clear = () => {
+    transitionSettles.delete(element);
+    if (isWritten) {
+      clearPresentedResolve(element);
+      isWritten = false;
+    }
+  };
+  transitionSettles.set(element, () => {
+    stop();
+    clear();
+  });
+}
+
 /**
  * Reports `element` to the presented hit-test registry while its `translate`
  * glide runs. iOS WebKit hit-tests the element where the glide started. So
@@ -352,7 +662,7 @@ function presentGlide(
   keyframes: Keyframe[],
   options: KeyframeAnimationOptions,
   scale: {readonly x: number; readonly y: number},
-): void {
+): (() => void) | undefined {
   const view = element.ownerDocument.defaultView;
   const durationMs = Number(options.duration);
   const points =
@@ -366,7 +676,7 @@ function presentGlide(
     !('style' in element) ||
     element.closest('[inert]') != null
   ) {
-    return;
+    return undefined;
   }
   const styled = element as Element & ElementCSSInlineStyle;
   const now = () => view.performance.now();
@@ -440,6 +750,12 @@ function presentGlide(
   };
   animation.addEventListener?.('finish', end);
   animation.addEventListener?.('cancel', end);
+  // Its settle's resolve moves where the engine hit-tests it, as a touch's.
+  return () => {
+    if (!isEnded && presentedGlides.get(element) === glide) {
+      hitTested = drawnAt(now());
+    }
+  };
 }
 
 /**
@@ -465,14 +781,12 @@ function safeAnimate(
     return null;
   }
   ours.add(animation);
-  // The animation starts on the document timeline's current time, not on the
-  // next frame. So a retargeted glide keeps moving through the frame it is
-  // replaced in. After a block since that frame, Chromium's timeline still
-  // reads the frame before the block. A motion started there would skip into
-  // its curve, or past all of it. So it starts at the moment of the change
-  // instead, and the block delays the motion (startFor). Every animation of
-  // one change, in one document, shares that start.
   const doc = element.ownerDocument;
+  // Every animation of one change, in one document, shares one start. A
+  // change made while another of this module's motions runs starts on the
+  // document timeline's current time. So a retargeted glide keeps moving
+  // through the frame it is replaced in, and a part keeps the clock of the
+  // glide it rides. A change made from rest waits (holdForFirstFrame).
   const now = doc.timeline?.currentTime;
   if (now != null) {
     // The start of the change it is part of, captured when that change made
@@ -482,20 +796,21 @@ function safeAnimate(
         ? change
         : startFor(doc, Number(now));
     start.last = clockOf(doc);
-    animation.startTime = start.at;
-    if (start.at !== Number(now)) {
-      // Started after the frame time the timeline still reads: until the
-      // timeline gets there it shows its first keyframe, not the element at
-      // rest.
-      const fill = animation.effect?.getTiming().fill;
-      animation.effect?.updateTiming({
-        fill: fill === 'forwards' || fill === 'both' ? 'both' : 'backwards',
-      });
+    if (start.waiting != null) {
+      holdForFirstFrame(animation, Number(now));
+      start.waiting.add(animation);
+    } else {
+      startAt(animation, start.at, Number(now));
     }
   }
-  if (options.pseudoElement == null) {
-    presentGlide(element, animation, keyframes, options, scale);
-  }
+  // Only after its change took its start: this animation is not a motion
+  // that change continues.
+  trackRunning(doc, animation);
+  const onResolve =
+    options.pseudoElement == null
+      ? presentGlide(element, animation, keyframes, options, scale)
+      : undefined;
+  settleAnimation(element, animation, keyframes, options, onResolve);
   return animation;
 }
 
@@ -505,22 +820,174 @@ function safeAnimate(
  * of them was made. Then they start at the moment the first of them is made.
  * The frame time is from before the block, so a motion started on it would
  * skip into its curve, or past all of it. Chromium holds the timeline at the
- * frame before a long task once anything in the task reads it.
+ * frame before a long task once anything in the task reads it. startWaiting
+ * applies the same rule at the first frame of a change made from rest.
  */
 interface ChangeStart {
   /** The frame time the timeline read. */
   readonly frame: number;
   /** When the change's animations start. */
-  readonly at: number;
+  at: number;
   /** When the last of them was made, on the document's clock. */
   last: number;
+  /**
+   * The animations a change made from rest holds (holdForFirstFrame). Null
+   * once they start, and for a change made while a motion runs.
+   */
+  waiting: Set<Animation> | null;
+}
+
+/**
+ * Each document's animations from this module that can still run, so a
+ * change can tell whether it is made from rest.
+ */
+const runningIn = sharedWeakMap<Document, Set<Animation>>(
+  'motion/animated-layout/running',
+  1,
+);
+
+/** Record `animation` as one of `doc`'s motions until it ends. */
+function trackRunning(doc: Document, animation: Animation): void {
+  let running = runningIn.get(doc);
+  if (running == null) {
+    running = new Set();
+    runningIn.set(doc, running);
+  }
+  const motions = running;
+  motions.add(animation);
+  const end = () => {
+    motions.delete(animation);
+  };
+  animation.addEventListener?.('finish', end);
+  animation.addEventListener?.('cancel', end);
+}
+
+/**
+ * Whether one of this module's motions runs in `doc`. A change made now then
+ * continues motion on the screen. A motion that holds its first keyframe has
+ * not moved yet, so it does not count.
+ */
+function isMotionRunning(doc: Document): boolean {
+  const running = runningIn.get(doc);
+  if (running == null) {
+    return false;
+  }
+  for (const animation of running) {
+    if (holds.has(animation)) {
+      continue;
+    }
+    if (animation.playState === 'running') {
+      return true;
+    }
+    if (animation.playState === 'finished' || animation.playState === 'idle') {
+      running.delete(animation);
+    }
+  }
+  return false;
+}
+
+/**
+ * Start `animation` at `at` on the document timeline, which reads `frame`.
+ * Started after the frame time the timeline still reads: until the timeline
+ * gets there it shows its first keyframe, not the element at rest.
+ */
+function startAt(animation: Animation, at: number, frame: number): void {
+  animation.startTime = at;
+  if (at !== frame) {
+    const fill = animation.effect?.getTiming?.().fill;
+    animation.effect?.updateTiming?.({
+      fill: fill === 'forwards' || fill === 'both' ? 'both' : 'backwards',
+    });
+  }
+}
+
+/**
+ * How far ahead of the timeline a waiting animation's start time is held, ms.
+ * A start that far ahead shows the first keyframe for days.
+ */
+const HOLD_AHEAD_MS = 1e9;
+
+/** Each waiting animation's held start time and the fill it had before. */
+const holds = sharedWeakMap<
+  Animation,
+  {readonly startTime: number; readonly fill: FillMode | undefined}
+>('motion/animated-layout/holds', 1);
+
+/**
+ * Hold `animation` at its first keyframe until the first frame drawn after
+ * its change's task. A start time far ahead of `now`, the timeline's time,
+ * holds it. A set start time also cancels the animation's pending play task.
+ * An engine can run that task before the frame, on a clock from before a long
+ * task, and the motion then skips ahead.
+ */
+function holdForFirstFrame(animation: Animation, now: number): void {
+  const fill = animation.effect?.getTiming?.().fill;
+  const startTime = now + HOLD_AHEAD_MS;
+  holds.set(animation, {startTime, fill});
+  animation.startTime = startTime;
+  animation.effect?.updateTiming?.({
+    fill: fill === 'forwards' || fill === 'both' ? 'both' : 'backwards',
+  });
+}
+
+/**
+ * Whether `animation` still holds the start time `held`. Code that paused,
+ * sought, finished or cancelled it since then changed that start time. An
+ * engine can round a start time it keeps, so a difference under 1 ms counts
+ * as the same.
+ */
+function isStillHeld(animation: Animation, held: number): boolean {
+  const {startTime} = animation;
+  return (
+    animation.playState !== 'idle' &&
+    startTime != null &&
+    Math.abs(Number(startTime) - held) < 1
+  );
+}
+
+/**
+ * Start the animations a change made from rest holds, all at one moment: the
+ * first frame's time. After a long task, a frame can carry the time of a
+ * frame scheduled before it. Then the moment is when the frame runs.
+ */
+function startWaiting(doc: Document, start: ChangeStart): void {
+  const {waiting} = start;
+  start.waiting = null;
+  if (waiting == null) {
+    return;
+  }
+  // Its animations start now, so no later change joins it.
+  if (changeStarts.get(doc) === start) {
+    changeStarts.delete(doc);
+  }
+  const timeline = doc.timeline?.currentTime;
+  const frame = timeline == null ? start.at : Number(timeline);
+  const now = clockOf(doc);
+  start.at = now - frame <= LATE_START_MS ? frame : now;
+  for (const animation of waiting) {
+    const hold = holds.get(animation);
+    holds.delete(animation);
+    if (hold == null || !isStillHeld(animation, hold.startTime)) {
+      continue;
+    }
+    animation.startTime = start.at;
+    // A start on the frame's own time needs the fill no longer. A later
+    // start keeps it, so the first keyframe shows until the timeline gets
+    // there.
+    if (start.at === frame && hold.fill != null) {
+      animation.effect?.updateTiming?.({fill: hold.fill});
+    }
+  }
 }
 
 /**
  * Each document's change start: an iframe or a Picture-in-Picture window
  * keeps its own clock, with its own origin and frames.
  */
-const changeStarts = new WeakMap<Document, ChangeStart>();
+const changeStarts = sharedWeakMap<Document, ChangeStart>(
+  'motion/animated-layout/change-starts',
+  1,
+);
 
 /** The clock of the document whose timeline a start is read on. */
 function clockOf(doc: Document): number {
@@ -534,23 +1001,33 @@ function clockOf(doc: Document): number {
  * rest of a commit or a slow swap. The start holds while the timeline reads
  * the same frame: through the task that made it and the microtasks after it.
  * A change that begins after a block takes a start of its own (beginChange).
+ * A change made from rest waits for its first frame (startWaiting), and a
+ * change made before that frame joins it.
  */
 function startFor(doc: Document, frame: number): ChangeStart {
   const now = clockOf(doc);
   const held = changeStarts.get(doc);
-  if (held != null && held.frame === frame) {
+  // A start that waits for its first frame takes every animation made before
+  // that frame. None of them has moved yet, so they all start together.
+  if (held != null && (held.frame === frame || held.waiting != null)) {
     held.last = now;
     return held;
   }
+  const view = doc.defaultView;
+  const isFromRest =
+    typeof view?.requestAnimationFrame === 'function' && !isMotionRunning(doc);
   const start: ChangeStart = {
     frame,
     at: now - frame <= LATE_START_MS ? frame : now,
     last: now,
+    waiting: isFromRest ? new Set() : null,
   };
   changeStarts.set(doc, start);
+  if (isFromRest) {
+    view?.requestAnimationFrame(() => startWaiting(doc, start));
+  }
   // Let go in a later task: every microtask of this one, where the glides
   // flush and the parts riding them play, has run by then.
-  const view = doc.defaultView;
   (view?.setTimeout ?? setTimeout)(() => {
     if (changeStarts.get(doc) === start) {
       changeStarts.delete(doc);
@@ -567,7 +1044,13 @@ function startFor(doc: Document, frame: number): ChangeStart {
  */
 function beginChange(doc: Document): void {
   const held = changeStarts.get(doc);
-  if (held != null && clockOf(doc) - held.last > LATE_START_MS) {
+  // A start that waits for its first frame takes its moment there, so a
+  // block before that frame does not make it late.
+  if (
+    held != null &&
+    held.waiting == null &&
+    clockOf(doc) - held.last > LATE_START_MS
+  ) {
     changeStarts.delete(doc);
   }
 }
@@ -585,37 +1068,21 @@ export function layoutStartFor(document: Document): number {
 }
 
 /**
- * Where `element` shows at the timeline's time `at`: its layout box, moved by
- * its glide's offset then. After a block, WebKit evaluates a running
- * translate on the live clock. The timeline still reads the frame before the
- * block, as every glide here does, so the evaluated box would sit ahead.
- * Glides write px; a translate in percent is not ours, so the box stays.
+ * Reads, when called, the start `layoutStartFor` gives now. Code that keeps
+ * the start of a change, to measure a later change against, keeps this
+ * reader. A change made from rest takes its start later (startWaiting).
  */
-function shownBoxAt(element: Element, at: number): DOMRect {
-  const box = element.getBoundingClientRect();
-  const glide = glides.get(element);
-  const startTime = glide?.animation.startTime;
-  if (glide == null || startTime == null) {
-    return box;
+export function layoutStartReaderFor(document: Document): () => number {
+  const now = document.timeline?.currentTime;
+  if (now == null) {
+    return () => 0;
   }
-  const translate =
-    element.ownerDocument.defaultView?.getComputedStyle(element).translate ??
-    '';
-  if (translate.includes('%')) {
-    return box;
-  }
-  const [appliedX = 0, appliedY = 0] = numbersIn(translate);
-  const offset = glide.offsetAt(Math.max(0, at - Number(startTime)));
-  return new DOMRect(
-    box.x + (offset.x - appliedX) * glide.scale.x,
-    box.y + (offset.y - appliedY) * glide.scale.y,
-    box.width,
-    box.height,
-  );
+  const start = startFor(document, Number(now));
+  return () => start.at;
 }
 
 /** Every animation this module started, so it can tell the app's apart. */
-const ours = new WeakSet<Animation>();
+const ours = sharedWeakSet<Animation>('motion/animated-layout/ours', 1);
 
 const TRANSFORM_PROPERTIES = ['transform', 'translate', 'rotate', 'scale'];
 
@@ -771,7 +1238,10 @@ interface Glide {
   readonly scale: {readonly x: number; readonly y: number};
 }
 
-const glides = new WeakMap<Element, Glide>();
+const glides = sharedWeakMap<Element, Glide>(
+  'motion/animated-layout/glides',
+  1,
+);
 
 /**
  * The glide `element` is playing now, if any. For an adopter that draws
@@ -786,8 +1256,50 @@ export function glideOf(element: Element): Animation | null {
 // Handles
 // ---------------------------------------------------------------------------
 
-// A registered key, so a swizzled copy of this module reads a package handle.
+// Registered keys, so a swizzled copy of this module reads a package handle.
 const AREA = sharedKey('animated-layout/area', 1);
+const AREA_EXIT = sharedKey('animated-layout/area-exit', 1);
+
+/**
+ * @internal How an exit behaves in an area that a component owns.
+ */
+export interface AreaExit {
+  /**
+   * The exiting element keeps its space while it conceals and gives it up in
+   * one layout when the exit ends, for an area that the content after it lies
+   * outside: that content then takes its final place at once.
+   */
+  readonly keepsSpace: true;
+  /**
+   * For an area that paints a surface, such as a background or a border:
+   * `paintedSurface`. The area's own end edge is then clipped with the
+   * conceal, so the surface ends where the element shows.
+   */
+  readonly surface?: SurfaceClip;
+}
+
+/**
+ * Reads, before an exit's first write, what clipping `area`'s own `edge`
+ * takes, and returns what plays that clip on the exit's motion.
+ */
+type SurfaceClip = (
+  element: Element,
+  area: Element,
+  edge: LayoutEdge,
+) => (
+  rtl: boolean,
+  from: number,
+  progress: GlideProgress,
+  change: ChangeStart | undefined,
+) => Animation | null;
+
+/** @internal The layout calls a List reaches through its handle. */
+export interface ListLayoutCalls {
+  reportLayoutChange: typeof reportLayoutChange;
+  playLayoutChange: typeof playLayoutChange;
+  holdLayoutExit: typeof holdLayoutExit;
+  landLayoutGlideSideways: typeof landLayoutGlideSideways;
+}
 
 /**
  * The opaque handle `useAnimatedLayout` returns. A component that receives it
@@ -808,12 +1320,32 @@ function readArea(handle: AnimatedLayout): Element | null {
   return typeof read === 'function' ? (read as () => Element | null)() : null;
 }
 
-/** A handle over `area` (the container element, read when a change runs). */
+function readAreaExit(handle: AnimatedLayout): AreaExit | null {
+  const read = (handle as {readonly [AREA_EXIT]?: unknown})[AREA_EXIT];
+  return typeof read === 'object' && read != null ? (read as AreaExit) : null;
+}
+
+/**
+ * A handle over `area` (the container element, read when a change runs). A
+ * handle that a List may receive carries `listLayout`. A component that owns
+ * the area can give `exit`; an app's handle never has one.
+ */
 export function createAnimatedLayout(
   area: () => Element | null,
+  listLayout?: ListLayoutCalls,
+  exit?: AreaExit,
 ): AnimatedLayout {
   // Not enumerable and frozen: the handle shows no fields to a caller.
-  return Object.freeze(Object.defineProperty({}, AREA, {value: area}));
+  return Object.freeze(
+    Object.defineProperties(
+      {},
+      {
+        [AREA]: {value: area},
+        [LIST_LAYOUT]: {value: listLayout},
+        [AREA_EXIT]: {value: exit},
+      },
+    ),
+  );
 }
 
 function areaOf(handle: AnimatedLayout, element: Element): Element | null {
@@ -1231,7 +1763,7 @@ interface Batch {
   start: ChangeStart | null;
 }
 
-const batches = new Map<Element, Batch>();
+const batches = sharedMap<Element, Batch>('motion/animated-layout/batches', 1);
 
 function batchFor(area: Element): Batch {
   let batch = batches.get(area);
@@ -2023,17 +2555,20 @@ interface EdgeMotion {
 }
 
 /** Each element's running one-state reveal or conceal. */
-const edgeMotions = new WeakMap<Element, EdgeMotion>();
+const edgeMotions = sharedWeakMap<Element, EdgeMotion>(
+  'motion/animated-layout/edge-motions',
+  1,
+);
 
 /**
  * What a one-state motion an adopter stopped (`releaseLayoutExit`) showed,
  * and the timeline time it stopped at: a reveal started in the same frame,
  * the reversal that stopped it, starts there.
  */
-const stoppedShown = new WeakMap<
+const stoppedShown = sharedWeakMap<
   Element,
   {readonly fraction: number; readonly at: number}
->();
+>('motion/animated-layout/stopped-shown', 1);
 
 function timelineNow(element: Element): number {
   return Number(element.ownerDocument.timeline?.currentTime ?? Number.NaN);
@@ -2114,7 +2649,10 @@ function trackEdgeMotion(
 }
 
 /** Each exit's motion, whose parts hold their slides until its release. */
-const heldSlides = new WeakMap<Element, EdgeMotion>();
+const heldSlides = sharedWeakMap<Element, EdgeMotion>(
+  'motion/animated-layout/held-slides',
+  1,
+);
 
 /**
  * After this commit's glides start (the batch flushes in a microtask queued
@@ -2122,10 +2660,11 @@ const heldSlides = new WeakMap<Element, EdgeMotion>();
  * side glides, the moving edge rides that glide, frame by frame, so the two
  * never part, a reversal included (the glide carries its running motion).
  * `hiddenAt` turns that content's offset towards the edge's side into the
- * length the element hides; `frame` turns that length into a keyframe.
- * Without that glide (nothing on that side in the area, or nothing that
- * moves) the motion keeps its own curve. The animation is kept, its frames
- * replaced; `onRide` hears the ridden hidden length over time.
+ * length the element hides, which is held between 0 and `limit`; `frame`
+ * turns that length into a keyframe. Without that glide (nothing on that side
+ * in the area, or nothing that moves) the motion keeps its own curve. The
+ * animation is kept, its frames replaced; `onRide` hears the ridden hidden
+ * length over time and gets `sample`, which makes frames on the same times.
  */
 function rideNeighbour(
   element: Element,
@@ -2134,9 +2673,14 @@ function rideNeighbour(
   rtl: boolean,
   animation: Animation,
   isCurrent: () => boolean,
+  limit: number,
   hiddenAt: (towards: number) => number,
   frame: (hidden: number) => Keyframe,
-  onRide: (hidden: (t: number) => number, durationMs: number) => void,
+  onRide: (
+    hidden: (t: number) => number,
+    durationMs: number,
+    sample: (frameAt: (t: number) => Keyframe) => Keyframe[],
+  ) => void,
 ): void {
   const effect = animation.effect as KeyframeEffect | null;
   if (effect == null || typeof effect.setKeyframes !== 'function') {
@@ -2170,7 +2714,7 @@ function rideNeighbour(
     // The neighbour's offset from its place relative to the element's,
     // towards the edge's side.
     const sign = isEnd ? 1 : -1;
-    const hidden = (t: number): number => {
+    const unheld = (t: number): number => {
       const offset = glide.offsetAt(glideAt + t);
       const moved = own?.offsetAt(ownAt + t) ?? {x: 0, y: 0};
       return hiddenAt(
@@ -2180,9 +2724,18 @@ function rideNeighbour(
             : offset.y - moved.y),
       );
     };
-    effect.setKeyframes(sampleOver(durationMs, t => frame(hidden(t))));
+    const hidden = (t: number) => Math.min(limit, Math.max(0, unheld(t)));
+    // The edge starts or stops moving where the hidden length leaves or
+    // reaches 0 or `limit`. A crossing that two frame samples straddle gets a
+    // frame.
+    const turns = boundCrossings(durationMs, unheld, [0, limit]);
+    const sample = (frameAt: (t: number) => Keyframe) =>
+      sampleOver(durationMs, frameAt, turns);
+    const frames = sample(t => frame(hidden(t)));
+    effect.setKeyframes(frames);
     effect.updateTiming?.({duration: durationMs});
-    onRide(hidden, durationMs);
+    retimeSettle(animation, frames, durationMs);
+    onRide(hidden, durationMs, sample);
   });
 }
 
@@ -2212,22 +2765,22 @@ function rideEdge(
     rtl,
     motion.animation,
     () => edgeMotions.get(element) === motion,
-    towards =>
-      Math.min(extent, Math.max(0, isConceal ? extent - towards : -towards)),
+    extent,
+    towards => (isConceal ? extent - towards : -towards),
     hidden =>
       motion.slides.length > 0
         ? {opacity: 1 - hidden / extent}
         : {opacity: 1 - hidden / extent, clipPath: pxClip(edge, hidden, rtl)},
-    (hiddenAt, durationMs) => {
+    (hiddenAt, durationMs, sample) => {
       motion.shownAt = t => 1 - hiddenAt(t) / extent;
       // The parts ride the same frames, so their edge and the content's move
       // on one clock.
       for (const slide of motion.slides) {
         const effect = slide.effect as KeyframeEffect | null;
-        effect?.setKeyframes?.(
-          sampleOver(durationMs, t => slideFrame(edge, hiddenAt(t))),
-        );
+        const frames = sample(t => slideFrame(edge, hiddenAt(t)));
+        effect?.setKeyframes?.(frames);
         effect?.updateTiming?.({duration: durationMs});
+        retimeSettle(slide, frames, durationMs);
       }
     },
   );
@@ -2419,7 +2972,10 @@ function liveDuration(animation: Animation, fallback: number): number {
 }
 
 /** Each part's slide, by its motion: a stopped slide is no glide. */
-const slideTargets = new WeakMap<Animation, Element>();
+const slideTargets = sharedWeakMap<Animation, Element>(
+  'motion/animated-layout/slide-targets',
+  1,
+);
 
 /** Cancels a part's slide, and forgets it as the part's glide. */
 function stopGlideOf(animation: Animation): void {
@@ -2605,14 +3161,53 @@ function giveUpSpace(
 }
 
 /** Exits holding an element back, so a release can stop one. */
-const exits = new WeakMap<Element, Animation | null>();
+const exits = sharedWeakMap<Element, Animation | null>(
+  'motion/animated-layout/exits',
+  1,
+);
 
-/** What an exit replaced on its element, so a release puts back exactly it. */
+/**
+ * What an exit changed, so a release puts back exactly what was there: the
+ * element's `inert` and inline values, and a clip it put on its area.
+ */
 interface Replaced {
   readonly inert: boolean;
   readonly styles: ReadonlyArray<readonly [string, string, string]>;
+  clip?: Animation | null;
 }
-const replaced = new WeakMap<Element, Replaced>();
+const replaced = sharedWeakMap<Element, Replaced>(
+  'motion/animated-layout/replaced',
+  1,
+);
+
+/**
+ * @internal A kept-space `exit`'s `surface` for an area that paints one. Only
+ * a component whose area paints a surface imports it, so other pages do not
+ * load the clip. It reads before the exit's first write, so a painted close
+ * lays out no more often than an unpainted one. The clip holds its last frame
+ * until `releaseLayoutExit`, so the layout that hides the element lands with
+ * the surface at its final size.
+ */
+export const paintedSurface: SurfaceClip = (element, area, edge) => {
+  const radius =
+    area.ownerDocument.defaultView?.getComputedStyle(area).borderRadius ?? '';
+  const isSquare = radius
+    .split(/[\s/]+/)
+    .every(corner => !(Number.parseFloat(corner) > 0));
+  const extent = extentOf(element, edge);
+  return (rtl, from, progress, change) =>
+    safeAnimate(
+      area,
+      sampleKeyframes(progress, remaining => {
+        const inset = pxClip(edge, round((1 - from * remaining) * extent), rtl);
+        return {
+          clipPath: isSquare ? inset : `${inset.slice(0, -1)} round ${radius})`,
+        };
+      }),
+      {duration: progress.durationMs, easing: 'linear', fill: 'forwards'},
+      change,
+    );
+};
 
 /**
  * The changed element's exit (`spec:AST-105` FR4): content that disappears
@@ -2621,8 +3216,7 @@ const replaced = new WeakMap<Element, Replaced>();
  * at once to exactly where it ends, and it still scrolls and clips with its
  * container), is inert (no focus, no pointer, nothing read), conceals upward
  * from its bottom edge on the same motion, and then `done` runs, when the
- * component hides or unmounts it. Under Reduce Motion with a coarse primary pointer it
- * fades instead. Call it in the layout effect of the commit that closes the
+ * component hides or unmounts it. Under Reduce Motion it fades instead. Call it in the layout effect of the commit that closes the
  * element, after the change's `animate()` reported it measured, in the same
  * task: the glide reads the layout once the element has given up its space.
  *
@@ -2631,9 +3225,18 @@ const replaced = new WeakMap<Element, Replaced>();
  * side once it starts; a conceal that reverses a running reveal (a close
  * while it opens) starts from what the element shows.
  *
+ * In an area whose component gave `createAnimatedLayout` a kept-space `exit`,
+ * the element keeps its space while it conceals, so nothing beside it moves,
+ * and the component's hiding it when `done` runs is the one layout that frees
+ * it; with a `surface` (`paintedSurface`), the area's own end edge is clipped
+ * with the conceal until `releaseLayoutExit`. With `conceals: false` the element plays
+ * only its own exit: it gives up its space as above, in such an area too, and
+ * nothing is drawn on it or the area; `done` runs when the change's motion
+ * ends.
+ *
  * Returns false, holding nothing, when the exit lands at once: no handle, a
  * close no change in the area measured, outside the area or its visible part,
- * Reduce Motion with a fine pointer, or a layout no end margin can free (a
+ * or a layout no end margin can free (a
  * grid track and its gap, a flex-row item that sets its row's height); in
  * that last case the content after it takes its final place at once too.
  * The component then hides the element itself.
@@ -2642,7 +3245,10 @@ export function holdLayoutExit(
   handle: AnimatedLayout | null | undefined,
   element: HTMLElement,
   done: () => void,
-  {edge = 'block-end'}: {edge?: LayoutEdge} = {},
+  {
+    edge = 'block-end',
+    conceals = true,
+  }: {edge?: LayoutEdge; conceals?: boolean} = {},
 ): boolean {
   if (handle == null) {
     return false;
@@ -2668,6 +3274,10 @@ export function holdLayoutExit(
   if (motion.kind === 'instant') {
     return false;
   }
+  const kept = conceals ? readAreaExit(handle) : null;
+  // Read before the exit writes anything, so a painted close lays out once.
+  const surface =
+    motion.kind === 'fade' ? undefined : kept?.surface?.(element, area, edge);
   releaseLayoutExit(element);
   const prior: Replaced = {
     inert: element.hasAttribute('inert'),
@@ -2680,7 +3290,7 @@ export function holdLayoutExit(
         ] as const,
     ),
   };
-  if (!giveUpSpace(element, area, edge)) {
+  if (kept == null && !giveUpSpace(element, area, edge)) {
     // A layout no end margin can free (a grid track and its gap, a flex-row
     // item that sets its row's height): it hides at once, and the content
     // after it takes its final place at once (`spec:AST-105` out of
@@ -2703,7 +3313,21 @@ export function holdLayoutExit(
   // The start of the change it exits with, which its glides then share.
   const change = changeStartOf(batch);
   let animation: Animation | null;
-  if (motion.kind === 'fade') {
+  if (!conceals) {
+    // Its own exit is the only one drawn: this keeps time for `done`.
+    animation = safeAnimate(
+      element,
+      [{}, {}],
+      {
+        duration:
+          motion.kind === 'fade'
+            ? motion.durationMs
+            : motion.progress.durationMs,
+        fill: 'forwards',
+      },
+      change,
+    );
+  } else if (motion.kind === 'fade') {
     animation = safeAnimate(
       element,
       [{opacity: from}, {opacity: 0}],
@@ -2748,7 +3372,13 @@ export function holdLayoutExit(
           : undefined,
         true,
       );
-      rideEdge(element, area, edge, rtl, tracked, true);
+      if (kept == null) {
+        rideEdge(element, area, edge, rtl, tracked, true);
+      } else {
+        // Nothing beside it moves, so its edge conceals on the motion alone,
+        // and the area's surface ends where it shows.
+        prior.clip = surface?.(rtl, from, progress, change);
+      }
     }
   }
   exits.set(element, animation);
@@ -2795,6 +3425,7 @@ export function releaseLayoutExit(element: HTMLElement): void {
   exits.delete(element);
   const prior = replaced.get(element);
   replaced.delete(element);
+  prior?.clip?.cancel();
   if (prior?.inert !== true) {
     element.removeAttribute('inert');
   }
@@ -2875,6 +3506,24 @@ export interface LayoutSwapMotion {
 const NO_RIDE: LayoutRide = {x: 0, y: 0};
 
 /**
+ * How far a ridden element has moved `t` ms into its glide, in its own px,
+ * from where it showed when its riders were measured (`glide.shownBefore`).
+ * Without a glide, it is the whole `travel` at once. After a block, the glide
+ * starts further on, and the riders move with it.
+ */
+function rideOn(
+  glide: Glide | undefined,
+  t: number,
+  travel: LayoutRide,
+): LayoutRide {
+  if (glide == null) {
+    return {x: -travel.x, y: -travel.y};
+  }
+  const now = glide.offsetAt(t);
+  return {x: now.x - glide.shownBefore.x, y: now.y - glide.shownBefore.y};
+}
+
+/**
  * Before a change commits: hold `element`'s old content as one transient copy
  * (`spec:AST-105` FR8). With `isVisiblePart`, the copy is the element's
  * visible part, its content scrolled as it was (a scroll container). Returns
@@ -2910,8 +3559,8 @@ export function holdLayoutSwap(
 /**
  * After the change commits, before paint: the copy leaves while the incoming
  * elements enter, on FR4's one motion, every part started on the same
- * timeline time. Under Reduce Motion with a coarse pointer, only opacity
- * changes (`design:reduced-motion` DR2). Returns what ends the swap at once;
+ * timeline time. Under Reduce Motion, only opacity changes
+ * (`design:reduced-motion` DR2). Returns what ends the swap at once;
  * it also ends when its motion does, and the copy is removed.
  */
 export function playLayoutSwap(
@@ -2965,7 +3614,7 @@ export function playLayoutSwap(
       parts.push([element, frames]);
     }
   } else {
-    // Reduce Motion with a coarse pointer: only opacity changes.
+    // Reduce Motion: only opacity changes.
     parts.push([copy, p => ({opacity: 1 - p})]);
     for (const {element} of how.incoming) {
       parts.push([element, p => ({opacity: p})]);
@@ -3027,16 +3676,7 @@ export function playLayoutSwap(
     }
     const glide = glides.get(rideWith.element);
     const durationMs = glide?.durationMs ?? progress.durationMs;
-    const rideAt = (t: number): LayoutRide => {
-      if (glide == null) {
-        return {x: -rideWith.travel.x, y: -rideWith.travel.y};
-      }
-      // The parts were read where the ridden element showed then. After a
-      // block it has moved on by the glide's start, so they move with it.
-      const now = glide.offsetAt(t);
-      const start = glide.shownBefore;
-      return {x: now.x - start.x, y: now.y - start.y};
-    };
+    const rideAt = (t: number): LayoutRide => rideOn(glide, t, rideWith.travel);
     playAll(durationMs, progressAt, rideAt, {easing: 'linear'}, shape =>
       sampleOver(durationMs, shape),
     );
@@ -3048,8 +3688,7 @@ export function playLayoutSwap(
  * After a change commits, before paint: elements the page already renders
  * play frames over the change's progress on FR4's one motion, with no copy,
  * such as a surface reaching over a gap a glide opens. Under Reduce Motion
- * with a coarse pointer, only opacity changes; under an immediate change,
- * nothing plays. Returns what ends them at once.
+ * only opacity changes; under an immediate change, nothing plays. Returns what ends them at once.
  */
 export function playLayoutFrames(
   handle: AnimatedLayout | null | undefined,
@@ -3180,8 +3819,7 @@ export function holdLayoutEdge(
  * also when this reverses a running reveal; without it the edge follows the
  * motion's curve. `parts` gives the caller's own fades, told whether the edge
  * conceals and the element as it is now. Under Reduce Motion it follows
- * `design:reduced-motion`: opacity only under a coarse primary pointer (DR2),
- * an immediate change otherwise (DR3). `current` is the element after the
+ * `design:reduced-motion`: opacity only, on every pointer (DR2, DR3). `current` is the element after the
  * commit, when it remounted.
  */
 export function playLayoutEdge(
@@ -3236,42 +3874,19 @@ export function playLayoutEdge(
   const clip = (hidden: number) => pxClip(edge, hidden, rtl);
   const now = () => Number(element.ownerDocument.timeline?.currentTime ?? 0);
   // The start this change's animations share, which after a block is later
-  // than the frame time the timeline still reads (startFor).
-  const startedAt =
-    changeStartIn(areaOf(handle, element), element.ownerDocument)?.at ?? 0;
+  // than the frame time the timeline still reads. It can still move
+  // (startWaiting), so it is read when needed.
+  const changeStart = changeStartIn(
+    areaOf(handle, element),
+    element.ownerDocument,
+  );
+  const startedAt = () => changeStart?.at ?? 0;
   const durationMs =
     motion.kind === 'glide' ? motion.progress.durationMs : motion.durationMs;
   const progressAt = (ms: number) =>
     motion.kind === 'glide'
       ? 1 - motion.progress.remaining(Math.min(ms, durationMs))
       : 0;
-  const shown = (): {extent: number; progress: number} | null => {
-    const elapsed = Math.max(0, now() - startedAt);
-    if (elapsed >= durationMs) {
-      return null;
-    }
-    // The fades are read at the change's start, where the glide it retargets
-    // carries on. The extent stays on the timeline's frame, the frame a ride
-    // is measured from.
-    const progress = progressAt(
-      Math.max(elapsed, layoutStartFor(element.ownerDocument) - startedAt),
-    );
-    let extent = from + (to - from) * progressAt(elapsed);
-    if (rides && rideWith != null) {
-      // The edge is the ridden element's: read it where it shows, on the
-      // timeline's clock.
-      const ridden = shownBoxAt(rideWith, now());
-      const own = element.getBoundingClientRect();
-      extent = !isInline
-        ? isEnd
-          ? ridden.top - own.top
-          : own.bottom - ridden.bottom
-        : isEnd !== rtl
-          ? ridden.left - own.left
-          : own.right - ridden.right;
-    }
-    return {extent, progress};
-  };
   // The ride, when the ridden element does not glide: its whole travel at
   // once, physical (its old place less its new).
   const travel = sign * (from - to);
@@ -3285,6 +3900,33 @@ export function playLayoutEdge(
           isCopyMoved: false,
         }
       : undefined;
+  const shown = (): {extent: number; progress: number} | null => {
+    const elapsed = Math.max(0, now() - startedAt());
+    if (elapsed >= durationMs) {
+      return null;
+    }
+    // The fades are read at the change's start, where the glide it retargets
+    // carries on. The extent stays on the timeline's frame, the frame a ride
+    // is measured from.
+    const progress = progressAt(
+      Math.max(elapsed, layoutStartFor(element.ownerDocument) - startedAt()),
+    );
+    let extent = from + (to - from) * progressAt(elapsed);
+    if (rideSpec != null) {
+      // The edge is the ride the clip draws on the ridden element's glide, at
+      // the glide's own time, held or not. It is scaled to page px, as `from`
+      // is.
+      const glide = glides.get(rideSpec.element);
+      const ride = rideOn(
+        glide,
+        Math.max(0, Number(glide?.animation.currentTime ?? 0)),
+        rideSpec.travel,
+      );
+      const scale = glide?.scale ?? {x: 1, y: 1};
+      extent = extentAt(0, {x: ride.x * scale.x, y: ride.y * scale.y});
+    }
+    return {extent, progress};
+  };
   // The copy keeps the element's fixed edge (the one opposite `edge`) where
   // the element is now, so it meets the element wherever it sits.
   const fixedAtStart = isEnd !== (isInline && rtl);
@@ -3395,7 +4037,10 @@ interface ResizeReveal {
   release(): void;
 }
 
-const resizeReveals = new WeakMap<Element, ResizeReveal>();
+const resizeReveals = sharedWeakMap<Element, ResizeReveal>(
+  'motion/animated-layout/resize-reveals',
+  1,
+);
 
 /** The inline properties a size hold sets, by axis. */
 const HOLD_PROPERTIES = {
@@ -3568,9 +4213,8 @@ function holdExtent(
  * so nothing inside it jumps when the new size changes them. The
  * moving edge rides the glide of the content on that side, frame by frame,
  * and a change made while it runs starts from the extent it shows. It slides:
- * nothing fades. Under Reduce Motion with a coarse primary pointer a reveal
- * fades in and a conceal lands at once (`design:reduced-motion` DR2); with a
- * fine one every change lands at once (DR3).
+ * nothing fades. Under Reduce Motion a reveal fades in and a conceal lands at
+ * once, on every pointer.
  */
 export function reportLayoutEdge(
   handle: AnimatedLayout | null | undefined,
@@ -3721,8 +4365,8 @@ export function reportLayoutEdge(
         () => resizeReveals.get(element) === reveal,
         // Anywhere in its box: the content beside it may carry a running
         // motion past where this one starts or ends, and the edge follows.
-        towards =>
-          Math.min(box, Math.max(0, isConceal ? to - towards : -towards)),
+        box,
+        towards => (isConceal ? to - towards : -towards),
         hidden => ({clipPath: pxClip(edge, hidden, rtl)}),
         hiddenAt => {
           reveal.shownAt = t => box - hiddenAt(t);
@@ -3752,12 +4396,14 @@ export function applyLayoutChangeTransition(
   }
   const area = handle == null ? null : areaOf(handle, element);
   if (area == null) {
+    transitionSettles.get(element)?.();
     element.style.removeProperty('transition-duration');
     element.style.removeProperty('transition-timing-function');
     return;
   }
   const motion = layoutMotion(area);
   if (motion.kind !== 'glide') {
+    transitionSettles.get(element)?.();
     element.style.setProperty('transition-duration', '0s');
     element.style.removeProperty('transition-timing-function');
     return;
@@ -3770,6 +4416,7 @@ export function applyLayoutChangeTransition(
     'transition-timing-function',
     motion.progress.easing,
   );
+  settleTransition(element, motion.progress);
 }
 
 /**

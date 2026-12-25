@@ -145,18 +145,22 @@ const FREEZE_SCRIPT = `(() => {
   const ONE_FRAME_MS = 1000 / 60;
   let inputHold = null;
   let holds = 0;
-  const placeHeld = type => {
+  const placeHeld = (type, event) => {
     const held = inputHold;
     held.type = type;
     const arrived = rawNow();
     held.arrivedAt = now(arrived);
+    held.eventAt = event.timeStamp;
     // Before the first frame drawn unfrozen, the held runs have not resumed:
     // a block there would stop the screen too.
     if (held.resumeAt == null) { held.outcome = 'early'; return; }
     // Frozen again, the page's clock and the screen stand still.
     if (state.frozenAt != null) { held.outcome = 'frozen'; return; }
+    // Counted from the event, the hold has nothing to refuse: an input that
+    // arrives past its time is already that late, so it goes through at once.
+    if (held.fromEvent) held.intended = held.eventAt + held.afterMs;
     // An input the page has not received cannot be held back.
-    if (held.arrivedAt > held.intended + ONE_FRAME_MS) { held.outcome = 'late'; return; }
+    else if (held.arrivedAt > held.intended + ONE_FRAME_MS) { held.outcome = 'late'; return; }
     // Unfrozen, the page's clock is the real one less a constant: nothing can
     // freeze the page while this task runs.
     let last = arrived;
@@ -173,8 +177,8 @@ const FREEZE_SCRIPT = `(() => {
     held.outcome = 'placed';
   };
   for (const type of ARMABLE) {
-    window.addEventListener(type, () => {
-      if (inputHold != null && inputHold.outcome == null && inputHold.types.includes(type)) placeHeld(type);
+    window.addEventListener(type, event => {
+      if (inputHold != null && inputHold.outcome == null && inputHold.types.includes(type)) placeHeld(type, event);
       if (!armed.delete(type)) return;
       window.__harnessFreeze.freeze();
       if (window.__harnessTimerGate) window.__harnessTimerGate.freeze(true);
@@ -193,21 +197,24 @@ const FREEZE_SCRIPT = `(() => {
       armed.add(type);
     },
     // Holds the next input of these types until afterMs past the first frame
-    // the page draws unfrozen.
-    holdInput(types, afterMs) {
+    // the page draws unfrozen, or with fromEvent, past the input's own
+    // timeStamp.
+    holdInput(types, afterMs, fromEvent) {
       for (const type of types) {
         if (!ARMABLE.includes(type)) {
           throw new Error('holdInputUntil: a hold takes only ' + ARMABLE.join(', ') + '; got ' + type);
         }
       }
       holds += 1;
-      const held = {id: holds, types, afterMs, resumeAt: null, intended: null, arrivedAt: null, releasedAt: null, stalledMs: null, type: null, outcome: null};
+      const held = {id: holds, types, afterMs, fromEvent: fromEvent === true, resumeAt: null, intended: null, eventAt: null, arrivedAt: null, releasedAt: null, stalledMs: null, type: null, outcome: null};
       inputHold = held;
+      // It marks the first frame drawn unfrozen even after an input came
+      // early, so resumed() still answers and landed() names the input.
       const tick = time => {
-        if (inputHold !== held || held.outcome != null) return;
+        if (inputHold !== held || held.resumeAt != null) return;
         if (state.frozenAt != null) { nativeFrame(tick); return; }
         held.resumeAt = now(time);
-        held.intended = held.resumeAt + afterMs;
+        if (!held.fromEvent) held.intended = held.resumeAt + afterMs;
       };
       nativeFrame(tick);
       return held.id;
@@ -283,6 +290,23 @@ const FREEZE_SCRIPT = `(() => {
           nativePlay.call(animation);
         }
       }
+    },
+    // Thaws in the next real frame. The held runs then restart on a frame
+    // that runs and is drawn. Out of a frame, the thaw dates them on the last
+    // frame, and a stall can leave that frame far behind: the scene then comes
+    // out of the freeze ahead by the stall. The thaw frame is the first frame
+    // drawn unfrozen, so a pending input hold counts from it.
+    thawOnFrame(done) {
+      nativeFrame(() => {
+        this.thaw();
+        const held = inputHold;
+        if (held != null && held.resumeAt == null) {
+          const frame = timelineTime.call(document.timeline);
+          held.resumeAt = now(frame == null ? rawNow() : Number(frame));
+          if (!held.fromEvent) held.intended = held.resumeAt + held.afterMs;
+        }
+        done();
+      });
     },
   };
 })()`;
@@ -430,20 +454,31 @@ export async function advanceFrozenPage(page: Page, ms: number): Promise<void> {
 }
 
 /**
- * Thaws the scene in one page task. Every animation held by the freeze plays on
- * from where it stood, one the page started while frozen from its start. The
- * page's time runs again, and the held timers and frame callbacks run in the
- * order they came due.
+ * Thaws the scene in one task of the page's next frame. Every animation held
+ * by the freeze plays on from where it stood, one the page started while
+ * frozen from its start, and the frame draws them so. The page's time runs
+ * again, and the held timers and frame callbacks run in the order they came
+ * due. A stall before that frame does not move the scene on.
  */
 export async function thawPage(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const w = window as unknown as {
-      __harnessFreeze?: {thaw(): void};
-      __harnessTimerGate?: {thaw(): void};
-    };
-    w.__harnessFreeze?.thaw();
-    w.__harnessTimerGate?.thaw();
-  });
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        const w = window as unknown as {
+          __harnessFreeze?: {thawOnFrame(done: () => void): void};
+          __harnessTimerGate?: {thaw(): void};
+        };
+        const thawTimers = () => {
+          w.__harnessTimerGate?.thaw();
+          resolve();
+        };
+        if (w.__harnessFreeze == null) {
+          thawTimers();
+        } else {
+          w.__harnessFreeze.thawOnFrame(thawTimers);
+        }
+      }),
+  );
 }
 
 /**
@@ -469,8 +504,13 @@ export interface HeldInput {
   readonly type: string;
   /** The first frame the page drew unfrozen after the call. */
   readonly resumeMs: number;
-  /** When the page was to handle the input: `resumeMs + afterResumeMs`. */
+  /**
+   * When the page was to handle the input: `resumeMs + afterResumeMs`, or
+   * `eventMs + afterEventMs`.
+   */
   readonly intendedMs: number;
+  /** The input's own `timeStamp`. */
+  readonly eventMs: number;
   /** When the input reached the page. */
   readonly arrivedMs: number;
   /** When the hold let the page's own listeners run. */
@@ -499,8 +539,10 @@ export interface InputHold {
 interface HoldState {
   id: number;
   afterMs: number;
+  fromEvent: boolean;
   resumeAt: number | null;
   intended: number | null;
+  eventAt: number | null;
   arrivedAt: number | null;
   releasedAt: number | null;
   stalledMs: number | null;
@@ -522,25 +564,40 @@ interface HoldState {
  * earlier than its handling, as on a busy page.
  * Choose `afterResumeMs` above the runner's time from `resumed()` to the
  * input's arrival. Under load, that round trip makes a hold late.
+ *
+ * With `afterEventMs` instead, the page handles the input that long after
+ * the input's own `timeStamp`. An input that arrives later than that is
+ * already that late, so the page handles it at once and the hold never
+ * rejects it as late. A browser can hold an input back: Chromium delivers no
+ * touch while its GPU process stalls a running animation. `landed()` gives
+ * the input's `eventMs` and `arrivedMs`, so a proof can tell such a delivery.
  * Needs `installPageFreeze` before the page loads.
  */
 export async function holdInputUntil(
   page: Page,
-  {
-    afterResumeMs,
-    on = ['pointerup', 'touchend'],
-  }: {afterResumeMs: number; on?: readonly string[]},
+  options: (
+    | {afterResumeMs: number; afterEventMs?: never}
+    | {afterEventMs: number; afterResumeMs?: never}
+  ) & {on?: readonly string[]},
 ): Promise<InputHold> {
-  if (!Number.isFinite(afterResumeMs) || afterResumeMs <= 0) {
+  const {on = ['pointerup', 'touchend']} = options;
+  const fromEvent = options.afterEventMs != null;
+  const afterMs = options.afterEventMs ?? options.afterResumeMs;
+  const name = fromEvent ? 'afterEventMs' : 'afterResumeMs';
+  if (afterMs == null || !Number.isFinite(afterMs) || afterMs <= 0) {
     throw new Error(
-      `holdInputUntil: afterResumeMs must be a positive number of ms, got ${afterResumeMs}`,
+      `holdInputUntil: ${name} must be a positive number of ms, got ${afterMs}`,
     );
   }
   const id = await page.evaluate(
-    ([types, ms]) => {
+    ([types, ms, isFromEvent]) => {
       const w = window as unknown as {
         __harnessFreeze?: {
-          holdInput?: (types: readonly string[], ms: number) => number;
+          holdInput?: (
+            types: readonly string[],
+            ms: number,
+            fromEvent: boolean,
+          ) => number;
         };
       };
       if (w.__harnessFreeze?.holdInput == null) {
@@ -548,9 +605,9 @@ export async function holdInputUntil(
           'holdInputUntil: call installPageFreeze before the page loads',
         );
       }
-      return w.__harnessFreeze.holdInput(types, ms);
+      return w.__harnessFreeze.holdInput(types, ms, isFromEvent);
     },
-    [on, afterResumeMs] as const,
+    [on, afterMs, fromEvent] as const,
   );
   // Waits on the real frames: the page's own stand still while it is frozen.
   const waitFor = (field: 'resumeAt' | 'outcome', timeout: number) =>
@@ -604,6 +661,7 @@ export async function holdInputUntil(
       const numbers = {
         resumeMs: held.resumeAt,
         intendedMs: held.intended,
+        eventMs: held.eventAt,
         arrivedMs: held.arrivedAt,
         releasedMs: held.releasedAt,
       };
@@ -630,6 +688,7 @@ export async function holdInputUntil(
         type: held.type as string,
         resumeMs: held.resumeAt as number,
         intendedMs: held.intended as number,
+        eventMs: held.eventAt as number,
         arrivedMs: held.arrivedAt as number,
         releasedMs: held.releasedAt as number,
         stalledMs: held.stalledMs as number,

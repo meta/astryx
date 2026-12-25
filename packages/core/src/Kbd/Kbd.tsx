@@ -15,10 +15,11 @@
 
 import React, {useSyncExternalStore} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {isApplePlatform} from '../utils/isApplePlatform';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {devPropError} from '../utils/devWarning';
 import type {TranslatorFn} from '../i18n';
 import {
   colorVars,
@@ -33,6 +34,10 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Kbd/Kbd.generated';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 
@@ -81,6 +86,7 @@ const KEY_DISPLAY = new Map<string, string>([
 
 const APPLE_MODIFIER_DISPLAY = new Map<string, string>([
   ['mod', '\u2318'], // ⌘
+  ['meta', '\u2318'], // ⌘ — the Command key
   ['ctrl', '\u2303'], // ⌃
   ['alt', '\u2325'], // ⌥
   ['shift', '\u21E7'], // ⇧
@@ -157,8 +163,8 @@ export interface KbdProps extends BaseProps<HTMLSpanElement> {
   /**
    * Keyboard shortcut string. Use "+" to separate keys.
    * Special keys: mod, ctrl, alt and shift (Apple symbols on Apple platforms,
-   * short text such as "Ctrl" elsewhere and before hydration), meta ("Win"
-   * text elsewhere and before hydration), enter, backspace, escape, tab, up, down, left, and right.
+   * short text such as "Ctrl" elsewhere and before hydration), meta (⌘ on
+   * Apple platforms, "Win" text elsewhere and before hydration), enter, backspace, escape, tab, up, down, left, and right.
    * Aliases: "esc" for "escape" and "return" for "enter".
    * Use "plus" to render a literal "+" key (e.g. "shift+plus").
    *
@@ -176,8 +182,9 @@ export interface KbdProps extends BaseProps<HTMLSpanElement> {
 /**
  * Displays a keyboard shortcut as styled <kbd> elements.
  *
- * A general-purpose component for rendering keyboard shortcuts
- * anywhere in the system — tooltips, menus, documentation, etc.
+ * A general-purpose component for rendering keyboard shortcuts in menus,
+ * help text and documentation. In a Tooltip, write the shortcut in the
+ * tooltip's text instead.
  *
  * Platform-aware: `mod` renders as ⌘ on macOS and Ctrl elsewhere.
  * SSR-safe — defers platform detection through useSyncExternalStore to avoid
@@ -189,6 +196,13 @@ export interface KbdProps extends BaseProps<HTMLSpanElement> {
  * ```
  */
 export function Kbd({keys, ref, xstyle, className, style, ...rest}: KbdProps) {
+  if (process.env.NODE_ENV !== 'production' && typeof keys !== 'string') {
+    throw devPropError(
+      'Kbd',
+      'keys',
+      'must be a string of keys joined by "+", for example <Kbd keys="mod+k" />. Kbd does not read children.',
+    );
+  }
   const t = useComponentTranslator();
   const isMac = useSyncExternalStore(
     subscribeToPlatformChanges,
@@ -232,7 +246,10 @@ export function Kbd({keys, ref, xstyle, className, style, ...rest}: KbdProps) {
         style,
       )}>
       {parts.map(({key, reactKey}) => (
-        <kbd key={reactKey} aria-hidden="true" {...stylex.props(styles.kbd)}>
+        <kbd
+          key={reactKey}
+          aria-hidden="true"
+          {...mergeProps(themeProps('kbd-key'), stylex.props(styles.kbd))}>
           {getKeyDisplay(key, isMac, t)}
         </kbd>
       ))}

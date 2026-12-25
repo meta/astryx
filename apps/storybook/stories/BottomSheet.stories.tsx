@@ -130,7 +130,8 @@ export const TextOnlyFitting: Story = {
  * Content placed directly in a sheet. The sheet pads it like Dialog, by
  * default or at the `padding` step given here, and a full-bleed Divider
  * reaches the sheet's edges because the content box publishes its inset.
- * `padding={0}` restores the unpadded content box.
+ * `padding={0}` removes the padding; the content still starts below the grab
+ * bar's band.
  */
 export const ContainerPadding: Story = {
   args: {
@@ -1047,6 +1048,45 @@ export const ExitFocusControlDisabled: Story = {
 };
 
 /**
+ * Browser fixture: a Tall sheet whose caller style sets its transition timing
+ * with longhands. A drag moves the sheet with no transition, and the sheet
+ * keeps that timing at rest.
+ */
+export const CallerTransitionTiming: Story = {
+  tags: ['!autodocs'],
+  render: () => {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <Button label="Open nearby places" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          label="Nearby places"
+          height="tall"
+          style={{
+            transitionDuration: '410ms',
+            transitionTimingFunction: 'linear',
+          }}>
+          <Section padding={4}>
+            <VStack gap={3}>
+              {Array.from({length: 12}, (_, i) => (
+                <VStack key={i} gap={1}>
+                  <Text type="label">Place {i + 1}</Text>
+                  <Text type="supporting" color="secondary">
+                    {(0.2 + i * 0.3).toFixed(1)} mi away
+                  </Text>
+                </VStack>
+              ))}
+            </VStack>
+          </Section>
+        </BottomSheet>
+      </>
+    );
+  },
+};
+
+/**
  * A sheet rendered only while it is open. "Done" removes the sheet while it is
  * still open; focus returns to "Edit filters" (FR20).
  */
@@ -1075,6 +1115,39 @@ export const RenderedWhileOpen: Story = {
           </BottomSheet>
         )}
       </VStack>
+    );
+  },
+};
+
+/**
+ * Browser fixture: a no-scrim sheet whose content renders only while it is
+ * open. "Done" closes the sheet and its content leaves in the same commit;
+ * focus returns to "Show filters" (FR11).
+ */
+export const NoScrimContentClosesWithSheet: Story = {
+  name: 'No scrim with content that closes with it',
+  tags: ['!autodocs'],
+  render: () => {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <Button label="Show filters" onClick={() => setIsOpen(true)} />
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          label="Filters"
+          hasScrim={false}
+          height="hug">
+          {isOpen && (
+            <Section padding={4}>
+              <VStack gap={3}>
+                <Text>Only rendered while the sheet is open.</Text>
+                <Button label="Done" onClick={() => setIsOpen(false)} />
+              </VStack>
+            </Section>
+          )}
+        </BottomSheet>
+      </>
     );
   },
 };

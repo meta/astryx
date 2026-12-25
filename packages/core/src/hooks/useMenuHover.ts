@@ -33,6 +33,7 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
+import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
 
@@ -152,7 +153,7 @@ export interface UseMenuHoverOptions {
 export interface UseMenuHoverReturn<T extends HTMLElement = HTMLElement> {
   triggerProps: {
     onClick: (event?: React.MouseEvent) => void;
-    onMouseEnter: () => void;
+    onMouseEnter: (event?: React.MouseEvent) => void;
     /**
      * Pass the event through: the pointer's position when it leaves the
      * trigger is the apex of the safe triangle toward the flyout.
@@ -161,6 +162,8 @@ export interface UseMenuHoverReturn<T extends HTMLElement = HTMLElement> {
     /** Present only when `popoverId` is supplied. */
     popoverTarget?: string;
   };
+  /** Open from the trigger's ArrowDown key and focus the first item. */
+  onTriggerKeyDown: (event: React.KeyboardEvent) => void;
   contentProps: {
     onMouseEnter: () => void;
     onMouseLeave: (event?: React.MouseEvent) => void;
@@ -219,6 +222,8 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   /** When the current open began as a hover-open; 0 once confirmed or closed. */
   const hoverOpenedAtRef = useRef(0);
   const prevIsOpenRef = useRef(isOpen);
+  // The element that carries the trigger's hover props.
+  const hoverRootRef = useRef<Element | null>(null);
 
   const clearTimeouts = useCallback(() => {
     if (showTimerRef.current) {
@@ -329,6 +334,31 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     focusMenu();
   }, [ownsFocus, show, focusMenu]);
 
+  const openFromKeyboard = useCallback(() => {
+    closedAtRef.current = 0;
+    hoverModeRef.current = false;
+    hoverOpenedAtRef.current = 0;
+    if (isOpen) {
+      if (ownsFocus) {
+        focusMenu();
+      }
+    } else {
+      openAndFocus();
+    }
+  }, [focusMenu, isOpen, openAndFocus, ownsFocus]);
+
+  const handleTriggerKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'ArrowDown') {
+        return;
+      }
+      event.preventDefault();
+      clearTimeouts();
+      openFromKeyboard();
+    },
+    [clearTimeouts, openFromKeyboard],
+  );
+
   const confirmHoverOpen = useCallback((): boolean => {
     const isConfirming =
       clickGuardMs > 0 &&
@@ -357,16 +387,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       // visible menu.
       const isKeyboardActivation = event != null && event.detail === 0;
       if (isKeyboardActivation) {
-        closedAtRef.current = 0;
-        hoverModeRef.current = false;
-        hoverOpenedAtRef.current = 0;
-        if (isOpen) {
-          if (ownsFocus) {
-            focusMenu();
-          }
-        } else {
-          openAndFocus();
-        }
+        openFromKeyboard();
         return;
       }
 
@@ -391,43 +412,50 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       popoverId,
       clearTimeouts,
       isOpen,
+      openAndFocus,
       ownsFocus,
       confirmHoverOpen,
-      openAndFocus,
+      openFromKeyboard,
       focusMenu,
       hideAndRestoreFocus,
     ],
   );
 
-  const handleMouseEnter = useCallback(() => {
-    if (!hasHover) {
-      return;
-    }
-    if (
-      closedAtRef.current > 0 &&
-      Date.now() - closedAtRef.current < REOPEN_SUPPRESS_MS
-    ) {
-      return;
-    }
-    // Re-entering an open menu's trigger must not un-pin it or re-arm the
-    // guard, which would make the next deliberate click another "confirm" and
-    // leave the menu undismissable.
-    if (isOpen) {
+  const handleMouseEnter = useCallback(
+    (event?: React.MouseEvent) => {
+      if (isElement(event?.currentTarget)) {
+        hoverRootRef.current = event.currentTarget;
+      }
+      if (!hasHover) {
+        return;
+      }
+      if (
+        closedAtRef.current > 0 &&
+        Date.now() - closedAtRef.current < REOPEN_SUPPRESS_MS
+      ) {
+        return;
+      }
+      // Re-entering an open menu's trigger must not un-pin it or re-arm the
+      // guard, which would make the next deliberate click another "confirm" and
+      // leave the menu undismissable.
+      if (isOpen) {
+        clearTimeouts();
+        return;
+      }
+      hoverModeRef.current = true;
       clearTimeouts();
-      return;
-    }
-    hoverModeRef.current = true;
-    clearTimeouts();
-    const openByHover = () => {
-      hoverOpenedAtRef.current = Date.now();
-      show({skipAutoFocus: true});
-    };
-    if (showDelay > 0) {
-      showTimerRef.current = setTimeout(openByHover, showDelay);
-    } else {
-      openByHover();
-    }
-  }, [hasHover, isOpen, clearTimeouts, show, showDelay]);
+      const openByHover = () => {
+        hoverOpenedAtRef.current = Date.now();
+        show({skipAutoFocus: true});
+      };
+      if (showDelay > 0) {
+        showTimerRef.current = setTimeout(openByHover, showDelay);
+      } else {
+        openByHover();
+      }
+    },
+    [hasHover, isOpen, clearTimeouts, show, showDelay],
+  );
 
   const handleMouseLeave = useCallback(
     (event?: React.MouseEvent) => {
@@ -497,6 +525,26 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     [clearTimeouts, hide, hideDelay, isOpen, menuRef, flyoutRef],
   );
 
+  // A panel that covers its trigger and hides under a still pointer fires a
+  // leave onto the trigger. The pointer did not move, so the suppression
+  // window stays. Any other leave ends it.
+  const handleContentMouseLeave = useCallback(
+    (event?: React.MouseEvent) => {
+      const hoverRoot = hoverRootRef.current;
+      const landsOn = event?.relatedTarget;
+      if (
+        !prevIsOpenRef.current &&
+        hoverRoot != null &&
+        isNode(landsOn) &&
+        hoverRoot.contains(landsOn)
+      ) {
+        return;
+      }
+      handleMouseLeave(event);
+    },
+    [handleMouseLeave],
+  );
+
   const handleContentMouseEnter = useCallback(() => {
     clearTimeouts();
   }, [clearTimeouts]);
@@ -512,6 +560,7 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   if (!isEnabled) {
     return {
       triggerProps: {onClick: noop, onMouseEnter: noop, onMouseLeave: noop},
+      onTriggerKeyDown: noopKeyDown,
       contentProps: {
         onMouseEnter: noop,
         onMouseLeave: noop,
@@ -533,9 +582,10 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       onMouseLeave: handleMouseLeave,
       ...(popoverId ? {popoverTarget: popoverId} : null),
     },
+    onTriggerKeyDown: handleTriggerKeyDown,
     contentProps: {
       onMouseEnter: handleContentMouseEnter,
-      onMouseLeave: handleMouseLeave,
+      onMouseLeave: handleContentMouseLeave,
       onKeyDown: handleContentKeyDown,
     },
     menuRef,

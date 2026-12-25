@@ -25,6 +25,8 @@ affects_consumer_docs: [docsite]
   "scope": "global",
   "triggers": {
     "docsite": [
+      "FR1",
+      "FR2",
       "DEC-1",
       "DEC-2",
       "DEC-3",
@@ -39,7 +41,10 @@ affects_consumer_docs: [docsite]
       "FR20",
       "FR21",
       "DEC-7",
-      "DEC-8"
+      "DEC-8",
+      "FR24",
+      "DEC-11",
+      "DEC-12"
     ]
   }
 }
@@ -92,11 +97,26 @@ for each bug.
   surface MAY define local display order, shorten labels, or derive display-only
   groups from canonical fields with a deterministic fallback. Those presentation
   choices MUST NOT change catalog membership or be exported or reused as canonical
-  taxonomy. Site search answers with the CLI's own search: the site's search
-  endpoint calls `search()` from the CLI package the site builds with and returns
-  its results in the CLI's order, so the site and `astryx search` give one answer.
-  The generated registries stay the source for the pages and links those results
-  open.
+  taxonomy. Site search answers with the CLI's own search: the build stores the
+  candidates that `exportSearchIndex()` of the CLI package the site builds with
+  gathers in the site's project, and the site's search endpoint ranks them with
+  that package's `rankSearchIndex()` and returns its results in the CLI's order,
+  so the site and `astryx search` give one answer. The endpoint gathers nothing
+  when it answers: a search server that starts reads no docs or packages. The
+  stored candidates are that CLI's own gather, made and ranked by one CLI
+  version, and they stay on the server. The generated registries stay the source
+  for the pages and links those results open.
+- **FR2a — Icon search has a stored index too.** `exportIconIndex()` and
+  `rankIconIndex()` in `@astryxdesign/cli/api` are experimental, the icon
+  counterpart of the search index pair. `exportIconIndex()` returns the icon
+  sets `icon()` searches in a folder as plain JSON,
+  `{version, sets, withdrawn, components}`, where `version` is the CLI
+  version that made it and `components` names the folder's Core components,
+  which `icon()` reads to rank a query's place words (`spec:AST-084` FR6).
+  `rankIconIndex()` ranks only indexes made by its own CLI version and refuses
+  any other with an error that names both versions. It ranks the sets of every
+  index as one list with `icon()`'s own ranking, and equal scores keep the
+  order in which the indexes were given.
 - **FR3 — Availability and visibility are separate projections.** Availability
   means that a named Docsite operation has the source, loader, route, or handoff
   required to present an admitted item on the current content line. Visibility means
@@ -123,11 +143,11 @@ for each bug.
   docs, and Docsite-authored content remain workspace-backed on both targets where
   the pipeline currently declares that boundary. A projection MUST NOT describe
   workspace-backed content as release-pinned merely because the build target is
-  `latest`. Site search is workspace-backed on both targets: it runs the CLI the
-  site builds with, over the workspace docs and packages that CLI reads, the same
-  source as the site's CLI reference pages. On `latest` it leaves out
-  integrations without published docs, and a result whose page is not published
-  links to the nearest published index page.
+  `latest`. Site search is workspace-backed on both targets: it ranks with the
+  CLI the site builds with, over the workspace docs and packages that CLI reads
+  when the site is built, the same source as the site's CLI reference pages. On
+  `latest` it leaves out integrations without published docs, and a result whose
+  page is not published links to the nearest published index page.
 - **FR6 — Canary status is projected once at the owning level.** A surface SHOULD
   group canary status at the package or category level when children share it,
   instead of repeating a marker on every item. The install command, search result,
@@ -290,16 +310,59 @@ for each bug.
   wrapper were absent. Surfaces that only hand out source run that
   replacement alone, so each keeps its fixture media:
   the Code tab and its copy action; Open in Playground, which opens and runs
-  that replaced source, so the playground shows the placeholder; the Sandbox
-  code view and its Copy source action; and the MCP server's `get()`, whose
-  component result carries the showcase example's source and one more
-  example's source and whose template result carries the template's example
-  sources or, without them, its page source. The shadcn Install item writes
+  that replaced source, so the playground shows the placeholder; and the Sandbox
+  code view and its Copy source action. Each tool of the Docsite's MCP server,
+  which runs `astryx mcp --docs-only` (`spec:AST-121` FR7), hands out source as
+  its command does: `component` with `showcase` carries the showcase example's
+  source after that replacement alone, keeping its fixture media, and
+  `template` carries a template's source as a copy writes it, with fixture
+  media and demo-content elements both replaced. The shadcn Install item writes
   the example into the consumer's project, so it is a copy under
   `spec:AST-028` FR13 and its registry item carries the source with fixture
   media and demo-content elements both replaced. Integration-package blocks
   display `template show` output, so their displayed code has fixture media
   replaced.
+
+### Component references
+
+- **FR24 — On `/docs` pages, a component name links only where the author
+  marks it.** A `/docs` topic links a component or hook page only from the
+  author's own markup. In its prose, list items and table cells, an inline
+  code span links to a component page when its text, apart from leading and
+  trailing whitespace, is one documented component or hook name, that name
+  with an `XDS` prefix, or one JSX tag of such a name that starts with a
+  capital letter, written `<Name>` or `<Name />` with the name right after
+  `<`, `/>` written together, and any whitespace allowed before the closing
+  `>` or `/>` (`<Theme>`, `<XDSButton />`); it links to that name's page. A
+  code span that holds anything else, such as `<Button open>` or `props Card`,
+  links to no component page, and matching is case-sensitive, so `button`
+  links to none. Inside a Markdown link no component link is added, and a
+  label that is one code span renders as code inside that link. A word in
+  prose, a list item, a table cell or a heading stays plain text even when it
+  spells a component name: the Tab key, text in general, a table of options
+  and a card in a sentence are ordinary words. Code inside a fenced block
+  never links. On component pages, code spans, links and bare words in text
+  that renders as Markdown link component names the same way. The changelog
+  splits each package's notes into release sections. A release heading is a
+  line `# X.Y.Z` with an optional prerelease suffix, such as `# 0.7.24` or
+  `# 0.7.24-rc.1`. It starts a section that runs to the next release heading.
+  Any other line, such as a heading with build metadata (`# 0.7.24+build.1`),
+  stays in the section above it. Five packages have a cutoff version:
+  `@astryxdesign/core`, `@astryxdesign/cli` and `@astryxdesign/richtext` have
+  0.7.23, and `@astryxdesign/lab` and `@astryxdesign/charts` have 0.1.9. A
+  release section of one of these packages whose version is at or below the
+  package's cutoff, by semantic-version precedence, links every whole word
+  that spells a documented component or hook name, or that name with an
+  `XDS` prefix, in its prose, list items, table cells and headings. A
+  prerelease is below its release, so `# 0.7.23-rc.1` is below 0.7.23. In
+  that section no component link goes inside a code span, a fenced code
+  block or a link. Every other section links component names by the `/docs`
+  rule above: a section above its package's cutoff, every section of any
+  other package, and the content before a package's first release heading.
+  There only a code span that holds one documented name, that name with an
+  `XDS` prefix or one JSX tag of such a name links to that name's page; a
+  bare word and fenced code never link, and inside a link no component link
+  is added.
 
 ### Authority routing
 
@@ -353,10 +416,11 @@ Known conformance gaps remain implementation work:
 - existing interaction tests do not yet cover the complete primary-selection,
   Back/Forward, close, cancellation, and supersession matrix.
 
-The Code tab, Open in Playground, the Sandbox code view, and the MCP server's
-`get()` carry example source after the demo-content element replacement, with
-fixture media kept. The shadcn Install item carries it with demo-content
-elements and fixture media both replaced (FR23).
+The Code tab, Open in Playground, the Sandbox code view, and the Docsite MCP's
+`component` showcase answer carry example source after the demo-content element
+replacement, with fixture media kept. The Docsite MCP's `template` answer and
+the shadcn Install item carry it with demo-content elements and fixture media
+both replaced (FR23).
 
 Stable Storybook and Sandbox currently use a split deployment: pull-request
 previews are staged inside the Vercel Docsite, while stable main is rebuilt and
@@ -371,17 +435,18 @@ exact source already serving those public surfaces.
 
 ## Verification
 
-| Contract  | Verification                                                                                                                                                                                     | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                      | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR3   | generator/data-extraction tests plus cross-projection inventory; search endpoint parity with `astryx search --json`                                                                              | package, component, template, theme; gallery, sidebar, search, direct route, preview, playground                                                                                                                                                                                                                                                                                                                                                           | a local map changes membership or a canonical item fact, or availability and visibility collapse into one projection                                                                                                                                                                                                                                                                                                                                                      |
-| FR4–FR6   | latest/canary generation and projection tests                                                                                                                                                    | stable package, canary-only package, ready/unready item, overview-hidden item, invalid integration metadata                                                                                                                                                                                                                                                                                                                                                | latest exposes canary package docs, workspace-backed content is called release-pinned, a second readiness state appears, or projections disagree                                                                                                                                                                                                                                                                                                                          |
-| FR7–FR9   | navigation-family checks plus real-browser navigation/history tests                                                                                                                              | direct link, modified click, new tab, deep link, primary selection, secondary tab/filter, canonicalization, Back/Forward                                                                                                                                                                                                                                                                                                                                   | Docsite misclassifies a destination, canonical identity diverges, primary selections replace one another, or secondary state clutters history                                                                                                                                                                                                                                                                                                                             |
-| FR10–FR12 | selection/transition tests plus real-browser visible-content checks                                                                                                                              | initial open, reopen, deep link, direct selection, pending previous/next, close, supersede, reject, unmount                                                                                                                                                                                                                                                                                                                                                | header/body/actions disagree, stale content paints without its owning pending state, or obsolete selection work commits after supersession                                                                                                                                                                                                                                                                                                                                |
-| FR13–FR15 | analytics schema and interaction tests with transport spies                                                                                                                                      | navigation intent, successful/failed copy, cancel, URL restoration, render/effect, duplicate activation                                                                                                                                                                                                                                                                                                                                                    | event names/properties drift, free-form/high-cardinality data is logged, a passive lifecycle emits, success logs on failure, or one action emits twice                                                                                                                                                                                                                                                                                                                    |
-| FR16      | production-browser playground isolation and recovery tests                                                                                                                                       | direct load, reload, hostile navigation, storage and parent-DOM denial                                                                                                                                                                                                                                                                                                                                                                                     | preview code reaches parent/storage or trusted recovery restores stale source/theme                                                                                                                                                                                                                                                                                                                                                                                       |
-| FR17–FR21 | exact-head Vercel build, route/asset probes, metadata checks, and Pages landing contract                                                                                                         | production and PR Preview; Storybook manager/frame; Sandbox route/embed; old root/deep path; desktop/mobile; light/dark                                                                                                                                                                                                                                                                                                                                    | one app is absent or stale, a direct asset/route fails, metadata claims the wrong owner, identity drifts, or Pages hosts more than the compatibility page                                                                                                                                                                                                                                                                                                                 |
-| FR22      | `e2e/blog-live-examples.spec.ts` (real-browser post, plain-text route, feed, sitemap, and index checks) and `blog-live-examples.test.tsx` (fence rule, static fallback, fixture listing, runner) | a post with a `tsx live` block; that post's plain-text route; a block importing a post-local asset; a block that fails to compile or throws; live fences in a blockquote, a list item, and quoted inside a longer fence                                                                                                                                                                                                                                    | the live block does not run in the browser, the text route shows anything but the source fallback for a fence the page runs, a post-local import fails to resolve, a broken example breaks the page outside its frame, or the feed, sitemap, or index lists the fixture                                                                                                                                                                                                   |
-| FR23      | Output checks for each surface plus real-browser live-example check                                                                                                                              | a motion or gesture example whose `Card` wraps a demo-content element; one whose `Card` sits in a docs-only hint wrapper; its Code tab and copied text; its Open in Playground source; its Sandbox code view and copied source; its MCP `get()` component and template results; its shadcn registry item and the `.astryx/<item>.json` receipt it installs; an example with fixture media; an integration-package block's displayed code; its live preview | any of those surfaces still references a demo-content element or the code that defines it, or keeps a docs-only wrapper or its hint text; the outer component or its props change; fixture media changes on a surface that only hands out source; the shadcn registry item or an integration-package block's displayed code still references `/template-assets/`, or the installed receipt is not the released v2 shape; or the live preview stops rendering the original |
+| Contract  | Verification                                                                                                                                                                                                | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR3   | generator/data-extraction tests plus cross-projection inventory; search endpoint parity with `astryx search --json`, and a read record of its first requests                                                | package, component, template, theme; gallery, sidebar, search, direct route, preview, playground                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a local map changes membership or a canonical item fact, availability and visibility collapse into one projection, or the search endpoint gathers when it answers                                                                                                                                                                                                                                                                                                                                                      |
+| FR4–FR6   | latest/canary generation and projection tests                                                                                                                                                               | stable package, canary-only package, ready/unready item, overview-hidden item, invalid integration metadata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | latest exposes canary package docs, workspace-backed content is called release-pinned, a second readiness state appears, or projections disagree                                                                                                                                                                                                                                                                                                                                                                       |
+| FR7–FR9   | navigation-family checks plus real-browser navigation/history tests                                                                                                                                         | direct link, modified click, new tab, deep link, primary selection, secondary tab/filter, canonicalization, Back/Forward                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Docsite misclassifies a destination, canonical identity diverges, primary selections replace one another, or secondary state clutters history                                                                                                                                                                                                                                                                                                                                                                          |
+| FR10–FR12 | selection/transition tests plus real-browser visible-content checks                                                                                                                                         | initial open, reopen, deep link, direct selection, pending previous/next, close, supersede, reject, unmount                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | header/body/actions disagree, stale content paints without its owning pending state, or obsolete selection work commits after supersession                                                                                                                                                                                                                                                                                                                                                                             |
+| FR13–FR15 | analytics schema and interaction tests with transport spies                                                                                                                                                 | navigation intent, successful/failed copy, cancel, URL restoration, render/effect, duplicate activation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | event names/properties drift, free-form/high-cardinality data is logged, a passive lifecycle emits, success logs on failure, or one action emits twice                                                                                                                                                                                                                                                                                                                                                                 |
+| FR16      | production-browser playground isolation and recovery tests                                                                                                                                                  | direct load, reload, hostile navigation, storage and parent-DOM denial                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | preview code reaches parent/storage or trusted recovery restores stale source/theme                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| FR17–FR21 | exact-head Vercel build, route/asset probes, metadata checks, and Pages landing contract                                                                                                                    | production and PR Preview; Storybook manager/frame; Sandbox route/embed; old root/deep path; desktop/mobile; light/dark                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | one app is absent or stale, a direct asset/route fails, metadata claims the wrong owner, identity drifts, or Pages hosts more than the compatibility page                                                                                                                                                                                                                                                                                                                                                              |
+| FR22      | `e2e/blog-live-examples.spec.ts` (real-browser post, plain-text route, feed, sitemap, and index checks) and `blog-live-examples.test.tsx` (fence rule, static fallback, fixture listing, runner)            | a post with a `tsx live` block; that post's plain-text route; a block importing a post-local asset; a block that fails to compile or throws; live fences in a blockquote, a list item, and quoted inside a longer fence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the live block does not run in the browser, the text route shows anything but the source fallback for a fence the page runs, a post-local import fails to resolve, a broken example breaks the page outside its frame, or the feed, sitemap, or index lists the fixture                                                                                                                                                                                                                                                |
+| FR23      | Output checks for each surface plus real-browser live-example check                                                                                                                                         | a motion or gesture example whose `Card` wraps a demo-content element; one whose `Card` sits in a docs-only hint wrapper; its Code tab and copied text; its Open in Playground source; its Sandbox code view and copied source; the Docsite MCP's `component` showcase answer and `template` answer; its shadcn registry item and the `.astryx/<item>.json` receipt it installs; an example with fixture media; an integration-package block's displayed code; its live preview                                                                                                                                                                                                                                                                    | any of those surfaces still references a demo-content element or the code that defines it, or keeps a docs-only wrapper or its hint text; the outer component or its props change; fixture media changes on a surface that only hands out source; the shadcn registry item, the Docsite MCP's `template` answer, or an integration-package block's displayed code still references `/template-assets/`, or the installed receipt is not the released v2 shape; or the live preview stops rendering the original        |
+| FR24      | `docs-page-component-links.test.ts`, `code-linkifiers.test.ts`, `markdown-text-links.test.tsx` and `changelog-component-links.test.tsx`, plus a rendered-page check of a `/docs` topic and a changelog page | on `/docs`: a bare word that spells a component name in prose, a list item, a table cell and a heading; the same name as a code span, with an `XDS` prefix, as a lone JSX tag, as a link label that is one code span, and inside a fenced block; a code span that holds a snippet; an explicit link. In the changelog: a bare name, a backticked name, a backticked JSX tag, and a run of three backticks in prose, each in a release section below its package's cutoff, at it and above it, on one page that holds sections on both sides of the cutoff; a prerelease section such as `0.7.23-rc.1` against the 0.7.23 cutoff; content before the first release heading; a heading with build metadata; and a newly added package with no cutoff | a `/docs` bare word renders as a link, a marked name renders without its link, a changelog section at or below its package's cutoff loses a bare-name link or gains a code-span link, a section above the cutoff, content before the first release heading, or a package with no cutoff links a bare word or leaves a one-name code span unlinked, a prerelease of the cutoff version is treated as above it, a link renders inside a code span or as literal link syntax, or an explicit link changes its destination |
 
 ## Decision log
 
@@ -522,6 +587,34 @@ copy step. The shadcn Install item writes into the consumer's project, so it is
 a copy and also replaces fixture media.
 
 Rejected: a docs-only duplicate of each example, which adds documents to keep in sync.
+
+### DEC-11 — Authors mark component references
+
+**Reference:** `spec:AST-033/DEC-11`
+**Decider:** `imdreamrunner`, `2026-12-10`
+
+A `/docs` page links a component name only where its author wrote the name as
+code or as a link, so ordinary words that spell a component name, such as the
+Tab key, read as words. DEC-12 decides which changelog text links (FR24).
+
+Rejected: linking every whole word that spells a component or hook name on `/docs` pages.
+
+### DEC-12 — Released changelog notes keep their links
+
+**Reference:** `spec:AST-033/DEC-12`
+**Decider:** `marie-lucas`, `2026-12-10`
+
+A release section at or below its package's cutoff version keeps the bare-word
+links its readers already know, so its released text needs no rewrite. A
+release section above the cutoff follows the `/docs` rule, so a changeset
+author links a component by writing its name as code, and words such as the
+Tab key stay text in new release notes. The docsite records the cutoff of
+each of the five packages FR24 names; any other package follows the `/docs`
+rule in every section. The cutoff of core, cli and richtext is a stable npm
+release; the cutoff of lab and charts is a release heading in their own
+changelogs, not a stable npm release.
+
+Rejected: rewriting the released notes as code spans so one rule covers every release.
 
 ## Open questions
 

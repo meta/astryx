@@ -1,4 +1,4 @@
-Results for "icon" (20 of 233)
+Results for "icon" (20 of 245)
 name:        Icon
 domain:      component
 package:     @astryxdesign/core
@@ -35,6 +35,18 @@ package:     @astryxdesign/core
 import:      @astryxdesign/core/hooks
 command:     pnpm exec astryx hook useInputStatusIcon
 name:        icons
+section:     available-names
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs icons available-names
+parent:      pnpm exec astryx docs icons --index
+name:        icons
+section:     custom-icons
+domain:      doc
+package:     @astryxdesign/cli
+command:     pnpm exec astryx docs icons custom-icons
+parent:      pnpm exec astryx docs icons --index
+name:        icons
 section:     theme-overrides
 domain:      doc
 package:     @astryxdesign/cli
@@ -56,6 +68,10 @@ name:        BaseTypeaheadCustomSearch
 domain:      template
 package:     @astryxdesign/core
 command:     pnpm exec astryx template BaseTypeaheadCustomSearch --type block
+name:        BaseTypeaheadMenu
+domain:      template
+package:     @astryxdesign/core
+command:     pnpm exec astryx template BaseTypeaheadMenu --type block
 name:        BottomSheetSnapPoints
 domain:      template
 package:     @astryxdesign/core
@@ -80,15 +96,3 @@ name:        ButtonWithIcon
 domain:      template
 package:     @astryxdesign/core
 command:     pnpm exec astryx template ButtonWithIcon --type block
-name:        CenterHorizontal
-domain:      template
-package:     @astryxdesign/core
-command:     pnpm exec astryx template CenterHorizontal --type block
-name:        CenterInsideACard
-domain:      template
-package:     @astryxdesign/core
-command:     pnpm exec astryx template CenterInsideACard --type block
-name:        ChatComposerDrawerShowcase
-domain:      template
-package:     @astryxdesign/core
-command:     pnpm exec astryx template ChatComposerDrawerShowcase --type block

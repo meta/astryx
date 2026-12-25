@@ -55,6 +55,7 @@ export const docs = {
           type: 'ReactNode',
           description:
             'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref.',
+          required: true,
         },
         {
           name: 'content',
@@ -204,6 +205,11 @@ export const docs = {
         guidance: false,
         description:
           'Use a HoverCard for content the user must interact with; it disappears when the cursor leaves.',
+      },
+      {
+        guidance: false,
+        description:
+          'Put the trigger inside SVG <foreignObject>. In Chromium it cannot be a CSS anchor, so the card opens at the viewport corner. Render the trigger in an HTML layer positioned over the SVG node instead, and keep the SVG for shapes, edges and labels.',
       },
       {
         guidance: true,
@@ -410,6 +416,11 @@ export const docsZh = {
           'Use a HoverCard for content the user must interact with; it disappears when the cursor leaves.',
       },
       {
+        guidance: false,
+        description:
+          'Put the trigger inside SVG <foreignObject>. In Chromium it cannot be a CSS anchor, so the card opens at the viewport corner. Render the trigger in an HTML layer positioned over the SVG node instead, and keep the SVG for shapes, edges and labels.',
+      },
+      {
         guidance: true,
         description:
           'Prefer placing HoverCard in a block context rather than directly in a <p>, heading, or link. Those placements are supported when necessary through a corrective portal, but the DOM and tab order may differ.',
@@ -421,7 +432,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Hover/focus triggered overlay for displaying rich, interactive content anchored to trigger element.',
+    'Hover/focus triggered overlay for rich supplementary content anchored to its trigger.',
   usage: {
     description:
       'HoverCard shows additional info on hover/focus. Use for profile cards, link summaries, inline definitions.',
@@ -460,6 +471,11 @@ export const docsDense = {
         guidance: false,
         description:
           'Use a HoverCard for content the user must interact with; it disappears when the cursor leaves.',
+      },
+      {
+        guidance: false,
+        description:
+          'Put the trigger inside SVG <foreignObject>: Chromium cannot anchor to it, so the card opens at the viewport corner. Use an HTML trigger positioned over the SVG node.',
       },
       {
         guidance: true,

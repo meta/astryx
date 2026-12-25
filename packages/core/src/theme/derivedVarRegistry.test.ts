@@ -28,7 +28,13 @@
  */
 
 import {describe, it, expect} from 'vitest';
-import {derivedVarRegistry, getDerivedVars} from './derivedVarRegistry';
+import {
+  CONTAINER_RADIUS_CORNER_VARS,
+  CONTAINER_RADIUS_VAR,
+  derivedVarRegistry,
+  getDerivedVars,
+  inlineSideVars,
+} from './derivedVarRegistry';
 import {readdirSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
@@ -86,17 +92,35 @@ const STRUCTURAL_VARS = new Set([
   // sticky-columns plugin: opaque backdrop (overridable) + the row overlay it
   // replays on pinned cells. Structural/runtime, not themeable design tokens.
   '--table-sticky-background',
-  '--table-row-overlay',
   // The width a cell's row divider draws (0 on the last row), which a pinned
   // cell's or a detail panel's own divider reads (Table/rowDivider.ts).
   // Private runtime plumbing, never authored by a theme.
   '--_table-row-divider-width',
+  // A header cell's inline inset, the room its content may grow into before
+  // its label truncates, and the last column's container edge inset that the
+  // room reads (Table/TableHeaderCell.tsx, Table/table.stylex.ts). Private
+  // runtime plumbing, never authored by a theme.
+  '--_table-header-inline',
+  '--_table-header-end-room',
+  '--_table-edge-inline-end',
+  // A container's press paint while a press on a nested control is held,
+  // and what it paints at rest instead (hooks/useClickableContainer.ts).
+  // Private runtime plumbing, never authored by a theme.
+  '--_nested-press-paint',
+  '--_nested-press-rest',
   // A gliding row's divider, carried on the row for the glide
   // (Table/glidingDivider.ts). Private runtime plumbing.
   '--_table-row-glide-width',
   '--_table-row-glide-style',
   '--_table-row-glide-color',
   '--_table-row-glide-offset',
+  // The word-break a wrap cell takes for its table's layout (Table/BaseTable.tsx,
+  // Table/table.stylex.ts). Private runtime plumbing, never authored by a theme.
+  '--_table-cell-word-break',
+  // The white-space a header cell takes for its table's layout under wrap
+  // (Table/BaseTable.tsx, Table/table.stylex.ts). Private runtime plumbing,
+  // never authored by a theme.
+  '--_table-header-white-space',
   '--separator-display',
   '--astryx-section-padding',
   // Private counterpart of the public token above: one ancestor Section's
@@ -111,15 +135,6 @@ const STRUCTURAL_VARS = new Set([
   // every render and read by the fill's transform. Runtime state, never
   // authored by a theme.
   '--_progress-bar-fill',
-  // ProgressBar's touch layer (ProgressBarTouch) writes these inline on every
-  // render: the touch move's duration and curve, the three-step return offset
-  // and the touch minimum. The duration and curve are the progress table's
-  // motion roles, which no theme sets. Runtime state, never authored by a
-  // theme.
-  '--_progress-bar-move',
-  '--_progress-bar-curve',
-  '--_progress-bar-flip',
-  '--_progress-bar-min',
   // The reduced-motion pulse's duration, curve and floor, written inline from
   // the progress table on the indeterminate fill. Runtime state, never
   // authored by a theme.
@@ -137,6 +152,12 @@ const STRUCTURAL_VARS = new Set([
   // Also beside it: how far above the viewport's bottom a layer ends while the
   // keyboard is up. Runtime geometry, never authored by a theme.
   '--_layer-keyboard-inset-block-end',
+  // A sheet's scrim opacity and fade time. The sheet writes both on its
+  // dialog for the backdrop, and its panel resets them so the content does
+  // not inherit them. Runtime state, never authored by a theme.
+  '--_sheet-scrim-opacity',
+  '--_sheet-scrim-duration',
+  '--_sheet-scrim-easing',
 ]);
 
 /**
@@ -187,7 +208,7 @@ interface ComponentInfo {
   dir: string;
   sourceVars: string[];
   docVars: string[];
-  docDerived: {property: string; vars?: string[]; expand?: string}[];
+  docDerived: DerivedDocEntry[];
   docTargetKeys: string[];
 }
 
@@ -267,15 +288,19 @@ function discoverComponents(): ComponentInfo[] {
 // Known mapping: doc dir → registry key
 // ---------------------------------------------------------------------------
 
-const DIR_TO_REGISTRY_KEY: Record<string, string> = {
+// A component whose doc's derived entries span two targets (a switch's
+// field and thumb) maps to each, in the doc's order.
+const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   Avatar: 'avatar',
   Banner: 'banner',
   BottomSheet: 'bottom-sheet',
   Button: 'button',
   Card: 'card',
   Chat: 'chat-composer',
+  CheckboxInput: 'checkbox-input',
   ContextMenu: 'context-menu',
   Dialog: 'dialog',
+  Divider: 'divider',
   Drawer: 'drawer',
   DropdownMenu: 'dropdown-menu',
   Field: 'field',
@@ -287,6 +312,9 @@ const DIR_TO_REGISTRY_KEY: Record<string, string> = {
   ProgressBar: 'progress-bar-mark',
   Section: 'section',
   SegmentedControl: 'segmented-control',
+  Switch: ['switch-field', 'switch-thumb'],
+  TabList: ['tab', 'tab-menu'],
+  Table: 'table-row',
   TextArea: 'text-area',
 };
 
@@ -304,11 +332,70 @@ const DIR_TO_REGISTRY_KEY: Record<string, string> = {
  * by the record that requires it.
  */
 const PRIVATE_SYSTEM_VARS = new Set([
+  // architecture:layer-runtime Viewport inset: each top-inset reader (the
+  // layer, the toast viewport, the full-screen Dialog and AppShell's header
+  // and sidenav-only top bar) sets it to 1 under the unfolded-Duo query and
+  // clears the top inset scaled by it. No theme writes it.
+  '--_is-unfolded-duo',
+  // InputClearButton's 24 px fine-pointer target (WCAG 2.2 SC 2.5.8): the
+  // button holds the media condition and the hole's direction, which its
+  // `::after` reads. They are not a theme surface.
+  '--_input-clear-target',
+  '--_input-clear-target-hole',
   // Text and Heading FR3: a container that wraps with `overflow-wrap:
   // anywhere` passes it to the Text inside it; Text reads it with a
   // `break-word` fallback. scripts/text-overflow-wrap-anywhere.test.mjs
   // keeps every such container setting it.
   '--_astryx-text-overflow-wrap',
+  // Button FR19: an open popover sets it on the control that holds its
+  // separate anchor, and the control reads it as the factor a press scales
+  // it by. Popover/PopoverAnchor.test.tsx keeps every such control reading it.
+  '--_astryx-press-scale',
+  // List FR5 and the container-padding record's corner geometry: a bleeding
+  // List passes its first and last rows the container corner they take.
+  '--_list-corner-start-start',
+  '--_list-corner-start-end',
+  '--_list-corner-end-start',
+  '--_list-corner-end-end',
+  // Table FR19 and the container-padding record's block-edge geometry: a
+  // windowed Table includes the parent padding that it bleeds across.
+  '--_table-bleed-block-start',
+  '--_table-bleed-block-end',
+  // The container-padding record's corner geometry: a rounded Card or Dialog
+  // hands the radius of each of its corners to the shared corner publication
+  // beside container().
+  '--_container-corner-start-start',
+  '--_container-corner-start-end',
+  '--_container-corner-end-start',
+  '--_container-corner-end-end',
+  // The container's radius: a rounded host sets the whole radius, and the
+  // theme pipeline writes each corner of a themed host radius
+  // (Layout/containerCorners.stylex.ts reads them).
+  CONTAINER_RADIUS_VAR,
+  ...CONTAINER_RADIUS_CORNER_VARS,
+  // The container-padding record's block-edge bleed: a padding publisher
+  // gives its block padding only to a direct first or last Table.
+  '--_container-bleed-block-start',
+  '--_container-bleed-block-end',
+  // Badge FR5 and Button FR2: a primary or destructive Button passes its fill
+  // pair to a neutral Badge in its content, which paints the pair inverted.
+  '--_button-fill',
+  '--_button-on-fill',
+  // spec:AST-025 FR22: an adopter of the shared scroll-edge fade sets the
+  // clear band at the edge and the fade length on its viewport.
+  '--_scroll-fade-inset',
+  '--_scroll-fade-length',
+  // A TabList names the host inset its edge tabs move into for each edge treatment, and
+  // how far its strip reaches into it.
+  '--_tab-host-inset-start',
+  '--_tab-host-inset-end',
+  '--_tab-reach-start',
+  '--_tab-reach-end',
+  // The inset of the stops, which TabList's edge math reads. A theme's
+  // `paddingInline` or logical longhand in the base block of `tab` sets it
+  // (inlineSideVars).
+  '--_tab-list-inset-start',
+  '--_tab-list-inset-end',
 ]);
 
 const CROSS_COMPONENT_VARS: Record<string, string[]> = {
@@ -328,11 +415,16 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
   // documents and reads both slots.
   DropdownMenu: ['--_item-label-color', '--_item-description-color'],
   // List's edge="flush" zeroes the inline inset of the Item each ListItem
-  // renders; Item owns, documents and reads it.
-  List: ['--_item-inset-inline'],
+  // renders, and a reorderable row that stays put sets the room after its
+  // marker; Item owns, documents and reads both.
+  List: ['--_item-inset-inline', '--_item-marker-room'],
+  // ListInput zeroes the inline inset that core List's reorder handle reaches
+  // into, because a record has none; Item owns, documents and reads it.
+  ListInput: ['--_item-inset-inline'],
   // A layer content root stops an outer Stepper's connector gap; Stepper owns,
   // documents and reads it.
-  Layer: ['--step-connector-gap'],
+  // A layer's content boundary stops these structural values (AST-038 FR7).
+  Layer: ['--step-connector-gap', '--_hit-row-block'],
 };
 
 /**
@@ -346,41 +438,66 @@ const CROSS_COMPONENT_VARS: Record<string, string[]> = {
  * name. The list should shrink over time, not grow.
  */
 const VARS_WITHOUT_DERIVED_MAPPING = new Set([
+  // The scroll bounds of each TransferList panel's body. The panel target is
+  // the panel, not the body that scrolls inside it, so no property a theme
+  // sets on a target maps onto them. A theme sets them through
+  // transferListVars.
+  '--transfer-list-panel-min-block-size',
+  '--transfer-list-panel-max-block-size',
   // No standard CSS property maps onto these — they are component behaviors.
   '--button-focus-offset',
   '--button-icon-only-aspect',
   '--_avatar-group-overlap',
   '--_field-status-overlap',
-  '--_codeblock-gutter-width',
   '--_tab-indicator-bottom',
+  '--_codeblock-gutter-width',
+  // The page's direction, read with :dir(rtl) on the block root so the
+  // gutter mirrors; a theme has no direction to set.
+  '--_codeblock-direction',
   // Hit-area outset on a ::after overlay, and whether that overlay is
   // generated at all — `inset` and `content` on a pseudo-element are not
   // properties a theme author sets on the component.
-  '--_thumbnail-hit-inset',
   '--_power-search-sheet-hit-inset',
-  // The border width a host draws where its touch hit layer reaches past,
-  // such as a divided ListItem's divider (0 on the last row).
-  // The ::after layer adds it to its offset, so the band starts past the
-  // border. It is the layer's geometry, not a property a theme author sets. A
+  '--_power-search-sheet-hit-content',
+  // A reorderable list's values for its rows' handle room: whether the
+  // handles take a place, their targets' reach, and a bleeding list's start
+  // padding. They are reorder layout, not properties a theme author sets.
+  '--_reorder-shown',
+  '--_reorder-reach',
+  '--_reorder-bleed-start',
+  // The room a row keeps after its list marker for its neighbours' reorder
+  // handles: a reorderable List row that stays put sets it, and Item pads the
+  // content after the marker by it.
+  '--_item-marker-room',
+  // The border width a host draws where its touch band reaches past, such as
+  // a divided ListItem's divider (0 on the last row). The band grows from
+  // past it. It is the band's geometry, not a property a theme author sets. A
   // theme changes the divider through `--border-width`, which this follows.
-  '--_hit-border-bottom',
+  '--_hit-border-block-end',
   // The interaction overlay's colour on the ::after layer of the cards:
   // written by the component's own hover and mouse `:active` arms, never a
   // value a theme author sets; the overlay colours themselves are the shared
   // interaction tokens.
   '--_press-overlay',
+  // Whether a SelectableCard's one-line labelField trims the lower half of its
+  // extra height (0 or 1). The card sets it from whether content follows the
+  // field; it is a switch, not a property a theme author sets.
+  '--_label-field-trim-end',
   // The touch press's paint at its current strength, declared once by the
   // shared overlay styles on the element the controller writes to and read
   // by whatever paints it. A theme sets `--color-overlay-pressed`, not this.
   '--_press-paint',
   '--_press-paint-image',
-  // A checkbox row's touch press image, which an indicator that paints its
-  // own press inherits. The row writes it from the press paint above.
+  // A checkbox row's press image, which an indicator that paints its own
+  // press inherits. The row writes it from the press paint above.
   '--_indicator-press-image',
+  // Transparent while the controller paints a checkbox row's press, so that
+  // indicator skips its `:active` fill. The row's own press arms write it. A
+  // theme author never sets it.
+  '--_indicator-active-press',
   // A CheckboxList row's own press paint, handed to its checkbox's box:
   // written by the row's own press arms, never a value a theme author sets.
   '--_checkbox-row-press-paint',
-  '--_power-search-sheet-hit-content',
   // Placement and swipe lifecycle values are private Toast behavior. A theme
   // author controls the surface transform/opacity as a whole, not these values.
   '--_toast-slide-y',
@@ -435,6 +552,10 @@ const VARS_WITHOUT_DERIVED_MAPPING = new Set([
   // control — a theme reaches them by setting the vars directly.
   '--_item-label-color',
   '--_item-description-color',
+  // Set by an open row expansion on its row, read by that row's cells: 0, so
+  // the panel below carries the divider. A theme's `borderBottomWidth` on
+  // the row must not write it, or an open row would draw a divider again.
+  '--_table-open-row-divider-width',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -446,7 +567,6 @@ describe('component CSS vars are documented and themeable', () => {
 
   for (const {dir, sourceVars, docVars, docDerived} of components) {
     const crossVars = new Set(CROSS_COMPONENT_VARS[dir] || []);
-
     it(`${dir}: all source vars are in doc file`, () => {
       const undocumented = sourceVars.filter(
         v =>
@@ -510,21 +630,28 @@ describe('derivedVarRegistry ↔ doc file consistency', () => {
   const components = discoverComponents();
 
   for (const {dir, docDerived, docTargetKeys} of components) {
-    const key = DIR_TO_REGISTRY_KEY[dir];
-    if (!key || docDerived.length === 0) {
+    const mapped = DIR_TO_REGISTRY_KEY[dir];
+    if (!mapped || docDerived.length === 0) {
       continue;
     }
+    const keys = [mapped].flat();
+    const key = keys.join(', ');
 
     it(`${dir} (${key}): registry matches doc derived`, () => {
-      const registryEntries = derivedVarRegistry[key];
-      expect(registryEntries).toBeDefined();
-      expect(registryEntries).toEqual(docDerived);
+      for (const k of keys) {
+        expect(derivedVarRegistry[k]).toBeDefined();
+      }
+      expect(keys.flatMap(k => derivedVarRegistry[k] ?? [])).toEqual(
+        docDerived,
+      );
     });
 
     // generateThemeRules looks the registry up by the theme's components key,
     // so a key that is not one of the doc's targets never expands.
     it(`${dir} (${key}): registry key is a documented theming target`, () => {
-      expect(docTargetKeys).toContain(key);
+      for (const k of keys) {
+        expect(docTargetKeys).toContain(k);
+      }
     });
   }
 
@@ -535,23 +662,27 @@ describe('derivedVarRegistry ↔ doc file consistency', () => {
       if (docDerived.length === 0) {
         continue;
       }
-      const key = DIR_TO_REGISTRY_KEY[dir];
-      if (!key) {
+      const mapped = DIR_TO_REGISTRY_KEY[dir];
+      if (!mapped) {
         missing.push(
           `${dir}: has theming.derived but no DIR_TO_REGISTRY_KEY mapping. ` +
             `Add the mapping and a derivedVarRegistry entry.`,
         );
-      } else if (!derivedVarRegistry[key]) {
-        missing.push(
-          `${dir} (${key}): has theming.derived but no derivedVarRegistry entry.`,
-        );
+      } else {
+        for (const key of [mapped].flat()) {
+          if (!derivedVarRegistry[key]) {
+            missing.push(
+              `${dir} (${key}): has theming.derived but no derivedVarRegistry entry.`,
+            );
+          }
+        }
       }
     }
     expect(missing).toEqual([]);
   });
 
   it('registry has no orphan entries', () => {
-    const validKeys = new Set(Object.values(DIR_TO_REGISTRY_KEY));
+    const validKeys = new Set(Object.values(DIR_TO_REGISTRY_KEY).flat());
     const orphans = Object.keys(derivedVarRegistry).filter(
       k => !validKeys.has(k),
     );
@@ -645,6 +776,19 @@ function readAllSource(dir: string): string {
 
 describe('registered derived vars are read by component styles', () => {
   const source = readAllSource(SRC_DIR);
+
+  for (const [component, {root}] of Object.entries(inlineSideVars)) {
+    for (const varName of root?.vars ?? []) {
+      it(`${component}: inline side ${varName} is read via var()`, () => {
+        expect(
+          source.includes(`var(${varName})`) ||
+            source.includes(`var(${varName},`),
+          `${varName} takes a side of \`${component}\`'s padding, but no ` +
+            `component reads it.`,
+        ).toBe(true);
+      });
+    }
+  }
 
   for (const [component, entries] of Object.entries(derivedVarRegistry)) {
     for (const varName of entries.flatMap(e => e.vars ?? [])) {

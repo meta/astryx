@@ -17,20 +17,20 @@ export const docs = {
     "order": 80
   },
   "category": "foundations",
-  "description": "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none and --radius-full are fixed.",
+  "description": "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none, --radius-full and --radius-data-key are fixed.",
   "sections": [
     {
       "title": "Radius Tokens",
       "content": [
         {
           "type": "prose",
-          "text": "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none and --radius-full are fixed."
+          "text": "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none, --radius-full and --radius-data-key are fixed."
         },
         {
           "type": "table",
           "headers": [
             "Token",
-            "Value"
+            "Core default"
           ],
           "rows": [
             [
@@ -55,11 +55,15 @@ export const docs = {
             ],
             [
               "--radius-chat",
-              "28px"
+              "var(--radius-container)"
             ],
             [
               "--radius-full",
               "9999px"
+            ],
+            [
+              "--radius-data-key",
+              "2px"
             ]
           ]
         }

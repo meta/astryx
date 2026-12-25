@@ -4,8 +4,8 @@
 /**
  * @file Pre-review report: what a reviewer checks in a change, before review.
  * @input `--base <ref>` (default `origin/main`), an optional `--head <ref>`
- *   (default: the working tree, with uncommitted and untracked files), `--json`,
- *   and the description through `--body-file <path>` or `--pr <number>`.
+ *   (default: the working tree, with uncommitted and untracked files), and
+ *   `--json`.
  * @output The changed files and their class, the governing records and routed
  *   claims, the findings at a file and line, and the checklist items that
  *   apply to this change.
@@ -20,14 +20,12 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
-  SIZE_LIMIT,
-  authoredLineCount,
+  authoredChurn,
   changesetFindings,
   effectFindings,
   mergeFindings,
   recordGapFindings,
   sharedOwnerFindings,
-  sizeFindings,
 } from './lib/pre-review-findings.mjs';
 import {isShippedSource, readDiff} from './lib/review-diff.mjs';
 import {
@@ -54,25 +52,28 @@ export const CHECKLIST_LINK =
   'docs/contributing/pull-requests.md#pre-review-checklist';
 
 export const CHECKS = {
-  a: 'API delta: a current record decides each added or changed API report row',
+  a: 'API delta: a current record decides each added or changed row of the API delta the review bot posts; a row no record decides goes to an owner, and a new internal module or hook another component can import that no record defines gets REQUEST_CHANGES for an owner API decision',
   b: 'Behavior: each observable behavior change cites a current record and clause, or the description says "No behavior change"',
   c: 'Behavior props: a prop that selects a behavior follows the naming and one-prop rules',
   d: 'Public boundary: no internal or private context in source, tests, fixtures, commits, or pull request text',
   e: 'New public hook: a runnable example in a template block that names the hook in exampleFor or alsoExampleFor',
   f: 'Comments: new or changed source comments explain only non-obvious work, in Simplified Technical English',
   g: 'Records: a changed record needs a spec owner to approve its spec content',
-  h: `Size: at most ${SIZE_LIMIT.toLocaleString('en-US')} authored lines, unless the description declares a behavior-module pull request or a batch row`,
+  h: 'Churn (observation): the report shows the files, added lines and removed lines a person wrote; churn is never a finding and never a reason to split',
   i: 'Shared owners: a concern Core owns in a shared module is called through that module',
-  j: 'Effects: a new Effect names the system it syncs and does more than copy into a ref; no DOM node in state',
+  j: 'Every Effect the change adds: For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones". In Core and Lab source, no component takes a new Effect and a new Effect in a hook carries its reason comment, as the no-new-effects CI check judges them; elsewhere, a new Effect names the system it syncs. The report finds automatically: in Core and Lab source, an added Effect in a component and an added hook Effect without its reason comment, as the no-new-effects CI check judges them; elsewhere, an added Effect with no comment naming the system it syncs; an Effect that only copies a value into a ref or into state; a committed ref (useCommittedRef or useCommittedRefInto) read during render or in useMemo; a ref written during render except by lazy initialization; and a DOM node in state',
   k: 'Release notes and records: a Changeset names each package that ships a change, its category fits, and no gap row stays for a claim the change builds',
   l: 'Mergeable: the change merges into the base without conflicts',
 };
 
-const API_REPORT = /(?:^|\/)api-report\.md$/;
 const LAB = /^packages\/lab\//;
 const TEMPLATES = /^packages\/cli\/assets\/templates\//;
 const NOT_PACKAGE_CODE =
   /\.stories\.[^/]+$|\.doc\.mjs$|\.md$|(?:^|\/)(?:package\.json|package-lock\.json|tsconfig[^/]*\.json)$|\/(?:scripts|test-utils)\//;
+// Item j covers the files react-component-runtime applies to.
+const EFFECT_RECORD_SOURCE = /^packages\/(?:core|lab)\/src\//;
+const EFFECT_CALL =
+  /\b(?:useEffect|useLayoutEffect|useInsertionEffect|useIsomorphicLayoutEffect)\s*\(/;
 const COMMENT = /^\s*(?:\/\/|\/\*|\*)/;
 const DIRECTIVE = /Copyright|eslint-|@ts-|prettier-ignore|@pr-a11y/;
 
@@ -102,7 +103,6 @@ function isPublished(file) {
 function isPublishedPackageCode(file) {
   return (
     isPackageReleasePath(file) &&
-    !API_REPORT.test(file) &&
     !NOT_PACKAGE_CODE.test(file) &&
     isPublished(file)
   );
@@ -122,7 +122,6 @@ function isPackageSource(file) {
 export function fileClass(file, classes) {
   if (classes.ownerGatedRecord) return 'record, owner-gated';
   if (classes.specRecord) return 'record';
-  if (API_REPORT.test(file)) return 'API report';
   if (LAB.test(file)) return 'Lab';
   if (isPublishedPackageCode(file)) return 'published package code';
   if (file.startsWith('packages/')) return 'package file';
@@ -141,15 +140,22 @@ export function applicableChecks(files, diff) {
   for (const file of files) {
     const lines = addedByFile[file] ?? [];
     const adds = pattern => lines.some(line => pattern.test(line));
-    if (API_REPORT.test(file) && lines.length > 0) {
-      note('a', `${file} has added or changed rows`);
-      if (adds(/^\s*hook use[A-Z]/)) note('e', `${file} adds a hook row`);
-      if (adds(/^\s*prop (?:\w+Behavior|(?:is|has)[A-Z]\w*)\??:/)) {
-        note('c', `${file} adds a behavior or boolean prop row`);
-      }
-    }
     if (classes[file].ownerGatedRecord) note('g', `${file} is owner-gated`);
+    if (
+      EFFECT_RECORD_SOURCE.test(file) &&
+      isPackageSource(file) &&
+      lines.some(line => {
+        // A comment that ends on this line, or a leading inline block
+        // comment, hides no call after it.
+        const code = line
+          .replace(/^\s*(?:\*.*?)?\*\/\s*/, '')
+          .replace(/^\s*(?:\/\*.*?\*\/\s*)+/, '');
+        return !COMMENT.test(code) && EFFECT_CALL.test(code);
+      })
+    )
+      note('j', `${file} adds an Effect`);
     if (isPublishedPackageCode(file)) {
+      note('a', `${file} is published package code, which can change its API`);
       note('b', `${file} is published package code`);
       if (adds(/\b\w+Behavior\??\s*:/))
         note('c', `${file} adds a behavior prop`);
@@ -271,7 +277,8 @@ export function mergeConflicts(base, head, root = ROOT) {
   }
 }
 
-function changedFiles(fork, head) {
+/** The changed files against the merge base: `head`'s commits, or the working tree. */
+export function changedFiles(fork, head) {
   const tracked = parseNameStatus(
     git(['diff', '--name-status', '-M', fork, ...(head ? [head] : [])]),
   );
@@ -312,6 +319,17 @@ function globalBaselines(fork, headSha, triggers) {
   return {command, claims: [...new Set(claims)].sort()};
 }
 
+/**
+ * The checklist items a report lists: those the change triggers, then those
+ * with findings, each listed once.
+ */
+export function reportChecks(files, diff, findings) {
+  const seen = new Set();
+  return [...applicableChecks(files, diff), ...findingChecks(findings)].filter(
+    item => !seen.has(item.id) && seen.add(item.id),
+  );
+}
+
 /** Each checklist item that has findings, with its count. */
 export function findingChecks(findings) {
   const counts = new Map();
@@ -325,11 +343,7 @@ export function findingChecks(findings) {
     }));
 }
 
-export function buildReport({
-  base = 'origin/main',
-  head = null,
-  body = null,
-} = {}) {
+export function buildReport({base = 'origin/main', head = null} = {}) {
   const fork = git(['merge-base', base, head ?? 'HEAD']).trim();
   const headSha = git(['rev-parse', head ?? 'HEAD']).trim();
   const changes = changedFiles(fork, head);
@@ -338,7 +352,7 @@ export function buildReport({
   const diff = diffText(ROOT, head ? `${base}...${head}` : base);
   const classes = classifyPaths(files);
   const index = loadKnowledgeIndex(ROOT);
-  const {addedLines, addedByFile, changedCountByFile} = readDiff(diff);
+  const {addedLines, addedByFile, churnByFile} = readDiff(diff);
   const records = new Map();
   const linkedRecords = new Set();
   const claims = new Set();
@@ -368,9 +382,8 @@ export function buildReport({
       .map(change => change.filename),
   );
   const generated = generatedPaths(files, head ? headSha : null);
-  const authoredLines = authoredLineCount(changedCountByFile, file =>
-    generated.has(file),
-  );
+  const isGenerated = file => generated.has(file);
+  const churn = authoredChurn(churnByFile, isGenerated);
   const merge = mergeConflicts(base, head ?? 'HEAD');
   const coverage = checkCoverage({
     changes,
@@ -385,7 +398,6 @@ export function buildReport({
     ]),
   ];
   const findings = [
-    ...sizeFindings(authoredLines, body),
     ...sharedOwnerFindings(addedLines),
     ...effectFindings(addedLines, readHead),
     ...changesetFindings({coverage, changesets}),
@@ -403,14 +415,14 @@ export function buildReport({
     head: head ?? 'working tree',
     mergeBase: fork,
     scope: classifyChanges(changes).reason,
-    authoredLines,
+    churn,
     merge,
     findings,
     files: files.map(file => ({file, class: fileClass(file, classes[file])})),
     records: [...records].map(([id, recordPath]) => ({id, path: recordPath})),
     claims: [...claims].sort(),
     baselines: globalBaselines(fork, headSha, [...triggers].sort()),
-    checks: [...applicableChecks(files, diff), ...findingChecks(findings)],
+    checks: reportChecks(files, diff, findings),
     checklist: CHECKLIST_LINK,
   };
 }
@@ -448,7 +460,7 @@ export function formatReport(report) {
           '  none: no linked component or module record declares review triggers',
         ]),
     '',
-    `Authored lines: ${report.authoredLines} (limit ${SIZE_LIMIT}; lockfiles, snapshots, and generated files excluded)`,
+    `Churn: ${formatChurn(report.churn)} (lockfiles, snapshots, and generated files excluded; an observation, not a finding)`,
     report.merge.error
       ? `Merge into ${report.base}: not checked: ${report.merge.error}`
       : `Merge into ${report.base}: ${report.merge.conflicts.length ? `${report.merge.conflicts.length} conflicting files` : 'clean'}`,
@@ -468,33 +480,14 @@ export function formatReport(report) {
   return lines.join('\n');
 }
 
+/** The churn as `<files> files, +<added> −<removed>`. */
+export function formatChurn({files, added, removed}) {
+  return `${files} file${files === 1 ? '' : 's'}, +${added} −${removed}`;
+}
+
 export function formatFinding({item, file, line, rule, fix}) {
   const where = file ? `${file}${line ? `:${line}` : ''}  ` : '';
   return `  [${item}] ${where}${rule}\n      fix: ${fix}`;
-}
-
-/** The pull request description from `--body-file`, or from `gh` for `--pr`. */
-function readBody(argv) {
-  const file = valueFor(argv, '--body-file');
-  if (file) return fs.readFileSync(file, 'utf8');
-  const pr = valueFor(argv, '--pr');
-  if (!pr) return null;
-  try {
-    return execFileSync(
-      'gh',
-      ['pr', 'view', pr, '--json', 'body', '-q', '.body'],
-      {
-        cwd: ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-  } catch {
-    console.error(
-      `Could not read pull request ${pr} with gh; size declarations not checked.`,
-    );
-    return null;
-  }
 }
 
 function valueFor(argv, flag) {
@@ -506,12 +499,15 @@ function valueFor(argv, flag) {
   return value;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const argv = process.argv.slice(2);
   const report = buildReport({
     base: valueFor(argv, '--base') ?? 'origin/main',
     head: valueFor(argv, '--head'),
-    body: readBody(argv),
   });
   console.log(
     argv.includes('--json')

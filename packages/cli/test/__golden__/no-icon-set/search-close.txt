@@ -1,4 +1,24 @@
-Results for "close" (20 of 48)
+Results for "close" (20 of 62)
+name:        useDropdownMenuContext
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/DropdownMenu
+command:     pnpm exec astryx hook useDropdownMenuContext
+name:        useNavHeadingCloseContext
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/NavMenu
+command:     pnpm exec astryx hook useNavHeadingCloseContext
+name:        useNavHeadingMenuContext
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/NavMenu
+command:     pnpm exec astryx hook useNavHeadingMenuContext
+name:        DrawerHeader
+domain:      component
+package:     @astryxdesign/core
+import:      @astryxdesign/core/Drawer
+command:     pnpm exec astryx component DrawerHeader
 name:        AlertDialog
 domain:      component
 package:     @astryxdesign/core
@@ -24,11 +44,6 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Drawer
 command:     pnpm exec astryx component Drawer
-name:        DrawerHeader
-domain:      component
-package:     @astryxdesign/core
-import:      @astryxdesign/core/Drawer
-command:     pnpm exec astryx component DrawerHeader
 name:        DropdownMenuSubMenu
 domain:      component
 package:     @astryxdesign/core
@@ -39,16 +54,26 @@ domain:      component
 package:     @astryxdesign/core
 import:      @astryxdesign/core/Toast
 command:     pnpm exec astryx component Toast
+name:        createSwipe
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/Swipe
+command:     pnpm exec astryx hook createSwipe
 name:        useImperativeAlertDialog
 domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/hooks
+import:      @astryxdesign/core/AlertDialog
 command:     pnpm exec astryx hook useImperativeAlertDialog
 name:        useImperativeDialog
 domain:      hook
 package:     @astryxdesign/core
-import:      @astryxdesign/core/hooks
+import:      @astryxdesign/core/Dialog
 command:     pnpm exec astryx hook useImperativeDialog
+name:        useKeyboardHint
+domain:      hook
+package:     @astryxdesign/core
+import:      @astryxdesign/core/hooks
+command:     pnpm exec astryx hook useKeyboardHint
 name:        useListFocus
 domain:      hook
 package:     @astryxdesign/core
@@ -77,32 +102,3 @@ domain:      doc
 package:     @astryxdesign/cli
 command:     pnpm exec astryx docs browser-support how-these-tiers-move-over-time
 parent:      pnpm exec astryx docs browser-support --index
-name:        cli/api/functions/build
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs cli/api/functions/build
-parent:      pnpm exec astryx docs cli/api/functions
-name:        icons
-section:     available-names
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs icons available-names
-parent:      pnpm exec astryx docs icons --index
-name:        icons
-section:     theme-overrides
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs icons theme-overrides
-parent:      pnpm exec astryx docs icons --index
-name:        migration/component-migration
-section:     move-the-app-frame-first
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs migration/component-migration move-the-app-frame-first
-parent:      pnpm exec astryx docs migration/component-migration --index
-name:        styling/styling-advanced
-section:     compound-components
-domain:      doc
-package:     @astryxdesign/cli
-command:     pnpm exec astryx docs styling/styling-advanced compound-components
-parent:      pnpm exec astryx docs styling/styling-advanced --index

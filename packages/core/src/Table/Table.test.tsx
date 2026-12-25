@@ -26,10 +26,84 @@ import {
   resolveColumnWidths,
   resolveTableMinWidth,
   capitalize,
+  defaultCellRenderer,
+  isInvalidDate,
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
   DEFAULT_MIN_COLUMN_WIDTH,
 } from './columnUtils';
 import type {TablePlugin, TableColumn, ProportionalWidth} from './types';
+import type * as ModuleLoaderModule from '../utils/moduleLoader';
+import {Text} from '../Text/Text';
+
+/**
+ * A fresh Table module graph whose own Tooltip loads are counted, and frames
+ * held until `releaseFrames` runs them.
+ */
+async function freshTableWithCountedTooltip() {
+  vi.resetModules();
+  // Counts the Tooltip module loads that this table's own loaders make. An
+  // earlier test's page-wide preload runs from its own module graph, and on
+  // a busy runner its import can resolve in this registry at any time. So
+  // the count reads this graph's loaders, not the Tooltip module itself.
+  const loads = {count: 0};
+  const counted = new WeakSet<object>();
+  vi.doMock('../utils/moduleLoader', async importOriginal => {
+    const actual = await importOriginal<typeof ModuleLoaderModule>();
+    return {
+      ...actual,
+      createModuleLoader: <T,>(importModule: () => Promise<T>) =>
+        actual.createModuleLoader(async () => {
+          const loaded = await importModule();
+          // One module counts once, however many loaders resolve it.
+          if (
+            typeof loaded === 'object' &&
+            loaded !== null &&
+            'Tooltip' in loaded &&
+            !counted.has(loaded)
+          ) {
+            counted.add(loaded);
+            loads.count += 1;
+          }
+          return loaded;
+        }),
+    };
+  });
+  // These tests count the cells' Tooltip load. A truncating header cell's
+  // keyboard cut-text loads its own module, which also imports Tooltip, on
+  // its own schedule with its own tests, so it is left out here.
+  const noCutText = () => ({
+    tooltip: null,
+    onFocus: () => {},
+    onBlur: () => {},
+    onPointerDown: () => {},
+  });
+  vi.doMock('../Text/cutTextOnKeyboardFocus', () => ({
+    useCutTextOnKeyboardFocus: noCutText,
+  }));
+  const held: FrameRequestCallback[] = [];
+  const frame = vi
+    .spyOn(window, 'requestAnimationFrame')
+    .mockImplementation(callback => {
+      held.push(callback);
+      return held.length;
+    });
+  const {Table: FreshTable} = await import('./Table');
+  return {
+    FreshTable,
+    loads,
+    releaseFrames() {
+      frame.mockRestore();
+      for (const callback of held.splice(0)) {
+        callback(performance.now());
+      }
+    },
+    restore() {
+      frame.mockRestore();
+      vi.doUnmock('../utils/moduleLoader');
+      vi.doUnmock('../Text/cutTextOnKeyboardFocus');
+    },
+  };
+}
 
 // =============================================================================
 // Test Data
@@ -102,6 +176,25 @@ describe('columnUtils', () => {
       // Deseret 𐐨 (U+10428) uppercases to 𐐀 (U+10400); charAt(0) would grab
       // half the surrogate pair and leave the string unchanged.
       expect(capitalize('\u{10428}pple')).toBe('\u{10400}pple');
+    });
+  });
+
+  describe('defaultCellRenderer', () => {
+    it('renders an Invalid Date as an empty cell, like null', () => {
+      expect(defaultCellRenderer({at: new Date('not a date')}, 'at')).toBe('');
+      expect(defaultCellRenderer({at: null}, 'at')).toBe('');
+    });
+
+    it('still renders a valid Date as its ISO text', () => {
+      expect(
+        defaultCellRenderer({at: new Date('2024-01-01T00:00:00Z')}, 'at'),
+      ).toBe('2024-01-01T00:00:00.000Z');
+    });
+
+    it('tells an Invalid Date from a valid one', () => {
+      expect(isInvalidDate(new Date('not a date'))).toBe(true);
+      expect(isInvalidDate(new Date(0))).toBe(false);
+      expect(isInvalidDate('not a date')).toBe(false);
     });
   });
 
@@ -632,6 +725,58 @@ describe('BaseTable', () => {
       expect(headers[0]).toHaveAttribute('data-column', 'name');
     });
 
+    it('gives a plain-text label beside an "after" control its own direction', () => {
+      const plugin: TablePlugin<User> = {
+        transformHeaderCell: props => ({...props, after: <span>after</span>}),
+      };
+      render(
+        <BaseTable
+          data={users}
+          columns={[
+            {key: 'name', header: 'Name'},
+            {key: 'email', header: 'אימייל'},
+          ]}
+          plugins={[plugin]}
+        />,
+      );
+      expect(screen.getByText('Name')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('אימייל')).toHaveAttribute('dir', 'rtl');
+    });
+
+    it('gives a truncating plain-text label beside an overlay alone its own direction', () => {
+      const plugin: TablePlugin<User> = {
+        transformHeaderCell: props => ({
+          ...props,
+          overlay: <span aria-hidden="true">boundary</span>,
+        }),
+      };
+      const columns: TableColumn<User>[] = [
+        {key: 'name', header: 'Name'},
+        {key: 'email', header: 'אימייל'},
+      ];
+      const {unmount} = render(
+        <BaseTable
+          data={users}
+          columns={columns}
+          textOverflow="truncate"
+          plugins={[plugin]}
+        />,
+      );
+      expect(screen.getByText('Name')).toHaveAttribute('dir', 'ltr');
+      expect(screen.getByText('אימייל')).toHaveAttribute('dir', 'rtl');
+      expect(screen.getByRole('columnheader', {name: 'Name'})).toBeTruthy();
+      unmount();
+      render(
+        <BaseTable
+          data={users}
+          columns={columns}
+          textOverflow="wrap"
+          plugins={[plugin]}
+        />,
+      );
+      expect(screen.getByText('Name')).not.toHaveAttribute('dir');
+    });
+
     it('applies transformBodyRow plugin with item and index', () => {
       const receivedItems: string[] = [];
       const plugin: TablePlugin<User> = {
@@ -1008,6 +1153,24 @@ describe('Table', () => {
     render(<Table data={users} columns={columns} plugins={{custom: plugin}} />);
     const wrapper = screen.getByRole('region', {name: 'Orders'});
     expect(wrapper).toHaveAttribute('tabindex', '2');
+  });
+
+  it("composes a plugin's scroll-wrapper className with the wrapper's own", () => {
+    const plugin: TablePlugin<User> = {
+      transformScrollWrapper: props => ({
+        ...props,
+        htmlProps: {
+          ...props.htmlProps,
+          className: 'plugin-wrapper',
+        },
+      }),
+    };
+    render(<Table data={users} columns={columns} plugins={{custom: plugin}} />);
+    const wrapper = screen.getByRole('group', {name: 'Table'});
+    // The plugin's class reaches the scroll container, beside the wrapper's
+    // own theme target.
+    expect(wrapper).toHaveClass('plugin-wrapper');
+    expect(wrapper).toHaveClass('astryx-table-scroll-wrapper');
   });
 
   it('contains overscroll only while the table scrolls', () => {
@@ -1391,6 +1554,74 @@ describe('Table', () => {
     const textEl = cells[0].querySelector('span');
     expect(textEl).toBeTruthy();
     expect(textEl).toHaveTextContent('Alice');
+  });
+
+  it('measures no default cell when it mounts, and marks the cell text with no extra attribute', () => {
+    const proto = window.HTMLElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
+    let reads = 0;
+    Object.defineProperty(proto, 'scrollWidth', {
+      configurable: true,
+      get() {
+        reads += 1;
+        return 0;
+      },
+    });
+    try {
+      render(<Table data={users} columns={columns} textOverflow="truncate" />);
+    } finally {
+      if (original) {
+        Object.defineProperty(proto, 'scrollWidth', original);
+      }
+    }
+    // Each cell measures on its first hover, tap or focus instead.
+    expect(reads).toBe(0);
+    const cellText = screen.getAllByRole('cell')[0].querySelector('span')!;
+    const {container} = render(
+      <Text type="body" maxLines={1}>
+        Alice
+      </Text>,
+    );
+    const plainText = container.querySelector('span')!;
+    const names = (element: Element) =>
+      [...element.attributes].map(attribute => attribute.name).sort();
+    expect(names(cellText)).toEqual(names(plainText));
+  });
+
+  it('counts no Tooltip load that an earlier module graph makes after the count starts', async () => {
+    // An earlier test's page-wide preload runs from its own module graph.
+    // On a busy runner its import can resolve only after this count starts.
+    const {createModuleLoader} = await import('../utils/moduleLoader');
+    const earlierTooltip = createModuleLoader(
+      async () => import('../Tooltip/Tooltip'),
+    );
+    const fresh = await freshTableWithCountedTooltip();
+    try {
+      await earlierTooltip.load();
+      expect(fresh.loads.count).toBe(0);
+    } finally {
+      fresh.restore();
+    }
+  });
+
+  it('loads no Tooltip module for a table of default cells that nobody hovers', async () => {
+    const fresh = await freshTableWithCountedTooltip();
+    try {
+      render(
+        <fresh.FreshTable
+          data={users}
+          columns={columns}
+          textOverflow="truncate"
+        />,
+      );
+      act(() => fresh.releaseFrames());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      });
+      expect(fresh.loads.count).toBe(0);
+    } finally {
+      fresh.restore();
+    }
   });
 
   it('does not wrap renderCell content in Text when truncating', () => {
@@ -1793,6 +2024,46 @@ describe('emptyState', () => {
       expect(tbody).toHaveAttribute('id', 'body-1');
       expect(tfoot).toHaveAttribute('data-testid', 'tfoot');
       expect(tfoot).toHaveAttribute('id', 'foot-1');
+    });
+
+    it('puts the table-header, table-body and table-footer targets on their sections', () => {
+      const {container: dataMode} = render(
+        <Table data={users} columns={columns} aria-label="Users" />,
+      );
+      expect(dataMode.querySelector('thead')).toHaveClass(
+        'astryx-table-header',
+      );
+      expect(dataMode.querySelector('tbody')).toHaveClass('astryx-table-body');
+      expect(dataMode.querySelector('tfoot')).toBeNull();
+
+      const {container: childrenMode} = render(
+        <Table aria-label="Totals">
+          <TableHeader>
+            <TableRow>
+              <TableCell>Item</TableCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell>Pens</TableCell>
+            </TableRow>
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell>Total</TableCell>
+            </TableRow>
+          </TableFooter>
+        </Table>,
+      );
+      expect(childrenMode.querySelector('thead')).toHaveClass(
+        'astryx-table-header',
+      );
+      expect(childrenMode.querySelector('tbody')).toHaveClass(
+        'astryx-table-body',
+      );
+      expect(childrenMode.querySelector('tfoot')).toHaveClass(
+        'astryx-table-footer',
+      );
     });
   });
 });

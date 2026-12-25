@@ -17,10 +17,22 @@ nested `AGENTS.md`.
   `packages/cli/assets/docs/`.
 - Contributors: read `CONTRIBUTING.md` and the relevant guidance linked from
   `docs/README.md`.
+- CLI output: an agent reads every byte a command prints. Think about how long
+  an answer is, and test a change with agents, as
+  `docs/contributing/cli-conventions.md` ("Output: keep answers short") says.
 - Pull requests: choose one primary intent and use its template under
   `.github/PULL_REQUEST_TEMPLATE/`; read `docs/contributing/pull-requests.md`
   before opening or reviewing a mixed change. Before you request review, run
   `pnpm review:pre` and its checklist from a fresh session.
+- Reviewing: give each finding its cause against the base (introduced,
+  pre-existing, or depends on an open decision); only an introduced finding
+  blocks. Ask an open ruling first with its owner group, report growth since
+  the first submitted implementation, and escalate, keeping each open item's
+  remedy, after three generations at changed heads that still block
+  (`architecture:knowledge-contracts` INV15, DEC-29).
+- Before you mark a pull request ready: `pnpm preflight` runs `pnpm review:pre`
+  and CI's checks scoped to the change (`--browser` adds the browser specs;
+  `--quick` is a fast subset, not CI-equivalent).
 - Component work: derive the review's semantic triggers, load matching `current`
   global baseline claims with `node scripts/review-global-baselines.mjs
 --authority-commit <base-sha> --review-head <head-sha> --triggers
@@ -32,6 +44,7 @@ nested `AGENTS.md`.
   route exposes only the listed claim; it never makes the whole record govern
   the component or change. Preserve each matched record, claim, trigger, and
   match reason in the review receipt.
+- **j. Every Effect the change adds.** For each `useEffect`, `useLayoutEffect`, `useInsertionEffect` or `useIsomorphicLayoutEffect` that a pull request adds in a Core or Lab source file, suggest the callback, ref callback or CSS route that removes it, and allow it only when no other way works (`architecture:react-component-runtime` INV2, INV3, INV3a, INV16). The owner, 2026-12-05 22:04 PT: "Tell codebunny it needs to review against all effects find suggestions that don’t need it and only allow it if there’s no other way read the spec"; and 23:40 PT: "Thats fine then the check should only cover new ones"
 - Before editing a path, run `pnpm specs:for <path>`. After editing, before
   you commit or push, run `pnpm specs:for --diff origin/main` and follow every
   concern-routed claim.
@@ -47,6 +60,8 @@ nested `AGENTS.md`.
   pixels and evidence in one atomic appearance-only PR. External contributors
   follow the normal contribution flow and are never asked to author specs;
   maintainers own missing authority.
+- Before adding a new `data-*` attribute to a component, treat it as public API: themes generate selectors on data attributes. Add one only when a current record names it and says why ([`architecture:public-component-api`](docs/architecture/public-component-api.md) DEC-2). For a dynamic per-instance style, first use a StyleX dynamic style (`stylex.create({x: (v) => ({...})})`), which sets a private CSS variable; never add a data attribute just to feed CSS. For any other internal-only concern, use a private `data-astryx-*` attribute under INV23, or no attribute.
+- Layers: anchored layers follow their anchor through CSS anchor positioning only; script never moves a layer to follow its anchor ([`architecture:layer-runtime`](docs/architecture/layer-runtime.md) INV21). A press scales only the trigger's own visual; a layer renders outside it and anchors to the untransformed box (INV22).
 - Cross-component work: read the relevant contract under `docs/families/`,
   applicable design spec under `docs/design/`, and current architecture under
   `docs/architecture/`.
@@ -54,10 +69,11 @@ nested `AGENTS.md`.
 - Writing or reviewing any knowledge record: run the rubric in
   `docs/contributing/spec-writing.md` over the record and put its results in
   the pull request description under `## Writing rubric results`. A record
-  describes the system in the present tense; proposals, history, pull
-  requests, and research stay out of it. When reviewing, read the record
-  against the reported results; a record pull request without them is
-  incomplete, so ask for them before reviewing the content.
+  describes the system in the present tense; proposals, history, pull requests,
+  research, and project status (what is built so far, what goes first) stay out
+  of it. When reviewing, read the record against the reported results; a record
+  pull request without them is incomplete, so ask for them before reviewing the
+  content.
 - Integration contribution work: read `docs/specs/AST-039/spec.md`. Every new
   discoverable item owns a strongly typed, same-stem `.doc.mjs`; root manifests
   locate directories and never catalog their items. No catalog file (like
@@ -185,7 +201,7 @@ Documentation lives in two places:
 
 <!-- STYLEX-CAPS:START -->
 
-[StyleX v0.19.0 CSS Support]|Use CSS-native solutions. Don't build JS workarounds for supported features.
+[StyleX v0.19.2 CSS Support]|Use CSS-native solutions. Don't build JS workarounds for supported features.
 |AT-RULES: @media, @supports, @container (+named), @starting-style, @scope — YES
 |AT-RULES: @layer, @property (explicit) — NO (compiles but invalid CSS output)
 |PSEUDO-CLS: :hover, :focus, :focus-visible, :focus-within, :active, :disabled — YES
@@ -224,23 +240,23 @@ Documentation lives in two places:
 
 Astryx CLI|Run from repo root. Load agent docs before any component work.
 astryx() { node packages/cli/clients/cli/bin/astryx.mjs "$@"; }
-BOOTSTRAP (run every branch, <500ms):
+BOOTSTRAP (run on every branch):
 astryx help # discover all commands and options
 astryx docs # list available doc topics
 astryx docs principles --dense # design rules, anti-patterns, xstyle, tokens
-astryx docs tokens --dense # spacing, color, radius, typography, shadow
+astryx docs tokens # spacing, color, radius, typography, shadow
 astryx docs theme --dense # theme provider, light/dark, overrides
-astryx component --list # all components grouped by category
-astryx template --list # available page templates
+astryx component --list # every component's name and import
+astryx template # page and block template ids, one line per category
 ON DEMAND:
 astryx docs <topic> --index # section index: one line per section, with its key
 astryx docs <topic> <section> # one section, by key or title
-astryx component <Name> --dense # props, variants, usage, anatomy for one component
+astryx component <Name> --dense # import, usage and props for one component; --detail full adds anatomy and theming
 astryx template <name> # emit full page source
 astryx template <name> --skeleton # layout skeleton with spatial annotations
 astryx swizzle <Name> # eject component source for deep customization
 astryx upgrade --from <old version> --apply # run version migration codemods
-OPTIONS: --detail compact|brief less output | --dense token-efficient | --zh Chinese
+OPTIONS: --detail brief|compact|full for component, hook and docs reads (lists, and each doc below a docs <namespace> --depth read, default to brief; a component read to compact; other reads to full) | --zh for component, hook and docs reads and --dense for component and docs reads, where the doc has that variant
 RULE: always run bootstrap on each branch — docs reflect the branch's actual API
 RULE: always run astryx component <Name> --dense before modifying a component
 RULE: after @astryxdesign/core bump, always run astryx upgrade --from <old version> --apply

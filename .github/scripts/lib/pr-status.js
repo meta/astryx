@@ -17,8 +17,9 @@
  *   the CI checks and CodeBunny posts its own review, so neither is repeated.
  */
 
-const {inline, num, sizeText} = require('./report-text');
+const {inline, num, safeUrl, sizeText} = require('./report-text');
 const {SUITE_LABELS} = require('../run-labels.cjs');
+const {diffAgainstBaseline} = require('./a11y-baseline.js');
 
 /**
  * The heavy suites a pull request runs only with its `ci:run-<suite>` label,
@@ -145,25 +146,49 @@ function locCell(head, base, baseMeasured = true) {
 
 /**
  * One mark per browser suite, always in the order Visual · A11y · RTL: ✓
- * passed, ✗ failed or changed (its shots are in the visual section), — did
- * not run for this component.
+ * passed, ✗ failed (something needs a fix), Δ changed (its shots are in the
+ * visual section, for review), — did not run for this component. A passing
+ * accessibility result whose only violations are in the baseline says how
+ * many: `✓ (2 baselined)`.
  */
 const CHECK_SUITES = ['visual', 'a11y', 'rtl'];
-const MARK = {pass: '✓', fail: '✗', changed: '✗'};
+const MARK = {pass: '✓', fail: '✗', changed: 'Δ'};
+const CHECKS_LEGEND =
+  '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run';
 
-function checksCell(results) {
-  return CHECK_SUITES.map(id => MARK[results[id]] ?? '—').join(' · ');
+function checksCell(results, {a11yBaselined = 0} = {}) {
+  return CHECK_SUITES.map(id => {
+    const mark = MARK[results[id]] ?? '—';
+    return id === 'a11y' && results[id] === 'pass' && a11yBaselined > 0
+      ? `${mark} (${a11yBaselined} baselined)`
+      : mark;
+  }).join(' · ');
 }
 
-/** A Storybook docs link from a story title (`Core/Button` → `core-button`). */
-function storybookLink(origin, storyTitle) {
+/** A Storybook page path as analyze-pr writes it: `docs/<id>--docs` or `story/<id>--<name>`. */
+const STORY_PAGE =
+  /^(?:docs\/[a-z0-9]+(?:-[a-z0-9]+)*--docs|story\/[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+
+/**
+ * A Storybook link from the page the analysis found for a component
+ * (`docs/core-button--docs`). An analysis written before it recorded pages
+ * gives the story title instead (`Core/Button` → `core-button`). The page is
+ * report data, so a value of any other shape gives no link.
+ */
+function storybookLink(origin, {storyPage, storyTitle} = {}) {
+  if (!origin) return null;
+  if (storyPage !== undefined) {
+    return typeof storyPage === 'string' && STORY_PAGE.test(storyPage)
+      ? safeUrl(`${origin}/storybook/?path=/${storyPage}`)
+      : null;
+  }
   const title = Array.isArray(storyTitle) ? storyTitle[0] : storyTitle;
-  if (!origin || !title) return null;
+  if (!title) return null;
   const id = String(title)
     .toLowerCase()
     .replace(/\//g, '-')
     .replace(/[^a-z0-9_-]/g, '');
-  return `${origin}/storybook/?path=/docs/${id}--docs`;
+  return safeUrl(`${origin}/storybook/?path=/docs/${id}--docs`);
 }
 
 /**
@@ -173,7 +198,13 @@ function storybookLink(origin, storyTitle) {
  * when the run wrote one, otherwise from the accessibility report and the
  * visual verdict.
  */
-function componentRows({analysis, touched, a11yReport, visualVerdict}) {
+function componentRows({
+  analysis,
+  touched,
+  a11yReport,
+  a11yBaseline = null,
+  visualVerdict,
+}) {
   const head = analysis.componentSizes || {};
   const base = analysis.baseComponentSizes || {};
   const stats = analysis.componentStats || {};
@@ -209,15 +240,24 @@ function componentRows({analysis, touched, a11yReport, visualVerdict}) {
     const reported = byKey.get(key)?.results || {};
     const own = suite =>
       reported[suite] && reported[suite] !== 'not-run' ? reported[suite] : null;
-    // A component the audit did not cover has no accessibility result.
+    // A component the audit did not cover has no accessibility result. With
+    // the head's baseline, only a violation the gate's own match
+    // (a11y-baseline.js) finds new fails the row, as it fails the gate.
     const audited = a11yReport?.components?.[name];
+    const a11yDiff =
+      audited && a11yBaseline
+        ? diffAgainstBaseline(
+            {...a11yReport, components: {[name]: audited}},
+            a11yBaseline,
+          )
+        : null;
+    const failing = a11yDiff
+      ? a11yDiff.newViolations.length
+      : (audited?.violations?.length ?? 0);
     const a11y =
-      own('a11y') ??
-      (audited
-        ? (audited.violations?.length ?? 0) > 0
-          ? 'fail'
-          : 'pass'
-        : null);
+      own('a11y') ?? (audited ? (failing > 0 ? 'fail' : 'pass') : null);
+    const a11yBaselined =
+      own('a11y') == null && a11y === 'pass' && a11yDiff ? a11yDiff.matched : 0;
     // A verdict scoped to the touched components (#9178's run) compared only
     // what the touched report lists; it is no result for any other row.
     const verdictCovers =
@@ -235,12 +275,19 @@ function componentRows({analysis, touched, a11yReport, visualVerdict}) {
     return {
       key,
       name,
-      storyTitle: stats[name]?.storyTitle,
+      // An analysis that records pages has one for each sized, new or
+      // modified component, and none for a row only the touched-components
+      // report adds; an older one has only the changed components' story
+      // titles.
+      story: analysis.storyPages
+        ? {storyPage: analysis.storyPages[key]}
+        : {storyTitle: stats[name]?.storyTitle},
       head: head[key],
       base: base[key],
       growth: sizeChange(head[key], base[key]),
       loc: [stats[name]?.linesOfCode, baseStats[name]?.linesOfCode],
       results: {visual, a11y, rtl: own('rtl')},
+      a11yBaselined,
       baseMeasured,
     };
   });
@@ -269,12 +316,14 @@ function buildComponentTable({
   origin,
   touched,
   a11yReport,
+  a11yBaseline = null,
   visualVerdict,
 }) {
   const rows = componentRows({
     analysis,
     touched,
     a11yReport,
+    a11yBaseline,
     visualVerdict,
   }).sort(compareRows);
   if (rows.length === 0) return '';
@@ -298,18 +347,19 @@ function buildComponentTable({
     const name = origin
       ? `[${label}](${origin}/components/${encodeURIComponent(row.name)})`
       : label;
-    const stories = storybookLink(origin, row.storyTitle);
+    const stories = storybookLink(origin, row.story);
     const cells = [
       stories ? `${name} · [Storybook](${stories})` : name,
       sizeCell(row.head, row.base, row.baseMeasured),
       locCell(...row.loc, row.baseMeasured),
-      ...(checks ? [checksCell(row.results)] : []),
+      ...(checks ? [checksCell(row.results, row)] : []),
     ];
     return `| ${cells.join(' | ')} |`;
   };
   const visible = rows.slice(0, VISIBLE_ROWS);
   const rest = rows.slice(VISIBLE_ROWS);
   let out = `### Modified components\n\n${header}${visible.map(line).join('\n')}\n\n`;
+  if (checks) out += `${CHECKS_LEGEND}\n\n`;
   if (rest.length > 0)
     out += `<details>\n<summary>${rest.length} more component${rest.length === 1 ? '' : 's'}</summary>\n\n${header}${rest.map(line).join('\n')}\n\n</details>\n\n`;
   return out;
@@ -364,7 +414,15 @@ function buildVisualDeltas({verdict, frames = null}) {
       .filter(Boolean)
       .map(inline)
       .join(', ');
-    return variant ? `${story} (${variant})` : story;
+    const shown = variant ? `${story} (${variant})` : story;
+    // inherited-shots.mjs proves a change came from main, or says the
+    // reports it read do not show it: unknown, never "made here".
+    if (row.inherited?.from === 'main') return `${shown} · inherited from main`;
+    if (row.inherited?.found === true)
+      return `${shown} · same image also changed on another pull request, not proven from main`;
+    if (row.inherited?.found === false)
+      return `${shown} · inheritance unknown: not found in the ${num(verdict?.inheritedChecked)} newest reports of other pull requests`;
+    return shown;
   };
   const published = new Set(frames?.published || []);
   const base =
@@ -395,7 +453,7 @@ function buildVisualDeltas({verdict, frames = null}) {
       .toLowerCase()
       .replace(/[^a-z0-9]/g, '');
   const components = new Set(all.map(componentOf));
-  return `<details>\n<summary>Visual changes: ${num(all.length)} snapshot${all.length === 1 ? '' : 's'} in ${components.size} component${components.size === 1 ? '' : 's'}</summary>\n\nA change is a question for the reviewer, not a failure.\n\n${header}${rows.map(line).join('\n')}\n\n${unshown > 0 ? `${num(unshown)} more are in the run's visual report.\n\n` : ''}</details>\n\n`;
+  return `<details>\n<summary>Visual changes: ${num(all.length)} snapshot${all.length === 1 ? '' : 's'} in ${components.size} component${components.size === 1 ? '' : 's'}</summary>\n\nA change is a question for the reviewer, not a failure.\n\n${header}${rows.map(line).join('\n')}\n\n${unshown > 0 ? `${num(unshown)} more are in the run's visual report.\n\n` : ''}${verdict?.inheritedLookupFailed ? `Inheritance lookup failed: ${inline(String(verdict.inheritedLookupFailed).slice(0, 200))}.\n\n` : ''}${verdict?.inheritedChecked != null && !verdict?.inheritedLookupFailed ? `Inheritance checked against the ${num(verdict.inheritedChecked)} newest reports of other pull requests.\n\n` : ''}</details>\n\n`;
 }
 
 function previewLine(preview) {
@@ -477,11 +535,11 @@ function notRunLine({jobs, a11yReport, visualVerdict, touched = null}) {
     return false;
   });
   if (notRun.length === 0) return '';
-  const labels = notRun.map(suite => `\`${SUITE_LABELS[suite.id]}\``);
-  const list =
-    labels.length === 1
-      ? labels[0]
-      : `${labels.slice(0, -1).join(', ')} or ${labels.at(-1)}`;
+  // Each label runs only its own suite, so each names the suite it runs.
+  const labels = notRun.map(
+    suite => `\`${SUITE_LABELS[suite.id]}\` for ${suite.label}`,
+  );
+  const list = labels.join(', ');
   // Too wide for the touched-components check: it says so, and names only
   // the suites that did not run. A narrower change's touched components were
   // checked, so the labels run the full suites.
@@ -500,7 +558,7 @@ function notRunLine({jobs, a11yReport, visualVerdict, touched = null}) {
               ', ',
             )}${foundations.length > 3 ? `, and ${foundations.length - 3} more` : ''})`
         : `Wide change (${num(touched.componentCount)} components)`;
-    return `${why}: add ${list} to run ${labels.length === 1 ? 'it' : 'them'}.\n\n`;
+    return `${why}: add ${list}.\n\n`;
   }
   // Claim the touched check only when it produced a result.
   const checked = (touched?.components || []).some(component =>
@@ -509,24 +567,27 @@ function notRunLine({jobs, a11yReport, visualVerdict, touched = null}) {
     ),
   );
   if (touched && checked)
-    return `Touched components checked; add ${list} to run the full suite${labels.length === 1 ? '' : 's'}.\n\n`;
+    return `Touched components checked; for the full suite${labels.length === 1 ? '' : 's'}, add ${list}.\n\n`;
   if (touched)
-    return `Touched components identified; checks did not run. Add ${list} to run ${labels.length === 1 ? 'it' : 'them'}.\n\n`;
-  return `Not run on this PR: add ${list} to run ${labels.length === 1 ? 'it' : 'them'}.\n\n`;
+    return `Touched components identified; checks did not run. Add ${list}.\n\n`;
+  return `Not run on this PR: add ${list}.\n\n`;
 }
 
 // The API report step's own renderer (scripts/api-report/changes.mjs), so
-// the PR report and `pnpm api:report` show API changes one way.
+// the PR report and the step's api-changes.md show API changes one way.
 const {renderChanges} = require('../../../scripts/api-report/changes.mjs');
 
 /**
  * API changes (the API report step's api-changes.json): one visible line per
  * package, the rows in one closed disclosure; nothing when no package has a
- * change or a report to refresh.
+ * change. A null `baseRecord` means no built surface of the merge base, so
+ * nothing was compared; the line says so for each package it lists.
  */
 function apiChangesLine(report) {
   if (!report || !Array.isArray(report.packages)) return '';
-  const out = renderChanges(report.packages);
+  const out = renderChanges(report.packages, {
+    compared: report.baseRecord !== null,
+  });
   return out ? `${out}\n` : '';
 }
 
@@ -537,6 +598,7 @@ function buildCompactReport({
   jobs = null,
   touched = null,
   a11yReport = null,
+  a11yBaseline = null,
   visualVerdict = null,
   packageSize = null,
   apiChanges = null,
@@ -551,6 +613,7 @@ function buildCompactReport({
     origin,
     touched,
     a11yReport,
+    a11yBaseline,
     visualVerdict,
   })}${buildVisualDeltas({verdict: visualVerdict, frames: visualFrames})}${packagesLine(packageSize)}${apiChangesLine(apiChanges)}${withNotRun ? notRunLine({jobs, a11yReport, visualVerdict, touched}) : ''}`;
 }

@@ -17,8 +17,10 @@ import * as stylex from '@stylexjs/stylex';
 import {
   spacingVars,
   colorVars,
+  focusVars,
   fontWeightVars,
 } from '../../../theme/tokens.stylex';
+import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
 import type {TablePlugin} from '../../types';
 import {
@@ -26,6 +28,7 @@ import {
   useComponentTranslator,
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/groupedRows/useTableGroupedRows.generated';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -125,7 +128,6 @@ const styles = stylex.create({
     },
     userSelect: 'none',
     backgroundColor: colorVars['--color-background-muted'],
-    // Divider beneath each group header row (Ernest review #2).
     borderBottomWidth: '1px',
     borderBottomStyle: 'solid',
     borderBottomColor: colorVars['--color-border'],
@@ -144,8 +146,6 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
-    // No inline start padding on the cell, so the chevron aligns with the
-    // table's leading edge (Ernest review #1).
     paddingInlineStart: spacingVars['--spacing-1'],
   },
   // The built-in heading moves with its chevron and can safely shrink-wrap.
@@ -161,9 +161,7 @@ const styles = stylex.create({
     position: 'sticky',
     zIndex: 1,
   },
-  // Standalone chevron button with no heavy chrome (transparent, borderless,
-  // zero padding) so the icon sits flush with the start of the table
-  // (Ernest review #1) while staying keyboard-operable.
+  // A native button, so the chevron stays keyboard-operable.
   chevron: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -180,13 +178,25 @@ const styles = stylex.create({
     },
     color: {
       default: colorVars['--color-icon-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-icon-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
+  },
+  // The table's scroll region clips at its start edge, so the ring draws inside
+  // the box.
+  chevronFocusInset: {
+    outlineOffset: {
+      default: null,
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
     },
   },
   chevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: {
+      default: `calc(150ms * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
   },
   // The RTL mirror is folded into each state's transform rather than living on
   // a parent span. Both are `transform`, so on one element the later value
@@ -205,7 +215,6 @@ const styles = stylex.create({
       ':is([dir="rtl"] *)': 'scaleX(-1) rotate(90deg)',
     },
   },
-  // Emphasized body text — same size as body, heavier weight (Ernest #3).
   label: {
     fontWeight: fontWeightVars['--font-weight-semibold'],
     color: colorVars['--color-text-primary'],
@@ -306,7 +315,6 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
       }
     }
 
-    // Determine iteration order.
     let keys = [...groups.keys()];
     if (groupOrder && groupOrder.length > 0) {
       const ordered = groupOrder.filter(k => groups.has(k));
@@ -353,6 +361,7 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
 
   const plugin = useMemo(
     (): TablePlugin<T> => ({
+      rowModel: 'grouped',
       // A header row is not one of the caller's rows, so running a cell
       // renderer against it can only misread it or throw — and the cells are
       // discarded by `transformBodyRow` below regardless.
@@ -402,8 +411,9 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
                     edge (no heavy button chrome) — the keyboard control. */}
                 <button
                   type="button"
-                  {...stylex.props(
+                  {...focusOutlineProps.focusVisible(
                     styles.chevron,
+                    styles.chevronFocusInset,
                     renderGroupHeader && styles.customHeaderChevronPinned,
                   )}
                   onClick={e => {

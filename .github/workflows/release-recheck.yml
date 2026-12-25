@@ -37,7 +37,9 @@ permissions: {}
 
 jobs:
   recheck:
-    runs-on: ubuntu-slim
+    # A person's re-check takes the release path's larger-runner pool, as a
+    # release-check dispatch does; one github-actions[bot] starts stays standard.
+    runs-on: ${{ github.triggering_actor != 'github-actions[bot]' && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       actions: write
@@ -119,7 +121,8 @@ jobs:
 
             await github.rest.actions.createWorkflowDispatch({
               ...context.repo, workflow_id: 'ci.yml', ref: 'main',
-              inputs: {operation: 'release-check', 'release-branch': 'main', 'expected-head': sha, recheck: 'true'},
+              // Cut evidence: the run is named Release evidence of <sha>.
+              inputs: {operation: 'release-check', 'release-branch': 'main', 'expected-head': sha, recheck: 'true', evidence: 'true'},
             });
             await github.rest.actions.createWorkflowDispatch({
               ...context.repo, workflow_id: 'deploy.yml', ref: 'main',

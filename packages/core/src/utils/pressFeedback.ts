@@ -22,10 +22,18 @@
 // costs one attribute write and no React render.
 //
 // Where the primary pointer is fine, the controller ignores the mouse and the
-// keyboard, and CSS `:active` keeps their press. Under a coarse primary
-// pointer the CSS drops `:active`, so the controller paints every press. A
-// mouse, trackpad or Space press paints at once. The controller reads the
-// same query as the stylesheet, so they agree.
+// keyboard, and CSS `:active` keeps their press. A Space press on a
+// container's own action is one exception: a key's `:active` reaches only the
+// focused element, so the controller paints the container. A surface that
+// owns a control's box (pressBox.stylex.ts), as a checkbox or a radio row
+// does, is a second exception. There the controller paints a mouse's or a pen's press at
+// once and fades it on release, as it does a finger's. The surface's `:active`
+// arm yields while it does. On a row, a press on a nested control is that
+// control's: the row's container rule ends the row's paint
+// (hooks/useClickableContainer.ts).
+// Under a coarse primary pointer the CSS drops `:active`, so the controller
+// paints every press. A mouse, trackpad or Space press paints at once. The
+// controller reads the same query as the stylesheet, so they agree.
 //
 // A finger waits only inside a scroller. Outside one, a surface highlights in
 // the frame the finger lands, as a UIControl does. Inside one, it waits the
@@ -34,7 +42,7 @@
 // follow the same rule.
 //
 // A surface's hold does nothing, so it keeps the browser's long-press text
-// selection (AST-094). Only an element whose hold does something suppresses
+// selection. Only an element whose hold does something suppresses
 // it, through the gesture host. The `touchcancel` listener is on only while
 // the primary pointer is coarse.
 
@@ -52,12 +60,18 @@ import {isCoarsePointer, watchCoarsePointer} from './coarsePointer';
 import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
 import {parseMotionRoleValue} from '../motion/roles';
 import {readThemeTokens} from '../motion/themeTiming';
+import {isPressHeld} from '../privateAttributes/pressHeld.stylex';
 import {subscribeInput} from './inputStream';
 import {isInsideScrollView} from './scrollView';
 import {msSinceInput} from './inputAge';
 import {TOUCH_QUERY} from './touchPresentation';
+import {pressBoxesIn} from '../privateAttributes/pressBox.stylex';
+import {pressDelegateRow} from '../privateAttributes/pressDelegate.stylex';
+import {pressOwnActionSurface} from '../privateAttributes/pressOwnAction.stylex';
+import {isPrimaryClick} from './primaryClick';
 import {holdsPressThroughDrag} from '../privateAttributes/pressHoldsDrag.stylex';
 import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 /**
  * The marker the controller finds with `closest()`. Every Astryx component
@@ -95,9 +109,10 @@ const DISABLED = ':disabled, [aria-disabled="true"]';
  * The `<input>` types a Space press activates as a button. Browsers hold
  * `:active` on these (and on `<button>`) while Space is down; on a link or a
  * `role="button"` element Space does nothing, so neither paints there. A
- * checkbox or radio is left out: its pressable surface is the row around it,
- * and desktop Chromium and WebKit leave that row at rest for a Space press
- * (only the input matches `:active`), so it paints nothing here either.
+ * checkbox or radio is left out. Its pressable surface is the row around it.
+ * Desktop Chromium and WebKit leave that row at rest for a Space press,
+ * because only the input matches `:active`. A container's own action is the
+ * exception (isContainerOwnAction).
  */
 const SPACE_ACTIVATED_INPUT_TYPES: ReadonlySet<string> = new Set([
   'button',
@@ -212,9 +227,7 @@ const TIMER_MS: Record<NonNullable<PressStep['timer']>, number> = {
 export function pressFadeMs(element: Element): number {
   const exit =
     readThemeTokens(element, {duration: '--duration-exit'}).ms ?? PRESS_FADE_MS;
-  const reduced =
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = reducesMotion(element);
   const bound = parseMotionRoleValue(
     'duration',
     reducedMotionFadeConsts.duration,
@@ -360,7 +373,7 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
       );
     };
     if (kind === 'fade') {
-      // The release fade follows the theme's tempo (AST-108). It ends when
+      // The release fade follows the theme's tempo. It ends when
       // its animation ends, however late a busy main thread let it start.
       live.timer = endAfterRelease(
         live.element,
@@ -388,17 +401,43 @@ function apply(slot: Slot, step: PressStep, sinceEventMs = 0): void {
  * Innermost wins: a button inside a pressable row takes the press, the way a
  * button inside a native cell takes the highlight instead of the cell. A
  * disabled surface takes it and paints nothing, so a press on a disabled
- * control does not light the row around it.
+ * control does not light the row around it. A pointer's press on a row's
+ * delegated control goes to the row.
  */
-function surfaceAt(target: EventTarget | null): HTMLElement | null {
+function surfaceAt(
+  target: EventTarget | null,
+  followsDelegate = true,
+): HTMLElement | null {
   if (!(target instanceof Element)) {
     return null;
   }
-  const found = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
-  if (!(found instanceof HTMLElement) || found.matches(DISABLED)) {
+  const marked = target.closest(`[${PRESSABLE_ATTRIBUTE}]`);
+  if (!isLiveSurface(marked)) {
     return null;
   }
-  return found;
+  // A pointer's press on the control a row delegates to is the row's press,
+  // so the row paints it (privateAttributes/pressDelegate.stylex.ts). A key's
+  // press stays on the control, which paints its own press until release. The
+  // disabled-or-held check comes first: that control takes the press and
+  // paints nothing.
+  const row = followsDelegate ? pressDelegateRow(marked) : null;
+  if (row == null) {
+    return marked;
+  }
+  return isLiveSurface(row) ? row : null;
+}
+
+/**
+ * Whether `element` is a surface that paints a press. A held surface (an open
+ * swipe row) is read as a disabled one: it takes the press and paints nothing
+ * (privateAttributes/pressHeld.stylex.ts).
+ */
+function isLiveSurface(element: Element | null): element is HTMLElement {
+  return (
+    element instanceof HTMLElement &&
+    !element.matches(DISABLED) &&
+    !isPressHeld(element)
+  );
 }
 
 /**
@@ -474,7 +513,7 @@ function takeOver(other: Slot, element: HTMLElement): void {
  * so a layout that must not depend on it stays independent.
  */
 function stylesheetDroppedActive(): boolean {
-  // The shared touch resolver's key (AST-012): the condition under which the
+  // The shared touch resolver's key: the condition under which the
   // stylesheet drops `:active`, read once per press.
   return (
     typeof window.matchMedia === 'function' &&
@@ -483,16 +522,34 @@ function stylesheetDroppedActive(): boolean {
 }
 
 /**
+ * Whether the press on `target` lands on a surface that takes the
+ * fine-pointer press. There a mouse's or a pen's press paints at once, on any
+ * primary pointer.
+ */
+function paintsFinePress(target: EventTarget | null): boolean {
+  const surface = surfaceAt(target);
+  return surface != null && paintsFinePointerPress(surface);
+}
+
+/**
+ * Whether `surface` takes the fine-pointer press. It does when it owns a
+ * control's box.
+ */
+function paintsFinePointerPress(surface: Element): boolean {
+  return pressBoxesIn(surface).length > 0;
+}
+
+/**
  * The surface a mouse button's or the Space key's press paints, if any: the
  * innermost marked surface, outside a menu and off a tracked action. A key's
- * press paints only a focused element that is itself the surface, as
- * `:active` does.
+ * press paints a focused element that is itself the surface, as `:active`
+ * does, or the container whose own action the element is.
  */
 function buttonSurfaceAt(
   target: EventTarget | null,
   pointerId: number | null,
 ): HTMLElement | null {
-  const element = surfaceAt(target);
+  const element = surfaceAt(target, pointerId != null);
   if (element == null || element.closest(MENU_PRESS_ROOT) != null) {
     return null;
   }
@@ -500,10 +557,18 @@ function buttonSurfaceAt(
   if (pointerId != null && isTrackedByGroup(element, 'mouse')) {
     return null;
   }
-  if (pointerId == null && element !== target) {
+  if (
+    pointerId == null &&
+    element !== target &&
+    !isOwnActionOf(target, element)
+  ) {
     return null;
   }
   return element;
+}
+
+function isOwnActionOf(target: EventTarget | null, surface: Element): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) === surface;
 }
 
 /** Start a mouse button's or the Space key's press on the surface, if there is one. */
@@ -547,10 +612,25 @@ function onPointerDown(event: PointerEvent): void {
     // A mouse already has hover and keeps `:active` where the primary pointer
     // is fine; the touch treatment's CSS is inside `@media (pointer: coarse)`.
     // Not tracking it there keeps desktop identical and costs the mouse path
-    // nothing. Only the primary button: that is the press `:active` paints.
-    if (event.button === 0 && stylesheetDroppedActive()) {
+    // nothing, except on a surface that takes the fine-pointer press. Only
+    // the primary button paints, as `:active` does. On such a surface a
+    // macOS ctrl-click is a context click, so it paints nothing either.
+    if (
+      stylesheetDroppedActive()
+        ? event.button === 0
+        : isPrimaryClick(event) && paintsFinePress(event.target)
+    ) {
       pressButton(event.target, event.pointerId);
     }
+    return;
+  }
+  // On a surface that takes the fine-pointer press, a pen's barrel or eraser
+  // button is not a press.
+  if (
+    event.pointerType === 'pen' &&
+    !isPrimaryClick(event) &&
+    paintsFinePress(event.target)
+  ) {
     return;
   }
   armTouchCancel();
@@ -574,11 +654,19 @@ function onPointerDown(event: PointerEvent): void {
     finish(finger);
   }
   const element = surfaceAt(event.target);
+  // On a surface that takes the fine-pointer press, a pen presses at once on
+  // any primary pointer, in a scroll view too. The delay and the brake wait
+  // out a finger's scroll.
+  const presentsAtOnce =
+    event.pointerType === 'pen' &&
+    element != null &&
+    paintsFinePointerPress(element);
   // The touch clock is stamped AFTER the brake reads it, deliberately: the
   // question the brake asks is whether a PREVIOUS finger could still be
   // driving this scroll, and stamping first would make every first touch on a
   // freshly restored page answer yes.
-  const braking = element != null && scrollerIsBraking(element);
+  const braking =
+    element != null && !presentsAtOnce && scrollerIsBraking(element);
   lastTouchAt = Date.now();
   lastTouchTarget = event.target instanceof Node ? event.target : null;
   // A group's tracker that follows this pointer paints its action, so two
@@ -611,7 +699,7 @@ function onPointerDown(event: PointerEvent): void {
       kind: 'down',
       x: event.clientX,
       y: event.clientY,
-      delayed: isInsideScrollView(element),
+      delayed: !presentsAtOnce && isInsideScrollView(element),
     }),
     msSinceInput(event.timeStamp, event),
   );
@@ -656,7 +744,7 @@ function onPointerUp(event: PointerEvent): void {
   if (event.target instanceof Node) {
     lastTouchTarget = event.target;
   }
-  if (contact?.pointerId === event.pointerId) {
+  if (contact != null && contact.pointerId === event.pointerId) {
     // Read before the release step: a press that travelled or that a scroll
     // took is dead or gone by now.
     const pressed = contact.live;
@@ -764,8 +852,18 @@ function isTrackedAction(target: EventTarget | null): boolean {
 }
 
 /**
- * Space went down on a focused button that is itself a pressable surface.
- * Heard in the BUBBLE phase, after the page's own handlers, so a press the
+ * A browser gives a key's `:active` only to the focused element, so the
+ * container around its own action never paints it. The key's press paints the
+ * container here. An own action is a button, a checkbox or a radio, which
+ * Space activates on release.
+ */
+function isContainerOwnAction(target: EventTarget | null): boolean {
+  return target instanceof Element && pressOwnActionSurface(target) != null;
+}
+
+/**
+ * Space went down on a focused button that is itself a pressable surface, or
+ * on a container's own action. Heard in the BUBBLE phase, after the page's own handlers, so a press the
  * page cancelled (`preventDefault`) paints nothing, exactly as `:active` does
  * not engage for one.
  */
@@ -774,13 +872,16 @@ function onKeyDown(event: KeyboardEvent): void {
     event.key !== ' ' ||
     event.repeat ||
     event.isComposing ||
-    event.defaultPrevented ||
-    !activatesOnSpace(event.target) ||
-    !(stylesheetDroppedActive() || isTrackedAction(event.target))
+    event.defaultPrevented
   ) {
     return;
   }
-  pressButton(event.target, null);
+  const paintsSurface =
+    activatesOnSpace(event.target) &&
+    (stylesheetDroppedActive() || isTrackedAction(event.target));
+  if (paintsSurface || isContainerOwnAction(event.target)) {
+    pressButton(event.target, null);
+  }
 }
 
 function onKeyUp(event: KeyboardEvent): void {

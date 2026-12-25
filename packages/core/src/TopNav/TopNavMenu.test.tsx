@@ -11,7 +11,7 @@
 
 import {createRef} from 'react';
 import {beforeEach, describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent, act} from '@testing-library/react';
+import {render, screen, fireEvent, act, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
@@ -32,6 +32,13 @@ const mockItems = [
     href: '/messaging',
   },
 ];
+
+/** A finger tap: a touch press, then its click. */
+function tap(el: HTMLElement) {
+  fireEvent.pointerDown(el, {pointerType: 'touch'});
+  fireEvent.pointerUp(el, {pointerType: 'touch'});
+  fireEvent.click(el, {detail: 1});
+}
 
 describe('TopNavMenu', () => {
   it.each([
@@ -195,6 +202,135 @@ describe('keyboard navigation (APG menu pattern)', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('closes the menu and returns focus to the trigger after Enter on an item', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<TopNavMenu label="Menu" items={[{title: 'Action', onClick}]} />);
+    const trigger = screen.getByRole('button', {name: 'Menu'});
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    const item = screen.getByRole('menuitem', {hidden: true});
+    item.focus();
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('closes the menu and returns focus to the trigger after a tap on a link item', async () => {
+    const user = userEvent.setup();
+    render(<TopNavMenu label="Products" items={mockItems} />);
+    const trigger = screen.getByRole('button', {name: 'Products'});
+    await user.click(trigger);
+
+    const item = screen.getByRole('menuitem', {
+      name: /Analytics/,
+      hidden: true,
+    });
+    item.addEventListener('click', event => event.preventDefault());
+    tap(item);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('keeps the menu open after a mouse click on an item', async () => {
+    const user = userEvent.setup();
+    render(<TopNavMenu label="Products" items={mockItems} />);
+    const trigger = screen.getByRole('button', {name: 'Products'});
+    await user.click(trigger);
+
+    const item = screen.getByRole('menuitem', {
+      name: /Analytics/,
+      hidden: true,
+    });
+    item.addEventListener('click', event => event.preventDefault());
+    await user.click(item);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps the menu open after a pick on an item that sets hasCloseOnSelect to false', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <TopNavMenu
+        label="Menu"
+        items={[{title: 'Copy link', onClick, hasCloseOnSelect: false}]}
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: 'Menu'});
+    await user.click(trigger);
+
+    tap(screen.getByRole('menuitem', {hidden: true}));
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('does not reopen a hover-opened menu closed by a pick until the pointer leaves and returns', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+      render(
+        <TopNavMenu
+          label="Menu"
+          items={[{title: 'Action', onClick: () => {}}]}
+        />,
+      );
+      const trigger = screen.getByRole('button', {name: 'Menu'});
+      await user.hover(trigger);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+      screen.getByRole('menuitem', {hidden: true}).focus();
+      await user.keyboard('{Enter}');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // The closing popup puts the trigger back under a still pointer, and
+      // the browser fires a new mouseenter: it must not reopen the menu.
+      fireEvent.mouseEnter(trigger);
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      // A real leave and return opens it again.
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(trigger);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('opens on the first item on ArrowDown from the trigger, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <TopNavMenu
+        label="Products"
+        items={mockItems}
+        onKeyDown={handleKeyDown}
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: 'Products'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: /Analytics/, hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
   it('closes the menu with Escape', async () => {
     const user = userEvent.setup();
     render(<TopNavMenu label="Products" items={mockItems} />);
@@ -264,6 +400,36 @@ describe('TopNavMenu — drawer focus ring', () => {
 
     await user.click(trigger);
     expect(getComputedStyle(section).overflow).toBe('visible');
+  });
+});
+
+describe('TopNavMenu — drawer actions', () => {
+  it('makes an expanded onClick-only item a keyboard-operable non-submit button', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(
+      <TopNavRenderContext value="drawer">
+        <TopNavMenu label="Help" items={[{title: 'Start tour', onClick}]} />
+      </TopNavRenderContext>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Help'});
+    expect(screen.queryByRole('button', {name: 'Start tour'})).toBeNull();
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.keyboard('{Enter}');
+    const action = screen.getByRole('button', {name: 'Start tour'});
+    expect(action).toHaveAttribute('type', 'button');
+    await user.tab();
+    expect(action).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(onClick).toHaveBeenCalledTimes(1);
+    await user.keyboard(' ');
+    expect(onClick).toHaveBeenCalledTimes(2);
+    await user.click(action);
+    expect(onClick).toHaveBeenCalledTimes(3);
+    await user.click(trigger);
+    expect(screen.queryByRole('button', {name: 'Start tour'})).toBeNull();
+    expect(action.closest('[inert]')).not.toBeNull();
   });
 });
 
@@ -498,5 +664,30 @@ describe('TopNavMenu as an action group (family:action-groups)', () => {
       expect(onMessaging).toHaveBeenCalledTimes(1);
       expect(onAnalytics).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('TopNavMenu held opening key', () => {
+  it("the opening key's auto-repeat does not activate the highlighted item", async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TopNavMenu
+        label="Products"
+        items={[
+          {title: 'Analytics', onClick},
+          {title: 'Messaging', onClick: vi.fn()},
+        ]}
+      />,
+    );
+    screen.getByRole('button', {name: 'Products'}).focus();
+    await user.keyboard('{Enter>}');
+    const first = screen.getAllByRole('menuitem', {hidden: true})[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyUp(first, {key: 'Enter'});
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
 });

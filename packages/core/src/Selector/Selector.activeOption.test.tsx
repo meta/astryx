@@ -131,6 +131,101 @@ describe('Selector active option indicator', () => {
     expect(hasRing(row)).toBe(true);
   });
 
+  it('keeps the fill alone when the options move after the mouse took the highlight', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    rerender(
+      <Selector
+        label="Fruit"
+        options={[OPTIONS[2], OPTIONS[0], OPTIONS[1]]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Cherry');
+    expect(hasRing(row)).toBe(false);
+  });
+
+  it('keeps the ring on a keyboard highlight that the options move onto a still mouse’s old row', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    // The browser reports the row under a still pointer as entered while the
+    // keyboard move holds the highlight.
+    fireEvent.mouseEnter(option('Cherry'));
+    expect(activeOption(field)).toHaveTextContent('Banana');
+
+    rerender(
+      <Selector
+        label="Fruit"
+        options={[OPTIONS[0], OPTIONS[2], OPTIONS[1]]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Banana');
+    expect(hasRing(row)).toBe(true);
+  });
+
+  it('keeps the ring when the follow lands the keyboard highlight on a still mouse’s option', async () => {
+    const user = userEvent.setup();
+    const {rerender} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    // The row under a still pointer is reported as entered while the keyboard
+    // move holds the highlight.
+    fireEvent.mouseEnter(option('Cherry'));
+    expect(activeOption(field)).toHaveTextContent('Banana');
+
+    // Banana leaves; the highlight follows to Cherry, the next option.
+    rerender(
+      <Selector
+        label="Fruit"
+        options={[OPTIONS[0], OPTIONS[2]]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Cherry');
+    expect(hasRing(row)).toBe(true);
+  });
+
   // WCAG 2.2 1.4.11: a state indicator needs 3:1 against the listbox it sits
   // on. The overlay fill alone measures about 1.09:1 (light) and 1.15:1
   // (dark).
@@ -147,6 +242,60 @@ describe('Selector active option indicator', () => {
       ).toBeGreaterThanOrEqual(3);
     },
   );
+
+  it('keeps the fill alone when the mouse moves from a hovered option onto a disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[...OPTIONS, {value: 'Date', label: 'Date', disabled: true}]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    expect(hasRing(activeOption(field))).toBe(true);
+
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    // A disabled option takes no highlight, so the hovered option stays.
+    await user.hover(option('Date'));
+    const row = activeOption(field);
+    expect(row).toHaveTextContent('Cherry');
+    expect(hasRing(row)).toBe(false);
+  });
+
+  it('draws no ring when a mouse press lands on a disabled option after a hover', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[...OPTIONS, {value: 'Date', label: 'Date', disabled: true}]}
+        value="Apple"
+        onChange={() => {}}
+      />,
+    );
+    const field = screen.getByRole('combobox', {name: 'Fruit'});
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+    await user.hover(option('Cherry'));
+    expect(hasRing(activeOption(field))).toBe(false);
+
+    // A mouse press is pointer input: no option draws the keyboard ring after
+    // it, whether or not an option stays active.
+    fireEvent.pointerDown(option('Date'), {pointerType: 'mouse'});
+    fireEvent.pointerUp(option('Date'), {pointerType: 'mouse'});
+    fireEvent.click(option('Date'));
+    for (const row of screen.getAllByRole('option', {hidden: true})) {
+      expect(hasRing(row)).toBe(false);
+    }
+    expect(screen.getByRole('listbox', {hidden: true})).toBeInTheDocument();
+  });
 
   it('keeps the fill without a ring after pointer input', async () => {
     const user = userEvent.setup();
@@ -169,5 +318,23 @@ describe('Selector active option indicator', () => {
     const row = activeOption(field);
     expect(row).toHaveTextContent('Cherry');
     expect(hasRing(row)).toBe(true);
+  });
+});
+
+describe('Selector highlighted theme state', () => {
+  it('marks only the active option row highlighted', async () => {
+    const user = userEvent.setup();
+    const field = renderSelector();
+    field.focus();
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowDown}');
+
+    const rows = screen.getAllByRole('option', {hidden: true});
+    const marked = rows.filter(
+      row => row.getAttribute('data-highlighted') === 'highlighted',
+    );
+    expect(marked).toEqual([activeOption(field)]);
+    expect(marked[0]).toHaveTextContent('Banana');
+    expect(marked[0]).toHaveClass('astryx-selector-option-row');
   });
 });

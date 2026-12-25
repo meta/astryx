@@ -28,6 +28,15 @@ export interface TableSemanticRowStatus {
 }
 
 export {Table} from './Table';
+export {
+  useTableColumnsVirtualization,
+  useTableRowsVirtualization,
+} from './plugins/virtualization';
+export type {
+  UseTableColumnsVirtualizationConfig,
+  UseTableRowsVirtualizationConfig,
+  TableVirtualizationCapability,
+} from './plugins/virtualization';
 export {TableRow} from './TableRow';
 export {TableCell} from './TableCell';
 export {TableHeaderCell} from './TableHeaderCell';
@@ -46,7 +55,9 @@ export {useTableColumnSettingsState} from './plugins/columnSettings';
 export {useTableColumnResize} from './plugins/columnResize';
 export {useTableStickyColumns} from './plugins/stickyColumns';
 export {useTableGroupedRows} from './plugins/groupedRows';
+export {tableAccessibilityGrid} from './plugins/accessibility';
 export {useTableRowIndex} from './plugins/rowIndex';
+export {useTableInfiniteScroll} from './plugins/infiniteScroll';
 export {useTableRowStatus} from './plugins/rowStatus';
 export {useTableRowExpansion} from './plugins/rowExpansion';
 export {useTableTreeData, useTableTreeState} from './plugins/tree';
@@ -72,6 +83,9 @@ export type {
   ProportionalWidth,
   PixelWidth,
   TablePlugin,
+  TablePluginAccessibility,
+  TableAccessibilityModule,
+  TableAccessibilityMode,
   TableContextAction,
   TableContextActions,
   TableRenderProps,
@@ -83,6 +97,7 @@ export type {
   BaseTableProps,
   TableRenderContext,
   TableRowContext,
+  TablePluginRenderState,
 } from './types';
 export type {
   TableProps,
@@ -113,7 +128,10 @@ export type {
   TableSortEntry,
   TableSortState,
 } from './plugins/sortable';
-export type {TableSortableColumnConfig} from './types';
+export type {
+  TableSortableColumnConfig,
+  TableSortButtonDataAttributes,
+} from './types';
 export type {UseTablePaginationConfig} from './plugins/pagination';
 export type {
   UseTableColumnSettingsConfig,
@@ -127,6 +145,7 @@ export type {UseTableColumnResizeConfig} from './plugins/columnResize';
 export type {UseTableStickyColumnsConfig} from './plugins/stickyColumns';
 export type {UseTableRowExpansionConfig} from './plugins/rowExpansion';
 export type {UseTableRowIndexConfig} from './plugins/rowIndex';
+export type {UseTableInfiniteScrollConfig} from './plugins/infiniteScroll';
 export type {
   UseTableGroupedRowsConfig,
   UseTableGroupedRowsResult,

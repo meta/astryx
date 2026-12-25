@@ -23,6 +23,7 @@ import {NumberInput} from './NumberInput';
 import {defineTheme} from '../theme/defineTheme';
 import {generateThemeCSS} from '../theme/generateThemeRules';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 // jsdom cannot match `:focus-visible`: compare the ring's StyleX class hash.
 const RING = stylex
@@ -472,7 +473,7 @@ describe('NumberInput', () => {
       expect(input).toHaveAttribute('aria-valuetext', '$4,200');
     });
 
-    it('shows the raw numeric value while focused and restores formatting on blur', () => {
+    it('shows the plain number while focused and restores formatting on blur', () => {
       render(
         <NumberInput
           label="Revenue"
@@ -490,7 +491,7 @@ describe('NumberInput', () => {
       expect(input).toHaveValue('$1,234');
     });
 
-    it('preserves invalid pending text while focused, then restores the formatted true value', () => {
+    it('keeps a rejected draft unformatted at blur, with its rejection', () => {
       const onChange = vi.fn();
       render(
         <NumberInput
@@ -506,11 +507,12 @@ describe('NumberInput', () => {
       fireEvent.focus(input);
       fireEvent.change(input, {target: {value: '3.5'}});
       expect(input).toHaveValue('3.5');
-      expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(onChange).not.toHaveBeenCalledWith(3.5);
+      expect(input).not.toHaveAttribute('aria-invalid');
 
       fireEvent.blur(input);
-      expect(input).toHaveValue('3 items');
+      expect(input).toHaveValue('3.5');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it('does not call the formatter for an empty value', () => {
@@ -660,18 +662,16 @@ describe('NumberInput', () => {
       }
 
       expect(input).toHaveValue('1·234·567');
-      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input).not.toHaveAttribute('aria-invalid');
       expect(screen.getByTestId('committed')).toHaveTextContent('7');
 
       if (commit === 'blur') {
         await user.tab();
-        expect(input).toHaveValue('7');
-        expect(input).not.toHaveAttribute('aria-invalid');
       } else {
         await user.keyboard('{Enter}');
-        expect(input).toHaveValue('1·234·567');
-        expect(input).toHaveAttribute('aria-invalid', 'true');
       }
+      expect(input).toHaveValue('1·234·567');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
       expect(screen.getByTestId('committed')).toHaveTextContent('7');
     }
 
@@ -719,7 +719,8 @@ describe('NumberInput', () => {
       fireEvent.blur(input);
 
       expect(onChange).not.toHaveBeenCalled();
-      expect(input).toHaveValue('9');
+      expect(input).toHaveValue('1·234·567');
+      expect(input).toHaveAttribute('aria-valuenow', '9');
     });
 
     it('waits for IME composition to finish before committing', () => {
@@ -1009,7 +1010,7 @@ describe('NumberInput', () => {
       expect(input).toHaveValue('5');
     });
 
-    it('reverts an entry that is not a usable number', async () => {
+    it('keeps an entry that is not a usable number', async () => {
       const user = userEvent.setup();
       const handleChange = vi.fn();
       render(
@@ -1029,7 +1030,8 @@ describe('NumberInput', () => {
       await user.tab();
 
       expect(handleChange).not.toHaveBeenCalled();
-      expect(input).toHaveValue('');
+      expect(input).toHaveValue('12.5');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
     });
 
     it('rounds a fractional max inwards for an integer-only field', async () => {
@@ -1096,7 +1098,8 @@ describe('NumberInput', () => {
       await user.tab();
 
       expect(handleChange).not.toHaveBeenCalled();
-      expect(input).toHaveValue('');
+      expect(input).toHaveValue('10');
+      expect(input).toHaveAttribute('aria-invalid', 'true');
     });
   });
 
@@ -1269,7 +1272,7 @@ describe('NumberInput', () => {
   });
 
   describe('invalid typed input feedback (WCAG 3.3.1)', () => {
-    it('sets aria-invalid="true" when typed input is unparseable', async () => {
+    it('marks a fractional integer-only draft invalid at blur, not while typing', async () => {
       const user = userEvent.setup();
       render(
         <NumberInput
@@ -1282,9 +1285,10 @@ describe('NumberInput', () => {
 
       const input = screen.getByRole('spinbutton');
       await user.click(input);
-      // "3.5" is invalid when isIntegerOnly is set
       await user.type(input, '3.5');
+      expect(input).not.toHaveAttribute('aria-invalid');
 
+      await user.tab();
       expect(input).toHaveAttribute('aria-invalid', 'true');
     });
 
@@ -1295,11 +1299,12 @@ describe('NumberInput', () => {
       const input = screen.getByRole('spinbutton');
       await user.click(input);
       await user.type(input, '42');
+      await user.tab();
 
       expect(input).not.toHaveAttribute('aria-invalid');
     });
 
-    it('announces an alert message when typed input is invalid', async () => {
+    it('shows the invalid-number message as the field status at commit', async () => {
       const user = userEvent.setup();
       render(
         <NumberInput
@@ -1313,11 +1318,16 @@ describe('NumberInput', () => {
       const input = screen.getByRole('spinbutton');
       await user.click(input);
       await user.type(input, '3.5');
+      expect(screen.queryByText('Invalid number')).not.toBeInTheDocument();
 
-      expect(screen.getByRole('alert')).toHaveTextContent('Invalid number');
+      await user.keyboard('{Enter}');
+      const message = screen.getByText('Invalid number');
+      expect(input.getAttribute('aria-describedby')).toContain(
+        message.closest('[id]')!.id,
+      );
     });
 
-    it('resolves the invalid-number announcement from the i18n catalog', async () => {
+    it('resolves the invalid-number message from the i18n catalog', async () => {
       const user = userEvent.setup();
       render(
         <InternationalizationProvider
@@ -1337,19 +1347,23 @@ describe('NumberInput', () => {
       const input = screen.getByRole('spinbutton');
       await user.click(input);
       await user.type(input, '3.5');
+      await user.tab();
 
-      expect(screen.getByRole('alert')).toHaveTextContent('رقم غير صالح');
+      expect(screen.getByText('رقم غير صالح')).toBeInTheDocument();
     });
 
     it('does not announce an alert message when input is valid', async () => {
       const user = userEvent.setup();
-      render(<NumberInput label="Count" value={null} onChange={() => {}} />);
+      const {container} = render(
+        <NumberInput label="Count" value={null} onChange={() => {}} />,
+      );
 
       const input = screen.getByRole('spinbutton');
       await user.click(input);
       await user.type(input, '42');
+      await user.tab();
 
-      expect(screen.getByRole('alert')).toHaveTextContent('');
+      expect(container.querySelector('[role="alert"]')).toHaveTextContent('');
       expect(screen.queryByText('Invalid number')).not.toBeInTheDocument();
     });
   });
@@ -1824,17 +1838,18 @@ describe('NumberInput', () => {
 
       const input = screen.getByRole('spinbutton');
       const container = input.parentElement as HTMLElement;
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent('You need the Editor role');
+      const tooltip = () => getTooltip();
+      expect(tooltip()).toHaveTextContent('You need the Editor role');
 
       fireEvent.mouseEnter(container);
+      fireEvent.pointerMove(container);
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(tooltip()).toHaveAttribute('popover-open');
       });
 
       fireEvent.mouseLeave(container);
       await waitFor(() => {
-        expect(tooltip).not.toHaveAttribute('popover-open');
+        expect(tooltip()).not.toHaveAttribute('popover-open');
       });
     });
 
@@ -1850,11 +1865,11 @@ describe('NumberInput', () => {
         />,
       );
 
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       await user.tab();
       expect(screen.getByRole('spinbutton')).toHaveFocus();
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(tooltip()).toHaveAttribute('popover-open');
       });
     });
 
@@ -1909,7 +1924,7 @@ describe('NumberInput', () => {
         />,
       );
       const input = screen.getByRole('spinbutton');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(input.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2141,6 +2156,29 @@ describe('NumberInput stepping', () => {
     );
     fireEvent.keyDown(screen.getByRole('spinbutton'), {key: 'ArrowDown'});
     expect(onChange).toHaveBeenLastCalledWith(8);
+  });
+
+  it('steps an emptied draft from empty, not from the committed value', () => {
+    const onChange = vi.fn();
+    const {rerender} = render(
+      <NumberInput label="Amount" value={5} onChange={onChange} min={2} />,
+    );
+    const input = screen.getByRole('spinbutton');
+    fireEvent.change(input, {target: {value: ''}});
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(onChange).toHaveBeenLastCalledWith(2);
+
+    rerender(
+      <NumberInput label="Amount" value={5} onChange={onChange} max={8} />,
+    );
+    fireEvent.change(input, {target: {value: ''}});
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+    expect(onChange).toHaveBeenLastCalledWith(8);
+
+    rerender(<NumberInput label="Amount" value={5} onChange={onChange} />);
+    fireEvent.change(input, {target: {value: ''}});
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    expect(onChange).toHaveBeenLastCalledWith(0);
   });
 
   it('keeps generated values integral when isIntegerOnly is set', () => {
@@ -2950,6 +2988,7 @@ describe('NumberInput stepping', () => {
         const input = screen.getByRole('spinbutton');
 
         fireEvent.change(input, {target: {value: 'abc'}});
+        fireEvent.keyDown(input, {key: 'Enter'});
         expect(input).toHaveAttribute('aria-invalid', 'true');
         fireEvent.pointerDown(increment, mousePress);
         act(() => {
@@ -3196,5 +3235,371 @@ describe('NumberInput stepper padding coupling', () => {
     const css = generateThemeTestCSS(theme);
     expect(css).toContain('--_field-radius: 2px');
     expect(css).toContain('border-radius: 2px');
+  });
+});
+
+// =============================================================================
+// Family-aligned isLoading + changeAction (input-field family FR5/FR6)
+// =============================================================================
+
+describe('NumberInput changeAction and isLoading', () => {
+  function createDeferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>(r => {
+      resolve = r;
+    });
+    return {promise, resolve};
+  }
+
+  function DeferredOwner({
+    initialValue,
+    onSave,
+    hasClear,
+  }: {
+    initialValue: number | null;
+    onSave: (value: number | null) => Promise<void>;
+    hasClear?: true;
+  }) {
+    const [value, setValue] = useState<number | null>(initialValue);
+    const handleSave = async (next: number | null) => {
+      await onSave(next);
+      setValue(next);
+    };
+    if (hasClear) {
+      return (
+        <NumberInput
+          label="Seats"
+          value={value}
+          hasClear
+          hasNumberSteppers
+          onChange={() => {}}
+          changeAction={handleSave}
+        />
+      );
+    }
+    return (
+      <NumberInput
+        label="Seats"
+        value={value ?? 0}
+        hasNumberSteppers
+        onChange={() => {}}
+        changeAction={handleSave}
+      />
+    );
+  }
+
+  it('shows a spinner and aria-busy when isLoading is true', () => {
+    render(
+      <NumberInput label="Amount" value={42} onChange={vi.fn()} isLoading />,
+    );
+    const input = screen.getByRole('spinbutton');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelector('.astryx-spinner')).toBeInTheDocument();
+  });
+
+  it('does not show spinner or aria-busy when value is NaN at rest', () => {
+    render(<NumberInput label="Amount" value={NaN} onChange={vi.fn()} />);
+    const input = screen.getByRole('spinbutton');
+    expect(input).not.toHaveAttribute('aria-busy');
+    expect(document.querySelector('.astryx-spinner')).toBeNull();
+  });
+
+  it('runs changeAction after onChange for typed input on blur', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={1}
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(input, {target: {value: '15'}});
+    fireEvent.blur(input);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(15);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(15);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange for typed input on Enter', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={1}
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(input, {target: {value: '25'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(25);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(25);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange on stepper buttons', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={5}
+        hasNumberSteppers
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const incrementButton = screen.getByLabelText(/increment/i);
+    fireEvent.click(incrementButton);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(6);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(6);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange on clear button with null', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={5}
+        hasClear
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const clearButton = screen.getByLabelText(/clear/i);
+    fireEvent.click(clearButton);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange when held stepper is released', async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const onChange = vi.fn(() => calls.push('onChange'));
+      const changeAction = vi.fn(async () => {
+        calls.push('changeAction');
+      });
+
+      render(
+        <NumberInput
+          label="Amount"
+          value={5}
+          hasNumberSteppers
+          onChange={onChange}
+          changeAction={changeAction}
+        />,
+      );
+
+      const increment = screen.getByLabelText(/increment/i);
+      const mousePress = {button: 0, pointerId: 1, pointerType: 'mouse'};
+
+      fireEvent.pointerDown(increment, mousePress);
+      act(() => {
+        vi.advanceTimersByTime(500 + 250);
+      });
+      fireEvent.pointerUp(increment, mousePress);
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(7);
+      expect(changeAction).toHaveBeenCalledExactlyOnceWith(7);
+      expect(calls).toEqual(['onChange', 'changeAction']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs changeAction after onChange when draft is emptied on blur and Enter', async () => {
+    // 1. Emptied on blur
+    const blurCalls: string[] = [];
+    const onBlurChange = vi.fn(() => blurCalls.push('onChange'));
+    const onBlurAction = vi.fn(async () => {
+      blurCalls.push('changeAction');
+    });
+
+    const {unmount} = render(
+      <NumberInput
+        label="Amount"
+        value={10}
+        hasClear
+        onChange={onBlurChange}
+        changeAction={onBlurAction}
+      />,
+    );
+
+    const blurInput = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(blurInput, {target: {value: ''}});
+    fireEvent.blur(blurInput);
+
+    expect(onBlurChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onBlurAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(blurCalls).toEqual(['onChange', 'changeAction']);
+
+    unmount();
+
+    // 2. Emptied on Enter
+    const enterCalls: string[] = [];
+    const onEnterChange = vi.fn(() => enterCalls.push('onChange'));
+    const onEnterAction = vi.fn(async () => {
+      enterCalls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={10}
+        hasClear
+        onChange={onEnterChange}
+        changeAction={onEnterAction}
+      />,
+    );
+
+    const enterInput = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(enterInput, {target: {value: ''}});
+    fireEvent.keyDown(enterInput, {key: 'Enter'});
+
+    expect(onEnterChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onEnterAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(enterCalls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('presents proposed value optimistically while changeAction is pending', async () => {
+    const deferred = createDeferred();
+    const onSave = vi.fn(async () => deferred.promise);
+
+    render(<DeferredOwner initialValue={2} onSave={onSave} />);
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    const increment = screen.getByLabelText(/increment/i);
+
+    expect(input.value).toBe('2');
+    expect(input).toHaveAttribute('aria-valuenow', '2');
+    expect(input).not.toHaveAttribute('aria-busy');
+
+    // Step 1: 2 -> 3
+    fireEvent.click(increment);
+
+    expect(input.value).toBe('3');
+    expect(input).toHaveAttribute('aria-valuenow', '3');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(onSave).toHaveBeenCalledWith(3);
+
+    // Step 2 during in-flight action: advances from 3 -> 4
+    fireEvent.click(increment);
+    expect(input.value).toBe('4');
+    expect(input).toHaveAttribute('aria-valuenow', '4');
+
+    // Settle async save
+    await act(async () => {
+      deferred.resolve();
+    });
+
+    expect(input).not.toHaveAttribute('aria-busy');
+  });
+
+  it.each([
+    ['without formatValue', undefined, undefined],
+    ['with formatValue', (value: number) => `${value} seats`, '3 seats'],
+  ] as const)(
+    'submits the proposed number while a save is pending, %s',
+    async (_name, formatValue, valueText) => {
+      const deferred = createDeferred();
+      const submitted: (FormDataEntryValue | null)[] = [];
+      function PendingForm() {
+        const [value, setValue] = useState(2);
+        return (
+          <form
+            data-testid="form"
+            onSubmit={event => {
+              event.preventDefault();
+              submitted.push(new FormData(event.currentTarget).get('seats'));
+            }}>
+            <NumberInput
+              label="Seats"
+              htmlName="seats"
+              value={value}
+              formatValue={formatValue}
+              hasNumberSteppers
+              onChange={() => {}}
+              changeAction={async next => {
+                await deferred.promise;
+                setValue(next);
+              }}
+            />
+          </form>
+        );
+      }
+      render(<PendingForm />);
+      const input = screen.getByRole<HTMLInputElement>('spinbutton');
+
+      fireEvent.click(screen.getByLabelText(/increment/i));
+      expect(input).toHaveAttribute('aria-busy', 'true');
+      expect(input).toHaveAttribute('aria-valuenow', '3');
+      if (valueText == null) {
+        expect(input).not.toHaveAttribute('aria-valuetext');
+      } else {
+        expect(input).toHaveAttribute('aria-valuetext', valueText);
+      }
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3']);
+
+      await act(async () => {
+        deferred.resolve();
+      });
+      expect(input).not.toHaveAttribute('aria-busy');
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3', '3']);
+    },
+  );
+
+  it('does not show duplicate spinners when both isLoading and changeAction are active', () => {
+    const deferred = createDeferred();
+    render(
+      <NumberInput
+        label="Amount"
+        value={2}
+        isLoading
+        hasNumberSteppers
+        onChange={vi.fn()}
+        changeAction={async () => deferred.promise}
+      />,
+    );
+
+    const increment = screen.getByLabelText(/increment/i);
+    fireEvent.click(increment);
+
+    const spinners = document.querySelectorAll('.astryx-spinner');
+    expect(spinners).toHaveLength(1);
   });
 });

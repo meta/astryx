@@ -4,13 +4,15 @@
 
 /**
  * @file NumberInput.tsx
- * @input Uses React, useId, useState, useMemo, useCallback, useEffect, Field, Icon, InputGroupContext
- * @output Exports NumberInput component, NumberInputProps; optional steppers are hidden on coarse pointers, and a held one repeats into the draft
+ * @input Uses React, useId, useState, useMemo, useCallback, useEffect, useTransition, useOptimistic, Field, Icon, Spinner, InputGroupContext, useBusyAnnouncement
+ * @output Exports NumberInput component, NumberInputProps, NumberInputEntryError, EntryErrorBehavior; optional steppers are hidden on coarse pointers, and a held one repeats into the draft
  * @position Core implementation; consumed by index.ts, tested by NumberInput.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/NumberInput/numberParser.ts (locale-aware parsing)
  * - /packages/core/src/NumberInput/numberInputCommit.ts (draft commit policy)
+ * - /packages/core/src/Field/useEntryErrorReport.ts (rejection status, alert, and report)
+ * - /packages/core/src/Field/useValueReplacesEntry.ts (when a new value replaces a kept draft)
  * - /packages/core/src/NumberInput/NumberInput.doc.mjs (props table, features, implementation notes)
  * - /packages/core/src/NumberInput/NumberInput.test.tsx (tests for new/changed behavior)
  * - /packages/core/src/NumberInput/index.ts (exports if types change)
@@ -26,6 +28,8 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useTransition,
+  useOptimistic,
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
@@ -36,7 +40,6 @@ import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
-  sizeVars,
   spacingVars,
   typographyVars,
   typeScaleVars,
@@ -52,19 +55,28 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
+import {Spinner} from '../Spinner/Spinner';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {VisuallyHidden} from '../VisuallyHidden';
 import {useTooltip} from '../Tooltip';
-import {getInputARIA} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {lockSelection, locksSelectionFor} from '../utils/selectionLock';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
+import {
+  inputRowSizeStyles,
+  inputRowStepperSizeStyles,
+} from '../Field/inputStyles.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {useInputContainer} from '../hooks/useInputContainer';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
+import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
 
@@ -206,17 +218,7 @@ const styles = stylex.create({
   },
 });
 
-const sizeStyles = stylex.create({
-  sm: {
-    height: sizeVars['--size-element-sm'],
-  },
-  md: {
-    height: sizeVars['--size-element-md'],
-  },
-  lg: {
-    height: sizeVars['--size-element-lg'],
-  },
-});
+const sizeStyles = inputRowSizeStyles;
 
 export type NumberInputSize = keyof typeof sizeStyles;
 
@@ -228,7 +230,11 @@ export type {
   InputStatus as NumberInputStatus,
   InputStatusType as NumberInputStatusType,
 } from '../Field';
-import {isImeKeyEvent, mergeProps, mergeRefs} from '../utils';
+export type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
+import type {EntryErrorBehavior} from '../FormLayout/FormLayoutContext';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {mergeRefs} from '../utils/mergeRefs';
 import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
@@ -238,15 +244,57 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {useLocale} from '../i18n';
 import {formatEditableNumber} from './numberParser';
-import {parseNumberInput, resolveNumberInputCommit} from './numberInputCommit';
+import {
+  getNumberInputRejection,
+  type NumberInputRejection,
+  parseNumberInput,
+  resolveNumberInputCommit,
+} from './numberInputCommit';
+import {
+  isSameEntryError,
+  useEntryErrorReport,
+} from '../Field/useEntryErrorReport';
+import {useValueReplacesEntry} from '../Field/useValueReplacesEntry';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
+import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/NumberInput/NumberInput.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
+
+/**
+ * Why a NumberInput rejects the text that a person typed. The field reports
+ * it through `onEntryErrorChange`, so the app can word its own message.
+ */
+export interface NumberInputEntryError {
+  /**
+   * The reason, independent of the locale:
+   * - `'unreadable'`: text that is not a number
+   * - `'fractional'`: a number with a fraction in an `isIntegerOnly` field
+   * - `'outOfRange'`: any number while `min` is above `max`, so no number fits
+   */
+  kind: 'unreadable' | 'fractional' | 'outOfRange';
+  /** The typed text. */
+  text: string;
+  /** The number that the text names. It is set for `fractional` and `outOfRange`. */
+  value?: number;
+}
+
+function toEntryError(
+  text: string,
+  rejection: NumberInputRejection | null,
+): NumberInputEntryError | null {
+  if (rejection == null) {
+    return null;
+  }
+  return rejection.kind === 'unreadable'
+    ? {kind: 'unreadable', text}
+    : {kind: rejection.kind, text, value: rejection.value};
+}
 
 interface NumberInputPropsBase extends Omit<
   FieldInputBaseProps,
@@ -277,6 +325,11 @@ interface NumberInputPropsBase extends Omit<
    * @default false
    */
   isRequired?: boolean;
+  /**
+   * Whether the input is in a loading state. Shows a loading spinner and sets aria-busy.
+   * @default false
+   */
+  isLoading?: boolean;
   /**
    * Whether the input is disabled.
    * @default false
@@ -327,8 +380,67 @@ interface NumberInputPropsBase extends Omit<
    * Status indicator for the input.
    * When set, displays a colored border and status icon.
    * If message is provided, displays a floating message box below the input.
+   *
+   * When Enter or blur keeps typed text that cannot commit, the field shows
+   * its own error message in place of `status`. An `error` status with a
+   * message shows instead of the field's message. A `warning` or `success`
+   * status, or an `error` status without a message, never replaces it.
+   * Inside an InputGroup, the field's own error message shows below the
+   * group, as the group's status, unless the group has an `error`
+   * status with a message or an earlier field of the group already shows its
+   * rejection there.
    */
   status?: InputStatus;
+  /**
+   * Called each time the field's rejection of typed text changes, with `null`
+   * when the rejection ends. A typed number is complete only at commit, so a
+   * rejection starts only at Enter or blur, never while a person types.
+   * `kind` is `'unreadable'` (text that is not a number), `'fractional'` (a
+   * fraction in an `isIntegerOnly` field), or `'outOfRange'` (any number
+   * while `min` is above `max`). `text` is the typed text, and `value` is the
+   * number it names, for `'fractional'` and `'outOfRange'`. A number outside
+   * an ordinary range clamps at commit, so it is not a rejection.
+   *
+   * It also runs when an edit makes the text valid or empty, when a new
+   * `value`, `min`, `max`, or `isIntegerOnly` changes or ends the rejection,
+   * and when disabling the field drops the text, and never twice for the same
+   * rejection. It reports `null` when the field unmounts while a rejection
+   * stands. Passing it lets an `error` `status` word the rejection.
+   *
+   * @example
+   * ```
+   * const [entryError, setEntryError] = useState<NumberInputEntryError | null>(null);
+   * <NumberInput
+   *   label="Seats"
+   *   value={seats}
+   *   onChange={setSeats}
+   *   isIntegerOnly
+   *   onEntryErrorChange={setEntryError}
+   *   status={
+   *     entryError?.kind === 'fractional'
+   *       ? {type: 'error', message: 'Enter a whole number of seats'}
+   *       : undefined
+   *   }
+   * />
+   * ```
+   */
+  onEntryErrorChange?: (error: NumberInputEntryError | null) => void;
+  /**
+   * When the field shows its own entry error: typed text that it rejects,
+   * which `onEntryErrorChange` reports. It sets when the error shows, not when
+   * validation runs, so it is not React Aria's `validationBehavior` (native
+   * versus ARIA validation). It does not change a caller's `status`.
+   *
+   * A typed number is complete only at Enter or blur, so both values behave
+   * the same: `'complete'` and `'blur-or-enter'` show the message,
+   * `aria-invalid`, the invalid styling, the announcement, and the
+   * `onEntryErrorChange` report together at Enter or blur, never while a
+   * person types. An edit that makes the text valid or empty clears the error
+   * at once.
+   *
+   * @default the nearest FormLayout's `defaultEntryErrorBehavior`, else `'complete'`
+   */
+  entryErrorBehavior?: EntryErrorBehavior;
   /**
    * How the status message is placed relative to the input.
    * - 'attached': message overlaps directly below the input (bordered treatment)
@@ -396,7 +508,8 @@ interface NumberInputPropsBase extends Omit<
   step?: number | null;
   /**
    * Formats the committed value while the input is not being edited.
-   * The raw numeric value is shown on focus so it remains editable.
+   * The plain number, with the locale's decimal separator, is shown on focus
+   * so it remains editable.
    */
   formatValue?: (value: number) => string;
   /**
@@ -447,11 +560,16 @@ interface NumberInputPropsBase extends Omit<
 type NumberInputPropsNonClearable = NumberInputPropsBase & {
   hasClear?: false;
   onChange: (value: number) => void;
+  /**
+   * Action to perform when the value changes. Supports async actions with optimistic updates.
+   */
+  changeAction?: (value: number) => void | Promise<void>;
 };
 
 type NumberInputPropsClearable = NumberInputPropsBase & {
   /**
-   * Whether to show a clear button when a value is set.
+   * Whether to show a clear button when a value is set and the field is
+   * editable (not disabled or read-only).
    * When clicked, resets the value to null and returns focus to the input.
    *
    * When enabled, the `onChange` callback type widens to also accept `null`,
@@ -459,6 +577,11 @@ type NumberInputPropsClearable = NumberInputPropsBase & {
    */
   hasClear: true;
   onChange: (value: number | null) => void;
+  /**
+   * Action to perform when the value changes. Supports async actions with optimistic updates.
+   * When clearable, the action may receive null when cleared.
+   */
+  changeAction?: (value: number | null) => void | Promise<void>;
 };
 
 export type NumberInputProps =
@@ -597,9 +720,15 @@ export function NumberInput({
   startIcon,
   labelIcon,
   status,
+  onEntryErrorChange,
+  // Both values show a typed number's rejection only at Enter or blur. The
+  // field reads neither the prop nor a form default.
+  entryErrorBehavior: _entryErrorBehavior,
   statusVariant = 'attached',
   size: sizeProp,
   onChange,
+  changeAction,
+  isLoading = false,
   value,
   placeholder,
   labelTooltip,
@@ -651,9 +780,32 @@ export function NumberInput({
   const unitsID = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  useMobileKeyboard(inputRef, {tapAreaRef: containerRef});
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
+
+  const [, startTransition] = useTransition();
+  const [optimisticValue, setOptimisticValue] = useOptimistic(value);
+  const effectiveValue = optimisticValue;
+  const isBusy = isLoading || !Object.is(optimisticValue, value);
+  useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
+
+  const runChangeAction = useCallback(
+    (nextValue: number | null) => {
+      if (!changeAction) {
+        return;
+      }
+      const action = changeAction as (
+        value: number | null,
+      ) => void | Promise<void>;
+      startTransition(async () => {
+        setOptimisticValue(nextValue);
+        await action(nextValue);
+      });
+    },
+    [changeAction, setOptimisticValue],
+  );
 
   // Pending input while user is typing (null = show formatted value)
   const [pendingInput, setPendingInput] = useState<string | null>(null);
@@ -666,13 +818,81 @@ export function NumberInput({
   }
   const [isFocused, setIsFocused] = useState(false);
 
+  // A number has no fixed length, so only Enter or blur shows a rejection.
+  const [shownRejection, setShownRejection] =
+    useState<NumberInputEntryError | null>(null);
+  // While blur keeps a rejected draft, a hidden input posts the committed
+  // number, so the form value does not change.
+  const [isDraftKeptAtBlur, setIsDraftKeptAtBlur] = useState(false);
+  const rejectionRules = useMemo(
+    () => ({min, max, isIntegerOnly, locale}),
+    [isIntegerOnly, locale, max, min],
+  );
+  // A field that turns disabled drops its draft during render, so no
+  // rejection shows or returns once it is editable again.
+  if (
+    isDisabled &&
+    (pendingInput !== null || shownRejection !== null || isDraftKeptAtBlur)
+  ) {
+    setPendingInput(null);
+    setShownRejection(null);
+    setIsDraftKeptAtBlur(false);
+  }
+  // A new value replaces a rejected or blur-kept draft. Each Enter or blur
+  // that keeps a draft sets a new rejection, so a value that arrives with it
+  // keeps the draft.
+  const isValueReplacing = useValueReplacesEntry(value, shownRejection);
+  let isDraftReplaced = false;
+  if (isValueReplacing && (shownRejection !== null || isDraftKeptAtBlur)) {
+    setPendingInput(null);
+    setShownRejection(null);
+    setIsDraftKeptAtBlur(false);
+    isDraftReplaced = true;
+  }
+  // New rules judge a rejected draft again, unless a new value replaced it in
+  // the same update.
+  const [judgedRules, setJudgedRules] = useState(rejectionRules);
+  if (judgedRules !== rejectionRules) {
+    setJudgedRules(rejectionRules);
+    if (!isDraftReplaced && shownRejection !== null && pendingInput !== null) {
+      const rejection = toEntryError(
+        pendingInput,
+        getNumberInputRejection(pendingInput, rejectionRules),
+      );
+      if (!isSameEntryError(rejection, shownRejection)) {
+        setShownRejection(rejection);
+      }
+    }
+  }
+  const entryError = isDisabled ? null : shownRejection;
+
+  // A held stepper shows a value on the grid, so it shows no rejection.
+  const shownEntryError = holdDraft === null ? entryError : null;
+  const invalidNumberMessage = t('@astryx.numberInput.invalidNumber');
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: shownEntryError != null ? invalidNumberMessage : null,
+      status,
+      isStatusAnnounced: !inputGroup,
+      callerErrorPrecedence: 'always',
+      onEntryErrorChange,
+    });
+
+  const endDraft = useCallback(() => {
+    setPendingInput(null);
+    setShownRejection(null);
+    setIsDraftKeptAtBlur(false);
+    reportEntryError(null);
+  }, [reportEntryError]);
+
   // Disabled-reason tooltip. The tooltip listeners attach to the input container (which already exists) and
   // the input stays perceivable via aria-disabled instead of the native
   // disabled attribute. The field is made read-only so it can't be typed into,
   // and value mutation is blocked by the isDisabled guard in the handlers.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
-  // A disabled field keeps its tab stop but, like a natively disabled one,
-  // runs no caller event handler other than focus and blur (`spec:AST-085` FR2).
+  // A disabled field keeps its tab stop but, like a natively disabled one, runs
+  // no caller event handler other than focus and blur.
   const fieldProps = withholdCallerHandlers(rest, isDisabled);
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -684,7 +904,7 @@ export function NumberInput({
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
     useInputStatusIcon({
-      status,
+      status: fieldStatus,
       statusVariant,
       isInGroup: !!inputGroup,
     });
@@ -695,7 +915,7 @@ export function NumberInput({
       description ? descriptionID : null,
       // The status message element is rendered by Field, which is skipped
       // inside an InputGroup — only reference it when it actually exists.
-      !inputGroup && statusVariant !== 'tooltip' && status?.message
+      !inputGroup && statusVariant !== 'tooltip' && fieldStatus?.message
         ? statusMessageID
         : null,
       // The tooltip variant renders no message box; describe the input by the
@@ -719,14 +939,15 @@ export function NumberInput({
   );
 
   const formattedValue = useMemo(() => {
-    if (value == null) {
+    if (effectiveValue == null) {
       return '';
     }
-    return formatValue?.(value) ?? String(value);
-  }, [formatValue, value]);
+    return formatValue?.(effectiveValue) ?? String(effectiveValue);
+  }, [effectiveValue, formatValue]);
 
   // Preserve pending text while editing. Otherwise show the formatted value
-  // at rest and the raw numeric value while focused so it remains editable.
+  // at rest and, while focused, the plain number with the locale's decimal
+  // separator so it remains editable.
   const displayValue = useMemo(() => {
     if (holdDraft !== null) {
       return formatEditableNumber(holdDraft, locale);
@@ -734,23 +955,31 @@ export function NumberInput({
     if (pendingInput !== null) {
       return pendingInput;
     }
-    if (value == null) {
+    if (effectiveValue == null) {
       return '';
     }
-    return isFocused ? formatEditableNumber(value, locale) : formattedValue;
-  }, [formattedValue, holdDraft, isFocused, locale, pendingInput, value]);
+    return isFocused
+      ? formatEditableNumber(effectiveValue, locale)
+      : formattedValue;
+  }, [
+    effectiveValue,
+    formattedValue,
+    holdDraft,
+    isFocused,
+    locale,
+    pendingInput,
+  ]);
 
-  // Check if current pending input is valid (for styling purposes)
-  const isInputValid = useMemo(() => {
-    // A held value is a step on the grid, so it is always valid.
-    if (holdDraft !== null) {
-      return true;
-    }
-    if (pendingInput === null || !pendingInput.trim()) {
-      return true;
-    }
-    return parseInput(pendingInput) !== null;
-  }, [holdDraft, pendingInput, parseInput]);
+  // The form value is the number the field shows with no draft. While an
+  // Action is pending, that is the optimistic value. With `formatValue` it is
+  // the raw number; otherwise the plain number at rest and the
+  // locale-formatted number while focused.
+  const hiddenFormValue =
+    effectiveValue == null
+      ? ''
+      : !formatValue && isFocused
+        ? formatEditableNumber(effectiveValue, locale)
+        : String(effectiveValue);
 
   // Keep the whole text edit as a draft until an explicit commit boundary.
   const handleInputChange = useCallback(
@@ -761,12 +990,22 @@ export function NumberInput({
       if (isDisabled || isReadOnly) {
         return;
       }
-      setPendingInput(e.target.value);
+      const text = e.target.value;
+      setPendingInput(text);
+      setIsDraftKeptAtBlur(false);
+      // A shown rejection stays while the draft stays wrong, and ends once
+      // the draft is valid or empty.
+      if (
+        shownRejection !== null &&
+        getNumberInputRejection(text, rejectionRules) === null
+      ) {
+        setShownRejection(null);
+        reportEntryError(null);
+      }
     },
-    [isDisabled, isReadOnly],
+    [isDisabled, isReadOnly, rejectionRules, reportEntryError, shownRejection],
   );
 
-  // Handle focus
   // Tab into the field selects its text so typing replaces it. With
   // `formatValue` the text at rest differs from the editable text, and putting
   // the editable text in the input after focus collapses that selection to the
@@ -779,7 +1018,9 @@ export function NumberInput({
       const input = e.currentTarget;
       const editableText =
         pendingInput ??
-        (value == null ? '' : formatEditableNumber(value, locale));
+        (effectiveValue == null
+          ? ''
+          : formatEditableNumber(effectiveValue, locale));
       const shouldReselect =
         input.value.length > 0 &&
         input.value !== editableText &&
@@ -794,7 +1035,7 @@ export function NumberInput({
         input.setSelectionRange(0, input.value.length);
       }
     },
-    [onFocus, pendingInput, value, locale],
+    [effectiveValue, locale, onFocus, pendingInput],
   );
 
   const commitPendingInput = useCallback(
@@ -804,16 +1045,30 @@ export function NumberInput({
       }
       if (isDisabled) {
         // A field disabled mid-entry commits nothing; its draft is dropped, as
-        // a natively disabled field's was (spec:AST-085 FR2).
-        setPendingInput(null);
+        // a natively disabled field's was.
+        endDraft();
         return;
       }
 
+      // A draft that cannot commit stays in the field with its rejection.
+      const rejection = toEntryError(
+        pendingInput,
+        getNumberInputRejection(pendingInput, rejectionRules),
+      );
+      if (rejection != null) {
+        setShownRejection(rejection);
+        reportEntryError(rejection);
+        if (trigger === 'blur') {
+          setIsDraftKeptAtBlur(true);
+        }
+        return;
+      }
+      setShownRejection(null);
+      setIsDraftKeptAtBlur(false);
+      reportEntryError(null);
+
       const decision = resolveNumberInputCommit(pendingInput, {
-        min,
-        max,
-        isIntegerOnly,
-        locale,
+        ...rejectionRules,
         hasClear: !!hasClear,
       });
       if (
@@ -824,23 +1079,28 @@ export function NumberInput({
       }
 
       if (decision.type === 'clear') {
-        if (hasClear && value != null) {
+        if (hasClear && effectiveValue != null) {
           onChange(null);
+          runChangeAction(null);
         }
-      } else if (decision.type === 'commit' && decision.value !== value) {
+      } else if (
+        decision.type === 'commit' &&
+        decision.value !== effectiveValue
+      ) {
         onChange(decision.value);
+        runChangeAction(decision.value);
       }
     },
     [
+      effectiveValue,
+      endDraft,
       hasClear,
       isDisabled,
-      isIntegerOnly,
-      locale,
-      max,
-      min,
       onChange,
       pendingInput,
-      value,
+      rejectionRules,
+      reportEntryError,
+      runChangeAction,
     ],
   );
 
@@ -856,13 +1116,13 @@ export function NumberInput({
 
   const valueForStepping = useMemo(() => {
     if (pendingInput === null) {
-      return value ?? null;
+      return effectiveValue ?? null;
     }
     if (pendingInput.trim() === '') {
       return null;
     }
-    return parseInput(pendingInput) ?? value ?? null;
-  }, [parseInput, pendingInput, value]);
+    return parseInput(pendingInput) ?? effectiveValue ?? null;
+  }, [effectiveValue, parseInput, pendingInput]);
 
   const getNextValue = useCallback(
     (direction: StepDirection) =>
@@ -888,12 +1148,21 @@ export function NumberInput({
       if (nextValue == null) {
         return;
       }
-      setPendingInput(null);
-      if (nextValue !== value) {
+      endDraft();
+      if (nextValue !== effectiveValue) {
         onChange(nextValue);
+        runChangeAction(nextValue);
       }
     },
-    [getNextValue, isDisabled, isReadOnly, onChange, value],
+    [
+      effectiveValue,
+      endDraft,
+      getNextValue,
+      isDisabled,
+      isReadOnly,
+      onChange,
+      runChangeAction,
+    ],
   );
 
   // A held stepper repeats into its own draft and commits once, when the hold
@@ -1051,9 +1320,10 @@ export function NumberInput({
     if (hold.isFrozen || isDisabled || isReadOnly) {
       return;
     }
-    setPendingInput(null);
-    if (hold.held !== value) {
+    endDraft();
+    if (hold.held !== effectiveValue) {
       onChange(hold.held);
+      runChangeAction(hold.held);
     }
   };
 
@@ -1149,8 +1419,9 @@ export function NumberInput({
     (e?: React.MouseEvent<HTMLButtonElement>) => {
       if (hasClear) {
         onChange(null);
+        runChangeAction(null);
       }
-      setPendingInput(null);
+      endDraft();
       if (!e || e.detail === 0) {
         inputRef.current?.focus();
       } else {
@@ -1162,7 +1433,7 @@ export function NumberInput({
         inputRef.current?.focus({preventScroll: true});
       }
     },
-    [hasClear, onChange],
+    [endDraft, hasClear, onChange, runChangeAction],
   );
 
   // Focus input when clicking anywhere on the wrapper (icons, padding, etc.)
@@ -1175,6 +1446,7 @@ export function NumberInput({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
       ref={el => {
         containerRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
@@ -1184,24 +1456,29 @@ export function NumberInput({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('number-input', {
           size,
-          status: status?.type ?? null,
+          status: fieldStatus?.type ?? null,
           disabled: isDisabled ? 'disabled' : null,
           readonly: isReadOnly ? 'readonly' : null,
         }),
         stylex.props(
           inputWrapperStyles.base,
+          inputWrapperStyles.textField,
           styles.wrapper,
           hasNumberSteppers && styles.wrapperWithNumberSteppers,
           sizeStyles[size],
+          hasNumberSteppers && inputRowStepperSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.ring,
-          status && inputStatusBorderStyles[status.type],
-          status && !isDisabled && inputStatusHoverShadowStyles[status.type],
-          status && inputStatusFocusWithinStyles[status.type],
+          fieldStatus && inputStatusBorderStyles[fieldStatus.type],
+          fieldStatus &&
+            !isDisabled &&
+            inputStatusHoverShadowStyles[fieldStatus.type],
+          fieldStatus && inputStatusFocusWithinStyles[fieldStatus.type],
           inputGroup && groupStyles.inGroup,
           controlXstyle,
         ),
@@ -1211,10 +1488,13 @@ export function NumberInput({
       {startIcon && renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
       {inputGroup && <VisuallyHidden id={inputLabelID}>{label}</VisuallyHidden>}
       <input
+        {...fieldEditorProps}
         {...fieldProps}
         ref={mergedInputRef}
         id={id}
-        name={isDisabled || formatValue ? undefined : htmlName}
+        name={
+          isDisabled || formatValue || isDraftKeptAtBlur ? undefined : htmlName
+        }
         type="text"
         inputMode={isIntegerOnly ? 'numeric' : 'decimal'}
         role="spinbutton"
@@ -1225,20 +1505,21 @@ export function NumberInput({
         onBlur={handleBlur}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        // A disabled input keeps its place in the tab order (spec:AST-085):
-        // aria-disabled instead of the native attribute, with readOnly + the
-        // handler guards keeping the value from changing.
+        // A disabled input keeps its place in the tab order: aria-disabled
+        // instead of the native attribute, with readOnly + the handler guards
+        // keeping the value from changing.
         aria-disabled={isDisabled ? 'true' : undefined}
         readOnly={isReadOnly || isDisabled || undefined}
         autoFocus={hasAutoFocus}
         data-autofocus={hasAutoFocus || undefined}
         aria-valuemin={min ?? undefined}
         aria-valuemax={max ?? undefined}
-        // The ARIA value and hidden form input expose the committed value;
-        // pendingInput is still an uncommitted edit and may be invalid.
-        aria-valuenow={value ?? undefined}
+        // While an Action is pending, the ARIA value and the hidden form input
+        // expose the optimistic value, else the committed value. They never expose
+        // pendingInput: it is an uncommitted edit and can be invalid.
+        aria-valuenow={effectiveValue ?? undefined}
         aria-valuetext={
-          value == null || !formatValue ? undefined : formattedValue
+          effectiveValue == null || !formatValue ? undefined : formattedValue
         }
         aria-describedby={
           [ariaDescribedByProp, ariaDescribedBy].filter(Boolean).join(' ') ||
@@ -1246,21 +1527,20 @@ export function NumberInput({
         }
         aria-required={isEffectivelyRequired ? 'true' : undefined}
         aria-invalid={
-          status?.type === 'error' || !isInputValid ? 'true' : undefined
+          fieldStatus?.type === 'error' || shownEntryError != null
+            ? 'true'
+            : undefined
         }
+        aria-busy={isBusy || undefined}
         aria-labelledby={inputLabelledBy}
         {...stylex.props(
           styles.input,
           isDisabled && styles.inputDisabled,
-          !isInputValid && styles.inputInvalid,
+          shownEntryError != null && styles.inputInvalid,
         )}
       />
-      {formatValue && htmlName && !isDisabled && (
-        <input
-          type="hidden"
-          name={htmlName}
-          value={value == null ? '' : String(value)}
-        />
+      {htmlName && !isDisabled && (formatValue || isDraftKeptAtBlur) && (
+        <input type="hidden" name={htmlName} value={hiddenFormValue} />
       )}
       {units && (
         <span id={unitsID} {...stylex.props(styles.units)}>
@@ -1268,14 +1548,18 @@ export function NumberInput({
         </span>
       )}
       {/*
-        Live region announcing invalid typed input to assistive technology.
-        The value silently reverts on blur, so without this a screen-reader
-        user would get no feedback that their entry was rejected (WCAG 3.3.1).
+        Announces the rejection message that no status announces. The field
+        status, or the group status of a grouped field, announces the rest.
       */}
-      <VisuallyHidden as="div" role="alert" aria-live="assertive">
-        {!isInputValid ? t('@astryx.numberInput.invalidNumber') : ''}
+      <VisuallyHidden
+        as="div"
+        role="alert"
+        aria-live="assertive"
+        ref={alertRef}>
+        {alertMessage}
       </VisuallyHidden>
-      {hasClear && value != null && !isDisabled && !isReadOnly && (
+      {isBusy && <Spinner size="sm" aria-hidden="true" />}
+      {hasClear && effectiveValue != null && !isDisabled && !isReadOnly && (
         <InputClearButton
           label={t('@astryx.numberInput.clearLabel', {label})}
           onClick={handleClear}
@@ -1312,18 +1596,21 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canIncrement) {
                 return;
               }
               inputRef.current?.focus();
               stepValue(1);
             }}
-            {...stylex.props(
-              styles.numberStepperButton,
-              interactionOverlayStyles.backgroundImage,
-              (isDisabled || isReadOnly || !canIncrement) &&
-                styles.numberStepperButtonDisabled,
+            {...mergeProps(
+              themeProps('number-input-stepper', {direction: 'increment'}),
+              stylex.props(
+                styles.numberStepperButton,
+                interactionOverlayStyles.backgroundImage,
+                (isDisabled || isReadOnly || !canIncrement) &&
+                  styles.numberStepperButtonDisabled,
+              ),
             )}>
             <Icon
               icon="numberInput:stepperDown"
@@ -1360,19 +1647,22 @@ export function NumberInput({
                 return;
               }
               // An aria-disabled stepper does nothing, as a natively disabled
-              // one did (spec:AST-085 FR2).
+              // one did.
               if (isDisabled || isReadOnly || !canDecrement) {
                 return;
               }
               inputRef.current?.focus();
               stepValue(-1);
             }}
-            {...stylex.props(
-              styles.numberStepperButton,
-              interactionOverlayStyles.backgroundImage,
-              styles.decrementButton,
-              (isDisabled || isReadOnly || !canDecrement) &&
-                styles.numberStepperButtonDisabled,
+            {...mergeProps(
+              themeProps('number-input-stepper', {direction: 'decrement'}),
+              stylex.props(
+                styles.numberStepperButton,
+                interactionOverlayStyles.backgroundImage,
+                styles.decrementButton,
+                (isDisabled || isReadOnly || !canDecrement) &&
+                  styles.numberStepperButtonDisabled,
+              ),
             )}>
             <Icon icon="numberInput:stepperDown" size="xsm" color="inherit" />
           </button>
@@ -1405,11 +1695,11 @@ export function NumberInput({
       isDisabled={isDisabled}
       labelIcon={labelIcon}
       status={
-        status
+        fieldStatus
           ? {
-              type: status.type,
-              message: status.message,
-              messageID: status.message ? statusMessageID : undefined,
+              type: fieldStatus.type,
+              message: fieldStatus.message,
+              messageID: fieldStatus.message ? statusMessageID : undefined,
             }
           : undefined
       }

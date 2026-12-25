@@ -8,6 +8,24 @@ import {
   type UseChatStreamScrollOptions,
   type UseChatStreamScrollReturn,
 } from './useChatStreamScroll';
+import {defineTheme} from '../theme/defineTheme';
+import {Theme} from '../theme/Theme';
+import type * as ThemeMotion from '../theme/themeMotion';
+
+// No public theme can set reducedMotion yet, so a theme whose motion has
+// tempo 0.76 resolves to 'always' through this mock.
+vi.mock('../theme/themeMotion', async importOriginal => {
+  const actual = await importOriginal<typeof ThemeMotion>();
+  return {
+    ...actual,
+    resolveMotionKnobs: (config?: {tempo?: number}) => {
+      const resolved = actual.resolveMotionKnobs(config);
+      return config?.tempo === 0.76
+        ? {...resolved, reducedMotion: 'always' as const}
+        : resolved;
+    },
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Test infrastructure
@@ -146,6 +164,41 @@ describe('useChatStreamScroll — initial positioning', () => {
     expect(el.scrollTop).toBe(600);
   });
 
+  it('leaves a reader who scrolled away from the positioned first fill where they are when the mount frame runs', () => {
+    const {api, el} = renderHook();
+    // The layout's ResizeObserver positions the first fill before the
+    // mount's animation frame runs.
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    act(() => api.current!.scrollIfLocked());
+    expect(el.scrollTop).toBe(600);
+
+    // The reader scrolls to the top before that frame.
+    el.scrollTop = 0;
+    act(() => {
+      el.dispatchEvent(new Event('scroll'));
+    });
+    expect(api.current!.isLocked).toBe(false);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(0);
+    expect(api.current!.isScrolledUp).toBe(true);
+  });
+
+  it('reaches the bottom of content that grew while it was off when it is enabled again, still following', () => {
+    const {api, el, rerender} = renderHook();
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    flushRaf();
+    expect(el.scrollTop).toBe(600);
+
+    rerender(<Harness options={{enabled: false}} api={api} />);
+    setGeometry(el, {scrollHeight: 1600, clientHeight: 400});
+    rerender(<Harness options={{enabled: true}} api={api} />);
+    expect(api.current!.isLocked).toBe(true);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(1200);
+  });
+
   it('default: starts locked', () => {
     const {api} = renderHook();
     expect(api.current!.isLocked).toBe(true);
@@ -191,6 +244,25 @@ describe("useChatStreamScroll — scrollToBottom({behavior: 'instant'})", () => 
 });
 
 describe('useChatStreamScroll — prefers-reduced-motion', () => {
+  it("under a theme with reducedMotion: 'always', streaming growth jumps with the setting off", () => {
+    const still = defineTheme({name: 'ChatStill', motion: {tempo: 0.76}});
+    const api: {current: UseChatStreamScrollReturn | null} = {current: null};
+    const el = render(
+      <Theme theme={still}>
+        <Harness api={api} />
+      </Theme>,
+    ).getByTestId('scroller');
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    flushRaf(); // consume the mount jump
+    expect(el.scrollTop).toBe(600);
+
+    setGeometry(el, {scrollHeight: 1400, clientHeight: 400});
+    rafQueue = [];
+    act(() => api.current!.scrollIfLocked());
+    expect(el.scrollTop).toBe(1000);
+    expect(rafQueue).toHaveLength(0);
+  });
+
   it('streaming growth jumps synchronously instead of springing', () => {
     stubReducedMotion();
     const {api, el} = renderHook();
@@ -377,5 +449,150 @@ describe('useChatStreamScroll — spring cancellation', () => {
 
     // Only the live loop rescheduled itself.
     expect(rafQueue).toHaveLength(1);
+  });
+});
+
+describe('useChatStreamScroll — the page as the scroller', () => {
+  // A page scrolls its root element, and the browser raises the scroll at
+  // the document. The root's offsetHeight is the page's height; its
+  // clientHeight is the viewport's.
+  const root = document.documentElement;
+
+  function setPageGeometry({
+    scrollHeight,
+    clientHeight,
+  }: {
+    scrollHeight: number;
+    clientHeight: number;
+  }) {
+    Object.defineProperty(root, 'scrollHeight', {
+      value: scrollHeight,
+      configurable: true,
+    });
+    Object.defineProperty(root, 'clientHeight', {
+      value: clientHeight,
+      configurable: true,
+    });
+    Object.defineProperty(root, 'offsetHeight', {
+      value: scrollHeight,
+      configurable: true,
+    });
+  }
+
+  function PageHarness({
+    api,
+  }: {
+    api: {current: UseChatStreamScrollReturn | null};
+  }) {
+    const scrollRef = useRef<HTMLElement>(root);
+    api.current = useChatStreamScroll({scrollRef});
+    return null;
+  }
+
+  function scrollPageTo(top: number, target: EventTarget = document) {
+    root.scrollTop = top;
+    act(() => {
+      target.dispatchEvent(new Event('scroll'));
+    });
+  }
+
+  function renderPage() {
+    const api: {current: UseChatStreamScrollReturn | null} = {current: null};
+    setPageGeometry({scrollHeight: 3000, clientHeight: 700});
+    const utils = render(<PageHarness api={api} />);
+    flushRaf();
+    scrollPageTo(2300);
+    return {api, ...utils};
+  }
+
+  afterEach(() => {
+    for (const property of ['scrollHeight', 'clientHeight', 'offsetHeight']) {
+      Reflect.deleteProperty(root, property);
+    }
+    root.scrollTop = 0;
+  });
+
+  it('opens at the bottom, following, with no scroll button', () => {
+    const {api} = renderPage();
+    expect(root.scrollTop).toBe(2300);
+    expect(api.current!.isScrolledUp).toBe(false);
+    expect(api.current!.isLocked).toBe(true);
+  });
+
+  it('shows the scroll button and stops following when the reader scrolls the page up', () => {
+    const {api} = renderPage();
+    scrollPageTo(2000);
+    expect(api.current!.isScrolledUp).toBe(true);
+    expect(api.current!.isLocked).toBe(false);
+  });
+
+  it('follows again, with no scroll button, once the page comes to rest at the bottom', () => {
+    const {api} = renderPage();
+    scrollPageTo(2000);
+    scrollPageTo(2300);
+    act(() => {
+      document.dispatchEvent(new Event('scrollend'));
+    });
+    expect(api.current!.isScrolledUp).toBe(false);
+    expect(api.current!.isLocked).toBe(true);
+  });
+
+  it('puts a message at the top of the viewport with scrollToMessage', () => {
+    const {api} = renderPage();
+    root.scrollTop = 1000;
+    const scrollTo = vi.fn();
+    Object.defineProperty(root, 'scrollTo', {
+      value: scrollTo,
+      configurable: true,
+    });
+    vi.spyOn(root, 'getBoundingClientRect').mockReturnValue({
+      top: -1000,
+    } as DOMRect);
+    const message = document.createElement('div');
+    vi.spyOn(message, 'getBoundingClientRect').mockReturnValue({
+      top: 300,
+    } as DOMRect);
+    try {
+      api.current!.scrollToMessage(message);
+      expect(scrollTo).toHaveBeenCalledWith({top: 1300, behavior: 'instant'});
+    } finally {
+      Reflect.deleteProperty(root, 'scrollTo');
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('ignores the scroll of an element inside the page', () => {
+    const {api} = renderPage();
+    const panel = document.createElement('div');
+    document.body.append(panel);
+    try {
+      scrollPageTo(2000, panel);
+      expect(api.current!.isScrolledUp).toBe(false);
+      expect(api.current!.isLocked).toBe(true);
+    } finally {
+      panel.remove();
+    }
+  });
+});
+
+describe('useChatStreamScroll — scrollToMessage in a scrolling element', () => {
+  it('puts a message at the top of the element\u2019s visible area', () => {
+    const {api, el} = renderHook();
+    el.scrollTop = 50;
+    const scrollTo = vi.fn();
+    Object.defineProperty(el, 'scrollTo', {
+      value: scrollTo,
+      configurable: true,
+    });
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+      top: 100,
+    } as DOMRect);
+    const message = document.createElement('div');
+    vi.spyOn(message, 'getBoundingClientRect').mockReturnValue({
+      top: 400,
+    } as DOMRect);
+    api.current!.scrollToMessage(message);
+    expect(scrollTo).toHaveBeenCalledWith({top: 350, behavior: 'instant'});
+    vi.restoreAllMocks();
   });
 });

@@ -5,7 +5,7 @@
 /**
  * @file useTableStickyColumns.tsx
  * @input React, StyleX, theme tokens, Table types
- * @output Exports useTableStickyColumns hook and UseTableStickyColumnsConfig type
+ * @output Exports useTableStickyColumns hook and UseTableStickyColumnsConfig type; declares its pinned runs to Table
  * @position Sticky-columns plugin; consumed by Table via plugins prop
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -23,6 +23,9 @@ import {
   type RefObject,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
+import {scrollEdgeFadeOff} from '../../../hooks/scrollEdgeFade';
+
 import {colorVars, durationVars, easeVars} from '../../../theme/tokens.stylex';
 import type {
   TableColumn,
@@ -30,8 +33,17 @@ import type {
   HeaderCellRenderProps,
   BodyCellRenderProps,
   ScrollWrapperRenderProps,
+  TableRenderContext,
 } from '../../types';
 import {resolveColumnFloorWidths} from '../../columnUtils';
+import {
+  getLogicalPositionExtraVar,
+  getLogicalPositionRenderer,
+} from '../../tableColumnAdmission';
+import {
+  registerPinnedColumnRuns,
+  type PinnedColumnRuns,
+} from '../../tablePinnedColumnRuns';
 import {collapsedBottom} from '../../rowDivider';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
@@ -73,14 +85,28 @@ export interface UseTableStickyColumnsConfig {
 // pinned block stays contiguous for pixel, proportional, and width-less mixes.
 
 /**
- * Columns pinned to the START edge → cumulative inline offset (px). The pinned
+ * A pinned offset as a CSS length: the floors before the column plus the extra
+ * width a windowed table gives each row-number column among them.
+ */
+function toOffset(pixels: number, extras: number[]): string {
+  if (extras.length === 0) {
+    return `${pixels}px`;
+  }
+  const parts = extras.map(
+    index => `var(${getLogicalPositionExtraVar(index)}, 0px)`,
+  );
+  return `calc(${pixels}px + ${parts.join(' + ')})`;
+}
+
+/**
+ * Columns pinned to the START edge → cumulative inline offset. The pinned
  * block is the contiguous run from column 0 through the last key in `startKeys`
  * (inclusive of any synthetic columns before it). `null` if none / no context.
  */
 function computeStartOffsets(
   columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
   startKeys: string[],
-): Map<string, number> | null {
+): Map<string, string> | null {
   if (!columns || columns.length === 0 || startKeys.length === 0) {
     return null;
   }
@@ -94,11 +120,15 @@ function computeStartOffsets(
     return null;
   }
   const widths = resolveColumnFloorWidths(columns);
-  const offsets = new Map<string, number>();
+  const offsets = new Map<string, string>();
+  const extras: number[] = [];
   let cumulative = 0;
   for (let i = 0; i <= lastStickyIndex; i++) {
-    offsets.set(columns[i].key, cumulative);
+    offsets.set(columns[i].key, toOffset(cumulative, extras));
     cumulative += widths.get(columns[i].key) ?? 0;
+    if (getLogicalPositionRenderer(columns[i]) != null) {
+      extras.push(i);
+    }
   }
   return offsets;
 }
@@ -111,7 +141,7 @@ function computeStartOffsets(
 function computeEndOffsets(
   columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
   endKeys: string[],
-): Map<string, number> | null {
+): Map<string, string> | null {
   if (!columns || columns.length === 0 || endKeys.length === 0) {
     return null;
   }
@@ -126,37 +156,91 @@ function computeEndOffsets(
     return null;
   }
   const widths = resolveColumnFloorWidths(columns);
-  const offsets = new Map<string, number>();
+  const offsets = new Map<string, string>();
+  const extras: number[] = [];
   let cumulative = 0;
   for (let i = columns.length - 1; i >= firstStickyIndex; i--) {
-    offsets.set(columns[i].key, cumulative);
+    offsets.set(columns[i].key, toOffset(cumulative, extras));
     cumulative += widths.get(columns[i].key) ?? 0;
+    if (getLogicalPositionRenderer(columns[i]) != null) {
+      extras.push(i);
+    }
   }
   return offsets;
 }
 
-type StickySide = {edge: 'start' | 'end'; offset: number};
-
 /**
- * Resolve how a single column should be pinned given the start/end configs and
- * the full column list. A key (mis)configured on both edges resolves to start.
- * Returns `null` for columns that should not be pinned.
+ * The pinned runs as column counts. A column in both runs pins to the start,
+ * as resolveStickySide does.
  */
-function resolveStickySide(
-  columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
-  columnKey: string,
+function countPinnedRuns(
+  columns: ReadonlyArray<TableColumn<Record<string, unknown>>>,
   startKeys: string[],
   endKeys: string[],
+): PinnedColumnRuns {
+  let startCount = 0;
+  columns.forEach((column, index) => {
+    if (startKeys.includes(column.key)) {
+      startCount = index + 1;
+    }
+  });
+  const firstEnd = columns.findIndex(column => endKeys.includes(column.key));
+  return {
+    startCount,
+    endCount:
+      firstEnd === -1 ? 0 : columns.length - Math.max(firstEnd, startCount),
+  };
+}
+
+type StickySide = {edge: 'start' | 'end'; offset: string};
+
+/**
+ * Resolves how one column is pinned from the precomputed offsets. A key on
+ * both edges resolves to start. Returns `null` for a column that is not
+ * pinned.
+ */
+function resolveStickySide(
+  offsets: PinnedOffsets,
+  columnKey: string,
 ): StickySide | null {
-  const startOffsets = computeStartOffsets(columns, startKeys);
-  if (startOffsets?.has(columnKey)) {
-    return {edge: 'start', offset: startOffsets.get(columnKey) ?? 0};
+  if (offsets.start?.has(columnKey)) {
+    return {edge: 'start', offset: offsets.start.get(columnKey) ?? '0px'};
   }
-  const endOffsets = computeEndOffsets(columns, endKeys);
-  if (endOffsets?.has(columnKey)) {
-    return {edge: 'end', offset: endOffsets.get(columnKey) ?? 0};
+  if (offsets.end?.has(columnKey)) {
+    return {edge: 'end', offset: offsets.end.get(columnKey) ?? '0px'};
   }
   return null;
+}
+
+interface PinnedOffsets {
+  start: Map<string, string> | null;
+  end: Map<string, string> | null;
+}
+
+/**
+ * Returns a reader of the pinned offsets for a column list. The offsets
+ * depend only on the columns and the pinned keys. Each cell of a render reads
+ * one result.
+ */
+function createPinnedOffsetsReader(
+  startKeys: string[],
+  endKeys: string[],
+): (
+  columns: ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined,
+) => PinnedOffsets {
+  let lastColumns:
+    ReadonlyArray<TableColumn<Record<string, unknown>>> | undefined;
+  let last: PinnedOffsets | undefined;
+  return columns => {
+    if (last === undefined || columns !== lastColumns) {
+      lastColumns = columns;
+      last = {
+        start: computeStartOffsets(columns, startKeys),
+        end: computeEndOffsets(columns, endKeys),
+      };
+    }
+    return last;
+  };
 }
 
 // =============================================================================
@@ -248,7 +332,10 @@ const stickyStyles = stylex.create({
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
       transitionProperty: 'background-color',
-      transitionDuration: durationVars['--duration-fast'],
+      transitionDuration: {
+        default: durationVars['--duration-fast'],
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
       transitionTimingFunction: easeVars['--ease-standard'],
     },
     // padding-box keeps the base off the cell's collapsed divider border.
@@ -291,7 +378,11 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(-100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to right, ${SHADOW_TINT}, transparent)`,
@@ -317,7 +408,11 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to left, ${SHADOW_TINT}, transparent)`,
@@ -448,6 +543,14 @@ function PinnedDividerModeWatch({
 // (and bust the memo) on every render.
 const EMPTY: string[] = [];
 
+/** Sets an edge's shadow variable on the scroll container when it changes. */
+function writeShadow(el: HTMLElement, name: string, isShown: boolean): void {
+  const value = isShown ? '1' : '0';
+  if (el.style.getPropertyValue(name) !== value) {
+    el.style.setProperty(name, value);
+  }
+}
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -469,6 +572,17 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // render, so we never want array identity in the deps.
   const stateRef = useRef({start, end, hasStart, hasEnd});
   stateRef.current = {start, end, hasStart, hasEnd};
+  // The pinned keys by value. Table reuses rows and cells whose inputs keep
+  // their identity, so the plugin object changes when, and only when, the
+  // pinned keys do: every body cell then reads the new pinning.
+  const pinnedKeys = JSON.stringify([start, end]);
+  const pinned = useMemo(() => {
+    const [pinnedStart, pinnedEnd] = JSON.parse(pinnedKeys) as [
+      string[],
+      string[],
+    ];
+    return {start: pinnedStart, end: pinnedEnd};
+  }, [pinnedKeys]);
 
   // Scroll-aware shadows: toggle CSS variables on the scroll container so each
   // edge's shadow only paints when there is hidden, horizontally-scrolled
@@ -476,7 +590,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // listeners (synchronizing with the DOM) rather than React state, so
   // scrolling never triggers re-renders.
   const detachRef = useRef<(() => void) | null>(null);
-  // Re-reads the edge shadows and the pinned dividers; set while attached.
+  // After a commit: writes the edge shadows and reads the pinned dividers
+  // again. Set while attached.
   const refreshRef = useRef<(() => void) | null>(null);
   // The scroll container's merged ref, kept while the inner ref is the same.
   const mergedScrollWrapperRef = useRef<{
@@ -490,10 +605,33 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     if (!el) {
       return;
     }
-    const update = () => {
+    // The last measured scroll extent and position. While the wrapper holds
+    // the table the hook attached to, the commit-time refresh writes the
+    // shadows from these and reads no layout. A commit that changes the
+    // extent also resizes the wrapper or that table. The observer's
+    // notification comes after layout and before paint, and it measures
+    // again. After a commit mounts a new table, the owner's commits measure
+    // instead (the refresh below).
+    let maxScroll: number | null = null;
+    let pos = 0;
+    // Writes each edge's shadow from the last measurement. It skips an
+    // unchanged value, so the styles of the container's descendants stay
+    // valid.
+    const writeShadows = () => {
+      if (maxScroll == null) {
+        return;
+      }
       const {hasStart: hs, hasEnd: he} = stateRef.current;
-      const maxScroll = el.scrollWidth - el.clientWidth;
       const hasOverflow = maxScroll > 1;
+      if (hs) {
+        writeShadow(el, SHADOW_VAR_START, hasOverflow && pos > 1);
+      }
+      if (he) {
+        writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
+      }
+    };
+    const update = () => {
+      maxScroll = el.scrollWidth - el.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
       // inline-end edge), so a raw `scrollLeft > 1` start test would never fire
@@ -501,24 +639,31 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       // conventions to a distance-from-inline-start, matching the repo's own
       // useScrollOverflow (overflowStart/overflowEnd use Math.abs, tolerance 1).
       // No-op under LTR where scrollLeft is already >= 0.
-      const pos = Math.abs(el.scrollLeft);
-      if (hs) {
-        el.style.setProperty(
-          SHADOW_VAR_START,
-          hasOverflow && pos > 1 ? '1' : '0',
-        );
-      }
-      if (he) {
-        el.style.setProperty(
-          SHADOW_VAR_END,
-          hasOverflow && pos < maxScroll - 1 ? '1' : '0',
-        );
-      }
+      pos = Math.abs(el.scrollLeft);
+      writeShadows();
     };
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
       update();
+      syncPinnedDividers(el);
+      hasRead = true;
+    };
+    // After a commit, the pinned dividers read styles only. The shadows
+    // follow a key change from the last measurement. A commit can mount a new
+    // table in the same wrapper (column windowing turned on or off), which
+    // the observer does not follow. From then on each commit measures the
+    // shadows again, as without an observer.
+    let isMeasuredInCommit = false;
+    const refresh = () => {
+      if (el.querySelector('table') !== observedTable) {
+        isMeasuredInCommit = true;
+      }
+      if (resizeObserver == null || isMeasuredInCommit) {
+        update();
+      } else {
+        writeShadows();
+      }
       syncPinnedDividers(el);
       hasRead = true;
     };
@@ -584,14 +729,18 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
     // resizing the wrapper.
-    const table = el.querySelector('table');
-    if (table != null) {
-      resizeObserver?.observe(table);
+    const observedTable = el.querySelector('table');
+    if (observedTable != null) {
+      resizeObserver?.observe(observedTable);
     }
-    // The pinned dividers are read after the commit that attached this
-    // (the refresh layout effect below), not here as well.
-    update();
-    refreshRef.current = resize;
+    // The refresh layout effect below reads the pinned dividers after the
+    // commit that attached this, so this does not read them as well. The
+    // observer's first notification measures the shadows; without an
+    // observer, this measures them.
+    if (resizeObserver == null) {
+      update();
+    }
+    refreshRef.current = refresh;
     detachRef.current = () => {
       el.removeEventListener('scroll', update);
       for (const type of stateEvents) {
@@ -604,12 +753,16 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
   // After each commit: a border that changed with the render (a row
   // highlighted on click) reaches the pinned divider, and the edge shadows
-  // follow content that changed without a resize.
+  // follow a change of the pinned keys.
   useLayoutEffect(() => {
     refreshRef.current?.();
   });
 
-  return useMemo(
+  const readOffsets = useMemo(
+    () => createPinnedOffsetsReader(pinned.start, pinned.end),
+    [pinned],
+  );
+  const plugin = useMemo(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
       transformTableContext(children: ReactNode): ReactNode {
@@ -624,8 +777,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         props: HeaderCellRenderProps,
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
-        const {start: s, end: e} = stateRef.current;
-        const side = resolveStickySide(props.columns, column.key, s, e);
+        const side = resolveStickySide(readOffsets(props.columns), column.key);
         if (!side) {
           return props;
         }
@@ -643,8 +795,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         // buying a lucky order from the plugin sequence.
         const offsetStyle: CSSProperties =
           side.edge === 'start'
-            ? {position: 'sticky', insetInlineStart: `${side.offset}px`}
-            : {position: 'sticky', insetInlineEnd: `${side.offset}px`};
+            ? {position: 'sticky', insetInlineStart: side.offset}
+            : {position: 'sticky', insetInlineEnd: side.offset};
         return {
           ...props,
           htmlProps: {
@@ -665,15 +817,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         props: BodyCellRenderProps,
         column: TableColumn<T>,
       ): BodyCellRenderProps {
-        const {start: s, end: e} = stateRef.current;
-        const side = resolveStickySide(props.columns, column.key, s, e);
+        const side = resolveStickySide(readOffsets(props.columns), column.key);
         if (!side) {
           return props;
         }
         const offsetStyle: CSSProperties =
           side.edge === 'start'
-            ? {insetInlineStart: `${side.offset}px`}
-            : {insetInlineEnd: `${side.offset}px`};
+            ? {insetInlineStart: side.offset}
+            : {insetInlineEnd: side.offset};
         return {
           ...props,
           htmlProps: {
@@ -692,9 +843,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
+        context?: TableRenderContext,
       ): ScrollWrapperRenderProps {
-        // No pinned edges → nothing to gate; leave the wrapper untouched.
-        if (!stateRef.current.hasStart && !stateRef.current.hasEnd) {
+        // Children mode pins no cell, so the wrapper keeps its fade and gets
+        // no shadow. With no pinned edges there is nothing to gate either.
+        if (
+          context?.mode === 'children' ||
+          (!stateRef.current.hasStart && !stateRef.current.hasEnd)
+        ) {
           return props;
         }
         // Compose with any ref a prior plugin (e.g. virtualization) set on the
@@ -724,12 +880,23 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         return {
           ...props,
           htmlProps: {...props.htmlProps, ref: mergedRef},
+          // A pinned edge marks its hidden columns with its own shadow, and
+          // the pinned column sits at that edge, so the edge does not fade.
+          xstyle: [
+            ...props.xstyle,
+            ...(stateRef.current.hasStart ? [scrollEdgeFadeOff.start] : []),
+            ...(stateRef.current.hasEnd ? [scrollEdgeFadeOff.end] : []),
+          ],
         };
       },
     }),
-    // The returned plugin's transforms read live config from `stateRef` and
-    // `attachScrollShadow` is stable (empty deps), so the plugin object can be
-    // computed once and reused across renders.
-    [attachScrollShadow],
+    // `attachScrollShadow` is stable, and `readOffsets` changes only with the
+    // pinned keys. So the plugin object changes only when the pinned keys
+    // change.
+    [attachScrollShadow, readOffsets],
   );
+  registerPinnedColumnRuns(plugin, columns =>
+    countPinnedRuns(columns, pinned.start, pinned.end),
+  );
+  return registerCountIndependentPlugin(plugin);
 }

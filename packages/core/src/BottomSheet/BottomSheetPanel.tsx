@@ -26,10 +26,13 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -48,6 +51,7 @@ import {
 } from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
@@ -56,7 +60,6 @@ import {container} from '../Layout/container.stylex';
 import type {SpacingToken} from '../Layout/container.stylex';
 import {
   containerPaddingBlockEndVarStyles,
-  containerPaddingBlockStartVarStyles,
   containerPaddingInlineVarStyles,
   overlayPaddingReset,
   paddingStyles,
@@ -70,7 +73,7 @@ import {
   type BottomSheetSnapPoint,
 } from './snapOffsets';
 import {animatorFor, SETTLE_THRESHOLD} from '../motion/animator';
-import {resolveSettleMs} from '../motion/resolveMotion';
+import {resolveMoveTiming} from '../motion/resolveMotion';
 import {springs} from '../motion/uikit/springs';
 import {useMobileKeyboard} from '../keyboard/useMobileKeyboard';
 import {
@@ -79,11 +82,15 @@ import {
   useSheetGestures,
   type SheetDragExit,
 } from './useSheetGestures';
+import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {smallViewportProbeProps} from '../privateAttributes/smallViewportProbe.stylex';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 
 const HEIGHT_BUDGETS = {
-  hug: '92dvh',
-  capped: '62dvh',
-  tall: '92dvh',
+  hug: '92svh',
+  capped: '62svh',
+  tall: '92svh',
 } as const;
 
 export type BottomSheetHeight = keyof typeof HEIGHT_BUDGETS;
@@ -107,10 +114,10 @@ const MOBILE_KEYBOARD_BOTTOM_CLEARANCE = 48;
 // How many more frames a drag's close looks for its scrim's fade to adopt.
 const MAX_SCRIM_FADE_ADOPT_FRAMES = 3;
 const TRANSITION_BACKSTOP_BUFFER_MS = 50;
-// The floating handle bar's height. The bar is out of flow, so this is not
-// layout space the content pays for -- the pill (4px, centered) lands 10-14px
-// from the sheet's top edge, inside the space a content wrapper's own top
-// padding already provides.
+// The floating handle bar's height. The bar is out of flow; at rest the
+// content box keeps a band this tall under it (`clearsGrabBar`), so the pill
+// (4px, centered, 10-14px from the sheet's top edge) never sits on the first
+// row, and scrolled content rides up beneath it.
 const HANDLE_BAR_HEIGHT = spacingVars['--spacing-6'];
 
 const BLOCK_SIZE_PROPERTIES = [
@@ -129,6 +136,15 @@ function hasStyles(xstyle: unknown): boolean {
     : xstyle != null && typeof xstyle === 'object';
 }
 
+/**
+ * The scrim's fade under a touch drag's close: the close's duration in ms,
+ * and its progress as CSS easing, so the fade follows the sheet.
+ */
+export interface ScrimFade {
+  readonly durationMs: number;
+  readonly easing: string;
+}
+
 function supportsWebAnimations(): boolean {
   return (
     typeof Element !== 'undefined' &&
@@ -137,16 +153,29 @@ function supportsWebAnimations(): boolean {
 }
 
 /**
- * How long a drag's close plays, in ms. It is the close spring's move from
- * where the finger left the sheet, timed as the shared animator times it.
+ * How a drag's close plays: the close spring's move from where the finger
+ * left the sheet, timed as the shared animator times it, and its progress
+ * toward the point where the sheet leaves view. The sheet's surface reaches
+ * below the screen (the reserve), so it leaves view before the close ends,
+ * and the scrim is clear when it does.
  */
-function dragExitMs(element: Element, exit: SheetDragExit): number {
-  return resolveSettleMs(element, springs.sheetDismissSwipe, {
-    from: 0,
-    to: exit.distance,
-    velocity: exit.velocity,
-    epsilon: SETTLE_THRESHOLD.y,
-  });
+function dragExitFade(element: Element, exit: SheetDragExit): ScrimFade {
+  const viewportHeight = element.ownerDocument.defaultView?.innerHeight ?? 0;
+  const shown = Math.max(
+    0,
+    viewportHeight - element.getBoundingClientRect().top,
+  );
+  return resolveMoveTiming(
+    element,
+    springs.sheetDismissSwipe,
+    {
+      from: 0,
+      to: exit.distance,
+      velocity: exit.velocity,
+      epsilon: SETTLE_THRESHOLD.y,
+    },
+    Math.min(exit.distance, shown),
+  );
 }
 
 /** The running fade that clears the scrim behind `panel`, if any. */
@@ -177,10 +206,10 @@ function clearingScrimFade(panel: Element): Animation | undefined {
   ).at(-1);
 }
 
-// Measure the viewport that the height budgets use. They are `dvh`, which
-// the virtual keyboard does not shrink, so `visualViewport` would differ by
-// the keyboard's height. `useMobileKeyboard` handles the keyboard and does
-// not change the detents.
+// Measure the layout viewport, which fine-pointer sheets follow. A touch
+// sheet measures the small viewport (`100svh`) that the named height budgets
+// use with its own hidden probe instead (see `attachSmallViewportProbe`). `useMobileKeyboard` handles the keyboard
+// separately and does not change the detents.
 function layoutViewportHeight(): number {
   return typeof window === 'undefined' ? 0 : window.innerHeight;
 }
@@ -256,17 +285,65 @@ function snapPointsKeyFor(
   return key;
 }
 
+// An explicit padding publishes only the part past the grab bar's band, so a
+// lone Section that escapes the published padding still starts below the bar.
+// `clearsGrabBar` applies the band on top.
+const pastGrabBarStyles = stylex.create({
+  0: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-0']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  0.5: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-0-5']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  1: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-1']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  1.5: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-1-5']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  2: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-2']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  3: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-3']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  4: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-4']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  5: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-5']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  6: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-6']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  8: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-8']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+  10: {
+    '--container-padding-block-start': `max(calc(${spacingVars['--spacing-10']} - ${HANDLE_BAR_HEIGHT}), 0px)`,
+  },
+});
+
 /**
- * The reduced-motion queries. With a coarse primary pointer the sheet
- * cross-fades, else it changes at once. The cross-fade lasts at most 200 ms.
+ * The reduced-motion query. On every pointer the sheet cross-fades, in at
+ * most 200 ms.
  */
-const REDUCED_MOTION_COARSE =
-  '@media (prefers-reduced-motion: reduce) and (pointer: coarse)';
-export const REDUCED_MOTION_COARSE_QUERY =
-  '(prefers-reduced-motion: reduce) and (pointer: coarse)';
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
+  // Sized to the small viewport and placed wholly above the sheet's box, so it
+  // adds no layout and no scroll range; hidden from sight, pointers and
+  // assistive technology.
+  smallViewportProbe: {
+    position: 'absolute',
+    insetBlockEnd: '100%',
+    insetInlineStart: 0,
+    inlineSize: 0,
+    blockSize: '100svh',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
   sheet: {
     pointerEvents: 'auto',
     boxSizing: 'border-box',
@@ -279,6 +356,10 @@ const styles = stylex.create({
     width: '100%',
     maxWidth: 640,
     backgroundColor: colorVars['--color-background-surface'],
+    // The surface's text color. The browser gives a dialog and a popover
+    // CanvasText, which follows the color scheme and not the theme, so text
+    // that sets no color of its own (a selected nav row) needs this.
+    color: colorVars['--color-text-primary'],
     // A hairline on the three edges that face the scrim. In dark mode the
     // surface and the scrim are only a few RGB steps apart, and the shadow is
     // black on near-black, so the side edges disappear. The block-end edge
@@ -299,9 +380,8 @@ const styles = stylex.create({
     overflow: 'hidden',
     paddingBlockEnd: `calc(env(safe-area-inset-bottom, 0px) + var(--_sheet-reserve, ${MIN_RESERVE}px))`,
     marginBlockEnd: `calc(-1 * var(--_sheet-reserve, ${MIN_RESERVE}px))`,
-    // Under reduced motion no transform runs. On a coarse primary pointer the
-    // entrance is an opacity cross-fade of at most 200 ms. A fine pointer gets
-    // the change at once (the 0.01s collapse).
+    // Under reduced motion no transform runs. On every pointer the
+    // entrance is an opacity cross-fade of at most 200 ms.
     transform: {
       default: 'translateY(0)',
       '@starting-style': {
@@ -313,21 +393,30 @@ const styles = stylex.create({
       default: 1,
       '@starting-style': {
         default: 1,
-        [REDUCED_MOTION_COARSE]: 0,
+        [REDUCED_MOTION]: 0,
       },
     },
     transitionProperty: 'transform, opacity',
     transitionDuration: {
-      default: durationVars['--duration-medium'],
-      '@media (prefers-reduced-motion: reduce)': {
-        default: '0.01s',
-        '@media (pointer: coarse)': `0.01s, ${CROSS_FADE_MS}ms`,
-      },
+      // Under a theme that reduces motion for everyone, the sheet lands on the
+      // next frame. waitForTransition ends at once on a zero duration, so the
+      // sheet needs no settle time.
+      default: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor})`,
+      // Under reduced motion the transform lands at once and the opacity
+      // fades, on every pointer.
+      '@media (prefers-reduced-motion: reduce)': `0.01s, ${CROSS_FADE_MS}ms`,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     willChange: 'transform, opacity',
+    // The dialog writes its scrim's opacity on itself for each move of a drag,
+    // and only its backdrop reads it. A custom property inherits, so each
+    // write would restyle every element in the sheet. The panel ends the
+    // inheritance, so the restyle stops here.
+    '--_sheet-scrim-opacity': 'initial',
+    '--_sheet-scrim-duration': 'initial',
+    '--_sheet-scrim-easing': 'initial',
   },
-  // A sheet present on page load opens where it rests (spec:AST-013 FR13):
+  // A sheet present on page load opens where it rests:
   // the collapse reduced motion uses, so the transition still ends.
   sheetSettled: {
     transitionDuration: '0.01s',
@@ -342,15 +431,15 @@ const styles = stylex.create({
    * a theme scales motion down.
    */
   sheetClosing: {
-    // Under reduced motion the exit does not travel. On a coarse pointer it
-    // fades out where it is, and on a fine one it ends at once.
+    // Under reduced motion the exit does not travel: it fades out where it
+    // is, on every pointer.
     transform: {
       default: 'translateY(100%)',
       '@media (prefers-reduced-motion: reduce)': 'translateY(0)',
     },
     opacity: {
       default: null,
-      [REDUCED_MOTION_COARSE]: 0,
+      [REDUCED_MOTION]: 0,
     },
     // A pointer presentation closes on the theme's exit curve. A touch
     // presentation keeps its own curve.
@@ -360,9 +449,9 @@ const styles = stylex.create({
     },
   },
   /**
-   * An exit that cross-fades on a pointer that the media query does not
-   * cover: a touch swipe dismissal under reduced motion fades out in place on
-   * every pointer. It uses the opacity and ceiling of the coarse-pointer rule.
+   * An exit that cross-fades where the script, not the media query, decides
+   * it: a touch swipe dismissal under reduced motion fades out in place. It
+   * uses the opacity and ceiling of the reduced-motion rule.
    */
   sheetClosingCrossFade: {
     transform: 'translateY(0)',
@@ -430,11 +519,13 @@ const styles = stylex.create({
     // change width partway down. Painting the surface here hides the ring
     // evenly, leaving the border below as the sheet's one edge.
     backgroundColor: colorVars['--color-background-surface'],
-    // No reserve for the handle bar: it floats, so the content starts at the
-    // sheet's top edge and rides up under the pill. The pill is 4px centered
-    // in a 24px band, so it occupies only 10-14px from the edge -- inside the
-    // space a content wrapper's own top padding already provides.
+    // No reserve for the handle bar here: it floats over the scrolling area,
+    // so scrolled content rides up under the pill. The content box keeps the
+    // resting content clear of the bar instead (`clearsGrabBar`).
     paddingBlockEnd: 0,
+  },
+  clearsGrabBar: {
+    paddingBlockStart: `calc(var(--container-padding-block-start, 0px) + ${HANDLE_BAR_HEIGHT})`,
   },
   content: {
     // Preserve the body's block formatting (including margin/float isolation)
@@ -442,6 +533,8 @@ const styles = stylex.create({
     // observed box grow with async content beyond a fixed-height viewport.
     // This box is also the sheet's container: it carries the padding and
     // publishes it, so a lone Section child escapes it exactly as in Dialog.
+    // At the block start it publishes only the padding past the grab bar's
+    // band, so a child escapes the padding but never the band.
     display: 'flow-root',
     boxSizing: 'border-box',
     height: '100%',
@@ -536,12 +629,12 @@ interface BottomSheetPanelProps extends BaseProps<HTMLDivElement> {
   onDismiss: () => void;
   onScrimOpacity: (opacity: number) => void;
   /**
-   * The scrim's fade under a touch drag's close, in milliseconds, or null
-   * once that close ends or a reopen takes the sheet back. `panel` is the
-   * sheet's element: the commit that starts the close can detach the host's
-   * dialog ref while this runs.
+   * The scrim's fade under a touch drag's close, or null once that close
+   * ends or a reopen takes the sheet back. `panel` is the sheet's element:
+   * the commit that starts the close can detach the host's dialog ref while
+   * this runs.
    */
-  onScrimFadeDuration?: (panel: HTMLElement, ms: number | null) => void;
+  onScrimFade?: (panel: HTMLElement, fade: ScrimFade | null) => void;
   onElementChange?: (element: HTMLDivElement | null) => void;
   /**
    * A ref for the grab handle's element. The handle stays mounted with the
@@ -681,7 +774,6 @@ function waitForTransition(
   };
 }
 
-// Whether a CSS transition of `propertyName` still runs on `element`.
 function hasRunningTransition(
   element: HTMLElement,
   propertyName: string,
@@ -702,6 +794,28 @@ function parseTransitionTime(value: string): number | null {
   const time = Number.parseFloat(value);
   return normalizedValue.endsWith('ms') ? time : time * 1000;
 }
+
+/**
+ * Each transition longhand that `style` sets, unset. Spread over the style, it
+ * leaves the shorthand alone in it.
+ */
+function unsetTransitionLonghands(style: CSSProperties): CSSProperties {
+  const unset: CSSProperties = {};
+  for (const key of TRANSITION_LONGHANDS) {
+    if (style[key] !== undefined) {
+      unset[key] = undefined;
+    }
+  }
+  return unset;
+}
+
+const TRANSITION_LONGHANDS = [
+  'transitionBehavior',
+  'transitionDelay',
+  'transitionDuration',
+  'transitionProperty',
+  'transitionTimingFunction',
+] as const satisfies ReadonlyArray<keyof CSSProperties>;
 
 /** Internal visual and gesture surface shared by every BottomSheet host. */
 export function BottomSheetPanel({
@@ -724,7 +838,7 @@ export function BottomSheetPanel({
   isPageScrollLocked = false,
   onDismiss,
   onScrimOpacity,
-  onScrimFadeDuration,
+  onScrimFade,
   onElementChange,
   handleRef,
   onMotionStart,
@@ -735,29 +849,28 @@ export function BottomSheetPanel({
   const dismissKeyboardRef = useRef<
     ((focusTarget?: HTMLElement) => void) | null
   >(null);
-  const previousStateRef = useRef(state);
-  const reactivatedEntranceRef = useRef(false);
-  const onMotionStartRef = useRef(onMotionStart);
-  const onMotionCompleteRef = useRef(onMotionComplete);
-  const onScrimFadeDurationRef = useRef(onScrimFadeDuration);
+  const onMotionStartRef = useCommittedRef(onMotionStart);
+  const onMotionCompleteRef = useCommittedRef(onMotionComplete);
+  const onScrimFadeRef = useCommittedRef(onScrimFade);
   const startedMotionRef = useRef<BottomSheetPanelMotion | null>(null);
   const pendingMotionCompleteRef = useRef<BottomSheetPanelMotion | null>(null);
 
   const isEntering = state.kind === 'open' && state.entering;
-  const previousState = previousStateRef.current;
-  const wasEntering = previousState.kind === 'open' && previousState.entering;
-  if (isEntering && !wasEntering) {
-    reactivatedEntranceRef.current = previousState.kind === 'retained';
-  } else if (!isEntering) {
-    reactivatedEntranceRef.current = false;
+  // This is state, not a ref: a ref written during render keeps the values
+  // of a render React discards.
+  const [entrance, setEntrance] = useState({
+    kind: state.kind,
+    isEntering,
+    isReactivated: false,
+  });
+  if (entrance.kind !== state.kind || entrance.isEntering !== isEntering) {
+    setEntrance({
+      kind: state.kind,
+      isEntering,
+      isReactivated: isEntering && entrance.kind === 'retained',
+    });
   }
-
-  useLayoutEffect(() => {
-    previousStateRef.current = state;
-    onMotionStartRef.current = onMotionStart;
-    onMotionCompleteRef.current = onMotionComplete;
-    onScrimFadeDurationRef.current = onScrimFadeDuration;
-  }, [onMotionComplete, onMotionStart, onScrimFadeDuration, state]);
+  const isReactivatedEntrance = entrance.isReactivated;
 
   const isInteractive = state.kind === 'open';
   const isPresented = state.kind !== 'hidden';
@@ -767,39 +880,24 @@ export function BottomSheetPanel({
   const isFading = isRetained && state.motion === 'fading';
   // Under reduced motion a retained sheet does not align down to a shorter
   // entering sheet, because that is travel. It fades where it is.
-  const isReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const isReducedMotion = useReducesMotion();
   const alignmentOffset =
     isRetained && !isReducedMotion ? state.alignmentOffset : 0;
 
   // Everything derived from the snap points keys off their identity, not the
-  // array's: the resolver's identity is the hook's signal that the stops
-  // changed, so it must not churn on a re-render the drag caused. The memo
-  // reads the points through a ref, so the resolver resolves them at call time
-  // — against whatever the viewport is then, not what it was at memo time.
+  // array's. The resolver's identity is the hook's signal that the stops
+  // changed, so it must not churn on a re-render the drag caused. In state, a
+  // render React discards cannot leave its points behind. The resolver
+  // resolves them at call time — against whatever the viewport is then, not
+  // what it was at memo time.
   const snapPointsKey = snapPointsKeyFor(snapPoints);
-  const snapPointsRef = useRef(snapPoints);
-  snapPointsRef.current = snapPoints;
-  const {snapHeights, ignoredSnapPointsMessage} = useMemo(() => {
-    if (snapPointsKey === '') {
-      return {snapHeights: undefined, ignoredSnapPointsMessage: ''};
-    }
-    const ignored = (snapPointsRef.current ?? []).filter(
-      point => !isValidSnapPoint(point),
-    );
-    return {
-      snapHeights: () =>
-        resolveSnapPoints(snapPointsRef.current ?? [], layoutViewportHeight()),
-      ignoredSnapPointsMessage:
-        ignored.length === 0
-          ? ''
-          : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
-    };
-  }, [snapPointsKey]);
-  useDevWarning(
-    'BottomSheet',
-    ignoredSnapPointsMessage,
-    ignoredSnapPointsMessage !== '',
-  );
+  const [keyedSnapPoints, setKeyedSnapPoints] = useState({
+    key: snapPointsKey,
+    points: snapPoints,
+  });
+  if (keyedSnapPoints.key !== snapPointsKey) {
+    setKeyedSnapPoints({key: snapPointsKey, points: snapPoints});
+  }
 
   // A caller's height owns the element's height: the drag never writes it.
   const consumerHeight = style?.height;
@@ -814,13 +912,77 @@ export function BottomSheetPanel({
   // sizes, which nothing extends by the reserve; the stretch stops at it.
   const hasTouchPointer = useMediaQuery('(any-pointer: coarse)');
   const tracksViewport = isPresented && hasTouchPointer && !isSizedByCaller;
+  // Under a touch pointer, an open sheet renders a hidden `100svh` probe and
+  // keeps the height Core's shared resize observer last reported for it; 0
+  // means not measured yet. The observer reports after layout, so a plain
+  // window resize reads nothing, and the probe's layout size ignores the
+  // recede transform of a sheet stacked above. The browser toolbar changes
+  // the layout viewport, not the small one, so it leaves the reserve and
+  // fractional detents alone; a real change re-renders the sheet, which
+  // re-resolves both.
+  const measuresSmallViewport = isPresented && hasTouchPointer;
+  const [smallViewportHeight, setSmallViewportHeight] = useState(0);
+  const attachSmallViewportProbe = useCallback(
+    (probe: HTMLDivElement | null) => {
+      if (probe == null) {
+        return;
+      }
+      const stop = observeResizeAfterLayout(probe, entry => {
+        const height =
+          entry?.borderBoxSize?.[0]?.blockSize ?? probe.offsetHeight;
+        if (height > 0) {
+          setSmallViewportHeight(height);
+        }
+      });
+      return () => {
+        stop?.();
+        setSmallViewportHeight(0);
+      };
+    },
+    [],
+  );
+  const {snapHeights, ignoredSnapPointsWarning} = useMemo(() => {
+    const {key, points} = keyedSnapPoints;
+    if (key === '') {
+      return {snapHeights: undefined, ignoredSnapPointsWarning: ''};
+    }
+    const ignored = (points ?? []).filter(point => !isValidSnapPoint(point));
+    return {
+      snapHeights: () =>
+        resolveSnapPoints(
+          points ?? [],
+          smallViewportHeight > 0
+            ? smallViewportHeight
+            : tracksViewport
+              ? readViewportHeight()
+              : layoutViewportHeight(),
+        ),
+      ignoredSnapPointsWarning:
+        ignored.length === 0
+          ? ''
+          : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
+    };
+  }, [keyedSnapPoints, tracksViewport, smallViewportHeight]);
+  useDevWarning(
+    'BottomSheet',
+    ignoredSnapPointsWarning,
+    ignoredSnapPointsWarning !== '',
+  );
+
   // Each argument is a module function, so React keeps one snapshot function
-  // across renders and does not re-read it in the commit.
-  const trackedViewportHeight = useSyncExternalStore(
-    tracksViewport ? subscribeToViewportHeight : subscribeToNothing,
-    tracksViewport ? readViewportHeight : readNoViewportHeight,
+  // across renders and does not re-read it in the commit. It stands in until
+  // the probe has a measurement (where nothing lays the probe out).
+  const followsLayoutViewport = tracksViewport && smallViewportHeight === 0;
+  const layoutTrackedHeight = useSyncExternalStore(
+    followsLayoutViewport ? subscribeToViewportHeight : subscribeToNothing,
+    followsLayoutViewport ? readViewportHeight : readNoViewportHeight,
     readNoViewportHeight,
   );
+  const trackedViewportHeight = !tracksViewport
+    ? 0
+    : smallViewportHeight > 0
+      ? smallViewportHeight
+      : layoutTrackedHeight;
   const reserve =
     trackedViewportHeight > 0
       ? sheetReserve(trackedViewportHeight)
@@ -834,7 +996,6 @@ export function BottomSheetPanel({
     dragOffset,
     settledOffset,
     isDragging,
-    isDismissedByTouchDrag,
     dragExit,
     sheetHeight,
     scrollPreservationInset,
@@ -913,12 +1074,9 @@ export function BottomSheetPanel({
   useImperativeHandle(ref, () => elementRef.current as HTMLDivElement, []);
 
   const motion = motionForState(state);
-  // The cross-fade applies on a coarse pointer, and to a transition that a
-  // touch drag's release started: a finger's swipe dismissal fades in place on
-  // every pointer. A mouse or pen drag is not a touch drag.
-  const isCoarseCrossFade = useMediaQuery(REDUCED_MOTION_COARSE_QUERY);
-  const isCrossFade =
-    isCoarseCrossFade || (isReducedMotion && isDismissedByTouchDrag);
+  // Under reduced motion, or a theme's reducedMotion: 'always', the sheet
+  // cross-fades on every pointer.
+  const isCrossFade = isReducedMotion;
   // Without Web Animations the animator jumps the sheet to its end, so the
   // stylesheet's exit runs.
   const playedDragExit =
@@ -936,14 +1094,15 @@ export function BottomSheetPanel({
     if (playedDragExit == null || element == null) {
       return;
     }
-    onScrimFadeDurationRef.current?.(
-      element,
-      dragExitMs(element, playedDragExit),
-    );
-    return () => {
-      onScrimFadeDurationRef.current?.(element, null);
+    // The host's current callback hears the fade end, as it heard its start.
+    const reportFade = (fade: ScrimFade | null) => {
+      onScrimFadeRef.current?.(element, fade);
     };
-  }, [playedDragExit]);
+    reportFade(dragExitFade(element, playedDragExit));
+    return () => {
+      reportFade(null);
+    };
+  }, [onScrimFadeRef, playedDragExit]);
   // Syncs the motion with the panel's CSS transition, or a drag's exit with
   // the shared animator. The motion completes when that one ends.
   useLayoutEffect(() => {
@@ -965,7 +1124,7 @@ export function BottomSheetPanel({
         pendingMotionCompleteRef.current = motion;
       }
     };
-    if (motion === 'entering' && reactivatedEntranceRef.current) {
+    if (motion === 'entering' && isReactivatedEntrance) {
       complete();
       return;
     }
@@ -1002,7 +1161,7 @@ export function BottomSheetPanel({
       });
       void exit.finished.then(() => {
         isFinished = true;
-        onScrimFadeDurationRef.current?.(element, null);
+        onScrimFadeRef.current?.(element, null);
         if (isCurrent) {
           complete();
         }
@@ -1029,7 +1188,14 @@ export function BottomSheetPanel({
       motion === 'fading' || crossFadeMotion ? 'opacity' : 'transform',
       complete,
     );
-  }, [motion, isCrossFade, playedDragExit]);
+  }, [
+    motion,
+    isCrossFade,
+    playedDragExit,
+    isReactivatedEntrance,
+    onMotionCompleteRef,
+    onScrimFadeRef,
+  ]);
   // The snap is transform-only; the layout height reconciles when it lands.
   // waitForTransition — the same helper the motion states use — resolves that
   // even when no `transitionend` is coming: inline or computed
@@ -1062,7 +1228,7 @@ export function BottomSheetPanel({
         pendingMotionCompleteRef.current = null;
       }
     };
-  }, [motion]);
+  }, [motion, onMotionCompleteRef, onMotionStartRef]);
 
   // Same lowering as Dialog: with no padding prop the content box reads the
   // theme's --astryx-bottom-sheet-padding chain (--spacing-4 when unset), else
@@ -1145,9 +1311,12 @@ export function BottomSheetPanel({
     if (element != null) {
       // A drag's close holds the sheet where the finger left it, so the exit
       // starts from there. A step back to rest first would turn the sheet
-      // the wrong way.
+      // the wrong way. A reduced-motion close fades the sheet out there. A
+      // hidden sheet keeps no drag offset, so it opens again from rest.
       const holdsDragClose =
-        dragExit != null && (!isClosing || playedDragExit != null);
+        isPresented &&
+        dragExit != null &&
+        (!isClosing || playedDragExit != null || isCrossFade);
       if (consumerTransform == null && !holdsDragClose) {
         element.style.transform = sheetTransform ?? '';
       }
@@ -1161,11 +1330,21 @@ export function BottomSheetPanel({
     }
   });
   const gestureStyle = {
-    transition: contentProps.style.transition,
     touchAction: contentProps.style.touchAction,
     overscrollBehavior: contentProps.style.overscrollBehavior,
     height: hostHeight,
   };
+  // A shorthand write resets every transition longhand, and its removal clears
+  // them. So the suppression comes last, in the caller's form: the shorthand
+  // over a caller's shorthand, else `transition-property`. Over a shorthand,
+  // the caller's longhands step aside, so React writes them back after it.
+  const suppression = contentProps.style.transitionProperty;
+  const dragSuppression =
+    isInteractive && suppression != null
+      ? style?.transition != null
+        ? {...unsetTransitionLonghands(style), transition: suppression}
+        : {transitionProperty: suppression}
+      : {};
   return (
     <div
       {...props}
@@ -1202,14 +1381,26 @@ export function BottomSheetPanel({
               ? {height: hostHeight}
               : {}),
           ...style,
+          ...dragSuppression,
         },
       )}>
       <div
         ref={handleRef}
-        {...stylex.props(styles.handleBar)}
+        {...mergeProps(
+          themeProps('bottom-sheet-handle'),
+          stylex.props(styles.handleBar),
+        )}
         {...handleProps}
         aria-hidden="true"
       />
+      {measuresSmallViewport && (
+        <div
+          ref={attachSmallViewportProbe}
+          aria-hidden="true"
+          {...smallViewportProbeProps}
+          {...stylex.props(styles.smallViewportProbe)}
+        />
+      )}
       <div
         {...whilePresented(
           isPresented,
@@ -1253,16 +1444,23 @@ export function BottomSheetPanel({
                 !usesThemePadding &&
                   effectivePadding !== 4 &&
                   containerPaddingInlineVarStyles[effectivePadding],
-                !usesThemePadding &&
-                  effectivePadding !== 4 &&
-                  containerPaddingBlockStartVarStyles[effectivePadding],
+                // An explicit padding publishes what reaches past the grab
+                // bar's band, like the theme default (Layout/container.stylex.ts).
+                !usesThemePadding && pastGrabBarStyles[effectivePadding],
                 !usesThemePadding &&
                   effectivePadding !== 4 &&
                   containerPaddingBlockEndVarStyles[effectivePadding],
+                // The band under the grab bar, on top of the published
+                // padding past it: max(padding, the bar) in all.
+                styles.clearsGrabBar,
               ),
             ),
           )}>
-          <LayerContentBoundary>{children}</LayerContentBoundary>
+          <LayerContentBoundary>
+            <LayoutContainerContext value="bottom-sheet">
+              {children}
+            </LayoutContainerContext>
+          </LayerContentBoundary>
         </div>
       </div>
     </div>

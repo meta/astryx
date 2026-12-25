@@ -3,7 +3,7 @@
   "type": "search",
   "data": {
     "query": "icon",
-    "matchCount": 233,
+    "matchCount": 245,
     "results": [
       {
         "domain": "component",
@@ -92,6 +92,32 @@
         "description": "<text>",
         "section": "<text>",
         "title": "<text>",
+        "command": "astryx docs icons available-names",
+        "parent": "astryx docs icons --index",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "icons",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
+        "command": "astryx docs icons custom-icons",
+        "parent": "astryx docs icons --index",
+        "mentions": []
+      },
+      {
+        "domain": "doc",
+        "name": "icons",
+        "package": "@astryxdesign/cli",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "section": "<text>",
+        "title": "<text>",
         "command": "astryx docs icons theme-overrides",
         "parent": "astryx docs icons --index",
         "mentions": [
@@ -134,6 +160,20 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template BaseTypeaheadCustomSearch --type block",
+        "isReady": true,
+        "mentions": []
+      },
+      {
+        "domain": "template",
+        "name": "BaseTypeaheadMenu",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "displayName": "<text>",
+        "kind": "block",
+        "command": "astryx template BaseTypeaheadMenu --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -146,6 +186,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template BottomSheetSnapPoints --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -158,6 +199,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template BreadcrumbsDeepHierarchy --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -170,6 +212,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template BreadcrumbsWithIcons --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -182,6 +225,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template ButtonFloating --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -194,6 +238,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template ButtonGroupShowcase --type block",
+        "isReady": true,
         "mentions": []
       },
       {
@@ -206,42 +251,7 @@
         "displayName": "<text>",
         "kind": "block",
         "command": "astryx template ButtonWithIcon --type block",
-        "mentions": []
-      },
-      {
-        "domain": "template",
-        "name": "CenterHorizontal",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "displayName": "<text>",
-        "kind": "block",
-        "command": "astryx template CenterHorizontal --type block",
-        "mentions": []
-      },
-      {
-        "domain": "template",
-        "name": "CenterInsideACard",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "displayName": "<text>",
-        "kind": "block",
-        "command": "astryx template CenterInsideACard --type block",
-        "mentions": []
-      },
-      {
-        "domain": "template",
-        "name": "ChatComposerDrawerShowcase",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "displayName": "<text>",
-        "kind": "block",
-        "command": "astryx template ChatComposerDrawerShowcase --type block",
+        "isReady": true,
         "mentions": []
       }
     ]

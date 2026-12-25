@@ -31,6 +31,8 @@ import {
   validatePathApplicability,
   validateReviewApplicability,
   validateSchemaEvolution,
+  approvalLineRewritesSince,
+  findApprovalLineRewrites,
 } from './check-knowledge.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -307,6 +309,7 @@ function writeCurrentArchitecture(root) {
     path.join(root, 'docs/architecture/theme-test.md'),
     template
       .replace('id: architecture:<surface>', 'id: architecture:theme-test')
+      .replace('deciding_specs: [spec:AST-000/DEC-0]', 'deciding_specs: []')
       .replace('authority: draft', 'authority: current')
       .replace('approved_by: null', 'approved_by: cixzhang')
       .replace('approved_at: null', 'approved_at: 2026-08-31'),
@@ -850,6 +853,276 @@ describe('schema evolution', () => {
   });
 });
 
+describe('approval line history', () => {
+  function record({approvedBy = 'owner-a', decisions = []} = {}) {
+    return {
+      path: 'docs/architecture/example.md',
+      content: [
+        '---',
+        'id: architecture:example',
+        'authority: current',
+        `approved_by: ${approvedBy}`,
+        '---',
+        '',
+        '## Deciding specs',
+        '',
+        ...decisions.flatMap(([id, decider]) => [
+          `### ${id} — A decision`,
+          '',
+          `**Decider:** ${decider}`,
+          '',
+          'The decision text.',
+          '',
+        ]),
+      ].join('\n'),
+    };
+  }
+  const base = record({
+    decisions: [['DEC-1', '`owner-a`, `2026-11-01`']],
+  });
+
+  it('reports a rewritten Decider and approved_by with the original decider', () => {
+    const head = record({
+      approvedBy: 'owner-b',
+      decisions: [['DEC-1', '`owner-b`, `2026-11-01`']],
+    });
+    expect(findApprovalLineRewrites([base], [head])).toEqual([
+      {
+        path: 'docs/architecture/example.md',
+        claim: 'approved_by',
+        from: 'owner-a',
+        to: 'owner-b',
+        decider: 'owner-a',
+      },
+      {
+        path: 'docs/architecture/example.md',
+        claim: 'DEC-1',
+        from: '`owner-a`, `2026-11-01`',
+        to: '`owner-b`, `2026-11-01`',
+        decider: 'owner-a',
+      },
+    ]);
+  });
+
+  it('reports a removed decision', () => {
+    expect(findApprovalLineRewrites([base], [record()])).toEqual([
+      expect.objectContaining({claim: 'DEC-1', to: null, decider: 'owner-a'}),
+    ]);
+  });
+
+  it('allows a new decision, an added approver, an amendment, and a filled placeholder', () => {
+    const pendingBase = record({
+      decisions: [
+        ['DEC-1', '`owner-a`, `2026-11-01`'],
+        ['DEC-2', '`owner-a`, `<pending>`'],
+      ],
+    });
+    const head = record({
+      approvedBy: '[owner-a, owner-b]',
+      decisions: [
+        ['DEC-2', '`owner-a`, `2026-11-08`'],
+        ['DEC-1', '`owner-a`, `2026-11-01`; amended `2026-11-08`'],
+        ['DEC-3', '`owner-b`, `2026-11-08`'],
+      ],
+    });
+    expect(findApprovalLineRewrites([pendingBase], [head])).toEqual([]);
+  });
+
+  it('reads a placeholder only in the decider and date fields', () => {
+    const decided =
+      '`owner-a`, `2026-11-01`; pending-search Enter, a quiet send';
+    const rewritten = findApprovalLineRewrites(
+      [record({decisions: [['DEC-1', decided]]})],
+      [
+        record({
+          decisions: [
+            [
+              'DEC-1',
+              '`owner-b`, `2026-11-01`; pending-search Enter, a quiet send',
+            ],
+          ],
+        }),
+      ],
+    );
+    expect(rewritten).toEqual([
+      expect.objectContaining({
+        claim: 'DEC-1',
+        from: decided,
+        decider: 'owner-a',
+      }),
+    ]);
+    // A placeholder date, with or without a note, is still a placeholder.
+    for (const placeholder of [
+      '`owner-a`, `<pending>`',
+      '`owner-a`, pending (awaiting the owner)',
+      'proposed by `owner-a`, `2026-09-27`; pending owner review',
+    ]) {
+      expect(
+        findApprovalLineRewrites(
+          [record({decisions: [['DEC-1', placeholder]]})],
+          [record({decisions: [['DEC-1', '`owner-a`, `2026-11-08`']]})],
+        ),
+        placeholder,
+      ).toEqual([]);
+    }
+  });
+
+  it('reads every decided-line shape the records use', () => {
+    const doc = lines => ({
+      path: 'docs/specs/AST-900/spec.md',
+      content: [
+        '---',
+        'id: spec:AST-900',
+        'authority: current',
+        'approved_by: owner-a',
+        '---',
+        '',
+        ...lines,
+      ].join('\n'),
+    });
+    const shapes = [
+      // Reference and Decider on one line.
+      [
+        '### DEC-1 — One line',
+        '',
+        '**Reference:** `spec:AST-900/DEC-1` · **Decider:** `owner-a`, `2026-08-31`',
+      ],
+      // Several deciders.
+      [
+        '### DEC-2 — Two owners',
+        '',
+        '**Deciders:** `owner-a`, `owner-c`, `2026-09-03`',
+      ],
+      // A list-item decision with an indented Decider line.
+      [
+        '- **DEC-3 — A list item.**',
+        '',
+        '  **Decider:** `owner-a`, 2026-10-24',
+      ],
+      // An amendment heading.
+      [
+        '### Amendment — Narrow the name',
+        '',
+        '**Decider:** `owner-a`, `2026-09-12`',
+      ],
+      // A direction owner names who decided.
+      [
+        '### DEC-4 — Owner label',
+        '',
+        '**Direction owner:** `owner-a`, `2026-10-02`',
+      ],
+    ];
+    const expected = [
+      {claim: 'DEC-1', decider: 'owner-a'},
+      {claim: 'DEC-2', decider: 'owner-a, owner-c'},
+      {claim: 'DEC-3', decider: 'owner-a'},
+      {claim: 'Amendment — Narrow the name', decider: 'owner-a'},
+      {claim: 'DEC-4', decider: 'owner-a'},
+    ];
+    shapes.forEach((shape, i) => {
+      const rewritten = shape.map(line => line.replace('owner-a', 'owner-b'));
+      expect(
+        findApprovalLineRewrites([doc(shape)], [doc(rewritten)]),
+        shape[0],
+      ).toEqual([expect.objectContaining(expected[i])]);
+      expect(
+        findApprovalLineRewrites([doc(shape)], [doc(['## Notes'])]),
+        `${shape[0]} removed`,
+      ).toEqual([expect.objectContaining({...expected[i], to: null})]);
+      expect(findApprovalLineRewrites([doc(shape)], [doc(shape)])).toEqual([]);
+    });
+  });
+
+  it('reads each labelled decider of a decision, and no proposed one', () => {
+    const doc = lines => ({
+      path: 'packages/themes/example/example.spec.md',
+      content: [
+        '---',
+        'id: theme:example',
+        'authority: current',
+        'approved_by: owner-a',
+        '---',
+        '',
+        '### DEC-1 — Two deciders',
+        '',
+        ...lines,
+      ].join('\n'),
+    });
+    const base = [
+      '**System-boundary decider:** `owner-a`, `2026-08-31`',
+      '**Final adoption decider:** `owner-c`, `2026-10-17`',
+      '**Proposed decider:** `owner-d`',
+    ];
+    const adoption = base.map(line => line.replace('owner-c', 'owner-b'));
+    expect(findApprovalLineRewrites([doc(base)], [doc(adoption)])).toEqual([
+      expect.objectContaining({
+        claim: 'DEC-1 (Final adoption decider)',
+        decider: 'owner-c',
+      }),
+    ]);
+    const boundary = base.map(line => line.replace('owner-a', 'owner-b'));
+    expect(findApprovalLineRewrites([doc(base)], [doc(boundary)])).toEqual([
+      expect.objectContaining({
+        claim: 'DEC-1 (System-boundary decider)',
+        decider: 'owner-a',
+      }),
+    ]);
+    const proposal = base.map(line => line.replace('owner-d', 'owner-e'));
+    expect(findApprovalLineRewrites([doc(base)], [doc(proposal)])).toEqual([]);
+  });
+
+  it('warns for a platform component record too', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'approval-lines-'));
+    try {
+      const file = 'docs/specs/components/TextInput/TextInput.swift.spec.md';
+      const git = (...args) =>
+        execFileSync('git', ['-C', dir, ...args], {
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@example.com',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@example.com',
+          },
+        });
+      const write = approvedBy => {
+        fs.mkdirSync(path.join(dir, path.dirname(file)), {recursive: true});
+        fs.writeFileSync(
+          path.join(dir, file),
+          [
+            '---',
+            'id: component:TextInput/swift',
+            'authority: current',
+            `approved_by: ${approvedBy}`,
+            '---',
+            '',
+            '# TextInput (Swift)',
+            '',
+          ].join('\n'),
+        );
+      };
+      git('init', '-q');
+      write('owner-a');
+      git('add', '-A');
+      git('commit', '-q', '-m', 'base');
+      const base = git('rev-parse', 'HEAD').trim();
+      write('owner-b');
+      expect(approvalLineRewritesSince(dir, base, [file])).toEqual([
+        {
+          path: file,
+          claim: 'approved_by',
+          from: 'owner-a',
+          to: 'owner-b',
+          decider: 'owner-a',
+        },
+      ]);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  });
+});
+
 describe('component-local design decisions', () => {
   const row =
     '| DD1 | Keep the label visually quiet. | Preserve primary-action emphasis. | Default label | Theme token substitutions may preserve contrast. |';
@@ -1311,6 +1584,272 @@ describe('component delegation ownership', () => {
   it('accepts every authored delegation in the existing records', async () => {
     expect(await validateKnowledgeRoot(repoRoot)).toEqual([]);
   }, 60_000);
+});
+
+describe('claim-scoped references', () => {
+  /** A current system spec that defines FR1 and DEC-1, and nothing else. */
+  function writeClaimSpec(root) {
+    writeSystemSpec(
+      root,
+      'AST-900',
+      systemSpecRecord()
+        .replace(
+          '## Requirements\n\nBody.',
+          '## Requirements\n\n| ID | Requirement |\n| --- | --- |\n| FR1 | The fixture holds. |',
+        )
+        .replace(
+          '## Decision log\n\nBody.',
+          '## Decision log\n\n### DEC-1 — The fixture decision\n\nBody.',
+        ),
+    );
+  }
+
+  function writeCurrentTheme(root, references) {
+    fs.writeFileSync(
+      path.join(root, 'packages/themes/neutral/neutral.spec.md'),
+      themeRecord({
+        authority: 'current',
+        approved_by: 'rubyycheung',
+        approved_at: '2026-08-31',
+        references,
+      }),
+    );
+  }
+
+  function writeCurrentButton(root, overrides) {
+    const directory = path.join(root, 'packages/core/src/Button');
+    fs.mkdirSync(directory, {recursive: true});
+    writeButtonDoc(directory);
+    fs.writeFileSync(
+      recordPath(path.join(directory, 'Button.spec.md')),
+      componentRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        families: '[]',
+        design_specs: '[]',
+        architecture: '[]',
+        contributing: '[]',
+        ...overrides,
+      }),
+    );
+  }
+
+  it('rejects a system_specs claim the target record does not define', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {system_specs: '[spec:AST-900/INV999]'});
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /system_specs reference spec:AST-900\/INV999 names claim INV999, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('rejects a claim reference whose record does not exist', async () => {
+    const root = fixtureRoot();
+    writeCurrentButton(root, {system_specs: '[spec:AST-999/FR1]'});
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /system_specs reference spec:AST-999\/FR1 does not resolve/,
+    );
+  });
+
+  it('accepts system_specs claims the target record defines', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {
+      system_specs: '[spec:AST-900/FR1, spec:AST-900/DEC-1, spec:AST-900]',
+    });
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /spec:AST-900/,
+    );
+  });
+
+  it('rejects a theme reference to a decision the target does not define', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeClaimSpec(root);
+    writeCurrentTheme(root, '[architecture:theme-test, spec:AST-900/DEC-9]');
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /references reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('accepts a theme reference to any claim the target defines', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeClaimSpec(root);
+    writeCurrentTheme(
+      root,
+      '[architecture:theme-test, spec:AST-900/FR1, spec:AST-900/DEC-1]',
+    );
+
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
+
+  it('accepts a module reference to a claim its component defines in its contract table', async () => {
+    const root = fixtureRoot();
+    writeCurrentButton(root, {
+      modules: '[module:Button/useButtonThing]',
+    });
+    const buttonRecord = recordPath(
+      path.join(root, 'packages/core/src/Button/Button.spec.md'),
+    );
+    fs.writeFileSync(
+      buttonRecord,
+      fs
+        .readFileSync(buttonRecord, 'utf8')
+        .replace(
+          '## Behavioral and layout contract\n\nBody.',
+          '## Behavioral and layout contract\n\n| ID | Invariant |\n| --- | --- |\n| FR1 | The button holds. |',
+        )
+        .replace(
+          '## Verification map\n\nBody.',
+          '## Verification map\n\n| Contract | Verification |\n| --- | --- |\n| FR1 | Button.test.tsx |\n| FR7 | Button.test.tsx |',
+        ),
+    );
+    const modulePath = recordPath(
+      path.join(root, 'packages/core/src/Button/useButtonThing.spec.md'),
+    );
+    const module = references =>
+      moduleRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        references,
+      });
+    fs.writeFileSync(modulePath, module('[component:Button/FR1]'));
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /component:Button\/FR1/,
+    );
+
+    fs.writeFileSync(modulePath, module('[component:Button/FR7]'));
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /references reference component:Button\/FR7 names claim FR7, which component:Button does not define/,
+    );
+  });
+
+  it('checks deciding_specs claims in a current architecture record', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentArchitecture(root);
+    const recordPath = path.join(root, 'docs/architecture/theme-test.md');
+    const record = fs.readFileSync(recordPath, 'utf8');
+    fs.writeFileSync(
+      recordPath,
+      record.replace(
+        'deciding_specs: []',
+        'deciding_specs: [spec:AST-900/DEC-9]',
+      ),
+    );
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /deciding_specs reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+
+    fs.writeFileSync(
+      recordPath,
+      record.replace(
+        'deciding_specs: []',
+        'deciding_specs: [spec:AST-900/DEC-1]',
+      ),
+    );
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
+
+  it('checks claim references in a current platform record', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentButton(root, {});
+    writeSwiftTest(root);
+    fs.writeFileSync(
+      path.join(root, 'docs/specs/components/Button/Button.swift.spec.md'),
+      platformRecord({
+        authority: 'current',
+        approved_by: 'cixzhang',
+        approved_at: '2026-08-31',
+        families: '[]',
+        design_specs: '[]',
+        architecture: '[]',
+        contributing: '[]',
+        system_specs: '[spec:AST-900/INV999]',
+      }),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /Button\.swift\.spec\.md: system_specs reference spec:AST-900\/INV999 names claim INV999, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('reads an entry that is itself a record id as a whole-record reference', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    const template = fs.readFileSync(
+      path.join(root, 'docs/architecture/theme-test.md'),
+      'utf8',
+    );
+    fs.writeFileSync(
+      path.join(root, 'docs/architecture/theme-test-v2.md'),
+      template.replace(
+        'id: architecture:theme-test',
+        'id: architecture:theme-test/V2',
+      ),
+    );
+    writeCurrentTheme(
+      root,
+      '[architecture:theme-test, architecture:theme-test/V2]',
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).not.toMatch(
+      /theme-test\/V2/,
+    );
+  });
+
+  it('checks a bare deciding_specs entry as a one-entry list', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    writeCurrentArchitecture(root);
+    const recordPath = path.join(root, 'docs/architecture/theme-test.md');
+    fs.writeFileSync(
+      recordPath,
+      fs
+        .readFileSync(recordPath, 'utf8')
+        .replace('deciding_specs: []', 'deciding_specs: spec:AST-900/DEC-9'),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /deciding_specs reference spec:AST-900\/DEC-9 names claim DEC-9, which spec:AST-900 does not define/,
+    );
+  });
+
+  it('checks claims in a system spec affects_architecture list', async () => {
+    const root = fixtureRoot();
+    writeCurrentArchitecture(root);
+    writeSystemSpec(
+      root,
+      'AST-901',
+      systemSpecRecord({
+        id: 'spec:AST-901',
+        affects_architecture: '[architecture:theme-test/INV999]',
+      }),
+    );
+
+    expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
+      /affects_architecture reference architecture:theme-test\/INV999 names claim INV999, which architecture:theme-test does not define/,
+    );
+  });
+
+  it('does not check claim references in draft records', async () => {
+    const root = fixtureRoot();
+    writeClaimSpec(root);
+    fs.writeFileSync(
+      path.join(root, 'packages/themes/neutral/neutral.spec.md'),
+      themeRecord({references: '[spec:AST-900/INV999]'}),
+    );
+
+    expect(await validateKnowledgeRoot(root)).toEqual([]);
+  });
 });
 
 describe('knowledge validation', () => {
@@ -2801,9 +3340,24 @@ describe('INV25 record reachability', () => {
   });
 
   it('runs from the command line without deadlocking on its own import', () => {
+    // The reachability check imports scripts/specs-for-file.mjs, which imports
+    // this module back. A small tracked fixture runs that check in well under
+    // a second; the whole repository takes seconds even on an idle machine.
+    const root = fixtureRoot();
+    writeSystemSpec(
+      root,
+      'AST-900',
+      systemSpecRecord().replace(
+        '# Fixture system spec\n',
+        '# Fixture system spec\n\n<!-- path-applicability:v1 -->\n\n```json\n{"paths": ["apps/site/**"]}\n```\n',
+      ),
+    );
+    fs.mkdirSync(path.join(root, 'apps/site'), {recursive: true});
+    fs.writeFileSync(path.join(root, 'apps/site/index.md'), '# Site\n');
+    gitFixture(root);
     const output = execFileSync(
       process.execPath,
-      [path.join(repoRoot, 'scripts/check-knowledge.mjs')],
+      [path.join(repoRoot, 'scripts/check-knowledge.mjs'), '--root', root],
       {cwd: repoRoot, encoding: 'utf8'},
     );
     expect(output).toContain('Knowledge templates and records are aligned.');

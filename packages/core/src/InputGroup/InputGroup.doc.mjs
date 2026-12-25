@@ -30,7 +30,7 @@ export const docs = {
       name: 'children',
       type: 'ReactNode',
       description:
-        'InputGroupText, Button addons, and compatible input children: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Selector, or MultiSelector.',
+        'InputGroupText, Button addons, and compatible input children: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Tokenizer, Selector, or MultiSelector.',
       required: true,
     },
     {
@@ -71,14 +71,14 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Default size for inputs in the group.',
-      default: "'md'",
+      description: 'Default size for inputs in the group. When omitted, the group takes the size of the nearest size context, such as a parent that sets size, and otherwise md.',
+      default: "Contextual; otherwise 'md'",
     },
     {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`.',
+        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`. While a grouped DateInput, TimeInput, or NumberInput rejects its own entry, the message of that rejection shows here as an error status. When more than one grouped field rejects its entry, the message of the first one shows. An error status with a message that the app passes stays shown in its place, and a field whose own error status with a message replaces its message shows none here.',
     },
     {
       name: 'labelTooltip',
@@ -119,12 +119,17 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use InputGroup with compatible single-line inputs: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Selector, and MultiSelector.',
+          'Use InputGroup with compatible single-line inputs: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Tokenizer, Selector, and MultiSelector.',
       },
       {
         guidance: true,
         description:
           "Keep each inner input's label specific; grouped inputs automatically combine the group label with their own label and inherit the group description/status context.",
+      },
+      {
+        guidance: true,
+        description:
+          'Keep multi-value controls (Tokenizer, MultiSelector) short inside a group — the group is a fixed-height single-line surface, so cap or summarize selections instead of letting them fill the row.',
       },
       {
         guidance: false,
@@ -153,7 +158,7 @@ export const docs = {
         name: 'Input',
         required: true,
         description:
-          'The main input element (TextInput, NumberInput, TimeInput, DateInput, Typeahead, Selector, or MultiSelector).',
+          'The main input element (TextInput, NumberInput, TimeInput, DateInput, Typeahead, Tokenizer, Selector, or MultiSelector).',
       },
       {
         name: 'Suffix addon',
@@ -195,12 +200,17 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Use InputGroup with compatible single-line inputs: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Selector, and MultiSelector.',
+          'Use InputGroup with compatible single-line inputs: TextInput, NumberInput, TimeInput, DateInput, Typeahead, Tokenizer, Selector, and MultiSelector.',
       },
       {
         guidance: true,
         description:
           "Keep each inner input's label specific; grouped inputs combine the group label with their own label and inherit group description/status.",
+      },
+      {
+        guidance: true,
+        description:
+          'Keep multi-value controls (Tokenizer, MultiSelector) short inside a group; the group row is fixed-height and single-line.',
       },
       {
         guidance: false,

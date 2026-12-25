@@ -94,6 +94,66 @@ export const categories: SandboxCategory[] = [
           'Interactive mobile interaction prototypes (bottom sheets, action sheets, drawers) for the component migration table',
       },
       {
+        name: 'Chat Layout',
+        href: '/pages/chat-layout/',
+        description:
+          'A full page ChatLayout for phone checks. ?case= long (the default), composer or streaming scroll the document; docked scrolls a fixed-height panel',
+      },
+      {
+        name: 'AlertDialog Cases',
+        href: '/pages/alert-dialog-cases/',
+        description:
+          'An alert over a toast and a dialog closed after a save, on a page that scrolls with the document, to check on a phone',
+      },
+      {
+        name: 'Menu Press Cases',
+        href: '/pages/menu-press-cases/',
+        description:
+          'A DropdownMenu in a fixed top bar that opens as a finger presses it, and one in the content, on a page that scrolls with the document',
+      },
+      {
+        name: 'Refresh Control',
+        href: '/pages/refresh-control/',
+        description:
+          'A RefreshControl list in a card on a page that scrolls with the document, to check a pull to refresh on a phone, also under Reduce Motion',
+      },
+      {
+        name: 'BottomSheet Pull',
+        href: '/pages/bottom-sheet-pull/',
+        description:
+          'A BottomSheet of rows over a page that scrolls with the document, to check a slow pull and a tap on a phone',
+      },
+      {
+        name: 'Scroll Edge Taps',
+        href: '/pages/scroll-edge-taps/',
+        description:
+          'A pushed NavigationStack screen with a Done row or a strip at its edge, and a RefreshControl list, on a page that scrolls with the document, to check taps and pulls on a phone',
+      },
+      {
+        name: 'Menu Grow Cases',
+        href: '/pages/menu-grow-cases/',
+        description:
+          'Large DropdownMenus and a Popover that grow out of their trigger: tall, wide, many rows, nested, at the edges and flipped, on a page that scrolls with the document',
+      },
+      {
+        name: 'List Reorder Cases',
+        href: '/pages/list-reorder-cases/',
+        description:
+          'A reorderable List, a TransferList and a reorderable List in a Card, on a page that scrolls with the document, to check on a phone',
+      },
+      {
+        name: 'Swipe Actions Cases',
+        href: '/pages/swipe-actions-cases/',
+        description:
+          'A mail List whose rows swipe to reveal and fire actions, on a page that scrolls with the document, to check on a phone',
+      },
+      {
+        name: 'Motion Hand-off',
+        href: '/pages/motion-handoff/',
+        description:
+          'A try-it for filming a motion hand-off on a phone: ?mode= fold (a tap folds the rows above a card), release (a drag lifts into a spring) or nowork, and ?arm= main, workaround, retarget or option2.',
+      },
+      {
         name: 'TextArea Counter',
         href: '/pages/textarea-counter/',
         description:
@@ -151,6 +211,18 @@ export const categories: SandboxCategory[] = [
         href: '/pages/tap-targets/',
         description:
           'WCAG 2.5.8 AA touch-target sizes visualized on real components',
+      },
+      {
+        name: 'Minute Wheel Loop',
+        href: '/pages/minute-wheel-loop/',
+        description:
+          'A TimeInput sheet at 11:58 AM whose minute wheel loops and keeps the hour, on a page that scrolls with the document',
+      },
+      {
+        name: 'Text Types',
+        href: '/pages/text-types/',
+        description:
+          'Every built-in Text type at the default size, on a bare page that scrolls',
       },
     ],
   },
@@ -252,8 +324,14 @@ export const categories: SandboxCategory[] = [
           'Compare complete Markdown rendering with bursty streaming performance and animation',
       },
       {
-        name: 'DiffViewer Perf',
-        href: '/pages/diffviewer-perf/',
+        name: 'Animated Layout Perf',
+        href: '/pages/animated-layout-perf/',
+        description:
+          'Expand and collapse an item in the middle of a long list through useAnimatedLayout and measure the walk',
+      },
+      {
+        name: 'CodeDiff Perf',
+        href: '/pages/code-diff-perf/',
         description:
           'Render and scroll many files and lines; compare unified and split',
       },
@@ -273,6 +351,12 @@ export const categories: SandboxCategory[] = [
         href: '/pages/motion-lab/',
         description:
           'Every motion proposal as a working before-and-after, with the durations, curves and springs tunable live',
+      },
+      {
+        name: 'TopoIcon Playground',
+        href: '/pages/topoicon-playground/',
+        description:
+          'Change the size, weight, corners, line ends, fill, second colour and pixel grid of every Lucide, Heroicons or Phosphor icon at once',
       },
       {
         name: 'Foundations',

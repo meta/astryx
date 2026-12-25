@@ -115,11 +115,7 @@ describe('DateInput typed entry with a calendar', () => {
     fireEvent.change(input, {target: {value: 'May 1, 31 Heisei'}});
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expectShown(
-      input,
-      container,
-      'This date does not exist in the Japanese Calendar',
-    );
+    expectShown(input, container, 'Enter a real date (Japanese Calendar)');
   });
 
   it('rejects a date the calendar does not have and keeps it on blur', () => {
@@ -129,18 +125,10 @@ describe('DateInput typed entry with a calendar', () => {
       status: {type: 'warning', message: 'Check the date'},
     });
     fireEvent.change(input, {target: {value: '12/30/1404 AP'}});
-    expectShown(
-      input,
-      container,
-      'This date does not exist in the Persian Calendar',
-    );
+    expectShown(input, container, 'Enter a real date (Persian Calendar)');
     fireEvent.blur(input);
     expect(input).toHaveValue('12/30/1404 AP');
-    expectShown(
-      input,
-      container,
-      'This date does not exist in the Persian Calendar',
-    );
+    expectShown(input, container, 'Enter a real date (Persian Calendar)');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -168,11 +156,10 @@ describe('DateInput typed entry with a calendar', () => {
       max: '2026-12-31',
     });
     fireEvent.change(input, {target: {value: 'abc'}});
-    expect(within(container).getByRole('alert')).toHaveTextContent(
-      'Invalid date',
-    );
+    fireEvent.blur(input);
+    expectShown(input, container, 'Invalid date');
     fireEvent.change(input, {target: {value: '12/30/1404 AP'}});
-    expectShown(input, container, 'does not exist in the Persian Calendar');
+    expectShown(input, container, 'Enter a real date (Persian Calendar)');
     fireEvent.change(input, {target: {value: '1/1/1406 AP'}});
     expectShown(input, container, 'on or before Dey 10, 1405 AP');
   });
@@ -345,6 +332,76 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-25');
   });
 
+  it.each([
+    ['en-US', 'meeting 3', 'Invalid date'],
+    ['en-US', 'marketing 9', 'Invalid date'],
+    ['en-US', '2026/04/31', 'Enter a real date'],
+    ['en-GB', '2026/04/31', 'Enter a real date'],
+    ['en-US', '2/30/26', 'Enter a real date'],
+    ['en-US', '2026-02-30T10:00', 'Enter a real date'],
+    ['en-US', '2026-02-30 10:00', 'Enter a real date'],
+    ['en-US', '2/30/26 10:00 AM', 'Enter a real date'],
+    ['en-US', 'meeting 3 10:00', 'Invalid date'],
+    ['en-US', '11/9/2026 25:00', 'Invalid date'],
+    // A signed number after a time is a zone only when it can be one.
+    ['en-US', 'Nov 9 10:30 -2026', 'Invalid date'],
+  ])(
+    'keeps text that no known form reads as a date (%s %s)',
+    (locale, text, message) => {
+      const {input, onChange, container} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expectShown(input, container, message);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['en-GB', '2026-11-09T10:00'],
+    ['en-GB', '2026-11-09T00:30:00Z'],
+    ['en-GB', '2026-11-09T23:30:00.000-11:00'],
+    // Kyrgyz writes the day before the month after a leading year.
+    ['ky-KG', '2026-11-09T10:00'],
+    ['en-US', '11/9/2026 10:30 AM'],
+    ['en-GB', '9/11/2026 10:30 AM'],
+    ['en-US', 'Nov 9, 2026 at 10:30 PM'],
+    ['fr-FR', '9 nov. 2026, 10:30'],
+    ['hu-HU', '2026. 11. 09. 10:30'],
+    ['en-US', 'Mon, 09 Nov 2026 00:30:00 GMT'],
+    ['en-US', 'Mon Nov 09 2026 10:30:00 GMT-0800 (Pacific Standard Time)'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+1'],
+    ['en-US', '11/9/2026, 1:30 PM GMT+5:30'],
+    ['en-US', '11/9/2026, 11:30 PM PST'],
+    ['en-US', 'Nov 9, 2026, 12:30 AM EDT'],
+    // French writes a minus sign, not a hyphen, before the offset.
+    ['fr-FR', '9 nov. 2026, 23:30 UTC\u221211'],
+    ['en-US', '11/9/2026,10:30'],
+    // PostgreSQL writes an offset with hours only.
+    ['en-US', '2026-11-09 23:30:00-05'],
+    ['en-US', '11/9/2026 , 10:30  AM  EST  (New York)'],
+    // Chinese writes the zone before the time.
+    ['zh-CN', '2026/11/9 GMT-5 23:30'],
+  ])(
+    'commits the written date of text that ends in a time (%s %s)',
+    (locale, text) => {
+      const {input, onChange} = renderField(locale);
+      fireEvent.change(input, {target: {value: text}});
+      expect(onChange).not.toHaveBeenCalled();
+      fireEvent.blur(input);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    },
+  );
+
+  it('reports a date once when its time is typed one key at a time', () => {
+    const {input, onChange} = renderField('en-US');
+    typeSlowly(input, '11/9/2026 10:30 AM');
+    fireEvent.blur(input);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-11-09');
+    expect(input).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('commits a day-first date that parseDateInput reads, on Enter only', () => {
     const {input, onChange} = renderField('en-US');
     fireEvent.change(input, {target: {value: '25/1/2026'}});
@@ -373,8 +430,7 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     const {input, onChange} = renderField('en-GB');
     fireEvent.change(input, {target: {value: '12/01/2026 10:00'}});
     fireEvent.blur(input);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(input).toHaveValue('');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-01-12');
   });
 
   it.each(['blur', 'Enter'])(
@@ -406,14 +462,35 @@ describe('DateInput onChange while typing a Gregorian date', () => {
       fireEvent.change(input, {target: {value: text}});
       fireEvent.blur(input);
       expect(input).toHaveValue(text);
-      expectShown(
-        input,
-        container,
-        'This date does not exist in the Gregorian Calendar',
-      );
+      expectShown(input, container, 'Enter a real date');
+      // The default calendar is not named.
+      expect(input).toHaveAccessibleDescription('Enter a real date');
       expect(onChange).not.toHaveBeenCalled();
     },
   );
+
+  it("leaves the calendar's name out when the field uses the provider's calendar", () => {
+    const onChange = vi.fn();
+    const {container} = render(
+      <InternationalizationProvider locale="en" calendar="persian">
+        <DateInput label="Date" onChange={onChange} />
+      </InternationalizationProvider>,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, {target: {value: '12/30/1404 AP'}});
+    expectShown(input, container, 'Enter a real date');
+    expect(input).toHaveAccessibleDescription('Enter a real date');
+  });
+
+  it('asks for an available date when a date constraint rules the day out', () => {
+    const {input, onChange, container} = renderField('en-US', {
+      // 2026-03-15 is a Sunday.
+      dateConstraints: [date => date.getDay() !== 0 && date.getDay() !== 6],
+    });
+    fireEvent.change(input, {target: {value: '03/15/2026'}});
+    expect(onChange).not.toHaveBeenCalled();
+    expectShown(input, container, 'Enter an available date');
+  });
 
   it('never reads a date that does not exist in another calendar with parseDateInput', () => {
     const {input, onChange, container} = renderField('en', {
@@ -422,11 +499,7 @@ describe('DateInput onChange while typing a Gregorian date', () => {
     fireEvent.change(input, {target: {value: '13/5/1405 AP'}});
     fireEvent.blur(input);
     expect(input).toHaveValue('13/5/1405 AP');
-    expectShown(
-      input,
-      container,
-      'This date does not exist in the Persian Calendar',
-    );
+    expectShown(input, container, 'Enter a real date (Persian Calendar)');
     expect(onChange).not.toHaveBeenCalled();
   });
 

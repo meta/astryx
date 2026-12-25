@@ -38,7 +38,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Give every nav slot an accessible name. AppShell renders TopNav and SideNav as separate navigation landmarks, and a screen reader lists them by name, so pass `label` to each one.',
+          'Give every nav slot an accessible name. AppShell renders TopNav and SideNav as separate navigation landmarks, and a screen reader lists them by name. Pass `label` to TopNav. SideNav has a translated default name; pass `aria-label` to rename it.',
       },
       {
         guidance: true,
@@ -63,7 +63,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main> element. AppShell already renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (a <main> element or role="main"). AppShell already renders both, and a second main landmark makes the first ambiguous.',
       },
     ],
     anatomy: [
@@ -115,7 +115,9 @@ export const docs = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: 'Main content area, rendered inside a <main> element.',
+      description:
+        'Main content area, rendered in the main landmark: a div with role="main", not a <main> element.',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -131,6 +133,12 @@ export const docs = {
       slotElements: [{__element: 'TopNav', props: {label: 'Navigation'}}],
     },
     {
+      name: 'hiddenRegions',
+      type: "ReadonlyArray<'topNav' | 'sideNav'>",
+      description:
+        "The navigation regions to hide while they stay mounted, such as ['topNav', 'sideNav'] for a focus mode. A hidden region takes no space, its contents are inert and keep their state, and focus inside it moves to the main content. It slides out by its edge as the content takes its space, in one motion. On a phone, the drawer leaves out each hidden region, and its menu button goes when nothing is left to show. The banner and content cannot be hidden. Controlled: render your own control in the content to show the regions again.",
+    },
+    {
       name: 'sideNav',
       type: 'ReactNode',
       description: 'Side navigation slot, typically SideNav.',
@@ -138,13 +146,9 @@ export const docs = {
     },
     {
       name: 'mobileNav',
-      // Kept as the bare `ReactNode`, not widened to the true
-      // `false | MobileNavConfig | ReactNode`: the docsite playground hides a
-      // prop by exact-matching the type string against UNSUPPORTED_PROP_TYPES,
-      // and widening drops that match. This prop's slotElements happen to hide
-      // it a second way today, but the hide should not rest on that
-      // coincidence. The legal values live in the description instead (#1645).
-      type: 'ReactNode',
+      // The docsite playground hides this prop through its slotElements,
+      // which give it an element control the editor does not show.
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "Mobile navigation configuration. Accepts false (disable), a config object (tune auto behavior), or ReactNode (full custom drawer). The config object is {hasToggle?: boolean, isOpen?: boolean, onOpenChange?: (isOpen: boolean) => void, content?: ReactNode, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?: boolean}; breakpoint defaults to 'md', resolves through the nearest Theme's widthBreakpoints, and switches to the wider layout at equality. 'none' is always non-mobile and ignores defaultIsMobile.",
       slotElements: [{__element: 'MobileNav', props: {}}],
@@ -183,6 +187,28 @@ export const docs = {
     },
   ],
   playground: {
+    // The phone layout (the menu button in the top bar, the open drawer with
+    // the top bar's links):
+    // the theme editor's census renders it, so a theme reaches the parts
+    // only that layout draws.
+    mobile: {
+      mobileNav: {defaultIsMobile: true, isOpen: true},
+      // The top bar's links, which the phone menu draws as its own rows.
+      topNav: {
+        __element: 'TopNav',
+        props: {
+          label: 'Navigation',
+          heading: {__element: 'TopNavHeading', props: {heading: 'My App'}},
+          startContent: [
+            {
+              __element: 'TopNavItem',
+              props: {label: 'Inbox', href: '#', isSelected: true},
+            },
+            {__element: 'TopNavItem', props: {label: 'Reports', href: '#'}},
+          ],
+        },
+      },
+    },
     defaults: {
       variant: 'surface',
       contentPadding: 4,
@@ -262,7 +288,8 @@ export const docsZh = {
     {
       name: 'children',
       type: 'ReactNode',
-      description: '主内容区域，渲染在 <main> 元素内部。',
+      description: '主内容区域，渲染在主地标内：一个 role="main" 的 div，而不是 <main> 元素。',
+      required: true,
     },
     {
       name: 'contentPadding',
@@ -277,15 +304,22 @@ export const docsZh = {
       description: '顶部导航插槽，通常为 TopNav。',
     },
     {
+      name: 'hiddenRegions',
+      type: "ReadonlyArray<'topNav' | 'sideNav'>",
+      description:
+        "要隐藏但保持挂载的导航区域，例如专注模式使用 ['topNav', 'sideNav']。隐藏的区域不占空间，其内容不可交互并保留状态，区域内的焦点移到主内容。区域沿边缘滑出，内容同时占用其空间，二者为同一个动效。在手机上，抽屉不显示被隐藏的区域；当没有剩余内容时，其菜单按钮也会消失。横幅和内容不能隐藏。受控：请在内容中提供你自己的控件以再次显示这些区域。",
+    },
+    {
       name: 'sideNav',
       type: 'ReactNode',
       description: '侧边导航插槽，通常为 SideNav。',
     },
     {
       name: 'mobileNav',
-      type: 'ReactNode',
+      type: 'false | MobileNavConfig | ReactNode',
       description:
         "移动端导航配置。接受 false（禁用）、配置对象（调整自动行为）或 ReactNode（完全自定义抽屉）。配置对象为 {hasToggle?, isOpen?, onOpenChange?, content?, breakpoint?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | 'none', defaultIsMobile?}；breakpoint 默认为 'md'，从最近 Theme 的 widthBreakpoints 解析，并在等于断点时切换到较宽布局；'none' 始终使用非移动端布局并忽略 defaultIsMobile。",
+      slotElements: [{__element: 'MobileNav', props: {}}],
     },
     {
       name: 'banner',
@@ -346,7 +380,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Give every nav slot an accessible name: TopNav and SideNav are separate navigation landmarks, so pass `label` to each.',
+          'Give every nav slot an accessible name: TopNav and SideNav are separate navigation landmarks. Pass `label` to TopNav; SideNav has a translated default name, and `aria-label` renames it.',
       },
       {
         guidance: true,
@@ -371,13 +405,15 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Add your own skip link or <main>; AppShell renders both, and a second main landmark makes the first ambiguous.',
+          'Add your own skip link or main landmark (<main> or role="main"); AppShell renders both, and a second one makes the first ambiguous.',
       },
     ],
   },
   propDescriptions: {
-    children: 'main content area, rendered inside <main>',
+    children: 'main content area, rendered in the main landmark (div role="main", not <main>)',
     topNav: 'top nav slot, typically TopNav',
+    hiddenRegions:
+      "regions to hide, kept mounted: 'topNav', 'sideNav' (focus mode); inert, focus to main, one slide with the content; phone drawer leaves hidden regions out",
     sideNav: 'side nav slot, typically SideNav',
     mobileNav:
       'mobile nav config: false | ReactNode | config with theme-resolved sm|md|lg|xl|2xl|none breakpoint (exclusive upper edge); none is always non-mobile and ignores defaultIsMobile',

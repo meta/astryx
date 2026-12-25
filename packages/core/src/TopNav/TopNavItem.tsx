@@ -16,7 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/TopNav/ (showcase blocks)
  */
 
-import type {ReactNode} from 'react';
+import {useRef, type ReactNode} from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -29,6 +29,7 @@ import {
   typeScaleVars,
 } from '../theme/tokens.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {useTopNavRenderMode} from './TopNavRenderContext';
 import {navItemStyles, type NavItemSize} from '../NavItem/navItemStyles.stylex';
@@ -38,7 +39,10 @@ import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {withholdCallerHandlers} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 
 /**
  * NavItem styles with hover/selected states
@@ -53,7 +57,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -123,8 +127,9 @@ export interface TopNavItemProps extends BaseProps<HTMLAnchorElement> {
   isSelected?: boolean;
   /**
    * Whether the nav item is disabled.
-   * A disabled item renders as a plain anchor without an href (and without
-   * target), so it cannot navigate and is removed from the tab order.
+   * A disabled link renders as an anchor without an href (and without
+   * target), so it cannot navigate; it keeps its Tab stop and is exposed as a
+   * disabled link. A disabled action stays a focusable, non-operable button.
    * @default false
    */
   isDisabled?: boolean;
@@ -204,18 +209,75 @@ export function TopNavItem({
     renderMode === 'drawer',
   );
 
-  // A disabled item renders as a plain <a> with no href: an href-less anchor
-  // is not focusable and exposes no link affordance, so programmatic focus +
-  // Enter, AT activation commands, and middle-click cannot navigate or fire
-  // the consumer onClick. The router LinkComponent is deliberately skipped —
-  // a disabled item performs no navigation, and custom router links may
-  // require a live href. target is omitted with the href. (Mirrors the
-  // disabled paths of Link and SideNavItem.)
-  const Root = isDisabled ? 'a' : LinkComponent;
-
   // A disabled item runs no caller handler except `onFocus` and `onBlur`, as a
   // natively disabled control runs none.
   const callerProps = withholdCallerHandlers(props, isDisabled);
+
+  const isAction = href == null && onClick != null;
+  // A disabled link renders as an <a> with no href. Enter, assistive
+  // technology commands and a middle click cannot navigate or run the caller's
+  // onClick. The item keeps its Tab stop and the link role, so keyboard and
+  // screen-reader users still find it. It does not navigate, so it skips the
+  // router LinkComponent, which can require a live href. The target goes with
+  // the href.
+  const Root = isDisabled && !isAction ? 'a' : LinkComponent;
+  // An item with no href, onClick or disabled state renders an inert anchor,
+  // which is not a control.
+  const isControl = href != null || onClick != null || isDisabled;
+  // Space activates on release, like a native button. The key-up handler
+  // checks the node and the disabled state, so no other code resets the press.
+  const spacePressedRef = useRef<HTMLAnchorElement | null>(null);
+
+  // The host stays an anchor because the public ref and event types are
+  // HTMLAnchorElement.
+  const actionKeyboardProps = isAction
+    ? {
+        role: props.role ?? 'button',
+        tabIndex: props.tabIndex ?? 0,
+        onKeyDown: (event: React.KeyboardEvent<HTMLAnchorElement>) => {
+          callerProps.onKeyDown?.(event);
+          if (event.defaultPrevented || event.target !== event.currentTarget) {
+            return;
+          }
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            event.currentTarget.click();
+          } else if (event.key === ' ') {
+            event.preventDefault();
+            spacePressedRef.current = event.currentTarget;
+          }
+        },
+        onKeyUp: (event: React.KeyboardEvent<HTMLAnchorElement>) => {
+          const activate =
+            event.key === ' ' &&
+            spacePressedRef.current === event.currentTarget;
+          if (event.key === ' ') {
+            spacePressedRef.current = null;
+          }
+          callerProps.onKeyUp?.(event);
+          if (
+            activate &&
+            !isDisabled &&
+            !event.defaultPrevented &&
+            event.target === event.currentTarget
+          ) {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        },
+        onBlur: (event: React.FocusEvent<HTMLAnchorElement>) => {
+          spacePressedRef.current = null;
+          callerProps.onBlur?.(event);
+        },
+      }
+    : undefined;
+  const disabledActionProps =
+    isAction && isDisabled
+      ? {
+          ...disabledInteractionProps(callerProps.onKeyDown),
+          'aria-disabled': true as const,
+        }
+      : undefined;
 
   // =========================================================================
   // Drawer mode — render as a SideNavItem-style vertical list element
@@ -237,8 +299,9 @@ export function TopNavItem({
         target={isDisabled ? undefined : target}
         aria-label={isIconOnly ? label : undefined}
         aria-current={isSelected ? 'page' : undefined}
+        role={isDisabled ? 'link' : undefined}
         aria-disabled={isDisabled || undefined}
-        tabIndex={isDisabled ? -1 : undefined}
+        tabIndex={isDisabled ? 0 : undefined}
         {...pressable}
         {...mergeProps(
           themeProps('top-nav-item', {
@@ -257,9 +320,14 @@ export function TopNavItem({
           style,
         )}
         {...callerProps}
-        onClick={handleDrawerClick}>
-        {icon}
-        {!isIconOnly && (children ?? label)}
+        {...(isDisabled && !isAction ? disabledInteractionProps() : null)}
+        onClick={handleDrawerClick}
+        {...actionKeyboardProps}
+        {...disabledActionProps}>
+        <InteractiveHostContext value={isControl}>
+          {icon}
+          {!isIconOnly && (children ?? label)}
+        </InteractiveHostContext>
       </Root>
     );
   }
@@ -276,8 +344,9 @@ export function TopNavItem({
       onClick={isDisabled ? preventDefaultClick : onClick}
       aria-label={isIconOnly ? label : undefined}
       aria-current={isSelected ? 'page' : undefined}
+      role={isDisabled ? 'link' : undefined}
       aria-disabled={isDisabled || undefined}
-      tabIndex={isDisabled ? -1 : undefined}
+      tabIndex={isDisabled ? 0 : undefined}
       {...pressable}
       {...mergeProps(
         themeProps('top-nav-item', {
@@ -294,9 +363,14 @@ export function TopNavItem({
         className,
         style,
       )}
-      {...callerProps}>
-      {icon}
-      {!isIconOnly && (children ?? label)}
+      {...callerProps}
+      {...(isDisabled && !isAction ? disabledInteractionProps() : null)}
+      {...actionKeyboardProps}
+      {...disabledActionProps}>
+      <InteractiveHostContext value={isControl}>
+        {icon}
+        {!isIconOnly && (children ?? label)}
+      </InteractiveHostContext>
     </Root>
   );
 }

@@ -80,7 +80,7 @@ export const docs = {
       name: 'color',
       type: "'primary' | 'secondary' | 'disabled' | 'placeholder' | 'accent' | 'inherit'",
       description:
-        "Text color. Defaults to 'secondary' for the 'supporting' type, 'primary' for all others. Themes may add custom colors.",
+        "Text color. Defaults to 'secondary' for the 'supporting' type, 'inherit' for the 'inherit' type, and 'primary' for all others. Themes may add custom colors.",
     },
     {
       name: 'weight',
@@ -91,12 +91,12 @@ export const docs = {
       name: 'display',
       type: "'inline' | 'block'",
       description:
-        "Display type. Silently overridden to 'block' when maxLines > 0 or hasCapsize is true.",
+        "Display type. Overridden when hasCapsize is true or maxLines > 0: hasCapsize renders 'block'; otherwise maxLines above 1 renders a line-clamp box and maxLines={1} renders 'block'.",
       default: "'inline'",
     },
     {
       name: 'as',
-      type: "'span' | 'p' | 'div' | 'label'",
+      type: "'span' | 'p' | 'div' | 'label' | 'h1' | 'h2' | 'h3'",
       description: 'HTML element to render.',
       default: "'span'",
     },
@@ -104,7 +104,7 @@ export const docs = {
       name: 'maxLines',
       type: 'number',
       description:
-        'Maximum lines before truncation. 0 means no truncation. When set, shows a tooltip on hover if content is truncated.',
+        'Maximum lines before truncation. 0 means no truncation. When the content is cut off and hasTruncateTooltip is not false, a tooltip shows the full text on hover or tap.',
       default: '0',
     },
     {
@@ -118,7 +118,7 @@ export const docs = {
       name: 'wordBreak',
       type: "'break-word' | 'break-all'",
       description:
-        "Word break behavior when truncating. Defaults to 'break-all' for single-line truncation, 'break-word' otherwise. Without truncation, a token longer than its line (a URL, an ID) wraps (`overflow-wrap: break-word`), so in ordinary flow text does not make the page scroll sideways. Inside a flex row, give the flex child `min-width: 0` so it can shrink. A container you style with `overflow-wrap: anywhere` does not reach this text; Astryx's own containers pass their wrap through.",
+        "Word break behavior when truncating. Defaults to 'break-word' for both single-line and multi-line truncation; pass 'break-all' when splitting inside words is intentional. Without truncation, a token longer than its line (a URL, an ID) wraps (`overflow-wrap: break-word`), so in ordinary flow text does not make the page scroll sideways. Inside a flex row, give the flex child `min-width: 0` so it can shrink. A container you style with `overflow-wrap: anywhere` does not reach this text; Astryx's own containers pass their wrap through.",
     },
     {
       name: 'textWrap',
@@ -157,6 +157,11 @@ export const docs = {
       description: 'HTML id attribute.',
     },
     {
+      name: 'ref',
+      type: 'Ref<HTMLElement>',
+      description: 'Ref to the rendered element, the one `as` selects.',
+    },
+    {
       name: 'xstyle',
       type: 'StyleXStyles',
       description:
@@ -182,7 +187,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use maxLines with a number to truncate long content; a tooltip appears automatically on hover so no text is lost.',
+          'Use maxLines with a number to truncate long content; a tooltip shows the full text on hover or tap, and the full text stays in the page for screen readers.',
       },
       {
         guidance: true,
@@ -237,7 +242,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Use maxLines with a number to truncate long content; a tooltip appears automatically on hover so no text is lost.',
+          'Use maxLines with a number to truncate long content; a tooltip shows the full text on hover or tap, and the full text stays in the page for screen readers.',
       },
       {
         guidance: true,
@@ -294,7 +299,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'maxLines for truncation; tooltip shows full text on hover.',
+          'maxLines for truncation; tooltip shows full text on hover or tap.',
       },
       {
         guidance: true,

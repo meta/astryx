@@ -5,12 +5,11 @@
 /**
  * @file hooks.ts
  * @input Uses untransformed DOM layout geometry from the Selector's outer
- *   anchor, listbox, and selected option, and the layer runtime's keyboard
- *   inset
- * @output Hooks for Selector. useSelectedItemOffset and useCombobox are
- *   public, exported from the Selector entry point. CommandPalette also uses
- *   useCombobox, and so do products with a combobox over their own text field
- *   (spec:AST-075). useSelectedItemOverlayMargin is Selector's own.
+ *   anchor, listbox, and selected option
+ * @output Hooks for Selector. useSelectedItemOffset and useCombobox are public,
+ *   exported from the Selector entry point. CommandPalette also uses
+ *   useCombobox, and so do products with a combobox over their own text field.
+ *   Selector's own overlay uses Layer/alignItemWithAnchor.ts.
  * @position Selector hooks; used by Selector.tsx and CommandPalette
  *
  * SYNC: When useCombobox's options or return change, update:
@@ -18,13 +17,13 @@
  */
 
 import {useCallback, useState} from 'react';
+import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
 import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
-import {LAYER_KEYBOARD_INSET_PROPERTY} from '../Layer/useLayerKeyboardClearance';
 import {isImeKeyEvent} from '../utils/ime';
-import {layoutViewportHeight} from '../utils/layoutViewport';
 import type {RefObject} from 'react';
 import type {SelectorOptionData} from './types';
+import {isShortcutChord} from '../utils/typeaheadMatch';
 
 // The selected row renders one optical pixel below the closed trigger label at
 // the same mathematical center, so compensate before viewport clamping.
@@ -65,10 +64,6 @@ interface UseSelectedItemOffsetResult {
 interface SelectedItemPlacement {
   /** The block-start shift, px, from the anchor's bottom to the clamped top. */
   offset: number;
-  /** The anchor's bottom edge, viewport px. */
-  anchorBottom: number;
-  /** The listbox's layout height, px. */
-  listboxHeight: number;
 }
 
 /**
@@ -126,11 +121,7 @@ function measureSelectedItem(
   // anchorRect.bottom to clampedTop.
   const clampedOffset = Math.max(0, anchorRect.bottom - clampedTop);
 
-  return {
-    offset: clampedOffset,
-    anchorBottom: anchorRect.bottom,
-    listboxHeight,
-  };
+  return {offset: clampedOffset};
 }
 
 /**
@@ -188,56 +179,6 @@ export function useSelectedItemOffset({
   return {offset, isPositioned};
 }
 
-interface SelectedItemOverlayMargin {
-  marginBlockStart: string | undefined;
-  isPositioned: boolean;
-}
-
-/**
- * Selector's own overlay margin: `useSelectedItemOffset`'s shift, or more
- * while a software keyboard is up. The keyboard's part is CSS. The layer
- * runtime's keyboard inset lifts the list above the keyboard. It does so in
- * the commit that publishes the inset, before the runtime's cap reads the box.
- */
-export function useSelectedItemOverlayMargin({
-  isOpen,
-  selectedItemIndex,
-  listboxId,
-  listboxRef,
-  anchorRef,
-}: UseSelectedItemOffsetOptions): SelectedItemOverlayMargin {
-  const [marginBlockStart, setMarginBlockStart] = useState<string>();
-  const [isPositioned, setIsPositioned] = useState(false);
-
-  // Syncs the overlay's margin with the open list's layout: its selected
-  // item, its anchor and the viewport.
-  useIsomorphicLayoutEffect(() => {
-    const placement = isOpen
-      ? measureSelectedItem(
-          listboxRef.current,
-          anchorRef.current,
-          listboxId,
-          selectedItemIndex,
-        )
-      : null;
-    let margin: string | undefined;
-    if (placement != null) {
-      const {offset, anchorBottom, listboxHeight} = placement;
-      // The room below the anchor for the list, in the keyboard inset's
-      // layout px. With no keyboard the inset falls back to the room itself.
-      // The keyboard term is then 0, and the measured shift stands.
-      const room = layoutViewportHeight(window) - listboxHeight - anchorBottom;
-      margin = `min(${-offset}px, max(${-anchorBottom}px, calc(${room}px - var(${LAYER_KEYBOARD_INSET_PROPERTY}, ${room}px))))`;
-    }
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- selector popover position is derived from DOM layout
-    setMarginBlockStart(margin);
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- selector popover position is derived from DOM layout
-    setIsPositioned(isOpen);
-  }, [isOpen, selectedItemIndex, listboxId, listboxRef, anchorRef]);
-
-  return {marginBlockStart, isPositioned};
-}
-
 // =============================================================================
 // useCombobox - Keyboard navigation and selection
 // =============================================================================
@@ -276,7 +217,36 @@ interface UseComboboxOptions<T extends ComboboxOption> {
    */
   onSearchSeed?: (char: string) => void;
   listboxId: string;
+  /**
+   * The listbox's accessible name. `getListboxProps` returns it as the
+   * listbox's `aria-label`, so the caller writes no ARIA to name the list.
+   */
+  label?: string;
 }
+
+// The options Selector's own trigger passes: those of the public hook, and
+// whether the open list is in the document.
+interface UseComboboxInternalOptions<
+  T extends ComboboxOption,
+> extends UseComboboxOptions<T> {
+  /**
+   * Whether the open list is in the document. False while an open waits for
+   * its surface to load. A second press, Enter, Space and the highlight keys
+   * then leave that open as it is.
+   * Defaults to `isOpen`.
+   */
+  isListShown?: boolean;
+}
+
+/** The keys that move the highlight across the options of an open list. */
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 /** Spread onto the caller's field. */
 interface ComboboxFieldProps {
@@ -288,10 +258,11 @@ interface ComboboxFieldProps {
   onKeyDown: (event: React.KeyboardEvent) => void;
 }
 
-/** Spread onto the caller's listbox, which the caller names. */
+/** Spread onto the caller's listbox. */
 interface ComboboxListboxProps {
   id: string;
   role: 'listbox';
+  'aria-label'?: string;
   onMouseDown: (event: React.MouseEvent) => void;
 }
 
@@ -340,17 +311,41 @@ function hasModifier(e: React.KeyboardEvent): boolean {
  * keeps matching consistent with the other collections and leaves consumers
  * whose own input already filters the items (CommandPalette) untouched.
  *
- * For a single-line text field the caller renders (spec:AST-075), `getFieldProps`,
+ * For a single-line text field the caller renders, `getFieldProps`,
  * `getListboxProps` and `getOptionProps` carry the combobox semantics, the
  * field's keys and the pointer model, while the caller keeps the field, the
  * rows and where the list renders. The caller announces each new result count
- * through useAnnounce (spec:AST-075 DEC-2), with the words the field shows.
+ * through useAnnounce, with the words the field shows.
  */
 export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
+  ...options
+}: UseComboboxOptions<T>): UseComboboxResult<T> {
+  return useComboboxInternal(options);
+}
+
+/**
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * does not.
+ */
+interface UseComboboxInternalResult<T extends ComboboxOption> extends Omit<
+  UseComboboxResult<T>,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter(item: T, index: number): boolean;
+}
+
+/**
+ * `useCombobox` with Selector's held open: an open whose list is not in the
+ * document yet. Internal; not exported from the package.
+ */
+export function useComboboxInternal<
+  T extends ComboboxOption = SelectorOptionData,
+>({
   selectableItems,
   value,
   isDisabled = false,
   isOpen,
+  isListShown = isOpen,
   hasSearch = false,
   onOpen,
   onClose,
@@ -358,7 +353,8 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
   onClear,
   onSearchSeed,
   listboxId,
-}: UseComboboxOptions<T>): UseComboboxResult<T> {
+  label,
+}: UseComboboxInternalOptions<T>): UseComboboxInternalResult<T> {
   const [highlightedIndex, setHighlightedIndex] = useState<number>(-1);
 
   const getItemId = useCallback(
@@ -375,6 +371,18 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
   const findSelectedIndex = useCallback(() => {
     return selectableItems.findIndex(item => item.value === value);
   }, [selectableItems, value]);
+
+  /** Opening never lands on a disabled option. */
+  const findOpeningIndex = useCallback(
+    (fromEnd: boolean) => {
+      const selectedIndex = findSelectedIndex();
+      if (selectedIndex >= 0 && !selectableItems[selectedIndex].disabled) {
+        return selectedIndex;
+      }
+      return enabledEdgeIndex(selectableItems, fromEnd);
+    },
+    [findSelectedIndex, selectableItems],
+  );
 
   const closeAndReset = useCallback(() => {
     setHighlightedIndex(-1);
@@ -396,21 +404,34 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
     if (isDisabled) {
       return;
     }
+    if (isOpen && !isListShown) {
+      // The held open stays: a second press repeats it.
+      return;
+    }
     if (isOpen) {
       closeAndReset();
     } else {
       const didOpen = onOpen() !== false;
       if (didOpen && !hasSearch) {
-        const selectedIndex = findSelectedIndex();
-        setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+        setHighlightedIndex(findOpeningIndex(false));
       }
     }
-  }, [isDisabled, isOpen, onOpen, closeAndReset, findSelectedIndex, hasSearch]);
+  }, [
+    isDisabled,
+    isOpen,
+    isListShown,
+    onOpen,
+    closeAndReset,
+    findOpeningIndex,
+    hasSearch,
+  ]);
 
   // The scroll effect lives here, the highlight owner, so every consumer
-  // (Selector, CommandPalette) shares one hover/keyboard split (#6077).
+  // (Selector, CommandPalette) shares one hover/keyboard split. It follows the
+  // shown list. A held open's options mount later, so the opening option
+  // scrolls into view then.
   const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
+    isOpen: isListShown,
     highlightedIndex,
     setHighlightedIndex,
     getOptionId: getItemId,
@@ -418,9 +439,11 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
 
   const onItemMouseEnter = useCallback(
     (item: T, index: number) => {
-      if (!item.disabled) {
-        highlightOnHover(index);
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index);
+      return true;
     },
     [highlightOnHover],
   );
@@ -431,6 +454,13 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
         return;
       }
 
+      // While an open waits for its list, no option shows. The open keeps its
+      // opening option.
+      if (isOpen && !isListShown && HIGHLIGHT_KEYS.has(e.key)) {
+        e.preventDefault();
+        return;
+      }
+
       const enabledIndices = getEnabledIndices();
 
       switch (e.key) {
@@ -438,7 +468,7 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
           e.preventDefault();
           if (!isOpen) {
             if (onOpen() !== false) {
-              setHighlightedIndex(0);
+              setHighlightedIndex(findOpeningIndex(false));
             }
           } else {
             const currentEnabledPos = enabledIndices.indexOf(highlightedIndex);
@@ -454,7 +484,7 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
           e.preventDefault();
           if (!isOpen) {
             if (onOpen() !== false) {
-              setHighlightedIndex(selectableItems.length - 1);
+              setHighlightedIndex(findOpeningIndex(true));
             }
           } else {
             const currentEnabledPos = enabledIndices.indexOf(highlightedIndex);
@@ -472,6 +502,15 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
         // falls through
         case 'Enter':
           e.preventDefault();
+          if (e.repeat) {
+            // A held key acts once. Its auto-repeat picks no option and does
+            // not open or close the list.
+            break;
+          }
+          if (isOpen && !isListShown) {
+            // The held open stays, and nothing unseen is picked.
+            break;
+          }
           if (isOpen && highlightedIndex >= 0) {
             const item = selectableItems[highlightedIndex];
             if (item && !item.disabled) {
@@ -480,8 +519,7 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
           } else if (!isOpen) {
             const didOpen = onOpen() !== false;
             if (didOpen && !hasSearch) {
-              const selectedIndex = findSelectedIndex();
-              setHighlightedIndex(selectedIndex >= 0 ? selectedIndex : 0);
+              setHighlightedIndex(findOpeningIndex(false));
             }
           }
           break;
@@ -551,8 +589,7 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
             hasSearch &&
             onSearchSeed &&
             e.key.length === 1 &&
-            !e.ctrlKey &&
-            !e.metaKey
+            !isShortcutChord(e)
           ) {
             if (isOpen || onOpen() !== false) {
               onSearchSeed(e.key);
@@ -564,12 +601,13 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
     [
       isDisabled,
       isOpen,
+      isListShown,
       onOpen,
       closeAndReset,
       selectableItems,
       highlightedIndex,
       selectItem,
-      findSelectedIndex,
+      findOpeningIndex,
       getEnabledIndices,
       hasSearch,
       onClear,
@@ -579,9 +617,9 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
   );
 
   // ---------------------------------------------------------------------------
-  // A field the caller renders (spec:AST-075). Focus never leaves it: the
-  // active option is named through aria-activedescendant, and the field keeps
-  // every key the list does not need.
+  // A field the caller renders. Focus never leaves it: the active option is
+  // named through aria-activedescendant, and the field keeps every key the list
+  // does not need.
   // ---------------------------------------------------------------------------
 
   // The listbox renders only while it has options; an open list with none
@@ -661,8 +699,8 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
           closeAndReset();
           break;
         default:
-          // Every other key reaches the field unchanged. Home and End stay
-          // with the caret until their behavior is decided (AST-075 OQ2).
+          // Every other key reaches the field unchanged. Home and End stay with
+          // the caret until their behavior is decided.
           break;
       }
     },
@@ -701,10 +739,12 @@ export function useCombobox<T extends ComboboxOption = SelectorOptionData>({
     (): ComboboxListboxProps => ({
       id: listboxId,
       role: 'listbox',
+      // Without a label, a caller's own `aria-label` beside the spread stays.
+      ...(label != null ? {'aria-label': label} : null),
       // A press anywhere in the list keeps focus in the field (FR6).
       onMouseDown: event => event.preventDefault(),
     }),
-    [listboxId],
+    [listboxId, label],
   );
 
   const getOptionProps = useCallback(

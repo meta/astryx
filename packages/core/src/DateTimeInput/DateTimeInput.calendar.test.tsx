@@ -81,11 +81,7 @@ describe('DateTimeInput typed date entry with a calendar', () => {
     fireEvent.blur(input);
     expect(onChange).not.toHaveBeenCalled();
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expectShown(
-      input,
-      container,
-      'This date does not exist in the Hebrew Calendar',
-    );
+    expectShown(input, container, 'Enter a real date (Hebrew Calendar)');
     expect(input).toHaveValue('1 Adar I 5785');
   });
 
@@ -147,6 +143,18 @@ describe('DateTimeInput typed date entry with a calendar', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0]).toMatch(/^2026-01-25T/);
   });
+
+  it.each(['meeting 3', '2026/04/31', '2/30/26'])(
+    'keeps text that no known form reads as a date (%s)',
+    text => {
+      const {input, onChange} = renderField('en-US');
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 
   it('commits a day-first date that does not exist month-first, on blur only', () => {
     const {input, onChange} = renderField('en-US');

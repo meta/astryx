@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @output Exports Selector and types
@@ -12,6 +10,7 @@ export {
   Selector,
   type SelectorProps,
   type SelectorPresentation,
+  type SelectorRenderTriggerProps,
   type SelectorSize,
   type SelectorStatus,
   type SelectorStatusType,

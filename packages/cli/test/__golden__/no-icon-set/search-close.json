@@ -3,8 +3,52 @@
   "type": "search",
   "data": {
     "query": "close",
-    "matchCount": 48,
+    "matchCount": 62,
     "results": [
+      {
+        "domain": "hook",
+        "name": "useDropdownMenuContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/DropdownMenu",
+        "command": "astryx hook useDropdownMenuContext",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
+        "name": "useNavHeadingCloseContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/NavMenu",
+        "command": "astryx hook useNavHeadingCloseContext",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
+        "name": "useNavHeadingMenuContext",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/NavMenu",
+        "command": "astryx hook useNavHeadingMenuContext",
+        "mentions": []
+      },
+      {
+        "domain": "component",
+        "name": "DrawerHeader",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/Drawer",
+        "command": "astryx component DrawerHeader",
+        "mentions": []
+      },
       {
         "domain": "component",
         "name": "AlertDialog",
@@ -66,17 +110,6 @@
       },
       {
         "domain": "component",
-        "name": "DrawerHeader",
-        "package": "@astryxdesign/core",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "import": "@astryxdesign/core/Drawer",
-        "command": "astryx component DrawerHeader",
-        "mentions": []
-      },
-      {
-        "domain": "component",
         "name": "DropdownMenuSubMenu",
         "package": "@astryxdesign/core",
         "score": "<text>",
@@ -99,12 +132,23 @@
       },
       {
         "domain": "hook",
+        "name": "createSwipe",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/Swipe",
+        "command": "astryx hook createSwipe",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
         "name": "useImperativeAlertDialog",
         "package": "@astryxdesign/core",
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/AlertDialog",
         "command": "astryx hook useImperativeAlertDialog",
         "mentions": []
       },
@@ -115,8 +159,19 @@
         "score": "<text>",
         "reason": "<text>",
         "description": "<text>",
-        "import": "@astryxdesign/core/hooks",
+        "import": "@astryxdesign/core/Dialog",
         "command": "astryx hook useImperativeDialog",
+        "mentions": []
+      },
+      {
+        "domain": "hook",
+        "name": "useKeyboardHint",
+        "package": "@astryxdesign/core",
+        "score": "<text>",
+        "reason": "<text>",
+        "description": "<text>",
+        "import": "@astryxdesign/core/hooks",
+        "command": "astryx hook useKeyboardHint",
         "mentions": []
       },
       {
@@ -178,72 +233,6 @@
         "title": "<text>",
         "command": "astryx docs browser-support how-these-tiers-move-over-time",
         "parent": "astryx docs browser-support --index",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "cli/api/functions/build",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "title": "<text>",
-        "command": "astryx docs cli/api/functions/build",
-        "parent": "astryx docs cli/api/functions",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "icons",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs icons available-names",
-        "parent": "astryx docs icons --index",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "icons",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs icons theme-overrides",
-        "parent": "astryx docs icons --index",
-        "mentions": [
-          "This lets you swap the icon set (e.g."
-        ]
-      },
-      {
-        "domain": "doc",
-        "name": "migration/component-migration",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs migration/component-migration move-the-app-frame-first",
-        "parent": "astryx docs migration/component-migration --index",
-        "mentions": []
-      },
-      {
-        "domain": "doc",
-        "name": "styling/styling-advanced",
-        "package": "@astryxdesign/cli",
-        "score": "<text>",
-        "reason": "<text>",
-        "description": "<text>",
-        "section": "<text>",
-        "title": "<text>",
-        "command": "astryx docs styling/styling-advanced compound-components",
-        "parent": "astryx docs styling/styling-advanced --index",
         "mentions": []
       }
     ]

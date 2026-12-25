@@ -14,7 +14,10 @@ import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {runCli} from '../../../test-utils/run-cli.mjs';
-import {writeIconSetProject} from '../../../test-utils/icon-set-fixture.mjs';
+import {
+  glyphsData,
+  writeIconSetProject,
+} from '../../../test-utils/icon-set-fixture.mjs';
 import {ICON_NAMES} from '../../../authoring/doctypes/icon-set/icon-names.mjs';
 
 /** @type {string} */
@@ -247,6 +250,7 @@ describe('experimental icon new-set --from', () => {
   });
 
   it('--variants and --default-variant declare the variants; the library license notice is copied', async () => {
+    fs.writeFileSync(path.join(pkg, 'package-lock.json'), '');
     const lib = path.join(pkg, 'node_modules', '@acme', 'glyph-library');
     fs.writeFileSync(path.join(lib, 'LICENSE'), 'MIT License\n');
     const pkgJson = JSON.parse(
@@ -293,6 +297,75 @@ describe('experimental icon new-set --from', () => {
       ),
     );
     expect(check).not.toContain('icon_license_notice_missing');
+  });
+
+  it("names the project's package manager in the TypeScript note, and no command when lockfiles tie", async () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(pkg, 'package.json'), 'utf-8'),
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({...manifest, packageManager: 'pnpm@10.0.0'}, null, 2),
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+
+    const missing = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'glyphs',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(missing.code).toBe(0);
+    const missingNotes = missing.body.data.notes.join(' ');
+    expect(missingNotes).toContain('pnpm add -D typescript@6');
+    expect(missingNotes).not.toContain('npm install');
+
+    // TypeScript 7 (no compiler API) also names pnpm.
+    const tsDir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(tsDir, {recursive: true});
+    fs.writeFileSync(
+      path.join(tsDir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version: '7.0.0',
+        exports: {'./package.json': './package.json'},
+      }),
+    );
+    const unusable = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'solid',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(unusable.code).toBe(0);
+    const unusableNotes = unusable.body.data.notes.join(' ');
+    expect(unusableNotes).toContain('pnpm add -D typescript@6');
+    expect(unusableNotes).toContain('pnpm add -D @typescript/typescript6');
+    expect(unusableNotes).not.toContain('npm install');
+  });
+
+  it('names no install command in the TypeScript note when lockfiles tie', async () => {
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(pkg, 'yarn.lock'), '');
+    const tie = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'duotone',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(tie.code).toBe(0);
+    const tieNotes = tie.body.data.notes.join(' ');
+    expect(tieNotes).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(tieNotes).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    expect(tieNotes).toContain('which this package does not have');
   });
 
   it('refuses a --default-variant that is not a variant, and --default-variant without --variants', async () => {
@@ -342,7 +415,7 @@ describe('experimental icon new-set --from', () => {
     expect(text).toContain(
       "export {Cross as CrossIcon} from '@acme/glyph-library';",
     );
-    expect(text).toContain('close: createElement(CrossIcon,');
+    expect(text).toContain('close: /* @__PURE__ */ createElement(CrossIcon,');
     const check = JSON.stringify(
       JSON.parse(
         (await runCli(['integration', 'check', '--json'], pkg)).stdout,
@@ -687,7 +760,7 @@ describe('icon add', () => {
       "import {adapt as adaptIcon} from '../../src/adapt.js';",
     );
     expect(generated).toContain(
-      'export const GlyphDataIcon = adaptIcon(GlyphDataIconSource);',
+      'export const GlyphDataIcon = /* @__PURE__ */ adaptIcon(GlyphDataIconSource);',
     );
     expect(generated).toContain(
       "export {default as RocketIcon} from '@acme/glyph-library/rocket';",
@@ -794,6 +867,68 @@ describe('experimental icon map and new-definition', () => {
 });
 
 describe('experimental icon use', () => {
+  it('prints the look with --variant, each set that draws another, the theme map, and the variant it removes', async () => {
+    const {variants, default: _default, ...plain} = glyphsData();
+    const app = writeIconSetProject(tmp, {
+      packages: [
+        {
+          data: {
+            ...glyphsData(),
+            module: '@acme/glyphs',
+            generated: './icon-sets/glyphs/glyphs.generated.js',
+          },
+        },
+        {
+          name: '@acme/lines',
+          data: {
+            ...plain,
+            module: '@acme/lines',
+            icons: plain.icons.map(({variants: _v, ...each}) => each),
+          },
+        },
+      ],
+    });
+    const used = await runCli(
+      [
+        'experimental',
+        'icon',
+        'use',
+        'glyphs',
+        '--backup',
+        'lines',
+        '--variant',
+        'solid',
+      ],
+      app,
+    );
+    expect(used.code).toBe(0);
+    expect(used.stdout).toContain(
+      '[ok] experimental.iconVariant is now "solid": every icon draws its solid look where its set has one.',
+    );
+    expect(used.stdout).toContain(
+      '[note] @acme/lines/lines declares no variants: its icons draw its one look.',
+    );
+    expect(used.stdout).toContain(
+      "A theme draws the built-in icons in this look with `icons: themeIconsSolid` (import {themeIconsSolid} from '@acme/glyphs').",
+    );
+    const removed = await runCli(
+      ['experimental', 'icon', 'use', 'glyphs', '--backup', 'lines'],
+      app,
+    );
+    expect(removed.stdout).toContain(
+      '[ok] experimental.iconSet already names main set "glyphs" (@acme/glyphs/glyphs), then "lines" (@acme/lines/lines)',
+    );
+    expect(removed.stdout).toContain(
+      '[ok] Removed experimental.iconVariant (it was "solid"): each set draws its default look.',
+    );
+    const refused = await json(
+      ['experimental', 'icon', 'use', 'lines', '--variant', 'solid'],
+      app,
+    );
+    expect(refused.code).toBe(1);
+    expect(refused.body.code).toBe('ERR_INVALID_ARGUMENT');
+  });
+
   it("writes the project's experimental.iconSet, creating astryx.config.mjs, and refuses a set that is not installed", async () => {
     const app = writeIconSetProject(tmp);
     const used = await json(['experimental', 'icon', 'use', 'glyphs'], app);
@@ -980,7 +1115,7 @@ describe('a library of icon data, through the adapter', () => {
       ['x', 'XIcon'],
     ]);
     expect(generated()).toContain(
-      'export const EyeIcon = adaptIcon(EyeIconSource);',
+      'export const EyeIcon = /* @__PURE__ */ adaptIcon(EyeIconSource);',
     );
     expect(generated()).toContain(
       "import {glyphEye as EyeIconSource} from '@acme/glyph-data';",
@@ -1020,11 +1155,11 @@ describe('a library of icon data, through the adapter', () => {
     // The library prefix is left out of the id and the export name.
     expect(dataOf('outline').map).toMatchObject({delete: 'trash', close: 'x'});
     expect(text).toContain(
-      'export const TrashIcon = adaptIcon(TrashIconSource);',
+      'export const TrashIcon = /* @__PURE__ */ adaptIcon(TrashIconSource);',
     );
     // A built-in mapping lands in the theme map, and the types follow.
     expect(text).toContain(
-      "close: createElement(XIcon, {'aria-hidden': true, 'width': '1em', 'height': '1em', 'style': {'width': '1em', 'height': '1em'}}),",
+      "close: /* @__PURE__ */ createElement(XIcon, {'aria-hidden': true, 'width': '1em', 'height': '1em', 'style': {'width': '1em', 'height': '1em'}}),",
     );
     const types = fs.readFileSync(
       path.join(pkg, 'icon-sets', 'outline', 'outline.generated.d.ts'),
@@ -1038,7 +1173,7 @@ describe('a library of icon data, through the adapter', () => {
     );
     // icon map rewrites the theme map.
     await json(['experimental', 'icon', 'map', 'close', 'trash']);
-    expect(generated()).toContain('close: createElement(TrashIcon,');
+    expect(generated()).toContain('close: /* @__PURE__ */ createElement(TrashIcon,');
     // Integration check reads it all: no parse error, no missing export, no
     // theme-map or types mismatch.
     const check = await runCli(['integration', 'check', '--json'], pkg);
@@ -1054,7 +1189,7 @@ describe('a library of icon data, through the adapter', () => {
     // The optional definitions left unmapped are listed, never issues.
     expect(codes).not.toContain('"severity":"info"');
     const printed = await runCli(['integration', 'check'], pkg);
-    expect(printed.stdout).toContain('Unmapped icon definitions (optional)');
+    expect(printed.stdout).toContain('Unmapped icon meanings (optional)');
     expect(printed.stdout).toContain(
       'Mapping these is optional and never fails',
     );
@@ -1393,7 +1528,7 @@ describe('experimental icon map --pairs', () => {
         path.join(pkg, 'icon-sets', 'outline', 'outline.generated.js'),
         'utf-8',
       ),
-    ).toContain('close: createElement(CrossIcon,');
+    ).toContain('close: /* @__PURE__ */ createElement(CrossIcon,');
   });
 });
 
@@ -1537,7 +1672,7 @@ describe('experimental icon new-set: aliases, providers, exclude, peers', () => 
     );
     expect(again.code).toBe(0);
     expect(again.stdout).toContain('Icon set refreshed');
-    expect(again.stdout).not.toContain('New icon set added');
+    expect(again.stdout).not.toContain('Icon set created');
     data = dataOf('outline');
     expect(
       data.icons.some((/** @type {{id: string}} */ each) => each.id === 'meta'),
@@ -1747,7 +1882,9 @@ describe('blind run 4 fixes', () => {
     expect(close).toMatchObject({builtIn: true});
     expect(close.words).toContain('x');
     const text = await runCli(['experimental', 'icon', '--definitions'], pkg);
-    expect(text.stdout).toMatch(/^- close \[built-in\]: /mu);
+    expect(text.stdout).toMatch(
+      /^- close \[built-in(?:, \d+ templates?)?(?:, (?:not )?mapped)?\]: /mu,
+    );
   });
 
   it('suggests an icon by another name its library gives it, and new-set names the typecheck script and a description note', async () => {
@@ -1782,6 +1919,32 @@ describe('blind run 4 fixes', () => {
     expect(manifest).not.toHaveProperty('scripts');
     expect(body.data.notes).toContain(
       'Run `integration check --strict` in your build; add to package.json "scripts": `"typecheck": "astryx integration check --strict"`.',
+    );
+  });
+
+  it('a private package, such as the app itself, gets no publishing notes, and its notes end with the step that turns the set on', async () => {
+    const pkgFile = path.join(pkg, 'package.json');
+    const manifest = JSON.parse(fs.readFileSync(pkgFile, 'utf-8'));
+    fs.writeFileSync(
+      pkgFile,
+      `${JSON.stringify({...manifest, private: true}, null, 2)}\n`,
+    );
+    const {code, body} = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'outline',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(code).toBe(0);
+    const notes = body.data.notes.join(' ');
+    expect(notes).not.toContain('Declare the peers');
+    expect(notes).not.toContain('"typecheck"');
+    expect(notes).not.toContain('description is a placeholder');
+    expect(notes).not.toContain('--strict');
+    expect(body.data.notes.at(-1)).toBe(
+      "When `integration check` passes, turn the set on in the app: `astryx experimental icon use outline`. Run it in the app's folder; when this package is not the app, install it in the app first.",
     );
   });
 });
@@ -1863,7 +2026,9 @@ describe('blind run 5 fixes', () => {
       './art/check-double.js is not in package.json "files", so it would not be published; set "files" to `["index.js","icon-sets","astryx.integration.mjs","art"]`.',
     );
     const text = await runCli(['experimental', 'icon', '--definitions'], pkg);
-    expect(text.stdout).toMatch(/^- activity \[optional\]: /mu);
+    expect(text.stdout).toMatch(
+      /^- activity \[optional(?:, \d+ templates?)?(?:, (?:not )?mapped)?\]: /mu,
+    );
   });
 });
 
@@ -2107,7 +2272,8 @@ describe('a refresh that first records the source', () => {
       '@acme/glyph-library',
     ]);
     expect(refreshed.code).toBe(0);
-    expect(refreshed.body.data.refreshed).toBe(true);
+    // The set had no icons, so this wrap creates them: no `refreshed`.
+    expect(refreshed.body.data.refreshed).toBeUndefined();
     expect(refreshed.body.data.files).toEqual(
       expect.arrayContaining([
         'icon-sets/glyphs/glyphs.doc.mjs',

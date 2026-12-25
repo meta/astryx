@@ -43,7 +43,9 @@
  * - /packages/cli/assets/templates/blocks/components/MobileNav/ (showcase blocks)
  */
 
+import {usePresentationHold} from '../Layer/presentationHold';
 import {
+  use,
   useCallback,
   useEffect,
   useId,
@@ -61,12 +63,25 @@ import {
   easeVars,
   spacingVars,
 } from '../theme/tokens.stylex';
-import {Button} from '../Button';
-import {Icon} from '../Icon';
+import {Button} from '../Button/Button';
+import {Icon} from '../Icon/Icon';
 import {Heading} from '../Heading/Heading';
-import {useAppShellMobile} from '../AppShell/AppShellMobileContext';
+import {
+  MAX_CLOSE_DELAY_MS,
+  useAppShellMobile,
+} from '../AppShell/AppShellMobileContext';
+import {
+  AppShellDrawerFocusContext,
+  type AppShellDrawerFocus,
+} from '../AppShell/appShellDrawerFocus';
+import {useCommittedRef} from '../hooks/useCommittedRef';
+import {focusForLastInputTemporarily, isFocusLost} from '../utils/focusReturn';
+import {deepActiveElement} from '../utils/flatTree';
+
+export {MAX_CLOSE_DELAY_MS};
 import {holdEntranceInput} from '../Layer/holdEntranceInput';
-import {mergeProps, composeEventHandlers} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
 import {LayerContentBoundary} from '../Layer/layerScopedContext';
@@ -77,9 +92,10 @@ import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {matchesMediaQuery} from '../utils/coarsePointer';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {isRtlElement} from '../hooks/isRtlElement';
+import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useScrollLock} from '../hooks/useScrollLock';
 import {useFocusRegionContainment} from '../hooks/useFocusTrap';
 import {
@@ -87,6 +103,8 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/MobileNav/MobileNav.generated';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -124,17 +142,17 @@ const styles = stylex.create({
     // pinch-zoom is how phone readers resize text (WCAG 1.4.4).
     touchAction: 'pinch-zoom',
     outline: 'none',
-    // Native <dialog> uses display:none when closed.
-    // Open state applied via isOpen prop to avoid :where([open]) specificity issues.
-    // `display` participates in the transition with allow-discrete so it flips
-    // to none only after the slide-out finishes. That also keeps the dialog
-    // rendered until close() has actually run: an open modal dialog that isn't
-    // rendered still blocks the whole document, and a browser that fails to
-    // un-block it on close leaves the page inert with no error (#4290).
-    // Deliberately not shortened under reduced motion: `display` is discrete,
-    // so a long hold animates nothing — it is only the window the close has to
-    // land inside. The visible transitions (the drawer's transform and the
-    // backdrop's opacity) are the ones that respect the preference.
+    // Native <dialog> uses display:none when closed. Open state applied via
+    // isOpen prop to avoid :where([open]) specificity issues. `display`
+    // participates in the transition with allow-discrete so it flips to none
+    // only after the slide-out finishes. That also keeps the dialog rendered
+    // until close() has actually run: an open modal dialog that isn't rendered
+    // still blocks the whole document, and a browser that fails to un-block it
+    // on close leaves the page inert with no error. Deliberately not shortened
+    // under reduced motion: `display` is discrete, so a long hold animates
+    // nothing — it is only the window the close has to land inside. The visible
+    // transitions (the drawer's transform and the backdrop's opacity) are the
+    // ones that respect the preference.
     display: 'none',
     transitionProperty: 'display',
     transitionDuration: durationVars['--duration-medium'],
@@ -178,10 +196,14 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     backgroundColor: colorVars['--color-background-surface'],
+    // The surface's text color. The browser gives a dialog and a popover
+    // CanvasText, which follows the color scheme and not the theme, so text
+    // that sets no color of its own (a selected nav row) needs this.
+    color: colorVars['--color-text-primary'],
     boxSizing: 'border-box',
     overflow: 'hidden',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-medium'],
+    transitionDuration: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     outline: 'none',
     '@media (prefers-reduced-motion: reduce)': {
@@ -279,15 +301,6 @@ const dynamicStyles = stylex.create({
 // =============================================================================
 
 /**
- * Longest the drawer will wait before closing, however long the hold is.
- *
- * Exported so `AppShell` can defer hiding this drawer's `Activity` boundary
- * by at least this long too (`ACTIVITY_HIDE_BUFFER_MS` in AppShell.tsx) —
- * otherwise Activity's `display: none !important` lands before this delay's
- * own scheduled `dialog.close()` has a chance to run (#5701).
- */
-export const MAX_CLOSE_DELAY_MS = 250;
-/**
  * Longest the drawer slides in or out for, in ms. Both run for the theme's
  * `--duration-medium`: 410 ms by default, and at most 545 ms on the default
  * scale (`--duration-medium-max`). The slide-out keeps playing after the
@@ -333,21 +346,16 @@ export function parseShortestDurationMs(value: string): number | null {
  * How long to wait before closing the native dialog.
  *
  * The drawer is only rendered for as long as its `display` transition runs, and
- * closing an unrendered modal dialog is what leaves the page inert (#4290). So
- * the close has to land inside that hold. The hold is `--duration-medium`,
- * which themes rewrite — the shipped y2k theme sets it to exactly 250ms — so
- * read the hold in effect rather than assuming it.
+ * closing an unrendered modal dialog is what leaves the page inert. So the
+ * close has to land inside that hold. The hold is `--duration-medium`, which
+ * themes rewrite — the shipped y2k theme sets it to exactly 250ms — so read the
+ * hold in effect rather than assuming it.
  */
 function resolveCloseDelay(dialog: HTMLDialogElement): number {
   // Reduced motion makes the close sooner; it must not make the hold shorter.
   // Shrinking both leaves no slack — one slow frame between the commit and this
   // macrotask and the drawer has already stopped being rendered.
-  const cap = matchesMediaQuery(
-    dialog.ownerDocument.defaultView,
-    '(prefers-reduced-motion: reduce)',
-  )
-    ? 0
-    : MAX_CLOSE_DELAY_MS;
+  const cap = reducesMotion(dialog) ? 0 : MAX_CLOSE_DELAY_MS;
 
   const hold = parseShortestDurationMs(
     window.getComputedStyle(dialog).transitionDuration,
@@ -374,19 +382,50 @@ function resolveCloseDelay(dialog: HTMLDialogElement): number {
  *
  * Focus is left alone when there was no real opener (activeElement was <body>)
  * or the opener has since left the DOM: focusing <body> would blur whatever a
- * router moved focus to, and a detached node cannot take focus.
+ * router moved focus to, and a detached node cannot take focus. Inside
+ * AppShell, focus goes to main when hidden regions leave the drawer empty and
+ * no connected opener is left. Safari does not focus a pressed button, so the
+ * opener can be the page body.
  */
 function closeAndRestoreFocus(
   dialog: HTMLDialogElement,
   openerRef: RefObject<HTMLElement | null>,
+  shellFocusRef: {readonly current: AppShellDrawerFocus | null},
 ): void {
+  const shellFocus = shellFocusRef.current;
   dialog.close();
   const opener = openerRef.current;
   openerRef.current = null;
-  if (!opener || opener === document.body || !opener.isConnected) {
-    return;
+  const isConnected =
+    opener != null && opener !== document.body && opener.isConnected;
+  // Inside AppShell, a drawer that has nothing left to show also removes its
+  // menu button, so with no connected opener focus goes to main. A visible
+  // opener, such as an app's own button for its own drawer, gets focus back.
+  // An opener that is still connected but hidden, such as the menu button of
+  // a navigation region the app hid, cannot take focus either.
+  if (
+    isConnected
+      ? opener.closest('[inert]') == null &&
+        opener.checkVisibility?.({visibilityProperty: true}) !== false
+      : shellFocus?.isDrawerEmpty() !== true
+  ) {
+    if (!isConnected) {
+      return;
+    }
+    opener.focus();
+    // A disabled opener refuses focus. So does one hidden in a way the checks
+    // above miss. An opener that hands focus on keeps that place.
+    if (!isFocusLost(dialog, opener.ownerDocument)) {
+      return;
+    }
   }
-  opener.focus();
+  const main =
+    shellFocus?.main() ??
+    dialog.ownerDocument.querySelector<HTMLElement>('[role="main"], main');
+  // A plain <main> has no tab stop. It gets one until focus leaves it.
+  if (main != null) {
+    focusForLastInputTemporarily(main);
+  }
 }
 
 // =============================================================================
@@ -495,12 +534,16 @@ export function MobileNav({
   className,
   style,
   onClick: onClickProp,
+  id: idProp,
   ref,
   ...rest
 }: MobileNavProps) {
   const t = useComponentTranslator();
   // Read from AppShell context as fallback
   const appShellMobile = useAppShellMobile();
+  // Read when the drawer closes, from a timer or a teardown.
+  const shellFocus = use(AppShellDrawerFocusContext);
+  const shellFocusRef = useCommittedRef(shellFocus);
   const isOpen = isOpenProp ?? appShellMobile.isMobileNavOpen;
   // Share the id from AppShell context so the toggle's aria-controls resolves to
   // this drawer; fall back to a locally generated id when used standalone.
@@ -533,56 +576,68 @@ export function MobileNav({
   // once the native dialog has closed (see closeAndRestoreFocus).
   const triggerElementRef = useRef<HTMLElement | null>(null);
 
-  // Keeps the dialog rendered from the commit that closes it until the delayed
-  // `close()` below has run. The `display` transition on the dialog is meant to
-  // do this, but a browser that does not hold a discrete `display` transition
-  // (WebKit) drops the dialog to `display: none` at once while it is still an
-  // open modal: nothing is visible, yet the whole page stays inert until the
-  // timer fires. Set during render, so it is already true in the commit that
-  // closes. The drawer's transform and the backdrop stay keyed to `isOpen`, so
-  // the slide-out is unchanged.
-  const [isCloseHeld, setIsCloseHeld] = useState(false);
-  const [wasOpen, setWasOpen] = useState(isOpen);
-  if (wasOpen !== isOpen) {
-    setWasOpen(isOpen);
-    setIsCloseHeld(!isOpen);
-  }
+  // Keeps the dialog rendered from the open until the delayed `close()` below
+  // has run: the layer runtime's presentation hold. The `display` transition
+  // on the dialog is meant to do this, but a browser that does not hold a
+  // discrete `display` transition (WebKit) drops the dialog to
+  // `display: none` at once while it is still an open modal: nothing is
+  // visible, yet the whole page stays inert until the timer fires. Held during
+  // render, so it is already held in the commit that closes. The drawer's
+  // transform and the backdrop stay keyed to `isOpen`, so the slide-out is
+  // unchanged.
+  const {isHeld: isPresentationHeld, release: releasePresentation} =
+    usePresentationHold({isOpen, presentation: true});
   // The same page lock as every other modal. Its effect runs before the
   // open/close effect below, so it measures the scrollbar gutter before
   // showModal() can hide the scrollbar.
   useScrollLock(isOpen);
-  // Resolved side — computed from trigger position when side='auto'
-  const [resolvedSide, setResolvedSide] = useState<'start' | 'end'>(
-    side === 'auto' ? 'end' : side,
-  );
-
-  // Resolve which edge the drawer slides from. Deliberately its own effect,
-  // declared before the open/close effect below so the trigger is still the
-  // active element when `side='auto'` reads it. Keeping it out of that effect
-  // is what stops a `side` change during a close from re-arming the delay: the
-  // CSS hold runs from the commit that started the slide-out and does not
-  // restart, so a fresh full delay could land after the drawer had already
-  // stopped being rendered — #4290 again.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    if (side === 'auto') {
-      const trigger = document.activeElement as HTMLElement | null;
-      if (trigger && trigger !== document.body) {
+  // For side='auto', the edge is resolved while rendering the transition to
+  // open (or to `auto` while open). An Effect would commit the default `end`
+  // first, so the drawer would slide in from the wrong edge. An explicit
+  // `side` is used directly.
+  const [autoSide, setAutoSide] = useState<'start' | 'end'>('end');
+  const [wasAutoOpen, setWasAutoOpen] = useState(false);
+  const isAutoOpen = isOpen && side === 'auto';
+  // Hydration must not read focus or layout; resolve after it.
+  const canReadDom = !useIsHydrating();
+  if (canReadDom && isAutoOpen !== wasAutoOpen) {
+    setWasAutoOpen(isAutoOpen);
+    if (isAutoOpen) {
+      // The opener is the focused element. If a tap left no focus, or focus is
+      // already inside this dialog (a server-open drawer, where showModal()
+      // ran before this render), fall back to the element whose
+      // `aria-controls` names this dialog.
+      const active = document.activeElement as HTMLElement | null;
+      const hasOpenerFocus =
+        active !== null &&
+        active !== document.body &&
+        !dialogRef.current?.contains(active);
+      const dialogIds = [dialogId, dialogRef.current?.id, idProp];
+      const trigger =
+        hasOpenerFocus && active
+          ? active
+          : Array.from(
+              // eslint-disable-next-line @eslint-react/purity -- runs only on the closed-to-open render. Never on the server or while hydrating.
+              document.querySelectorAll<HTMLElement>('[aria-controls]'),
+            ).find(el =>
+              (el.getAttribute('aria-controls') ?? '')
+                .split(/\s+/)
+                .some(token => token !== '' && dialogIds.includes(token)),
+            );
+      if (trigger) {
         const rect = trigger.getBoundingClientRect();
         const triggerCenter = rect.left + rect.width / 2;
-        // eslint-disable-next-line @eslint-react/set-state-in-effect -- side is resolved from trigger layout immediately before showModal()
-        setResolvedSide(
-          triggerCenter < window.innerWidth / 2 ? 'start' : 'end',
-        );
+        const half = window.innerWidth / 2;
+        // An opener in the inline-start half opens the drawer at the start. A
+        // centred opener opens it at the end in both directions.
+        const isInStartHalf = isRtlElement(trigger)
+          ? triggerCenter > half
+          : triggerCenter < half;
+        setAutoSide(isInStartHalf ? 'start' : 'end');
       }
-    } else {
-      // eslint-disable-next-line @eslint-react/set-state-in-effect -- side prop changes must update the open dialog placement
-      setResolvedSide(side);
     }
-  }, [isOpen, side]);
+  }
+  const resolvedSide = side === 'auto' ? autoSide : side;
 
   // Open/close the dialog via showModal()/close()
   // close() is delayed so the slide-out transition can play.
@@ -600,8 +655,9 @@ export function MobileNav({
         // layer. Only on the transition into open: a reopen while the delayed
         // close is still pending finds the dialog open, and must keep the
         // original opener rather than whatever is focused inside the drawer.
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        triggerElementRef.current = deepActiveElement(
+          document,
+        ) as HTMLElement | null;
         dialog.showModal();
       }
       // Under a coarse primary pointer, nothing takes a touch until the
@@ -615,13 +671,13 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       closeTimeoutRef.current = setTimeout(() => {
-        closeAndRestoreFocus(dialog, triggerElementRef);
-        setIsCloseHeld(false);
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef);
+        releasePresentation();
       }, resolveCloseDelay(dialog));
     } else {
       // Nothing is open, so there is no close to hold the dialog for, and no
       // close timer is left to release the hold.
-      setIsCloseHeld(false);
+      releasePresentation();
     }
 
     return () => {
@@ -634,7 +690,7 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
     };
-  }, [isOpen]);
+  }, [isOpen, releasePresentation, shellFocusRef]);
 
   // Close the native dialog on unmount if it's still open. Inside AppShell the
   // drawer is mounted in an <Activity> that switches to mode="hidden" when the
@@ -655,10 +711,10 @@ export function MobileNav({
       releaseHoldRef.current?.();
       releaseHoldRef.current = null;
       if (dialog?.open) {
-        closeAndRestoreFocus(dialog, triggerElementRef);
+        closeAndRestoreFocus(dialog, triggerElementRef, shellFocusRef);
       }
     };
-  }, []);
+  }, [shellFocusRef]);
 
   const {shouldDismissOnCloseRequest} = useLayerDismissal({
     isActive: isOpen,
@@ -712,7 +768,7 @@ export function MobileNav({
   return (
     <dialog
       ref={useMergedRefs(ref, dialogRef)}
-      id={dialogId}
+      id={idProp ?? dialogId}
       {...mergeProps(
         themeProps('mobile-nav', {side: resolvedSide}),
         stylex.props(
@@ -720,7 +776,7 @@ export function MobileNav({
           layerStructureReset.reset,
           styles.dialog,
           overlayPaddingReset.reset,
-          (isOpen || isCloseHeld) && styles.open,
+          isPresentationHeld && styles.open,
           styles.backdrop,
           isOpen && styles.backdropOpen,
           xstyle,
@@ -745,13 +801,16 @@ export function MobileNav({
             <div
               ref={drawerRef}
               tabIndex={-1}
-              {...stylex.props(
-                styles.drawer,
-                dynamicStyles.width(width),
-                isStart && styles.drawerStart,
-                isStart && isOpen && styles.drawerStartOpen,
-                !isStart && styles.drawerEnd,
-                !isStart && isOpen && styles.drawerEndOpen,
+              {...mergeProps(
+                themeProps('mobile-nav-drawer', {side: resolvedSide}),
+                stylex.props(
+                  styles.drawer,
+                  dynamicStyles.width(width),
+                  isStart && styles.drawerStart,
+                  isStart && isOpen && styles.drawerStartOpen,
+                  !isStart && styles.drawerEnd,
+                  !isStart && isOpen && styles.drawerEndOpen,
+                ),
               )}>
               {/* Header — content + close button */}
               <div

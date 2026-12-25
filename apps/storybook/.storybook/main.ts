@@ -2,7 +2,8 @@
 
 /**
  * @input Workspace source entries, Storybook's Vite config, Astryx StyleX plugin.
- * @output Storybook config with Vite and StyleX aliases from one package table.
+ * @output Storybook config with Vite and StyleX aliases from one package table,
+ *   and a preview head that links the built favicon.
  * @position Storybook configuration; keeps workspace packages usable unbuilt.
  */
 
@@ -128,6 +129,23 @@ const lightningcssTargets = {
 
 const viteBuildTargets = ['chrome123', 'firefox120', 'safari17.5'];
 
+// The files the babel wrapper compiles with the library class prefix. CLI
+// templates render here from source and land in the library layer
+// (`libraryPattern` below), so they take the library prefix too. With the
+// product prefix, a story's identical atomic class in the later product layer
+// would override a template's conditional rule, such as a focus ring. The
+// legacy wrapper passes every `stylexOptions` key to the babel wrapper; the
+// key is outside StyleX's option type, so it is spread in.
+const babelWrapperOptions = {
+  libraryPatterns: [
+    'packages/core/',
+    'packages/themes/',
+    'packages/lab/',
+    'packages/cli/assets/templates/',
+    'node_modules/@astryxdesign/',
+  ],
+};
+
 const config: StorybookConfig = {
   stories: [
     '../stories/**/*.mdx',
@@ -139,6 +157,12 @@ const config: StorybookConfig = {
     options: {},
   },
   docs: {defaultName: 'Docs'},
+  // A story frame opened on its own (iframe.html, as the browser specs load
+  // it) is a top-level page. Without an icon link the browser asks the origin
+  // for /favicon.ico, which the build does not emit, and logs a 404. The build
+  // does emit favicon.svg, which the manager page links.
+  previewHead: head =>
+    `${head}\n<link rel="icon" type="image/svg+xml" href="./favicon.svg" />`,
   viteFinal: async config => {
     const filteredPlugins =
       config.plugins?.filter(
@@ -190,12 +214,14 @@ const config: StorybookConfig = {
         ...astryxStylex({
           stylexOptions: {
             dev: false,
-            styleResolution: 'application-order',
+            // No styleResolution: Storybook resolves style merges the way the
+            // published CSS does, so a story shows what npm users get.
             aliases: stylexAliases,
             unstable_moduleResolution: stylexResolution.stylexModuleResolution,
             lightningcssOptions: {
               targets: lightningcssTargets,
             },
+            ...babelWrapperOptions,
           },
           libraryPattern: 'packages/',
         }),

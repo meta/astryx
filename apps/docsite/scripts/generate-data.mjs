@@ -9,17 +9,23 @@
  * monorepo and generates typed TypeScript registries in src/generated/.
  *
  * Run: node scripts/generate-data.mjs
+ *   (`--example-index-only` writes only docsite-example-index.json and the
+ *   registries it reads)
  *
  * Generates:
  *   - packageRegistry.ts   — metadata for every distributable package
+ *   - packageText.json     — each package's README and changelog text
  *   - componentRegistry.ts — component listings per package (from .doc.mjs)
  *   - blockRegistry.ts     — showcases + example blocks from CLI templates
  *   - templateRegistry.ts  — page templates including playground source
  *   - templateMetadataRegistry.ts — lightweight page-template metadata
  *   - docsRegistry.ts      — long-form documentation topics from CLI docs/
- *   - blogRegistry.ts      — blog posts (plus canary-only test fixtures)
+ *   - blogRegistry.ts      — blog posts without their bodies (plus canary-only test fixtures)
+ *   - blogPostBodies.json  — each blog post's Markdown body
  *   - blogExampleAssets.ts — each post's live-example assets, loaded on demand
  *   - searchLinks.json     — search destinations and document presentation metadata
+ *   - searchIndex.ts       — the candidates the search API ranks
+ *   - docsite-example-index.json — each page's docs file and example counts
  */
 
 import * as fs from 'node:fs';
@@ -35,9 +41,11 @@ import {
   GUIDE_NAMESPACE_PAGES,
   GUIDE_PAGE_NAMESPACES,
   ROOT_PAGE_ALIASES,
+  applySidebarParents,
   movedGuideRedirects,
   mergeFlatTopics,
   namespacePage,
+  rootNamespacePages,
   routeSlug,
   sectionAnchors,
   withCliCommands,
@@ -54,7 +62,7 @@ import {
   runWithCliDoor,
 } from './lib/cli-command.mjs';
 import {
-  docs as readDocs,
+  docs as readDocsApi,
   template as queryTemplates,
 } from '@astryxdesign/cli/api';
 import {
@@ -62,7 +70,13 @@ import {
   pkgOf,
   replaceDemoContent,
 } from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
+import {fillTemplatePlaceholders} from '../../../packages/cli/foundation/discovery/template-placeholders.mjs';
 import docsiteConfig from '../astryx.config.mjs';
+import {
+  swatchColorsSource,
+  swatchGrammarSource,
+  swatchProblemsInPages,
+} from './docs-swatches.mjs';
 import {
   integrationContentEnabled,
   integrationPackagesForTarget,
@@ -73,6 +87,8 @@ import {projectThemingDoc} from './lib/theming-doc.mjs';
 import {searchLinkTables} from '../src/lib/searchLinks.mjs';
 import {exampleAnchorId} from '../src/lib/exampleAnchor.mjs';
 import {collectBlogImages} from './lib/blog-images.mjs';
+import {collectDocImages, docImageUses} from './lib/docs-images.mjs';
+import {docsImagesFixturePage} from './lib/docs-images-fixture.mjs';
 import {
   buildTypeDefinitionIndex,
   collectPropTypeRefs,
@@ -93,6 +109,7 @@ const require = createRequire(import.meta.url);
 const DOCSITE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(DOCSITE_ROOT, '..', '..');
 const OUT_DIR = path.join(DOCSITE_ROOT, 'src', 'generated');
+const EXAMPLE_INDEX_FILE = 'docsite-example-index.json';
 const CLI_BIN = path.join(
   REPO_ROOT,
   'packages',
@@ -124,12 +141,27 @@ fs.mkdirSync(OUT_DIR, {recursive: true});
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
+/**
+ * Every docs read for the site keeps swatch tags as written: the site draws
+ * each one (InlineSwatch.tsx).
+ * @type {typeof readDocsApi}
+ */
+const readDocs = (topic, section, options = {}) =>
+  readDocsApi(topic, section, {...options, swatches: true});
+
 const COPYRIGHT_HEADER =
   '// Copyright (c) Meta Platforms, Inc. and affiliates.\n\n';
 
 function writeRegistry(filename, content) {
   const outPath = path.join(OUT_DIR, filename);
   fs.writeFileSync(outPath, COPYRIGHT_HEADER + content, 'utf-8');
+  console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
+}
+
+/** Writes text that only server modules read. */
+function writeServerText(filename, value) {
+  const outPath = path.join(OUT_DIR, filename);
+  fs.writeFileSync(outPath, `${JSON.stringify(value)}\n`);
   console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
 }
 
@@ -425,6 +457,21 @@ function registryExternalDependencySpecs() {
 
 // ── 1. Package Registry ────────────────────────────────────────────────
 
+/**
+ * The peers a package.json marks optional in `peerDependenciesMeta`, with
+ * their ranges. npm never installs them, so an install step names them.
+ * @param {{peerDependencies?: Record<string, string>, peerDependenciesMeta?: Record<string, {optional?: boolean}>}} manifest
+ * @returns {Record<string, string>}
+ */
+function optionalPeers(manifest) {
+  const meta = manifest.peerDependenciesMeta ?? {};
+  return Object.fromEntries(
+    Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => meta[name]?.optional === true,
+    ),
+  );
+}
+
 function generatePackageRegistry() {
   console.log('Generating package registry...');
 
@@ -483,6 +530,10 @@ function generatePackageRegistry() {
         canaryOnly,
         packageExports: raw.exports ?? null,
         peerDependencies: raw.peerDependencies ?? {},
+        optionalPeerDependencies: optionalPeers(raw),
+        hasComponentSubpaths: Object.keys(raw.exports ?? {}).some(key =>
+          /^\.\/[A-Z]/.test(key),
+        ),
         hasReadme,
         hasChangelog,
         readme,
@@ -493,7 +544,12 @@ function generatePackageRegistry() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const publicPackages = packages.map(
-    ({packageExports: _packageExports, ...pkg}) => pkg,
+    ({
+      packageExports: _packageExports,
+      readme: _readme,
+      changelog: _changelog,
+      ...pkg
+    }) => pkg,
   );
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
@@ -505,15 +561,23 @@ export interface PackageMeta {
   packagePath: string;
   canaryOnly: boolean;
   peerDependencies: Record<string, string>;
+  /** Peers \`peerDependenciesMeta\` marks optional: npm does not install them. */
+  optionalPeerDependencies: Record<string, string>;
+  /** Whether the exports map has a subpath per component (\`<pkg>/Button\`). */
+  hasComponentSubpaths: boolean;
   hasReadme: boolean;
   hasChangelog: boolean;
-  readme: string | null;
-  changelog: string | null;
 }
 
 export const packages: PackageMeta[] = ${JSON.stringify(publicPackages, null, 2)};
 `;
   writeRegistry('packageRegistry.ts', content);
+  // Client modules import the registry for a package's name or version. The
+  // text is megabytes, so it has a file that only server modules read.
+  writeServerText(
+    'packageText.json',
+    packages.map(({name, readme, changelog}) => ({name, readme, changelog})),
+  );
   return packages;
 }
 
@@ -676,8 +740,25 @@ async function generateComponentRegistry() {
         }
       }
 
+      // Each page's docs file, for the example index: the pages a docs file
+      // adds are the entries pushed while it is read.
+      let pagesFrom = null;
+      const notePages = () => {
+        if (pagesFrom == null) return;
+        const [file, fromComponents, fromSubs] = pagesFrom;
+        for (const entry of components.slice(fromComponents))
+          PAGE_DOC_FILES.set(entry, file);
+        for (const entry of pendingSubComponents.slice(fromSubs))
+          PAGE_DOC_FILES.set(entry, file);
+      };
       for (const docFileName of docFiles) {
+        notePages();
         const docFile = path.join(dirPath, docFileName);
+        pagesFrom = [
+          path.relative(REPO_ROOT, docFile),
+          components.length,
+          pendingSubComponents.length,
+        ];
 
         let doc;
         try {
@@ -976,6 +1057,7 @@ async function generateComponentRegistry() {
           });
         }
       }
+      notePages();
     }
 
     for (const sub of pendingSubComponents) {
@@ -1189,6 +1271,8 @@ export interface DerivedVar {
   expand?: 'container';
   /** Emit only the vars, dropping the source property from the rule. */
   replaces?: boolean;
+  /** Also write each corner of a radius to its own corner variable. */
+  corners?: boolean;
 }
 
 export interface ComponentIconSlotState {
@@ -1306,10 +1390,13 @@ function generateComponentPreviewRegistry(allComponents) {
   );
   const entries = packageNames
     .flatMap(packageName =>
-      allComponents[packageName].map(
-        component =>
-          `  ${JSON.stringify(component.name)}: namedLazy(${JSON.stringify(component.name)}, () => import(${JSON.stringify(packageName)}).then(module => module.${component.moduleName} as PreviewComponent)),`,
-      ),
+      allComponents[packageName]
+        // A hook entry carries `params`; a hook renders nothing to preview.
+        .filter(component => component.params == null)
+        .map(
+          component =>
+            `  ${JSON.stringify(component.name)}: namedLazy(${JSON.stringify(component.name)}, () => import(${JSON.stringify(packageName)}).then(module => module.${component.moduleName} as PreviewComponent)),`,
+        ),
     )
     .join('\n');
 
@@ -1604,9 +1691,10 @@ async function generateBlockRegistry() {
     }
     // Displayed source: the Code tab, Open in Playground, and the MCP server
     // show each demo-content element as the placeholder a copy writes, and keep
-    // fixture media. The live preview renders the original file (see
+    // fixture media, and each icon placeholder as the library import a copy
+    // writes. The live preview renders the original file (see
     // writeBlockPreview). A use that cannot be replaced safely fails the build.
-    source = replaceDemoContent(source).source;
+    source = fillTemplatePlaceholders(replaceDemoContent(source).source).source;
 
     const resolvedName = meta.name || basename;
     blocks.push({
@@ -1782,8 +1870,9 @@ async function generateTemplateRegistry() {
     }
 
     // Displayed source, like each block's: the playground and the MCP server
-    // hand out the demo-content replacement a copy applies, with fixture media.
-    source = replaceDemoContent(source).source;
+    // hand out the demo-content replacement and the icon placeholder fill a
+    // copy applies, with fixture media.
+    source = fillTemplatePlaceholders(replaceDemoContent(source).source).source;
 
     templates.push({
       slug: dir.name,
@@ -1854,9 +1943,11 @@ export const templateMetadataCount = ${templateMetadata.length};
  * The docsite pages of the CLI's docs tree, read through the CLI's public docs
  * API. Every root namespace is one full page at its own slug (docs-pages.mjs),
  * so splitting a flat topic into a namespace keeps its URL, sidebar spot and
- * text; the guides under it redirect to their sections on that page. A root
- * namespace in GUIDE_PAGE_NAMESPACES shows the pages GUIDE_NAMESPACE_PAGES
- * lists, the same way one level down, and its other guides keep a page each.
+ * text; the guides under it redirect to their sections on that page. A nested
+ * namespace in NESTED_NAMESPACE_PAGES is a page of its own instead, under its
+ * root's page in the sidebar. A root namespace in GUIDE_PAGE_NAMESPACES shows
+ * the pages GUIDE_NAMESPACE_PAGES lists, the same way one level down, and its
+ * other guides keep a page each.
  */
 async function docsTreePages() {
   const pages = [];
@@ -1882,9 +1973,13 @@ async function docsTreePages() {
       continue;
     }
     routes.push(...(await treeRoutes(root)));
-    const full = await namespacePage(readDocs, root, {
+    const {root: full, nested} = await rootNamespacePages(readDocs, root, {
       aliases: ROOT_PAGE_ALIASES.get(root) ?? [],
     });
+    for (const page of nested) {
+      pages.push(page.page);
+      Object.assign(redirects, page.redirects);
+    }
     if (!full) continue;
     pages.push(full.page);
     Object.assign(
@@ -1908,7 +2003,8 @@ async function docsTreePages() {
           child.route.includes('/') &&
           !held.has(child.route)
         ) {
-          const doc = (await readDocs(child.route)).data;
+          const doc = (await readDocs(child.route, undefined, {images: true}))
+            .data;
           pages.push({
             topic: routeSlug(child.route),
             title: doc.title || child.title,
@@ -1950,7 +2046,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -1990,7 +2086,10 @@ async function generateDocsRegistry() {
       // it does in `astryx docs`. Only the CLI's own topics are read here, so
       // the read runs from the CLI package. The docsite renders token tables
       // itself, so a resolved token reference is not copied into the registry.
-      const read = await readDocs(topic, undefined, {cwd: CLI_ROOT});
+      const read = await readDocs(topic, undefined, {
+        cwd: CLI_ROOT,
+        images: true,
+      });
       sections = withoutResolvedTokens(read.data.sections);
     }
 
@@ -2022,6 +2121,13 @@ async function generateDocsRegistry() {
     }
     docTopics.push(page);
   }
+  // Canary only: the page the docs images browser check reads.
+  const imagesFixture = await docsImagesFixturePage(readDocs, {
+    canary: DOCSITE_TARGET === 'canary',
+    publicDir: path.join(DOCSITE_ROOT, 'public'),
+  });
+  if (imagesFixture) docTopics.push(imagesFixture);
+  applySidebarParents(docTopics);
   const docsTreeRoutes = [...new Set(tree.routes)].sort();
   const docRedirects = Object.fromEntries(
     Object.entries({...merged.redirects, ...tree.redirects}).sort(([a], [b]) =>
@@ -2035,6 +2141,22 @@ async function generateDocsRegistry() {
   }
 
   docTopics.sort((a, b) => a.topic.localeCompare(b.topic));
+  // Each picture's file must be a still image of a known size, and every file
+  // in public/docs-images must be one a page shows, except a file name the
+  // repository's .gitignore lists (such as .DS_Store); the build fails
+  // otherwise.
+  const docsImageSizes = collectDocImages(
+    path.join(DOCSITE_ROOT, 'public'),
+    docImageUses(docTopics),
+  );
+  const swatchProblems = swatchProblemsInPages(docTopics);
+  if (swatchProblems.length > 0) {
+    throw new Error(
+      `docs: a swatch tag names no color token or mode:\n  ${swatchProblems.join('\n  ')}`,
+    );
+  }
+  writeRegistry('swatchColors.ts', swatchColorsSource(docTopics));
+  writeRegistry('swatchGrammar.ts', swatchGrammarSource());
   // Docs write commands as bare `astryx ...`. The site shows them as
   // `npx @astryxdesign/cli ...`, which runs before any install, and as plain
   // `astryx ...` on the global mode page, whose readers installed it. Each is
@@ -2060,6 +2182,17 @@ async function generateDocsRegistry() {
 
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
 
+/** A picture's files and text alternative; the paths are site paths. */
+export interface DocImageSource {
+  src: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+}
+
+/** A do or don't item: its text, or its text and its own picture. */
+export type DocListItem = string | {text: string; image: DocImageSource};
+
 export interface ContentBlock {
   type: string;
   text?: string;
@@ -2069,10 +2202,16 @@ export interface ContentBlock {
   level?: number;
   headers?: string[];
   rows?: string[][];
-  items?: string[];
+  items?: DocListItem[];
   style?: string;
   topic?: string;
   section?: string;
+  /** An image block's files, text alternative and caption. */
+  src?: string;
+  darkSrc?: string;
+  alt?: string;
+  decorative?: true;
+  caption?: string;
 }
 
 export interface DocSection {
@@ -2095,6 +2234,10 @@ export interface DocTopic {
   description: string;
   /** Navigation category: 'guide' | 'foundations' | null */
   category: string | null;
+  /** Slug of the page the sidebar shows this page under, if any */
+  parent?: string;
+  /** A canary-only test page: served, but listed nowhere, not even the sitemap */
+  fixture?: true;
   /** Full doc sections with content blocks */
   sections: DocSection[];
 }
@@ -2111,6 +2254,10 @@ export const docsTreeRoutes: string[] = ${JSON.stringify(docsTreeRoutes, null, 2
  *  guide under a namespace page, or a flat topic merged into another page.
  *  next.config.mjs serves them as redirects. */
 export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirects, null, 2)};
+
+/** The CSS size of each docs picture, by site path: its pixel size, halved for
+ *  a file whose name ends in @2x. Read from the files at build. */
+export const docsImageSizes: Record<string, {width: number; height: number}> = ${JSON.stringify(docsImageSizes, null, 2)};
 `;
   writeRegistry('docsRegistry.ts', content);
   fs.writeFileSync(
@@ -2157,6 +2304,21 @@ function generateSearchLinks({
   );
   console.log(
     `  wrote ${path.relative(REPO_ROOT, path.join(OUT_DIR, 'searchLinks.json'))}`,
+  );
+}
+
+/**
+ * The candidates the search API ranks (generate-search-index.mjs). A process
+ * of its own gathers them. This process reads docs with the site's package
+ * manager, and the CLI keeps the docs it has read. `astryx search` reads them
+ * with this project's package manager.
+ */
+function generateSearchIndex() {
+  console.log('Generating search index...');
+  execFileSync(
+    process.execPath,
+    [path.join(__dirname, 'generate-search-index.mjs')],
+    {stdio: 'inherit'},
   );
 }
 
@@ -2453,6 +2615,45 @@ ${itemPathLines}
 // demos read as one set; any other example blocks follow in name order.
 const DOC_EXAMPLE_ORDER = new Map();
 
+// Setup examples (`kind: 'setup'`), per documented component or sub-component.
+// They do not run on their own: an app setup file, a server route, or a
+// snippet that uses variables defined elsewhere. The page shows them as code
+// only, and never gives one a live preview, not even through a block of the
+// same name.
+const DOC_SETUP_EXAMPLES = new Map();
+
+// How many live examples each page shows, by page name. generateExampleRegistry
+// fills it.
+const LIVE_EXAMPLE_COUNTS = new Map();
+// The docs file of each page entry. generateComponentRegistry fills it.
+const PAGE_DOC_FILES = new WeakMap();
+
+/**
+ * Writes the number of live and setup examples each component and hook page
+ * shows, and the docs file it comes from, by package.
+ * scripts/check-new-export-examples.mjs reads this file, so the check and the
+ * docsite apply the same page and example rules.
+ * @param {Record<string, Array<{name: string, params: unknown}>>} allComponents
+ */
+function writeExampleIndex(allComponents) {
+  const packages = {};
+  for (const [packageName, entries] of Object.entries(allComponents)) {
+    const pages = {};
+    for (const entry of entries) {
+      pages[entry.name] = {
+        isHook: entry.params != null,
+        doc: PAGE_DOC_FILES.get(entry) ?? null,
+        live: LIVE_EXAMPLE_COUNTS.get(entry.name) ?? 0,
+        setup: (DOC_SETUP_EXAMPLES.get(entry.name) ?? []).length,
+      };
+    }
+    packages[packageName] = pages;
+  }
+  const outPath = path.join(OUT_DIR, EXAMPLE_INDEX_FILE);
+  fs.writeFileSync(outPath, `${JSON.stringify({packages}, null, 2)}\n`);
+  console.log(`  wrote ${path.relative(REPO_ROOT, outPath)}`);
+}
+
 function recordDocExampleOrder(doc) {
   const entries = [
     doc,
@@ -2465,7 +2666,24 @@ function recordDocExampleOrder(doc) {
       .map(example => example?.label)
       .filter(label => typeof label === 'string');
     if (labels.length > 0) DOC_EXAMPLE_ORDER.set(name, labels);
+    const setup = entry.examples
+      .filter(
+        example =>
+          example?.kind === 'setup' && typeof example.code === 'string',
+      )
+      .map(example => ({
+        label: typeof example.label === 'string' ? example.label : 'Setup',
+        code: example.code,
+      }));
+    if (setup.length > 0) DOC_SETUP_EXAMPLES.set(name, setup);
   }
+}
+
+/** Whether a block is named after one of its component's setup examples. */
+function isSetupExampleBlock(component, blockName) {
+  return (DOC_SETUP_EXAMPLES.get(component) ?? []).some(
+    example => example.label === blockName,
+  );
 }
 
 /** Sorts one component's examples by its doc's example order (stable). */
@@ -2508,7 +2726,15 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
       ? `integration-${block.dirName}`
       : block.dirName;
 
-    if (!block.isShowcase && block.exampleFor) {
+    if (
+      !block.isShowcase &&
+      block.exampleFor &&
+      isSetupExampleBlock(block.exampleFor, block.name || block.dirName)
+    ) {
+      console.log(
+        `  skipping live preview for ${block.dirName} — its doc example is a setup example`,
+      );
+    } else if (!block.isShowcase && block.exampleFor) {
       const destFile = writeBlockPreview(block, EXAMPLES_OUT, base);
       if (destFile) {
         entries.push({
@@ -2524,6 +2750,7 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
     }
 
     for (const target of block.alsoExampleFor ?? []) {
+      if (isSetupExampleBlock(target, block.name || block.dirName)) continue;
       const basename = `${base}__${target}`;
       const destFile = writeBlockPreview(block, EXAMPLES_OUT, basename);
       if (destFile) {
@@ -2544,6 +2771,9 @@ function generateExampleRegistry(blocks, availableRegistryPaths) {
   for (const entry of entries) {
     if (!grouped[entry.exampleFor]) grouped[entry.exampleFor] = [];
     grouped[entry.exampleFor].push(entry);
+  }
+  for (const [page, examples] of Object.entries(grouped)) {
+    LIVE_EXAMPLE_COUNTS.set(page, examples.length);
   }
 
   const componentLines = Object.entries(grouped)
@@ -2573,6 +2803,14 @@ export interface ExampleEntry {
 export const exampleRegistry: Record<string, ExampleEntry[]> = {
 ${componentLines}
 };
+
+/** A doc example with \`kind: 'setup'\`: shown as code only, never live. */
+export interface SetupExampleEntry {
+  label: string;
+  code: string;
+}
+
+export const setupExampleRegistry: Record<string, SetupExampleEntry[]> = ${JSON.stringify(Object.fromEntries(DOC_SETUP_EXAMPLES), null, 2)};
 `;
 
   writeRegistry('exampleRegistry.ts', registryContent);
@@ -2630,10 +2868,14 @@ async function generateBlogRegistry() {
     path.join(DOCSITE_ROOT, 'public'),
   );
 
+  // Client modules import the registry for the cards and the lists of posts.
+  // The bodies are larger than all the other blog data, so they have a file
+  // that only server modules read.
+  const withoutBody = ({body: _body, ...meta}) => meta;
   const content = `// Auto-generated by scripts/generate-data.mjs — do not edit
-import type {BlogPost, BlogPostType} from '../lib/blog/schema';
+import type {BlogPostMeta, BlogPostType} from '../lib/blog/schema';
 
-export const blogPosts: BlogPost[] = ${JSON.stringify(posts, null, 2)};
+export const blogPosts: BlogPostMeta[] = ${JSON.stringify(posts.map(withoutBody), null, 2)};
 
 export const blogTypes: BlogPostType[] = ${JSON.stringify(types)};
 
@@ -2645,7 +2887,7 @@ export const blogPostCount = ${posts.length};
  * Test fixture posts (canary only): the post and plain-text routes serve them,
  * but the index, feed and sitemap read only blogPosts.
  */
-export const blogFixturePosts: BlogPost[] = ${JSON.stringify(fixturePosts, null, 2)};
+export const blogFixturePosts: BlogPostMeta[] = ${JSON.stringify(fixturePosts.map(withoutBody), null, 2)};
 
 /**
  * Site-absolute paths of every dark-mode image variant found under
@@ -2665,6 +2907,12 @@ export const blogImageSizes: Record<string, {width: number; height: number}> =
   ${JSON.stringify(imageSizes, null, 2)};
 `;
   writeRegistry('blogRegistry.ts', content);
+  writeServerText(
+    'blogPostBodies.json',
+    Object.fromEntries(
+      [...posts, ...fixturePosts].map(({slug, body}) => [slug, body]),
+    ),
+  );
 
   // Each post's example assets, loaded on demand inside the preview frame
   // that runs that post's live examples (spec:AST-033 FR22).
@@ -2767,6 +3015,7 @@ async function main() {
   const {templates, templateCount} = await generateTemplateRegistry();
   const {docTopics, docsCount} = await generateDocsRegistry();
   generateSearchLinks({docTopics, allComponents, templates, blocks, packages});
+  generateSearchIndex();
   const {blogPostCount} = await generateBlogRegistry();
   const shadcnCounts = generateShadcnRegistryForTarget({
     target: DOCSITE_TARGET,
@@ -2807,6 +3056,7 @@ async function main() {
     DOCSITE_TARGET === 'canary' ? shadcnCounts.itemPaths : undefined;
   const showcaseCopied = generateShowcaseRegistry(blocks, shadcnUiItemPaths);
   const examplesCopied = generateExampleRegistry(blocks, shadcnUiItemPaths);
+  writeExampleIndex(allComponents);
   const registryOrigin = resolveShadcnRegistryOrigin(process.env);
   const registryIsPreview =
     DOCSITE_TARGET === 'canary' &&
@@ -2841,8 +3091,24 @@ export const shadcnRegistryIsPreview = ${registryIsPreview};
   console.log('Done.');
 }
 
+/**
+ * Writes only the example index and the registries it reads, for CI jobs that
+ * do not build the docsite.
+ */
+async function exampleIndexOnly() {
+  generatePackageRegistry();
+  const {allComponents} = await generateComponentRegistry();
+  const {blocks} = await generateBlockRegistry();
+  generateExampleRegistry(blocks, undefined);
+  writeExampleIndex(allComponents);
+}
+
+const entry = process.argv.includes('--example-index-only')
+  ? exampleIndexOnly
+  : main;
+
 // Every `{@pm}` step on the site reads as npm, whatever this checkout uses.
-runWithDocPackageManager(DOCSITE_PACKAGE_MANAGER, main).catch(err => {
+runWithDocPackageManager(DOCSITE_PACKAGE_MANAGER, entry).catch(err => {
   console.error(err);
   process.exit(1);
 });

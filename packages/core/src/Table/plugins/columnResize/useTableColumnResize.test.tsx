@@ -596,6 +596,29 @@ describe('useTableColumnResize', () => {
       expect(role).toHaveAttribute('aria-label', 'Resize column role');
     });
 
+    it("names a handle by its header's text as it reads, with inline markup joined", () => {
+      render(
+        <ResizeTable
+          columns={[
+            {
+              key: 'name',
+              header: (
+                <span>
+                  H<sub>2</sub>O level
+                </span>
+              ),
+            },
+            {key: 'role', header: 'Role'},
+            {key: 'id', header: 'ID'},
+          ]}
+        />,
+      );
+      expect(getResizeHandles()[0]).toHaveAttribute(
+        'aria-label',
+        'Resize column H2O level',
+      );
+    });
+
     it("the handle never adds to its column header's name (AR1)", () => {
       render(<ResizeTable />);
       const headers = screen.getAllByRole('columnheader');
@@ -621,6 +644,102 @@ describe('useTableColumnResize', () => {
       render(<ResizeTable maxWidth={500} />);
       const handle = getResizeHandles()[0];
       expect(handle).toHaveAttribute('aria-valuemax', '500');
+      // A real maximum needs no stand-in, so no value text either.
+      expect(handle).not.toHaveAttribute('aria-valuetext');
+    });
+
+    it("announces its column's rendered width before any resize, not the minimum", () => {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      HTMLElement.prototype.getBoundingClientRect = function (
+        this: HTMLElement,
+      ) {
+        if (this.tagName !== 'TH') {
+          return original.call(this);
+        }
+        const width = 180.4;
+        const height = 32;
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width,
+          height,
+          right: width,
+          bottom: height,
+          toJSON: () => ({}),
+        };
+      };
+      try {
+        render(<ResizeTable minWidth={60} />);
+        for (const handle of getResizeHandles()) {
+          expect(handle).toHaveAttribute('aria-valuenow', '180');
+          expect(handle).toHaveAttribute('aria-valuetext', '180 pixels');
+        }
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      }
+    });
+
+    it('keeps the announced range holding a column rendered past its limits', () => {
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      HTMLElement.prototype.getBoundingClientRect = function (
+        this: HTMLElement,
+      ) {
+        if (this.tagName !== 'TH') {
+          return original.call(this);
+        }
+        const width = 180.4;
+        const height = 32;
+        return {
+          x: 0,
+          y: 0,
+          top: 0,
+          left: 0,
+          width,
+          height,
+          right: width,
+          bottom: height,
+          toJSON: () => ({}),
+        };
+      };
+      try {
+        render(<ResizeTable minWidth={60} maxWidth={150} />);
+        for (const handle of getResizeHandles()) {
+          // The layout made the column 180 px, past its 150 px maximum.
+          expect(handle).toHaveAttribute('aria-valuenow', '180');
+          expect(
+            Number(handle.getAttribute('aria-valuemax')),
+          ).toBeGreaterThanOrEqual(180);
+          expect(
+            Number(handle.getAttribute('aria-valuemin')),
+          ).toBeLessThanOrEqual(180);
+        }
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = original;
+      }
+    });
+
+    it('an unbounded column announces a finite maximum, never below its value, and its width in words', () => {
+      render(<ResizeTable />);
+      for (const handle of getResizeHandles()) {
+        const now = Number(handle.getAttribute('aria-valuenow'));
+        const min = Number(handle.getAttribute('aria-valuemin'));
+        // ARIA's default maximum is 100, which a column wider than 100px
+        // would read past.
+        expect(handle).toHaveAttribute('aria-valuemax');
+        const max = Number(handle.getAttribute('aria-valuemax'));
+        expect(Number.isFinite(max)).toBe(true);
+        expect(max).toBeGreaterThanOrEqual(now);
+        expect(max).toBeGreaterThanOrEqual(min);
+        expect(handle).toHaveAttribute('aria-valuetext', `${now} pixels`);
+      }
+    });
+
+    it('says a fractional width as a whole number of pixels', () => {
+      render(<ResizeTable columnWidths={{name: 202.656}} />);
+      const handle = getResizeHandles()[0];
+      expect(handle).toHaveAttribute('aria-valuetext', '203 pixels');
     });
   });
 
@@ -1026,5 +1145,187 @@ describe('useTableColumnResize after a render React discards', () => {
 
     expect(discarded).toEqual([]);
     expect(committed).toEqual([{name: 210}]);
+  });
+});
+
+// A pointercancel gives every header cell back the sizes it had before the
+// drag; a value React wrote during the drag stays.
+interface CancelItem extends Record<string, unknown> {
+  id: string;
+  name: string;
+  email: string;
+  notes: string;
+  role: string;
+  status: string;
+}
+
+const cancelData: CancelItem[] = [
+  {id: '1', name: 'Alice', email: 'a@x', notes: 'n', role: 'r', status: 's'},
+];
+
+const cancelColumns: TableColumn<CancelItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(160)},
+  {key: 'email', header: 'Email', width: proportional(1)},
+  {key: 'notes', header: 'Notes', width: proportional(1)},
+  {key: 'role', header: 'Role', width: pixel(140)},
+  {key: 'status', header: 'Status', width: pixel(90), resizable: false},
+];
+
+let setSavedWidths: (widths: Record<string, number>) => void = () => {};
+
+function CancelTable({
+  initialWidths,
+}: {
+  initialWidths?: Record<string, number>;
+}) {
+  const [columnWidths, setColumnWidths] = useState(initialWidths);
+  setSavedWidths = setColumnWidths;
+  const resize = useTableColumnResize<CancelItem>({
+    columnWidths,
+    onColumnResizeEnd:
+      columnWidths === undefined
+        ? undefined
+        : updates => {
+            setColumnWidths(prev => ({...prev, name: updates.name ?? 0}));
+          },
+    columns: cancelColumns as TableColumn<Record<string, unknown>>[],
+  });
+  return (
+    <Table
+      data={cancelData}
+      columns={cancelColumns}
+      idKey="id"
+      plugins={{resize}}
+    />
+  );
+}
+
+function cancelHeader(name: string) {
+  return within(screen.getAllByRole('row')[0]).getByRole('columnheader', {
+    name: new RegExp(name),
+  });
+}
+
+function allSizes() {
+  return ['Name', 'Email', 'Notes', 'Role', 'Status'].map(name => {
+    const {width, minWidth, maxWidth} = cancelHeader(name).style;
+    return [width, minWidth, maxWidth];
+  });
+}
+
+function startDrag(name: string) {
+  const handle = within(cancelHeader(name)).getByRole('separator');
+  fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {clientX: 260, pointerId: 1}),
+  );
+}
+
+function cancelDrag() {
+  act(() => {
+    window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+  });
+}
+
+describe('a cancelled drag', () => {
+  it('keeps the declared sizes and floors Table wrote, and leaves a non-resizable column alone, in an uncontrolled table', () => {
+    render(<CancelTable />);
+    const before = allSizes();
+    expect(before[1][1]).not.toBe('');
+
+    startDrag('Name');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps the widths an earlier resize left, the last column included, in an uncontrolled table', () => {
+    render(<CancelTable />);
+    act(() => {
+      fireEvent.keyDown(within(cancelHeader('Name')).getByRole('separator'), {
+        key: 'ArrowRight',
+      });
+    });
+    const before = allSizes();
+    expect(before[3][0]).toMatch(/px$/);
+
+    startDrag('Name');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps a saved width and the declared sizes of columns the app does not save', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    const before = allSizes();
+    expect(before[0]).toEqual(['220px', '220px', '220px']);
+
+    startDrag('Email');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps the widths an earlier resize left on columns the app does not save', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    act(() => {
+      fireEvent.keyDown(within(cancelHeader('Email')).getByRole('separator'), {
+        key: 'ArrowRight',
+      });
+    });
+    const before = allSizes();
+
+    startDrag('Email');
+    cancelDrag();
+
+    expect(allSizes()).toEqual(before);
+  });
+
+  it('keeps a width React wrote during the drag', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+    const before = allSizes();
+
+    startDrag('Name');
+    act(() => {
+      setSavedWidths({name: 300});
+    });
+    cancelDrag();
+
+    expect(allSizes()[0]).toEqual(['300px', '300px', '300px']);
+    expect(allSizes().slice(1)).toEqual(before.slice(1));
+  });
+
+  it('keeps a width React wrote during the drag at the pixels the drag held', () => {
+    render(<CancelTable initialWidths={{name: 220}} />);
+
+    startDrag('Name');
+    const held = cancelHeader('Name').style.width.replace(
+      /^calc\((.*)\)$/,
+      '$1',
+    );
+    act(() => {
+      setSavedWidths({name: Number.parseFloat(held)});
+    });
+    cancelDrag();
+
+    expect(allSizes()[0]).toEqual([held, held, held]);
+  });
+});
+
+describe('a released drag', () => {
+  it('leaves the drag pixels as plain pixel sizes', () => {
+    render(<CancelTable />);
+    startDrag('Name');
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 260, pointerId: 1}),
+      );
+    });
+
+    for (const sizes of allSizes().slice(0, 4)) {
+      for (const size of sizes) {
+        expect(size).toMatch(/^\d+(\.\d+)?px$/);
+      }
+    }
   });
 });

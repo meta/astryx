@@ -136,7 +136,7 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
     }
   });
 
-  it("keeps the copy mechanism to the swap and the layer's exit copy", () => {
+  it("keeps the copy mechanism to the swap, the layer's exit copy and the Reduce Motion cross-fade", () => {
     const users = sourceFiles(coreSrc)
       .filter(path =>
         /from '[./]+(motion\/)?transientCopy'/.test(readFileSync(path, 'utf8')),
@@ -146,6 +146,21 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
     expect(users).toEqual([
       'Layer/layerExitCopy.ts',
       'motion/animatedLayout.ts',
+      'motion/reducedMotionCrossFade.ts',
+    ]);
+  });
+
+  it("keeps the inert clone to the copy mechanism and the reorder's preview", () => {
+    const users = sourceFiles(coreSrc)
+      .filter(path =>
+        /from '[./]+(motion\/)?inertClone'/.test(readFileSync(path, 'utf8')),
+      )
+      .map(path => relative(coreSrc, path))
+      .sort();
+    expect(users).toEqual([
+      'List/listReorderEngine.tsx',
+      'motion/animatedLayout.ts',
+      'motion/transientCopy.ts',
     ]);
   });
 
@@ -163,7 +178,9 @@ describe('architecture:react-component-runtime INV12 source boundary', () => {
       'AppShell/AppShell.tsx',
       'Collapsible/Collapsible.tsx',
       'List/List.tsx',
+      'List/listLayoutTracker.ts',
       'List/listLayoutUpdates.ts',
+      'ListInput/ListInput.tsx',
       'Resizable/resizablePane.ts',
       'SideNav/railMotion.ts',
       'Table/plugins/rowExpansion/useTableRowExpansion.tsx',

@@ -27,6 +27,11 @@ import {
   type KeyboardEvent,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -40,7 +45,7 @@ import {
 } from '../Field';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -49,7 +54,9 @@ import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {Icon} from '../Icon';
 import {useLocale} from '../i18n';
 import {formatLocaleTime} from '../utils/timeFormat';
-import {sizeVars, spacingVars} from '../theme/tokens.stylex';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
+import {spacingVars} from '../theme/tokens.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
@@ -61,13 +68,13 @@ import {themeProps} from '../utils/themeProps';
 import {
   clampTime,
   formatISOTime,
-  getInputARIA,
   isTimeInRange,
-  mergeProps,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
+import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import type {TimeInputProps} from './TimeInput';
 import {TimeWheels} from '../DateInput/datePickerTouch';
 import {
@@ -84,13 +91,14 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TimeInput/TouchTimeField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
 const sizeStyles = stylex.create({
-  sm: {height: sizeVars['--size-element-sm'], minWidth: 120},
-  md: {height: sizeVars['--size-element-md'], minWidth: 120},
-  lg: {height: sizeVars['--size-element-lg'], minWidth: 120},
+  sm: {minWidth: 120},
+  md: {minWidth: 120},
+  lg: {minWidth: 120},
 });
 
 const styles = stylex.create({
@@ -135,7 +143,8 @@ const styles = stylex.create({
     minInlineSize: 0,
     gap: spacingVars['--spacing-2'],
     paddingInline: spacingVars['--spacing-4'],
-    paddingBlockStart: spacingVars['--spacing-6'],
+    // The sheet keeps the band under its grab bar.
+    paddingBlockStart: 0,
     paddingBlockEnd: spacingVars['--spacing-4'],
   },
   wheels: {
@@ -204,9 +213,10 @@ export function TouchTimeField({
     'aria-labelledby': ariaLabelledByProp,
     onClick: onClickProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   const t = useComponentTranslator();
   const locale = useLocale();
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.timeInput.placeholder');
@@ -226,9 +236,9 @@ export function TouchTimeField({
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A change made in the open modal sheet starts it while
-  // the sheet is open, so it is announced from inside the sheet.
+  // The busy Spinner is decorative; this control announces its busy start. A
+  // change made in the open modal sheet starts it while the sheet is open, so
+  // it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
     t('@astryx.spinner.loading'),
@@ -369,6 +379,8 @@ export function TouchTimeField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
         disabledMessageTooltip.ref(el);
       }}
@@ -381,7 +393,9 @@ export function TouchTimeField({
         }),
         stylex.props(
           inputWrapperStyles.base,
+          inputWrapperStyles.textField,
           sizeStyles[size],
+          inputRowSizeStyles[size],
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.withinRing,
           status && inputStatusBorderStyles[status.type],
@@ -403,6 +417,7 @@ export function TouchTimeField({
         <Icon icon="clock" size="sm" color="secondary" />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}
@@ -438,7 +453,8 @@ export function TouchTimeField({
             ? joinAriaIDs(ariaLabelledBy ?? fieldLabelID, ariaLabelledByProp)
             : ariaLabelledBy
         }
-        {...stylex.props(styles.input)}
+        dir={controlProps.dir ?? textDirection}
+        {...stylex.props(styles.input, localeTextStyles.pageAlign)}
       />
       {isBusy && <Spinner size="sm" aria-hidden="true" />}
       {hasClear && optimisticValue && !isEffectivelyDisabled && (
@@ -453,7 +469,8 @@ export function TouchTimeField({
         onOpenChange={setIsSheetOpen}
         label={label}
         height="hug"
-        // sheetBody owns the inset, including the band under the grab handle.
+        // sheetBody owns the inset; the sheet keeps the band under its grab
+        // bar.
         padding={0}>
         <div ref={sheetBodyRef} {...stylex.props(styles.sheetBody)}>
           <div {...stylex.props(styles.wheels)}>

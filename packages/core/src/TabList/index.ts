@@ -1,7 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-'use client';
-
 /**
  * @file index.ts
  * @input Imports from TabList component files
@@ -12,7 +10,7 @@
  */
 
 export {TabList} from './TabList';
-export type {TabListProps, TabListOverflow} from './TabList';
+export type {TabListProps, TabListOverflow, TabListEdge} from './TabList';
 
 export {Tab} from './Tab';
 export type {TabProps} from './Tab';

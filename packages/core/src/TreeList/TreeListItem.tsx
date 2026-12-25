@@ -31,23 +31,27 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
-  cancelNestedTouchPress,
+  cancelNestedPress,
   hasInteractiveAncestor,
   useClickableContainer,
 } from '../hooks/useClickableContainer';
+import {isNode} from '../utils/nodeType';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils/mergeProps';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {TreeListBranches} from './TreeListBranches';
 import type {TreeListDensity, TreeListVariant} from './TreeListTypes';
 import {themeProps} from '../utils/themeProps';
+import {useThemeIndicator} from '../Indicator/useThemeIndicator';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/TreeList/TreeListItem.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -93,9 +97,9 @@ const styles = stylex.create({
     // collapse, so adjacent rows end up a full gap apart — and it rides the
     // `rowWrapper`, which carries no theme target, so the paintable
     // `tree-list-item` stays a pure paint seam (layout lives off it). The <li>s
-    // stay contiguous — the gap is padding INSIDE each <li>, not space between
-    // them — so the per-<li> connector guide can still span it and read as a
-    // continuous line (see TreeListBranches). The lever's default is a subtle
+    // stay contiguous, because the gap is padding inside each <li>, not space
+    // between them. So the per-row connector guide can still span it and read
+    // as one line (see TreeListBranches). The lever's default is a subtle
     // `--spacing-0-5` (2px, set on the tree-list root); a theme widens or closes
     // it via the `tree-list` target.
     paddingBlock: 'calc(var(--tree-list-row-gap, 0px) / 2)',
@@ -116,20 +120,29 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     textAlign: 'start',
   },
-  // Guide lines draw above the rows (TreeListBranches) so a row's fill does
-  // not break them. Lift the row whose focus ring is showing above the guides
-  // too, so no guide cuts through the ring: when focus is inside the row, or
-  // when its own treeitem publishes focus (`--_tree-focus-z` on `wrapper`).
-  // The ring is the row's outline, so it cannot be lifted on its own: a
-  // focused row that is also filled (selected or hovered) covers the guides at
-  // that row. That is the accepted trade-off (DD3). Applied only with
-  // `focusWithinOrPublished`, the rows that draw the ring: a plain row shows
-  // no ring, so its fill stays under the guides.
+  // Guide lines draw above the rows (TreeListBranches) so a row's fill does not
+  // break them. Lift the row whose focus ring is showing above the guides too,
+  // so no guide cuts through the ring: when focus is inside the row, or when
+  // its own treeitem publishes focus (`--_tree-focus-z` on `wrapper`). The ring
+  // is the row's outline, so it cannot be lifted on its own: a focused row that
+  // is also filled (selected or hovered) covers the guides at that row. That is
+  // the accepted trade-off. Its conditions match the ring's, so only the row
+  // whose ring shows rises above the guides.
   focusLift: {
     zIndex: {
       default: 'var(--_tree-focus-z, auto)',
       ':has(:focus-visible)': 2,
     },
+  },
+  // A plain row rings and lifts only on its own treeitem's focus, from the
+  // variables `publishFocusVisibleVars` sets on `wrapper`. A control in its
+  // start or end content rings itself.
+  plainRowFocusRing: {
+    outline: 'var(--_focus-outline, none)',
+    outlineOffset: 'var(--_focus-outline-offset, 0)',
+  },
+  publishedFocusLift: {
+    zIndex: 'var(--_tree-focus-z, auto)',
   },
   // Per-level indent, drawn INSIDE the row box: the row (`contentWrapper`)
   // stays full width, so a nested row's hover and selected fill spans the
@@ -264,7 +277,10 @@ const styles = stylex.create({
     height: spacingVars['--spacing-4'],
     fontSize: spacingVars['--spacing-4'],
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living on
@@ -430,7 +446,7 @@ export function TreeListItem({
   const linkRef = useRef<HTMLAnchorElement>(null);
   // Disabling the item swaps the router link for a plain anchor, so React
   // replaces it; focus on the inner link (after a pointer click) follows the
-  // swap instead of falling to the page (spec:AST-085 FR4).
+  // swap instead of falling to the page.
   const anchorRef = useFocusAcrossSwap<HTMLAnchorElement>(linkRef);
   const isInteractive = onClick != null || href != null;
 
@@ -470,8 +486,8 @@ export function TreeListItem({
   // A link row (an `href` and no other row action) is an enlarged surface for
   // its link: the indent is part of the row, so a click anywhere in it must
   // follow the link, as Enter already does. Built on the shared
-  // enlarged-surface hook (family:navigation-destinations), which skips
-  // clicks on nested controls, native or role-based, and text selections.
+  // enlarged-surface hook, which skips clicks on nested controls, native or
+  // role-based, and text selections.
   // - Clicks are delegated: the hook re-dispatches the click on the anchor
   //   with its modifier keys, so the link component and the browser handle
   //   same-tab, new-tab and new-window activation, and stops the original, so
@@ -504,11 +520,11 @@ export function TreeListItem({
     const ownAction =
       surfaceToggles &&
       chevron != null &&
-      event.target instanceof Node &&
+      isNode(event.target) &&
       chevron.contains(event.target)
         ? chevron
         : (linkRef.current ?? actionButtonRef.current);
-    cancelNestedTouchPress(event, event.currentTarget, ownAction);
+    cancelNestedPress(event, event.currentTarget, ownAction);
   };
   const {onMouseUp: openLinkOnMiddleClick} = useClickableContainer({
     containerRef: linkRowRef,
@@ -527,7 +543,7 @@ export function TreeListItem({
   // the chevron's own dimensions, not the indent step, so it does not scale
   // with the lever. Published as the private `--_tree-indent` and consumed by
   // `indentedContent`'s stylesheet `padding-inline-start`; the step stays
-  // themeable through `--tree-list-indent` (see #4308).
+  // themeable through `--tree-list-indent`.
   const reservesChevronColumn = !hasChildren && hasExpandableItems;
   const indentDistance = reservesChevronColumn
     ? `calc(${nestedLevel} * var(--tree-list-indent) + ${spacingVars['--spacing-4']} + ${spacingVars['--spacing-2']})`
@@ -567,7 +583,14 @@ export function TreeListItem({
   // astryx-icon target — so the rotation rides on that same element instead of
   // an extra wrapper: a theme can still restyle the mark and its open/closed
   // transform through one selector.
-  const chevronIcon = (
+  const ThemeDisclosure = useThemeIndicator('tree-disclosure');
+  // A theme's disclosure mark draws each state itself, so it is not rotated.
+  const chevronIcon = ThemeDisclosure ? (
+    <ThemeDisclosure
+      state={isExpanded ? 'expanded' : 'collapsed'}
+      xstyle={styles.chevronSvg}
+    />
+  ) : (
     <Icon
       icon="chevronRight"
       // Nearest size to the 16px chevron column; `chevronSvg` re-pins the exact
@@ -598,7 +621,7 @@ export function TreeListItem({
         // Stable identity for TreeList's activateItem selector — do not
         // remove without also updating TreeList.tsx.
         data-tree-toggle=""
-        // Disabled stays focusable (spec:AST-085 FR1) but inert (FR2).
+        // Disabled stays focusable but inert.
         aria-disabled={isDisabled || undefined}
         // Roving tabindex lives on the treeitem row; the chevron toggle is not
         // a separate tab stop. Row-level Enter/Space forwards to this button.
@@ -632,17 +655,19 @@ export function TreeListItem({
     )
   ) : null;
 
+  // The row is the control, so a dot in its content takes no focus stop of
+  // its own.
   const innerContent = (
-    <>
+    <InteractiveHostContext value={true}>
       {chevron}
       {isRenderable(startContent) && (
         <span {...stylex.props(styles.startContent)}>{startContent}</span>
       )}
       {href != null && isDisabled ? (
         // A disabled item's anchor has no destination, so neither the row's
-        // forwarded activation nor a screen reader's click can navigate
-        // (spec:AST-085 FR2). Like a disabled Link, it keeps the link role and
-        // skips the router link component.
+        // forwarded activation nor a screen reader's click can navigate. Like a
+        // disabled Link, it keeps the link role and skips the router link
+        // component.
         <DisabledAnchor
           ref={anchorRef}
           role="link"
@@ -687,7 +712,7 @@ export function TreeListItem({
       {isRenderable(endContent) && (
         <span {...stylex.props(styles.endContent)}>{endContent}</span>
       )}
-    </>
+    </InteractiveHostContext>
   );
 
   return (
@@ -712,16 +737,16 @@ export function TreeListItem({
       data-tree-level={nestedLevel + 1}
       data-tree-disabled={isDisabled || undefined}
       {...focusOutlineProps.publishFocusVisibleVars(styles.wrapper)}>
-      {variant !== 'noGuides' && (
-        <div {...stylex.props(styles.treeBranches)}>
-          <TreeListBranches
-            ancestorsIsLast={ancestorsIsLast}
-            isLast={isLast}
-            nestedLevel={nestedLevel}
-          />
-        </div>
-      )}
       <div {...stylex.props(styles.rowWrapper)}>
+        {variant !== 'noGuides' && (
+          <div {...stylex.props(styles.treeBranches)}>
+            <TreeListBranches
+              ancestorsIsLast={ancestorsIsLast}
+              isLast={isLast}
+              nestedLevel={nestedLevel}
+            />
+          </div>
+        )}
         <div
           {...(isInteractive || (hasChildren && onClick == null)
             ? pressable
@@ -747,8 +772,12 @@ export function TreeListItem({
                   isSelected && styles.selected,
                   xstyle,
                 )
-              : stylex.props(
+              : // A plain row has no action, but it is a stop in the roving
+                // focus. It rings while its treeitem has focus.
+                stylex.props(
+                  styles.plainRowFocusRing,
                   styles.contentWrapper,
+                  styles.publishedFocusLift,
                   densityStyles[density],
                   isDisabled && styles.disabled,
                   isSelected && styles.selected,

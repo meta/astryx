@@ -18,13 +18,12 @@
  * Initial focus is applied after showModal; an explicit descendant request
  * takes priority over a header's default title request.
  *
- * Under reduced motion the entrance never travels or scales
- * (docs/design/reduced-motion.md): on a touch screen the dialog fades in
- * where it lands, in 200 ms or less; with a mouse it appears at once.
+ * Under reduced motion the entrance never travels or scales: on every pointer
+ * the dialog fades in where it lands, in 200 ms or less.
  *
- * Initial focus and the focus returned on close follow the last input
- * (docs/architecture/interaction-modality.md INV1): the shared focus indicator
- * is hidden after a pointer press and shown after a key press.
+ * Initial focus and the focus returned on close follow the last input. The
+ * shared focus indicator hides after a pointer press and shows after a key
+ * press.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Dialog/Dialog.doc.mjs (props table, features, implementation notes)
@@ -42,12 +41,14 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from 'react';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {useSettledOpen} from '../hooks/useSettledOpen';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {useScrollLock} from '../hooks/useScrollLock';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
@@ -68,6 +69,7 @@ import {
   spacingVars,
 } from '../theme/tokens.stylex';
 import {container} from '../Layout/container.stylex';
+import {containerCornerStyles} from '../Layout/containerCorners.stylex';
 import type {SpacingToken} from '../Layout/container.stylex';
 import {
   paddingStyles,
@@ -80,22 +82,37 @@ import {
 import type {SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {devWarn} from '../utils/devWarning';
+import {createDevWarnings} from '../utils/devWarning';
 import {DialogContext} from './DialogContext';
 import {themeProps} from '../utils/themeProps';
+import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import type {DialogVariantMap} from './index';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
+  cancelLayerFocus,
   focusForLastInput,
-  prepareFocusReturnOnRemoval,
-  returnFocusForLastInput,
+  focusForLastInputTemporarily,
+  isLayerFocusStranded,
+  prepareFocusRepairOnRemoval,
+  restoreLayerFocus,
+  revealReturnTarget,
+  trackLayerFocus,
+  type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
+import {isHTMLElement, isNode} from '../utils/nodeType';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducesMotion,
+  themeReducesMotion,
+  watchReduceMotionSetting,
+} from '../privateAttributes/reducedMotion.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
+
 /**
  * Calculate a directional translate offset for dialog entry animation.
  * Returns a normalized vector from the trigger element toward the viewport
@@ -168,7 +185,7 @@ const enterFullscreen = stylex.keyframes({
   to: {opacity: 1},
 });
 
-const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))))`;
+const dialogFullscreenSafeAreaBlockStartPadding = `var(--astryx-dialog-padding-block-start, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})))`;
 const dialogFullscreenSafeAreaBlockEndPadding = `var(--astryx-dialog-padding-block-end, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-bottom, 0px))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingLtr = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px)))))`;
 const dialogFullscreenSafeAreaInlineStartPaddingRtl = `var(--astryx-dialog-padding-inline-start, var(--astryx-dialog-padding-inline, var(--astryx-dialog-padding, max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px)))))`;
@@ -215,6 +232,10 @@ const styles = stylex.create({
       '@media (forced-colors: active)': 'CanvasText',
     },
     backgroundColor: colorVars['--color-background-surface'],
+    // The surface's text color. The browser gives a dialog and a popover
+    // CanvasText, which follows the color scheme and not the theme, so text
+    // that sets no color of its own (a selected nav row) needs this.
+    color: colorVars['--color-text-primary'],
     '--_dialog-radius': radiusVars['--radius-container'],
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
@@ -223,17 +244,17 @@ const styles = stylex.create({
     height: 'fit-content',
     overscrollBehavior: 'contain',
     opacity: 0,
-    // Under reduced motion on a touch screen the entrance is the shared
+    // Under reduced motion on every pointer the entrance is the shared
     // reduced-motion cross-fade, 200 ms on easeInOut whatever the theme's
-    // duration (design:reduced-motion DR2, DR4). Moves to
-    // reducedMotionFadeConsts once that is on main.
+    // duration.
+    // A theme that reduces motion for everyone shows the dialog at once.
     animationDuration: {
-      default: durationVars['--duration-medium-max'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
+      default: `calc(${durationVars['--duration-medium-max']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
     },
     animationTimingFunction: {
       default: easeVars['--ease-standard'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         'cubic-bezier(0.42, 0, 0.58, 1)',
     },
     animationFillMode: 'backwards' as const,
@@ -245,17 +266,13 @@ const styles = stylex.create({
     display: 'flex',
     opacity: 1,
     // Under `prefers-reduced-motion: reduce` the dialog never travels or
-    // scales in (design:reduced-motion DR1): on a touch screen it fades in
-    // where it lands (DR2), and with a mouse it appears at once (DR3).
+    // scales in: on every pointer it fades in where it lands.
     animationName: {
       default: enterDirectional,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
+      '@media (prefers-reduced-motion: reduce)': enterFullscreen,
     },
   },
-  // A dialog present on page load opens where it rests (spec:AST-013 FR13).
+  // A dialog present on page load opens where it rests.
   openSettled: {
     animationName: 'none',
   },
@@ -270,6 +287,7 @@ const styles = stylex.create({
     height: '100dvh',
     maxWidth: '100dvw',
     maxHeight: '100dvh',
+    '--_dialog-radius': '0px',
     borderRadius: 0,
     // Nothing of the page shows around a full-screen dialog: no edge.
     borderWidth: 0,
@@ -279,13 +297,14 @@ const styles = stylex.create({
   fullscreenOpen: {
     animationName: {
       default: enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        enterFullscreen,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
+      '@media (prefers-reduced-motion: reduce)': enterFullscreen,
     },
   },
   fullscreenSafeArea: {
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: dialogFullscreenSafeAreaBlockStartPadding,
     paddingBlockEnd: dialogFullscreenSafeAreaBlockEndPadding,
     paddingInlineStart: {
@@ -305,15 +324,30 @@ const styles = stylex.create({
     overflow: 'hidden',
     borderRadius: 'inherit',
   },
+  // A full-bleed child takes the dialog's radius, each corner as drawn.
+  innerCorners: {
+    '--_container-radius': 'var(--_dialog-radius)',
+  },
   // Inline wrapper mirrors the dialog's visual styles without <dialog> behavior
   inlineWrapper: {
     padding: 0,
-    borderWidth: 0,
-    borderStyle: 'none',
     backgroundColor: colorVars['--color-background-surface'],
     '--_dialog-radius': radiusVars['--radius-container'],
     borderRadius: 'var(--_dialog-radius)',
     boxShadow: shadowVars['--shadow-high'],
+    // Forced colors removes box-shadow, which is this surface's only edge.
+    borderWidth: {
+      default: 0,
+      '@media (forced-colors: active)': '1px',
+    },
+    borderStyle: {
+      default: 'none',
+      '@media (forced-colors: active)': 'solid',
+    },
+    borderColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
     display: 'flex',
     flexDirection: 'column',
     height: 'fit-content',
@@ -521,7 +555,7 @@ export function Dialog({
   const isHydrating = useIsHydrating();
   const isOpen = isOpenProp && (isInline || !isHydrating);
   // A dialog open on the server was present on page load, so it opens settled,
-  // with no entry motion; its later opens animate as usual (spec:AST-013 FR13).
+  // with no entry motion; its later opens animate as usual.
   const [settledOpen] = useSettledOpen(isOpenProp && !isInline, isOpen, false);
   const opensSettled = settledOpen && isOpen;
   // When no explicit padding prop, use theme default (--astryx-dialog-padding)
@@ -572,13 +606,27 @@ export function Dialog({
     [titleId, hasConsumerName],
   );
 
-  // A composed header whose title renders after the dialog mounted asks the
-  // dialog to look for the title again.
-  const syncDefaultName = useCallback(() => {
-    if (dialogRef.current != null) {
-      attachDialog(dialogRef.current);
-    }
-  }, [attachDialog]);
+  // A header title that mounts or unmounts after the dialog mounted reports
+  // it, so the default name follows the title. A composed header with no
+  // report asks the dialog to look for the title again.
+  const syncDefaultName = useCallback(
+    (isTitleMounted?: boolean) => {
+      const node = dialogRef.current;
+      if (node == null || hasConsumerName) {
+        return;
+      }
+      if (isTitleMounted === undefined) {
+        attachDialog(node);
+      } else if (isTitleMounted) {
+        node.setAttribute('aria-labelledby', titleId);
+      } else if (node.getAttribute('aria-labelledby') === titleId) {
+        // Only the default name goes. A report from a header that rendered
+        // before a caller name arrived leaves that name.
+        node.removeAttribute('aria-labelledby');
+      }
+    },
+    [attachDialog, hasConsumerName, titleId],
+  );
 
   const dialogContextValue = useMemo(
     () => ({isInline, titleId, syncDefaultName}),
@@ -596,6 +644,7 @@ export function Dialog({
   // Capture the element that was focused when the dialog opened, for
   // directional animation origin and focus restoration on close.
   const triggerElementRef = useRef<HTMLElement | null>(null);
+  const focusRecordRef = useRef<LayerFocusRecord | null>(null);
 
   // This runs in a layout effect so the capture lands before any descendant's
   // passive mount effect: all layout effects run before any passive effect,
@@ -604,24 +653,107 @@ export function Dialog({
   // own title on mount — would otherwise move document.activeElement inside
   // the dialog before the capture ran, and closing would then restore focus
   // to a detached node, stranding the user's focus on <body>.
+  //
+  // Only the closed-to-open edge captures. StrictMode replays this effect
+  // after the open commit's passive effects. By then Dialog has focused the
+  // title, so a replayed capture would take the title as the opener. The ref
+  // survives the replay. It starts false, so a dialog first mounted open still
+  // captures.
+  const wasOpenRef = useRef(false);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // layout effect below runs. The focus event it fires names the element that
+  // lost focus, which is the opener.
+  const autoFocusOpenerRef = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (isInline || !isOpen) {
-      return;
+    const isOpenNow = !isInline && isOpen;
+    if (isOpenNow && !wasOpenRef.current) {
+      // The dialog's own document while it holds focus: an app can render a
+      // dialog into a second document (a same-origin iframe, a Document
+      // Picture-in-Picture window) through a portal, and a control there that
+      // opens it is focused in that document, which the page's document reports
+      // only as the iframe element, or not at all. A control in the page that
+      // opens such a dialog leaves focus in the page.
+      const dialogDocument = dialogRef.current?.ownerDocument ?? document;
+      const doc = dialogDocument.hasFocus() ? dialogDocument : document;
+      const focused = doc.activeElement as HTMLElement | null;
+      const movedIn =
+        focused != null && dialogRef.current?.contains(focused) === true;
+      triggerElementRef.current =
+        movedIn && isHTMLElement(autoFocusOpenerRef.current)
+          ? autoFocusOpenerRef.current
+          : focused;
+      if (focusRecordRef.current != null) {
+        cancelLayerFocus(focusRecordRef.current);
+      }
+      const opener = triggerElementRef.current;
+      focusRecordRef.current = trackLayerFocus({
+        getLayer: () => dialogRef.current,
+        opener: isHTMLElement(opener) ? opener : null,
+        doc,
+        isFocusMovedInOnOpen: true,
+        // The ring follows the last input in the opener's own document.
+        focus: element => {
+          focusForLastInputTemporarily(element, {preventScroll: true});
+          revealReturnTarget(element);
+        },
+      });
     }
-    // The dialog's own document while it holds focus: an app can render a
-    // dialog into a second document (a same-origin iframe, a Document
-    // Picture-in-Picture window) through a portal, and a control there that
-    // opens it is focused in that document, which the page's document reports
-    // only as the iframe element, or not at all. A control in the page that
-    // opens such a dialog leaves focus in the page.
-    const dialogDocument = dialogRef.current?.ownerDocument ?? document;
-    const doc = dialogDocument.hasFocus() ? dialogDocument : document;
-    triggerElementRef.current = doc.activeElement as HTMLElement | null;
+    autoFocusOpenerRef.current = null;
+    wasOpenRef.current = isOpenNow;
   }, [isOpen, isInline]);
 
   // Derive dismissal behavior from purpose
   const allowEscape = purpose !== 'required';
   const allowBackdropClick = purpose === 'info';
+
+  // A full-screen entrance fades in place, and a settled open does not
+  // animate. The other entrances travel in from the opener's side, under full
+  // motion only.
+  const variantTravels = !isFullscreen && !opensSettled;
+
+  // Syncs the entrance offset in the dialog's style with the opener's
+  // position, before the frame paints. It runs before the Effect below opens
+  // the dialog, and again when an open dialog's variant starts to travel,
+  // which replays its entrance. The layout effect above captured the trigger
+  // before any descendant effect could move focus. Only the travelling
+  // keyframes use the offset, so an entrance that does not travel skips the
+  // read, which can force layout.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (isInline || !isOpen || dialog == null) {
+      return;
+    }
+    if (!dialog.open) {
+      dialog.style.setProperty('--dialog-dir-x', '0px');
+      dialog.style.setProperty('--dialog-dir-y', '16px');
+    }
+    if (!variantTravels) {
+      return;
+    }
+    const trigger = triggerElementRef.current;
+    const aimAtOpener = () => {
+      if (trigger && trigger !== trigger.ownerDocument.body) {
+        const dir = getDialogDirection(trigger);
+        dialog.style.setProperty('--dialog-dir-x', `${dir.x}px`);
+        dialog.style.setProperty('--dialog-dir-y', `${dir.y}px`);
+      }
+    };
+    if (!reducesMotion(dialog)) {
+      aimAtOpener();
+      return;
+    }
+    // Under reduced motion, from the setting or a theme, the entrance does
+    // not travel. If the setting ends while the dialog is open and no theme's
+    // mark holds, the entrance replays and travels. A theme's mark is not watched.
+    if (themeReducesMotion(dialog)) {
+      return;
+    }
+    return watchReduceMotionSetting(dialog.ownerDocument.defaultView, isOn => {
+      if (!isOn && !themeReducesMotion(dialog)) {
+        aimAtOpener();
+      }
+    });
+  }, [isOpen, isInline, variantTravels]);
 
   // Syncs the native dialog with `isOpen` through `showModal()` and `close()`.
   // An inline dialog is not in the top layer, so it skips this.
@@ -635,19 +767,6 @@ export function Dialog({
     }
 
     if (isOpen) {
-      // Set directional CSS custom properties before opening. The trigger was
-      // captured by the layout effect above, before any descendant effect
-      // could move focus.
-      const trigger = triggerElementRef.current;
-      if (trigger && trigger !== trigger.ownerDocument.body) {
-        const dir = getDialogDirection(trigger);
-        dialog.style.setProperty('--dialog-dir-x', `${dir.x}px`);
-        dialog.style.setProperty('--dialog-dir-y', `${dir.y}px`);
-      } else {
-        dialog.style.setProperty('--dialog-dir-x', '0px');
-        dialog.style.setProperty('--dialog-dir-y', '16px');
-      }
-
       if (!dialog.open) {
         dialog.showModal();
         // React's autoFocus calls .focus() during commit, before showModal()
@@ -663,6 +782,13 @@ export function Dialog({
           ),
         ];
         for (const target of autofocusTargets) {
+          // A request belongs to its nearest dialog. One inside a nested
+          // dialog is that dialog's, open or closed: a closed one can still be
+          // laid out (a display utility class beats its closed state), and
+          // focus would then land in a dialog nobody can see.
+          if (target.closest('dialog') !== dialog) {
+            continue;
+          }
           // Only hiding inside the dialog makes a request ineligible: the
           // modal dialog is not part of an inert region around it.
           const hiddenAncestor = target.closest(
@@ -688,14 +814,20 @@ export function Dialog({
       // unmount.
       return holdEntranceInput(dialog) ?? undefined;
     } else {
+      // The page stays inert until `close()`, so focus can return only after
+      // it. Whether focus would be stranded is read first. The browser's own
+      // restore reaches only an opener that is still there, with a ring
+      // whatever the last input was; the shared return then picks the opener
+      // or its nearest stand-in, with the ring the last input calls for.
+      const record = focusRecordRef.current;
+      focusRecordRef.current = null;
+      const wasStranded = record != null && isLayerFocusStranded(record);
       if (dialog.open) {
         dialog.close();
       }
-      // Return focus to the element that opened the dialog, with the ring
-      // the last input in that element's own document calls for.
-      const trigger = triggerElementRef.current;
-      if (trigger) {
-        returnFocusForLastInput(trigger);
+      if (record != null) {
+        restoreLayerFocus(record, {wasStranded});
+        cancelLayerFocus(record);
       }
       triggerElementRef.current = null;
     }
@@ -709,8 +841,23 @@ export function Dialog({
     if (isInline || dialog == null) {
       return;
     }
-    const returnFocusOnRemoval = prepareFocusReturnOnRemoval(dialog);
-    return () => returnFocusOnRemoval(triggerElementRef.current);
+    const repairOnRemoval = prepareFocusRepairOnRemoval(dialog);
+    return () => {
+      const record = focusRecordRef.current;
+      if (record == null) {
+        return;
+      }
+      repairOnRemoval(() => {
+        restoreLayerFocus(record, {warnsWhenNothingQualifies: false});
+      });
+      // After the repair's own check: a dialog StrictMode only pretended to
+      // unmount is still in the document and keeps its record.
+      queueMicrotask(() => {
+        if (!dialog.isConnected) {
+          cancelLayerFocus(record);
+        }
+      });
+    };
   }, [isInline]);
 
   // Host app-global surfaces (toasts) inside this modal while it is open, so
@@ -744,27 +891,19 @@ export function Dialog({
   });
 
   // Dev-time guardrail: an open modal should always have an accessible name.
-  // The header-title check reads the DOM, so this stays in an effect; the ref
-  // keeps it to one warning per component instance.
-  const warnedUnnamedDialogRef = useRef(false);
+  // The header-title check reads the DOM, so this stays in an effect.
+  const [warn] = useState(createDevWarnings);
   useEffect(() => {
     const hasHeaderTitle =
       dialogRef.current?.querySelector(`#${CSS.escape(titleId)}`) != null;
-    if (
-      isOpen &&
-      !isInline &&
-      !hasConsumerName &&
-      !hasHeaderTitle &&
-      !warnedUnnamedDialogRef.current
-    ) {
-      warnedUnnamedDialogRef.current = true;
-      devWarn(
+    if (isOpen && !isInline && !hasConsumerName && !hasHeaderTitle) {
+      warn(
         'Dialog',
         'open dialog has no accessible name. Add a DialogHeader ' +
           'with a `title`, or pass `aria-label`/`aria-labelledby`.',
       );
     }
-  }, [isOpen, isInline, hasConsumerName, titleId]);
+  }, [isOpen, isInline, hasConsumerName, titleId, warn]);
 
   // A press on the ::backdrop targets the <dialog> itself, so native browser
   // popups (date pickers, selects, color pickers) that render outside the
@@ -833,8 +972,15 @@ export function Dialog({
           effectivePadding !== 4 &&
           containerPaddingBlockEndVarStyles[effectivePadding],
         isFullscreen && useThemeDefault && styles.fullscreenSafeArea,
+        styles.innerCorners,
+        containerCornerStyles.fromHostRadius,
+        containerCornerStyles.publish,
       )}>
-      <DialogContext value={dialogContextValue}>{children}</DialogContext>
+      <DialogContext value={dialogContextValue}>
+        <LayoutContainerContext value="dialog">
+          {children}
+        </LayoutContainerContext>
+      </DialogContext>
     </div>
   );
 
@@ -867,6 +1013,7 @@ export function Dialog({
             layerTextReset.reset,
             layerStructureReset.reset,
             styles.inlineWrapper,
+            containerCornerStyles.ownRadius,
             overlayPaddingReset.reset,
             standardSizing &&
               dynamicStyles.sizing(
@@ -897,12 +1044,27 @@ export function Dialog({
     <dialog
       ref={mergedDialogRef}
       {...safeProps}
+      onFocusCapture={(event: React.FocusEvent<HTMLDialogElement>) => {
+        const from = event.relatedTarget;
+        if (
+          isOpen &&
+          !wasOpenRef.current &&
+          autoFocusOpenerRef.current == null &&
+          !(isNode(from) && event.currentTarget.contains(from))
+        ) {
+          autoFocusOpenerRef.current = from;
+        }
+        (
+          safeProps as {onFocusCapture?: React.FocusEventHandler}
+        ).onFocusCapture?.(event);
+      }}
       {...mergeProps(
         themeProps('dialog', {variant}),
         focusOutlineProps.focusVisible(
           layerTextReset.reset,
           layerStructureReset.reset,
           styles.dialog,
+          containerCornerStyles.ownRadius,
           overlayPaddingReset.reset,
           isOpen && styles.open,
           styles.backdrop,

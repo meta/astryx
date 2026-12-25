@@ -23,6 +23,7 @@ import {JSON_SUPPORTED} from '../index.mjs';
 import {program} from '../program.mjs';
 import {buildManifest} from './manifest.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {compareText} from '../../../foundation/text/compare-text.mjs';
 
 /**
  * Every temporary folder these tests make lives here, removed once they
@@ -66,6 +67,11 @@ const CLI_LAYER_TYPES = {
   manifest: ['manifest'],
   'theme build': ['theme.build.batch'],
   'theme add': ['theme.list'],
+  'experimental icon add': ['icon.search'],
+  'experimental icon map': ['icon.search'],
+  'experimental icon use': ['icon.search'],
+  'experimental icon new-set': ['icon.search'],
+  'experimental icon new-definition': ['icon.search'],
 };
 
 const manifest = buildManifest(program, {jsonSupported: JSON_SUPPORTED, version: '0.0.0-test'});
@@ -220,7 +226,7 @@ describe('manifest: drift guards', () => {
       if (!entry.subcommands) continue;
       const names = entry.subcommands.map((s) => s.name);
       expect(names, `subcommands of "${entry.name}" are not sorted`).toEqual(
-        [...names].sort((a, b) => a.localeCompare(b)),
+        [...names].sort(compareText),
       );
     }
   });
@@ -258,7 +264,18 @@ describe('manifest: shape', () => {
     const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
     expect(detail.type).toBe('enum');
     expect(detail.choices).toEqual(['full', 'compact', 'brief']);
-    expect(detail.default).toBe('full');
+    expect(allEntries.flatMap((c) => c.options).some((o) => o.default != null)).toBe(true);
+  });
+
+  it('names no single --detail default, since each read picks its own', async () => {
+    const detail = manifest.globalOptions.find((o) => o.flag.includes('--detail'));
+    expect(detail).not.toHaveProperty('default');
+    const help = await runCli(['help']);
+    const line = help.stdout.split('\n').find((l) => l.includes('--detail <level>'));
+    expect(line).toContain(
+      'Lists default to brief, a component read to compact, and a hook or docs read to full',
+    );
+    expect(line).not.toContain('default: "full"');
   });
 
   it('each command entry carries the required fields', () => {

@@ -15,7 +15,8 @@
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {flushSync} from 'react-dom';
-import {useAttachment} from '../hooks/useAttachment';
+import {useAttachment, useAttachmentPair} from '../hooks/useAttachment';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {
   animatorFor,
@@ -28,6 +29,7 @@ import {subscribeInput} from '../utils/inputStream';
 import {layoutViewportHeight} from '../utils/layoutViewport';
 import {isDocument, isNode} from '../utils/nodeType';
 import {observeResize} from '../utils/sharedResizeObserver';
+import {sharedState} from '../utils/sharedRealm';
 import {TOUCH_QUERY} from '../utils/touchPresentation';
 import {
   KEYBOARD_EPSILON,
@@ -49,6 +51,7 @@ import type {KeyboardTransition} from './keyboardModel';
 import {
   FIELD_OFFSET,
   drawnOffsetOf,
+  FIELD_CLEARANCE_AT_REPORT,
   followKeyboard,
   keepFieldAboveKeyboard,
   registerKeyboardTarget,
@@ -56,13 +59,7 @@ import {
 } from './keyboardTarget';
 import {distanceIntoBand} from './revealBand';
 import {rideKeyboard} from './rideKeyboard';
-
-// Chrome on Android pans the page itself if the keyboard still covers the
-// focused field about 100 to 170 ms after the report. A field a fraction of a
-// pixel under the keyboard's top still counts as covered. So the reveal sets
-// the field 4 px above that top in the report's own commit, and only the rest
-// rides.
-const FIELD_CLEARANCE_AT_REPORT = 4;
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 /** How a target keeps a focused field above the on-screen keyboard. */
 export interface MobileKeyboardOptions {
@@ -90,6 +87,16 @@ export interface MobileKeyboardOptions {
   isOpen?: boolean;
   /** Whether the page's own scroll is locked under the target. */
   isPageScrollLocked?: boolean;
+  /**
+   * A field target's own input container. A first tap on it, outside its
+   * other controls, focuses the field as a tap on the field does.
+   */
+  tapAreaRef?: RefObject<HTMLElement | null>;
+  /**
+   * Whether the tap area takes a tap now. It is read when the tap arrives,
+   * so a change re-attaches nothing. Defaults to always.
+   */
+  isTapAreaEnabled?: () => boolean;
 }
 
 /** What useMobileKeyboard returns. */
@@ -118,11 +125,17 @@ function getObstructionTop(): number {
 // agent.
 // From then on, a sheet there reveals its field at once, in the report's own
 // frame.
-let revealsAtReport = new WeakSet<Window>();
+const reveals = sharedState(
+  'keyboard/use-mobile-keyboard/reveals-at-report',
+  1,
+  () => ({
+    atReport: new WeakSet<Window>(),
+  }),
+);
 
 /** Forgets every window's recorded reveal, for tests. */
 export function __resetRevealsAtReportForTest(): void {
-  revealsAtReport = new WeakSet<Window>();
+  reveals.atReport = new WeakSet<Window>();
 }
 
 // How far the body runs under the keyboard's top, CSS px. The keyboard's top
@@ -171,6 +184,8 @@ export function useMobileKeyboard(
     isExpanded = true,
     isOpen = true,
     isPageScrollLocked = false,
+    tapAreaRef,
+    isTapAreaEnabled,
   }: MobileKeyboardOptions = {},
 ): MobileKeyboard {
   // The inset the keyboard takes at the end of the body's content, CSS px.
@@ -179,12 +194,13 @@ export function useMobileKeyboard(
   const [keyboardInset, setKeyboardInset] = useState(0);
   const hasKeyboardLayoutRef = useRef(false);
   const retainKeyboardLayoutRef = useRef(false);
-  const isEnabledRef = useRef(isEnabled);
-  const isExpandedRef = useRef(isExpanded);
-  const isOpenRef = useRef(isOpen);
-  isEnabledRef.current = isEnabled;
-  isExpandedRef.current = isExpanded;
-  isOpenRef.current = isOpen;
+  // The committed options, which the listeners and the dismissal read. They
+  // are current before any layout effect, where an earlier sibling can move
+  // focus.
+  const isEnabledRef = useCommittedRef(isEnabled);
+  const isExpandedRef = useCommittedRef(isExpanded);
+  const isOpenRef = useCommittedRef(isOpen);
+  const isTapAreaEnabledRef = useCommittedRef(isTapAreaEnabled);
   // Touch-only work, the ride and the reveal-pan watch, attaches only under a
   // coarse primary pointer (the touch query). Under a fine one, the hook
   // registers no touch listener.
@@ -213,7 +229,7 @@ export function useMobileKeyboard(
         focusTarget.focus({preventScroll: true});
       }
     },
-    [targetRef],
+    [isEnabledRef, targetRef],
   );
 
   // Syncs the on-screen keyboard with closing: a target that closes blurs its
@@ -225,14 +241,22 @@ export function useMobileKeyboard(
   }, [dismiss, isEnabled, isOpen]);
 
   // A docked target, a scroller or a field, which moves no inset.
-  useAttachment(
+  // A field's tap area defaults to the field itself, so the pair is always
+  // whole and a replaced tap area re-attaches.
+  const tapRef = tapAreaRef ?? targetRef;
+  useAttachmentPair(
     targetRef,
-    target => {
+    tapRef,
+    (target, tapArea) => {
       if (!isEnabled || reservesInset || !isTouch) {
         return () => {};
       }
       return move == null
-        ? keepFieldAboveKeyboard(target, {offset})
+        ? keepFieldAboveKeyboard(target, {
+            offset,
+            tapArea: tapArea === target ? null : tapArea,
+            isTapAreaEnabled: () => isTapAreaEnabledRef.current?.() ?? true,
+          })
         : followKeyboard(target, {move, offset});
     },
     `${isEnabled}|${move}|${reservesInset}|${offset}|${isTouch}`,
@@ -316,19 +340,20 @@ export function useMobileKeyboard(
       const ownsFocusTransitions = isTouch && isKeyboardMeasurable(window);
 
       // Lays the inset out before anything measures or scrolls the body: the
-      // reveal scrolls into the inset it adds in the same frame.
+      // reveal scrolls into the inset it adds in the same frame. An unchanged
+      // inset has nothing to lay out, so it forces no synchronous render.
       const writeInset = (inset: number) => {
-        const changes = inset !== laidOutInset;
-        const rangeBefore = changes ? body.scrollHeight : 0;
+        if (inset === laidOutInset) {
+          return;
+        }
+        const rangeBefore = body.scrollHeight;
         laidOutInset = inset;
         // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the reveal scrolls into this inset in the same frame, so it must be laid out before the reveal measures
         flushSync(() => setKeyboardInset(inset));
-        if (changes) {
-          insetRange =
-            inset === 0
-              ? 0
-              : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
-        }
+        insetRange =
+          inset === 0
+            ? 0
+            : Math.max(0, insetRange + body.scrollHeight - rangeBefore);
       };
 
       const clearKeyboardLayout = () => {
@@ -378,10 +403,9 @@ export function useMobileKeyboard(
           body.scrollTop += distance;
           return;
         }
-        // Reduce Motion applies on any pointer.
-        const reduceMotion =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // Reduce Motion (the setting, or a theme's reducedMotion: 'always')
+        // applies on any pointer.
+        const reduceMotion = reducesMotion(body);
         const behavior = smoothly && !reduceMotion ? 'smooth' : 'instant';
         if (behavior === 'smooth') {
           smoothTarget = body.scrollTop + distance;
@@ -610,7 +634,7 @@ export function useMobileKeyboard(
 
         scrollControlIntoSafeArea(
           focusedControl,
-          overlap > 0 && !revealsAtReport.has(window),
+          overlap > 0 && !reveals.atReport.has(window),
           overlap > 0 ? showOnSlide(atReport) : null,
         );
       };
@@ -968,7 +992,7 @@ export function useMobileKeyboard(
           return;
         }
         if (revealPan?.isRevealPan(event.height) === true) {
-          revealsAtReport.add(window);
+          reveals.atReport.add(window);
           cancelAnimationFrame(animationFrame);
           // A smooth reveal still under way lands the field where it is going.
           // Another scroll on top of it would overshoot in Firefox, which keeps

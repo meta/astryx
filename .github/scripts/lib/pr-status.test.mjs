@@ -13,6 +13,7 @@
 
 import {describe, expect, it} from 'vitest';
 import status from './pr-status.js';
+import a11yBaselineLib from './a11y-baseline.js';
 
 const {
   baseJobName,
@@ -94,7 +95,58 @@ describe('checksCell', () => {
     expect(checksCell({visual: 'pass', a11y: null, rtl: 'fail'})).toBe(
       '✓ · — · ✗',
     );
-    expect(checksCell({visual: 'changed'})).toBe('✗ · — · —');
+    // A changed shot is for review, not a failure: ✗ means only that something needs a fix.
+    expect(checksCell({visual: 'changed'})).toBe('Δ · — · —');
+    // A stale RTL entry is a failure, marked ✗; no other mark stands for it.
+    expect(checksCell({rtl: 'fail'})).toBe('— · — · ✗');
+  });
+});
+
+describe('the A11y mark against the accessibility baseline', () => {
+  const {buildBaseline} = a11yBaselineLib;
+  // A component whose Disabled story keeps a known contrast finding.
+  const known = {
+    id: 'color-contrast',
+    impact: 'serious',
+    stories: ['Disabled'],
+  };
+  const fresh = {id: 'button-name', impact: 'critical', stories: ['Default']};
+  const report = violations => ({components: {A: {violations}}});
+  const baseline = buildBaseline(report([known]));
+  const analysis = {
+    componentSizes: {'core/A': size(1000)},
+    baseComponentSizes: {'core/A': size(1000)},
+  };
+
+  it('marks a row whose only violations are baselined as passing, and says how many', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✓ (1 baselined) · — |');
+  });
+
+  it('still fails a row with one new violation beside a baselined one', () => {
+    const table = buildComponentTable({
+      analysis,
+      a11yReport: report([known, fresh]),
+      a11yBaseline: baseline,
+    });
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('fails any violation when no baseline is given, as before', () => {
+    const table = buildComponentTable({analysis, a11yReport: report([known])});
+    expect(table).toContain('| — · ✗ · — |');
+  });
+
+  it('names the baselined count only beside a passing mark', () => {
+    expect(checksCell({a11y: 'pass'}, {a11yBaselined: 2})).toBe(
+      '— · ✓ (2 baselined) · —',
+    );
+    expect(checksCell({a11y: 'fail'}, {a11yBaselined: 2})).toBe('— · ✗ · —');
+    expect(checksCell({a11y: 'pass'})).toBe('— · ✓ · —');
   });
 });
 
@@ -140,6 +192,72 @@ describe('buildComponentTable', () => {
     expect(table).toContain('| — · ✗ · — |');
   });
 
+  it('links the Storybook page the analysis found for each row, one sized only by reach included', () => {
+    const table = buildComponentTable({
+      analysis: {
+        ...analysis([
+          ['core/A', 1000, 1000],
+          ['core/B', 2000, 1500],
+        ]),
+        storyPages: {
+          'core/A': 'story/core-a--many-pages',
+          'core/B': 'docs/core-b--docs',
+        },
+      },
+      origin: ORIGIN,
+    });
+    expect(table).toContain(
+      `| [A](${ORIGIN}/components/A) · [Storybook](${ORIGIN}/storybook/?path=/story/core-a--many-pages) |`,
+    );
+    expect(table).toContain(
+      `| [B](${ORIGIN}/components/B) · [Storybook](${ORIGIN}/storybook/?path=/docs/core-b--docs) |`,
+    );
+  });
+
+  it('gives no Storybook link for a page value that is not a Storybook path', () => {
+    for (const storyPage of [
+      'docs/core-widget--docs) · [extra](https://example.test/',
+      'docs/core-widget--docs]',
+      'docs/core widget--docs',
+      'docs/core-widget--docs"',
+      "docs/core-widget--docs'",
+      'docs/core-widget--docs\n',
+      '../core-widget--docs',
+      'docs/core-widget',
+      'docs/lab-café--docs',
+      // A docs page is always `--docs`; a story name there is no page.
+      'docs/core-button--default',
+      'docs/core-button--primary-large',
+      'story/core-button',
+      42,
+      {},
+    ]) {
+      const table = buildComponentTable({
+        analysis: {
+          ...analysis([['core/B', 2000, 1500]]),
+          storyPages: {'core/B': storyPage},
+        },
+        origin: ORIGIN,
+      });
+      expect(table, String(storyPage)).not.toContain('[Storybook]');
+      expect(table, String(storyPage)).not.toContain('[extra]');
+      expect(table, String(storyPage)).toContain(
+        `| [B](${ORIGIN}/components/B) |`,
+      );
+    }
+  });
+
+  it('gives no Storybook link to a row the analysis found no page for', () => {
+    const table = buildComponentTable({
+      analysis: {
+        ...analysis([['core/B', 2000, 1500]]),
+        storyPages: {'core/B': null},
+      },
+      origin: ORIGIN,
+    });
+    expect(table).toContain(`| [B](${ORIGIN}/components/B) |`);
+  });
+
   it('has no checks column when no suite ran, and no disclosure for three rows', () => {
     const table = buildComponentTable({
       analysis: analysis([['core/A', 1000, 1000]]),
@@ -181,7 +299,10 @@ describe('buildComponentTable', () => {
         },
       ]),
     });
-    expect(table).toMatch(/^\| \[Chat\][^\n]* \| ✗ · ✓ · ✗ \|$/m);
+    expect(table).toMatch(/^\| \[Chat\][^\n]* \| Δ · ✓ · ✗ \|$/m);
+    expect(table).toContain(
+      '✓ passed · ✗ needs a fix · Δ changed, for review in the shots below · — did not run',
+    );
     expect(table).toMatch(/^\| \[lab\/Chat\][^\n]* \| ✓ · ✓ · ✓ \|$/m);
   });
 
@@ -286,6 +407,25 @@ describe('buildComponentTable', () => {
     expect(table).toContain('| ✗ · — · — |');
   });
 
+  it('shows the marks legend only when the table has the checks column', () => {
+    const sizes = {'core/Card': {importGzipBytes: 2048, cssGzipBytes: null}};
+    const input = {
+      analysis: {
+        baseSha: 'a'.repeat(40),
+        componentSizes: sizes,
+        baseComponentSizes: sizes,
+      },
+      origin: '',
+    };
+    expect(buildComponentTable(input)).not.toContain('needs a fix');
+    expect(
+      buildComponentTable({
+        ...input,
+        visualVerdict: {status: 'passed', changes: []},
+      }),
+    ).toContain('✓ passed · ✗ needs a fix · Δ changed');
+  });
+
   it('renders nothing when no component changed', () => {
     expect(buildComponentTable({analysis: {}, origin: ORIGIN})).toBe('');
   });
@@ -299,6 +439,45 @@ describe('buildVisualDeltas', () => {
     theme: 'neutral',
     mode: 'light',
     diffPixels,
+  });
+
+  it('marks a change that came from main as inherited, keeps an unproven match apart from one not found, and counts the reports read', () => {
+    const verdict = {
+      status: 'changed',
+      changes: [
+        {...change('a', 30), inherited: {from: 'main'}},
+        {...change('b', 20), inherited: {found: false}},
+        {...change('d', 15), inherited: {found: true}},
+        change('c', 10),
+      ],
+      inheritedChecked: 11,
+    };
+    const section = buildVisualDeltas({verdict});
+    expect(section).toContain(
+      '| Card · a (neutral, light) · inherited from main |',
+    );
+    expect(section).toContain(
+      '| Card · b (neutral, light) · inheritance unknown: not found in the 11 newest reports of other pull requests |',
+    );
+    expect(section).toContain(
+      '| Card · d (neutral, light) · same image also changed on another pull request, not proven from main |',
+    );
+    expect(section).toContain('| Card · c (neutral, light) | changed');
+    expect(section).toContain(
+      'Inheritance checked against the 11 newest reports of other pull requests.',
+    );
+    expect(section).not.toMatch(/introduc/);
+  });
+
+  it('says when the inheritance lookup failed, so a broken lookup is never silent', () => {
+    const section = buildVisualDeltas({
+      verdict: {
+        status: 'changed',
+        changes: [change('a', 30)],
+        inheritedLookupFailed: 'HTTP 403',
+      },
+    });
+    expect(section).toContain('Inheritance lookup failed: HTTP 403.');
   });
 
   it('collapses the changed shots under their count, largest change first', () => {
@@ -456,8 +635,6 @@ describe('apiChangesLine', () => {
   const pkg = (name, rows, extra = {}) => ({
     pkg: `@astryxdesign/${name}`,
     baseline: false,
-    stale: false,
-    missing: false,
     counts: {
       added: rows.filter(row => row.change === 'added').length,
       changed: rows.filter(row => row.change === 'changed').length,
@@ -499,11 +676,9 @@ describe('apiChangesLine', () => {
       ],
     });
     expect(out.split('\n')[0]).toBe(
-      '**API changes:** `core` +1 · ~1 · −1 (report stale: run `pnpm api:report`); `richtext` no changes (report not committed: run `pnpm api:report`); `charts` new report',
+      "**API changes:** `core` +1 · ~1 · −1; `charts` not in the merge base's build",
     );
-    expect(out).toContain(
-      '<details><summary>3 API changes (advisory)</summary>',
-    );
+    expect(out).toContain('<details><summary>3 API changes</summary>');
     expect(out).toContain('| Package | Where | Signature | Usage |');
     expect(out).toContain(
       "| ~ | `core` | `. · Components · component Button` | `size = 'md'` → `size = 'sm'` | `<Button />` |",
@@ -533,25 +708,50 @@ describe('apiChangesLine', () => {
     expect(outside).not.toMatch(/https?:|www\.|<img|\]\(/);
   });
 
-  it('prompts for a report that neither the merge base nor the head commits', () => {
+  it('ignores the stale-report fields an older head wrote', () => {
     expect(
       apiChangesLine({
-        version: 1,
-        packages: [pkg('core', [], {baseline: true, missing: true})],
+        version: 2,
+        packages: [pkg('core', [], {stale: true, missing: true, staleRows: 3})],
       }),
-    ).toBe(
-      '**API changes:** `core` no changes (report not committed: run `pnpm api:report`)\n\n',
-    );
+    ).toBe('');
   });
 
   it('lists at most 150 rows and counts the rest', () => {
     const rows = Array.from({length: 160}, (_, i) => row('added', `item ${i}`));
     const out = apiChangesLine({packages: [pkg('core', rows)]});
     expect(out.match(/^\| \+ \| `core` \|/gm)).toHaveLength(150);
-    expect(out).toContain('…and 10 more;');
+    expect(out).toContain("…and 10 more in this run's api-changes.json.");
   });
 
-  it('is absent when no package has a change or a report to refresh, or without a file', () => {
+  it('says the API was not compared when the merge base had no built surface', () => {
+    // No published package changed: nothing to compare, and no error.
+    expect(apiChangesLine({version: 2, baseRecord: null, packages: []})).toBe(
+      '',
+    );
+    const unknown = pkg('core', [], {
+      baseline: true,
+      baseUnknown: true,
+      baseSource: 'unknown',
+    });
+    expect(
+      apiChangesLine({version: 2, baseRecord: null, packages: [unknown]}),
+    ).toBe(
+      '**API changes:** not compared: no built surface of the merge base; unknown: `core`\n\n',
+    );
+    // An older head compared committed reports and wrote their rows with a
+    // null baseRecord; those rows are not a comparison of builds.
+    const out = apiChangesLine({
+      version: 2,
+      baseRecord: null,
+      packages: [pkg('core', [row('added', 'component AppShell')])],
+    });
+    expect(out).toBe(
+      '**API changes:** not compared: no built surface of the merge base; unknown: `core`\n\n',
+    );
+  });
+
+  it('is absent when no package has a change, or without a file', () => {
     expect(
       apiChangesLine({version: 1, packages: [pkg('core', []), pkg('lab', [])]}),
     ).toBe('');
@@ -571,7 +771,7 @@ describe('notRunLine', () => {
           {name: 'pr-a11y', conclusion: 'success'},
         ],
       }),
-    ).toBe('Not run on this PR: add `ci:run-rtl` to run it.\n\n');
+    ).toBe('Not run on this PR: add `ci:run-rtl` for RTL.\n\n');
   });
 
   it('names several suites in one line', () => {
@@ -586,7 +786,7 @@ describe('notRunLine', () => {
         ],
       }),
     ).toBe(
-      'Not run on this PR: add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run them.\n\n',
+      'Not run on this PR: add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -602,7 +802,7 @@ describe('notRunLine', () => {
         touched: wide,
       }),
     ).toBe(
-      'Wide change (60 components): add `ci:run-visual` or `ci:run-rtl` to run them.\n\n',
+      'Wide change (60 components): add `ci:run-visual` for Visual, `ci:run-rtl` for RTL.\n\n',
     );
     expect(notRunLine({jobs: [], touched: wide})).toBe('');
   });
@@ -617,7 +817,7 @@ describe('notRunLine', () => {
           {name: 'pr-rtl', conclusion: 'success'},
         ],
       }),
-    ).toBe('Not run on this PR: add `ci:run-visual` to run it.\n\n');
+    ).toBe('Not run on this PR: add `ci:run-visual` for Visual.\n\n');
   });
 
   it('says the touched components were checked on a narrow change', () => {
@@ -640,7 +840,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Touched components checked; add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run the full suites.\n\n',
+      'Touched components checked; for the full suites, add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
     // Every result not-run: never claim a check that did not happen.
     expect(
@@ -662,7 +862,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Touched components identified; checks did not run. Add `ci:run-rtl` to run it.\n\n',
+      'Touched components identified; checks did not run. Add `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -682,7 +882,7 @@ describe('notRunLine', () => {
         },
       }),
     ).toBe(
-      'Wide change (shared styles: packages/core/src/theme/tokens.stylex.ts): add `ci:run-visual`, `ci:run-a11y` or `ci:run-rtl` to run them.\n\n',
+      'Wide change (shared styles: packages/core/src/theme/tokens.stylex.ts): add `ci:run-visual` for Visual, `ci:run-a11y` for Accessibility, `ci:run-rtl` for RTL.\n\n',
     );
   });
 
@@ -701,7 +901,7 @@ describe('notRunLine', () => {
   it('says nothing when every suite ran, and falls back to the reports without a job list', () => {
     expect(notRunLine({jobs: []})).toBe('');
     expect(notRunLine({jobs: null, a11yReport: {components: {}}})).toBe(
-      'Not run on this PR: add `ci:run-visual` to run it.\n\n',
+      'Not run on this PR: add `ci:run-visual` for Visual.\n\n',
     );
   });
 });

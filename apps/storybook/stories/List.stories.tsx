@@ -7,10 +7,15 @@
  * @position Storybook demonstrations for List consumers
  */
 
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
 import {List, ListItem} from '@astryxdesign/core/List';
+import {
+  createReorderable,
+  type ReorderHandleOptions as ReorderHandle,
+} from '@astryxdesign/core';
+import {createSwipe} from '@astryxdesign/core/Swipe';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
@@ -21,6 +26,7 @@ import {Heading, Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/Layout';
 import {useAnimatedLayout} from '@astryxdesign/core/hooks';
 import {rtlStyles} from '@astryxdesign/core/utils';
+import {ContextMenu} from '@astryxdesign/core/ContextMenu';
 import {
   Cog6ToothIcon,
   BellIcon,
@@ -471,19 +477,19 @@ export const Interactive: Story = {
         isSelected
         onClick={() => {}}
         startContent={<Icon icon={InboxIcon} />}
-        endContent={<Icon icon={ChevronRightIcon} />}
+        endContent={<Icon icon={ChevronRightIcon} xstyle={rtlStyles.mirror} />}
       />
       <ListItem
         label="Sent"
         onClick={() => {}}
         startContent={<Icon icon={PaperAirplaneIcon} />}
-        endContent={<Icon icon={ChevronRightIcon} />}
+        endContent={<Icon icon={ChevronRightIcon} xstyle={rtlStyles.mirror} />}
       />
       <ListItem
         label="Drafts"
         onClick={() => {}}
         startContent={<Icon icon={DocumentIcon} />}
-        endContent={<Icon icon={ChevronRightIcon} />}
+        endContent={<Icon icon={ChevronRightIcon} xstyle={rtlStyles.mirror} />}
       />
     </List>
   ),
@@ -507,6 +513,11 @@ export const Links: Story = {
     </List>
   ),
 };
+
+/** One definition at module scope serves every row it is given to. */
+const forgetSwipe = createSwipe({
+  trailing: [{id: 'forget', label: 'Forget', onActivate: () => {}}],
+});
 
 function EndControlsDemo() {
   const [isWifiOn, setIsWifiOn] = useState(true);
@@ -535,7 +546,7 @@ function EndControlsDemo() {
           endContent={
             <Icon icon={ChevronRightIcon} xstyle={rtlStyles.mirror} />
           }
-          swipeActions={{trailing: [{label: 'Forget', onActivate: () => {}}]}}
+          swipe={forgetSwipe}
         />
         <ListItem
           label="Wi-Fi"
@@ -848,6 +859,23 @@ function AnimatedChangesSwipeDemo() {
     'Archive',
     PLAIN_ROW,
   ]);
+  // One swipe for every row: the handler reads the row from its key.
+  const deleteSwipe = useMemo(
+    () =>
+      createSwipe({
+        trailing: [
+          {
+            id: 'delete',
+            label: 'Delete',
+            variant: 'destructive',
+            hasRemoval: true,
+            onActivate: ({itemKey}) =>
+              setRows(current => current.filter(row => row !== itemKey)),
+          },
+        ],
+      }),
+    [],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const animatedLayout = useAnimatedLayout({containerRef});
   const moveFirst = (label: string) =>
@@ -865,23 +893,7 @@ function AnimatedChangesSwipeDemo() {
             itemKey={label}
             label={label}
             onClick={() => {}}
-            swipeActions={
-              label === PLAIN_ROW
-                ? undefined
-                : {
-                    trailing: [
-                      {
-                        label: 'Delete',
-                        variant: 'destructive',
-                        hasRemoval: true,
-                        onActivate: () =>
-                          setRows(current =>
-                            current.filter(row => row !== label),
-                          ),
-                      },
-                    ],
-                  }
-            }
+            swipe={label === PLAIN_ROW ? undefined : deleteSwipe}
           />
         ))}
       </List>
@@ -910,6 +922,271 @@ export const AnimatedChangesSwipe: Story = {
           'glide up into its gap on the shared motion. A row moved up ' +
           'across the swipeable rows, with swipe actions (Archive) or ' +
           'without (Notes), rides above the rows it crosses.',
+      },
+    },
+  },
+};
+
+function moveKey(
+  rows: ReadonlyArray<string>,
+  key: unknown,
+  to: number,
+): string[] {
+  const next = rows.filter(row => row !== key);
+  next.splice(to, 0, key as string);
+  return next;
+}
+
+function ReorderDemo({
+  initial,
+  pinned = [],
+  edge,
+  listStyle,
+  handle,
+}: {
+  initial: ReadonlyArray<string>;
+  pinned?: ReadonlyArray<string>;
+  edge?: (typeof EDGES)[number];
+  listStyle?: 'decimal';
+  handle?: ReorderHandle;
+}) {
+  const [rows, setRows] = useState(initial);
+  return (
+    <List
+      hasDividers
+      edge={edge}
+      listStyle={listStyle}
+      reorderable={createReorderable({
+        onReorder: ({key, to}) => setRows(current => moveKey(current, key, to)),
+        isReorderable: key => !pinned.includes(key as string),
+        handle,
+      })}>
+      {rows.map(label => (
+        <ListItem key={label} itemKey={label} label={label} />
+      ))}
+    </List>
+  );
+}
+
+export const Reorderable: Story = {
+  render: () => (
+    <ReorderDemo
+      initial={['Inbox', 'Sent', 'Drafts', 'Archive', 'Spam', 'Trash']}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `reorderable` (from `createReorderable`), each row with an ' +
+          '`itemKey` gets a reorder handle. On a touch screen, hold a handle ' +
+          'for a moment, then drag: the row dims in place, a copy follows ' +
+          'your finger and a line marks where it will land, and the rows ' +
+          'rearrange on release. A mouse drags a handle at once, the same ' +
+          'way. Or activate a handle (click it, or press Space ' +
+          'or Enter) to turn on reorder mode for its row: each arrow key, or ' +
+          'each move in the hint below the handle, moves it a place, and ' +
+          'Escape or Done ends the mode.',
+      },
+    },
+  },
+};
+
+type ReorderHandleArgs = {
+  placement: 'start' | 'end';
+  revealBehavior: 'always' | 'adaptive';
+};
+
+export const ReorderHandleOptions: StoryObj<ReorderHandleArgs> = {
+  args: {placement: 'end', revealBehavior: 'always'},
+  argTypes: {
+    placement: {control: 'inline-radio', options: ['end', 'start']},
+    revealBehavior: {control: 'inline-radio', options: ['always', 'adaptive']},
+  },
+  render: ({revealBehavior, placement}) => (
+    <ReorderDemo
+      initial={['Inbox', 'Sent', 'Drafts', 'Archive', 'Spam', 'Trash']}
+      pinned={['Trash']}
+      handle={{revealBehavior, placement}}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "`createReorderable`'s `handle` option. `placement` puts each " +
+          "handle at its row's end, the default, or its start. List's " +
+          'handles always show, each in a place of its own. With ' +
+          "`revealBehavior: 'adaptive'`, the handle shows while its row is hovered " +
+          "or holds the focus, and hangs outside the row's content, so the " +
+          'content keeps its place; on a touch screen it then shows in the ' +
+          'row. Trash stays put, so it has no handle; at the start it keeps ' +
+          'the handles’ room.',
+      },
+    },
+  },
+};
+
+export const ReorderFlush: Story = {
+  render: () => (
+    <ReorderDemo
+      initial={['Inbox', 'Sent', 'Drafts', 'Archive']}
+      edge="flush"
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With `edge="flush"` the rows have no side padding, so each ' +
+          "reorder handle ends at the row's edge, inside the list.",
+      },
+    },
+  },
+};
+
+/**
+ * Reorderable lists in Cards, one per edge treatment, and a numbered list.
+ */
+export const ReorderInCard: Story = {
+  render: () => (
+    <div {...stylex.props(edgeStoryStyles.grid)}>
+      {EDGES.map(edge => (
+        <Card key={edge} data-edge={edge}>
+          <VStack gap={3}>
+            <Heading level={3}>{`edge="${edge}"`}</Heading>
+            <ReorderDemo
+              initial={['Inbox', 'Sent', 'Drafts']}
+              pinned={['Drafts']}
+              edge={edge}
+              handle={{placement: 'start', revealBehavior: 'adaptive'}}
+            />
+          </VStack>
+        </Card>
+      ))}
+      <Card data-edge="numbered">
+        <VStack gap={3}>
+          <Heading level={3}>listStyle="decimal"</Heading>
+          <ReorderDemo
+            initial={['Inbox', 'Sent', 'Drafts']}
+            pinned={['Sent']}
+            listStyle="decimal"
+            handle={{placement: 'start', revealBehavior: 'adaptive'}}
+          />
+        </VStack>
+      </Card>
+    </div>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "With `handle: {placement: 'start', revealBehavior: 'adaptive'}`, a " +
+          "handle shows on hover and hangs before its row's text. The list " +
+          "takes that room from the card's padding, and its rows move in by " +
+          'the room the padding lacks, so the card never cuts a handle. ' +
+          "Under outset and bleed, whose rows reach the card's padding " +
+          'edge, and after a list marker, the handle sits in its row. Drafts ' +
+          'and the numbered Sent stay put; where handles sit in rows, they ' +
+          'keep the room.',
+      },
+    },
+  },
+};
+
+export const ReorderWithPinnedRows: Story = {
+  render: () => (
+    <ReorderDemo
+      initial={['Favorites', 'Inbox', 'Sent', 'All mail', 'Drafts', 'Spam']}
+      pinned={['Favorites', 'All mail']}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A row the object’s `isReorderable` rejects has no handle. At an ' +
+          'end of the list it also bounds the others (nothing drops above ' +
+          'Favorites); in the middle, other rows move past it.',
+      },
+    },
+  },
+};
+
+function ReorderFromYourUIDemo() {
+  const [rows, setRows] = useState([
+    'Inbox',
+    'Sent',
+    'Drafts',
+    'Archive',
+    'Spam',
+    'Trash',
+  ]);
+  const [selected, setSelected] = useState('Sent');
+  const reorderable = useMemo(
+    () =>
+      createReorderable({
+        onReorder: ({key, to}) => setRows(current => moveKey(current, key, to)),
+      }),
+    [],
+  );
+  return (
+    <VStack gap={2}>
+      <Button
+        label={`Move ${selected}`}
+        onClick={() => reorderable.start(selected)}
+      />
+      <ContextMenu
+        label="Row actions"
+        items={[
+          {
+            label: `Move ${selected}`,
+            onClick: () => reorderable.start(selected),
+          },
+        ]}>
+        <List hasDividers reorderable={reorderable}>
+          {rows.map(label => (
+            <ListItem
+              key={label}
+              itemKey={label}
+              label={label}
+              isSelected={label === selected}
+              onClick={() => setSelected(label)}
+            />
+          ))}
+        </List>
+      </ContextMenu>
+    </VStack>
+  );
+}
+
+export const ReorderFromYourUI: Story = {
+  render: () => <ReorderFromYourUIDemo />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The object’s `start(key)` turns on reorder mode for a row from ' +
+          'your own UI, here a button and the list’s context menu: the ' +
+          'focus moves to the row’s handle, and its arrow keys, hint and ' +
+          'Done work as they do from the handle.',
+      },
+    },
+  },
+};
+
+export const ReorderLongList: Story = {
+  render: () => (
+    <ReorderDemo
+      initial={Array.from({length: 30}, (_, index) => `Item ${index + 1}`)}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Dragging a row near the top or bottom of the screen scrolls the ' +
+          'page, faster the further past the edge the row goes.',
       },
     },
   },

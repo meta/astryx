@@ -40,6 +40,7 @@ import {CommandPaletteEmpty} from './CommandPaletteEmpty';
 import type {BaseProps} from '../BaseProps';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
+import {sharedKey} from '../utils/sharedRealm';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -70,6 +71,8 @@ export interface CommandPaletteProps<
    * Search source providing items. Implements `search(query)` and `bootstrap()`.
    * Same interface as Typeahead's searchSource.
    * Use `createStaticSource` for simple static lists.
+   * A new source while the palette is open runs the shown query again, so
+   * keep the source stable (for example with `useMemo`).
    */
   searchSource: SearchSource<T>;
 
@@ -183,7 +186,7 @@ function buildSelectableItems(items: SearchableItem[]): SelectorOptionData[] {
 
 /**
  * O(1) value → index lookup over selectable items, used by the delegated
- * mouseover handler (#6077). The index is built once per results change;
+ * mouseover handler. The index is built once per results change;
  * each hover then pays a Map probe instead of a linear findIndex scan,
  * so cost no longer scales with list size. Keeps the first occurrence of
  * duplicate values to match the previous findIndex behavior.
@@ -199,6 +202,47 @@ function createValueLookup<T extends {value: string}>(
     }
   }
   return value => indexByValue.get(value);
+}
+
+/** What `answerUnlessAbandoned` settles to when the palette ends a search. */
+const ABANDONED = sharedKey('command-palette/abandoned', 1);
+
+/** Whether the palette ended the search first. A source answers an array. */
+function isAbandoned<T>(answer: T[] | symbol): answer is symbol {
+  return answer === ABANDONED;
+}
+
+/**
+ * The source's answer, or `ABANDONED` if the palette ends the search first.
+ * Either one settles the search's transition. A source can take any time to
+ * answer, or never answer.
+ */
+async function answerUnlessAbandoned<T>(
+  result: T[] | Promise<T[]>,
+  abandons: Set<() => void>,
+): Promise<T[] | typeof ABANDONED> {
+  return new Promise<T[] | typeof ABANDONED>((resolve, reject) => {
+    const abandon = () => resolve(ABANDONED);
+    abandons.add(abandon);
+    Promise.resolve(result).then(
+      answer => {
+        abandons.delete(abandon);
+        resolve(answer);
+      },
+      (error: unknown) => {
+        abandons.delete(abandon);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Ends every search that still waits for its source. */
+function abandonSearches(abandons: Set<() => void>): void {
+  for (const abandon of abandons) {
+    abandon();
+  }
+  abandons.clear();
 }
 
 interface RendererProps<T extends SearchableItem> {
@@ -278,10 +322,11 @@ function ItemRenderer<T extends SearchableItem>({
  *
  * @example
  * ```
+ * const source = useMemo(() => createStaticSource(commands), [commands]);
  * <CommandPalette
  *   isOpen={isOpen}
  *   onOpenChange={setIsOpen}
- *   searchSource={createStaticSource(commands)}
+ *   searchSource={source}
  * />
  * ```
  */
@@ -321,8 +366,21 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const [optimisticSearch, setOptimisticSearch] = useOptimistic(search);
   const [optimisticResults, setOptimisticResults] =
     useOptimistic(searchResults);
+  const currentQueryRef = useRef(optimisticSearch);
+  currentQueryRef.current = optimisticSearch;
   const isBusy = isPending;
   const searchVersionRef = useRef(0);
+  // How to end each search that still waits for its source. A palette that
+  // closes or unmounts ends them all. React keeps an optimistic value until
+  // its transition settles. Without this, the typed query and the busy state
+  // stay until the old request answers.
+  const abandonSearchesRef = useRef(new Set<() => void>());
+  // Ends every search that still waits: no answer from one commits, and
+  // their transitions settle. A close by any route and an unmount call it.
+  const endPendingSearches = useCallback(() => {
+    searchVersionRef.current++;
+    abandonSearches(abandonSearchesRef.current);
+  }, []);
   const emptyStateRef = useRef<HTMLDivElement>(null);
   const settleBusyAnnouncementRef = useRef<(() => void) | null>(null);
   const registerBusyAnnouncementSettle = useCallback(
@@ -368,7 +426,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     // and a response that resolves after close would still pass runSearch's
     // version check and re-commit the stale query/results into the closed
     // palette (visible as a ghost query on reopen while bootstrap is pending).
-    searchVersionRef.current++;
+    endPendingSearches();
     // Reset both committed and optimistic search on close
     setSearch('');
     setSearchResults([]);
@@ -381,7 +439,13 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     // (matching Selector's onHide).
     announce('');
     onOpenChange(false);
-  }, [onOpenChange, searchSource, controlledValue, announce]);
+  }, [
+    onOpenChange,
+    searchSource,
+    controlledValue,
+    announce,
+    endPendingSearches,
+  ]);
 
   const selectItem = useCallback(
     (itemValue: string) => {
@@ -412,6 +476,9 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   const runSearch = useCallback(
     (query: string) => {
       searchSource.cancel?.();
+      // A new search ends every search that still waits, so their
+      // transitions settle.
+      abandonSearches(abandonSearchesRef.current);
       const version = ++searchVersionRef.current;
       // A highlight belongs to the query that created it. Clear it before any
       // optimistic narrowing so aria-activedescendant never shifts to a
@@ -422,7 +489,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
         const isBootstrap = query === '';
 
         // The busy start ("Loading") is announced by CommandPaletteInput,
-        // from a region inside the palette's dialog (spec:AST-086 FR8, FR3).
+        // from a region inside the palette's dialog.
 
         // Client-filter previous results for instant narrowing while fetch is in flight
         if (!isBootstrap && searchResults.length > 0) {
@@ -434,17 +501,30 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           );
         }
 
-        const result = isBootstrap
-          ? searchSource.bootstrap()
-          : searchSource.search(query);
+        let items: T[] = [];
+        try {
+          const result = isBootstrap
+            ? searchSource.bootstrap()
+            : searchSource.search(query);
 
-        const items = await Promise.resolve(result);
+          const answer = await answerUnlessAbandoned(
+            result,
+            abandonSearchesRef.current,
+          );
+          if (isAbandoned(answer)) {
+            return;
+          }
+          items = answer;
+        } catch {
+          // A failed request settles as an empty answer. React sends an
+          // uncaught error from this transition to the nearest error boundary.
+        }
 
         if (searchVersionRef.current === version) {
           if (!isBootstrap) {
             // This query's outcome is announced below (a count) or from the
             // rendered empty state; a busy start not yet announced would
-            // follow it, so the input drops it (spec:AST-086 FR8).
+            // follow it, so the input drops it.
             settleBusyAnnouncementRef.current?.();
           }
           // Commit query and results together
@@ -469,7 +549,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           // bootstrap results arrive. No value → highlight stays at -1
           // and ArrowDown naturally moves to the first item. Inline previews
           // take the hover-aware path so the initial highlight does not
-          // scrollIntoView the surrounding page (#6077).
+          // scrollIntoView the surrounding page.
           if (isBootstrap && value != null && value !== '') {
             const selectedIdx = items.findIndex(item => item.id === value);
             if (selectedIdx >= 0) {
@@ -504,17 +584,35 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
     ],
   );
 
-  // Bootstrap on open. We use a ref to avoid re-triggering when
-  // runSearch's identity changes (it depends on searchResults).
+  // A ref, so the Effect below does not run again when runSearch's identity
+  // changes (it depends on searchResults).
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
 
-  // Syncs the search source with `isOpen`. An open runs the empty-query search.
+  // Syncs the caller's search source with the open palette. Opening runs the
+  // bootstrap; a new source while open runs the shown query again. Cleanup
+  // ends the waiting searches, open or closed. No transition from this palette
+  // then stays pending after a new source or an unmount.
+  const openSourceRef = useRef<SearchSource<T> | null>(null);
   useEffect(() => {
-    if (isOpen) {
-      runSearchRef.current('');
+    if (!isOpen) {
+      openSourceRef.current = null;
+      // A close the app makes ends the waiting searches too, as handleClose
+      // does for the palette's own closes.
+      endPendingSearches();
+      // Slot content can start a search while the palette is closed. This
+      // cleanup ends it at the next source, at open or at unmount.
+      return endPendingSearches;
     }
-  }, [isOpen]);
+    const isNewSourceWhileOpen =
+      openSourceRef.current !== null && openSourceRef.current !== searchSource;
+    openSourceRef.current = searchSource;
+    runSearchRef.current(isNewSourceWhileOpen ? currentQueryRef.current : '');
+    return () => {
+      searchSource.cancel?.();
+      endPendingSearches();
+    };
+  }, [isOpen, searchSource, endPendingSearches]);
 
   // Wrap combobox's onKeyDown to preserve inline-preview Escape handling and
   // select + close on Enter. Modal Escape stays unclaimed here so Dialog's
@@ -561,7 +659,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
 
   // Hover highlight is owned here by a single delegated handler on the list
   // container: it routes to useCombobox's hover-aware path, which moves the
-  // highlight without scrolling (#6077) — a stationary pointer cannot
+  // highlight without scrolling — a stationary pointer cannot
   // re-highlight and auto-scroll in a runaway loop. Keeping it off the public
   // context preserves CommandPaletteContextValue's setHighlightedIndex shape;
   // disabled items are skipped via aria-disabled (selectableItems carries no

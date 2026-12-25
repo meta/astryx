@@ -16,6 +16,7 @@
 
 import {type ReactNode, createElement} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {
   colorVars,
   spacingVars,
@@ -54,6 +55,7 @@ const styles = stylex.create({
   },
   titleCompact: {
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
   },
   description: {
     margin: 0,
@@ -65,6 +67,7 @@ const styles = stylex.create({
   },
   descriptionCompact: {
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   textGroup: {
     display: 'flex',
@@ -127,7 +130,7 @@ export interface EmptyStateProps extends BaseProps<HTMLDivElement> {
  *
  * Not a live region. Its title and description are announced once when they
  * appear or change after the page loaded, never when the page first renders
- * with them (`spec:AST-086` FR2).
+ * with them.
  * Styles use Astryx theme tokens via StyleX. Wrap your app in <Theme> to apply a theme.
  *
  * @example
@@ -172,7 +175,11 @@ export function EmptyState({
         className,
         style,
       )}>
-      {isRenderable(icon) && <div aria-hidden="true">{icon}</div>}
+      {isRenderable(icon) && (
+        <div aria-hidden="true">
+          <StaticInteractiveHost>{icon}</StaticInteractiveHost>
+        </div>
+      )}
       <AnnounceRenderedText {...stylex.props(styles.textGroup)}>
         {createElement(
           HeadingTag,

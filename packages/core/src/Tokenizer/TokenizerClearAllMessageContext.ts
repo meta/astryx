@@ -10,7 +10,7 @@
  * @position Internal to Core: not exported from the Tokenizer barrel. A
  *   component that composes Tokenizer and words its own Clear all (PowerSearch:
  *   "All filters removed") provides it; Tokenizer otherwise announces its own
- *   words (component:Tokenizer AR7).
+ *   words.
  */
 
 import {createSharedContext} from '../utils/sharedContext';

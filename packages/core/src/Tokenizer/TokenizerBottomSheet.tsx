@@ -78,7 +78,7 @@ registerEnglishFallback(english);
  * real item with a `create` change.
  */
 const CREATABLE_ID_PREFIX = '__xds_create__';
-/** Rows rendered per batch while a long list scrolls (`component:Tokenizer` FR21). */
+/** Rows rendered per batch while a long list scrolls. */
 export const LIST_RENDER_BATCH_SIZE = 50;
 const EMPTY_RESULTS: never[] = [];
 /** Distance from the list's end at which the next batch renders. */
@@ -91,7 +91,9 @@ const styles = stylex.create({
     height: '100%',
     minHeight: 0,
     paddingInline: spacingVars['--spacing-3'],
-    paddingBlockStart: spacingVars['--spacing-8'],
+    // With the sheet's band under its grab bar (--spacing-6), this keeps the
+    // first row --spacing-8 below the sheet's top edge.
+    paddingBlockStart: spacingVars['--spacing-2'],
     paddingBlockEnd: spacingVars['--spacing-3'],
   },
   // The sheet has no dedicated close button; it keeps BottomSheet's gesture,
@@ -211,12 +213,11 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
   /** The trigger, which takes focus back after the sheet closes. */
   finalFocusRef: RefObject<HTMLElement | null>;
   /**
-   * The query this presentation starts with. The sheet is mounted only from
-   * a press until its exit completes, so the field keeps the query between
-   * mounts from what `onChangeQuery` reported: a close the field forces
-   * (becoming disabled while open) keeps it, as nothing the person did
-   * changed it, while a close the person makes clears and reports it
-   * (`component:Tokenizer` FR18).
+   * The query this presentation starts with. The sheet is mounted only from a
+   * press until its exit completes. So the field keeps the query between
+   * mounts, from what `onChangeQuery` reported. A close the field forces, by
+   * becoming disabled while open, keeps the query, because the person did not
+   * change it. A close the person makes clears and reports it.
    */
   initialQuery: string;
   /** The field label; names the sheet, the search field, and the list. */
@@ -405,28 +406,30 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // query survives the sheet's unmount between presentations (FR18).
   const [query, setQuery] = useState(initialQuery);
   const [sourceResults, setSourceResults] = useState<T[]>([]);
+  // Matches the cap hid from the last answer: the result count names every
+  // match, and a hidden match the sheet lists as selected counts once.
+  const [sourceHidden, setSourceHidden] = useState<T[]>([]);
   const trimmedQueryForSearch = query.trim();
-  // A query shorter than `minQueryLength` is never searched: no source rows,
-  // no busy feedback, no empty state, no outcome announcement, as the inline
-  // field shows nothing for such a query (`component:Tokenizer` FR20).
+  // A query shorter than `minQueryLength` is never searched. It gets no source
+  // rows, busy feedback, empty state or outcome announcement, as the inline
+  // field shows nothing for it.
   const isBelowMinQuery =
     trimmedQueryForSearch !== '' &&
     trimmedQueryForSearch.length < minQueryLength;
   const results = isBelowMinQuery ? EMPTY_RESULTS : sourceResults;
+  const hiddenMatches = isBelowMinQuery ? EMPTY_RESULTS : sourceHidden;
   // Whether a query is one the source is asked about: empty (the bootstrap
   // set) or at least `minQueryLength`. Below that nothing is searched, so
   // nothing is pending and no outcome is owed. One rule for every way a query
   // comes to be: the initial one, an open, a change.
   const willSearchFor = (trimmed: string) =>
     trimmed === '' || trimmed.length >= minQueryLength;
-  // Pending from open, and from each query change, until that search settles
-  // (`component:Tokenizer` FR20). Set where the change happens rather than in
-  // the Effect, so the debounce window never shows a stale empty state. The
-  // sheet mounts already open (the field mounts it from the press), so its
-  // first render is its open: the initial state is derived from the initial
-  // query the way an open derives it — a kept query below the threshold
-  // (after a close the field forced, FR18) starts settled, not pending for a
-  // search that never runs.
+  // Pending from open, and from each query change, until that search settles.
+  // Set where the change happens rather than in the Effect, so the debounce
+  // window never shows a stale empty state. The sheet mounts open, so its first
+  // render is its open. The initial state comes from the initial query, as an
+  // open derives it. A kept query below the threshold starts settled, since no
+  // search runs for it.
   const [isPending, setIsPending] = useState(
     () => !isOpen || willSearchFor(initialQuery.trim()),
   );
@@ -436,20 +439,27 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // newer search's announcement and a rerender cannot repeat one. A first
   // render whose query is not searched owes no announcement for search 0.
   const [searchId, setSearchId] = useState(0);
-  const searchIdRef = useRef(0);
   const announcedSearchIdRef = useRef(
     isOpen && !willSearchFor(initialQuery.trim()) ? 0 : -1,
   );
   const startSearch = () => {
-    searchIdRef.current += 1;
-    setSearchId(searchIdRef.current);
+    setSearchId(id => id + 1);
   };
   const [renderedItemCount, setRenderedItemCount] = useState(
     LIST_RENDER_BATCH_SIZE,
   );
   const seqRef = useRef(0);
-  const lastLoadScrollHeightRef = useRef<number | null>(null);
+  const lastLoadScrollHeightRef = useRef<{
+    openId: number;
+    height: number;
+  } | null>(null);
   const [selectedItemsAtOpen, setSelectedItemsAtOpen] = useState<T[]>(value);
+
+  // Counts the opens, with the search each open retires.
+  const [openReset, setOpenReset] = useState<{
+    id: number;
+    retireSearchId: number | null;
+  }>({id: 0, retireSearchId: null});
 
   // Snapshot the selection and reset the rendered window in the render that
   // opens the sheet, so the first open frame already shows selected-first
@@ -461,22 +471,25 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setSelectedItemsAtOpen(value);
       setValueAtOpen([...value]);
       setDraftValue([...value]);
-      lastDraftChangeRef.current = null;
       setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
       setIsClearConfirmationOpen(false);
       setIsDiscardConfirmationOpen(false);
       // An open lists the bootstrap set, or searches a query kept across a
-      // close the field forced (FR18), and that load is pending; a kept
-      // query below the threshold leaves nothing pending, since no search
-      // runs for it.
+      // close the field forced (FR18), and that load is pending. A kept query
+      // below the threshold leaves nothing pending, since no search runs for
+      // it.
       const willSearch = willSearchFor(trimmedQueryForSearch);
       setIsPending(willSearch);
       if (willSearch) {
         startSearch();
-      } else {
-        announcedSearchIdRef.current = searchIdRef.current;
       }
-      lastLoadScrollHeightRef.current = null;
+      // Each open gets its own id, and the search it retires unannounced
+      // when it runs none. The announcement and the load-more height read
+      // them, so a render React discards changes neither.
+      setOpenReset(reset => ({
+        id: reset.id + 1,
+        retireSearchId: willSearch ? null : searchId,
+      }));
     }
   }
 
@@ -508,23 +521,26 @@ function TokenizerSheetContent<T extends SearchableItem>({
     searchSourceRef.current = searchSource;
   }, [searchSource]);
   // Synchronizes the row list with the caller's `searchSource`, an external
-  // system this component does not own: it asks the source for the bootstrap
-  // set or the query's results and copies the answer into state. The
-  // bootstrap set is requested at once — on open and when the query clears —
-  // as the inline field requests its focus bootstrap; only a typed query
-  // waits `debounceMs`. A layout effect, so a source that answers
-  // synchronously settles before the browser paints the open commit: the
-  // Loading row never reaches the screen and no busy start is announced for
-  // it (`component:Tokenizer` FR20). Cleanup clears the debounce timer so a
-  // superseded query never fetches, and the sequence guard drops a response
-  // that lands after a newer request, so the list never shows stale results
-  // (`architecture:react-component-runtime` INV3).
+  // system this component does not own. It asks the source for the bootstrap
+  // set or the query's results, and copies the answer into state. The bootstrap
+  // set is requested at once, on open and when the query clears, as the inline
+  // field requests its focus bootstrap. Only a typed query waits `debounceMs`.
+  // It is a layout effect, so a source that answers synchronously settles
+  // before the browser paints the open commit. The Loading row never reaches
+  // the screen, and no busy start is announced for it. Cleanup clears the
+  // debounce timer, so a superseded query never fetches. The sequence guard
+  // drops a response that lands after a newer request, so the list never shows
+  // stale results. Cleanup also cancels an unanswered request on the source
+  // that started it: on a newer query, on close and on unmount.
   useIsomorphicLayoutEffect(() => {
     if (!isOpen) {
+      // Retire the closed sheet's request, so its answer never lands.
+      seqRef.current++;
       return;
     }
     const trimmed = query.trim();
     const seq = ++seqRef.current;
+    let unanswered: SearchSource<T> | null = null;
     if (trimmed !== '' && trimmed.length < minQueryLength) {
       // Not searched; the derived `results` are already empty, and taking a
       // sequence number retires a still-running search so its rows cannot
@@ -532,8 +548,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
       return;
     }
     const settle = (items: T[]) => {
+      unanswered = null;
       if (seqRef.current === seq) {
         setSourceResults(items.slice(0, maxMenuItems));
+        setSourceHidden(items.slice(maxMenuItems));
         setIsPending(false);
       }
     };
@@ -553,17 +571,26 @@ function TokenizerSheetContent<T extends SearchableItem>({
       }
       // Anything else is awaited as a thenable — a native Promise, one from
       // another realm, or a library's — as the inline field's `await` does.
+      unanswered = source;
       void Promise.resolve(answer).then(settle, () => {
         // A rejecting source settles to no results, as the inline field does:
         // the previous query's rows are not this query's answer.
         settle([]);
       });
     };
-    if (trimmed !== '' && debounceMs > 0) {
-      const timer = setTimeout(run, debounceMs);
-      return () => clearTimeout(timer);
+    const timer =
+      trimmed !== '' && debounceMs > 0 ? setTimeout(run, debounceMs) : null;
+    if (timer == null) {
+      run();
     }
-    run();
+    return () => {
+      if (timer != null) {
+        clearTimeout(timer);
+      }
+      const source: SearchSource<T> | null = unanswered;
+      unanswered = null;
+      source?.cancel?.();
+    };
   }, [isOpen, query, minQueryLength, maxMenuItems, debounceMs]);
 
   const visibleItems = useMemo(() => {
@@ -593,6 +620,10 @@ function TokenizerSheetContent<T extends SearchableItem>({
   }, [query, results, selectedItemsAtOpen, draftValue]);
 
   const renderedItems = visibleItems.slice(0, renderedItemCount);
+  const hiddenMatchCount = useMemo(() => {
+    const listedIds = new Set(visibleItems.map(item => item.id));
+    return hiddenMatches.filter(item => !listedIds.has(item.id)).length;
+  }, [hiddenMatches, visibleItems]);
 
   // A settled search may remove the row that holds focus: it was listed from
   // the previous search and is not in this one. Focus would fall to the page
@@ -609,9 +640,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
     }
   }, [isOpen, isPending, renderedItems]);
 
-  // `action` is declared on `SearchableItem` for the grid-adopting hosts; the
+  // `action` is declared on `SearchableItem` for the grid-adopting hosts. The
   // sheet rows have not adopted it, so a row renders the item without the
-  // control and says so (`spec:AST-058` FR9), as the inline panel does.
+  // control and says so, as the inline panel does.
   if (results.some(item => item.action != null)) {
     warnOnce(
       'tokenizer-sheet:item-action',
@@ -621,10 +652,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
     );
   }
 
-  // The pending Spinner below stays named, as the inline field's does
-  // (`family:input-fields` FR7), but is not a live region; the sheet announces
-  // each busy start once, through the region inside its own modal dialog
-  // (`spec:AST-086` FR8, FR14).
+  // The pending Spinner below stays named, as the inline field's does, but is
+  // not a live region. The sheet announces each busy start once, through the
+  // region inside its own modal dialog.
   useBusyAnnouncement(
     isOpen && isPending,
     t('@astryx.typeahead.loading'),
@@ -677,7 +707,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
     if (willSearch) {
       startSearch();
     } else {
-      announcedSearchIdRef.current = searchIdRef.current;
+      announcedSearchIdRef.current = searchId;
     }
     setQuery(next);
     onChangeQuery?.(next);
@@ -724,12 +754,12 @@ function TokenizerSheetContent<T extends SearchableItem>({
   // An empty state only once the search has settled; while pending the busy
   // row above stands in for it.
   const isQueryEmpty = trimmedQuery === '';
-  // An empty state is a searched query's answer. An empty query that lists
-  // nothing — nothing selected and a source whose bootstrap set is empty,
-  // such as a search-only source — shows only the search field, no list, no
-  // message, and announces nothing, as the inline field opens no menu and
-  // reports nothing for a bootstrap that returned nothing (`component:Tokenizer`
-  // FR20): nothing has failed, typing is what finds items.
+  // An empty state is a searched query's answer. An empty query can list
+  // nothing: nothing is selected, and the source's bootstrap set is empty, as
+  // for a search-only source. Then the sheet shows only the search field, with
+  // no list or message, and announces nothing. The inline field also opens no
+  // menu and reports nothing for an empty bootstrap. Nothing has failed; typing
+  // finds items.
   const isSettledEmpty =
     !isPending &&
     !isBelowMinQuery &&
@@ -747,16 +777,14 @@ function TokenizerSheetContent<T extends SearchableItem>({
       ? emptySearchText
       : t('@astryx.typeahead.emptySearchResults');
 
-  // How each search ended, once per settle (`component:Tokenizer` AR6),
-  // keyed on the search's number. The result count is an action announcement
-  // this owner makes. The empty state's words are rendered content: the
-  // default EmptyState announces its own title and description once when it
-  // appears (its own contract, `spec:AST-086` FR2, FR11), so the sheet speaks
-  // nothing for it; a caller's `emptySearchText` element is the sheet's own
-  // rendered content, so the shared own-content module reads and speaks it
-  // (`spec:AST-056` FR3, `architecture:react-component-runtime` INV10). Both
-  // go through `useAnnounce`, which, called from inside the sheet's dialog,
-  // routes into it while the sheet is open (`spec:AST-086` FR14).
+  // How each search ended, once per settle, keyed on the search's number. The
+  // result count is an action announcement this owner makes. The empty state's
+  // words are rendered content. The default EmptyState announces its own title
+  // and description once when it appears, so the sheet speaks nothing for it. A
+  // caller's `emptySearchText` element is the sheet's own rendered content, so
+  // the shared own-content module reads and speaks it. Both go through
+  // `useAnnounce`, which, called from inside the sheet's dialog, routes into it
+  // while the sheet is open.
   const hasCustomEmptyElement =
     typeof emptySearchText !== 'string' && emptySearchText != null;
   useAnnounceRenderedText(
@@ -765,19 +793,27 @@ function TokenizerSheetContent<T extends SearchableItem>({
     String(searchId),
   );
   useEffect(() => {
-    if (!isOpen || isPending || announcedSearchIdRef.current === searchId) {
+    if (
+      !isOpen ||
+      isPending ||
+      announcedSearchIdRef.current === searchId ||
+      // A search the open retired, unannounced, since it ran none.
+      openReset.retireSearchId === searchId
+    ) {
       return;
     }
     announcedSearchIdRef.current = searchId;
     if (!isSettledEmpty && !isQueryEmpty) {
       // The rows the sheet lists for this query — the source's results,
-      // capped by `maxMenuItems`, selected items the source did not return,
-      // such as a created value, and the create row when it is offered — as
-      // the inline field announces the entries it shows (its create entry
-      // included), not the source's count.
+      // selected items the source did not return, such as a created value,
+      // and the create row when it is offered — plus the matches the cap hid
+      // that the sheet does not already list.
       announce(
         t('@astryx.typeahead.resultCount', {
-          count: visibleItems.length + (createItem == null ? 0 : 1),
+          count:
+            visibleItems.length +
+            (createItem == null ? 0 : 1) +
+            hiddenMatchCount,
         }),
       );
     }
@@ -788,7 +824,9 @@ function TokenizerSheetContent<T extends SearchableItem>({
     isPending,
     isQueryEmpty,
     isSettledEmpty,
+    hiddenMatchCount,
     visibleItems.length,
+    openReset.retireSearchId,
     searchId,
     t,
   ]);
@@ -832,11 +870,17 @@ function TokenizerSheetContent<T extends SearchableItem>({
           const list = event.currentTarget;
           const distanceFromBottom =
             list.scrollHeight - list.scrollTop - list.clientHeight;
+          const lastLoad = lastLoadScrollHeightRef.current;
           if (
             distanceFromBottom <= LIST_LOAD_MORE_THRESHOLD_PX &&
-            lastLoadScrollHeightRef.current !== list.scrollHeight
+            (lastLoad == null ||
+              lastLoad.openId !== openReset.id ||
+              lastLoad.height !== list.scrollHeight)
           ) {
-            lastLoadScrollHeightRef.current = list.scrollHeight;
+            lastLoadScrollHeightRef.current = {
+              openId: openReset.id,
+              height: list.scrollHeight,
+            };
             setRenderedItemCount(current =>
               Math.min(current + LIST_RENDER_BATCH_SIZE, visibleItems.length),
             );
@@ -878,9 +922,8 @@ function TokenizerSheetContent<T extends SearchableItem>({
           </div>
         ) : null}
         {isPending ? (
-          // Named busy feedback while the source works
-          // (`family:input-fields` FR7), above any rows still listed from
-          // the previous search; the empty states wait for it.
+          // Named busy feedback while the source works, above any rows still
+          // listed from the previous search; the empty states wait for it.
           <div {...stylex.props(styles.pending)}>
             <Spinner
               size="md"
@@ -904,11 +947,11 @@ function TokenizerSheetContent<T extends SearchableItem>({
             )}
           </div>
         ) : isSettledBlank ? null : (
-          // A list of items: each listitem carries its place in the whole
-          // set, not the rendered window, so a person moving through the
-          // rows hears "n of total" and learns more exist before the list
-          // has scrolled (FR21). The position attributes live on the
-          // listitem because `checkbox` does not admit them.
+          // A list of items. Each listitem carries its place in the whole set,
+          // not the rendered window. So a person moving through the rows hears
+          // "n of total" and learns more exist before the list scrolls (FR21).
+          // The position attributes live on the listitem because `checkbox`
+          // does not admit them.
           <div role="list" {...stylex.props(styles.rows)}>
             {renderedItems.map((item, index) => {
               const isSelected = selectedIds.has(item.id);

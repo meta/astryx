@@ -15,6 +15,12 @@ const anatomy = [
       'Named Spinner shown beside the input while an asynchronous source is pending, unless a composed owner takes over the busy indicator lane.',
   },
   {
+    name: 'Popup surface',
+    required: false,
+    description:
+      'The layer the Dropdown opens in, above the page and anchored below the input.',
+  },
+  {
     name: 'Dropdown',
     required: false,
     description:
@@ -50,6 +56,18 @@ const anatomy = [
       'Caller content supplied through renderItem or item.element inside the stable result row.',
   },
   {
+    name: 'Menu content',
+    required: false,
+    description:
+      'Caller content from menu.render: information around the result list in the listbox role, or the content of the dialog role.',
+  },
+  {
+    name: 'Menu dialog',
+    required: false,
+    description:
+      'The named dialog a dialog-role menu shows in the anchored layer; it takes focus and returns it on close.',
+  },
+  {
     name: 'Selected result state',
     required: false,
     description:
@@ -79,7 +97,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Provide your own visible label or aria-label and custom input wrapper so the bare combobox has an accessible name, focus treatment, border, and layout.',
+          'Name the bare combobox with `label` when it shows no visible label, or point your visible `<label htmlFor>` at its `id`, and provide a custom input wrapper for focus treatment, border, and layout.',
       },
       {
         guidance: true,
@@ -97,9 +115,9 @@ export const docs = {
           'Use BaseTypeahead when Typeahead or Tokenizer would suffice; the extra wrapper and styling work is only justified for truly custom compositions.',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Treat Escape as cancellation of pending source work. It hides the current popup, but a late response can reopen it.',
+          'Rely on Escape to cancel pending source work: it hides the popup and calls searchSource.cancel. An answer that arrives later does not reopen the popup; it is kept for the next open.',
       },
     ],
   },
@@ -108,7 +126,7 @@ export const docs = {
       name: 'searchSource',
       type: 'SearchSource<T>',
       description:
-        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them.',
+        'Data source providing search and bootstrap methods. `search(query, context)` may call `context.update(items)` to show matches it already has before it returns; the value it returns is the final list, and every list after the first for a query keeps the shown rows first and adds new rows after them. For a static array, use createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead: it matches the label and keywords as a case-insensitive substring, and bootstrap returns all items.',
       required: true,
     },
     {
@@ -238,6 +256,18 @@ export const docs = {
       description: 'Callback when the dropdown opens or closes.',
     },
     {
+      name: 'menu',
+      type: 'BaseTypeaheadMenu',
+      description:
+        "What the menu shows. role 'listbox' (default) is the result list; its optional render({listbox, query, isBusy, isEmptySearch, close}) places information such as a header or a hint around it, and anything a person acts on stays a result so the arrow keys reach it. role 'dialog' shows render({query, close}) in a dialog named by label that takes focus; Escape, an outside press or close() returns focus to where it was when the menu opened. Astryx owns the layer either way. Switching from listbox to dialog keeps the menu open: call handleRef.open() from onChange.",
+    },
+    {
+      name: 'handleRef',
+      type: 'React.Ref<BaseTypeaheadHandle>',
+      description:
+        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes.',
+    },
+    {
       name: 'inputId',
       type: 'string',
       description:
@@ -255,6 +285,12 @@ export const docs = {
       description:
         'Legacy input-specific alias for native aria-labelledby. When provided, it takes precedence; otherwise the native attribute is preserved.',
     },
+    {
+      name: 'label',
+      type: 'string',
+      description:
+        "The input's accessible name, for a direct caller that shows no visible label. A composed owner's visible label, given through aria-labelledby, names the input instead.",
+    },
   ],
 };
 
@@ -269,7 +305,7 @@ export const docsZh = {
       name: 'searchSource',
       type: 'SearchSource<T>',
       description:
-        '提供搜索和引导方法的数据源。`search(query, context)` 可调用 `context.update(items)` 先显示已有的匹配项；返回值是最终列表，同一查询在第一个列表之后的每个列表都保留已显示的行，并只在其后追加新行。',
+        '提供搜索和引导方法的数据源。`search(query, context)` 可调用 `context.update(items)` 先显示已有的匹配项；返回值是最终列表，同一查询在第一个列表之后的每个列表都保留已显示的行，并只在其后追加新行。对于静态数组，请使用 @astryxdesign/core/Typeahead 中的 createStaticSource(items, {keywords?})：它对标签和关键词进行不区分大小写的子串匹配，bootstrap 返回全部项目。',
       required: true,
     },
     {
@@ -396,6 +432,18 @@ export const docsZh = {
       description: '下拉列表打开或关闭时的回调。',
     },
     {
+      name: 'menu',
+      type: 'BaseTypeaheadMenu',
+      description:
+        "菜单显示的内容。role 为 'listbox'（默认）时显示结果列表；可选的 render({listbox, query, isBusy, isEmptySearch, close}) 可在列表周围放置标题或提示等信息，用户可操作的内容仍需作为结果放在列表中，以便方向键可达。role 为 'dialog' 时在以 label 命名的对话框中显示 render({query, close})，并将焦点移入；按 Escape、点击外部或调用 close() 后焦点回到菜单打开时的位置。两种情况下图层都由 Astryx 管理。从 listbox 切换到 dialog 时菜单保持打开：在 onChange 中调用 handleRef.open()。",
+    },
+    {
+      name: 'handleRef',
+      type: 'React.Ref<BaseTypeaheadHandle>',
+      description:
+        '命令式句柄：open() 打开菜单（dialog 立即打开；listbox 显示或加载结果），close() 关闭菜单。没有受控的打开状态；onOpenChange 报告变化。',
+    },
+    {
       name: 'inputId',
       type: 'string',
       description:
@@ -412,6 +460,12 @@ export const docsZh = {
       type: 'string',
       description:
         '原生 aria-labelledby 的旧输入专用别名。提供时优先；未提供时保留原生属性。',
+    },
+    {
+      name: 'label',
+      type: 'string',
+      description:
+        '输入框的可访问名称，供不显示可见标签的直接调用方使用。组合方通过 aria-labelledby 提供的可见标签优先为输入框命名。',
     },
   ],
 };
@@ -432,7 +486,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Provide a visible label or aria-label plus a custom wrapper with focus treatment, border, and layout.',
+          'Name it with `label`, or a visible `<label htmlFor>` pointing at its `id`, plus a custom wrapper with focus treatment, border, and layout.',
       },
       {
         guidance: true,
@@ -450,14 +504,14 @@ export const docsDense = {
           'Use BaseTypeahead when Typeahead or Tokenizer suffice; extra work only pays off for custom compositions.',
       },
       {
-        guidance: false,
+        guidance: true,
         description:
-          'Treat Escape as pending-work cancellation. It hides the popup, but a late response can reopen it.',
+          'Rely on Escape to cancel pending source work (calls searchSource.cancel); a late answer does not reopen the popup, it waits for the next open.',
       },
     ],
   },
   propDescriptions: {
-    searchSource: 'Data source w/ search+bootstrap methods.',
+    searchSource: 'Data source w/ search+bootstrap methods. Static array: createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead (case-insensitive substring on label+keywords; bootstrap = all).',
     value: 'Currently selected item.',
     onChange: 'Fired on selection change.',
     renderItem: 'Custom dropdown item render.',
@@ -483,11 +537,16 @@ export const docsDense = {
       'Keydown before internal nav. preventDefault() skips internal handling.',
     onChangeQuery: 'Fired on query text change.',
     onOpenChange: 'Fired on dropdown open/close.',
+    menu: "Menu content: {role:'listbox', render?({listbox,query,isBusy,isEmptySearch,close})} (info around the list; actions stay results) | {role:'dialog', label, render({query,close})} (takes focus; close returns focus to opener, else input). Astryx owns the layer. open() from onChange keeps it open across a role switch.",
+    handleRef:
+      'Handle: open(), close(). No controlled isOpen; onOpenChange reports.',
     inputId:
       'Legacy id alias; defined alias wins, otherwise native id passes through.',
     ariaDescribedBy:
       'Legacy aria-describedby alias; defined alias wins, otherwise native attribute passes through.',
     ariaLabelledBy:
       'Legacy aria-labelledby alias; defined alias wins, otherwise native attribute passes through.',
+    label:
+      'Accessible name when no visible label shows; a composed owner names it through aria-labelledby instead.',
   },
 };

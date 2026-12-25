@@ -31,7 +31,8 @@ const anatomy = [
   {
     name: 'Caption',
     required: false,
-    description: 'Caller-provided caption displayed below the active media.',
+    description:
+      'Caller-provided caption displayed below the active media, in a band at the bottom of the viewer. It shows at most two lines, for a single photo as for a gallery; a longer caption ends in an inline "more" link that opens it in full over the photo.',
   },
   {
     name: 'Counter',
@@ -68,7 +69,8 @@ export const docs = {
     {
       name: 'onOpenChange',
       type: '(isOpen: boolean) => void',
-      description: 'Callback when the lightbox open state changes.',
+      description:
+        'Callback when the lightbox open state changes: the Close button, Escape, a tap beside the media, or, on a phone or tablet, dragging a photo down from its fitted size.',
       required: true,
     },
     {
@@ -98,7 +100,7 @@ export const docs = {
       name: 'hasZoom',
       type: 'boolean',
       description:
-        'Enable zoom (images only): pinch (or ctrl-wheel), or double-tap or double-click to zoom in at that point and back; Enter/Space/+/- zoom 2× about the centre and back. When zoomed, drag or scroll a trackpad to pan, or use arrow keys; on a phone or a tablet, the pan has momentum.',
+        'Enable zoom (images only): pinch (or ctrl-wheel), or double-tap or double-click to zoom in at that point and back; Enter/Space/+/- zoom 2× about the centre and back, and 0 returns to the fitted size. When zoomed, drag or scroll a trackpad to pan, or use arrow keys; on a phone or a tablet, the pan has momentum.',
       default: 'false',
     },
     {
@@ -148,7 +150,7 @@ export const docs = {
       {
         guidance: false,
         description:
-          'Use the lightbox for non-image content; it is specialized for images.',
+          'Use the lightbox for content other than images and videos; it shows one media item at a time.',
       },
       {
         guidance: false,
@@ -188,7 +190,8 @@ export const docsZh = {
     {
       name: 'onOpenChange',
       type: '(isOpen: boolean) => void',
-      description: '灯箱打开状态变化时的回调。',
+      description:
+        '灯箱打开状态变化时的回调：关闭按钮、Esc 键、点按媒体旁空白处，或在手机或平板上从适合大小向下拖动照片。',
       required: true,
     },
     {
@@ -206,13 +209,13 @@ export const docsZh = {
     {
       name: 'onIndexChange',
       type: '(index: number) => void',
-      description: '通过上一张/下一张导航更改画廊索引时的回调。',
+      description: '画廊索引变化时的回调：上一张/下一张、方向键或滑动。',
     },
     {
       name: 'hasZoom',
       type: 'boolean',
       description:
-        '启用缩放（仅图片）：双指捏合（或按住 Ctrl 滚动滚轮），或双点按、双击在该处放大并还原；Enter/Space/+/- 键以中心放大 2 倍并还原。缩放后可拖动或在触控板上滚动平移，或用方向键平移；在手机或平板上，平移带惯性。',
+        '启用缩放（仅图片）：双指捏合（或按住 Ctrl 滚动滚轮），或双点按、双击在该处放大并还原；Enter/Space/+/- 键以中心放大 2 倍并还原，0 键恢复到适合大小。缩放后可拖动或在触控板上滚动平移，或用方向键平移；在手机或平板上，平移带惯性。',
       default: 'false',
     },
     {
@@ -221,6 +224,8 @@ export const docsZh = {
       description:
         '用于布局自定义的 StyleX 样式。必须是 stylex.create() 的值。',
     },
+    {name: 'defaultIndex', type: 'number', description: '非受控用法下画廊模式的初始图片索引。', default: '0'},
+    {name: 'hasAutoPlay', type: 'boolean', description: '显示视频媒体项时自动开始播放。', default: 'false'},
   ],
   theming: {
     targets: [{className: 'astryx-lightbox', visualProps: []}],
@@ -248,7 +253,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Use the lightbox for non-image content; it is specialized for images.',
+          'Use the lightbox for content other than images and videos; it shows one media item at a time.',
       },
       {
         guidance: false,
@@ -281,7 +286,8 @@ export const docsDense = {
       },
       {
         guidance: false,
-        description: 'Use for non-image content; specialized for images.',
+        description:
+          'Use for content other than images and videos; one media item at a time.',
       },
       {
         guidance: false,
@@ -292,13 +298,16 @@ export const docsDense = {
   },
   propDescriptions: {
     isOpen: 'Whether the lightbox is open.',
-    onOpenChange: 'Callback when open state changes.',
+    onOpenChange:
+      'Callback when open state changes (including a photo dragged down).',
     media: 'Single media object or array for gallery mode.',
     index: 'Current index in gallery mode.',
     onIndexChange:
       'Callback when gallery index changes (buttons, keys or a swipe).',
     hasZoom:
-      'Enable zoom (pinch or ctrl-wheel, double-tap or double-click, Enter/Space, or +/-) and pan (drag, trackpad scroll, or arrow keys) for images.',
+      'Enable zoom (pinch or ctrl-wheel, double-tap or double-click, Enter/Space, or +/-; 0 resets) and pan (drag, trackpad scroll, or arrow keys) for images.',
     xstyle: 'StyleX styles for layout customization.',
+    defaultIndex: 'initial gallery index (uncontrolled)',
+    hasAutoPlay: 'auto-play a video item when shown',
   },
 };

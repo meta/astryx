@@ -18,6 +18,45 @@ import {
   type BottomSheetPanelMotion,
   type BottomSheetPanelState,
 } from './BottomSheetPanel';
+import type * as SharedResizeObserver from '../utils/sharedResizeObserver';
+
+function probeEntry(target: Element, height: number): ResizeObserverEntry {
+  const entry: Partial<ResizeObserverEntry> = {
+    target,
+    borderBoxSize: [{blockSize: height, inlineSize: 0}],
+  };
+  return entry as ResizeObserverEntry;
+}
+
+// Captures the shared observer's registration for each touch sheet's
+// `100svh` probe; `height`, when set, is reported at once on registration.
+const smallViewport = vi.hoisted(() => ({
+  height: 0,
+  probes: new Map<Element, (entry: ResizeObserverEntry | null) => void>(),
+}));
+vi.mock('../utils/sharedResizeObserver', async importOriginal => {
+  const actual = await importOriginal<typeof SharedResizeObserver>();
+  const {isSmallViewportProbe: isProbe} =
+    await import('../privateAttributes/smallViewportProbe.stylex');
+  return {
+    ...actual,
+    observeResizeAfterLayout: (
+      element: Element,
+      onResize: (entry: ResizeObserverEntry | null) => void,
+    ) => {
+      if (!isProbe(element)) {
+        return actual.observeResizeAfterLayout(element, onResize);
+      }
+      smallViewport.probes.set(element, onResize);
+      if (smallViewport.height > 0) {
+        onResize(probeEntry(element, smallViewport.height));
+      }
+      return () => {
+        smallViewport.probes.delete(element);
+      };
+    },
+  };
+});
 
 const panelTransitionStyle = {
   transitionProperty: 'transform, opacity',
@@ -133,6 +172,24 @@ function countViewportHeightReads() {
     },
   });
   return reads;
+}
+
+// Stands in for Core's shared resize observer on each touch sheet's hidden
+// `100svh` probe: it reports `height` when the probe is registered and on each
+// `set`, the way a real small-viewport change does.
+function mockSmallViewportHeight(initialHeight: number) {
+  smallViewport.height = initialHeight;
+  return {
+    set(nextHeight: number) {
+      smallViewport.height = nextHeight;
+      for (const [probe, onResize] of smallViewport.probes) {
+        onResize(probeEntry(probe, nextHeight));
+      }
+    },
+    restore() {
+      smallViewport.height = 0;
+    },
+  };
 }
 
 // Tracks the `resize` listeners on `window` until `restore`. `attached` is
@@ -314,13 +371,36 @@ describe('BottomSheetPanel', () => {
     expect(getPanel().style.getPropertyValue('--_sheet-reserve')).toBe('48px');
   });
 
-  it('follows the viewport with its reserve while it is presented', () => {
+  it('does not change its reserve when the mobile toolbar changes the height', () => {
     const viewportHeight = window.innerHeight;
+    const smallViewport = mockSmallViewportHeight(viewportHeight);
+    stubTouchPointer();
+    renderPanel({kind: 'open', entering: false});
+    const initialReserve =
+      getPanel().style.getPropertyValue('--_sheet-reserve');
+    try {
+      act(() => {
+        window.innerHeight = 1000;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(getPanel().style.getPropertyValue('--_sheet-reserve')).toBe(
+        initialReserve,
+      );
+    } finally {
+      window.innerHeight = viewportHeight;
+      smallViewport.restore();
+    }
+  });
+
+  it('follows the viewport with its reserve after a real layout resize', () => {
+    const viewportHeight = window.innerHeight;
+    const smallViewport = mockSmallViewportHeight(viewportHeight);
     stubTouchPointer();
     renderPanel({kind: 'open', entering: false});
     try {
       act(() => {
         window.innerHeight = 1000;
+        smallViewport.set(1000);
         window.dispatchEvent(new Event('resize'));
       });
       expect(getPanel().style.getPropertyValue('--_sheet-reserve')).toBe(
@@ -328,6 +408,7 @@ describe('BottomSheetPanel', () => {
       );
     } finally {
       window.innerHeight = viewportHeight;
+      smallViewport.restore();
     }
   });
 
@@ -356,6 +437,7 @@ describe('BottomSheetPanel', () => {
 
   it('shares one viewport height among open sheets, and forgets it when the last one closes', () => {
     const viewportHeight = window.innerHeight;
+    const smallViewport = mockSmallViewportHeight(viewportHeight);
     const listeners = trackResizeListeners();
     stubTouchPointer();
     try {
@@ -363,6 +445,7 @@ describe('BottomSheetPanel', () => {
       const second = renderNamedPanel('Second sheet');
       act(() => {
         window.innerHeight = 1000;
+        smallViewport.set(1000);
         window.dispatchEvent(new Event('resize'));
       });
       expect(
@@ -377,6 +460,7 @@ describe('BottomSheetPanel', () => {
       first.unmount();
       act(() => {
         window.innerHeight = 900;
+        smallViewport.set(900);
         window.dispatchEvent(new Event('resize'));
       });
       expect(
@@ -428,6 +512,7 @@ describe('BottomSheetPanel', () => {
     } finally {
       listeners.restore();
       window.innerHeight = viewportHeight;
+      smallViewport.restore();
     }
   });
 
@@ -946,6 +1031,9 @@ describe('BottomSheetPanel', () => {
       ['block-start', 'padding-top'],
       ['block-end', 'padding-bottom'],
     ] as const;
+    // The block-start inset never drops below the grab bar's height, so
+    // resting content starts below the bar. The block start publishes only the
+    // padding past that band; the other edges publish what they apply.
 
     function renderWithPadding(padding?: 0 | 2) {
       render(
@@ -964,6 +1052,13 @@ describe('BottomSheetPanel', () => {
       return getComputedStyle(screen.getByTestId('sheet-child').parentElement!);
     }
 
+    // The band under the grab bar is applied on top of the published
+    // block-start, which is only the padding past the band: a lone Section
+    // escapes that and still starts below the bar (component:BottomSheet,
+    // Content area inset).
+    const BAND =
+      'calc(var(--container-padding-block-start,0px)+var(--spacing-6))';
+
     it("pads by Dialog's default chain and publishes the inset it applies", () => {
       const computed = renderWithPadding();
       for (const [edge, property] of EDGES) {
@@ -976,6 +1071,16 @@ describe('BottomSheetPanel', () => {
         expect(published, edge).toContain(
           'var(--astryx-bottom-sheet-padding,var(--spacing-4))',
         );
+        if (edge === 'block-start') {
+          expect(published, edge).toMatch(
+            /^max\(calc\(.*-var\(--spacing-6\)\),0px\)$/,
+          );
+          expect(
+            computed.getPropertyValue(property).replace(/\s+/g, ''),
+            edge,
+          ).toBe(BAND);
+          continue;
+        }
         // Applied padding reads the published value, so bleed children
         // subtract exactly the inset they sit in.
         expect(computed.getPropertyValue(property), edge).toBe(
@@ -1001,11 +1106,20 @@ describe('BottomSheetPanel', () => {
         const computed = renderWithPadding(padding);
         const expected = `var(--spacing-${padding})`;
         for (const [edge, property] of EDGES) {
+          const published =
+            edge === 'block-start'
+              ? `max(calc(${expected} - var(--spacing-6)), 0px)`
+              : expected;
           expect(
-            computed.getPropertyValue(`--container-padding-${edge}`),
+            computed
+              .getPropertyValue(`--container-padding-${edge}`)
+              .replace(/\s+/g, ''),
             edge,
-          ).toBe(expected);
-          expect(computed.getPropertyValue(property), edge).toBe(expected);
+          ).toBe(published.replace(/\s+/g, ''));
+          expect(
+            computed.getPropertyValue(property).replace(/\s+/g, ''),
+            edge,
+          ).toBe(edge === 'block-start' ? BAND : expected.replace(/\s+/g, ''));
         }
         expect(computed.getPropertyValue('--layout-padding-inner-x')).toBe(
           expected,

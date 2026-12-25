@@ -121,7 +121,27 @@ export function AppI18n({children}: {children: ReactNode}) {
 }`,
     },
     {
-      label: 'Override one Astryx string',
+      label: 'Mirror the layout for right-to-left text',
+      code: `import type {ReactNode} from 'react';
+import {
+  InternationalizationProvider,
+  getLocaleDirection,
+} from '@astryxdesign/core/i18n';
+
+// Pass the same direction to the provider and to the element that holds the
+// content, so Astryx components and the page mirror together.
+export function AppI18n({children}: {children: ReactNode}) {
+  const locale = 'ar-SA';
+  const dir = getLocaleDirection(locale);
+  return (
+    <InternationalizationProvider locale={locale} dir={dir}>
+      <div dir={dir}>{children}</div>
+    </InternationalizationProvider>
+  );
+}`,
+    },
+    {
+      label: 'Change one Astryx string across your app',
       code: `import type {ReactNode} from 'react';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 
@@ -133,20 +153,6 @@ export function AppI18n({children}: {children: ReactNode}) {
         en: {'@astryx.selector.placeholder': 'Choose...'},
       }}
     >
-      {children}
-    </InternationalizationProvider>
-  );
-}`,
-    },
-    {
-      label: 'Show Calendar in the Persian calendar',
-      code: `import type {ReactNode} from 'react';
-import {InternationalizationProvider} from '@astryxdesign/core/i18n';
-
-// Values stay Gregorian ISO dates, for example '2026-10-30'.
-export function AppI18n({children}: {children: ReactNode}) {
-  return (
-    <InternationalizationProvider locale="fa-IR" calendar="persian">
       {children}
     </InternationalizationProvider>
   );
@@ -167,6 +173,42 @@ export function AppI18n({children}: {children: ReactNode}) {
   return (
     <InternationalizationProvider locale="pt-BR" messages={messages}>
       {children}
+    </InternationalizationProvider>
+  );
+}`,
+    },
+    {
+      label: 'Show Calendar in the Persian calendar',
+      code: `import type {ReactNode} from 'react';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
+
+// Values stay Gregorian ISO dates, for example '2026-10-30'.
+export function AppI18n({children}: {children: ReactNode}) {
+  return (
+    <InternationalizationProvider locale="fa-IR" calendar="persian">
+      {children}
+    </InternationalizationProvider>
+  );
+}`,
+    },
+    {
+      label: 'Show Calendar and DateInput in another calendar',
+      code: `import {useState} from 'react';
+import {InternationalizationProvider} from '@astryxdesign/core/i18n';
+import {Calendar, type ISODateString} from '@astryxdesign/core/Calendar';
+import {DateInput} from '@astryxdesign/core/DateInput';
+import {VStack} from '@astryxdesign/core/Layout';
+
+// Japanese, Buddhist, and Minguo calendar dates need no Temporal, so they work
+// in every browser. The value stays a Gregorian ISO date.
+export function StartDate() {
+  const [value, setValue] = useState<ISODateString | undefined>('2026-10-30');
+  return (
+    <InternationalizationProvider locale="en" calendar="japanese">
+      <VStack gap={4}>
+        <DateInput label="Start date" value={value} onChange={setValue} />
+        <Calendar value={value ?? null} onChange={next => setValue(next)} />
+      </VStack>
     </InternationalizationProvider>
   );
 }`,
@@ -203,6 +245,11 @@ export const docsDense = {
           'Set `dir` on `<html>` (or a wrapper) yourself; the provider does not. Astryx mirrors layout and directional icons from the DOM `dir`, so an RTL locale will not mirror without it. Use `getLocaleDirection(locale)` for both the provider and the DOM.',
       },
       {
+        guidance: true,
+        description:
+          'Set `calendar` for a non-Gregorian calendar (e.g. `calendar="persian"`); a locale or a `-u-ca-` keyword never selects it. Dates stay Gregorian ISO strings.',
+      },
+      {
         guidance: false,
         description:
           'Cast custom catalog maps to `any`; the i18n package exports `ProviderMessagesByLocale`, `MessagesByLocale`, `Catalog`, and `RuntimeCatalog` for local catalog typing.',
@@ -216,7 +263,9 @@ export const docsDense = {
       'map of BCP 47 tag to a rich Catalog or generated RuntimeCatalog; "en" is always available',
     overrides:
       'sparse per-locale key overrides applied on top of shipped defaults',
+    dir: "context direction override (default: from locale); does NOT set the DOM dir: set dir on <html>/a wrapper too, since components mirror from the DOM",
     calendar:
       'calendar system for Calendar, DateInput, DateRangeInput, DateTimeInput, Timestamp, PowerSearch, and Schedule dates (default: gregory; a -u-ca- keyword in locale does not select it); values stay Gregorian ISO; non-Gregorian-aligned calendars need Temporal',
+    children: 'content rendered with the provider',
   },
 };

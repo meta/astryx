@@ -14,6 +14,8 @@
  * SYNC: useSwitchTouch.ts, switchTouch.ts, motion/uikit/switch.ts.
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {
   expect,
   test,
@@ -22,14 +24,15 @@ import {
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
 import {
+  FRAME_STARVATION_MS,
+  BUSY_PROOF_LOOKAROUND_MS,
   castStoryboard,
   animationStoryboard,
   armHold,
   blockMainThread,
-  busyWindowProof,
   compareCurve,
+  controlColor,
   cubicBezier,
-  controlClock,
   countBetween,
   advanceFrozenPage,
   drag,
@@ -39,6 +42,7 @@ import {
   installPageFreeze,
   installTimerGate,
   markElement,
+  MARKER_RGB,
   openStory,
   releaseAnimations,
   seekAnimations,
@@ -54,22 +58,57 @@ import {
   traceRendering,
   trackControl,
   trackMarker,
+  trackMarkers,
   waitForRest,
-  watchAnimations,
   withStorybook,
   writeEvidence,
+  pageTimesOnControls,
+  pooledBusyProof,
+  FrameStarvationError,
+  trackBrightness,
+  type BusyRun,
   type CastFrame,
   type TouchDriver,
+  type TrackedFrame,
   CONTROL_SIDE,
+  holdInputUntil,
+  LiftPlacementError,
+  requireFrames,
 } from '@astryxdesign/interaction-harness';
 import {BROWSER_CLICK_WAIT_MS} from '../../utils/browserClickWait';
 import {CLICK_GUARD_WINDOW_MS} from '../../utils/clickGuard';
 import {PROMOTION_LINGER_MS} from '../../motion/animator';
 
+import {WEBKIT_LATE_STAMPS} from './Switch.webkitLateStamps.fixture';
+
+/** How close to its end colour the fade is when its block ends: the cast's noise, red units. */
+const FADE_SETTLED = 6;
+/** Where judging the fade stops, red units from its end (see its proof). */
+const FADE_TAIL = 16;
+/** The track-colour proof's pool (`pooledBusyProof`) options. */
+const FADE_PROOF = {
+  axis: 'x',
+  settledWithin: FADE_TAIL,
+  minRunFrames: 2,
+  minJudgedRuns: 2,
+} as const;
+/**
+ * How long the toggle proof blocks the main thread, ms. The travel rests
+ * about 330 ms into the block, so its last frames in the block show it at rest.
+ */
+const TOGGLE_BLOCK_MS = 400;
+/**
+ * Where judging the toggle's travel stops, px from rest: the harness's
+ * two-step tail rule on the sub-pixel read's 0.05 px steps (see its proof).
+ */
+const TOGGLE_TAIL = 0.4;
+
 const storybook = withStorybook(test);
 
 // UISwitch on iOS 26.2 (motion/uikit/switch.ts), restated here as the oracle.
 const TRAVEL = {response: 0.3, dampingFraction: 1};
+/** A finger's drag; a lift is a drag step of its own. */
+const TRACKING = {response: 0.36, dampingFraction: 1};
 const WELL_ON = {response: 0.68, dampingFraction: 1};
 /** The md track is 40 × 24. */
 const TRACK = {width: 40, height: 24};
@@ -297,19 +336,6 @@ interface OpenSwitch {
   onLayer: Locator;
   /** The thumb's center at rest, client px. */
   center: {x: number; y: number};
-}
-
-/** Waits for the switch's measured hit insets (utils/hitArea, a frame after mount). */
-async function waitForHitArea(page: Page): Promise<void> {
-  await page.waitForFunction(() => {
-    const surface = document.querySelector<HTMLElement>(
-      '#storybook-root [role="switch"]',
-    )?.parentElement;
-    return (
-      surface?.style.getPropertyValue('--astryx-hit-inset-top') !== '' &&
-      surface?.style.getPropertyValue('--astryx-hit-inset-top') != null
-    );
-  });
 }
 
 async function openSwitch(
@@ -948,11 +974,11 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
           radius: style.borderTopLeftRadius,
         };
       });
-    // Off: the md thumb is 16 × 16, as with a mouse.
+    // Off: the md thumb is 16 × 16, as with a mouse, and round at 50%.
     expect(await read()).toEqual({
       width: THUMB_OFF,
       height: THUMB_OFF,
-      radius: expect.stringMatching(/px$/),
+      radius: '50%',
     });
     await driver.play(tap(center, {holdMs: 50}));
     await expect(input).toBeChecked();
@@ -967,7 +993,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     page,
   }) => {
     const {driver, input, center} = await openSwitch(page);
-    await waitForHitArea(page);
     const boxes = await page.evaluate(() => {
       const i = document.querySelector<HTMLElement>(
         '#storybook-root [role="switch"]',
@@ -1010,14 +1035,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     await expect(input).toBeChecked();
   });
 
-  test('under a coarse pointer the hit area stops halfway to a link beside it: a tap on the link is the link’s, a tap nearer the switch toggles it', async ({
+  test('under a coarse pointer the hit area grows to 44 px on every side: a tap on the link beside it is the link’s, and a tap nearer the switch toggles it', async ({
     page,
   }) => {
     const {driver, input} = await openSwitch(
       page,
       'core-switch--beside-a-link',
     );
-    await waitForHitArea(page);
     const boxes = await page.evaluate(() => {
       const i = document.querySelector<HTMLElement>(
         '#storybook-root [role="switch"]',
@@ -1046,12 +1070,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     }
     const gap = boxes.link.left - boxes.switch.right;
     expect(gap).toBeGreaterThan(0);
-    // The right side stops at half the gap; the other sides grow to 44 px.
-    expect(boxes.hit.right).toBeCloseTo(boxes.switch.right + gap / 2, 0);
+    // The hit area grows to 44 px on every side. Here it stops short of the
+    // link; where it lies over a neighbour, a tap on that neighbour's box goes
+    // to the neighbour (utils/touchHitArea.ts).
     expect(boxes.hit.bottom - boxes.hit.top).toBeCloseTo(44, 0);
+    expect(boxes.hit.right).toBeLessThanOrEqual(boxes.link.left);
     const y = (boxes.switch.top + boxes.switch.bottom) / 2;
-    // 2 px inside the link: the link's. A tap in the gap is the engine's to
-    // adjust: WebKit moves it to the nearest target that takes taps.
+    // 2 px inside the link: the link's.
     await tapForClick(driver, {x: boxes.link.left + 2, y});
     await expect(input).not.toBeChecked();
     await expect(page).toHaveURL(/#wifi-details$/);
@@ -1940,34 +1965,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     }, everyNthFrame);
   }
 
-  /**
-   * Whether the thumb's travel is on screen. Its newest `translate` animation
-   * is running and started, one frame into its curve. The thumb is 1 px or
-   * more off `rest`. It runs in the page.
-   */
-  function travelShows(rest: number | null): boolean {
-    const thumb = document.querySelector<HTMLElement>(
-      '#storybook-root .astryx-switch-thumb',
-    )!;
-    if (rest != null) {
-      const box = thumb.getBoundingClientRect();
-      if (Math.abs(box.left + box.width / 2 - rest) < 1) {
-        return false;
-      }
-    }
-    return thumb
-      .getAnimations()
-      .some(
-        a =>
-          a.playState === 'running' &&
-          !a.pending &&
-          Number(a.currentTime ?? 0) >= 16 &&
-          (a.effect as KeyframeEffect)
-            .getKeyframes()
-            .some(k => 'translate' in k),
-      );
-  }
-
   /** How far into the first travel a frozen catch's second tap lands, ms. */
   const CATCH_AT_MS = 60;
 
@@ -1988,22 +1985,20 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
   }
 
   /**
-   * P14's two taps. By default the second lands at a point of the scene's own
-   * time. The scene stops in the first lift's own task, before the switch
-   * hears it, so the travel starts held at its start. The scene then moves on
+   * P14's two taps. The second lands at a point of the scene's own time. The
+   * scene stops in the first lift's own task, before the switch hears it, so
+   * the travel starts held at its start. The scene then moves on
    * `CATCH_AT_MS`, takes the second tap frozen, and thaws. Sent from here
    * once the travel shows, a loaded runner's tap can land after the 0.3 s
    * travel ends. A frozen catch needs `installPageFreeze` before the story
-   * loads, then `installTimerGate`. With `frozen: false`, the second tap goes
-   * out once the travel shows, and the travel keeps moving.
+   * loads, then `installTimerGate`.
    */
   async function secondTapMidTravel(
     page: Page,
     driver: TouchDriver,
     center: {x: number; y: number},
     input: Locator,
-    {frozen = true}: {frozen?: boolean} = {},
-  ): Promise<FrozenCatch | null> {
+  ): Promise<FrozenCatch> {
     const finger = {id: 0, ...center};
     /** The thumb's center as the page draws it now, px. */
     const thumbCenter = async () =>
@@ -2013,7 +2008,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
           .getBoundingClientRect();
         return box.left + box.width / 2;
       });
-    const rest = await thumbCenter();
     // Each tap is the browser's click (WebKit's comes only from its own tap
     // path).
     const tapWith = async (liftMs: number) => {
@@ -2026,12 +2020,6 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         ]);
       }
     };
-    if (!frozen) {
-      await tapWith(40);
-      await page.waitForFunction(travelShows, rest, {polling: 'raf'});
-      await tapWith(30);
-      return null;
-    }
     /** The freeze's own clock readings, in the page. */
     const readFreeze = async () =>
       page.evaluate(() => {
@@ -2162,10 +2150,137 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     };
   }
 
+  /** A gap between two frames longer than three frames: a frame stall. */
+  const STALL_GAP_MS = FRAME_STARVATION_MS;
+  /** The time around a scripted block whose frame gaps that block explains. */
+  const BLOCK_MARGIN_MS = 50;
+
+  /**
+   * The run's Switch frame-stall tally, one file per engine in the project's
+   * output folder, which Playwright empties when a run starts: one line per
+   * checked cast, its test, its cast and its stalls. One worker runs this file top to
+   * bottom (`fullyParallel: false`), so a check reads only the casts above
+   * it, and the run's whole reading is the last `Switch frame stalls:` line.
+   */
+  function runStallTally(): string {
+    // Both engines share the output folder in a local run: a file each.
+    return path.join(
+      test.info().project.outputDir,
+      `switch-frame-stalls-${test.info().project.name}.tsv`,
+    );
+  }
+
+  /**
+   * The stalls in a screencast's frame times that no scripted block of the
+   * proof explains: gaps longer than three frames that do not meet a block
+   * (its `blockMainThread` window, widened by `BLOCK_MARGIN_MS`).
+   */
+  function unscriptedStalls(
+    times: ReadonlyArray<number>,
+    blocks: ReadonlyArray<{readonly from: number; readonly to: number}> = [],
+  ): number {
+    const sorted = [...times].sort((a, b) => a - b);
+    return sorted.slice(1).filter((t, i) => {
+      const before = sorted[i];
+      return (
+        t - before > STALL_GAP_MS &&
+        !blocks.some(
+          block =>
+            before < block.to + BLOCK_MARGIN_MS &&
+            t > block.from - BLOCK_MARGIN_MS,
+        )
+      );
+    }).length;
+  }
+
+  /**
+   * Adds this check's stalls to the run's tally and names them beside the
+   * neighbours': the Switch casts above it in this run (a proof's own earlier
+   * casts included), their stalls, and how many tests saw one. Stalls in many
+   * neighbours read as a starved runner; stalls in one test with quiet
+   * neighbours, as a freeze.
+   * P14's two page cases run first, so their own lines name no other scene:
+   * the run's reading is the last `Switch frame stalls:` line. A check on
+   * recorded samples passes its own `tally`, and prints nothing. `toTally`
+   * is what the neighbours read: the stalls no scripted step explains.
+   */
+  function reportStalls(
+    stalls: number,
+    {
+      label = 'Switch frame stalls',
+      tally,
+      toTally = stalls,
+      cast,
+    }: {
+      label?: string;
+      tally?: string;
+      toTally?: number;
+      cast?: string;
+    } = {},
+  ): string {
+    const file = tally ?? runStallTally();
+    // A test that casts more than once names each cast in a column of its
+    // own, so each later cast reads the earlier ones as neighbours, and a test
+    // counts once.
+    const me = [test.info().project.name, ...test.info().titlePath]
+      .join(' › ')
+      .replaceAll('\t', ' ');
+    const myCast = cast ?? '';
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.appendFileSync(file, `${me}\t${myCast}\t${toTally}\n`);
+    const neighbours = fs
+      .readFileSync(file, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(line => {
+        const [name = '', castName = '', count = '0'] = line.split('\t');
+        return {test: name, cast: castName, stalls: Number(count)};
+      })
+      .filter(row => row.test !== me || row.cast !== myCast);
+    const total = neighbours.reduce((sum, row) => sum + row.stalls, 0);
+    const tests = new Set(
+      neighbours.filter(row => row.stalls > 0).map(row => row.test),
+    ).size;
+    const counts = `this test ${stalls}, neighbours ${total} across ${tests} ${tests === 1 ? 'test' : 'tests'} so far`;
+    if (tally == null) {
+      test.info().annotations.push({type: label, description: counts});
+      console.warn(`${label}: ${counts} (${test.info().title})`);
+    }
+    return counts;
+  }
+
+  /** The frozen catch's point on the scene clock, which `onSceneClock` keeps. */
+  function frozenCatchWindow(scene: FrozenCatch): {from: number; to: number} {
+    return {from: scene.at + CATCH_AT_MS, to: scene.at + CATCH_AT_MS};
+  }
+
   function expectCaughtWithoutAJump(
     samples: [number, number][],
     read: [number, number][] = samples,
+    {
+      tally,
+      scripted = [],
+    }: {
+      tally?: string;
+      scripted?: ReadonlyArray<{readonly from: number; readonly to: number}>;
+    } = {},
   ): void {
+    // The stall count is recorded before any check, so a failing run reports
+    // it too. The log line is what CI's job log shows; the annotation is for
+    // the HTML report.
+    const MAX_STALLS = 2;
+    const gaps = samples.slice(1).map(([time], i) => time - samples[i][0]);
+    const stalls = gaps.filter(gap => gap > STALL_GAP_MS).length;
+    // The scene's own frozen catch is scripted: its gap is not a stall the
+    // neighbours read.
+    const counts = reportStalls(stalls, {
+      label: 'P14 frame stalls',
+      tally,
+      toTally: unscriptedStalls(
+        samples.map(([time]) => time),
+        scripted,
+      ),
+    });
     const xs = samples.map(([, x]) => x);
     const farthest = Math.max(...xs) - xs[0];
     // It turned around mid-travel, short of the on end...
@@ -2173,17 +2288,205 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     expect(farthest).toBeLessThan(TRAVEL_PX - 1);
     // ...from where it was: no frame moves it more than a few px. Each step is
     // measured against the time its frames span. So a frame read late, two
-    // vsyncs of motion in one sample, is not a jump.
+    // vsyncs of motion in one sample, is not a jump. One more case is motion,
+    // not a jump: a moving thumb that a frame stall (more than three frames)
+    // painted where it was. The step after the stall shows motion that ran
+    // during the stall, so it spans the stall too.
     const FRAME_MS = 1000 / 60;
-    const perFrame = read
-      .slice(1)
-      .map(
-        ([time, x], i) =>
-          (Math.abs(x - read[i][1]) * FRAME_MS) /
-          Math.max(time - read[i][0], FRAME_MS),
-      );
+    const STALL_MS = 3 * FRAME_MS;
+    const HELD_PX = 0.5;
+    const perFrame = read.slice(1).map(([time, x], i) => {
+      const before = read[i - 1];
+      const stall = before == null ? 0 : read[i][0] - before[0];
+      const wasMoving =
+        i > 1 && Math.abs(read[i - 1][1] - read[i - 2][1]) > HELD_PX;
+      const heldThrough =
+        before != null && Math.abs(read[i][1] - before[1]) <= HELD_PX;
+      const span =
+        time -
+        read[i][0] +
+        (stall > STALL_MS && wasMoving && heldThrough ? stall : 0);
+      return (Math.abs(x - read[i][1]) * FRAME_MS) / Math.max(span, FRAME_MS);
+    });
     expect(Math.max(...perFrame), JSON.stringify(read)).toBeLessThan(4);
+    if (stalls > MAX_STALLS) {
+      // One CI hiccup beside the scene's own frozen catch stays tolerated.
+      // More is a starved machine or a freeze in the product: either way the
+      // run proves nothing about the catch, so it fails and says which.
+      throw new FrameStarvationError({
+        by: 'the P14 stall count',
+        during: 'the thumb travelled and turned',
+        frames: samples.length,
+        min: samples.length,
+        longestGapMs: Math.max(...gaps),
+        cause: `${stalls} frame gaps longer than three frames in one run, where at most ${MAX_STALLS} pass: a loaded machine, or a freeze in the product (stalls: ${counts})`,
+      });
+    }
   }
+
+  /**
+   * A tally of its own for a check on recorded samples, with no page, in
+   * the test's output folder, which Playwright empties.
+   */
+  function scratchTally(name = 'p14-stalls.tsv'): string {
+    return test.info().outputPath(name);
+  }
+
+  // The jump check on recorded samples, with no page. A frame stall that
+  // holds a moving thumb still, then the frame that catches up, is motion.
+  // A jump between ordinary frames, a snap back after the frozen catch's
+  // gap, and a jump after a frame read just over three frames late still
+  // fail.
+  test('P14 · the jump check reads the catch-up after a frame stall as motion, not a jump', () => {
+    const tally = scratchTally();
+    const steps: [number, number][] = [];
+    for (let i = 0; i < 12; i++) {
+      const previous = steps[i - 1]?.[1] ?? 98;
+      steps.push([(i * 1000) / 60, previous + (i <= 5 ? 2.7 : -2.7)]);
+    }
+    const [lastTime, lastX] = steps[11];
+    // The recorded failure: a 302 ms stall paints the thumb where it was,
+    // and 2.8 ms later the frame catches up 8 px.
+    expectCaughtWithoutAJump(
+      [...steps, [lastTime + 302, lastX], [lastTime + 304.8, lastX - 8]],
+      undefined,
+      {tally},
+    );
+    // 8 px in one ordinary frame.
+    expect(() =>
+      expectCaughtWithoutAJump(
+        [...steps, [lastTime + 1000 / 60, lastX - 8]],
+        undefined,
+        {tally},
+      ),
+    ).toThrow();
+    // The frozen catch: a 60 ms gap in which the thumb moved, then a 5.7 px
+    // snap in one frame.
+    expect(() =>
+      expectCaughtWithoutAJump(
+        [
+          ...steps,
+          [lastTime + 60, lastX - 2.7],
+          [lastTime + 60 + 1000 / 60, lastX + 3],
+        ],
+        undefined,
+        {tally},
+      ),
+    ).toThrow();
+    // One frame in three, read 1 ms late, then 13 px in one frame.
+    expect(() =>
+      expectCaughtWithoutAJump(
+        [
+          [0, 100],
+          [51, 104],
+          [51 + 1000 / 60, 91],
+        ],
+        undefined,
+        {tally},
+      ),
+    ).toThrow();
+  });
+
+  // The stall count on recorded samples, with no page. One stall that holds
+  // a moving thumb still passes; three stalls in one run fail, even when each
+  // catch-up alone reads as motion.
+  test('P14 · the jump check tolerates one frame stall and fails on three', () => {
+    const tally = scratchTally();
+    const FRAME = 1000 / 60;
+    const run = (stallAt: number[]): [number, number][] => {
+      const samples: [number, number][] = [];
+      let time = 0;
+      let x = 98;
+      for (let i = 0; i < 30; i++) {
+        const stalled = stallAt.includes(i);
+        time += stalled ? 120 : FRAME;
+        // Out for 15 frames, then back: a turn short of the on end.
+        x += (i < 15 ? 1 : -1) * (stalled ? 0 : 1);
+        samples.push([time, x]);
+      }
+      return samples;
+    };
+    expectCaughtWithoutAJump(run([8]), undefined, {tally});
+    expect(() =>
+      expectCaughtWithoutAJump(run([5, 12, 20]), undefined, {tally}),
+    ).toThrow(FrameStarvationError);
+  });
+
+  // The stall count names this test's stalls and its neighbours' so far, so a
+  // starved runner (stalls in many tests) reads apart from a freeze (stalls in
+  // one test, quiet neighbours). It adds no rule: the per-test limit decides.
+  test('P14 · the stall count reports this test and its neighbours, apart', () => {
+    const FRAME = 1000 / 60;
+    const run = (stallAt: number[]): [number, number][] => {
+      const samples: [number, number][] = [];
+      let time = 0;
+      let x = 98;
+      for (let i = 0; i < 30; i++) {
+        const stalled = stallAt.includes(i);
+        time += stalled ? 120 : FRAME;
+        x += (i < 15 ? 1 : -1) * (stalled ? 0 : 1);
+        samples.push([time, x]);
+      }
+      return samples;
+    };
+    // Starvation: two other tests already stalled in this run.
+    const starved = scratchTally('starved.tsv');
+    fs.writeFileSync(
+      starved,
+      'Switch › P14 · one\t\t2\nSwitch › P14 · two\t\t3\n',
+    );
+    expect(() =>
+      expectCaughtWithoutAJump(run([5, 12, 20]), undefined, {tally: starved}),
+    ).toThrow(/stalls: this test 3, neighbours 5 across 2 tests so far/);
+    // A freeze: the neighbours ran without a stall.
+    const quiet = scratchTally('quiet.tsv');
+    fs.writeFileSync(
+      quiet,
+      'Switch › P14 · one\t\t0\nSwitch › P14 · two\t\t0\n',
+    );
+    expect(() =>
+      expectCaughtWithoutAJump(run([5, 12, 20]), undefined, {tally: quiet}),
+    ).toThrow(/stalls: this test 3, neighbours 0 across 0 tests so far/);
+    // A test that casts more than once names each cast: a later cast reads
+    // the earlier ones, and their test counts once.
+    const twice = scratchTally('twice.tsv');
+    reportStalls(1, {tally: twice, cast: 'cast 1'});
+    reportStalls(2, {tally: twice, cast: 'cast 2'});
+    expect(reportStalls(0, {tally: twice, cast: 'cast 3'})).toBe(
+      'this test 0, neighbours 3 across 1 test so far',
+    );
+    // A passing run is counted as well, and still passes. Its own earlier
+    // rows are not neighbours.
+    expectCaughtWithoutAJump(run([8]), undefined, {tally: quiet});
+    expect(fs.readFileSync(quiet, 'utf8').trim().split('\n').at(-1)).toMatch(
+      /\t1$/,
+    );
+  });
+
+  // A neighbour's stall counts only outside its scripted blocks: a gap that
+  // meets a block, or its margin, is the block's own.
+  test('a screencast counts its stalls outside its scripted blocks', () => {
+    const FRAME = 1000 / 60;
+    // Frames every frame, then a 700 ms block, then a 200 ms gap later on.
+    const times = [
+      ...Array.from({length: 10}, (_, i) => i * FRAME),
+      9 * FRAME + 700,
+      ...Array.from({length: 5}, (_, i) => 9 * FRAME + 700 + (i + 1) * FRAME),
+    ];
+    const last = times.at(-1) ?? 0;
+    times.push(last + 200, last + 200 + FRAME);
+    const block = {from: 9 * FRAME + 10, to: 9 * FRAME + 690};
+    expect(unscriptedStalls(times)).toBe(2);
+    expect(unscriptedStalls(times, [block])).toBe(1);
+    // The margin covers a gap that starts up to 50 ms after the block ends,
+    // and no later.
+    expect(unscriptedStalls(times, [{from: block.from, to: last - 40}])).toBe(
+      0,
+    );
+    expect(unscriptedStalls(times, [{from: block.from, to: last - 60}])).toBe(
+      1,
+    );
+  });
 
   test('P14 · a second tap mid-travel catches the thumb where it is and sends it back, without a jump', async ({
     page,
@@ -2198,7 +2501,9 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     const samples = await record.stop(scene);
     await expect(input).not.toBeChecked();
     expect(await thumbOffset(page)).toBeCloseTo(0, 0);
-    expectCaughtWithoutAJump(samples);
+    expectCaughtWithoutAJump(samples, samples, {
+      scripted: [frozenCatchWindow(scene)],
+    });
   });
 
   test('P14 · with frames read late (one frame in three) the catch still shows no jump', async ({
@@ -2219,6 +2524,7 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     expectCaughtWithoutAJump(
       samples,
       samples.filter((_, index) => index % 3 === 0),
+      {scripted: [frozenCatchWindow(scene)]},
     );
   });
 
@@ -2236,11 +2542,131 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
    */
   const WHOLE_MARKER_PX = Math.ceil((MARKER_PX * THUMB_OFF) / THUMB_ON) - 2;
 
-  /** How long each busy-window control takes to cross and come back, ms. */
-  const CONTROL_CYCLE_MS = 800;
-
   /** One 60 Hz frame, ms. */
   const FRAME_60_MS = 1000 / 60;
+
+  /**
+   * The curve count box: a fixed box at the viewport's foot whose x shows how
+   * many animations the page has made on the thumb, of any property. The page
+   * moves it in the same task that makes one, so the commit that carries an
+   * animation also carries its count, and a presented frame shows the count
+   * of the animations it can show.
+   * It is its own compositor layer outside the switch, and it moves by
+   * `transform`, so it adds no layout or paint to the switch.
+   */
+  const CURVE_COUNT = {
+    rgb: [255, 128, 0] as [number, number, number],
+    side: 12,
+    step: 8,
+    bottom: 4,
+    max: 48,
+  };
+
+  /**
+   * A translate curve of the thumb, page ms. `made` is when it was made, and
+   * `count` how many animations the page had made on the thumb by then, of
+   * any property, this one included. `start` is when the browser started it, and `end` when it
+   * stopped. `frames` are its keyframes, `[ms, x px from the rest of the side
+   * the switch was on]`.
+   */
+  interface ThumbCurve {
+    made: number;
+    count: number;
+    start: number | null;
+    end: number | null;
+    frames: [number, number][];
+  }
+
+  /**
+   * The thumb's curves, when the page made each of its animations (the
+   * animation counted `n` at `made[n - 1]`), and when the page saw the second
+   * lift, page ms.
+   */
+  interface ThumbRecord {
+    armed: boolean;
+    lift: number | null;
+    curves: ThumbCurve[];
+    /** When each frame callback of the page ran from the lift on. */
+    ticks: number[];
+    made: number[];
+  }
+
+  /** A critically damped spring fitted to a curve's keyframes, x in px. */
+  interface SpringFit {
+    start: number;
+    residual: number;
+    x(at: number): number;
+    v(at: number): number;
+  }
+
+  /** A frame that no curve the page made shows at that frame's time. */
+  class UnprescribedFrameError extends Error {
+    override name = 'UnprescribedFrameError';
+  }
+
+  /** A curve's keyframes, `[ms, x]`, at `ms`, as the browser plays them. */
+  function keyframeAt(frames: number[][], ms: number): number {
+    if (ms <= frames[0][0]) {
+      return frames[0][1];
+    }
+    for (let i = 1; i < frames.length; i++) {
+      const [[m0, x0], [m1, x1]] = [frames[i - 1], frames[i]];
+      if (ms <= m1) {
+        return m1 > m0 ? x0 + ((x1 - x0) * (ms - m0)) / (m1 - m0) : x1;
+      }
+    }
+    return frames[frames.length - 1][1];
+  }
+
+  /**
+   * Fits `spring` (critically damped) toward `target` to `frames`, timed from
+   * `start`, page ms. x − target = (a + b·t)·e^(−ωt) is linear in a and b.
+   */
+  function fitSpring(
+    frames: number[][],
+    spring: {response: number},
+    target: number,
+    start: number,
+  ): SpringFit {
+    const omega = (2 * Math.PI) / spring.response;
+    let [s11, s12, s22, y1, y2] = [0, 0, 0, 0, 0];
+    for (const [ms, x] of frames) {
+      const t = ms / 1000;
+      const e = Math.exp(-omega * t);
+      s11 += e * e;
+      s12 += t * e * e;
+      s22 += t * t * e * e;
+      y1 += e * (x - target);
+      y2 += t * e * (x - target);
+    }
+    const det = s11 * s22 - s12 * s12;
+    const a = (y1 * s22 - y2 * s12) / det;
+    const b = (s11 * y2 - s12 * y1) / det;
+    const x = (at: number) => {
+      const t = Math.max(0, at - start) / 1000;
+      return target + (a + b * t) * Math.exp(-omega * t);
+    };
+    const v = (at: number) => {
+      const t = Math.max(0, at - start) / 1000;
+      return (b - omega * (a + b * t)) * Math.exp(-omega * t);
+    };
+    return {
+      start,
+      x,
+      v,
+      residual: Math.max(
+        ...frames.map(([ms, value]) => Math.abs(x(start + ms) - value)),
+      ),
+    };
+  }
+
+  /** How long after the second lift's own timeStamp the page handles it, ms. */
+  const LATE_LIFT_MS = 100;
+  /**
+   * How far the page's wall clock and the test's can differ, ms. Both read
+   * the system clock.
+   */
+  const CLOCK_SKEW_MS = 5;
 
   /**
    * Starts the two busy-window controls, half a leg apart. It resolves with
@@ -2259,40 +2685,65 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
    * with a whole marker count, and the run logs how many it drops.
    */
   /**
-   * A frame on the page clock: its time, the marker's x, and how many torn
-   * frames were dropped just before it.
+   * A frame on the page clock: its time, the marker's x, how many torn frames
+   * were dropped just before it, and the curve count it shows (null when it
+   * shows no curve count box).
    */
-  type ClockedFrame = [ms: number, px: number, dropsBefore: number];
+  type ClockedFrame = [
+    ms: number,
+    px: number,
+    dropsBefore: number,
+    curveCount: number | null,
+  ];
 
   async function thumbOnControlClock(
     page: Page,
     castFrames: Parameters<typeof trackMarker>[1],
     starts: [number, number],
+    notBefore?: number,
   ): Promise<ClockedFrame[]> {
-    const readers = [
+    const height = await page.evaluate(() => window.innerHeight);
+    const countTop = height - CURVE_COUNT.bottom - CURVE_COUNT.side;
+    const [control, ahead, tracked, counted] = await trackMarkers(
+      page,
+      castFrames,
       {
-        clock: controlClock(await trackControl(page, castFrames)),
-        origin: starts[0],
+        colors: [
+          controlColor(),
+          controlColor({ahead: true}),
+          MARKER_RGB,
+          {
+            rgb: CURVE_COUNT.rgb,
+            region: {
+              x: 0,
+              y: countTop - 2,
+              width: CURVE_COUNT.side + CURVE_COUNT.max * CURVE_COUNT.step + 4,
+              height: CURVE_COUNT.side + 4,
+            },
+          },
+        ],
       },
-      {
-        clock: controlClock(
-          await trackControl(page, castFrames, {ahead: true}),
-        ),
-        origin: starts[1],
-      },
-    ];
-    const pageTime = (stamp: number): number | null => {
-      for (const {clock, origin} of readers) {
-        const ms = clock.get(stamp);
-        if (ms != null) {
-          // The stamp only picks the control's cycle.
-          const cycles = Math.round((stamp - origin - ms) / CONTROL_CYCLE_MS);
-          return origin + ms + cycles * CONTROL_CYCLE_MS;
-        }
-      }
-      return null;
-    };
-    const tracked = await trackMarker(page, castFrames);
+    );
+    const curveCounts = new Map(
+      counted.flatMap(f =>
+        f.box == null || f.box.width <= 0
+          ? []
+          : [
+              [
+                f.t,
+                Math.round(
+                  (f.box.x + f.box.width / 2 - CURVE_COUNT.side / 2) /
+                    CURVE_COUNT.step,
+                ),
+              ] as const,
+            ],
+      ),
+    );
+    const pageTime = pageTimesOnControls(control, {
+      ahead,
+      controlStarts: starts,
+      notBefore,
+    });
     const shown = tracked.filter(
       (f): f is typeof f & {box: NonNullable<typeof f.box>} =>
         f.box != null && f.box.width > 0 && f.box.height > 0,
@@ -2307,9 +2758,14 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
         dropsBefore += 1;
         continue;
       }
-      const at = pageTime(f.t);
+      const at = pageTime.get(f.t);
       if (at != null) {
-        clocked.push([at, f.box.x + f.box.width / 2, dropsBefore]);
+        clocked.push([
+          at,
+          f.box.x + f.box.width / 2,
+          dropsBefore,
+          curveCounts.get(f.t) ?? null,
+        ]);
         dropsBefore = 0;
       }
     }
@@ -2338,75 +2794,721 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
       );
   }
 
-  test('P14 · a second tap whose lift the page handles late (its main thread busy for 100 ms) catches the thumb where the screen shows it, without a jump (spec:AST-094 FR6)', async ({
-    page,
-    browserName,
-  }) => {
+  /**
+   * The late-lift proof. The scene stays frozen `frozenWaitMs` longer before
+   * the thaw. With `stampAtThaw`, the test stamps the lift with the time of
+   * the first frame drawn unfrozen. Otherwise it sends the lift `sendAfterMs`
+   * after that frame, as a slow runner does, and stamps it `stampEarlyMs`
+   * before it sends it, as a browser that holds the touch back does. It
+   * resolves with where the page handled the lift: mid-travel, or after the
+   * travel, where the turn back starts from rest.
+   */
+  async function lateLiftProof(
+    {page, browserName}: {page: Page; browserName: string},
+    {
+      frozenWaitMs = 0,
+      stampAtThaw = false,
+      sendAfterMs = 0,
+      stampEarlyMs = 0,
+    }: {
+      frozenWaitMs?: number;
+      stampAtThaw?: boolean;
+      sendAfterMs?: number;
+      stampEarlyMs?: number;
+    } = {},
+  ): Promise<{afterTravel: boolean; deliveredLate: boolean}> {
     test.skip(
       browserName !== 'chromium',
       'screencast frame evidence is Chromium-only in Playwright (WebKit: checked on the iOS simulator instead)',
     );
+    // The page notes every translate curve of the thumb: when it was made,
+    // when the browser started it, and its keyframes. It notes the second
+    // lift too. The marks use the page's clocks from before the freeze and the
+    // timer gate replaced them, so they read real time from `origin`.
+    await page.addInitScript(count => {
+      const animate = Element.prototype.animate;
+      const startTime = Object.getOwnPropertyDescriptor(
+        Animation.prototype,
+        'startTime',
+      );
+      const startOf = startTime?.get;
+      // A start the page sets is noted when it is set: a curve can end before
+      // a later frame reads it.
+      const recorded = new WeakMap<Animation, ThumbCurve>();
+      if (startTime?.get != null && startTime.set != null) {
+        const {get, set} = startTime;
+        Object.defineProperty(Animation.prototype, 'startTime', {
+          configurable: true,
+          get(this: Animation): number | null {
+            return get.call(this) as number | null;
+          },
+          set(this: Animation, value: number | null) {
+            set.call(this, value);
+            const curve = recorded.get(this);
+            if (curve != null && value != null) {
+              curve.start = value;
+            }
+          },
+        });
+      }
+      const now = performance.now.bind(performance);
+      // The page's real clock and its last frame's time, before the freeze
+      // patches them.
+      const timelineTime = Object.getOwnPropertyDescriptor(
+        AnimationTimeline.prototype,
+        'currentTime',
+      )?.get;
+      (
+        window as unknown as {__realClock?: {now(): number; frame(): number}}
+      ).__realClock = {
+        now,
+        frame: () => Number(timelineTime?.call(document.timeline)),
+      };
+      const frame = requestAnimationFrame.bind(window);
+      const countBox = document.createElement('div');
+      countBox.style.cssText = `position:fixed;left:0;bottom:${count.bottom}px;width:${count.side}px;height:${count.side}px;margin:0;padding:0;border:0;background:rgb(${count.rgb.join(',')});will-change:transform;contain:strict;pointer-events:none;z-index:2147483647;`;
+      // An init script can run before the document has its root element.
+      const attach = () => {
+        (document.body ?? document.documentElement)?.appendChild(countBox);
+      };
+      if (document.documentElement == null) {
+        document.addEventListener('DOMContentLoaded', attach, {once: true});
+      } else {
+        attach();
+      }
+      let curvesMade = 0;
+      const w = window as unknown as {__thumb?: ThumbRecord};
+      const record: ThumbRecord = {
+        armed: false,
+        lift: null,
+        curves: [],
+        ticks: [],
+        made: [],
+      };
+      w.__thumb = record;
+      const tick = () => {
+        record.ticks.push(now());
+        if (record.ticks.length < 240) {
+          frame(tick);
+        }
+      };
+      const onLift = () => {
+        if (record.armed && record.lift == null) {
+          record.lift = now();
+          frame(tick);
+        }
+      };
+      addEventListener('pointerup', onLift, {capture: true, passive: true});
+      addEventListener('touchend', onLift, {capture: true, passive: true});
+      Element.prototype.animate = function (keyframes, options) {
+        const animation = animate.call(this, keyframes, options);
+        if (!this.classList.contains('astryx-switch-thumb')) {
+          return animation;
+        }
+        curvesMade += 1;
+        if (curvesMade > count.max) {
+          throw new Error(
+            `the curve count box shows at most ${count.max} animations`,
+          );
+        }
+        // The same task makes the animation and moves the box, and no commit
+        // splits a task, so each frame shows both or neither.
+        countBox.style.transform = `translateX(${curvesMade * count.step}px)`;
+        record.made.push(now());
+        if (
+          !Array.isArray(keyframes) ||
+          !keyframes.some(k => 'translate' in k)
+        ) {
+          return animation;
+        }
+        const effect = animation.effect as KeyframeEffect;
+        const duration = Number(effect.getTiming().duration);
+        const curve: ThumbCurve = {
+          made: now(),
+          count: curvesMade,
+          start: null,
+          end: null,
+          frames: effect
+            .getKeyframes()
+            .map(k => [
+              k.computedOffset * duration,
+              Number.parseFloat(String(k.translate)),
+            ]),
+        };
+        record.curves.push(curve);
+        recorded.set(animation, curve);
+        const readStart = (left: number) =>
+          frame(() => {
+            const at = startOf?.call(animation);
+            if (at != null) {
+              curve.start = Number(at);
+            } else if (left > 0) {
+              readStart(left - 1);
+            }
+          });
+        readStart(60);
+        animation.ready.then(
+          () => {
+            const at = startOf?.call(animation);
+            if (at != null) {
+              curve.start ??= Number(at);
+            }
+          },
+          () => {},
+        );
+        const ended = () => {
+          curve.end ??= now();
+        };
+        animation.addEventListener('cancel', ended);
+        animation.addEventListener('finish', ended);
+        return animation;
+      };
+    }, CURVE_COUNT);
+    await installPageFreeze(page);
     const {driver, input, thumb, center} = await openSwitch(page, undefined, {
       belowControls: true,
     });
-    // The marker sits at the thumb's centre, so the thumb's scale does not
-    // move it.
-    await markElement(thumb, {size: MARKER_PX, inset: MARKER_CENTRE_PX});
-    // The page blocks at the second touch's start, so that touch's lift waits
-    // for the block. The switch handles the lift about 70 ms after it
-    // happened, while the compositor keeps the first travel moving.
-    await page.evaluate(() => {
-      const w = window as unknown as {__block?: {from: number; to: number}};
-      let starts = 0;
-      addEventListener(
-        'touchstart',
-        () => {
-          starts += 1;
-          if (starts !== 2) {
-            return;
-          }
-          // In the touch's own dispatch, after the switch's listeners (they
-          // were added first): a task queued here can run after the lift.
-          const from = performance.timeOrigin + performance.now();
-          const end = performance.now() + 100;
-          while (performance.now() < end) {
-            // the page's main thread is busy
-          }
-          w.__block = {from, to: performance.timeOrigin + performance.now()};
-        },
-        {capture: true, passive: true},
-      );
+    await installTimerGate(page);
+    // The marker sits on the thumb's transform origin in both widths: 16 px
+    // off and 20 px on. So the lift's scale and the width change at the catch
+    // do not move it.
+    await markElement(thumb, {size: MARKER_PX});
+    await page.addStyleTag({
+      content: `#storybook-root .astryx-switch-thumb [data-harness-marker-chip] { left: calc(50% - ${MARKER_PX / 2}px) !important; top: calc(50% - ${MARKER_PX / 2}px) !important; }`,
     });
     const controls = await startControls(page);
     const cast = await startScreencast(page);
-    // The travel has to keep moving through the block, so this second tap is
-    // not frozen.
-    await secondTapMidTravel(page, driver, center, input, {frozen: false});
+    // The scene freezes at the first lift, where the travel starts. The second
+    // finger goes down while the scene stands still. The hold then keeps the
+    // page busy, and the second lift waits, until 100 ms after the lift's own
+    // timeStamp. Meanwhile the compositor moves the travel on.
+    // Only the lift's one event races the hold.
+    // The scripted freeze lies between these two readings: its gap is not a
+    // stall the neighbours read.
+    const freezeFrom = Date.now();
+    await freezePageOn(page, 'pointerup');
+    await driver.play([
+      {t: 0, fingers: [{id: 0, ...center}]},
+      {t: 40, fingers: []},
+    ]);
+    await expect(input).toBeChecked();
+    if (frozenWaitMs > 0) {
+      await page.waitForTimeout(frozenWaitMs);
+    }
+    const second = await driver.press(center);
+    const hold = await holdInputUntil(page, {afterEventMs: LATE_LIFT_MS});
+    await page.evaluate(() => {
+      const record = (window as unknown as {__thumb?: ThumbRecord}).__thumb;
+      if (record != null) {
+        record.armed = true;
+      }
+    });
+    type RealClock = {__realClock: {now(): number; frame(): number}};
+    const frameBeforeThaw = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.frame(),
+    );
+    await thawPage(page);
+    const thawFrameMs = await hold.resumed();
+    const afterResume = Date.now();
+    const pageAfterResume = await page.evaluate(() =>
+      (window as unknown as RealClock).__realClock.now(),
+    );
+    if (stampAtThaw) {
+      // The thaw frame on the real clock: the page's clock runs the frozen
+      // span behind it.
+      const thawFrameAt = await page.evaluate(
+        pageMs =>
+          performance.timeOrigin +
+          pageMs +
+          (window as unknown as {__harnessFreeze: {offset: number}})
+            .__harnessFreeze.offset,
+        thawFrameMs,
+      );
+      await second.lift({stampMs: thawFrameAt});
+    } else {
+      if (sendAfterMs > 0) {
+        await page.waitForTimeout(sendAfterMs);
+      }
+      await second.lift({stampMs: Date.now() - stampEarlyMs});
+    }
+    const held = await hold.landed();
+    await expect(input).not.toBeChecked();
     await waitForSwitchRest(page, thumb);
     const castFrames = await cast.stop();
-    await expect(input).not.toBeChecked();
-    const block = await page.evaluate(
-      () =>
-        (window as unknown as {__block?: {from: number; to: number}}).__block,
+    reportStalls(
+      unscriptedStalls(
+        castFrames.map(f => f.t),
+        [{from: freezeFrom, to: afterResume}],
+      ),
     );
-    expect(block, 'the page was busy when the lift came').toBeDefined();
-    const samples = await thumbOnControlClock(page, castFrames, controls);
-    expect(samples.length).toBeGreaterThan(10);
-    // No presented frame moves it more than a few px from the one before, on
-    // the compositor's clock.
+    // The hold's marks are on the page's clock, which stands still while the
+    // page is frozen: the real time less the frozen span. The cast stamps the
+    // real time.
+    const {origin, frozenMs} = await page.evaluate(() => ({
+      origin: performance.timeOrigin,
+      frozenMs: (window as unknown as {__harnessFreeze: {offset: number}})
+        .__harnessFreeze.offset,
+    }));
+    const realAt = (pageMs: number) => origin + pageMs + frozenMs;
+    const resumeAt = realAt(held.resumeMs);
+    // The resume is the time of the thaw frame, the first frame after the
+    // thaw: later than the frame the page had drawn before the thaw, and no
+    // later than the page's clock once the test heard of it. Both are the
+    // page's real clock. On the frozen page clock the resume would sit the
+    // frozen span early. A frame's time is when it began, so it can come
+    // before the test's request to thaw: the runner's clock cannot bound it.
+    const resumeReal = held.resumeMs + frozenMs;
     expect(
-      Math.max(...frameSteps(samples)),
-      JSON.stringify(samples),
-    ).toBeLessThan(4);
-    // It turned around mid-travel, short of the on end. A loaded page can
-    // handle the late lift once the travel has ended. That fails here, by
-    // name.
-    const farthest = Math.max(...samples.map(([, x]) => x)) - samples[0][1];
-    expect(farthest).toBeGreaterThan(1);
+      resumeReal,
+      `the hold's resume, after the frame at ${frameBeforeThaw.toFixed(1)} ms that the page drew before the thaw`,
+    ).toBeGreaterThan(frameBeforeThaw);
     expect(
-      farthest,
-      `the late lift came after the travel ended on screen (it reached ${farthest} px)`,
-    ).toBeLessThan(TRAVEL_PX - 1);
+      resumeReal,
+      `the hold's resume, no later than the page's clock at ${pageAfterResume.toFixed(1)} ms after it`,
+    ).toBeLessThanOrEqual(pageAfterResume);
+    // The marker's centre in whole marker frames, as the control clock reads it.
+    const shown = (await trackMarker(page, castFrames)).flatMap(frame =>
+      frame.box == null ||
+      frame.box.width < WHOLE_MARKER_PX ||
+      frame.box.height < WHOLE_MARKER_PX
+        ? []
+        : [{t: frame.t, x: frame.box.x + frame.box.width / 2}],
+    );
+    const rest = shown[0].x;
+    const liftAt = realAt(held.releasedMs);
+    const liftPage = liftAt - origin;
+    const thumbRecord = await page.evaluate(
+      () => (window as unknown as {__thumb?: ThumbRecord}).__thumb,
+    );
+    if (thumbRecord?.lift == null) {
+      throw new Error('the page saw no second lift');
+    }
+    const liftMark = thumbRecord.lift;
+    const travelCurve = thumbRecord.curves
+      .filter(curve => curve.made < liftMark && curve.start != null)
+      .at(-1);
+    if (travelCurve?.start == null) {
+      throw new Error('the travel has no started curve');
+    }
+    const travelStart = travelCurve.start;
+    const travelShift =
+      Math.abs(
+        travelCurve.frames[travelCurve.frames.length - 1][1] - TRAVEL_PX,
+      ) < 0.5
+        ? -TRAVEL_PX
+        : 0;
+    // The lift reaches the switch mid-travel: after the thumb has moved 1 px,
+    // and before it ends. Else the catch proves nothing about a moving thumb.
+    // The travel's curve places the lift, not the frames: a stall can keep
+    // every frame of that span off the screen while the travel runs on.
+    const movedPx =
+      keyframeAt(
+        travelCurve.frames.map(([ms, x]) => [ms, x + travelShift]),
+        liftPage - travelCurve.start,
+      ) + TRAVEL_PX;
+    if (movedPx <= 1) {
+      throw new LiftPlacementError(
+        'the held lift reached the switch before its thumb moved 1 px',
+        {liftAt, movedPx},
+      );
+    }
+    // A lift can come after the travel ends: the runner sent it late, or the
+    // browser held it back past its handling time (Chromium delivers no touch
+    // while its GPU process stalls). Then the page turns the thumb back from
+    // rest, and the checks below judge every frame of that turn instead of a
+    // mid-travel catch.
+    const deliveredLate = held.arrivedMs > held.intendedMs;
+    const afterTravel = movedPx >= TRAVEL_PX - 1;
+    // A lift stamped at the thaw frame that the page handles at its time
+    // lands LATE_LIFT_MS into the travel, where TRAVEL is mid-way. The page's
+    // own marks show both: the lift came before its time, and the page let it
+    // through within a frame of that time.
+    const handledMidTravel =
+      stampAtThaw &&
+      !deliveredLate &&
+      held.releasedMs - held.intendedMs <= FRAME_60_MS;
+    if (handledMidTravel) {
+      test.info().annotations.push({
+        type: 'mid-travel catch required',
+        description: `the page handled the lift ${(held.releasedMs - held.resumeMs).toFixed(1)} ms after the thaw frame, ${movedPx.toFixed(1)} px into the travel`,
+      });
+      expect(
+        afterTravel,
+        `a lift the page handles ${LATE_LIFT_MS} ms after the thaw frame catches the travel`,
+      ).toBe(false);
+    }
+    if (afterTravel || deliveredLate) {
+      test.info().annotations.push({
+        type: afterTravel
+          ? 'lift handled after the travel'
+          : 'lift delivered late',
+        description: `the lift was stamped ${(held.eventMs - held.resumeMs).toFixed(1)} ms after the first frame drawn unfrozen, reached the page ${(held.arrivedMs - held.eventMs).toFixed(1)} ms after its stamp${deliveredLate ? ', past its handling time' : ''}, and the page handled it ${afterTravel ? 'after the travel ended: this run judges a turn back from rest' : `${movedPx.toFixed(1)} px into the travel`}`,
+      });
+    }
+    // The frames after the thaw, on the real clock: the controls stood still
+    // with the scene, so their origins move by the frozen span. A frame
+    // presented before the thaw frame shows the scene before the thaw, even
+    // when a stall presents it late, so it is left out. No frame left was
+    // drawn before the thaw frame, so a burst that opens the cast after a
+    // capture gap is dated after it.
+    const samples = await thumbOnControlClock(
+      page,
+      castFrames.filter(frame => frame.t >= resumeAt),
+      [controls[0] + frozenMs, controls[1] + frozenMs],
+      resumeAt,
+    );
+    // The frames from the travel's start to its return's end, or the run
+    // fails as starved.
+    requireFrames(
+      samples.map(([t, x]) => ({t, x})),
+      {
+        min: 10,
+        during: 'the travel and its catch',
+        where: frame => frame.t >= origin + travelStart - FRAME_60_MS,
+      },
+    );
+    // A retarget starts at the frame that commits it, from the value on
+    // screen there (spec:AST-094 FR6). The proof reads the curves the page
+    // made and checks every presented frame against them.
+    const after = thumbRecord.curves.filter(curve => curve.made >= liftMark);
+    // The page's marks come after the held lift on the real clock. A mark on
+    // the frozen page clock reads the frozen span earlier.
+    expect(
+      origin + (after[0]?.made ?? Number.POSITIVE_INFINITY),
+      'the first curve after the lift comes after the held lift on the real clock',
+    ).toBeGreaterThan(liftAt - CLOCK_SKEW_MS);
+    // A curve read from the rest of the side the switch was on, x px from the
+    // on side's rest at `at`, page ms. Before its start it shows its first
+    // keyframe.
+    interface ShownCurve {
+      made: number;
+      start: number;
+      count: number;
+      end: number | null;
+      x(at: number): number;
+    }
+    const asShown = (
+      curve: ThumbCurve,
+      startsAt: number,
+      shift: number,
+    ): ShownCurve => {
+      const frames = curve.frames.map(([ms, x]) => [ms, x + shift]);
+      return {
+        made: curve.made,
+        start: startsAt,
+        count: curve.count,
+        end: curve.end,
+        x: at => keyframeAt(frames, at - startsAt),
+      };
+    };
+    const travelFit = fitSpring(
+      travelCurve.frames
+        .filter(([ms]) => ms < 2000)
+        .map(([ms, x]) => [ms, x + travelShift]),
+      TRAVEL,
+      0,
+      travelCurve.start,
+    );
+    expect(travelFit.residual, 'the travel plays TRAVEL').toBeLessThan(0.5);
+    // The travel, and each rebuild of it before the lift: a late commit
+    // restarts the travel's spring at its frame on a new curve. Then the
+    // curves the browser started after the lift, in the order they were made.
+    // A curve read from the other side's rest takes the reading that meets
+    // the curve before it.
+    const sequence: ShownCurve[] = thumbRecord.curves
+      .filter(curve => curve.made < liftMark && curve.start != null)
+      .map(curve =>
+        asShown(
+          curve,
+          curve.start as number,
+          Math.abs(curve.frames[curve.frames.length - 1][1] - TRAVEL_PX) < 0.5
+            ? -TRAVEL_PX
+            : 0,
+        ),
+      );
+    const travelCount = sequence.length;
+    const turns: {curve: ThumbCurve; shift: number}[] = [];
+    // A curve the page replaced before any frame read its start still sets
+    // where the next curve starts, so the reading chain runs through it, at
+    // the time the page made it. It shows on no frame.
+    let before = sequence[sequence.length - 1];
+    let firstAfter: ShownCurve | null = null;
+    for (const curve of after) {
+      const startsAt = curve.start ?? curve.made;
+      const from = before;
+      const shift = [0, -TRAVEL_PX].reduce((a, b) =>
+        Math.abs(curve.frames[0][1] + b - from.x(startsAt)) <
+        Math.abs(curve.frames[0][1] + a - from.x(startsAt))
+          ? b
+          : a,
+      );
+      before = asShown(curve, startsAt, shift);
+      firstAfter ??= before;
+      if (curve.start == null) {
+        continue;
+      }
+      expect(
+        startsAt,
+        'a curve after the lift starts after the held lift',
+      ).toBeGreaterThan(liftPage - CLOCK_SKEW_MS);
+      sequence.push(before);
+      turns.push({curve, shift});
+    }
+    if (turns.length === 0) {
+      throw new Error('the late lift sent the travel back on no new curve');
+    }
+    // Each presented frame shows the newest curve the compositor has, at the
+    // frame's own time. That is the travel, a curve started after the lift,
+    // or the off side's rest after the last one ends. The curves replace one
+    // another only in order. A frame shows a curve once the commit that
+    // carries it lands: the frame's curve count reaches the curve's count.
+    // That frame can begin before the curve's start, and then shows the
+    // curve at its first keyframe.
+    //
+    // A frame can also hold the thumb still. From the commit that changes an
+    // element's compositor animations until that commit activates, Chromium
+    // shows the element at its last presented value, while the other layers
+    // move on. A page that adds an animation to a moving box, with a heavy
+    // raster in the same commit, shows the box still for the whole raster,
+    // whether or not it cancels the old animation; with no change to the
+    // box's animations it moves on. So a frame whose count is c, presented
+    // after the page made animation c+1, can show the curve it last showed
+    // at a value that curve showed between that frame and animation c+1.
+    // The first frame that carries the new count shows a curve that starts
+    // from the held value.
+    const lastEnd = sequence[sequence.length - 1].end;
+    const showsAt: number[] = [];
+    let index = 0;
+    let movingAt = -Infinity;
+    let stillThumb: {value: number; count: number; index: number} | null = null;
+    for (const [t, x, , curveCount] of samples) {
+      const at = t - origin;
+      if (curveCount == null) {
+        throw new Error(
+          `the frame at ${at.toFixed(1)} ms shows no curve count box`,
+        );
+      }
+      const onX = x - rest - TRAVEL_PX;
+      const valueOf = (i: number) =>
+        i < sequence.length ? sequence[i].x(at) : -TRAVEL_PX;
+      const candidates = [...Array(sequence.length + 1).keys()].filter(
+        i =>
+          i >= index &&
+          (i === 0 ||
+            (i === sequence.length
+              ? lastEnd != null && at >= lastEnd - FRAME_60_MS
+              : sequence[i].count <= curveCount)),
+      );
+      const match = candidates.find(i => Math.abs(valueOf(i) - onX) <= 1);
+      const nextMade = thumbRecord.made[curveCount];
+      if (
+        match == null &&
+        nextMade != null &&
+        nextMade <= at &&
+        index < sequence.length &&
+        (stillThumb == null || stillThumb.count === curveCount)
+      ) {
+        // The commit can come after frames that still move, so the held
+        // value lies between the last moving frame and animation c+1, in
+        // either order.
+        const shown = sequence[index];
+        const from = Math.max(Math.min(movingAt, nextMade), shown.start);
+        const to = Math.max(movingAt, nextMade);
+        let nearest = Math.abs(shown.x(to) - onX);
+        for (let ms = from; ms < to; ms += 0.5) {
+          nearest = Math.min(nearest, Math.abs(shown.x(ms) - onX));
+        }
+        // Chromium shows a held element at one value, so a thumb that moves
+        // during a hold fails.
+        if (stillThumb != null && Math.abs(onX - stillThumb.value) > 1) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms shows ${onX} px during a hold at ${stillThumb.value} px`,
+          );
+        }
+        if (nearest <= 1) {
+          if (stillThumb == null) {
+            stillThumb = {value: onX, count: curveCount, index};
+            test.info().annotations.push({
+              type: 'thumb held for a commit',
+              description: `from the frame at ${at.toFixed(1)} ms, the thumb holds at ${onX} px with count ${curveCount} while the page has made animation ${curveCount + 1}`,
+            });
+          }
+          showsAt.push(index);
+          continue;
+        }
+      }
+      if (match == null) {
+        throw new UnprescribedFrameError(
+          `the frame at ${at.toFixed(1)} ms shows ${onX} px, which no curve the page made shows then: ${candidates.map(i => valueOf(i).toFixed(2)).join(', ')} px`,
+        );
+      }
+      if (stillThumb != null) {
+        // The commit that ends the hold carries a curve that starts from the
+        // held value. Else the thumb jumps when the hold ends.
+        const still = stillThumb;
+        const resumed = sequence.find(
+          (curve, i) =>
+            i > still.index &&
+            curve.count > still.count &&
+            curve.count <= curveCount,
+        );
+        if (resumed == null) {
+          throw new UnprescribedFrameError(
+            `the frame at ${at.toFixed(1)} ms ends a hold at ${still.value} px with no new curve`,
+          );
+        }
+        expect(
+          Math.abs(resumed.x(resumed.start) - still.value),
+          'the curve after a hold starts from the held value',
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(onX - still.value),
+          `the frame at ${at.toFixed(1)} ms, the first after a hold at ${still.value} px, shows the new curve starting from the held value`,
+        ).toBeLessThanOrEqual(1);
+        stillThumb = null;
+      }
+      index = match;
+      movingAt = at;
+      showsAt.push(match);
+    }
+    // A hold still open when the cast ends never met its new curve, so the
+    // run cannot show that the turn continued from the held value.
+    expect(
+      stillThumb,
+      'a hold ends with its new curve before the cast ends (a cast that ends mid-hold is inconclusive)',
+    ).toBeNull();
+    // Each turn back that the frames show starts within 1 px of the newest
+    // curve the browser started before it. It plays TRACKING or TRAVEL, to
+    // the off side.
+    for (let i = travelCount; i < sequence.length; i++) {
+      if (!showsAt.includes(i)) {
+        continue;
+      }
+      expect(
+        Math.abs(
+          sequence[i].x(sequence[i].start) -
+            sequence[i - 1].x(sequence[i].start),
+        ),
+        'a turn back starts where the screen stood',
+      ).toBeLessThanOrEqual(1);
+      const {curve, shift} = turns[i - travelCount];
+      const frames = curve.frames
+        .filter(([ms]) => ms < 2000)
+        .map(([ms, x]) => [ms, x + shift]);
+      expect(
+        Math.abs(frames[frames.length - 1][1] + TRAVEL_PX),
+        'a curve after the lift turns the thumb back to the off side',
+      ).toBeLessThan(0.5);
+      const residual = Math.min(
+        ...[TRACKING, TRAVEL].map(
+          spring =>
+            fitSpring(frames, spring, -TRAVEL_PX, sequence[i].start).residual,
+        ),
+      );
+      expect(residual, 'the turn back plays TRACKING or TRAVEL').toBeLessThan(
+        0.5,
+      );
+    }
+    const farthest = Math.max(...samples.map(([, x]) => x)) - rest;
+    test.info().annotations.push({
+      type: 'turn back',
+      description: `${turns.length} curve(s) started after the lift; the thumb reached ${farthest} px; the largest frame step ${Math.max(...frameSteps(samples)).toFixed(2)} px`,
+    });
+    if (afterTravel) {
+      // It turned back from rest at the on end. The first curve after the
+      // lift says so, started or not: a stall can keep the frames at the end
+      // off the screen.
+      expect(
+        Math.abs(
+          (firstAfter as ShownCurve).x((firstAfter as ShownCurve).start),
+        ),
+        'the turn back starts at the on end',
+      ).toBeLessThanOrEqual(1);
+    } else {
+      // It turned around mid-travel.
+      expect(farthest).toBeGreaterThan(1);
+    }
+    if (handledMidTravel) {
+      // The Switch turned back at the first frame after it handled the lift,
+      // which came mid-travel: the page made its first curve to the off side
+      // before its second frame callback after the lift. A retarget rebuilds
+      // its curve at the frame that commits it, so a stall can delay both
+      // that frame and the curve. A rebase of the travel to the other side's
+      // rest is not a turn.
+      const turn = turns.find(
+        ({curve, shift}) =>
+          Math.abs(
+            curve.frames[curve.frames.length - 1][1] + shift + TRAVEL_PX,
+          ) < 0.5,
+      );
+      if (turn == null) {
+        throw new Error(
+          'the page made no curve to the off side after the lift',
+        );
+      }
+      const ticksAfterLift = thumbRecord.ticks.filter(at => at >= liftPage);
+      if (ticksAfterLift.length < 2) {
+        throw new Error(
+          'the page ran under two frame callbacks after the lift',
+        );
+      }
+      expect(
+        turn.curve.made,
+        `the Switch turned back at the first frame after the lift (the curve made ${(turn.curve.made - liftPage).toFixed(1)} ms after the page handled the lift; its frame callbacks at ${ticksAfterLift
+          .slice(0, 2)
+          .map(at => (at - liftPage).toFixed(1))
+          .join(' and ')} ms)`,
+      ).toBeLessThan(ticksAfterLift[1]);
+      // The frames show the turn back the catch made. Where it starts on
+      // screen is the frame that commits it: a compositor stall can show
+      // the travel farther on first, and the turn then starts from there.
+      expect(
+        showsAt.some(index => index >= travelCount),
+        'a frame shows a curve made after the lift',
+      ).toBe(true);
+    }
+    return {afterTravel, deliveredLate};
+  }
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: mid-travel when the lift is stamped at the thaw frame and handled at its time, from rest when the browser holds it past the travel, and every frame shows a curve the page made (spec:AST-094 FR6)', async ({
+    page,
+    browserName,
+  }) => {
+    await lateLiftProof({page, browserName}, {stampAtThaw: true});
+  });
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands, after a 1.5 s freeze that outlasts the travel: mid-travel when the lift is stamped at the thaw frame and handled at its time', async ({
+    page,
+    browserName,
+  }) => {
+    await lateLiftProof(
+      {page, browserName},
+      {frozenWaitMs: 1_500, stampAtThaw: true},
+    );
+  });
+
+  for (const sendAfterMs of [150, 250]) {
+    test(`P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the runner sends the lift ${sendAfterMs} ms after the thaw`, async ({
+      page,
+      browserName,
+    }) => {
+      const placed = await lateLiftProof({page, browserName}, {sendAfterMs});
+      expect(placed.afterTravel).toBe(true);
+    });
+  }
+
+  test('P14 · a second tap whose lift the page handles 100 ms after its own timeStamp turns the thumb back from where the screen stands: from rest, when the browser delivers the lift 400 ms after its stamp', async ({
+    page,
+    browserName,
+  }) => {
+    const placed = await lateLiftProof(
+      {page, browserName},
+      {sendAfterMs: 250, stampEarlyMs: 400},
+    );
+    expect(placed).toEqual({afterTravel: true, deliveredLate: true});
+    expect(
+      test.info().annotations.map(annotation => annotation.type),
+    ).toContain('lift handled after the travel');
   });
 
   test('a tap whose first frame the page commits late (its main thread busy for 100 ms after the lift) starts the travel from rest on that frame, not partway into its curve', async ({
@@ -2461,6 +3563,13 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     const block = await page.evaluate(
       () =>
         (window as unknown as {__block?: {from: number; to: number}}).__block,
+    );
+    // The page's own busy loop on the lift is this proof's scripted block.
+    reportStalls(
+      unscriptedStalls(
+        castFrames.map(f => f.t),
+        block == null ? [] : [block],
+      ),
     );
     expect(block, 'the page was busy after the lift').toBeDefined();
     const samples = await thumbOnControlClock(page, castFrames, controls);
@@ -2556,136 +3665,183 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
   }, testInfo) => {
     test.skip(
       browserName !== 'chromium',
-      'screencast frame evidence is Chromium-only in Playwright (WebKit: checked on the iOS simulator instead)',
+      "WebKit's JPEG cast holds color in 2 by 2 pixel blocks, so it cannot read the thumb's sub-pixel travel",
     );
-    const {driver, input, thumb, center} = await openSwitch(page);
-    await markElement(thumb, {size: 6, inset: 2});
-    // The block starts in the page once the travel is one frame into its
-    // curve, from a task queued in that frame. So it holds the same part of
-    // the travel whatever the page's own timing. The lift starts at
-    // touch-down, and a round trip from here would start the block late.
-    await page.evaluate(() => {
-      const w = window as unknown as {
-        __block?: {from: number; to: number; spins: number};
-        __travel?: {from: number; to: number};
-      };
-      const input = document.querySelector('#storybook-root [role="switch"]')!;
-      const thumb = document.querySelector<HTMLElement>(
-        '#storybook-root .astryx-switch-thumb',
-      )!;
-      const onScreen = () =>
-        thumb
-          .getAnimations()
-          .filter(
-            a =>
-              a.playState === 'running' &&
-              !a.pending &&
-              Number(a.currentTime ?? 0) >= 16 &&
-              (a.effect as KeyframeEffect)
-                .getKeyframes()
-                .some(k => 'translate' in k),
-          )
-          .at(-1);
-      const whenOnScreen = (run: () => void) => {
-        const tick = () => {
-          if (onScreen() == null) {
-            requestAnimationFrame(tick);
-          } else {
-            setTimeout(run, 0);
-          }
-        };
-        requestAnimationFrame(tick);
-      };
-      input.addEventListener(
-        'change',
-        () =>
-          whenOnScreen(() => {
-            const travel = onScreen();
-            if (travel?.startTime != null) {
-              const effect = travel.effect as KeyframeEffect;
-              const from = performance.timeOrigin + Number(travel.startTime);
-              const ends = effect
-                .getKeyframes()
-                .map(k => k.computedOffset)
-                .filter(o => o < 1);
-              w.__travel = {
-                from,
-                to:
-                  from +
-                  Number(effect.getComputedTiming().activeDuration) *
-                    Math.max(...ends),
-              };
-            }
-            const from = performance.timeOrigin + performance.now();
-            const end = performance.now() + 700;
-            let spins = 0;
-            while (performance.now() < end) {
-              spins++;
-            }
-            w.__block = {
-              from,
-              to: performance.timeOrigin + performance.now(),
-              spins,
-            };
-          }),
-        {once: true},
+    const {driver, input, thumb, center} = await openSwitch(page, undefined, {
+      belowControls: true,
+    });
+    // The marker sits on the thumb's transform origin, its centre, at either
+    // width (16 px off, 20 px on). So neither the lift nor the width change at
+    // the value change moves the marker's centre, and the proof reads that.
+    await markElement(thumb, {size: 6});
+    await page.addStyleTag({
+      content:
+        '#storybook-root .astryx-switch-thumb [data-harness-marker-chip] { left: calc(50% - 3px) !important; top: calc(50% - 3px) !important }',
+    });
+    // The harness's busy-window control: a box the compositor moves along the
+    // top edge, in the same screencast. Each travel is judged against what the
+    // compositor presented in its block, not against a frame rate. Under a CPU
+    // quota the compositor presents fewer frames in a block, the control's too.
+    const control = await startBusyControl(page);
+    // A travel lasts 0.3 s, so one block leaves few frames to judge. The proof
+    // pools four runs, on and off twice, and judges them as one longer window.
+    // On a loaded machine a run can be starved; the others still count, and
+    // each direction keeps at least one judged run.
+    const runs: BusyRun[] = [];
+    const evidence: unknown[] = [];
+    const directions = [true, false, true, false];
+    const landings: {inBlock: boolean; gap: number}[] = [];
+    let castNumber = 0;
+    for (const on of directions) {
+      castNumber += 1;
+      const cast = await startScreencast(page);
+      // The page waits for the travel one frame into its curve, not for the
+      // lift's scale, and blocks from a task queued in that frame. So the
+      // block holds the same part of the travel whatever the page's timing.
+      const held = blockMainThread(page, TOGGLE_BLOCK_MS, {
+        during: thumb,
+        property: 'translate',
+      });
+      await driver.play(tap(center, {holdMs: 50}));
+      if (on) {
+        await expect(input).toBeChecked();
+      } else {
+        await expect(input).not.toBeChecked();
+      }
+      const block = await held;
+      const travel = block.animation;
+      if (travel == null) {
+        throw new Error('the block caught no forward travel');
+      }
+      // The landing compares the block's last frame with one after it. The
+      // busy control keeps the cast drawing. Frames reach the test late under
+      // load, so wait 150 ms and two more frames, for a second at most.
+      const seen = cast.frameCount();
+      await page.waitForTimeout(150);
+      for (
+        let waited = 150;
+        cast.frameCount() < seen + 2 && waited < 1000;
+        waited += 16
+      ) {
+        await page.waitForTimeout(16);
+      }
+      const castFrames = await cast.stop();
+      reportStalls(
+        unscriptedStalls(
+          castFrames.map(f => f.t),
+          [block],
+        ),
+        {cast: `cast ${castNumber}`},
       );
+      // Only the frames the proof reads are decoded.
+      const read = castFrames.filter(
+        f =>
+          f.t >= block.from - BUSY_PROOF_LOOKAROUND_MS &&
+          f.t <= block.to + BUSY_PROOF_LOOKAROUND_MS,
+      );
+      const tracked = (await trackMarker(page, read, {subpixel: true})).map(
+        f =>
+          f.box == null
+            ? f
+            : {...f, box: {...f.box, x: f.box.x + f.box.width / 2}},
+      );
+      runs.push({
+        tracked,
+        control: await trackControl(page, read),
+        window: {from: block.from, to: Math.min(block.to, travel.to)},
+      });
+      evidence.push({
+        on,
+        block,
+        travel,
+        frames: tracked.map(f => ({
+          t: +(f.t - block.from).toFixed(1),
+          x: f.box?.x ?? null,
+          w: f.box?.width ?? null,
+        })),
+      });
+      // It lands while the thread is still blocked: the last frame the block
+      // presented shows the thumb at the rest it keeps.
+      const shown = tracked.filter(f => f.box != null);
+      const rest = shown.at(-1);
+      if (rest?.box == null || rest.t <= block.to) {
+        throw new FrameStarvationError({
+          during: 'the thumb rested after the block',
+          frames: 0,
+          min: 1,
+          longestGapMs: Math.max(
+            0,
+            ...read.slice(1).map((frame, i) => frame.t - read[i].t),
+          ),
+        });
+      }
+      const last = shown.filter(f => f.t < block.to).at(-1);
+      landings.push({
+        inBlock: (last?.t ?? 0) > block.from,
+        gap: Math.abs((last?.box?.x ?? 0) - rest.box.x),
+      });
+    }
+    await control.remove();
+    // The read places the marker under a pixel, in 0.05 px steps. The
+    // harness's tail rule stops judging once the travel moves under two steps
+    // a frame. On UISwitch's 0.3 s spring, the thumb's 16 px travel does so
+    // 0.39 px from rest, 268 ms in. One presented frame cannot show the travel moving,
+    // so a run whose control moved on fewer than two frames is too little to
+    // judge. At least two runs must count.
+    const proof = pooledBusyProof(runs, {
+      axis: 'x',
+      settledWithin: TOGGLE_TAIL,
+      minRunFrames: 2,
+      minJudgedRuns: 2,
     });
-    const cast = await startScreencast(page);
-    await driver.play(tap(center, {holdMs: 50}));
-    await expect(input).toBeChecked();
-    await page.waitForFunction(
-      () => (window as unknown as {__block?: unknown}).__block != null,
-    );
-    const {block, travel} = await page.evaluate(() => {
-      const w = window as unknown as {
-        __block: {from: number; to: number; spins: number};
-        __travel: {from: number; to: number};
-      };
-      return {block: w.__block, travel: w.__travel};
-    });
-    expect(travel, 'the travel was running when the block began').toBeDefined();
-    await page.waitForTimeout(150);
-    const castFrames = await cast.stop();
-    const tracked = await trackMarker(page, castFrames);
-    const proof = busyWindowProof(
-      tracked,
-      {from: block.from, to: Math.min(block.to, travel.to)},
-      // The screencast places the marker to the whole px. On UISwitch's 0.3 s
-      // spring, the 13 px travel moves under 1 px per frame once 4.3 px remain
-      // (110 ms). From there a frame can show no change while the thumb moves,
-      // so it is judged until then.
-      {axis: 'x', settledWithin: 4.5},
-    );
     await writeEvidence(
       'busy-main-thread/switch-toggle',
       {
         [`${testInfo.project.name}.json`]: JSON.stringify(
-          {
-            block,
-            travel,
-            proof,
-            frames: tracked.map(f => ({
-              t: +(f.t - block.from).toFixed(1),
-              x: f.box?.x ?? null,
-              w: f.box?.width ?? null,
-            })),
-          },
+          {runs: evidence, summary: proof.summary},
           null,
           1,
         ),
       },
       testInfo,
     );
-    expect(proof.monotonic).toBe(true);
-    // The travel is 13 px: past its first half it moves less than a
-    // screencast pixel per frame, so not every frame changes...
-    expect(proof.changed).toBeGreaterThanOrEqual(Math.floor(proof.frames / 2));
-    // ...but most of it happened while the main thread was held.
-    const held = tracked.filter(
-      f => f.t >= block.from && f.t <= block.to && f.box != null,
-    );
-    expect(held.at(-1)!.box!.x - held[0].box!.x).toBeGreaterThanOrEqual(8);
+    test.info().annotations.push({
+      type: 'busy window',
+      description: proof.summary,
+    });
+    // The travel moves on every frame the control moves on, and in each run
+    // it stalls no longer than the control.
+    expect(proof.verdict.failures, proof.summary).toEqual([]);
+    // The proof claims the travel both ways, so a run each way is judged.
+    const judged = directions.filter((_, i) => proof.judged[i]);
+    expect(
+      judged.includes(true) && judged.includes(false),
+      `the judged runs cover both directions. ${proof.summary}`,
+    ).toBe(true);
+    proof.runs.forEach((run, i) => {
+      // A run the pool leaves out is named in the summary and never passes.
+      if (!proof.judged[i] || run == null) {
+        return;
+      }
+      // It never steps back...
+      expect(run.monotonic, `run ${i + 1}: ${run.summary}`).toBe(true);
+      // ...it lands inside its block...
+      expect(
+        landings[i].inBlock,
+        `run ${i + 1}: the block presented a frame. ${run.summary}`,
+      ).toBe(true);
+      expect(
+        landings[i].gap,
+        `run ${i + 1}: the block's last frame shows the thumb ${landings[i].gap.toFixed(2)} px from its rest, past the ${TOGGLE_TAIL} px tail. ${run.summary}`,
+      ).toBeLessThan(TOGGLE_TAIL);
+      // ...and each run's own block shows it at a new position.
+      const read = run.control;
+      const moved = (read?.movedWith ?? 0) - (read?.belowStep ?? 0);
+      expect(
+        moved,
+        `run ${i + 1}: the travel showed a new position on ${moved} frames in its block. ${run.summary}`,
+      ).toBeGreaterThanOrEqual(1);
+    });
   });
 
   test('P10 · the touch press keeps fading out on every frame while the main thread is blocked', async ({
@@ -2767,6 +3923,12 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     const block = await blockMainThread(page, 700);
     await page.waitForTimeout(150);
     const frames = await cast.stop();
+    reportStalls(
+      unscriptedStalls(
+        frames.map(f => f.t),
+        [block],
+      ),
+    );
     await expect(input).not.toBeChecked();
     const lumas = await sampleLuma(page, frames, probe);
     const rest = lumas[0].luma;
@@ -2834,17 +3996,19 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
 
   test('P10 · the track colour keeps fading in while the main thread is blocked', async ({
     page,
-    browserName,
   }, testInfo) => {
-    test.skip(
-      browserName !== 'chromium',
-      'screencast frame evidence is Chromium-only in Playwright (WebKit: checked on the iOS simulator instead)',
-    );
-    const {driver, input, onLayer, center} = await openSwitch(page);
-    // Hide the thumb (its animations still run) so the whole track shows
-    // its colour.
+    const {
+      driver,
+      input,
+      center,
+      onLayer: track,
+    } = await openSwitch(page, undefined, {belowControls: true});
+    // Hide the thumb and the press layer (their animations still run), so
+    // the probe reads the colour fade alone. The track then rests before the
+    // fade, and a fade that reaches the screen late is judged from there.
     await page.addStyleTag({
-      content: '#storybook-root .astryx-switch-thumb { visibility: hidden }',
+      content:
+        '#storybook-root .astryx-switch-thumb, #storybook-root .astryx-switch::before { visibility: hidden }',
     });
     const box = await page
       .locator('#storybook-root .astryx-switch')
@@ -2853,45 +4017,227 @@ test.describe('Switch touch presentation (UISwitch, iOS 26.2), under a finger', 
     if (box == null) {
       throw new Error('no track');
     }
-    const cast = await startScreencast(page);
-    const watch = await watchAnimations(onLayer);
-    await driver.play(tap(center, {holdMs: 50}));
-    await expect(input).toBeChecked();
-    await watch.started({minProgressMs: 16});
-    const block = await blockMainThread(page, 700);
-    await page.waitForTimeout(150);
-    const castFrames = await cast.stop();
-    const luma = await sampleLuma(page, castFrames, {
-      x: box.x + 4,
-      y: box.y + 4,
-      width: box.width - 8,
-      height: box.height - 8,
-    });
+    // The track's colour on a flat part of it, away from its rounded ends:
+    // JPEG noise on an edge reads as change.
+    const probe = {x: box.x + box.width / 2 - 4, y: box.y + box.height / 2 - 4};
+    const starts = await startControls(page);
+    // A fade gives few frames in one block. The proof pools two runs, in and
+    // then out, and judges them as one longer window.
+    const runs: BusyRun[] = [];
+    const evidence: unknown[] = [];
+    const landings: {inBlock: boolean; gap: number}[] = [];
+    let castNumber = 0;
+    for (const on of [true, false]) {
+      castNumber += 1;
+      const cast = await startScreencast(page);
+      // The page waits for the track's own fade one frame into its curve, and
+      // blocks from a task queued in that frame. A round trip from here would
+      // start it late on a loaded runner, after most of the fade.
+      const held = blockMainThread(page, 700, {
+        during: track,
+        pseudoElement: '::after',
+      });
+      await driver.play(tap(center, {holdMs: 50}));
+      if (on) {
+        await expect(input).toBeChecked();
+      } else {
+        await expect(input).not.toBeChecked();
+      }
+      const block = await held;
+      const fade = block.animation;
+      if (fade == null) {
+        throw new Error('the block caught no forward fade');
+      }
+      // The landing compares the block's last frame with one after it. The
+      // busy control keeps the cast drawing. Frames reach the test late under
+      // load, so wait 150 ms and two more frames, for a second at most.
+      const seen = cast.frameCount();
+      await page.waitForTimeout(150);
+      for (
+        let waited = 150;
+        cast.frameCount() < seen + 2 && waited < 1000;
+        waited += 16
+      ) {
+        await page.waitForTimeout(16);
+      }
+      const castFrames = await cast.stop();
+      reportStalls(
+        unscriptedStalls(
+          castFrames.map(f => f.t),
+          [block],
+        ),
+        {cast: `cast ${castNumber}`},
+      );
+      // Only the frames the proof reads are decoded.
+      const read = castFrames.filter(
+        f =>
+          f.t >= block.from - BUSY_PROOF_LOOKAROUND_MS &&
+          f.t <= block.to + BUSY_PROOF_LOOKAROUND_MS,
+      );
+      // The red channel's mean in an 8 px square: a scalar on x. With both
+      // controls, a WebKit proof judges each frame at its time on the
+      // controls' clock, at display rate.
+      const [control, ahead] = await trackMarkers(page, read, {
+        colors: [controlColor(), controlColor({ahead: true})],
+      });
+      const colour = await trackBrightness(page, read, {...probe, size: 8});
+      runs.push({
+        tracked: colour,
+        control,
+        ahead,
+        controlStarts: starts,
+        window: {from: block.from, to: Math.min(block.to, fade.to)},
+      });
+      // The landing reads each frame at its own time on the controls' clock.
+      // A frame with no reading there is left out of it.
+      const pageTime = pageTimesOnControls(control, {
+        ahead,
+        controlStarts: starts,
+      });
+      const tracked = colour
+        .flatMap(frame => {
+          const at = pageTime.get(frame.t);
+          return at == null ? [] : [{...frame, t: at}];
+        })
+        .sort((a, b) => a.t - b.t);
+      evidence.push({
+        on,
+        block,
+        fade,
+        frames: tracked.map(f => ({
+          t: +(f.t - block.from).toFixed(1),
+          red: +(f.box?.x ?? 0).toFixed(1),
+        })),
+      });
+      // It lands while the thread is still blocked: the last frame the block
+      // presented shows the colour the track keeps.
+      const rest = tracked.at(-1);
+      if (rest?.box == null || rest.t <= block.to) {
+        throw new FrameStarvationError({
+          during: 'the track rested after the block',
+          frames: 0,
+          min: 1,
+          longestGapMs: Math.max(
+            0,
+            ...read.slice(1).map((frame, i) => frame.t - read[i].t),
+          ),
+        });
+      }
+      const last = tracked.filter(f => f.t < block.to).at(-1);
+      landings.push({
+        inBlock: (last?.t ?? 0) > block.from,
+        gap: Math.abs((last?.box?.x ?? 0) - rest.box.x),
+      });
+    }
+    // The harness's tail rule for a curve, on a brightness channel: judging
+    // stops once the fade moves under two levels a frame. A loaded cast can
+    // then show no change between two frames. On the well springs, critically
+    // damped over the track's 166-level red span, that is 16 levels from rest
+    // for wellOn and 9 for wellOff. The pool takes one bound, the larger.
+    const proof = pooledBusyProof(runs, FADE_PROOF);
     await writeEvidence(
       'busy-main-thread/switch-track-colour',
       {
         [`${testInfo.project.name}.json`]: JSON.stringify(
-          {
-            block,
-            frames: luma.map(f => ({
-              t: +(f.t - block.from).toFixed(1),
-              luma: +f.luma.toFixed(1),
-            })),
-          },
+          {runs: evidence, summary: proof.summary},
           null,
           1,
         ),
       },
       testInfo,
     );
-    const off = luma[0].luma;
-    const on = luma.at(-1)!.luma;
-    const held = luma.filter(
-      f => f.t >= block.from + 20 && f.t <= block.to - 20,
-    );
-    expect(held.length).toBeGreaterThan(20);
-    // Most of the fade happened while the main thread was held.
-    expect(held[0].luma - held.at(-1)!.luma).toBeGreaterThan(0.5 * (off - on));
+    test.info().annotations.push({
+      type: 'busy window',
+      description: proof.summary,
+    });
+    // The colour changes on every frame the control moves on, and in each run
+    // it stalls no longer than the control.
+    expect(proof.verdict.failures, proof.summary).toEqual([]);
+    // Each judged run lands inside its block.
+    proof.runs.forEach((run, i) => {
+      if (!proof.judged[i] || run == null) {
+        return;
+      }
+      expect(
+        landings[i].inBlock,
+        `run ${i + 1}: the block presented a frame. ${run.summary}`,
+      ).toBe(true);
+      expect(
+        landings[i].gap,
+        `run ${i + 1}: the block's last frame shows the colour ${landings[i].gap.toFixed(1)} levels from its end. ${run.summary}`,
+      ).toBeLessThan(FADE_SETTLED);
+    });
+    proof.runs.forEach((run, i) => {
+      if (!proof.judged[i] || run == null) {
+        return;
+      }
+      expect(run.monotonic, `run ${i + 1}: ${run.summary}`).toBe(true);
+      const read = run.control;
+      const moved = (read?.movedWith ?? 0) - (read?.belowStep ?? 0);
+      expect(
+        moved,
+        `run ${i + 1}: the colour showed a new value on ${moved} frames in its block. ${run.summary}`,
+      ).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  test("P10 · on two WebKit casts that stamped frames late, the track colour proof judges each frame at its time on the control's clock, at display rate", () => {
+    WEBKIT_LATE_STAMPS.forEach((recorded, cast) => {
+      // Tagged as WebKit's frames, the harness dates them. The cast recorded
+      // one control and not its start, so the harness counts from the origin
+      // its stamps agree with.
+      const runs = (engine?: 'webkit'): BusyRun[] =>
+        recorded.map(run => ({
+          tracked: run.colour.map(([t, red]) => ({
+            t,
+            box: {x: red, y: 0, width: 1, height: 1},
+            pixels: 1,
+            ...(engine == null ? {} : {engine}),
+          })),
+          control: run.control.map(([t, x]) => ({
+            t,
+            box:
+              x == null
+                ? null
+                : {x, y: 0, width: CONTROL_SIDE, height: CONTROL_SIDE},
+            pixels: x == null ? 0 : CONTROL_SIDE * CONTROL_SIDE,
+            ...(engine == null ? {} : {engine}),
+          })),
+          window: run.window,
+        }));
+      // By the cast's stamps, as each run was judged live: it fails.
+      expect(
+        pooledBusyProof(runs(), FADE_PROOF).verdict.failures,
+        `cast ${cast + 1}, by its stamps`,
+      ).not.toEqual([]);
+      // At each frame's own time on the control's clock, every frame kept, it
+      // still fails. A frame drawn 6 to 9 ms after the one before shows no
+      // step of the fade's slow tail.
+      const onReadings = runs().map(run => {
+        const pageTime = pageTimesOnControls(run.control);
+        const timed = (frames: ReadonlyArray<TrackedFrame>): TrackedFrame[] =>
+          frames
+            .flatMap(frame => {
+              const at = pageTime.get(frame.t);
+              return at == null ? [] : [{...frame, t: at}];
+            })
+            .sort((a, b) => a.t - b.t);
+        return {
+          ...run,
+          tracked: timed(run.tracked),
+          control: timed(run.control),
+        };
+      });
+      expect(
+        pooledBusyProof(onReadings, FADE_PROOF).verdict.failures,
+        `cast ${cast + 1}, on the control's clock`,
+      ).not.toEqual([]);
+      const proof = pooledBusyProof(runs('webkit'), FADE_PROOF);
+      expect(
+        proof.verdict.failures,
+        `cast ${cast + 1}, dated by the harness: ${proof.summary}`,
+      ).toEqual([]);
+    });
   });
 
   test('P10 · a change does no Layout or Paint per frame', async ({

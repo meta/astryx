@@ -15,7 +15,8 @@
 import {registerEnglishFallback} from '../i18n/englishFallback';
 import english from '../i18n/generated-english/Resizable/createResizable.generated';
 import {observeResize} from '../utils/sharedResizeObserver';
-import {devWarn} from '../utils/devWarning';
+import {readWindowExtent, standInMaximum} from '../utils/windowExtent';
+import {createDevWarnings, devWarn} from '../utils/devWarning';
 import {project} from '../motion/projection';
 import {
   rubberBand,
@@ -62,6 +63,8 @@ import {separatorAttributes} from './separatorAttributes';
 import {resolveMotion} from '../motion/resolveMotion';
 import {springs} from '../motion/uikit/springs';
 import type {ResizableSize} from './utils';
+import {sharedWeakMap} from '../utils/sharedRealm';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
 
 // The English for the two messages it names, and nothing more of the catalog.
 registerEnglishFallback(english);
@@ -90,7 +93,10 @@ export interface CreateResizableOptions {
   snaps?: number[];
   /** Whether the region can collapse to 0. @default false */
   collapsible?: boolean;
-  /** Size in px under which a drag collapses the region. @default 40 */
+  /**
+   * Size in px under which a lift or a key step collapses the region.
+   * @default 40
+   */
   collapsedSize?: number;
   /**
    * The element a percentage is a share of, read as `containerRef.current`.
@@ -175,16 +181,8 @@ function readViewportBasis(): number {
   return typeof window === 'undefined' ? SERVER_BASIS : window.innerWidth;
 }
 
-/** The window's extent along the axis, for an unbounded region's maximum. */
-function readWindowExtent(direction: ResizableDirection): number | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  return direction === 'vertical' ? window.innerHeight : window.innerWidth;
-}
-
-/** Starts as warned: the factory warns, and this first-render read does not. */
-const QUIET = {current: true};
+/** The factory warns. This first-render read does not. */
+const QUIET = null;
 
 /** How far a pull past a size bound can move the handle, in px. */
 const RUBBER_BAND_TRAVEL_PX = 8;
@@ -276,9 +274,7 @@ export function readInitialResizableState(
     effectiveMaxPx:
       max !== Infinity
         ? max
-        : windowExtent == null
-          ? undefined
-          : Math.max(windowExtent, isCollapsed ? min : size),
+        : standInMaximum(windowExtent, isCollapsed ? min : size, min),
   };
 }
 
@@ -332,7 +328,11 @@ interface ResizableInternals {
   followRegion(slot: RegionPaneSlot): () => void;
 }
 
-const internals = new WeakMap<ResizableController, ResizableInternals>();
+// Every copy of Core reads a controller through this one channel.
+const internals = sharedWeakMap<ResizableController, ResizableInternals>(
+  'resizable/create-resizable/internals',
+  1,
+);
 
 /** The factory's internal channel, or undefined for anything else. */
 export function readResizableInternals(
@@ -438,12 +438,7 @@ export function createResizableAs(
   const listeners = new Set<() => void>();
   const isReversed = (): boolean => opts.isReversed ?? false;
   const isDisabled = (): boolean => opts.isDisabled ?? false;
-  const didWarn = {
-    min: {current: false},
-    max: {current: false},
-    defaultSize: {current: false},
-    inverted: false,
-  };
+  const warn = createDevWarnings();
 
   let persistedKey = opts.autoSaveId;
   let persisted: PersistedResizableState | null = persistedKey
@@ -512,6 +507,10 @@ export function createResizableAs(
   let notified: {size: number; isCollapsed: boolean} | null = null;
   let written: {key: string; size: number; isCollapsed: boolean} | null = null;
   let mustWrite = false;
+  // Storage keeps only a size that a person chose. The default's first
+  // resolution, a restored size and a press that moves nothing do not count.
+  let hasBeenResized = false;
+  let stateAtGestureStart: {size: number; isCollapsed: boolean} | null = null;
   let snapshot: ResizableSnapshot | null = null;
   const snapshotListeners = new Set<() => void>();
 
@@ -618,7 +617,7 @@ export function createResizableAs(
       DEFAULT_MIN,
       'minSize',
       RESIZABLE_SIZE_GUIDANCE,
-      didWarn.min,
+      warn,
       source,
     );
     const max = resolveBound(
@@ -628,7 +627,7 @@ export function createResizableAs(
       Infinity,
       'maxSize',
       RESIZABLE_SIZE_GUIDANCE,
-      didWarn.max,
+      warn,
       source,
     );
     // A basis-dependent default resolves ONCE into a pixel size; it is final
@@ -642,7 +641,7 @@ export function createResizableAs(
           DEFAULT_SIZE_FALLBACK,
           'defaultSize',
           RESIZABLE_SIZE_GUIDANCE,
-          didWarn.defaultSize,
+          warn,
           source,
         ),
         isFinal: isBasisMeasured,
@@ -680,12 +679,12 @@ export function createResizableAs(
       collapsible() &&
       (isControlled() ? Boolean(opts.isCollapsed) : uncontrolledIsCollapsed);
 
-    if (min > max && !didWarn.inverted) {
-      didWarn.inverted = true;
-      devWarn(
+    if (min > max) {
+      warn(
         source,
         `the resolved minimum (${min}px) is above the resolved maximum ` +
           `(${max}px). The maximum wins${isHook ? ', as it always has' : ''}.`,
+        'inverted',
       );
     }
 
@@ -699,9 +698,7 @@ export function createResizableAs(
     const effectiveMax =
       max !== Infinity
         ? max
-        : measuredForMax == null
-          ? undefined
-          : Math.max(measuredForMax, isCollapsed ? min : size);
+        : standInMaximum(measuredForMax, isCollapsed ? min : size, min);
 
     derived = {size, isCollapsed, min, max, effectiveMax, isBasisMeasured};
   }
@@ -848,10 +845,19 @@ export function createResizableAs(
     pane = handOverPane(pane, next, paneListener, derived.isCollapsed, handle);
   }
 
-  /** Nothing is written while the basis stands in, nor while a gesture runs. */
+  /**
+   * Nothing is written while the basis stands in, nor while a gesture runs.
+   * Before the first resize, only a restored size that the bounds or snaps
+   * changed is written. Storage then keeps the size the region shows.
+   */
   function persist(): void {
     const key = opts.autoSaveId;
     if (key == null || key === '' || !derived.isBasisMeasured) {
+      return;
+    }
+    const isRestoredSizeChanged =
+      persisted?.size != null && persisted.size !== derived.size;
+    if (!hasBeenResized && !isRestoredSizeChanged) {
       return;
     }
     if (isGestureActive) {
@@ -934,6 +940,7 @@ export function createResizableAs(
     if (isDestroyed || !collapsible() || derived.isCollapsed) {
       return;
     }
+    hasBeenResized = true;
     setCollapsed(true);
     commit();
     opts.onCollapseChange?.(true);
@@ -945,6 +952,9 @@ export function createResizableAs(
       return;
     }
     const wasCollapsed = derived.isCollapsed;
+    if (wasCollapsed) {
+      hasBeenResized = true;
+    }
     setCollapsed(false);
     commit();
     if (wasCollapsed) {
@@ -970,6 +980,9 @@ export function createResizableAs(
     }
     const clamped = clampSize(next, derived.min, derived.max, snaps());
     const wasCollapsed = derived.isCollapsed;
+    if (wasCollapsed || clamped !== derived.size) {
+      hasBeenResized = true;
+    }
     chosenSize = clamped;
     setCollapsed(false);
     commit();
@@ -997,6 +1010,10 @@ export function createResizableAs(
       // The basis holds still for the whole gesture.
       gestureBasis = readLiveBasis();
       isGestureActive = true;
+      stateAtGestureStart = {
+        size: derived.size,
+        isCollapsed: derived.isCollapsed,
+      };
       isCarryingToSnap = false;
       // Only a pointer catches a slide or a spring-back; a key steps.
       const isPointer = regionSlot?.isPointerDragging() === true;
@@ -1133,6 +1150,12 @@ export function createResizableAs(
     const motions = pane == null ? [] : slideMotionsOf(pane);
     for (const motion of motions) {
       motion.pause();
+      // A slide that has not drawn its first frame holds a start time ahead
+      // of the timeline, so its time reads negative. Caught there, it starts
+      // from its first frame.
+      if (Number(motion.currentTime) < 0) {
+        motion.currentTime = 0;
+      }
     }
     const elapsed = Number(motions[0]?.currentTime ?? 0);
     const share = slide.remaining(Number.isFinite(elapsed) ? elapsed : 0);
@@ -1288,10 +1311,7 @@ export function createResizableAs(
     }
     const element = pane.element;
     const view = element.ownerDocument.defaultView;
-    if (
-      view == null ||
-      view.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
-    ) {
+    if (view == null || reducesMotion(element)) {
       drawing.clear();
       return;
     }
@@ -1323,9 +1343,11 @@ export function createResizableAs(
       return 0;
     }
     // The slide's own motion on the pane tells how far it has run. A held
-    // slide keeps its time, and a landed one reads past its end. Without the
-    // animation API, the time since the lift tells it.
-    const elapsed =
+    // slide keeps its time, and a landed one reads past its end. One that has
+    // not drawn its first frame reads a negative time, and shows its start.
+    // Without the animation API, the time since the lift tells it.
+    const elapsed = Math.max(
+      0,
       typeof element.getAnimations === 'function'
         ? Number(
             element
@@ -1337,7 +1359,8 @@ export function createResizableAs(
                   isScriptMotion(motion),
               )?.currentTime ?? Infinity,
           )
-        : view.performance.now() - closingSlide.startedAt;
+        : view.performance.now() - closingSlide.startedAt,
+    );
     const share = closingSlide.remaining(elapsed);
     if (!(share > 0)) {
       return 0;
@@ -1384,9 +1407,7 @@ export function createResizableAs(
     const view = pane?.element.ownerDocument.defaultView;
     // Under Reduce Motion the pane shuts at once: nothing is left to catch.
     closingSlide =
-      remaining == null ||
-      view == null ||
-      view.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+      remaining == null || view == null || reducesMotion(pane?.element)
         ? null
         : {
             fromSize: shown,
@@ -1432,6 +1453,14 @@ export function createResizableAs(
     if (!isGestureActive) {
       return;
     }
+    if (
+      stateAtGestureStart != null &&
+      (stateAtGestureStart.size !== derived.size ||
+        stateAtGestureStart.isCollapsed !== derived.isCollapsed)
+    ) {
+      hasBeenResized = true;
+    }
+    stateAtGestureStart = null;
     gestureBasis = null;
     isGestureActive = false;
     mustWrite = true;

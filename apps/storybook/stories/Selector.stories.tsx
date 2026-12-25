@@ -1,13 +1,26 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
+import * as stylex from '@stylexjs/stylex';
 import {expect, waitFor} from 'storybook/test';
 import {useState} from 'react';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
+import {FormLayout} from '@astryxdesign/core/FormLayout';
 import {InputGroup, InputGroupText} from '@astryxdesign/core/InputGroup';
-import {Selector, SelectorOption} from '@astryxdesign/core/Selector';
+import {VStack} from '@astryxdesign/core/Layout';
+import {
+  Selector,
+  SelectorOption,
+  type SelectorRenderTriggerProps,
+} from '@astryxdesign/core/Selector';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme, defineTheme} from '@astryxdesign/core/theme';
+import {
+  colorVars,
+  radiusVars,
+  spacingVars,
+} from '@astryxdesign/core/theme/tokens.stylex';
 import {RadioIndicator} from '@astryxdesign/core/Indicator';
 import {
   UserIcon,
@@ -186,6 +199,37 @@ export const BottomSheetPresentation: Story = {
       <Selector
         label="Team"
         options={['Design', 'Engineering', 'Marketing', 'Operations']}
+        value={value}
+        onChange={setValue}
+        presentation="bottom-sheet"
+      />
+    );
+  },
+};
+
+/**
+ * A bottom sheet whose value is its last option. The sheet's list shows fewer
+ * rows than it has, so that option starts below them. The sheet opens with the
+ * option scrolled into view.
+ */
+export const BottomSheetSelectedLast: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | undefined>('0.75x');
+    return (
+      <Selector
+        label="Playback speed"
+        options={[
+          'Default',
+          '0.8x',
+          '1x',
+          '1.25x',
+          '1.5x',
+          '1.75x',
+          '2x',
+          '2.5x',
+          '3x',
+          '0.75x',
+        ]}
         value={value}
         onChange={setValue}
         presentation="bottom-sheet"
@@ -1135,6 +1179,50 @@ export const OverlayBesideKeyboard: Story = {
   },
 };
 
+/**
+ * Overlay Beside Keyboard with nine options, so the open list must rise to
+ * end above a software keyboard. On a phone, focus the field so that its
+ * keyboard rises, then open the Selector. The list ends above the keyboard.
+ * The trigger sits where Overlay Beside Keyboard's does. On an iPhone with the
+ * keyboard up, a tap on a trigger just above Safari's bottom bars closed the
+ * keyboard and opened nothing.
+ */
+export const FlippedOverlayBesideKeyboard: Story = {
+  parameters: {layout: 'fullscreen'},
+  render: () => {
+    const [name, setName] = useState('');
+    const [value, setValue] = useState<string | undefined>('Banana');
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          padding: '96px 24px 0',
+        }}>
+        <TextInput label="Name" value={name} onChange={setName} />
+        <div style={{height: 64}} />
+        <Selector
+          label="Fruit"
+          options={[
+            'Apple',
+            'Banana',
+            'Cherry',
+            'Date',
+            'Elderberry',
+            'Fig',
+            'Grape',
+            'Honeydew',
+            'Kiwi',
+          ]}
+          value={value}
+          onChange={v => setValue(v)}
+        />
+      </div>
+    );
+  },
+};
+
 // All variations
 export const AllVariations: Story = {
   render: () => {
@@ -1685,4 +1773,193 @@ export const IndicatorSpaceBottomSheetWideStart: Story = {
     usesRadioIndicator: true,
   }),
   tags: ['visual-baseline'],
+};
+
+/**
+ * Required search Selectors in the four ways a closed trigger gets its name:
+ * the field label with its marker, a form whose default hides the marker, a
+ * caller `aria-label`, and an InputGroup.
+ */
+export const SearchableRequired: Story = {
+  tags: ['!autodocs'],
+  render: () => {
+    const options = ['Apple', 'Banana', 'Cherry'];
+    return (
+      <VStack gap={4}>
+        <Selector label="Fruit" options={options} hasSearch isRequired />
+        <FormLayout defaultOptionality="required">
+          <Selector label="Vegetable" options={options} hasSearch />
+        </FormLayout>
+        <Selector
+          label="Herb"
+          aria-label="Pick an herb"
+          options={options}
+          hasSearch
+          isRequired
+        />
+        <InputGroup label="Nut">
+          <InputGroupText>Kind</InputGroupText>
+          <Selector
+            label="Nut kind"
+            isLabelHidden
+            options={options}
+            hasSearch
+            isRequired
+          />
+        </InputGroup>
+      </VStack>
+    );
+  },
+};
+
+/**
+ * A Notes field, a button that is no Tab stop, as an unselected tab in a
+ * roving group is, and a Selector, inside a container that takes focus.
+ */
+function SelectorInContainer({tabIndex}: {tabIndex: number}) {
+  const [value, setValue] = useState<string | undefined>(undefined);
+  const [notes, setNotes] = useState('');
+  return (
+    <div
+      tabIndex={tabIndex}
+      data-testid="focusable-container"
+      style={{padding: 32}}>
+      <VStack gap={4}>
+        <TextInput label="Notes" value={notes} onChange={setNotes} />
+        <button type="button" tabIndex={-1}>
+          Next tab
+        </button>
+        <Selector
+          label="Fruit"
+          options={['Apple', 'Banana', 'Cherry']}
+          value={value}
+          onChange={v => setValue(v)}
+          placement="below"
+        />
+      </VStack>
+    </div>
+  );
+}
+
+/**
+ * A Selector inside a container that takes focus but is no control, such as
+ * a dialog's content box with `tabIndex={-1}`, below another field. A press
+ * inside the open list, or on the container, moves the browser's focus to
+ * that container.
+ */
+export const InsideFocusableContainer: Story = {
+  tags: ['!autodocs'],
+  render: () => <SelectorInContainer tabIndex={-1} />,
+};
+
+/**
+ * A Selector inside a container that is a Tab stop, such as a card with
+ * `tabIndex={0}`. A press on the container's padding focuses the container.
+ */
+export const InsideTabStopContainer: Story = {
+  tags: ['!autodocs'],
+  render: () => <SelectorInContainer tabIndex={0} />,
+};
+
+/**
+ * Custom options drawn with SelectorOption: stacked with end content, and
+ * inline outside an InputGroup.
+ */
+export const OptionLayouts: Story = {
+  tags: ['!autodocs'],
+  render: () => {
+    const people = [
+      {value: 'alice', label: 'Alice Johnson', role: 'Owner', count: '3'},
+      {value: 'bob', label: 'Bob Smith', role: 'Editor', count: '12'},
+    ];
+    const [stacked, setStacked] = useState<string | undefined>('alice');
+    const [inline, setInline] = useState<string | undefined>('alice');
+    return (
+      <VStack gap={4}>
+        <Selector
+          label="Stacked, with end content"
+          options={people}
+          value={stacked}
+          onChange={setStacked}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                endContent={<Badge label={person?.count ?? ''} />}
+              />
+            );
+          }}
+        />
+        <Selector
+          label="Inline"
+          options={people}
+          value={inline}
+          onChange={setInline}
+          renderOption={option => {
+            const person = people.find(item => item.value === option.value);
+            return (
+              <SelectorOption
+                icon={UserIcon}
+                label={person?.label ?? option.value}
+                description={person?.role}
+                layout="inline"
+              />
+            );
+          }}
+        />
+      </VStack>
+    );
+  },
+};
+
+const pillStyles = stylex.create({
+  pill: {
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colorVars['--color-border'],
+    borderRadius: radiusVars['--radius-full'],
+    paddingBlock: spacingVars['--spacing-1'],
+    paddingInline: spacingVars['--spacing-3'],
+    color: colorVars['--color-text-primary'],
+    // The open state is styled from the rendered attribute, not `:active`.
+    backgroundColor: {
+      default: colorVars['--color-background-surface'],
+      ':is([aria-expanded="true"])': colorVars['--color-background-muted'],
+    },
+    cursor: 'pointer',
+  },
+});
+
+const STATUS_OPTIONS = ['Open', 'In review', 'Closed'];
+
+function StatusFilter() {
+  const [status, setStatus] = useState('Open');
+  return (
+    <VStack gap={4}>
+      <TextInput label="Notes" value="" onChange={() => {}} />
+      <Selector
+        label="Status"
+        options={STATUS_OPTIONS}
+        value={status}
+        onChange={setStatus}
+        renderTrigger={(props: SelectorRenderTriggerProps) => (
+          <button type="button" {...props} {...stylex.props(pillStyles.pill)}>
+            Status: {status}
+          </button>
+        )}
+      />
+    </VStack>
+  );
+}
+
+/**
+ * A caller-rendered opener: a filter-bar pill rendered through
+ * `renderTrigger`. The pill gets the trigger's combobox role, popup state and
+ * name, the list anchors to it, and focus returns to it when the list closes on a pick, Escape or a press outside it.
+ */
+export const CallerRenderedTrigger: Story = {
+  render: () => <StatusFilter />,
 };

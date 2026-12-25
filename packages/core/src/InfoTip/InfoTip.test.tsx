@@ -18,26 +18,11 @@ import {render, screen, fireEvent, waitFor, act} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Icon} from '../Icon/Icon';
 import {InternationalizationProvider} from '../i18n';
-import type * as HitAreaModule from '../utils/hitArea';
-import type {HitInsets} from '../utils/hitArea';
 import {InfoTip} from './InfoTip';
-
-// On a coarse pointer, the shared hit area measures neighbours in a real
-// layout. Here it reports what it was asked to watch, and each test answers
-// for it.
-const hitAreaWatches = vi.hoisted(
-  () => [] as {element: Element; onInsets: (insets: HitInsets) => void}[],
-);
-vi.mock('../utils/hitArea', async importOriginal => ({
-  ...(await importOriginal<typeof HitAreaModule>()),
-  watchHitArea: (element: Element, onInsets: (insets: HitInsets) => void) => {
-    const watch = {element, onInsets};
-    hitAreaWatches.push(watch);
-    return () => {
-      hitAreaWatches.splice(hitAreaWatches.indexOf(watch), 1);
-    };
-  },
-}));
+import {
+  getTooltip,
+  getTooltipDescription,
+} from '../__tests__/tooltipDescription';
 
 // Store original matches to restore later
 const originalMatches = HTMLElement.prototype.matches;
@@ -142,10 +127,12 @@ describe('InfoTip', () => {
 
   it('links the trigger to the tooltip layer via aria-describedby', () => {
     render(<InfoTip content="Helpful context" />);
-    const layer = screen.getByRole('tooltip', {hidden: true});
+    const layer = getTooltip();
     expect(layer).toHaveTextContent('Helpful context');
     const trigger = screen.getByRole('button', {name: 'More information'});
-    expect(trigger.getAttribute('aria-describedby')).toBe(layer.id);
+    expect(trigger.getAttribute('aria-describedby')).toBe(
+      getTooltipDescription().id,
+    );
   });
 
   it('is reachable with Tab', async () => {
@@ -162,6 +149,7 @@ describe('InfoTip', () => {
     const trigger = screen.getByRole('button', {name: 'More information'});
 
     fireEvent.mouseEnter(trigger);
+    fireEvent.pointerMove(trigger);
 
     await waitFor(() => {
       expect(HTMLElement.prototype.showPopover).toHaveBeenCalled();
@@ -185,33 +173,35 @@ describe('InfoTip', () => {
   it('closes the tooltip on Escape', async () => {
     render(<InfoTip content="Helpful context" />);
     const trigger = screen.getByRole('button', {name: 'More information'});
-    const layer = screen.getByRole('tooltip', {hidden: true});
+    // The tooltip's layer mounts at its first show; read it each time.
+    const layer = () => screen.getByRole('tooltip', {hidden: true});
 
     focusTrigger(trigger);
     await waitFor(() => {
-      expect(popoverOpenState.get(layer)).toBe(true);
+      expect(popoverOpenState.get(layer())).toBe(true);
     });
 
     fireEvent.keyDown(trigger, {key: 'Escape'});
 
     await waitFor(() => {
-      expect(popoverOpenState.get(layer)).toBe(false);
+      expect(popoverOpenState.get(layer())).toBe(false);
     });
   });
 
   it('re-opens after Escape once the trigger is left and re-hovered', async () => {
     render(<InfoTip content="Helpful context" />);
     const trigger = screen.getByRole('button', {name: 'More information'});
-    const layer = screen.getByRole('tooltip', {hidden: true});
+    // The tooltip's layer mounts at its first show; read it each time.
+    const layer = () => screen.getByRole('tooltip', {hidden: true});
 
     focusTrigger(trigger);
     await waitFor(() => {
-      expect(popoverOpenState.get(layer)).toBe(true);
+      expect(popoverOpenState.get(layer())).toBe(true);
     });
 
     fireEvent.keyDown(trigger, {key: 'Escape'});
     await waitFor(() => {
-      expect(popoverOpenState.get(layer)).toBe(false);
+      expect(popoverOpenState.get(layer())).toBe(false);
     });
 
     // Leave (resets dismissal), then re-enter
@@ -222,8 +212,9 @@ describe('InfoTip', () => {
     fireEvent.mouseLeave(trigger);
 
     fireEvent.mouseEnter(trigger);
+    fireEvent.pointerMove(trigger);
     await waitFor(() => {
-      expect(popoverOpenState.get(layer)).toBe(true);
+      expect(popoverOpenState.get(layer())).toBe(true);
     });
   });
 
@@ -259,7 +250,10 @@ describe('InfoTip', () => {
 
   it('renders ReactNode tooltip content', () => {
     render(<InfoTip content={<span data-testid="rich-content">Rich</span>} />);
-    expect(screen.getByTestId('rich-content')).toBeInTheDocument();
+    // Before the first show, the content's text describes the button.
+    expect(
+      screen.getByRole('button', {name: 'More information'}),
+    ).toHaveAccessibleDescription('Rich');
   });
   it('forwards its ref to the button (FR3)', () => {
     const ref = createRef<HTMLButtonElement>();
@@ -292,37 +286,39 @@ describe('InfoTip', () => {
     it('reports the pin on the button: aria-expanded and aria-controls', async () => {
       render(<InfoTip content="Helpful context" />);
       const trigger = screen.getByRole('button', {name: 'More information'});
-      const layer = screen.getByRole('tooltip', {hidden: true});
+      // The tooltip's layer mounts at its first show; read it each time.
+      const layer = () => screen.getByRole('tooltip', {hidden: true});
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
       fireEvent.click(trigger);
 
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(true);
+        expect(popoverOpenState.get(layer())).toBe(true);
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(trigger).toHaveAttribute('aria-controls', layer.id);
+      expect(trigger).toHaveAttribute('aria-controls', layer().id);
     });
 
     it('stays pinned when the pointer leaves, and a second click closes it', async () => {
       render(<InfoTip content="Helpful context" />);
       const trigger = screen.getByRole('button', {name: 'More information'});
-      const layer = screen.getByRole('tooltip', {hidden: true});
+      // The tooltip's layer mounts at its first show; read it each time.
+      const layer = () => screen.getByRole('tooltip', {hidden: true});
 
       fireEvent.mouseEnter(trigger);
       fireEvent.click(trigger);
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(true);
+        expect(popoverOpenState.get(layer())).toBe(true);
       });
       fireEvent.mouseLeave(trigger);
       await act(async () => {
         await new Promise(resolve => setTimeout(resolve, 300));
       });
-      expect(popoverOpenState.get(layer)).toBe(true);
+      expect(popoverOpenState.get(layer())).toBe(true);
 
       fireEvent.click(trigger);
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(false);
+        expect(popoverOpenState.get(layer())).toBe(false);
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     });
@@ -359,14 +355,15 @@ describe('InfoTip', () => {
     it('pins on a tap, though the trigger is a button', async () => {
       render(<InfoTip content="30-day rolling average." />);
       const trigger = screen.getByRole('button');
-      const layer = screen.getByRole('tooltip', {hidden: true});
+      // The tooltip's layer mounts at its first show; read it each time.
+      const layer = () => screen.getByRole('tooltip', {hidden: true});
 
       // Revealing the help is the button's whole purpose, so a tap pins it.
       // Without that its content is unreachable on a phone.
       tap(trigger);
 
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(true);
+        expect(popoverOpenState.get(layer())).toBe(true);
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
     });
@@ -374,16 +371,17 @@ describe('InfoTip', () => {
     it('closes on a second tap of the trigger', async () => {
       render(<InfoTip content="30-day rolling average." />);
       const trigger = screen.getByRole('button');
-      const layer = screen.getByRole('tooltip', {hidden: true});
+      // The tooltip's layer mounts at its first show; read it each time.
+      const layer = () => screen.getByRole('tooltip', {hidden: true});
 
       tap(trigger);
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(true);
+        expect(popoverOpenState.get(layer())).toBe(true);
       });
 
       tap(trigger);
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(false);
+        expect(popoverOpenState.get(layer())).toBe(false);
       });
     });
 
@@ -395,11 +393,12 @@ describe('InfoTip', () => {
         </>,
       );
       const trigger = screen.getByRole('button', {name: 'More information'});
-      const layer = screen.getByRole('tooltip', {hidden: true});
+      // The tooltip's layer mounts at its first show; read it each time.
+      const layer = () => screen.getByRole('tooltip', {hidden: true});
 
       tap(trigger);
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(true);
+        expect(popoverOpenState.get(layer())).toBe(true);
       });
 
       // The tap outside counts when the finger lifts.
@@ -408,50 +407,15 @@ describe('InfoTip', () => {
       fireEvent.pointerUp(elsewhere, {pointerType: 'touch'});
 
       await waitFor(() => {
-        expect(popoverOpenState.get(layer)).toBe(false);
+        expect(popoverOpenState.get(layer())).toBe(false);
       });
     });
   });
 
-  describe('touch hit area (AR1)', () => {
-    it('grows the button toward 44 px as far as the shared hit area allows', async () => {
-      const {unmount} = render(<InfoTip content="Helpful context" />);
-      const trigger = screen.getByRole('button', {name: 'More information'});
-      const watch = hitAreaWatches.find(entry => entry.element === trigger);
-      expect(watch).toBeDefined();
-
-      act(() => watch?.onInsets({top: 12, right: 6, bottom: 12, left: 4}));
-      expect(trigger.style.getPropertyValue('--astryx-hit-inset-top')).toBe(
-        '12px',
-      );
-      expect(trigger.style.getPropertyValue('--astryx-hit-inset-left')).toBe(
-        '4px',
-      );
-
-      unmount();
-      await Promise.resolve();
-      expect(hitAreaWatches.some(entry => entry.element === trigger)).toBe(
-        false,
-      );
-    });
-
-    it('clears the button’s insets when its watch stops', async () => {
-      const {unmount} = render(<InfoTip content="Helpful context" />);
-      const trigger = screen.getByRole('button', {name: 'More information'});
-      const watch = hitAreaWatches.find(entry => entry.element === trigger);
-      act(() => watch?.onInsets({top: 12, right: 6, bottom: 12, left: 4}));
-      expect(trigger.style.getPropertyValue('--astryx-hit-inset-top')).toBe(
-        '12px',
-      );
-
-      unmount();
-      await Promise.resolve();
-      expect(trigger.style.getPropertyValue('--astryx-hit-inset-top')).toBe(
-        '0px',
-      );
-      expect(trigger.style.getPropertyValue('--astryx-hit-inset-left')).toBe(
-        '0px',
-      );
-    });
+  it('passes data-* attributes to the button and keeps its own name', () => {
+    render(<InfoTip content="Help" data-tag="i" aria-label="Ignored" />);
+    const button = screen.getByRole('button', {name: 'More information'});
+    expect(button).toHaveAttribute('data-tag', 'i');
+    expect(document.querySelectorAll('[data-tag="i"]')).toHaveLength(1);
   });
 });

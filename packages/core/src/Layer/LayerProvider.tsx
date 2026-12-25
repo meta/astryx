@@ -36,8 +36,9 @@ const DEFAULT_TOAST_CONFIG = {};
  * App-level configuration for toasts and the viewport inset.
  *
  * Optional — hooks fall back to a lazy self-mounting viewport when no
- * provider exists. The provider renders the toast viewport once Toast is
- * imported; without Toast it renders no empty viewport. A nested provider
+ * provider exists. The provider renders the toast viewport once it loads,
+ * with the first toast or once the page is idle; before that it renders no
+ * empty viewport. A nested provider
  * keeps the outer toast configuration and mounts no second viewport. One that
  * declares an `inset` applies its declared edges to the anchored layers in its
  * subtree. `inset` declares a persistent bar floating over a viewport edge
@@ -81,7 +82,7 @@ export function LayerProvider({
   // The declared inset reaches anchored layers through context. Each layer
   // writes it inline on itself, so a corrective portal cannot escape it. The
   // toast viewport gets it through the outlet. Nothing resolves placement
-  // through the provider (spec:AST-059 FR6). With no inset, no layer or toast
+  // through the provider. With no inset, no layer or toast
   // viewport gets a layer-inset custom property. A surface with no provider
   // therefore renders as one under the default provider.
   return (

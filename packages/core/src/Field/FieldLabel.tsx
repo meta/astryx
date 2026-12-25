@@ -4,7 +4,7 @@
 
 /**
  * @file FieldLabel.tsx
- * @input Uses React, Icon, IconType, InfoTip, useComponentTranslator, FormLayoutContext
+ * @input Uses React, Icon, IconType, InfoTip, useComponentTranslator, useResolvedOptionality
  * @output Exports FieldLabel component, FieldLabelProps
  * @position Core label implementation; used by Field, CheckboxInput, Switch
  *
@@ -16,7 +16,7 @@
  * - /packages/core/locales/en.json (@astryx.field.required / @astryx.field.optional / @astryx.field.labelTooltip)
  */
 
-import {use, useMemo, useRef, type ReactNode, type RefObject} from 'react';
+import {useMemo, useRef, type ReactNode, type RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
@@ -31,14 +31,18 @@ import {
 import {renderIconSlot} from '../Icon/Icon';
 import type {IconType} from '../Icon';
 import {InfoTip} from '../InfoTip/InfoTip';
+import {Text} from '../Text/Text';
 import {themeProps} from '../utils/themeProps';
+import {withTextDirection} from '../utils/textDirection';
 import {useInputContainer} from '../hooks/useInputContainer';
-import {FormLayoutContext} from '../FormLayout/FormLayoutContext';
+import {PRESSABLE_CONTAINER_ATTRIBUTE} from '../hooks/useClickableContainer';
+import {useResolvedOptionality} from '../hooks/useResolvedRequired';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Field/FieldLabel.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -244,20 +248,10 @@ export function FieldLabel({
   ...rest
 }: FieldLabelProps) {
   const t = useComponentTranslator();
-  const {defaultOptionality} = use(FormLayoutContext);
-
-  // A form-level `defaultOptionality` means "only the exception is marked": a
-  // field that merely restates the form's default shows no indicator, and only
-  // a deviation from it does. This is the *visible indicator* only; the
-  // matching `aria-required` is resolved on each control (see
-  // useResolvedRequired) so the unmarked majority is still announced.
-  //
-  //   defaultOptionality  isRequired            isOptional
-  //   'optional'          → required indicator  → (matches default, hidden)
-  //   'required'          → (matches, hidden)   → optional indicator
-  //   unset               → required indicator  → optional indicator
-  const showRequired = isRequired && defaultOptionality !== 'required';
-  const showOptional = isOptional && defaultOptionality !== 'optional';
+  // The visible indicator only; each control resolves its own `aria-required`
+  // so the unmarked majority is still announced.
+  const {showsRequiredMarker: showRequired, showsOptionalMarker: showOptional} =
+    useResolvedOptionality({isRequired, isOptional});
   const statusText = showOptional
     ? t('@astryx.field.optional')
     : showRequired
@@ -304,11 +298,30 @@ export function FieldLabel({
     inputRef: controlRef,
     disabled: !forwardsDescriptionClick,
   });
-
+  // Hiding the label swaps the description element. The hook marks only the
+  // element it finds at mount. Each element renders the marker itself, so a
+  // press on it stays out of an enclosing clickable container.
+  const descriptionProps = {
+    id: descriptionID,
+    ...(forwardsDescriptionClick && {
+      ref: descriptionRef,
+      [PRESSABLE_CONTAINER_ATTRIBUTE]: 'true',
+      ...descriptionClickProps,
+      ...fieldFrameProps,
+    }),
+  };
+  // Plain text with no right-to-left letter keeps its written order on a
+  // right-to-left page. The direction goes on an inner span, so the label's
+  // alignment and its marker still follow the page. A hidden label has no
+  // visual order to keep, so its text stays as the caller wrote it.
+  const labelText = isLabelHidden ? label : withTextDirection(label);
+  const descriptionText = isLabelHidden
+    ? description
+    : withTextDirection(description);
   const labelContent = (
     <>
       {labelIcon && renderIconSlot(labelIcon, {size: 'sm', color: 'inherit'})}
-      {label}
+      {labelText}
       {statusText && (
         <span {...stylex.props(styles.optionalRequired)}>
           <span aria-hidden="true"> ∙ </span>
@@ -378,17 +391,26 @@ export function FieldLabel({
         isLabelHidden && styles.labelGroupHidden,
       )}>
       {labelWithHelp}
-      <span
-        ref={forwardsDescriptionClick ? descriptionRef : undefined}
-        id={descriptionID}
-        {...(forwardsDescriptionClick ? descriptionClickProps : undefined)}
-        {...stylex.props(
-          styles.description,
-          forwardsDescriptionClick && styles.descriptionClickable,
-          isLabelHidden && styles.srOnly,
-        )}>
-        {description}
-      </span>
+      {isLabelHidden ? (
+        <span
+          {...descriptionProps}
+          {...stylex.props(
+            styles.description,
+            forwardsDescriptionClick && styles.descriptionClickable,
+            styles.srOnly,
+          )}>
+          {descriptionText}
+        </span>
+      ) : (
+        <Text
+          {...descriptionProps}
+          type="supporting"
+          xstyle={
+            forwardsDescriptionClick ? styles.descriptionClickable : undefined
+          }>
+          {descriptionText}
+        </Text>
+      )}
     </div>
   );
 }

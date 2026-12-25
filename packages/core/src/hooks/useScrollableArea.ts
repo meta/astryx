@@ -33,24 +33,36 @@ import {attachScrollKeyboardDelegation} from './scrollKeyboardDelegation';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {mergeProps} from '../utils/mergeProps';
 import {mergeRefs} from '../utils/mergeRefs';
-import {observeResize} from '../utils/sharedResizeObserver';
+import {
+  observeResizeAfterLayout,
+  splitFirstResizeDelivery,
+} from '../utils/sharedResizeObserver';
 import {
   getLogicalAxisMapping,
+  isScrollCapableOverflow,
   measureLogicalOverflowGeometry,
   measureLogicalScrollAxis,
   measureLogicalScrollPosition,
   type LogicalAxisMapping,
   type LogicalOverflowGeometry,
 } from './scrollGeometry';
+import {publishScrollGeometry} from './scrollGeometrySubscriptions';
 import {
   registerScrollOwner,
   unregisterScrollOwner,
 } from './scrollOwnerRegistry';
 
+/** Logical axis or axes where native scrolling is requested. */
 export type ScrollAxis = 'inline' | 'block' | 'both';
+/** Whether effective axes pass scroll gestures to ancestors at an edge. */
 export type ScrollOverscroll = 'allow' | 'contain';
+/** Whether a fitting viewport deliberately remains a Sticky containing boundary. */
 export type ScrollStickyContainment = 'whenScrollable' | 'always';
 
+/**
+ * Where keyboard scrolling is reached: caller-owned content, a named viewport,
+ * or a named viewport that delegates forward Tab entry into its content.
+ */
 export type ScrollKeyboardAccess =
   | {owner: 'content'}
   | {owner: 'viewport'; label: string; role?: 'group' | 'region'}
@@ -60,21 +72,27 @@ export type ScrollKeyboardAccess =
       role?: 'group' | 'region';
     };
 
+/** Effective ownership and logical edge state for one requested axis. */
 export interface ScrollAxisState {
   isScrollable: boolean;
   atStart: boolean;
   atEnd: boolean;
 }
 
+/** Per-axis effective scroll state published by the hook. */
 export interface ScrollableAreaState {
   inline: ScrollAxisState;
   block: ScrollAxisState;
 }
 
 export interface UseScrollableAreaOptions {
+  /** Logical axis or axes where scrolling is allowed. */
   axis: ScrollAxis;
+  /** Keyboard reachability owner; a named viewport joins the tab order while effective. */
   keyboardAccess: ScrollKeyboardAccess;
+  /** Edge propagation on effective axes. @default 'allow' */
   overscroll?: ScrollOverscroll;
+  /** Sticky containment while fitting. @default 'whenScrollable' */
   stickyContainment?: ScrollStickyContainment;
 }
 
@@ -119,6 +137,52 @@ const styles = stylex.create({
   ) => ({overflowX, overflowY}),
 });
 
+/**
+ * The inline declarations of an ancestor that change what the hook measures
+ * without changing a box: the axis mapping, and whether the boxes exist. A
+ * size change reaches the hook through the resize observers whatever caused
+ * it.
+ */
+const ANCESTOR_STYLE_PROPERTIES = [
+  'direction',
+  'writing-mode',
+  'display',
+  'visibility',
+  'content-visibility',
+] as const;
+
+function inlineDeclaration(
+  cssText: string | null,
+  property: string,
+): string | null {
+  if (cssText == null || !cssText.includes(property)) {
+    return null;
+  }
+  const match = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]*)`, 'i').exec(
+    cssText,
+  );
+  return match == null ? null : match[1].trim();
+}
+
+/**
+ * Whether an ancestor's `style` attribute changed a declaration the
+ * measurement depends on (ANCESTOR_STYLE_PROPERTIES), between its old and new
+ * text.
+ */
+function inlineStyleChangesMapping(
+  before: string | null,
+  after: string | null,
+): boolean {
+  if (before === after) {
+    return false;
+  }
+  return ANCESTOR_STYLE_PROPERTIES.some(
+    property =>
+      inlineDeclaration(before, property) !==
+      inlineDeclaration(after, property),
+  );
+}
+
 function axisIsRequested(requested: ScrollAxis, axis: 'inline' | 'block') {
   return requested === axis || requested === 'both';
 }
@@ -139,6 +203,21 @@ function overflowEqual(
   b: LogicalOverflowGeometry,
 ): boolean {
   return a.inline === b.inline && a.block === b.block;
+}
+
+/**
+ * React renders a component again for a same-value update that follows the
+ * component's own update, and only then bails out.
+ */
+function setIfChanged(
+  last: {current: boolean},
+  set: (value: boolean) => void,
+  value: boolean,
+): void {
+  if (last.current !== value) {
+    last.current = value;
+    set(value);
+  }
 }
 
 function mappingsEqual(a: LogicalAxisMapping, b: LogicalAxisMapping): boolean {
@@ -187,10 +266,88 @@ function useStableComposedRef(
   );
 }
 
+// Each classic scrollbar's thickness plus the border beyond it, for the
+// scroll-edge fade's mask (scrollEdgeFade.ts): the vertical one, then the
+// horizontal one.
+const SCROLLBAR_VARS = ['--_scroll-bar-x', '--_scroll-bar-y'] as const;
+
+/**
+ * Writes where the viewport's classic scrollbars are onto the viewport, so the
+ * fade's mask keeps them crisp. An overlay scrollbar takes no space and
+ * measures 0. The values are browser geometry, not rendered state, so the hook
+ * writes them on its own node and React never renders for them. Unchanged
+ * values are not written again.
+ */
+function writeScrollbarSizes(
+  viewport: HTMLElement,
+  computedStyle: CSSStyleDeclaration,
+): void {
+  // jsdom and a hidden viewport report no geometry; NaN reads as 0.
+  const border = (side: 'Top' | 'Right' | 'Bottom' | 'Left') =>
+    parseFloat(computedStyle[`border${side}Width`]) || 0;
+  // Past the client area and the start border: a classic scrollbar and the
+  // border beyond it. With no classic scrollbar only that border is left,
+  // and the size is 0.
+  const strip = (
+    outer: number,
+    inner: number,
+    start: 'Top' | 'Right' | 'Left',
+    end: 'Bottom' | 'Right' | 'Left',
+  ) => {
+    const size = outer - inner - border(start);
+    return size > border(end) ? size : 0;
+  };
+  // A vertical scrollbar sits on the left in RTL.
+  const isRtl = computedStyle.direction === 'rtl';
+  const sizes = [
+    strip(
+      viewport.offsetWidth,
+      viewport.clientWidth,
+      isRtl ? 'Right' : 'Left',
+      isRtl ? 'Left' : 'Right',
+    ),
+    // A horizontal scrollbar shows only when the x overflow can scroll and
+    // the content is wider than the box. Other viewports skip the height read.
+    isScrollCapableOverflow(computedStyle.overflowX) &&
+    viewport.scrollWidth > viewport.clientWidth
+      ? strip(viewport.offsetHeight, viewport.clientHeight, 'Top', 'Bottom')
+      : 0,
+  ];
+  SCROLLBAR_VARS.forEach((name, index) => {
+    const value = `${sizes[index]}px`;
+    if (viewport.style.getPropertyValue(name) !== value) {
+      viewport.style.setProperty(name, value);
+    }
+  });
+}
+
+/** Inline style text without the scrollbar variables the hook writes. */
+const withoutScrollbarSizes = (style: string | null) =>
+  (style ?? '').replace(/\s*--_scroll-bar-[xy]:[^;]*;?/g, '').trim();
+
+function clearScrollbarSizes(viewport: HTMLElement): void {
+  for (const name of SCROLLBAR_VARS) {
+    viewport.style.removeProperty(name);
+  }
+}
+
 /**
  * Adds axis-aware scroll behavior to caller-owned viewport and content boxes.
  * The returned prop getters compose refs and preserve caller props, so spread
  * order cannot detach measurement or override behavior-owned accessibility.
+ *
+ * @example
+ * ```
+ * const {getViewportProps, getContentProps, state} = useScrollableArea({
+ *   axis: 'block',
+ *   keyboardAccess: {owner: 'viewport', label: 'Activity history'},
+ * });
+ * return (
+ *   <div {...getViewportProps({xstyle: styles.viewport})}>
+ *     <div {...getContentProps()}>{children}</div>
+ *   </div>
+ * );
+ * ```
  */
 export function useScrollableArea({
   axis,
@@ -204,11 +361,41 @@ export function useScrollableArea({
   const [overflow, setOverflow] =
     useState<LogicalOverflowGeometry>(INITIAL_OVERFLOW);
   const [mapping, setMapping] = useState<LogicalAxisMapping>(INITIAL_MAPPING);
+  const [isViewportFocused, setViewportFocused] = useState(false);
+  const viewportFocusedRef = useRef(false);
   const stateRef = useRef<ScrollableAreaState>(INITIAL_STATE);
   const measureRef = useRef<(() => void) | null>(null);
 
   const viewportRef = useCallback((node: HTMLElement | null) => {
     setViewport(current => (current === node ? current : node));
+    if (node == null) {
+      return;
+    }
+    const syncFocus = () => {
+      // Only a viewport with no scrollable axis reads this state, and the
+      // measurement that ends its scrolling reads focus again, so a scrollable
+      // one can skip the render.
+      const {inline, block} = stateRef.current;
+      if (inline.isScrollable || block.isScrollable) {
+        return;
+      }
+      setIfChanged(
+        viewportFocusedRef,
+        setViewportFocused,
+        node.ownerDocument.activeElement === node,
+      );
+    };
+    syncFocus();
+    node.addEventListener('focusin', syncFocus);
+    node.addEventListener('focusout', syncFocus);
+    // React runs this cleanup instead of calling the ref with null, so the
+    // viewport state has to clear here as well.
+    return () => {
+      node.removeEventListener('focusin', syncFocus);
+      node.removeEventListener('focusout', syncFocus);
+      setIfChanged(viewportFocusedRef, setViewportFocused, false);
+      setViewport(null);
+    };
   }, []);
   const contentRef = useCallback((node: HTMLElement | null) => {
     setContent(current => (current === node ? current : node));
@@ -225,6 +412,9 @@ export function useScrollableArea({
 
     let frame: number | null = null;
     let isActive = true;
+    // Before the first resize notification, a signal reads nothing: the
+    // layout that the notification follows includes the change.
+    let isLaidOut = false;
     // What the last full measurement read from computed style and geometry.
     // A scroll changes neither, so the scroll path reuses them.
     let measuredMapping = INITIAL_MAPPING;
@@ -237,6 +427,8 @@ export function useScrollableArea({
         statesEqual(current, nextState) ? current : nextState,
       );
     };
+    let hasContentInvalidation = true;
+    let hasLayoutInvalidation = true;
 
     // Measures now; `measure` is the frame callback that also clears the
     // pending frame. The same-commit remeasure below calls this one, so a frame
@@ -271,6 +463,17 @@ export function useScrollableArea({
         return;
       }
 
+      // Focus events do not always reach the viewport (Chromium fires none
+      // while the page lacks system focus), and this commit may drop the tab
+      // stop that keeps focus here. A scrollable viewport never reads it.
+      if (!inline.isScrollable && !block.isScrollable) {
+        setIfChanged(
+          viewportFocusedRef,
+          setViewportFocused,
+          viewport.ownerDocument.activeElement === viewport,
+        );
+      }
+
       const nextOverflow = {
         inline: inlineOverflow,
         block: blockOverflow,
@@ -280,15 +483,24 @@ export function useScrollableArea({
       measuredOverflow = nextOverflow;
       // Measured DOM geometry decides whether the viewport becomes a CSS
       // scroll container.
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- a viewport that scrolls from its first frame measures in the layout effect, so its tab stop renders before that frame paints
       setOverflow(current =>
         overflowEqual(current, nextOverflow) ? current : nextOverflow,
       );
-      // The measured DOM state is the hook's output.
       publish(nextState);
+      publishScrollGeometry(
+        viewport,
+        hasContentInvalidation,
+        hasLayoutInvalidation,
+      );
+      hasContentInvalidation = false;
+      hasLayoutInvalidation = false;
       // A writing-mode change remaps the behavior-owned physical CSS.
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- as setOverflow above
       setMapping(current =>
         mappingsEqual(current, nextMapping) ? current : nextMapping,
       );
+      writeScrollbarSizes(viewport, computedStyle);
     };
 
     const measure = () => {
@@ -297,7 +509,7 @@ export function useScrollableArea({
     };
 
     const scheduleMeasure = () => {
-      if (!isActive || frame != null) {
+      if (!isActive || !isLaidOut || frame != null) {
         return;
       }
       frame = window.requestAnimationFrame(measure);
@@ -310,8 +522,8 @@ export function useScrollableArea({
     // appears or goes away, or the offset sign does not match the writing
     // direction), it schedules the full measurement.
     const onScroll = () => {
-      if (!isActive || frame != null) {
-        // A full measurement is already pending for this frame.
+      if (!isActive || !isLaidOut || frame != null) {
+        // The first measurement, or a full one for this frame, is pending.
         return;
       }
       const current = stateRef.current;
@@ -355,13 +567,109 @@ export function useScrollableArea({
       if (next !== current) {
         publish(next);
       }
+      publishScrollGeometry(viewport);
     };
 
+    const scheduleContentMeasure = () => {
+      hasContentInvalidation = true;
+      scheduleMeasure();
+    };
+    const scheduleLayoutMeasure = () => {
+      hasLayoutInvalidation = true;
+      scheduleContentMeasure();
+    };
+    // An ancestor's inline style reaches the measurement two ways: through the
+    // viewport's or the content's box, which the resize observers report, or
+    // through the axis mapping and the boxes' existence. So an ancestor's
+    // `style` mutation counts only when one of those declarations changed.
+    // A surface that moves under a finger writes its transform on every input
+    // sample; measuring on each of those forced a style recalculation and a
+    // layout every frame of the drag.
+    const isUnmappedAncestorStyle = (record: MutationRecord) => {
+      const target = record.target;
+      return (
+        record.type === 'attributes' &&
+        record.attributeName === 'style' &&
+        target instanceof Element &&
+        !viewport.contains(target) &&
+        !content.contains(target) &&
+        !inlineStyleChangesMapping(
+          record.oldValue,
+          target.getAttribute('style'),
+        )
+      );
+    };
+    // A change below the content root, such as a mounted row, is content
+    // only. A change to the content root, the viewport or an ancestor can
+    // change how mounted content fits.
+    // A style change that only the hook's scrollbar writes made needs no
+    // measurement. Then the batch's first old style text and the current text
+    // differ only in those variables.
+    const onMutations = (records: MutationRecord[]) => {
+      const viewportStyle = records.find(
+        record =>
+          record.target === viewport && record.attributeName === 'style',
+      );
+      const isOwnWrite =
+        viewportStyle != null &&
+        withoutScrollbarSizes(viewportStyle.oldValue) ===
+          withoutScrollbarSizes(viewport.getAttribute('style'));
+      const counted = records.filter(
+        record =>
+          !isUnmappedAncestorStyle(record) &&
+          !(
+            isOwnWrite &&
+            record.target === viewport &&
+            record.attributeName === 'style'
+          ),
+      );
+      if (counted.length === 0) {
+        return;
+      }
+      if (
+        counted.some(
+          record =>
+            record.target === content || !content.contains(record.target),
+        )
+      ) {
+        scheduleLayoutMeasure();
+      } else {
+        scheduleContentMeasure();
+      }
+    };
+    // The effect runs in React's commit, where a read forces a style and
+    // layout pass before the browser's own. So the first measurement waits
+    // for the first resize notification, which comes after the browser lays
+    // the viewport or the content out. A viewport that keeps its sticky
+    // containment measures in the commit instead (below).
+    const onResize = splitFirstResizeDelivery(() => {
+      isLaidOut = true;
+      measureNow();
+    }, scheduleLayoutMeasure);
     registerScrollOwner(viewport, stateRef.current);
     measureRef.current = measureNow;
-    measure();
-    const stopObservingViewport = observeResize(viewport, scheduleMeasure);
-    const stopObservingContent = observeResize(content, scheduleMeasure);
+    // A viewport that keeps its sticky containment scrolls from its first
+    // frame, and a scroller must be a tab stop while it overflows. So it
+    // measures here, once, before that frame paints. Every other viewport
+    // clips until it is measured, and reads nothing here.
+    if (stickyContainment === 'always') {
+      isLaidOut = true;
+      measureNow();
+    }
+    const stopObservingViewport = observeResizeAfterLayout(viewport, onResize);
+    // A content box that another observer already watches sends no first
+    // notification; the viewport's own registration covers that.
+    const stopObservingContent = observeResizeAfterLayout(content, entry => {
+      if (entry != null) {
+        onResize();
+      }
+    });
+    if (stopObservingViewport == null) {
+      // No ResizeObserver exists, so nothing reports a layout. The viewport
+      // is measured at once, and again in the next frame.
+      onResize();
+      scheduleLayoutMeasure();
+    }
 
     viewport.addEventListener('scroll', onScroll, {passive: true});
     window.addEventListener('resize', scheduleMeasure);
@@ -377,10 +685,11 @@ export function useScrollableArea({
     const mutationObserver =
       typeof MutationObserver === 'undefined'
         ? null
-        : new MutationObserver(scheduleMeasure);
+        : new MutationObserver(onMutations);
     mutationObserver?.observe(viewport, {
       attributes: true,
       attributeFilter: ['class', 'dir', 'hidden', 'style'],
+      attributeOldValue: true,
     });
     mutationObserver?.observe(content, {
       attributes: true,
@@ -394,20 +703,24 @@ export function useScrollableArea({
       mutationObserver?.observe(ancestor, {
         attributes: true,
         attributeFilter: ['class', 'dir', 'hidden', 'style'],
+        attributeOldValue: true,
       });
       ancestor = ancestor.parentElement;
     }
 
+    // A font that loads after layout changes the content's size, and the
+    // event reports it. Chromium updates style and layout when a script reads
+    // `fonts.ready`, so the effect does not read it.
     const fonts = document.fonts;
-    fonts?.addEventListener?.('loadingdone', scheduleMeasure);
-    void fonts?.ready.then(scheduleMeasure);
+    fonts?.addEventListener?.('loadingdone', scheduleLayoutMeasure);
 
     return () => {
       isActive = false;
       measureRef.current = null;
       unregisterScrollOwner(viewport);
-      stopObservingViewport();
-      stopObservingContent();
+      clearScrollbarSizes(viewport);
+      stopObservingViewport?.();
+      stopObservingContent?.();
       mutationObserver?.disconnect();
       viewport.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', scheduleMeasure);
@@ -417,17 +730,17 @@ export function useScrollableArea({
       viewport.removeEventListener('animationend', scheduleMeasure);
       content.removeEventListener('transitionend', scheduleMeasure);
       content.removeEventListener('animationend', scheduleMeasure);
-      fonts?.removeEventListener?.('loadingdone', scheduleMeasure);
+      fonts?.removeEventListener?.('loadingdone', scheduleLayoutMeasure);
       if (frame != null) {
         window.cancelAnimationFrame(frame);
       }
     };
-  }, [axis, content, viewport]);
+  }, [axis, content, stickyContainment, viewport]);
 
   // The first measure runs before an overflowing axis can scroll (it is
   // `clip` until then). So when an axis gains overflow, or the axis mapping
   // changes, measure again in the same commit. Then the viewport is a tab
-  // stop from the first frame it scrolls (AST-025). Do this only on a gain:
+  // stop from the first frame it scrolls. Do this only on a gain:
   // content that fits only when a scrollbar takes space would flip in one
   // commit. A loss waits for the next frame.
   const previousOverflowRef = useRef<LogicalOverflowGeometry>(INITIAL_OVERFLOW);
@@ -439,13 +752,23 @@ export function useScrollableArea({
     const hasGainedOverflow =
       (overflow.inline && !previous.inline) ||
       (overflow.block && !previous.block);
-    const hasRemapped = mapping !== previousMappingRef.current;
+    // Only a change of physical axis moves the scrollbar gutter. A reversed
+    // direction alone changes no geometry, and the pass that read it already
+    // used it.
+    const previousMapping = previousMappingRef.current;
+    const hasRemapped =
+      mapping.inline !== previousMapping.inline ||
+      mapping.block !== previousMapping.block;
     previousOverflowRef.current = overflow;
     previousMappingRef.current = mapping;
-    if (hasGainedOverflow || hasRemapped) {
+    // A viewport that keeps its sticky containment scrolls before it is
+    // measured, so gaining overflow changes none of its geometry.
+    const isGainRemeasured =
+      hasGainedOverflow && stickyContainment !== 'always';
+    if (isGainRemeasured || hasRemapped) {
       measureRef.current?.();
     }
-  }, [overflow, mapping]);
+  }, [overflow, mapping, stickyContainment]);
 
   const state = useMemo<ScrollableAreaState>(
     () => ({
@@ -512,12 +835,13 @@ export function useScrollableArea({
           ),
         ),
       ) as ScrollableElementProps<E>;
-      const viewportIsKeyboardOwner = keyboardAccess.owner !== 'content';
-      const keepsProgrammaticFocus =
-        (!viewportIsKeyboardOwner || !hasEffectiveAxis) &&
-        viewport != null &&
-        typeof document !== 'undefined' &&
-        document.activeElement === viewport;
+      // Focus state is stale while an axis scrolls, so until an axis change is
+      // measured, the last measured scrolling keeps a focused viewport's
+      // tabindex. Dropping it there blurs the viewport in Chromium.
+      const mayHoldFocus =
+        isViewportFocused ||
+        measured.inline.isScrollable ||
+        measured.block.isScrollable;
       const behaviorStyle: CSSProperties = {...styledProps.style};
       const containInline =
         overscroll === 'contain' && state.inline.isScrollable;
@@ -541,12 +865,7 @@ export function useScrollableArea({
           ? {
               role: keyboardAccess.role ?? 'group',
               'aria-label': keyboardAccess.label,
-              tabIndex:
-                viewportIsKeyboardOwner && hasEffectiveAxis
-                  ? 0
-                  : keepsProgrammaticFocus
-                    ? -1
-                    : undefined,
+              tabIndex: hasEffectiveAxis ? 0 : mayHoldFocus ? -1 : undefined,
             }
           : {};
 
@@ -570,13 +889,14 @@ export function useScrollableArea({
     [
       axis,
       getComposedViewportRef,
+      isViewportFocused,
       keyboardAccess,
       mapping,
+      measured,
       overflow,
       overscroll,
       state,
       stickyContainment,
-      viewport,
     ],
   );
 
@@ -584,9 +904,14 @@ export function useScrollableArea({
     <E extends HTMLElement>(
       props: ScrollableElementProps<E> = {},
     ): ScrollableElementProps<E> => {
+      const {xstyle, ...domProps} = props;
+      const styledProps = mergeProps(
+        domProps,
+        stylex.props(xstyle),
+      ) as ScrollableElementProps<E>;
       const result: ScrollableElementProps<E> = {
-        ...props,
-        ref: getComposedContentRef(props.ref),
+        ...styledProps,
+        ref: getComposedContentRef(styledProps.ref),
         'data-scroll-content': '',
       };
       return result;

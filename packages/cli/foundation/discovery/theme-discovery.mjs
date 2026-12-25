@@ -17,45 +17,48 @@
  */
 
 import * as fs from 'node:fs';
-import {createRequire} from 'node:module';
 import * as path from 'node:path';
+import {createHash} from 'node:crypto';
 import {lowerDoc} from '../doc-compiler/compile.mjs';
 import {packageSource} from '../doc-compiler/source.mjs';
-import {CLI_ROOT} from '../fs/paths.mjs';
+import {CLI_ROOT, realDir} from '../fs/paths.mjs';
+import {persistedGather} from '../fs/gather-cache.mjs';
+import {EXACT_CODEC} from '../fs/exact-codec.mjs';
 import {listDirEntries} from '../fs/listing-cache.mjs';
 import {formatCliCommand} from '../env/package-manager.mjs';
 import {LOCAL_THEME_ROOT} from '../config/theme-state.mjs';
 import {assertWithin, PathSafetyError} from '../fs/path-safety.mjs';
+import {THEME_MODULE_EXTENSIONS} from './theme-module-extensions.mjs';
+import {jscodeshift} from '../runtime/lazy-dependencies.mjs';
+import {compareText} from '../text/compare-text.mjs';
+import {currentNonCoreBase} from '../bases/state.mjs';
+import {
+  descriptorStoreKey,
+  isIgnoredThemeEntry,
+  readDescriptorSource,
+  readStaticDescriptorValue,
+  STATIC_DESCRIPTOR_TYPES,
+} from './static-descriptor.mjs';
+export {
+  descriptorStoreKey,
+  isIgnoredThemeEntry,
+  readDescriptorSource,
+  readStaticDescriptorValue,
+  STATIC_DESCRIPTOR_TYPES,
+};
 
 export const BUNDLED_THEME_PACKAGE = '@astryxdesign/cli';
+
+/**
+ * The theme a project starts with when it has none: the package `init`
+ * installs and the build playbook tells such a project to add.
+ */
+export const STARTER_THEME = Object.freeze({
+  slug: 'neutral',
+  package: '@astryxdesign/theme-neutral',
+});
 export const THEMES_DIR = path.join(CLI_ROOT, 'assets', 'templates', 'themes');
 export const THEME_DOC_SUFFIX = '.doc.mjs';
-
-const require = createRequire(import.meta.url);
-
-/** @type {typeof import('@babel/parser') | undefined} */
-let babelParser;
-/** @type {any} */
-let jscodeshiftApi;
-
-/**
- * The descriptor parser, loaded when the first descriptor is read.
- * @returns {typeof import('@babel/parser')}
- */
-function descriptorParser() {
-  babelParser ??= require('@babel/parser');
-  return /** @type {typeof import('@babel/parser')} */ (babelParser);
-}
-
-/**
- * The theme source parser, loaded when the first integration theme source is
- * checked. Bundled themes never need it.
- * @returns {any}
- */
-function sourceParser() {
-  jscodeshiftApi ??= require('jscodeshift');
-  return jscodeshiftApi;
-}
 
 /**
  * @typedef {object} DiscoveredTheme
@@ -75,6 +78,8 @@ function sourceParser() {
  * @property {string} sourceDir absolute directory holding this theme's files
  * @property {boolean} bundled
  * @property {string} docPath absolute descriptor path
+ * @property {{export: string, from: string, themeProp?: string, modeProp?: string}} [provider] the component the
+ *   owning integration's manifest names as the one that wires its themes
  */
 
 /**
@@ -114,14 +119,7 @@ function resolveThemePath(value, root, label) {
   }
 }
 
-export const THEME_MODULE_EXTENSIONS = [
-  '.mjs',
-  '.js',
-  '.mts',
-  '.ts',
-  '.tsx',
-  '.jsx',
-];
+export {THEME_MODULE_EXTENSIONS};
 
 /** A theme directory's name: lower-kebab, starting with a letter. */
 export const THEME_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u;
@@ -175,12 +173,39 @@ class ThemeRuntimeExportError extends Error {}
  * Every string specifier a module imports, re-exports, or imports dynamically.
  * @param {string} file
  * @param {any} jscodeshift
+ * @param {{withRequire?: boolean}} [options] `withRequire`: also
+ *   `require('./x')` and TypeScript `import x = require('./x')`
  * @returns {string[]}
  */
-function moduleSpecifiers(file, jscodeshift) {
+function moduleSpecifiers(file, jscodeshift, {withRequire = false} = {}) {
   const parser = /\.(?:ts|tsx|mts|cts)$/u.test(file) ? 'tsx' : 'babel';
-  const j = jscodeshift.withParser(parser);
-  const root = j(fs.readFileSync(file, 'utf-8'));
+  const text = fs.readFileSync(file, 'utf-8');
+  // A module's specifiers follow from its text: one parse per text read
+  // (a command reads the same built theme module several times).
+  const key = `${parser}\0${withRequire}\0${createHash('sha256').update(text).digest('hex')}`;
+  const known = SPECIFIERS.get(key);
+  if (known) return [...known];
+  const found = parsedSpecifiers(text, jscodeshift.withParser(parser), {
+    withRequire,
+  });
+  if (SPECIFIERS.size >= 256) SPECIFIERS.clear();
+  SPECIFIERS.set(key, found);
+  return [...found];
+}
+
+/** The specifiers each module text read names, by parser, mode and text. @type {Map<string, string[]>} */
+const SPECIFIERS = new Map();
+
+/**
+ * The module specifiers a module's text names (imports, re-exports,
+ * import() calls, and with `withRequire` require() calls).
+ * @param {string} text
+ * @param {any} j jscodeshift with its parser
+ * @param {{withRequire: boolean}} options
+ * @returns {string[]}
+ */
+function parsedSpecifiers(text, j, {withRequire}) {
+  const root = j(text);
   /** @type {string[]} */
   const specifiers = [];
   root.find(j.ImportDeclaration).forEach((/** @type {any} */ importPath) => {
@@ -213,6 +238,23 @@ function moduleSpecifiers(file, jscodeshift) {
       specifiers.push(importPath.node.source.value);
     }
   });
+  if (withRequire) {
+    // CommonJS `require('./x')` and TypeScript `import x = require('./x')`.
+    root.find(j.CallExpression).forEach((/** @type {any} */ callPath) => {
+      const {callee, arguments: args} = callPath.node;
+      if (
+        callee?.type === 'Identifier' &&
+        callee.name === 'require' &&
+        typeof args?.[0]?.value === 'string'
+      )
+        specifiers.push(args[0].value);
+    });
+    root.find(j.TSImportEqualsDeclaration).forEach((/** @type {any} */ p) => {
+      const ref = p.node.moduleReference;
+      const value = ref?.expression?.value ?? ref?.argument?.value;
+      if (typeof value === 'string') specifiers.push(value);
+    });
+  }
 
   return specifiers;
 }
@@ -220,10 +262,12 @@ function moduleSpecifiers(file, jscodeshift) {
 /**
  * Every module a theme source file imports or re-exports, as written.
  * @param {string} file
+ * @param {{withRequire?: boolean}} [options] `withRequire`: also
+ *   `require('./x')` and TypeScript `import x = require('./x')`.
  * @returns {string[]}
  */
-export function themeFileImports(file) {
-  return moduleSpecifiers(file, sourceParser());
+export function themeFileImports(file, options = {}) {
+  return moduleSpecifiers(file, jscodeshift(), options);
 }
 
 /**
@@ -520,96 +564,6 @@ function moduleExportsName(
 }
 
 /**
- * An expression without the parentheses around it.
- * @param {any} node
- * @returns {any}
- */
-function unparenthesized(node) {
-  let current = node;
-  while (current?.type === 'ParenthesizedExpression') {
-    current = current.expression;
-  }
-  return current;
-}
-
-/**
- * Convert one static literal used by ThemeDoc. Theme descriptors intentionally
- * contain data only so synchronous bundled-theme APIs stay synchronous.
- * @param {any} node
- * @param {string} label
- * @returns {string | boolean}
- */
-function staticThemeValue(node, label) {
-  if (node?.type === 'StringLiteral' || node?.type === 'BooleanLiteral') {
-    return node.value;
-  }
-  throw new Error(
-    `${label} must use static string and boolean values in its default export.`,
-  );
-}
-
-/**
- * Convert one static literal of a data descriptor (an icon definition): a
- * string, a boolean, or an array or plain object of those.
- * @param {any} node
- * @param {string} label
- * @returns {unknown}
- */
-function staticDataValue(node, label) {
-  if (node?.type === 'StringLiteral' || node?.type === 'BooleanLiteral') {
-    return node.value;
-  }
-  if (node?.type === 'ArrayExpression') {
-    return node.elements.map((/** @type {any} */ element) =>
-      staticDataValue(unparenthesized(element), label),
-    );
-  }
-  if (node?.type === 'ObjectExpression') {
-    return staticObject(node, label, staticDataValue);
-  }
-  throw new Error(
-    `${label} must use static strings, booleans, arrays, and objects in its default export.`,
-  );
-}
-
-/**
- * A static object literal, every value converted by `convert`.
- * @param {any} object
- * @param {string} label
- * @param {(node: any, label: string) => unknown} convert
- * @returns {Record<string, any>}
- */
-function staticObject(object, label, convert) {
-  /** @type {Record<string, any>} */
-  const value = {};
-  for (const property of object.properties) {
-    if (property.type !== 'ObjectProperty' || property.computed) {
-      throw new Error(`${label} must contain only static object properties.`);
-    }
-    const key =
-      property.key.type === 'Identifier'
-        ? property.key.name
-        : property.key.type === 'StringLiteral'
-          ? property.key.value
-          : null;
-    if (key === null) {
-      throw new Error(`${label} has an invalid property name.`);
-    }
-    if (Object.hasOwn(value, key)) {
-      throw new Error(`${label} declares "${key}" more than once.`);
-    }
-    // Defined, not assigned, so `__proto__` stays a key the parser rejects.
-    Object.defineProperty(value, key, {
-      value: convert(unparenthesized(property.value), label),
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-  }
-  return value;
-}
-
-/**
  * How messages about a theme descriptor name it.
  * @param {string} docPath
  * @param {string} owner
@@ -643,13 +597,6 @@ function readThemeDoc(docPath, owner) {
 }
 
 /**
- * Descriptor reads in this process, by path and label, reused while the file
- * keeps its size and mtime.
- * @type {Map<string, {size: number, mtimeMs: number, read: {value: Record<string, any>} | {error: unknown}}>}
- */
-const descriptorReads = new Map();
-
-/**
  * The static value a theme descriptor default-exports, read from its source
  * without executing it. Throws when the file is not one static ThemeDoc
  * object.
@@ -659,381 +606,6 @@ const descriptorReads = new Map();
  */
 export function readThemeDescriptorValue(docPath, label) {
   return readStaticDescriptorValue(docPath, label, 'ThemeDoc');
-}
-
-/**
- * The static value a typed descriptor default-exports, read from its source
- * without executing it. Throws when the file is not one static object typed
- * with `typeName` from `@astryxdesign/cli/authoring`. Theme and icon-set
- * descriptors share this reader.
- * @param {string} docPath
- * @param {string} label
- * @param {string} typeName the public authoring type, such as `ThemeDoc`
- * @param {{data?: boolean}} [options] `data`: also accept arrays and plain
- *   objects of static values (icon definitions)
- * @returns {Record<string, any>}
- */
-export function readStaticDescriptorValue(
-  docPath,
-  label,
-  typeName,
-  {data = false} = {},
-) {
-  const {size, mtimeMs} = fs.statSync(docPath);
-  const key = `${docPath}\0${label}\0${typeName}\0${data}`;
-  let cached = descriptorReads.get(key);
-  if (!cached || cached.size !== size || cached.mtimeMs !== mtimeMs) {
-    /** @type {{value: Record<string, any>} | {error: unknown}} */
-    let read;
-    try {
-      read = {
-        value: readDescriptorSource(
-          fs.readFileSync(docPath, 'utf-8'),
-          label,
-          typeName,
-          data,
-        ),
-      };
-    } catch (error) {
-      read = {error};
-    }
-    cached = {size, mtimeMs, read};
-    descriptorReads.set(key, cached);
-  }
-  if ('error' in cached.read) throw cached.read.error;
-  return data ? structuredClone(cached.read.value) : {...cached.read.value};
-}
-
-/**
- * @param {string} source
- * @param {string} label
- * @param {string} typeName
- * @param {boolean} [data]
- * @returns {Record<string, any>}
- */
-function readDescriptorSource(source, label, typeName, data = false) {
-  /** @type {any} */
-  let ast;
-  try {
-    ast = descriptorParser().parse(source, {
-      sourceType: 'module',
-      tokens: true,
-      createParenthesizedExpressions: true,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`${label} could not be parsed: ${message}`, {cause: error});
-  }
-
-  const statements = ast.program.body;
-  const defaults = statements.filter(
-    (/** @type {any} */ statement) =>
-      statement.type === 'ExportDefaultDeclaration',
-  );
-  const unsupported = statements.filter(
-    (/** @type {any} */ statement) =>
-      statement.type !== 'ExportDefaultDeclaration' &&
-      statement.type !== 'EmptyStatement',
-  );
-  if (unsupported.length > 0 || ast.program.directives.length > 0) {
-    throw new Error(
-      `${label} must contain only its static default-exported ${typeName} object.`,
-    );
-  }
-  const object =
-    defaults.length === 1 && unparenthesized(defaults[0].declaration);
-  if (object?.type !== 'ObjectExpression') {
-    throw new Error(
-      `${label} must default-export one static ${typeName} object.`,
-    );
-  }
-  if (!declaresDocType(ast, defaults[0], typeName)) {
-    throw new Error(
-      `${label} must declare its public ${typeName} type from @astryxdesign/cli/authoring.`,
-    );
-  }
-
-  return staticObject(object, label, data ? staticDataValue : staticThemeValue);
-}
-
-/**
- * `import('@astryxdesign/cli/authoring').<typeName>`, without whitespace.
- * @param {string} typeName
- */
-const authoringTypeRe = typeName =>
-  new RegExp(
-    String.raw`^import\((['"])@astryxdesign\/cli\/authoring\1\)\.${typeName}$`,
-    'u',
-  );
-
-/** @param {any} comment */
-function isJsdoc(comment) {
-  return comment.type === 'CommentBlock' && comment.value.startsWith('*');
-}
-
-/** @param {string} ch */
-const isSpace = ch => ch === ' ' || ch === '\t';
-
-/**
- * The tags of one JSDoc comment, found the way TypeScript's JSDoc scanner
- * finds them: an `@` starts a tag at the start of a line (after the margin
- * `*`), or after a space and before a non-space, never inside a backtick span
- * of a tag's text. Each tag's text runs to the next tag, margins removed.
- * @param {string} value the comment's body, as Babel gives it
- * @returns {{name: string, text: string}[]}
- */
-function jsdocTags(value) {
-  const body = value.slice(1);
-  /** @type {number[]} */
-  const starts = [];
-  let lineStart = true;
-  let sawAsterisk = true;
-  let inTag = false;
-  let backticks = false;
-  for (let index = 0; index < body.length; index++) {
-    const ch = body[index];
-    if (ch === '\n' || ch === '\r') {
-      lineStart = true;
-      sawAsterisk = false;
-      backticks = false;
-      continue;
-    }
-    if (lineStart) {
-      if (isSpace(ch)) continue;
-      if (ch === '*' && !sawAsterisk) {
-        sawAsterisk = true;
-        continue;
-      }
-      lineStart = false;
-      if (ch === '@') {
-        starts.push(index);
-        inTag = true;
-        continue;
-      }
-    }
-    if (ch === '`' && inTag) {
-      backticks = !backticks;
-    } else if (
-      ch === '@' &&
-      !backticks &&
-      isSpace(body[index - 1] ?? '') &&
-      !/\s/u.test(body[index + 1] ?? ' ')
-    ) {
-      starts.push(index);
-      inTag = true;
-      backticks = false;
-    }
-  }
-  return starts.map((start, position) => {
-    const raw = body.slice(start + 1, starts[position + 1] ?? body.length);
-    const name = /^[\w$]*/u.exec(raw)?.[0] ?? '';
-    const text = raw.slice(name.length).replace(/(\r?\n)[ \t]*\*?/gu, '$1');
-    return {name, text};
-  });
-}
-
-/**
- * The braced type at the start of a tag's text, and what follows it.
- * @param {string} text
- * @returns {{type: string, rest: string} | null}
- */
-function bracedType(text) {
-  const open = text.search(/\S/u);
-  if (open === -1 || text[open] !== '{') return null;
-  let depth = 0;
-  /** @type {string | null} */
-  let quote = null;
-  for (let index = open; index < text.length; index++) {
-    const ch = text[index];
-    if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === "'" || ch === '"' || ch === '`') {
-      quote = ch;
-    } else if (ch === '{') {
-      depth++;
-    } else if (ch === '}' && --depth === 0) {
-      return {
-        type: text.slice(open + 1, index).replace(/\s+/gu, ''),
-        rest: text.slice(index + 1),
-      };
-    }
-  }
-  return null;
-}
-
-/**
- * Split a type at top-level occurrences of one operator.
- * @param {string} type
- * @param {string} operator
- */
-function splitType(type, operator) {
-  /** @type {string[]} */
-  const parts = [];
-  let depth = 0;
-  /** @type {string | null} */
-  let quote = null;
-  let last = 0;
-  for (let index = 0; index < type.length; index++) {
-    const ch = type[index];
-    if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === "'" || ch === '"' || ch === '`') {
-      quote = ch;
-    } else if ('([{<'.includes(ch)) {
-      depth++;
-    } else if (')]}>'.includes(ch)) {
-      depth--;
-    } else if (ch === operator && depth === 0) {
-      parts.push(type.slice(last, index));
-      last = index + 1;
-    }
-  }
-  parts.push(type.slice(last));
-  return parts;
-}
-
-/** @param {string} type */
-function wrappedInParens(type) {
-  if (!type.startsWith('(') || !type.endsWith(')')) return false;
-  let depth = 0;
-  for (let index = 0; index < type.length; index++) {
-    if (type[index] === '(') depth++;
-    else if (type[index] === ')' && --depth === 0) {
-      return index === type.length - 1;
-    }
-  }
-  return false;
-}
-
-/**
- * Whether a JSDoc type, whitespace removed, checks an object literal exactly
- * as `typeName` does: the type or one of its aliases, optionally
- * parenthesized, marked `!`, `?` or `=`, joined with `null` or `undefined`, or
- * intersected with `{}`.
- * @param {string} type
- * @param {Map<string, string>} aliases alias name to the type it names
- * @param {string} typeName
- * @param {Set<string>} [seen]
- * @returns {boolean}
- */
-function isDocType(type, aliases, typeName, seen = new Set()) {
-  let current = type;
-  for (;;) {
-    if (/^[!?]/u.test(current)) current = current.slice(1);
-    else if (current.endsWith('=')) current = current.slice(0, -1);
-    else if (wrappedInParens(current)) current = current.slice(1, -1);
-    else break;
-  }
-  const members = splitType(current, '|').filter(
-    member => member !== 'null' && member !== 'undefined',
-  );
-  if (members.length !== 1) return false;
-  if (members[0] !== current) {
-    return isDocType(members[0], aliases, typeName, seen);
-  }
-  const parts = splitType(current, '&').filter(part => part !== '{}');
-  if (parts.length !== 1) return false;
-  if (parts[0] !== current) return isDocType(parts[0], aliases, typeName, seen);
-  if (authoringTypeRe(typeName).test(current)) return true;
-  const named = aliases.get(current);
-  if (named === undefined || seen.has(current)) return false;
-  seen.add(current);
-  return isDocType(named, aliases, typeName, seen);
-}
-
-const AUTHORING = String.raw`(['"])@astryxdesign\/cli\/authoring\2`;
-
-/**
- * The type names the file's JSDoc binds with `@typedef` or `@import`, from any
- * JSDoc comment in the module, as TypeScript reads them.
- * @param {any[]} comments
- * @param {string} typeName
- * @returns {Map<string, string>}
- */
-function jsdocAliases(comments, typeName) {
-  /** @type {Map<string, string>} */
-  const aliases = new Map();
-  const theme = `import('@astryxdesign/cli/authoring').${typeName}`;
-  for (const comment of comments.filter(isJsdoc)) {
-    for (const tag of jsdocTags(comment.value)) {
-      if (tag.name === 'typedef') {
-        const typed = bracedType(tag.text);
-        const name = typed && /^\s*([$A-Z_a-z][$\w]*)/u.exec(typed.rest)?.[1];
-        if (typed && name) aliases.set(name, typed.type);
-      } else if (tag.name === 'import') {
-        const named = new RegExp(
-          String.raw`^\s*\{([^{}]*)\}\s*from\s*${AUTHORING}`,
-          'u',
-        ).exec(tag.text);
-        for (const specifier of named?.[1].split(',') ?? []) {
-          const match = new RegExp(
-            String.raw`^\s*(?:type\s+)?${typeName}(?:\s+as\s+([$A-Z_a-z][$\w]*))?\s*$`,
-            'u',
-          ).exec(specifier);
-          if (match) aliases.set(match[1] ?? typeName, theme);
-        }
-        const namespace = new RegExp(
-          String.raw`^\s*\*\s*as\s+([$A-Z_a-z][$\w]*)\s+from\s*${AUTHORING}`,
-          'u',
-        ).exec(tag.text)?.[1];
-        if (namespace) aliases.set(`${namespace}.${typeName}`, theme);
-      }
-    }
-  }
-  return aliases;
-}
-
-/**
- * Whether the JSDoc TypeScript reads for the default export types it as the
- * public `typeName` (such as ThemeDoc): `@type` in the last JSDoc comment between the previous
- * token and `export`, or `@type` or `@satisfies` in the last one between the
- * previous token and the opening parenthesis of a JSDoc cast of the object.
- * Line comments, strings, code spans, and JSDoc anywhere else never type it.
- * @param {any} ast parsed with tokens and parenthesized expressions
- * @param {any} exportDefault
- * @param {string} typeName
- */
-function declaresDocType(ast, exportDefault, typeName) {
-  const tokens = ast.tokens.filter(
-    (/** @type {any} */ token) => typeof token.type !== 'string',
-  );
-  const comments = ast.comments ?? [];
-  /** @param {number} start */
-  const jsdocBefore = start => {
-    const after =
-      tokens.filter((/** @type {any} */ token) => token.end <= start).at(-1)
-        ?.end ?? 0;
-    return comments
-      .filter(
-        (/** @type {any} */ comment) =>
-          isJsdoc(comment) && comment.start >= after && comment.end <= start,
-      )
-      .at(-1);
-  };
-  /** @type {Array<{comment: any, tags: string[]}>} */
-  const attached = [
-    {comment: jsdocBefore(exportDefault.start), tags: ['type']},
-  ];
-  for (
-    let node = exportDefault.declaration;
-    node.type === 'ParenthesizedExpression';
-    node = node.expression
-  ) {
-    attached.push({
-      comment: jsdocBefore(node.start),
-      tags: ['type', 'satisfies'],
-    });
-  }
-  const aliases = jsdocAliases(comments, typeName);
-  return attached.some(({comment, tags}) => {
-    if (!comment) return false;
-    const found = jsdocTags(comment.value);
-    return tags.some(name => {
-      const tag = found.find(candidate => candidate.name === name);
-      const typed = tag && bracedType(tag.text);
-      return typed != null && isDocType(typed.type, aliases, typeName);
-    });
-  });
 }
 
 /**
@@ -1160,21 +732,6 @@ function confirmedThemeSource(sourceDir, built, slug, files) {
 const THEME_SOURCE_RE = /^[$A-Z_a-z][$\w]*Theme\.(?:mjs|js|mts|ts|tsx|jsx)$/u;
 
 /**
- * Whether an entry at any depth of a themes root is outside every theme: a dot
- * entry, or a name npm never publishes (npm-packlist's defaults).
- * @param {string} name
- */
-export function isIgnoredThemeEntry(name) {
-  return (
-    name.startsWith('.') ||
-    name === 'node_modules' ||
-    name === 'CVS' ||
-    name === 'npm-debug.log' ||
-    name.endsWith('.orig')
-  );
-}
-
-/**
  * Every entry below one folder of a theme root, without following symlinks
  * and without {@link isIgnoredThemeEntry} entries.
  * @param {string} folder
@@ -1296,7 +853,7 @@ export function discoverUnmigratedThemeCopies(
     .filter(entry => entry.isDirectory() && !isIgnoredThemeEntry(entry.name))
     .map(entry => unmigratedThemeCopy(path.join(root, entry.name)))
     .filter(copy => copy !== null)
-    .sort((a, b) => a.slug.localeCompare(b.slug));
+    .sort((a, b) => compareText(a.slug, b.slug));
 }
 
 /** @param {string[]} files */
@@ -1345,15 +902,17 @@ function copiedThemeFiles(files, entry, descriptor, exportName, bundled) {
  * Discover and validate one theme root.
  * @param {string} themeRoot absolute root containing one directory per slug
  * @param {string} owner package that owns the root
- * @param {{bundled?: boolean, allowUnmigrated?: boolean}} [options] a bundled root is the CLI's own; its
+ * @param {{bundled?: boolean, allowUnmigrated?: boolean, skip?: Set<string>, progress?: {slug?: string}}} [options] a bundled root is the CLI's own; its
  *   sources are checked by the CLI's tests rather than on every read. A local
  *   root may skip released source copies until `astryx upgrade` adds descriptors.
+ *   `skip` names theme folders to leave out; `progress.slug` is set to the
+ *   folder being read, so a caller can tell which folder an error is about.
  * @returns {DiscoveredTheme[]}
  */
 export function discoverThemeDirectory(
   themeRoot,
   owner,
-  {bundled = false, allowUnmigrated = false} = {},
+  {bundled = false, allowUnmigrated = false, skip, progress} = {},
 ) {
   if (!fs.existsSync(themeRoot) || !fs.statSync(themeRoot).isDirectory()) {
     throw new Error(
@@ -1376,8 +935,20 @@ export function discoverThemeDirectory(
     entry => entry.isFile() && entry.name.endsWith(THEME_DOC_SUFFIX),
   );
   if (rootDescriptor) {
+    const stem = rootDescriptor.name
+      .slice(0, -THEME_DOC_SUFFIX.length)
+      .replace(/Theme$/, '');
+    // The folder is under the theme root on disk. The owner names that
+    // root only for the project's own local themes; a package's root is
+    // named by its path.
+    const slug =
+      stem.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase() || '<slug>';
+    const folder =
+      owner === LOCAL_THEME_ROOT
+        ? `${owner}/${slug}`
+        : path.join(themeRoot, slug).split(path.sep).join('/');
     throw new Error(
-      `Theme descriptor "${rootDescriptor.name}" for ${owner} must be inside a lower-kebab theme directory.`,
+      `Theme descriptor "${rootDescriptor.name}" for ${owner} must be inside a lower-kebab theme directory. Move that theme's files into their own folder, such as ${folder}/.`,
     );
   }
   const rootSymlink = rootEntries.find(entry => entry.isSymbolicLink());
@@ -1388,10 +959,12 @@ export function discoverThemeDirectory(
   }
   const directories = rootEntries
     .filter(entry => entry.isDirectory())
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => compareText(a.name, b.name));
 
   for (const directory of directories) {
     const slug = directory.name;
+    if (skip?.has(slug)) continue;
+    if (progress) progress.slug = slug;
     const listing = listThemeFolder(path.join(themeRoot, slug));
     const evidence = themeEvidence(listing);
     if (evidence === undefined) continue;
@@ -1486,7 +1059,7 @@ export function discoverThemeDirectory(
     const doc = readThemeDoc(docPath, owner);
     if (doc.name !== slug) {
       throw new Error(
-        `${label} names "${doc.name}" but its directory is "${slug}".`,
+        `${label} names "${doc.name}" but its directory is "${slug}". A theme's folder carries its name: move its files into a folder named "${doc.name}".`,
       );
     }
     const entry = sources[0];
@@ -1504,11 +1077,11 @@ export function discoverThemeDirectory(
           )
           .filter(file => file !== docPath),
       );
-      const jscodeshift = sourceParser();
+      const codeshift = jscodeshift();
       try {
         validateThemeModuleGraph(
           entryPath,
-          jscodeshift,
+          codeshift,
           sourceDir,
           allowedFiles,
           owner,
@@ -1519,7 +1092,7 @@ export function discoverThemeDirectory(
           !moduleExportsName(
             entryPath,
             exportName,
-            jscodeshift,
+            codeshift,
             sourceDir,
             allowedFiles,
           )
@@ -1574,6 +1147,7 @@ export function discoverThemeDirectory(
     });
   }
 
+  if (progress) progress.slug = undefined;
   return themes;
 }
 
@@ -1649,7 +1223,7 @@ export function unreadThemeFolders(themeRoot, {packageDir, packageName} = {}) {
   for (const file of modules) {
     let specifiers;
     try {
-      specifiers = moduleSpecifiers(file, sourceParser());
+      specifiers = moduleSpecifiers(file, jscodeshift());
     } catch {
       continue;
     }
@@ -1674,6 +1248,8 @@ let bundledThemeCache = null;
 
 /** @returns {DiscoveredTheme[]} */
 export function discoverBundledThemes() {
+  // Core's content shows only in a run whose base is Core.
+  if (currentNonCoreBase()) return [];
   bundledThemeCache ??= discoverThemeDirectory(
     THEMES_DIR,
     BUNDLED_THEME_PACKAGE,
@@ -1690,21 +1266,62 @@ export function discoverBundledThemes() {
  * Discover authored themes in the app's conventional local themes root.
  * @param {string} projectDir
  * @param {string} [owner]
+ * @param {{onFolderError?: (slug: string, error: Error) => void}} [options]
+ *   with `onFolderError`, a theme folder that fails validation is reported
+ *   through it and left out, so one broken folder does not hide the others
  * @returns {DiscoveredTheme[]}
  */
-export function discoverLocalThemes(projectDir, owner = LOCAL_THEME_ROOT) {
+export function discoverLocalThemes(
+  projectDir,
+  owner = LOCAL_THEME_ROOT,
+  {onFolderError} = {},
+) {
   const root = path.resolve(projectDir, owner);
   if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) return [];
-  return discoverThemeDirectory(root, owner, {allowUnmigrated: true}).map(
-    theme => ({
-      ...theme,
-      package: owner,
-      packageDir: projectDir,
-      packageExports: null,
-      source: /** @type {const} */ ('local'),
-    }),
-  );
+  /** @type {Set<string>} */
+  const skip = new Set();
+  /** @type {{slug?: string}} */
+  const progress = {};
+  let discovered;
+  for (;;) {
+    try {
+      discovered = discoverThemeDirectory(root, owner, {
+        allowUnmigrated: true,
+        skip,
+        progress,
+      });
+      break;
+    } catch (error) {
+      const slug = progress.slug;
+      if (!onFolderError || slug === undefined) throw error;
+      skip.add(slug);
+      onFolderError(
+        slug,
+        error instanceof Error ? error : new Error(String(error)),
+      );
+    }
+  }
+  return discovered.map(theme => ({
+    ...theme,
+    package: owner,
+    packageDir: projectDir,
+    packageExports: null,
+    source: /** @type {const} */ ('local'),
+  }));
 }
+
+/** An integration's discovered themes, kept exactly, with the shape they need. */
+const THEMES_CODEC = {
+  ...EXACT_CODEC,
+  valid: (/** @type {any} */ themes) =>
+    Array.isArray(themes) &&
+    themes.every(
+      theme =>
+        theme != null &&
+        typeof theme.slug === 'string' &&
+        typeof theme.exportName === 'string',
+    ),
+};
 
 /**
  * @param {import('../integrations/integrations.mjs').LoadedIntegration} integration
@@ -1712,12 +1329,21 @@ export function discoverLocalThemes(projectDir, owner = LOCAL_THEME_ROOT) {
  */
 export async function discoverIntegrationThemes(integration) {
   if (!integration.themes) return [];
-  return discoverThemeDirectory(integration.themes, integration.name).map(
-    theme => ({
-      ...theme,
-      packageDir: integration.__packageDir,
-      packageExports: integration.__packageExports,
-      source: /** @type {const} */ ('package'),
-    }),
+  const themesDir = integration.themes;
+  // Kept between runs while every file and module it read is unchanged; the
+  // live fields below are added after, as on a fresh read.
+  const found = /** @type {DiscoveredTheme[]} */ (
+    await persistedGather(
+      ['integration-themes', realDir(themesDir), integration.name ?? null],
+      async () => discoverThemeDirectory(themesDir, integration.name),
+      THEMES_CODEC,
+    )
   );
+  return found.map(theme => ({
+    ...theme,
+    packageDir: integration.__packageDir,
+    packageExports: integration.__packageExports,
+    source: /** @type {const} */ ('package'),
+    ...(integration.themeProvider ? {provider: integration.themeProvider} : {}),
+  }));
 }

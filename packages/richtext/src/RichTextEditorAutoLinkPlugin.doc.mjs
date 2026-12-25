@@ -14,7 +14,7 @@ export const docs = {
       name: 'matchers',
       type: 'LinkMatcher[]',
       description:
-        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin.',
+        'Link matchers to use. The default recognizes URLs and email addresses and opens the links in a new tab. Default: `DEFAULT_LINK_MATCHERS`. An array you pass is used instead; spread `DEFAULT_LINK_MATCHERS`, exported by @astryxdesign/richtext, into it to keep URL and email links. Build extra matchers with createLinkMatcherWithRegExp from @lexical/react/LexicalAutoLinkPlugin; their links open in the same tab unless the matcher sets a target, for example NEW_TAB_LINK_ATTRIBUTES as attributes. The URL a matcher returns must be relative or use the http, https, mailto or tel scheme, the schemes a link entered by hand may use; text whose URL does not stays text.',
       default: 'DEFAULT_LINK_MATCHERS',
     },
     {
@@ -26,12 +26,17 @@ export const docs = {
   ],
   usage: {
     description:
-      "Turns typed and pasted URLs and email addresses into links. Render it in RichTextEditor's plugins slot; it reaches the editor through the editor's Lexical composer and uses AutoLinkNode, which the editor registers by default.",
+      "Turns typed and pasted URLs and email addresses into links. Text inside a code block stays code and is never linked. Render it in RichTextEditor's plugins slot; it reaches the editor through the editor's Lexical composer and uses AutoLinkNode, which the editor registers by default.",
     bestPractices: [
       {
         guidance: true,
         description:
           'Pass it as plugins={<RichTextEditorAutoLinkPlugin />}. Its links open in a new tab, with target="_blank" and rel="noopener noreferrer" in the node.',
+      },
+      {
+        guidance: true,
+        description:
+          'To link another pattern too, pass `matchers={[...DEFAULT_LINK_MATCHERS, myMatcher]}`; `matchers={[myMatcher]}` alone links only your pattern.',
       },
       {
         guidance: false,
