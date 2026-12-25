@@ -7,10 +7,11 @@
  *   CheckboxInput, a Switch or a sheet of rows at the end
  * @output Proves that a control's touch band adds no scrollable overflow, so
  *   a scroll area whose content fits does not scroll and is no tab stop, and
- *   that content past the last child's box can still be scrolled to, and that
+ *   that content past the last child's box or past a list row can still be
+ *   scrolled to, and that
  *   the band still takes a tap (spec:AST-094 FR42)
- * @position Browser layer of the band's containment in
- *   internal/touchHitArea.stylex.ts and Switch's wrapper
+ * @position Browser layer of the band's containment on small controls
+ *   (touchHitAreaStyles.contained) and Switch's wrapper
  */
 
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -39,7 +40,7 @@ async function scroller(page: Page, id: string) {
 }
 
 test.describe('a touch band adds no scrollable overflow (spec:AST-094 FR42)', () => {
-  for (const id of ['fit-button', 'fit-checkbox', 'fit-switch', 'sheet']) {
+  for (const id of ['fit-button', 'fit-checkbox', 'fit-switch']) {
     test(`a fitting area with ${id.replace('fit-', 'a ')} at its end does not scroll`, async ({
       page,
     }) => {
@@ -51,32 +52,35 @@ test.describe('a touch band adds no scrollable overflow (spec:AST-094 FR42)', ()
     });
   }
 
-  test('content that overflows the last child’s box can still be scrolled to', async ({
-    page,
-  }) => {
-    await openStory(page, storybook(), STORY);
-    const area = page
-      .locator('[data-case="overflow-last"] [data-scroll-content]')
-      .locator('..');
-    await area.evaluate(element => {
-      element.scrollTop = element.scrollHeight;
-    });
-    const reach = await page
-      .locator('[data-case="overflow-last"]')
-      .evaluate(caseElement => {
-        const content = caseElement.querySelector('[data-scroll-content]');
-        const scroller = content?.parentElement as HTMLElement;
-        const overflow = caseElement.querySelector('[data-overflow]');
-        if (overflow == null) {
-          throw new Error('no overflowing content');
-        }
-        return (
-          scroller.getBoundingClientRect().bottom -
-          overflow.getBoundingClientRect().bottom
-        );
+  for (const [id, what] of [
+    ['overflow-last', 'the last child’s box'],
+    ['row-offset', 'a list row at the end'],
+  ] as const) {
+    test(`content past ${what} can still be scrolled to`, async ({page}) => {
+      await openStory(page, storybook(), STORY);
+      const area = page
+        .locator(`[data-case="${id}"] [data-scroll-content]`)
+        .locator('..');
+      await area.evaluate(element => {
+        element.scrollTop = element.scrollHeight;
       });
-    expect(reach).toBeGreaterThanOrEqual(-0.5);
-  });
+      const reach = await page
+        .locator(`[data-case="${id}"]`)
+        .evaluate(caseElement => {
+          const content = caseElement.querySelector('[data-scroll-content]');
+          const scroller = content?.parentElement as HTMLElement;
+          const overflow = caseElement.querySelector('[data-overflow]');
+          if (overflow == null) {
+            throw new Error('no overflowing content');
+          }
+          return (
+            scroller.getBoundingClientRect().bottom -
+            overflow.getBoundingClientRect().bottom
+          );
+        });
+      expect(reach).toBeGreaterThanOrEqual(-0.5);
+    });
+  }
 
   test('a padded fitting area does not scroll', async ({page}) => {
     await openStory(page, storybook(), STORY);

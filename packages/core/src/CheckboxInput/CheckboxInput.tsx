@@ -501,6 +501,7 @@ export function CheckboxInput({
           isLabelHidden && styles.containerLabelHidden,
           hasHitArea && styles.hitAreaHost,
           hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.contained,
           // Hover and focus reach the checkbox visual through this ancestor
           // marker rather than props, so the whole row drives it.
           !isDisabled && indicatorScope,

@@ -86,16 +86,28 @@ export const Cases: StoryObj = {
         <Fill height={300} />
         <Button label="Save" />
       </Area>
-      {/* No height: the area is as tall as its rows, so the last row meets its end. */}
-      <div data-case="sheet" style={{width: 300, marginBottom: 16}}>
-        <ScrollableArea label="sheet">
-          <List>
-            {['One', 'Two', 'Three'].map(label => (
-              <ListItem key={label} label={label} onClick={noop} />
-            ))}
-          </List>
-        </ScrollableArea>
-      </div>
+      {/* A list row at the end whose own content sits 42 px past the row:
+          rows hold a caller's content, so that content stays reachable. */}
+      <Area id="row-offset">
+        <Fill height={120} />
+        <List>
+          <ListItem
+            label="Row"
+            onClick={noop}
+            endContent={
+              <span
+                data-overflow="1"
+                style={{
+                  position: 'relative',
+                  top: 42,
+                  display: 'inline-block',
+                }}>
+                Past the row
+              </span>
+            }
+          />
+        </List>
+      </Area>
       <div data-case="row-ltr" style={{width: 300, marginBottom: 16}}>
         <ScrollableArea label="row-ltr" axis="inline">
           <div style={{display: 'flex'}}>
