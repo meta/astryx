@@ -13,7 +13,13 @@
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {Profiler, createRef, useLayoutEffect, useState} from 'react';
+import {
+  Profiler,
+  createRef,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import {describe, it, expect, beforeEach, afterEach, vi} from 'vitest';
 import {
   render,
@@ -27,13 +33,32 @@ import {Chart} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
-import {bar, candlestick, dot, line} from './marks';
+import {
+  area,
+  band,
+  bar,
+  candlestick,
+  dot,
+  dotGL,
+  follow,
+  line,
+  referenceLine,
+  trendLine,
+} from './marks';
 import {heatmapGL} from './marks/heatmapGL';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
 import {deriveLegendEntries, deriveLegendItems} from './legend';
 import type {SeriesDef} from './types';
+import {
+  ChartSeriesHighlightContext,
+  createSeriesHighlightStore,
+  resolveHighlightTarget,
+  seriesPaintOrder,
+  type ChartSeriesHighlightValue,
+} from './seriesHighlight';
 import {InternationalizationProvider} from '@astryxdesign/core';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 
 const data = [
   {month: 'Jan', revenue: 100, profit: 20},
@@ -2356,4 +2381,1501 @@ describe('Chart axis titles', () => {
       expect(target).not.toHaveAttribute('aria-describedby');
     });
   });
+});
+
+// ─── Series highlight ──────────────────────────────────────────────────────
+
+interface HighlightProbeRef {
+  current: ChartSeriesHighlightValue | null;
+}
+
+/** Reads Chart's series highlight from inside the chart, through `children`. */
+function HighlightProbe({probe}: {probe: HighlightProbeRef}) {
+  probe.current = useContext(ChartSeriesHighlightContext);
+  return null;
+}
+
+const highlightData = [
+  {x: 'a', v: 1, w: 2, hi: 3, lo: 1},
+  {x: 'b', v: 2, w: 3, hi: 4, lo: 2},
+];
+
+interface ProbeSeriesOptions {
+  type?: string;
+  label?: string;
+  color?: string;
+}
+
+/**
+ * A custom series that draws one tagged group, so a test reads each series'
+ * place in the layer without depending on a mark's own markup.
+ */
+function probeSeries(
+  name: string,
+  {type = 'line', label = name, color}: ProbeSeriesOptions = {},
+): SeriesDef {
+  return {
+    type,
+    key: name,
+    label,
+    color:
+      color ??
+      `#${(name.charCodeAt(0) * 9973).toString(16).slice(-6).padStart(6, '0')}`,
+    dataKeys: ['v'],
+    layout: {},
+    resolve: ctx =>
+      ctx.data.map((_, dataIndex) => ({
+        px: dataIndex * 10,
+        py: 10,
+        py0: 10,
+        dataIndex,
+      })),
+    render: () => <g data-probe={name} />,
+  };
+}
+
+/** A built-in mark whose output sits in a tagged group. */
+function tagged(def: SeriesDef, name: string): SeriesDef {
+  return {
+    ...def,
+    render: (resolved, ctx) => (
+      <g data-probe={name}>{def.render(resolved, ctx)}</g>
+    ),
+  };
+}
+
+function renderHighlight(
+  series: SeriesDef[],
+  props: Partial<React.ComponentProps<typeof Chart>> = {},
+) {
+  const probe: HighlightProbeRef = {current: null};
+  const view = render(
+    <Chart data={highlightData} xKey="x" series={series} legend {...props}>
+      <HighlightProbe probe={probe} />
+    </Chart>,
+  );
+  reportWidth(600);
+  return {...view, probe};
+}
+
+/** The tagged series in the order the layer paints them, bottom first. */
+function paintedOrder(container: HTMLElement): string[] {
+  return Array.from(
+    container.querySelectorAll('g[clip-path] [data-probe]'),
+    element => element.getAttribute('data-probe') ?? '',
+  );
+}
+
+/** The series group that holds the tagged series `name`. */
+function groupOf(container: HTMLElement, name: string): Element {
+  const group = container
+    .querySelector(`g[clip-path] [data-probe="${name}"]`)
+    ?.closest('g[clip-path] > g');
+  if (!group) {
+    throw new Error(`no series group for ${name}`);
+  }
+  return group;
+}
+
+function isDimmed(element: Element): boolean {
+  return getComputedStyle(element).opacity.includes('--opacity-data-dimmed');
+}
+
+function dimmedProbes(container: HTMLElement): string[] {
+  return paintedOrder(container).filter(name =>
+    isDimmed(groupOf(container, name)),
+  );
+}
+
+/** The key of the legend item whose series include `series[index]`. */
+function itemKeyFor(
+  probe: HighlightProbeRef,
+  series: readonly SeriesDef[],
+  index: number,
+): string {
+  const uid = `${index}:${series[index].key}`;
+  const item = probe.current?.items?.find(candidate =>
+    candidate.series.includes(uid),
+  );
+  if (!item) {
+    throw new Error(`no highlight item for ${uid}`);
+  }
+  return item.key;
+}
+
+describe('Chart series highlight: target, paint order and emphasis', () => {
+  it('raises the hovered item’s series above the others and dims the rest', () => {
+    const series = ['A', 'B', 'C'].map(name => probeSeries(name));
+    const {container, probe} = renderHighlight(series);
+    expect(paintedOrder(container)).toEqual(['A', 'B', 'C']);
+    expect(dimmedProbes(container)).toEqual([]);
+
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 1)),
+    );
+    expect(paintedOrder(container)).toEqual(['A', 'C', 'B']);
+    expect(dimmedProbes(container)).toEqual(['A', 'C']);
+
+    act(() => probe.current!.store.end('hover'));
+    expect(paintedOrder(container)).toEqual(['A', 'B', 'C']);
+    expect(dimmedProbes(container)).toEqual([]);
+  });
+
+  it('restores the base order after a two-series target hands off to a one-series target and clears', () => {
+    // Series 1 and 3 share a label and a color, so one item targets both.
+    const series = [
+      probeSeries('s0'),
+      probeSeries('s1', {label: 'Same', color: '#123456'}),
+      probeSeries('s2'),
+      probeSeries('s3', {label: 'Same', color: '#123456'}),
+    ];
+    const {container, probe} = renderHighlight(series);
+    const store = probe.current!.store;
+    act(() => store.start('hover', itemKeyFor(probe, series, 1)));
+    expect(paintedOrder(container)).toEqual(['s0', 's2', 's1', 's3']);
+    act(() => store.start('hover', itemKeyFor(probe, series, 2)));
+    expect(paintedOrder(container)).toEqual(['s0', 's1', 's3', 's2']);
+    act(() => store.end('hover'));
+    expect(paintedOrder(container)).toEqual(['s0', 's1', 's2', 's3']);
+  });
+
+  it.each([['A→B→C→none', [0, 1, 2, null]]] as const)(
+    'gives each step of %s the order of its own target',
+    (_, steps) => {
+      const names = ['A', 'B', 'C', 'D'];
+      const series = names.map(name => probeSeries(name));
+      const {container, probe} = renderHighlight(series);
+      for (const step of steps) {
+        act(() =>
+          step == null
+            ? probe.current!.store.end('hover')
+            : probe.current!.store.start(
+                'hover',
+                itemKeyFor(probe, series, step),
+              ),
+        );
+        expect(paintedOrder(container)).toEqual(
+          step == null
+            ? names
+            : [...names.filter((_, i) => i !== step), names[step]],
+        );
+      }
+    },
+  );
+
+  it('keeps an annotation that painted above a raised series above it', () => {
+    // A labelled reference line after two bars, and one between them.
+    const series = [
+      probeSeries('bar1', {type: 'bar'}),
+      tagged(referenceLine({y: 1, label: 'Between'}), 'between'),
+      probeSeries('bar2', {type: 'bar'}),
+      tagged(trendLine('v', {label: 'Trend'}), 'trend'),
+    ];
+    const {container, probe} = renderHighlight(series);
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 0)),
+    );
+    // bar1 rises above bar2; both annotations painted above bar1, so they stay
+    // above it, and neither dims.
+    expect(paintedOrder(container)).toEqual([
+      'bar2',
+      'bar1',
+      'between',
+      'trend',
+    ]);
+    expect(dimmedProbes(container)).toEqual(['bar2']);
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 2)),
+    );
+    expect(paintedOrder(container)).toEqual([
+      'bar1',
+      'between',
+      'bar2',
+      'trend',
+    ]);
+  });
+
+  it('gives a band that follows a line that line’s emphasis, and an unlinked band none', () => {
+    const owner = probeSeries('owner');
+    const series = [
+      tagged(band({series: follow(owner), upper: 'hi', lower: 'lo'}), 'linked'),
+      tagged(band({upper: 'hi', lower: 'lo'}), 'free'),
+      owner,
+      probeSeries('other'),
+    ];
+    const {container, probe} = renderHighlight(series);
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 3)),
+    );
+    expect(dimmedProbes(container)).toEqual(['linked', 'owner']);
+    // The linked band keeps its place; the free band painted below the target.
+    expect(paintedOrder(container)).toEqual([
+      'linked',
+      'free',
+      'owner',
+      'other',
+    ]);
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 2)),
+    );
+    expect(dimmedProbes(container)).toEqual(['other']);
+  });
+
+  it('does not apply where the highlight does not', () => {
+    const one = renderHighlight([probeSeries('only')]);
+    expect(one.probe.current?.items).toBeNull();
+    one.unmount();
+
+    const pair = [probeSeries('A'), probeSeries('B')];
+    const items = renderHighlight(pair, {
+      legend: {
+        items: [
+          {label: 'A', color: '#000000'},
+          {label: 'B', color: '#ffffff'},
+        ],
+      },
+    });
+    expect(items.probe.current?.items).toBeNull();
+    items.unmount();
+
+    // The heatmap mounts its canvas against the SVG, which jsdom cannot
+    // measure.
+    const svgProto = SVGElement.prototype as unknown as {
+      getScreenCTM?: () => unknown;
+    };
+    const addedCTM = !('getScreenCTM' in svgProto);
+    if (addedCTM) {
+      svgProto.getScreenCTM = () => null;
+    }
+    const withHeatmap = renderHighlight([
+      ...pair.map(def => ({...def})),
+      heatmapGL({
+        xKey: 'x',
+        yKey: 'x',
+        valueKey: 'v',
+        colorRange: ['#000000', '#ffffff'],
+      }),
+    ]);
+    expect(withHeatmap.probe.current?.items).toBeNull();
+    withHeatmap.unmount();
+    if (addedCTM) {
+      delete svgProto.getScreenCTM;
+    }
+
+    const noLegend = renderHighlight(
+      pair.map(def => ({...def})),
+      {
+        legend: false,
+      },
+    );
+    expect(noLegend.probe.current?.items).toBeNull();
+    const before = noLegend.container.innerHTML;
+    act(() => noLegend.probe.current!.store.start('hover', '0:A'));
+    expect(noLegend.container.innerHTML).toBe(before);
+  });
+
+  it('clears the target when a render ends the highlight, and keeps it across a data change', () => {
+    const series = [probeSeries('A'), probeSeries('B')];
+    const {container, probe, rerender} = renderHighlight(series);
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 0)),
+    );
+    expect(dimmedProbes(container)).toEqual(['B']);
+
+    const nextData = highlightData.map(row => ({...row, v: row.v + 1}));
+    rerender(
+      <Chart data={nextData} xKey="x" series={series} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual(['B']);
+
+    // Caller-supplied items end the highlight: the series stay, the dim goes.
+    rerender(
+      <Chart
+        data={nextData}
+        xKey="x"
+        series={series}
+        legend={{
+          items: [
+            {label: 'A', color: '#000000'},
+            {label: 'B', color: '#ffffff'},
+          ],
+        }}>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual([]);
+    expect(paintedOrder(container)).toEqual(['A', 'B']);
+    expect(probe.current!.store.getSources()).toEqual([]);
+
+    rerender(
+      <Chart data={nextData} xKey="x" series={[series[0]]} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual([]);
+    expect(paintedOrder(container)).toEqual(['A']);
+  });
+
+  it('falls back to the next newest source when the newest source’s item leaves the legend', () => {
+    const series = [probeSeries('A'), probeSeries('B'), probeSeries('C')];
+    const {container, probe, rerender} = renderHighlight(series);
+    act(() =>
+      probe.current!.store.start('focus', itemKeyFor(probe, series, 0)),
+    );
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 2)),
+    );
+    expect(dimmedProbes(container)).toEqual(['A', 'B']);
+    rerender(
+      <Chart data={highlightData} xKey="x" series={series.slice(0, 2)} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual(['B']);
+    // The hover on C ended with C: C's return does not bring it back.
+    expect(probe.current!.store.getSources().map(s => s.kind)).toEqual([
+      'focus',
+    ]);
+    rerender(
+      <Chart data={highlightData} xKey="x" series={series} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual(['B', 'C']);
+  });
+
+  it('keeps a target whose label holds delimiter and control characters when an unrelated item arrives', () => {
+    const odd = probeSeries('A', {label: 'x\u0001y\u0000"z', color: '#123456'});
+    const b = probeSeries('B', {label: 'B'});
+    const {container, probe, rerender} = renderHighlight([odd, b]);
+    act(() => probe.current!.store.start('hover', itemKeyFor(probe, [odd], 0)));
+    expect(dimmedProbes(container)).toEqual(['B']);
+    rerender(
+      <Chart
+        data={highlightData}
+        xKey="x"
+        series={[odd, b, probeSeries('C', {label: 'C'})]}
+        legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual(['B', 'C']);
+    expect(probe.current!.store.getSources()).toHaveLength(1);
+  });
+
+  it('keeps a merged item’s target while its series change, and ends it when the item leaves', () => {
+    const shared = {label: 'Shared', color: '#123456'};
+    const [a1, a2, b] = [
+      probeSeries('A1', shared),
+      probeSeries('A2', shared),
+      probeSeries('B'),
+    ];
+    const {container, probe, rerender} = renderHighlight([a1, a2, b]);
+    act(() => probe.current!.store.start('hover', itemKeyFor(probe, [a1], 0)));
+    expect(dimmedProbes(container)).toEqual(['B']);
+    // A2 leaves; the item keeps its label, color and key shape, so it stays.
+    rerender(
+      <Chart data={highlightData} xKey="x" series={[a1, b]} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual(['B']);
+    // A1 now carries another label: the Shared item left, its source ended.
+    rerender(
+      <Chart
+        data={highlightData}
+        xKey="x"
+        series={[probeSeries('A1', {label: 'Other', color: '#123456'}), b]}
+        legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual([]);
+    expect(probe.current!.store.getSources()).toEqual([]);
+    rerender(
+      <Chart data={highlightData} xKey="x" series={[a1, a2, b]} legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    expect(dimmedProbes(container)).toEqual([]);
+  });
+});
+
+describe('Chart series highlight: overlay canvases and cost', () => {
+  const calls = new Map<string, number>();
+  const canvasProto = HTMLCanvasElement.prototype;
+  let originalGetContext: typeof canvasProto.getContext;
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => unknown;
+  };
+  let addedGetScreenCTM = false;
+  const count = (name: string) => calls.set(name, (calls.get(name) ?? 0) + 1);
+
+  beforeEach(() => {
+    calls.clear();
+    originalGetContext = canvasProto.getContext;
+    const contexts = new WeakMap<HTMLCanvasElement, unknown>();
+    canvasProto.getContext = function (this: HTMLCanvasElement, kind: string) {
+      count('getContext');
+      if (kind !== 'webgl') {
+        return null;
+      }
+      if (!contexts.has(this)) {
+        count('newContext');
+        contexts.set(
+          this,
+          new Proxy(
+            {
+              canvas: this,
+              getShaderParameter: () => true,
+              getProgramParameter: () => true,
+            },
+            {
+              get(target, property) {
+                if (typeof property !== 'string') {
+                  return undefined;
+                }
+                if (property in target) {
+                  return target[property as keyof typeof target];
+                }
+                if (/^[A-Z0-9_]+$/.test(property)) {
+                  return 1;
+                }
+                return () => {
+                  count(property);
+                  return /^create/.test(property) ? {} : undefined;
+                };
+              },
+            },
+          ),
+        );
+      }
+      return contexts.get(this);
+    } as unknown as typeof canvasProto.getContext;
+    addedGetScreenCTM = !('getScreenCTM' in svgProto);
+    if (addedGetScreenCTM) {
+      svgProto.getScreenCTM = () => null;
+    }
+  });
+
+  afterEach(() => {
+    canvasProto.getContext = originalGetContext;
+    if (addedGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
+
+  const overlayCanvases = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('canvas'));
+
+  it('dims an overlay canvas outside the target and raises one inside it, without moving canvases', () => {
+    const series = [
+      tagged(dotGL('v', {color: '#0171E3'}), 'gl1'),
+      probeSeries('svg'),
+      tagged(dotGL('w', {color: '#EB6E00'}), 'gl2'),
+    ];
+    const {container, probe} = renderHighlight(series);
+    const canvases = overlayCanvases(container);
+    expect(canvases).toHaveLength(2);
+    const [first, second] = canvases;
+    const style = (canvas: HTMLCanvasElement) => getComputedStyle(canvas);
+
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 1)),
+    );
+    expect(isDimmed(first) && isDimmed(second)).toBe(true);
+    expect(style(first).zIndex).not.toBe('1');
+    // The SVG series rises in the SVG; the overlay series draw on their
+    // canvases, so their SVG groups never rise.
+    expect(paintedOrder(container)).toEqual(['gl1', 'gl2', 'svg']);
+
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 0)),
+    );
+    expect(isDimmed(first)).toBe(false);
+    expect(style(first).zIndex).toBe('1');
+    expect(isDimmed(second)).toBe(true);
+    expect(style(second).zIndex).not.toBe('1');
+    expect(dimmedProbes(container)).toEqual(['svg', 'gl2']);
+    expect(paintedOrder(container)).toEqual(['gl1', 'svg', 'gl2']);
+
+    act(() => probe.current!.store.end('hover'));
+    for (const canvas of canvases) {
+      expect(isDimmed(canvas)).toBe(false);
+      expect(style(canvas).zIndex).not.toBe('1');
+    }
+    // The same two canvases, in the order they mounted.
+    expect(overlayCanvases(container)).toEqual(canvases);
+  });
+
+  it('stacks real canvases by the order they mounted, not series order, through a merged target, a hand-off and a clear', () => {
+    // Series [A, B, C]; canvases mount B, then A, then C: A and C start as
+    // SVG series and become dotGL later, so each mounts a new canvas.
+    const ab = {
+      a: {label: 'A', color: '#0171E3'},
+      b: {label: 'B', color: '#EB6E00'},
+    };
+    const c = {label: 'C', color: '#0B991F'};
+    // dotGL takes no label option; its definition carries one.
+    const gl = (key: string, look: {label: string; color: string}) => ({
+      ...dotGL(key, {color: look.color}),
+      label: look.label,
+    });
+    const stage = (
+      aType: 'svg' | 'gl',
+      cType: 'svg' | 'gl',
+      looks: typeof ab = ab,
+    ): SeriesDef[] => [
+      aType === 'gl'
+        ? tagged(gl('v', looks.a), 'A')
+        : probeSeries('A', looks.a),
+      tagged(gl('w', looks.b), 'B'),
+      cType === 'gl' ? tagged(gl('hi', c), 'C') : probeSeries('C', c),
+    ];
+    const {container, probe, rerender} = renderHighlight(stage('svg', 'svg'));
+    const show = (series: SeriesDef[]) =>
+      rerender(
+        <Chart data={highlightData} xKey="x" series={series} legend>
+          <HighlightProbe probe={probe} />
+        </Chart>,
+      );
+    const named = new Map<HTMLCanvasElement, string>();
+    const nameNewCanvas = (name: string) => {
+      const added = overlayCanvases(container).filter(cv => !named.has(cv));
+      expect(added, name).toHaveLength(1);
+      named.set(added[0], name);
+    };
+    nameNewCanvas('B');
+    show(stage('gl', 'svg'));
+    nameNewCanvas('A');
+    show(stage('gl', 'gl'));
+    nameNewCanvas('C');
+    const canvases = overlayCanvases(container);
+    // The base order is the order observed in the page, with no target.
+    const base = canvases.map(cv => named.get(cv)!);
+    expect(base).toEqual(['B', 'A', 'C']);
+
+    const zOf = (cv: HTMLCanvasElement) => {
+      const z = Number.parseInt(getComputedStyle(cv).zIndex, 10);
+      return Number.isNaN(z) ? 0 : z;
+    };
+    // The order the canvases paint in: z-index first, then DOM order.
+    const painted = () =>
+      overlayCanvases(container)
+        .map((cv, dom) => ({cv, dom, z: zOf(cv)}))
+        .sort((x, y) => x.z - y.z || x.dom - y.dom)
+        .map(({cv}) => named.get(cv)!);
+    const dimmedCanvases = () =>
+      overlayCanvases(container)
+        .filter(cv => isDimmed(cv))
+        .map(cv => named.get(cv)!);
+    // The contract: the rest in base order, then the target in base order.
+    const expected = (target: readonly string[]) => [
+      ...base.filter(name => !target.includes(name)),
+      ...base.filter(name => target.includes(name)),
+    ];
+    const keyOf = (name: string) =>
+      probe.current!.items!.find(item =>
+        item.series.includes(
+          `${'ABC'.indexOf(name)}:${['v', 'w', 'hi']['ABC'.indexOf(name)]}`,
+        ),
+      )!.key;
+
+    act(() => probe.current!.store.start('hover', keyOf('A')));
+    expect(painted()).toEqual(expected(['A']));
+    expect(dimmedCanvases()).toEqual(['B', 'C']);
+
+    // A and B now share a label and a color: one item targets both.
+    show(stage('gl', 'gl', {a: ab.a, b: ab.a}));
+    expect(probe.current!.items).toHaveLength(2);
+    act(() => probe.current!.store.start('hover', keyOf('B')));
+    expect(painted()).toEqual(expected(['A', 'B']));
+    expect(painted()).toEqual(['C', 'B', 'A']);
+    expect(dimmedCanvases()).toEqual(['C']);
+
+    // Hand-off to C, then clear.
+    act(() => probe.current!.store.start('focus', keyOf('C')));
+    expect(painted()).toEqual(expected(['C']));
+    expect(dimmedCanvases()).toEqual(['B', 'A']);
+    act(() => probe.current!.store.endAll());
+    expect(painted()).toEqual(base);
+    expect(dimmedCanvases()).toEqual([]);
+    // The canvases never moved.
+    expect(overlayCanvases(container)).toEqual(canvases);
+  });
+
+  it('changes no layout, render, mark or WebGL resource on a target change', () => {
+    let resolves = 0;
+    let renders = 0;
+    let markRenders = 0;
+    function CountedMark({name}: {name: string}) {
+      markRenders += 1;
+      return <g data-probe={name} />;
+    }
+    const counted = (name: string): SeriesDef => {
+      const def = probeSeries(name);
+      return {
+        ...def,
+        resolve: (...args) => {
+          resolves += 1;
+          return def.resolve(...args);
+        },
+        render: () => {
+          renders += 1;
+          return <CountedMark name={name} />;
+        },
+      };
+    };
+    const gl = tagged(dotGL('w', {color: '#EB6E00'}), 'gl');
+    const series = [counted('A'), counted('B'), counted('C'), gl];
+    const {container, probe} = renderHighlight(series);
+    const before = {resolves, renders, markRenders, calls: new Map(calls)};
+    const canvas = overlayCanvases(container)[0];
+    const store = probe.current!.store;
+    for (let i = 0; i < series.length; i++) {
+      act(() => store.start('hover', itemKeyFor(probe, series, i)));
+    }
+    act(() => store.start('focus', itemKeyFor(probe, series, 1)));
+    act(() => store.start('hover', itemKeyFor(probe, series, 0)));
+    act(() => store.endAll());
+    expect({resolves, renders, markRenders}).toEqual({
+      resolves: before.resolves,
+      renders: before.renders,
+      markRenders: before.markRenders,
+    });
+    expect(Object.fromEntries(calls)).toEqual(Object.fromEntries(before.calls));
+    expect(overlayCanvases(container)[0]).toBe(canvas);
+  });
+
+  it('changes no mark output, accessible name, description or data table', () => {
+    const series = [
+      tagged(line('v', {label: 'Line', color: '#0171E3'}), 'line'),
+      tagged(
+        area('w', {label: 'Area', color: '#EB6E00', opacity: 0.3}),
+        'area',
+      ),
+      tagged(bar('v', {label: 'Bar', color: '#6B1EFD'}), 'bar'),
+    ];
+    const {container, probe} = renderHighlight(series, {
+      title: 'Orders',
+      subtitle: 'Two months',
+    });
+    const marks = () =>
+      paintedOrder(container)
+        .sort()
+        .map(
+          name => container.querySelector(`[data-probe="${name}"]`)!.outerHTML,
+        );
+    const svg = container.querySelector('svg[role="img"]')!;
+    const accessible = () => ({
+      label: svg.getAttribute('aria-label'),
+      describedBy: svg.getAttribute('aria-describedby'),
+      table: container.querySelector('table')?.outerHTML,
+    });
+    const beforeMarks = marks();
+    const beforeAccessible = accessible();
+    act(() =>
+      probe.current!.store.start('hover', itemKeyFor(probe, series, 1)),
+    );
+    expect(dimmedProbes(container)).toEqual(['line', 'bar']);
+    expect(marks()).toEqual(beforeMarks);
+    expect(accessible()).toEqual(beforeAccessible);
+  });
+
+  it('carries the motion tokens in the computed timing only where the highlight applies', () => {
+    const pair = [probeSeries('A'), probeSeries('B')];
+    const {container} = renderHighlight(pair);
+    const group = groupOf(container, 'A');
+    const style = getComputedStyle(group);
+    // Script runs the fade; the computed timing carries the motion tokens.
+    expect(style.transitionProperty).toBe('none');
+    expect(style.transitionDuration).toContain('--duration-fast-min');
+    expect(style.transitionTimingFunction).toContain('--ease-standard');
+
+    const single = renderHighlight([probeSeries('only')]);
+    const only = groupOf(single.container, 'only');
+    expect(only.getAttribute('class')).toBeNull();
+  });
+
+  describe('fades each change of emphasis with a script animation', () => {
+    // jsdom runs no animations. These stubs record animate() calls and
+    // report the recorded fades that still run, as a browser does; a
+    // running fade shows PRESENTED as its opacity.
+    type Recorded = {
+      element: Element;
+      keyframes: Keyframe[];
+      options: KeyframeAnimationOptions;
+      cancel: ReturnType<typeof vi.fn>;
+      done: boolean;
+    };
+    const PRESENTED = '0.55';
+    let recorded: Recorded[];
+    let duration: string;
+    const elementProto = Element.prototype as unknown as {
+      getAnimations?: () => Animation[];
+      animate?: Element['animate'];
+    };
+    const running = (element: Element) =>
+      recorded.filter(
+        r =>
+          r.element === element && !r.done && r.cancel.mock.calls.length === 0,
+      );
+
+    beforeEach(() => {
+      recorded = [];
+      duration = '0.13s';
+      elementProto.getAnimations = function (this: Element) {
+        return running(this).map(r => ({
+          id: r.options.id,
+          cancel: r.cancel,
+        })) as unknown as Animation[];
+      };
+      elementProto.animate = function (
+        this: Element,
+        keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+        options?: number | KeyframeAnimationOptions,
+      ) {
+        const cancel = vi.fn();
+        recorded.push({
+          element: this,
+          keyframes: keyframes as Keyframe[],
+          options: options as KeyframeAnimationOptions,
+          cancel,
+          done: false,
+        });
+        return {cancel} as unknown as Animation;
+      } as Element['animate'];
+      const realGetComputedStyle = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation(
+        (element: Element, pseudo?: string | null) => {
+          const real = realGetComputedStyle(element, pseudo);
+          return new Proxy(real, {
+            get(target, property) {
+              if (property === 'transitionDuration') {
+                return duration;
+              }
+              if (property === 'transitionTimingFunction') {
+                return 'ease';
+              }
+              if (property === 'opacity' && running(element).length > 0) {
+                return PRESENTED;
+              }
+              const value = Reflect.get(target, property, target);
+              return typeof value === 'function' ? value.bind(target) : value;
+            },
+          });
+        },
+      );
+    });
+
+    afterEach(() => {
+      delete elementProto.getAnimations;
+      delete elementProto.animate;
+      vi.restoreAllMocks();
+    });
+
+    const DIMMED = dataVars['--opacity-data-dimmed'];
+    const fadesOf = (container: HTMLElement, name: string) =>
+      recorded
+        .filter(r => r.element === groupOf(container, name))
+        .map(r => r.keyframes.map(frame => frame.opacity));
+    function settle() {
+      for (const r of recorded) {
+        r.done = true;
+      }
+    }
+    function setup() {
+      const series = [probeSeries('A'), probeSeries('B'), probeSeries('C')];
+      const view = renderHighlight(series);
+      const store = view.probe.current!.store;
+      const hover = (index: number) =>
+        act(() => store.start('hover', itemKeyFor(view.probe, series, index)));
+      const clear = () => act(() => store.endAll());
+      return {...view, hover, clear};
+    }
+
+    it('fades every group whose emphasis changed, moved or not, between the two emphasis values', () => {
+      const {container, hover, clear} = setup();
+      hover(0);
+      expect(fadesOf(container, 'A')).toEqual([]);
+      expect(fadesOf(container, 'B')).toEqual([['1', DIMMED]]);
+      expect(fadesOf(container, 'C')).toEqual([['1', DIMMED]]);
+      settle();
+      recorded = [];
+
+      // Hand-off to C: React moves B and C back under A.
+      hover(2);
+      expect(fadesOf(container, 'A')).toEqual([['1', DIMMED]]);
+      expect(fadesOf(container, 'B')).toEqual([]);
+      expect(fadesOf(container, 'C')).toEqual([[DIMMED, '1']]);
+      settle();
+      recorded = [];
+
+      clear();
+      expect(fadesOf(container, 'A')).toEqual([[DIMMED, '1']]);
+      expect(fadesOf(container, 'B')).toEqual([[DIMMED, '1']]);
+      expect(fadesOf(container, 'C')).toEqual([]);
+      for (const r of recorded) {
+        expect(r.options.duration).toBe(130);
+        expect(r.options.easing).toBe('ease');
+        // No fill: when it ends, the element's own style shows.
+        expect(r.options.fill).toBeUndefined();
+      }
+    });
+
+    it('starts a reversal from the opacity a running fade shows and stops that fade first', () => {
+      const {container, hover, clear} = setup();
+      hover(0);
+      const firstB = recorded.find(r => r.element === groupOf(container, 'B'))!;
+      // Back to an earlier series before B's fade ends, then clear mid-fade.
+      hover(1);
+      expect(firstB.cancel).toHaveBeenCalledTimes(1);
+      expect(fadesOf(container, 'B').at(-1)).toEqual([PRESENTED, '1']);
+      expect(fadesOf(container, 'A').at(-1)).toEqual(['1', DIMMED]);
+      hover(0);
+      expect(fadesOf(container, 'A').at(-1)).toEqual([PRESENTED, '1']);
+      expect(fadesOf(container, 'B').at(-1)).toEqual([PRESENTED, DIMMED]);
+      clear();
+      expect(fadesOf(container, 'B').at(-1)).toEqual([PRESENTED, '1']);
+      expect(fadesOf(container, 'C').at(-1)).toEqual([PRESENTED, '1']);
+      for (const r of recorded.slice(0, -2)) {
+        expect(
+          r.cancel.mock.calls.length + (r.done ? 1 : 0),
+        ).toBeLessThanOrEqual(1);
+      }
+      expect(recorded.filter(r => running(r.element).length > 1)).toEqual([]);
+    });
+
+    it('adds no fade under a zero transition, as Reduce Motion gives, and still stops a running one', () => {
+      const {container, hover, clear} = setup();
+      hover(0);
+      const firstB = recorded.find(r => r.element === groupOf(container, 'B'))!;
+      duration = '0s';
+      recorded = recorded.filter(r => r === firstB);
+      hover(2);
+      clear();
+      expect(firstB.cancel).toHaveBeenCalledTimes(1);
+      expect(recorded).toEqual([firstB]);
+    });
+  });
+});
+
+describe('the series highlight store', () => {
+  it('starts each kind once, newest last, ignores a repeat on the same item, and retires sources whose item left', () => {
+    const store = createSeriesHighlightStore();
+    const notified: string[][] = [];
+    store.subscribe(() =>
+      notified.push(store.getSources().map(s => `${s.kind}:${s.item}`)),
+    );
+    store.start('hover', 'a');
+    store.start('hover', 'a');
+    store.start('focus', 'b');
+    store.start('hover', 'c');
+    store.retain(new Set(['a', 'b']));
+    store.retain(new Set(['a', 'b', 'c']));
+    store.end('focus');
+    store.start('hover', 'a');
+    store.retain(null);
+    store.endAll();
+    expect(notified).toEqual([
+      ['hover:a'],
+      ['hover:a', 'focus:b'],
+      ['focus:b', 'hover:c'],
+      ['focus:b'],
+      [],
+      ['hover:a'],
+      [],
+    ]);
+  });
+
+  it('moves a hover from one item to the next with no moment of no target between', () => {
+    const store = createSeriesHighlightStore();
+    const items = [
+      {key: 'a', series: ['0:a']},
+      {key: 'b', series: ['1:b']},
+    ];
+    const targets: (string[] | null)[] = [];
+    store.subscribe(() => {
+      const target = resolveHighlightTarget(store.getSources(), items);
+      targets.push(target ? [...target] : null);
+    });
+    store.start('hover', 'a');
+    store.start('hover', 'b');
+    store.end('hover');
+    expect(targets).toEqual([['0:a'], ['1:b'], null]);
+  });
+});
+
+describe('Chart series highlight over generated series lists and input sequences', () => {
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const pick = <T,>(rnd: () => number, values: readonly T[]): T =>
+    values[Math.floor(rnd() * values.length)];
+
+  type Role = 'primary' | 'overlay' | 'linked' | 'free';
+  interface Spec {
+    name: string;
+    role: Role;
+    type: string;
+    label: string;
+    color: string;
+    owner?: string;
+  }
+  const PRIMARY_TYPES = ['line', 'bar', 'dot', 'area', 'dotGLInteractive'];
+  // Label text a caller may pass: control and delimiter characters, quotes,
+  // right-to-left text, combining marks, emoji and a lone surrogate.
+  const LABEL_TEXT = [
+    '',
+    '\u0000',
+    '\u0001',
+    '|',
+    ',',
+    '"',
+    '\\',
+    '[',
+    ' ',
+    '\u200f',
+    'שלום',
+    'e\u0301',
+    '👩🏽‍💻',
+    '\ud83d',
+  ];
+  const OVERLAY_TYPES = ['dotGL', 'streamGL'];
+
+  /** A random chart: SVG and overlay series, free and linked utility marks. */
+  function randomSpecs(rnd: () => number): Spec[] {
+    const specs: Spec[] = [];
+    const primaries = 2 + Math.floor(rnd() * 5);
+    for (let i = 0; i < primaries; i++) {
+      const overlay = rnd() < 0.2;
+      const role: Role = overlay ? 'overlay' : 'primary';
+      // About one series in five repeats an earlier one's look (and so its
+      // kind of surface), so one legend item targets several series.
+      const previous = specs.filter(spec => spec.role === role);
+      const twin =
+        previous.length > 0 && rnd() < 0.2 ? pick(rnd, previous) : undefined;
+      const type =
+        twin?.type ?? pick(rnd, overlay ? OVERLAY_TYPES : PRIMARY_TYPES);
+      specs.push({
+        name: `p${i}`,
+        role,
+        type,
+        label:
+          twin?.label ??
+          `${pick(rnd, LABEL_TEXT)}P${i}${pick(rnd, LABEL_TEXT)}`,
+        color:
+          twin?.color ?? `#${(0x100000 + i * 0x2b3c1).toString(16).slice(-6)}`,
+      });
+    }
+    const insert = (spec: Spec) =>
+      specs.splice(Math.floor(rnd() * (specs.length + 1)), 0, spec);
+    const frees = Math.floor(rnd() * 4);
+    for (let i = 0; i < frees; i++) {
+      insert({
+        name: `f${i}`,
+        role: 'free',
+        type: pick(rnd, ['referenceLine', 'trendLine']),
+        label: `F${i}`,
+        color: '#000000',
+      });
+    }
+    const lines = specs.filter(s => s.role === 'primary' && s.type === 'line');
+    const linked = lines.length > 0 ? Math.floor(rnd() * 3) : 0;
+    for (let i = 0; i < linked; i++) {
+      insert({
+        name: `l${i}`,
+        role: 'linked',
+        type: 'band',
+        label: `L${i}`,
+        color: '#000000',
+        owner: pick(rnd, lines).name,
+      });
+    }
+    return specs;
+  }
+
+  function buildSeries(specs: readonly Spec[]): SeriesDef[] {
+    const defs = new Map<string, SeriesDef>();
+    for (const spec of specs) {
+      if (
+        spec.role === 'primary' ||
+        spec.role === 'overlay' ||
+        spec.role === 'free'
+      ) {
+        defs.set(spec.name, probeSeries(spec.name, spec));
+      }
+    }
+    return specs.map(spec =>
+      spec.role === 'linked'
+        ? tagged(
+            band({
+              series: follow(defs.get(spec.owner!)!),
+              upper: 'hi',
+              lower: 'lo',
+            }),
+            spec.name,
+          )
+        : defs.get(spec.name)!,
+    );
+  }
+
+  // The legend items the contract gives: one per distinct label, color and
+  // key shape among primary series, in first-appearance order.
+  // `look` names an item in the model; items match on the three fields
+  // themselves, never on a string built from them.
+  function expectedItems(specs: readonly Spec[]) {
+    const items: {
+      look: string;
+      label: string;
+      color: string;
+      shape: string;
+      names: string[];
+    }[] = [];
+    for (const spec of specs) {
+      if (spec.role !== 'primary' && spec.role !== 'overlay') {
+        continue;
+      }
+      const shape = spec.type === 'bar' ? 'square' : 'line';
+      const item = items.find(
+        candidate =>
+          candidate.label === spec.label &&
+          candidate.color === spec.color &&
+          candidate.shape === shape,
+      );
+      if (item) {
+        item.names.push(spec.name);
+      } else {
+        items.push({
+          look: `item ${items.length}`,
+          label: spec.label,
+          color: spec.color,
+          shape,
+          names: [spec.name],
+        });
+      }
+    }
+    return items;
+  }
+
+  /**
+   * Checks one paint order against the contract's statements, not against
+   * the ordering code: the order is a permutation of the base; with no target
+   * it is the base; each SVG target series paints above every other SVG data
+   * series; target series keep their base order, and so do the other data
+   * series; a free utility mark that painted above a target series still
+   * does.
+   */
+  function checkOrder(
+    specs: readonly Spec[],
+    order: readonly string[],
+    target: ReadonlySet<string> | null,
+    where: string,
+  ) {
+    const base = specs.map(s => s.name);
+    expect([...order].sort(), where).toEqual([...base].sort());
+    const at = (name: string) => order.indexOf(name);
+    if (!target) {
+      expect(order, where).toEqual(base);
+      return;
+    }
+    const svgTargets = specs.filter(
+      s => s.role === 'primary' && target.has(s.name),
+    );
+    const svgOthers = specs.filter(
+      s => s.role === 'primary' && !target.has(s.name),
+    );
+    for (const t of svgTargets) {
+      for (const o of svgOthers) {
+        expect(
+          at(t.name) > at(o.name),
+          `${where}: ${t.name} above ${o.name}`,
+        ).toBe(true);
+      }
+    }
+    const inBaseOrder = (names: string[]) =>
+      expect(names.map(at), where).toEqual(
+        [...names.map(at)].sort((a, b) => a - b),
+      );
+    inBaseOrder(svgTargets.map(s => s.name));
+    inBaseOrder(svgOthers.map(s => s.name));
+    for (const t of svgTargets) {
+      for (const f of specs.filter(s => s.role === 'free')) {
+        if (base.indexOf(f.name) > base.indexOf(t.name)) {
+          expect(
+            at(f.name) > at(t.name),
+            `${where}: ${f.name} stays above ${t.name}`,
+          ).toBe(true);
+        }
+      }
+    }
+  }
+
+  /** A linked mark takes its owner's emphasis; free marks never dim. */
+  function checkDimmed(
+    specs: readonly Spec[],
+    dimmed: readonly string[],
+    target: ReadonlySet<string> | null,
+    where: string,
+  ) {
+    const expectedDimmed = target
+      ? specs
+          .filter(s =>
+            s.role === 'linked'
+              ? !target.has(s.owner!)
+              : s.role !== 'free' && !target.has(s.name),
+          )
+          .map(s => s.name)
+          .sort()
+      : [];
+    expect([...dimmed].sort(), where).toEqual(expectedDimmed);
+  }
+
+  it('orders and targets 5,000 seeded series lists, input and membership sequences as the contract states', () => {
+    let multiTargets = 0;
+    let liftedChecks = 0;
+    let handOffs = 0;
+    let retiredOnRemoval = 0;
+    let returnsAfterRetire = 0;
+    for (let seed = 1; seed <= 5000; seed++) {
+      const rnd = seededRandom(seed);
+      const specs = randomSpecs(rnd);
+      const items = expectedItems(specs);
+      const uidOf = (name: string) =>
+        `${specs.findIndex(spec => spec.name === name)}:${name}`;
+      const store = createSeriesHighlightStore();
+      // Which items the legend shows now; a removed item takes its series
+      // out of the layer too.
+      const shown = new Set(items.map((_, i) => i));
+      let applies = true;
+      const retired = new Set<string>();
+      let model: {kind: string; look: string}[] = [];
+      let lastTarget: string | null = null;
+      const steps = 1 + Math.floor(rnd() * 14);
+      for (let s = 0; s < steps; s++) {
+        const roll = rnd();
+        const kind = rnd() < 0.5 ? 'hover' : 'focus';
+        const visible = [...shown].sort((a, b) => a - b);
+        const shownItems = () =>
+          applies && shown.size >= 2
+            ? [...shown]
+                .sort((a, b) => a - b)
+                .map(i => ({
+                  key: items[i].look,
+                  series: items[i].names.map(uidOf),
+                }))
+            : null;
+        let op: string;
+        if (roll < 0.5 && shownItems()) {
+          op = 'start';
+          const item = items[pick(rnd, visible)].look;
+          store.start(kind, item);
+          const current = model.find(m => m.kind === kind);
+          if (current?.look !== item) {
+            model = [...model.filter(m => m.kind !== kind), {kind, look: item}];
+          }
+        } else if (roll < 0.65) {
+          op = 'end';
+          store.end(kind);
+          model = model.filter(m => m.kind !== kind);
+        } else if (roll < 0.7) {
+          op = 'endAll';
+          store.endAll();
+          model = [];
+        } else if (roll < 0.82 && shown.size > 1) {
+          op = 'remove';
+          // Mostly an item a source targets: the removal under test.
+          const targeted = visible.filter(i =>
+            model.some(m => m.look === items[i].look),
+          );
+          const removed =
+            targeted.length > 0 && rnd() < 0.7
+              ? pick(rnd, targeted)
+              : pick(rnd, visible);
+          shown.delete(removed);
+          if (model.some(m => m.look === items[removed].look)) {
+            retiredOnRemoval++;
+            retired.add(items[removed].look);
+          }
+        } else if (roll < 0.94 && shown.size < items.length) {
+          op = 're-add';
+          const hidden = items.map((_, i) => i).filter(i => !shown.has(i));
+          const comeback = hidden.filter(i => retired.has(items[i].look));
+          const back =
+            comeback.length > 0 && rnd() < 0.7
+              ? pick(rnd, comeback)
+              : pick(rnd, hidden);
+          shown.add(back);
+          // The sources check below proves the retired source stays ended.
+          if (retired.delete(items[back].look)) {
+            returnsAfterRetire++;
+          }
+        } else {
+          op = 'toggle applicability';
+          applies = !applies;
+        }
+        // The commit that changed the items retires every source whose item
+        // left; with no items, every source.
+        const current = shownItems();
+        store.retain(current ? new Set(current.map(item => item.key)) : null);
+        model = current
+          ? model.filter(m => current.some(item => item.key === m.look))
+          : [];
+        const winner = model.at(-1);
+        const expected = winner
+          ? new Set(items.find(item => item.look === winner.look)!.names)
+          : null;
+        const where = `seed ${seed} step ${s} ${op}`;
+        expect(
+          store.getSources().map(source => `${source.kind}:${source.item}`),
+          `${where} sources`,
+        ).toEqual(model.map(m => `${m.kind}:${m.look}`));
+        const resolved = current
+          ? resolveHighlightTarget(store.getSources(), current)
+          : null;
+        expect(
+          resolved && [...resolved].map(uid => uid.split(':')[1]).sort(),
+          where,
+        ).toEqual(expected && [...expected].sort());
+        const shownNames = new Set([...shown].flatMap(i => items[i].names));
+        const layer = specs.filter(
+          spec =>
+            (spec.role !== 'primary' && spec.role !== 'overlay') ||
+            shownNames.has(spec.name),
+        );
+        const order = seriesPaintOrder(
+          layer.map(spec => ({uid: uidOf(spec.name), role: spec.role})),
+          resolved,
+        ).map(uid => uid.split(':')[1]);
+        checkOrder(layer, order, expected, where);
+        if (expected && expected.size > 1) {
+          multiTargets++;
+        }
+        const key = expected ? [...expected].join() : null;
+        if (key && lastTarget && key !== lastTarget) {
+          handOffs++;
+        }
+        lastTarget = key;
+        if (expected) {
+          const lowest = Math.min(
+            ...layer.flatMap((spec, i) =>
+              spec.role === 'primary' && expected.has(spec.name) ? [i] : [],
+            ),
+          );
+          liftedChecks += layer.filter(
+            (spec, i) => spec.role === 'free' && i > lowest,
+          ).length;
+        }
+      }
+    }
+    expect(multiTargets).toBeGreaterThan(500);
+    expect(handOffs).toBeGreaterThan(1000);
+    expect(liftedChecks).toBeGreaterThan(1000);
+    expect(retiredOnRemoval).toBeGreaterThan(500);
+    expect(returnsAfterRetire).toBeGreaterThan(300);
+  });
+
+  it('paints every step of 20 seeded charts, input and membership sequences as the contract states', () => {
+    let multiTargets = 0;
+    let liftedChecks = 0;
+    let handOffs = 0;
+    let freshChecks = 0;
+    let retiredOnRemoval = 0;
+    let returnsAfterRetire = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const rnd = seededRandom(seed);
+      const specs = randomSpecs(rnd);
+      const items = expectedItems(specs);
+      const shown = new Set(items.map((_, i) => i));
+      let callerItems = false;
+      const retired = new Set<string>();
+      // The specs the chart draws now: shown items' series, every free mark,
+      // and the bands whose owner is drawn.
+      const drawn = () => {
+        const names = new Set([...shown].flatMap(i => items[i].names));
+        return specs.filter(spec =>
+          spec.role === 'primary' || spec.role === 'overlay'
+            ? names.has(spec.name)
+            : spec.role === 'free' || names.has(spec.owner!),
+        );
+      };
+      const legend = () =>
+        callerItems
+          ? {
+              items: [...shown].map(i => ({
+                label: items[i].look,
+                color: '#000000',
+              })),
+            }
+          : true;
+      const {container, probe, rerender, unmount} = renderHighlight(
+        buildSeries(specs),
+      );
+      // An independent model of the sources: each kind holds one item, a new
+      // item makes its kind the newest, the newest active source decides,
+      // and a source whose item leaves the legend ends for good.
+      let model: {kind: string; look: string}[] = [];
+      const steps = 4 + Math.floor(rnd() * 10);
+      let lastTarget: string | null = null;
+      for (let s = 0; s < steps; s++) {
+        const roll = rnd();
+        const visible = [...shown].sort((a, b) => a - b);
+        const applies = !callerItems && shown.size >= 2;
+        let op: string;
+        const store = probe.current!.store;
+        if (roll < 0.5 && applies) {
+          const kind = rnd() < 0.5 ? 'hover' : 'focus';
+          const look = items[pick(rnd, visible)].look;
+          op = `start ${kind} ${look}`;
+          // The production key of the item that holds this look's first
+          // series, read from the chart, not built here.
+          const layer = drawn();
+          const firstName = items.find(item => item.look === look)!.names[0];
+          const uid = `${layer.findIndex(spec => spec.name === firstName)}:${firstName}`;
+          const key = probe.current!.items!.find(item =>
+            item.series.includes(uid),
+          )!.key;
+          act(() => store.start(kind, key));
+          const current = model.find(m => m.kind === kind);
+          if (current?.look !== look) {
+            model = [...model.filter(m => m.kind !== kind), {kind, look}];
+          }
+        } else if (roll < 0.62) {
+          const kind = rnd() < 0.5 ? 'hover' : 'focus';
+          op = `end ${kind}`;
+          act(() => store.end(kind));
+          model = model.filter(m => m.kind !== kind);
+        } else if (roll < 0.8 && shown.size > 1) {
+          // Mostly an item a source targets: the removal under test.
+          const targeted = visible.filter(i =>
+            model.some(m => m.look === items[i].look),
+          );
+          const removed =
+            targeted.length > 0 && rnd() < 0.7
+              ? pick(rnd, targeted)
+              : pick(rnd, visible);
+          op = `remove ${items[removed].look}`;
+          shown.delete(removed);
+          if (model.some(m => m.look === items[removed].look)) {
+            retiredOnRemoval++;
+            retired.add(items[removed].look);
+          }
+        } else if (roll < 0.94 && shown.size < items.length) {
+          const hidden = items.map((_, i) => i).filter(i => !shown.has(i));
+          const comeback = hidden.filter(i => retired.has(items[i].look));
+          const back =
+            comeback.length > 0 && rnd() < 0.7
+              ? pick(rnd, comeback)
+              : pick(rnd, hidden);
+          op = `re-add ${items[back].look}`;
+          shown.add(back);
+          if (retired.delete(items[back].look)) {
+            returnsAfterRetire++;
+          }
+        } else {
+          op = callerItems ? 'derived items' : 'caller items';
+          callerItems = !callerItems;
+        }
+        const layer = drawn();
+        rerender(
+          <Chart
+            data={highlightData}
+            xKey="x"
+            series={buildSeries(layer)}
+            legend={legend()}>
+            <HighlightProbe probe={probe} />
+          </Chart>,
+        );
+        const appliesNow = !callerItems && shown.size >= 2;
+        const shownLooks = new Set([...shown].map(i => items[i].look));
+        model = appliesNow ? model.filter(m => shownLooks.has(m.look)) : [];
+        const where = `seed ${seed} step ${s} ${op}`;
+        expect(probe.current?.items != null, where).toBe(appliesNow);
+        expect(
+          probe.current!.store.getSources().length,
+          `${where} sources`,
+        ).toBe(model.length);
+        const winner = model.at(-1);
+        const target = winner
+          ? new Set(items.find(item => item.look === winner.look)!.names)
+          : null;
+        const order = paintedOrder(container);
+        const dimmed = dimmedProbes(container);
+        checkOrder(layer, order, target, where);
+        checkDimmed(layer, dimmed, target, where);
+        if (target && target.size > 1) {
+          multiTargets++;
+        }
+        if (target && lastTarget && lastTarget !== [...target].join()) {
+          handOffs++;
+        }
+        lastTarget = target ? [...target].join() : null;
+        if (target) {
+          const lowest = Math.min(
+            ...layer.flatMap((spec, i) =>
+              spec.role === 'primary' && target.has(spec.name) ? [i] : [],
+            ),
+          );
+          liftedChecks += layer.filter(
+            (spec, i) => spec.role === 'free' && i > lowest,
+          ).length;
+          // The painted order is the order the base order and this target
+          // give, whatever the earlier targets were (the 5,000-case check
+          // above holds that order to the contract).
+          const uidOf = (name: string) =>
+            `${layer.findIndex(spec => spec.name === name)}:${name}`;
+          expect(order, `${where} history`).toEqual(
+            seriesPaintOrder(
+              layer.map(spec => ({uid: uidOf(spec.name), role: spec.role})),
+              new Set([...target].map(uidOf)),
+            ).map(uid => uid.split(':')[1]),
+          );
+        }
+      }
+      // A fresh chart given only the final target paints the same as the
+      // chart that reached it through every earlier step.
+      const finalWinner = model.at(-1);
+      if (finalWinner) {
+        const layer = drawn();
+        const order = paintedOrder(container);
+        const dimmed = dimmedProbes(container);
+        const fresh = renderHighlight(buildSeries(layer));
+        const firstName = items.find(item => item.look === finalWinner.look)!
+          .names[0];
+        const uid = `${layer.findIndex(spec => spec.name === firstName)}:${firstName}`;
+        act(() =>
+          fresh.probe.current!.store.start(
+            'hover',
+            fresh.probe.current!.items!.find(item => item.series.includes(uid))!
+              .key,
+          ),
+        );
+        expect(paintedOrder(fresh.container), `seed ${seed} fresh`).toEqual(
+          order,
+        );
+        expect(dimmedProbes(fresh.container), `seed ${seed} fresh`).toEqual(
+          dimmed,
+        );
+        fresh.unmount();
+        freshChecks++;
+      }
+      unmount();
+    }
+    // The generator must reach these partitions, not only simple cases.
+    expect(freshChecks).toBeGreaterThan(3);
+    expect(multiTargets).toBeGreaterThan(5);
+    expect(handOffs).toBeGreaterThan(5);
+    expect(liftedChecks).toBeGreaterThan(10);
+    expect(retiredOnRemoval).toBeGreaterThan(3);
+    expect(returnsAfterRetire).toBeGreaterThan(1);
+  }, 120_000);
 });

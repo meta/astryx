@@ -14,7 +14,7 @@
  *   geometry is proved by the WebGL story's play function.
  */
 
-import {StrictMode, Profiler} from 'react';
+import {StrictMode, Profiler, useContext} from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, act, fireEvent} from '@testing-library/react';
 import {flushSync} from 'react-dom';
@@ -29,6 +29,10 @@ import {referenceLine} from './marks/referenceLine';
 import {trendLine} from './marks/trendLine';
 import * as pointPick from './pointPick';
 import type {SeriesDef} from './types';
+import {
+  ChartSeriesHighlightContext,
+  type ChartSeriesHighlightValue,
+} from './seriesHighlight';
 
 vi.mock('react-dom', async importOriginal => {
   const actual = await importOriginal<typeof ReactDOM>();
@@ -1449,5 +1453,75 @@ describe('point mode lifecycle', () => {
       renderTooltip: () => null,
     });
     expect(series.type).toBe('dotGLInteractive');
+  });
+});
+
+describe('point mode with a series highlight', () => {
+  function HighlightProbe({
+    probe,
+  }: {
+    probe: {current: ChartSeriesHighlightValue | null};
+  }) {
+    probe.current = useContext(ChartSeriesHighlightContext);
+    return null;
+  }
+
+  // Row 0 puts both series' dots on one centre: an exact tie.
+  const TIE = [
+    {x: 1, a: 50, b: 50},
+    {x: 5, a: 20, b: 80},
+  ];
+
+  function renderHighlighted(series: SeriesDef[]) {
+    const probe: {current: ChartSeriesHighlightValue | null} = {current: null};
+    const utils = render(
+      <Chart data={TIE} xKey="x" series={series} tooltip legend>
+        <HighlightProbe probe={probe} />
+      </Chart>,
+    );
+    measureAll();
+    return {...utils, probe, ...chartParts(utils.container)};
+  }
+
+  it('keeps the tie with the series on top in the base order while a highlight raises the other', () => {
+    const series = [
+      dot('a', {radius: 4, label: 'Alpha'}),
+      dot('b', {radius: 4, label: 'Beta'}),
+    ];
+    const {pointerLayer, plot, probe} = renderHighlighted(series);
+    const shared = centre(plot.children[0].querySelectorAll('circle')[0]);
+    const [alphaGroup, betaGroup] = Array.from(plot.children);
+    move(pointerLayer, shared.x, shared.y);
+    expect(card()!.textContent).toContain('Beta');
+
+    // Alpha's legend item, the first: Alpha's group now paints above Beta's.
+    act(() =>
+      probe.current!.store.start('hover', probe.current!.items![0].key),
+    );
+    expect(Array.from(plot.children)).toEqual([betaGroup, alphaGroup]);
+    move(pointerLayer, shared.x + 30, shared.y + 30);
+    move(pointerLayer, shared.x, shared.y);
+    expect(card()!.textContent).toContain('Beta');
+    expect(card()!.textContent).not.toContain('Alpha');
+  });
+
+  it('keeps grouped rows, their order and the crosshair while a series is highlighted', () => {
+    const series = [
+      dot('a', {radius: 4, label: 'Alpha'}),
+      line('b', {label: 'Beta'}),
+    ];
+    const {pointerLayer, plot, probe, svg} = renderHighlighted(series);
+    const first = centre(plot.children[0].querySelectorAll('circle')[0]);
+    move(pointerLayer, first.x, first.y);
+    const before = card()!.textContent;
+    const crosshairsBefore = crosshairs(svg).length;
+    expect(crosshairsBefore).toBeGreaterThan(0);
+    act(() =>
+      probe.current!.store.start('hover', probe.current!.items![0].key),
+    );
+    move(pointerLayer, first.x + 30, first.y);
+    move(pointerLayer, first.x, first.y);
+    expect(card()!.textContent).toBe(before);
+    expect(crosshairs(svg)).toHaveLength(crosshairsBefore);
   });
 });
