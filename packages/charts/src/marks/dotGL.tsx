@@ -24,7 +24,8 @@ import {
   POINT_SIZE_COMPENSATION,
   glStaticColor,
 } from '../webgl';
-import {attachOverlayCanvas, registerDotGeometry} from '../pointPick';
+import {registerPointDot} from '../pointMode';
+import {attachOverlayCanvas} from '../pointPick';
 
 export interface DotGLOptions {
   color: string;
@@ -287,6 +288,6 @@ export function dotGL(dataKey: string, options: DotGLOptions): SeriesDef {
       );
     },
   };
-  registerDotGeometry(seriesDef, {radius: size / 2, surface: 'webgl-overlay'});
+  registerPointDot(seriesDef, {radius: size / 2, surface: 'webgl-overlay'});
   return seriesDef;
 }

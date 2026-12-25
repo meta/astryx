@@ -9,45 +9,8 @@
  * @position Source import-graph test; needs no build
  */
 
-import {existsSync, readFileSync, statSync} from 'node:fs';
-import {dirname, join, relative} from 'node:path';
 import {describe, expect, it} from 'vitest';
-
-const SRC = join(__dirname, '..');
-
-// Runtime imports only: `import type` and `export type` bring no code.
-const IMPORT =
-  /^(?:import|export)\s+(?!type\s)(?:[^'";]*?\sfrom\s+)?['"](\.[^'"]+)['"]/gm;
-
-function resolveModule(from: string, specifier: string): string | null {
-  const base = join(dirname(from), specifier);
-  return (
-    [base, `${base}.ts`, `${base}.tsx`].find(
-      file => existsSync(file) && statSync(file).isFile(),
-    ) ?? null
-  );
-}
-
-/** Every package module that `entry` reaches through runtime imports. */
-function runtimeImports(entry: string): Set<string> {
-  const seen = new Set<string>();
-  const queue = [join(SRC, entry)];
-  while (queue.length > 0) {
-    const file = queue.pop()!;
-    const name = relative(SRC, file);
-    if (seen.has(name)) {
-      continue;
-    }
-    seen.add(name);
-    for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
-      const target = resolveModule(file, match[1]);
-      if (target) {
-        queue.push(target);
-      }
-    }
-  }
-  return seen;
-}
+import {runtimeImports} from '../__tests__/importGraph';
 
 const LINK_CODE = ['marks/follow.ts', 'marks/seriesLink.ts'];
 

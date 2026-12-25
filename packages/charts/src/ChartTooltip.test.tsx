@@ -7,7 +7,8 @@
  * @output Functional tests for the grouped tooltip — portal lifecycle, pointer
  *         subscription, card content/visibility, rows for series without a
  *         value key, hover dots, crosshair vs band highlight, and the custom
- *         render contract
+ *         render contract, and the x-group card before a dot mark installs
+ *         point mode
  * @position Colocated test for ChartTooltip.tsx (issue #4295 viz coverage).
  *           Renders under a hand-built ChartProvider and value-text context
  *           so the pointer stream can be driven directly (jsdom has no SVG
@@ -30,10 +31,16 @@ import {
 } from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
-import {ChartProvider, ChartValueTextContext} from './ChartContext';
+import {
+  ChartPointModeContext,
+  ChartProvider,
+  ChartValueTextContext,
+  type ChartPointerInput,
+} from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
+import {pointModeHook} from './marks/pointModeHook';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
 import type {
@@ -1073,5 +1080,61 @@ describe('ChartTooltip empty values', () => {
     );
     harness.dispatch(hoverAt(1));
     expect(leafTexts()).toEqual(['Aucune donnée', 'Aucune donnée']);
+  });
+});
+
+// This block stays last: it installs point mode for the rest of the file.
+describe('ChartTooltip before a dot mark installs point mode', () => {
+  const mouse: {current: ChartPointerInput | null} = {
+    current: {pointerType: 'mouse', buttons: 0, pressure: 0},
+  };
+
+  function chartWithTooltip(harness: Harness, series: SeriesDef[]) {
+    return (
+      <ChartHarness ctx={harness.ctx}>
+        <ChartPointModeContext.Provider value={{series, inputRef: mouse}}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartPointModeContext.Provider>
+      </ChartHarness>
+    );
+  }
+
+  // Far below February's point: the x-group card shows the row, and a point
+  // pick finds nothing within reach.
+  const belowFeb: ChartPointerEvent = {...hoverAt(1), y: 190};
+
+  it('shows the x-group card while the point-mode slot is empty', () => {
+    expect(pointModeHook.mode).toBeUndefined();
+    const harness = makeHarness();
+    render(chartWithTooltip(harness, [makeSeries()]));
+    harness.dispatch(belowFeb);
+    expect(card().textContent).toContain('Feb');
+    expect(card().textContent).toContain('7');
+    harness.dispatch(pointerLeave);
+    expect(card().textContent).toBe('');
+  });
+
+  it('picks dots once a dot mark installs point mode after the tooltip mounted', async () => {
+    const harness = makeHarness();
+    const {rerender} = render(chartWithTooltip(harness, [makeSeries()]));
+    harness.dispatch(belowFeb);
+    expect(card().textContent).toContain('7');
+    harness.dispatch(pointerLeave);
+
+    const {dot} = await import('./marks/dot');
+    const dots = dot('sales', {radius: 4});
+    expect(pointModeHook.mode).toBeDefined();
+    dots._uid = '0:sales';
+    rerender(chartWithTooltip(harness, [dots]));
+
+    harness.dispatch(belowFeb);
+    expect(card().textContent).toBe('');
+    harness.dispatch({...hoverAt(1), y: SALES_POINTS[1].py + 2});
+    expect(card().textContent).toContain('Feb');
+    expect(card().textContent).toContain('7');
   });
 });
