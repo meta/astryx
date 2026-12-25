@@ -20,7 +20,7 @@ export const docs = {
       name: 'definitions',
       type: 'ReadonlyArray<FieldDefinition>',
       description:
-        'Typed field definitions (key, type, label, enumValues) used to build PowerSearch fields and operators.',
+        'Typed field definitions (key, type, label, isDateOnly, enumValues) used to build PowerSearch fields and operators.',
       required: true,
     },
     {
@@ -89,7 +89,7 @@ export const docsDense = {
   description:
     'Memoizes PowerSearch config from typed field definitions + returns applyFilters for client filtering. Automatically maps types (string, number, date, enum) to canonical operators.',
   paramDescriptions: {
-    definitions: 'Typed field definitions (key, type, label, enumValues).',
+    definitions: 'Typed field definitions (key, type, label, isDateOnly, enumValues).',
     configName: 'Optional config name (defaults to "PowerSearchConfig").',
     timezoneID:
       'Zone for date-only days (defaults to UTC); pass the same value as PowerSearch timezoneID.',

@@ -775,6 +775,48 @@ describe('applyFilters', () => {
 
       expect(result.map(r => r.name)).toEqual(['LateEndDayInLosAngeles']);
     });
+
+    it('keeps prior-day rows for a before filter in a positive-offset timezone', () => {
+      const {applyFilters: applyTokyoFilters} = createPowerSearchConfig(
+        defs,
+        'TestConfig',
+        'Asia/Tokyo',
+      );
+      // Midnight Jan 5 in Asia/Tokyo (+09:00) is 2024-01-04T15:00:00Z.
+      const jan5MidnightTokyo = Date.UTC(2024, 0, 4, 15) / 1000;
+      const tokyoRows: InferData<typeof defs>[] = [
+        {
+          ...data[0],
+          name: 'Jan4MorningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 1) / 1000,
+        },
+        {
+          ...data[1],
+          name: 'Jan4EveningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 14) / 1000,
+        },
+        {
+          ...data[2],
+          name: 'Jan5MorningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 16) / 1000,
+        },
+      ];
+
+      const result = applyTokyoFilters(
+        [
+          filter('createdAt', 'before', {
+            type: 'date_absolute',
+            unixSeconds: jan5MidnightTokyo,
+          }),
+        ],
+        tokyoRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual([
+        'Jan4MorningTokyo',
+        'Jan4EveningTokyo',
+      ]);
+    });
   });
 
   describe('date: works with Date objects', () => {

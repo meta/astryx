@@ -452,8 +452,7 @@ function prepareFilter(
   if (value.type === 'date_absolute' && isDateOnly === true) {
     dayBounds = calendarDayBounds(value.unixSeconds, timezoneID);
   } else if (value.type === 'date_range' && filter.operator === DateOps.BETWEEN) {
-    // Every date_range part, including a resolved NOW or RELATIVE
-    // part, is read as a calendar day.
+    // A NOW or RELATIVE part counts as its whole day, as the token shows it.
     const start = calendarDayBounds(
       resolveDateTimeRangePart(value.value.start, nowSeconds),
       timezoneID,
