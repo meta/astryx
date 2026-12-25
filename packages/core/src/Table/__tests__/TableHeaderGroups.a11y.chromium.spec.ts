@@ -127,7 +127,7 @@ for (const dir of ['ltr', 'rtl']) {
       expect(await worstMisalignment(page)).toBeLessThan(1);
     });
 
-    test('grid headers expose only headings and keep their column positions', async ({
+    test('unwindowed grid headers expose only headings with no explicit indices', async ({
       page,
     }) => {
       await openStory(page, 'core-table--column-header-groups-grid', dir);
@@ -136,7 +136,10 @@ for (const dir of ['ltr', 'rtl']) {
       await expect(header.getByRole('gridcell')).toHaveCount(0);
       await expect(
         header.getByRole('columnheader', {name: 'Q1'}),
-      ).toHaveAttribute('aria-colindex', '3');
+      ).toBeVisible();
+      await expect(
+        grid.locator('[aria-colindex], [aria-colcount]'),
+      ).toHaveCount(0);
       await expect(
         header.getByRole('columnheader', {name: 'Region'}),
       ).toBeVisible();

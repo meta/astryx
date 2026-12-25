@@ -128,7 +128,7 @@ describe('Table column header groups', () => {
     expect(filler).not.toHaveAttribute('aria-hidden');
   });
 
-  it('keeps empty group fillers out of the grid header while preserving column positions', () => {
+  it('keeps empty fillers and explicit column indices out of an unwindowed grid header', () => {
     render(
       <GroupedTable
         data={sales}
@@ -143,11 +143,12 @@ describe('Table column header groups', () => {
     expect(groups.querySelector('td')).toHaveAttribute('aria-hidden', 'true');
     expect(within(groups).queryAllByRole('gridcell')).toHaveLength(0);
     const q1 = within(groups).getByRole('columnheader', {name: 'Q1'});
-    expect(q1).toHaveAttribute('aria-colindex', '2');
+    expect(q1).not.toHaveAttribute('aria-colindex');
     expect(q1).toHaveAttribute('colspan', '3');
     expect(
       within(groups).getByRole('columnheader', {name: 'Q2'}),
-    ).toHaveAttribute('aria-colindex', '5');
+    ).not.toHaveAttribute('aria-colindex');
+    expect(grid.querySelector('[aria-colindex], [aria-colcount]')).toBeNull();
     expect(
       within(grid).getByRole('columnheader', {name: 'Region'}),
     ).toBeVisible();
