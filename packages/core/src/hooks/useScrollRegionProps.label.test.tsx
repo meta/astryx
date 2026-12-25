@@ -78,14 +78,11 @@ describe('the default name of a scroll region', () => {
     const {InternationalizationProvider} =
       await import('../i18n/InternationalizationProvider');
     render(
-      createElement(
-        InternationalizationProvider,
-        {
-          locale: 'de-DE',
-          messages: {'de-DE': {'@astryx.scrollRegion.label': 'Inhalt'}},
-        },
-        createElement(Region),
-      ),
+      <InternationalizationProvider
+        locale="de-DE"
+        messages={{'de-DE': {'@astryx.scrollRegion.label': 'Inhalt'}}}>
+        <Region />
+      </InternationalizationProvider>,
     );
     const region = screen.getByTestId('region');
     overflow(region);
@@ -96,13 +93,12 @@ describe('the default name of a scroll region', () => {
     const Region = await loadRegion();
     const {InternationalizationProvider} =
       await import('../i18n/InternationalizationProvider');
-    const tree = createElement(
-      InternationalizationProvider,
-      {
-        locale: 'de-DE',
-        messages: {'de-DE': {'@astryx.scrollRegion.label': 'Inhalt'}},
-      },
-      createElement(Region),
+    const tree = (
+      <InternationalizationProvider
+        locale="de-DE"
+        messages={{'de-DE': {'@astryx.scrollRegion.label': 'Inhalt'}}}>
+        <Region />
+      </InternationalizationProvider>
     );
     const html = renderToString(tree);
     expect(html).not.toContain('aria-label');

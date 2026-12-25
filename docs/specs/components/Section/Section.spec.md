@@ -79,6 +79,14 @@ None; `isScrollable` is new in FR6.
 - The outer wrapper and the inner painted container with its `section` target.
 - Variant paint, selected divider edges, component padding and its publication,
   and the nested escape.
+- `Section/SectionFrame` (internal, not exported): Section's render without
+  the scroll region. Public `Section` is SectionFrame plus the scroll region
+  (FR6, PR1). Toolbar and the Selector sheet import it from
+  `../Section/SectionFrame`, so their pages load no scroll-region code. Its
+  props are Section's plus an internal `renderScrollSurface` that only Section
+  passes. No existing module serves this: the scroll region is the client
+  component StackItem shares, and rendering Section itself would bring it into
+  every page with a Toolbar.
 
 **Does not own / non-goals**
 
@@ -135,7 +143,9 @@ None; `isScrollable` is new in FR6.
 
 - **PR1 — Static render.** Section holds no state and uses no hooks. With
   `isScrollable` it renders its scrolling surface through a small client
-  component, as StackItem does, so Section itself stays server-safe.
+  component, as StackItem does, so Section itself stays server-safe. Toolbar
+  and the Selector sheet render SectionFrame (Ownership boundary), so they load
+  none of it.
 
 ## Accessibility contract
 
@@ -211,6 +221,9 @@ Section takes `isScrollable`, as LayoutContent, LayoutPanel, Stack and
 StackItem do, for multi-pane layouts. It stays server-safe: only a scrolling
 Section renders a small client component, which names the region and keeps a
 text-only pane keyboard-scrollable, and its padding scrolls with the content.
+Section is split into an internal SectionFrame and the scroll region so that
+Toolbar and the Selector sheet, which render Section's frame, don't load the
+scroll region: a Toolbar page grows 115 B instead of 1.3 KB.
 
 ## Open questions
 
