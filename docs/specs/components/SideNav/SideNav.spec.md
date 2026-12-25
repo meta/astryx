@@ -153,7 +153,6 @@ props:
     doc: Enables collapse behavior.
   resizable:
     type: union[boolean,named(ResizableRegion:record{size:number,isCollapsed:boolean,collapse:callback(),expand:callback(),resize:callback(number),props:host-data}),named(ResizableConfig:record{defaultWidth?:number,minWidth?:number,maxWidth?:number,autoSaveId?:string,onWidthChange?:callback(number),defaultIsCollapsed?:boolean,isCollapsed?:boolean,onCollapseChange?:callback(boolean)})]
-    class: web
     default: false
     doc: Enables a resize handle at the inline-end edge.
 provides:

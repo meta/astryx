@@ -166,6 +166,7 @@ props:
   onCopy: {type: callback(), doc: Callback after the code is copied.}
   onCopyError:
     type: callback(host-data)
+    class: web
     doc: Called once with the rejection when the clipboard write fails.
   endContent:
     type: content

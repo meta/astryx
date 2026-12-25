@@ -151,10 +151,7 @@ props:
     default: end
     doc: The chevron after the label, or before it (FR1).
   value: {type: string, doc: Its value inside a CollapsibleGroup (FR4).}
-  animatedLayout:
-    type: host-data
-    class: web
-    doc: Content after it glides as it opens (FR10).
+  animatedLayout: {type: host-data, doc: Content after it glides as it opens (FR10).}
 offers:
   activation: [direct-press, focus-activate, spoken-name]
   press-feedback:

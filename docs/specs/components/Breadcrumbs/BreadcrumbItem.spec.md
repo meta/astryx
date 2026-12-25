@@ -183,7 +183,6 @@ props:
   startIcon: {type: content, doc: Icon rendered before the item label.}
   menu:
     type: union[list[named(DropdownMenuOption:host-data)],content]
-    class: web
     doc: Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children, or the same items under their Breadcrumbs names such as BreadcrumbMenuItem). Renders a link-styled menu trigger with a chevron and aria-haspopup="menu". Takes precedence over href/onClick.
   menuSize:
     type: named(DropdownMenuSize:enum[sm,md,lg])

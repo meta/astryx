@@ -178,7 +178,6 @@ props:
     doc: Called when plain text is pasted.
   pasteAsToken:
     type: union[boolean,named(UseChatPasteAsTokenReturn:record{onPaste:function(host-data,string->boolean)})]
-    class: web
     doc: Paste-as-token behavior.
   onFiles:
     type: callback(list[host-data])

@@ -158,11 +158,14 @@ platform-only type, which only a platform record uses.
 - **INV7a — React Native's core contracts decide what is web-only.** A prop
   React Native declares in a component's core contract is portable
   (`spec:AST-112/FR10`), except a render function or a callback whose argument
-  is not portable (such as a DOM event), which stays web-only
-  (`spec:AST-082/FR4`); a prop React Native leaves out for a web reason
-  (element choice, an HTML attribute or id reference, a styling input such as
-  a CSS length or CSS text layout, or a callback whose argument is a DOM
-  event) is web-only; any other prop stays portable.
+  is not portable, which stays web-only (`spec:AST-082/FR4`). A prop React
+  Native leaves out is web-only when it is a web input: an element choice, an
+  HTML attribute or id reference, a styling input such as a CSS length or CSS
+  text layout, a callback whose argument is not portable (such as a DOM
+  event), a render function or a value that carries one, or a web runtime
+  object such as a file or a speech-recognition state. Any other prop stays
+  portable, and React Native's shortfall is a gap of that platform
+  (`spec:AST-112/FR10`).
 - **INV8 — A name is declared once.** Each component, module, shared set and
   platform has one block.
 
@@ -187,15 +190,15 @@ schema version, and the records that use the old shape move with it.
 
 ## Verification
 
-| Invariant | Evidence                                                                                                      | Failure signal                                                                                            |
-| --------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| INV1      | `check-contracts.test.mjs`: a block for another component, and each kind of block in the wrong kind of record | A block names a component its record does not govern, or sits in a record of another kind                 |
-| INV2      | `check-contracts.test.mjs`: a misspelled type, with its path                                                  | A block that fails the schema passes                                                                      |
-| INV3      | `check-contracts.test.mjs`: each kind of unresolved reference                                                 | A rule, binding, cited row or shared set that does not resolve passes                                     |
-| INV4      | `check-contracts.test.mjs`: a prop written twice                                                              | The second declaration silently replaces the first                                                        |
-| INV5      | `check-contracts.test.mjs`: a state written in both places                                                    | `outcome.states` repeats a reflected state and passes                                                     |
-| INV6      | `check-contracts.test.mjs`: a platform prop named like a core prop                                            | A platform prop shadows a core prop                                                                       |
-| INV6a     | `check-contracts.test.mjs`: a block that reads `prop.id` and `prop.isHidden`                                  | A block that reads a shared base prop is refused                                                          |
-| INV7      | `check-contracts.test.mjs`: a platform key in a component block                                               | A component block names a platform and passes                                                             |
-| INV7a     | Review of each `class: web` mark against the React Native core contract of its component                      | A prop React Native declares is marked `class: web`, or a prop it leaves out for a web reason is portable |
-| INV8      | `check-contracts.test.mjs`: a shared set declared twice                                                       | Two blocks declare one component, module, set or platform                                                 |
+| Invariant | Evidence                                                                                                      | Failure signal                                                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1      | `check-contracts.test.mjs`: a block for another component, and each kind of block in the wrong kind of record | A block names a component its record does not govern, or sits in a record of another kind                                                                                                                                                             |
+| INV2      | `check-contracts.test.mjs`: a misspelled type, with its path                                                  | A block that fails the schema passes                                                                                                                                                                                                                  |
+| INV3      | `check-contracts.test.mjs`: each kind of unresolved reference                                                 | A rule, binding, cited row or shared set that does not resolve passes                                                                                                                                                                                 |
+| INV4      | `check-contracts.test.mjs`: a prop written twice                                                              | The second declaration silently replaces the first                                                                                                                                                                                                    |
+| INV5      | `check-contracts.test.mjs`: a state written in both places                                                    | `outcome.states` repeats a reflected state and passes                                                                                                                                                                                                 |
+| INV6      | `check-contracts.test.mjs`: a platform prop named like a core prop                                            | A platform prop shadows a core prop                                                                                                                                                                                                                   |
+| INV6a     | `check-contracts.test.mjs`: a block that reads `prop.id` and `prop.isHidden`                                  | A block that reads a shared base prop is refused                                                                                                                                                                                                      |
+| INV7      | `check-contracts.test.mjs`: a platform key in a component block                                               | A component block names a platform and passes                                                                                                                                                                                                         |
+| INV7a     | Review of each `class: web` mark against the React Native core contract of its component                      | A prop React Native declares is marked `class: web` though it is neither a render function nor a callback whose argument is not portable; a prop it leaves out that is a web input is portable; or one that is not a web input is marked `class: web` |
+| INV8      | `check-contracts.test.mjs`: a shared set declared twice                                                       | Two blocks declare one component, module, set or platform                                                                                                                                                                                             |

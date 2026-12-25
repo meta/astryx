@@ -314,10 +314,9 @@ props:
     type: function(string,host-data->boolean)
     class: web
     doc: Handler for link clicks.
-  sources: {type: host-data, class: web, doc: Citation sources keyed by ID.}
+  sources: {type: host-data, doc: Citation sources keyed by ID.}
   citationStyle:
     type: enum[label,number]
-    class: web
     default: label
     doc: How citations are displayed inline.
   contentWidth:
@@ -339,7 +338,6 @@ props:
   autolink: {type: 'enum[gfm]', doc: Opt-in autolinking of bare URLs and emails.}
   codeLanguages:
     type: list[named(CodeLanguage:host-data)]
-    class: web
     doc: CodeBlock language values a fence may name, each imported on its own (e.g.
   components:
     type: host-data

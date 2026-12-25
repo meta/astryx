@@ -187,7 +187,7 @@ props:
     type: enum[padded,flush,outset,bleed]
     default: padded
     doc: How rows meet the host's edges (FR1).
-  animatedLayout: {type: host-data, class: web, doc: 'Rows enter, leave and move (FR12).'}
+  animatedLayout: {type: host-data, doc: 'Rows enter, leave and move (FR12).'}
   reorderable: {type: host-data, doc: Rows can be reordered (AST-103).}
 axes: []
 ```

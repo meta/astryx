@@ -156,7 +156,6 @@ props:
     doc: Visual treatment of the hierarchy guide lines.
   animatedLayout:
     type: host-data
-    class: web
     doc: The handle from useAnimatedLayout({containerRef}).
   header:
     type: content
