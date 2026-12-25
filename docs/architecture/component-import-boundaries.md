@@ -369,12 +369,6 @@ passes (INV6).
   `cixzhang`, accepts their cost over the allowance (`component:NumberInput`
   DEC-3).
 
-  Named entry: Typeahead's `isLoading` and `changeAction` cost under 0.35 KB
-  gzip on a page that renders only Typeahead (measured 299 B), and under
-  0.35 KB on a page that also renders TextInput (measured 285 B). They are
-  unused optional features, and the owner, `cixzhang`, accepts their cost over
-  the allowance (`component:Typeahead` DEC-1).
-
   Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
   wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a
   page that renders only BottomSheet. It is a core BottomSheet capability that

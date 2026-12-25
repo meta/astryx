@@ -4053,15 +4053,17 @@ describe('input busy: isLoading and changeAction', () => {
     expect(input).not.toHaveAttribute('aria-busy');
   });
 
-  it('gates the clear button on the accepted value, not the proposed one, on both Action paths', async () => {
+  it('offers the clear button for the proposed item while its Action is pending, on both Action paths', async () => {
     const {changeAction} = deferredAction();
-    // Selection path: a proposal the parent has not accepted offers no clear.
+    // Selection path: a pending pick can be cleared before the parent accepts
+    // it, as on NumberInput.
+    const onChange = vi.fn();
     const first = render(
       <Typeahead
         label="Fruit"
         searchSource={fruitSource}
         value={null}
-        onChange={() => {}}
+        onChange={onChange}
         changeAction={changeAction}
         debounceMs={0}
         hasClear
@@ -4073,29 +4075,16 @@ describe('input busy: isLoading and changeAction', () => {
       expect(token(first.container)).toHaveTextContent('Apple');
     });
     expect(input).toHaveAttribute('aria-busy', 'true');
-    expect(
-      screen.queryByRole('button', {name: 'Clear selection'}),
-    ).not.toBeInTheDocument();
-    // Once the parent accepts it, the clear button follows the prop.
-    first.rerender(
-      <Typeahead
-        label="Fruit"
-        searchSource={fruitSource}
-        value={apple}
-        onChange={() => {}}
-        changeAction={changeAction}
-        debounceMs={0}
-        hasClear
-      />,
-    );
-    expect(
-      screen.getByRole('button', {name: 'Clear selection'}),
-    ).toBeInTheDocument();
-    expect(input).not.toHaveAttribute('aria-busy');
+    fireEvent.click(screen.getByRole('button', {name: 'Clear selection'}));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    expect(changeAction).toHaveBeenLastCalledWith(null);
+    await waitFor(() => {
+      expect(token(first.container)).toBeNull();
+    });
     first.unmount();
 
-    // Clear path: the token leaves with the proposal, the clear button stays
-    // with the prop (Selector parity).
+    // Clear path: the token and the clear button leave with the pending
+    // clear; the empty field stays busy until the Action settles.
     const second = render(
       <Typeahead
         label="Fruit"
@@ -4113,8 +4102,8 @@ describe('input busy: isLoading and changeAction', () => {
     expect(screen.getByRole('combobox')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getAllByRole('img', {name: 'Loading'})).toHaveLength(1);
     expect(
-      screen.getByRole('button', {name: 'Clear selection'}),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', {name: 'Clear selection'}),
+    ).not.toBeInTheDocument();
   });
 
   it('marks the proposed item selected in the listbox while its Action is pending', async () => {
@@ -4458,6 +4447,31 @@ describe('input busy: isLoading and changeAction', () => {
     await settleAction(resolvers[0]);
     expect(token(container)).toBeNull();
     expect(input).toHaveFocus();
+  });
+
+  it('leaves focus where React leaves it when a parent clears an accepted value', async () => {
+    const {changeAction} = deferredAction();
+    const at = (value: SearchableItem | null) => (
+      <Typeahead
+        label="Fruit"
+        searchSource={fruitSource}
+        value={value}
+        onChange={() => {}}
+        changeAction={changeAction}
+        hasEntriesOnFocus
+        debounceMs={0}
+      />
+    );
+    const view = render(at(apple));
+    const input = screen.getByRole('combobox');
+    act(() => screen.getByRole('button', {name: /Apple/}).focus());
+    view.rerender(at(null));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(token(view.container)).toBeNull();
+    expect(input).not.toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('keeps busy feedback while focusable-disabled and blocks every Action path', async () => {

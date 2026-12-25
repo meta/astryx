@@ -589,14 +589,16 @@ export function Typeahead<T extends SearchableItem>({
   // Show token when value is selected and not in edit mode
   const showToken = optimisticValue != null && !isEditing;
 
-  // On a field with `changeAction`, a focused token that leaves hands focus to
-  // the input, not to the page: for example when an Action is not accepted.
-  // Without `changeAction`, the hook has no fallback, so focus stays as React
-  // leaves it.
+  // A focused token that shows a pending proposal hands focus to the input,
+  // not to the page, when the proposal leaves because its Action is not
+  // accepted. A token for the accepted `value` has no fallback, so a parent
+  // that clears `value` leaves focus as React leaves it.
+  const isShowingProposal = !isSameItem(optimisticValue, value);
   const inputFallbackTarget = useCallback(() => inputRef.current, []);
   const setTokenRef = useFocusAcrossSwap(tokenRef, {
     getFocusTarget: tokenButton,
-    getFallbackTarget: changeAction ? inputFallbackTarget : undefined,
+    getFallbackTarget:
+      changeAction && isShowingProposal ? inputFallbackTarget : undefined,
   });
 
   // Enter edit mode: remove token visually, populate input with value label.
@@ -958,7 +960,7 @@ export function Typeahead<T extends SearchableItem>({
           loadingLabel={t('@astryx.typeahead.loading')}
           anchorRef={wrapperRef}
           clear={
-            hasClear && value && !isDisabled ? (
+            hasClear && optimisticValue && !isDisabled ? (
               <InputClearButton
                 label={t('@astryx.typeahead.clearSelection')}
                 onClick={e => {
