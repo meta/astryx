@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[chore] Internal: the header of the `internal/outside-press` entry says that Charts may import it too. A consumer sees no change.
+[chore] Internal: the headers of the `internal/outside-press` and `internal/flat-tree` entries say that Charts may import them too. A consumer sees no change.
 
 @marie-lucas

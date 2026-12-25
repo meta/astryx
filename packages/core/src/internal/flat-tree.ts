@@ -7,7 +7,8 @@
  *   isDocument and isShadowRoot, re-exported by name for Charts
  * @position An internal entry for Astryx's own packages, outside the public
  *   API and its compatibility promise, versioned in lockstep with Core, and
- *   allowed only in Core and Lab by `@astryx/no-core-internal-import`.
+ *   allowed only in Core, Lab and Charts by
+ *   `@astryx/no-core-internal-import`.
  *   Named re-exports only.
  *
  * SYNC: When modified, update scripts/sync-exports.js.

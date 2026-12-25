@@ -53,6 +53,10 @@ import {
 import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
 import {useLayerDismissal} from '@astryxdesign/core/Layer';
 import {watchOutsidePress} from '@astryxdesign/core/internal/outside-press';
+import {
+  containsAlongFlatTree,
+  parentAcrossShadow,
+} from '@astryxdesign/core/internal/flat-tree';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   ChartBarShapeContext,
@@ -282,40 +286,25 @@ const keptTouchStore: KeptTouchStore = chartsSlot(
 );
 
 /**
- * Whether `scroller` contains `node`, looking through every shadow root
- * between them, so a scroller outside a shadow host contains what the host
- * renders.
- */
-function containsAcrossShadows(scroller: Node, node: Node): boolean {
-  let current: Node | null = node;
-  while (current) {
-    if (scroller.contains(current)) {
-      return true;
-    }
-    const root = current.getRootNode();
-    current = root instanceof ShadowRoot ? root.host : null;
-  }
-  return false;
-}
-
-/**
  * Ends a kept selection on a scroll of the page or of a scroller that
- * contains `plot`, in its document or any shadow root around it. Returns the
- * cleanup.
+ * contains `plot` along the flat tree, in its document or any shadow root on
+ * the way, a slot's included. Returns the cleanup.
  */
 function watchContainingScroll(plot: Element, onScroll: () => void) {
-  const targets: (Document | ShadowRoot)[] = [];
-  let root = plot.getRootNode();
-  while (root instanceof ShadowRoot) {
-    targets.push(root);
-    root = root.host.getRootNode();
+  // Every shadow root along the plot's flat tree: the ones it renders in and
+  // the ones its slots render in. A scroll does not leave its shadow root.
+  const targets = new Set<Document | ShadowRoot>([plot.ownerDocument]);
+  for (let at: Node | null = plot; at; at = parentAcrossShadow(at)) {
+    const root = at.getRootNode();
+    if (root instanceof ShadowRoot) {
+      targets.add(root);
+    }
   }
-  targets.push(plot.ownerDocument);
   const handle = (event: Event) => {
     const target = event.target;
     if (
       target instanceof Document ||
-      (target instanceof Node && containsAcrossShadows(target, plot))
+      (target instanceof Node && containsAlongFlatTree(target, plot))
     ) {
       onScroll();
     }

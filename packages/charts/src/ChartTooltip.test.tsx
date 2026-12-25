@@ -2182,6 +2182,24 @@ describe('ChartTooltip touch input', () => {
       },
     );
 
+    it('ends on a scroll of a shadow scroller that a chart is slotted into', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const root = host.attachShadow({mode: 'open'});
+      const scroller = root.appendChild(document.createElement('div'));
+      const slot = scroller.appendChild(document.createElement('slot'));
+      const mount = host.appendChild(document.createElement('div'));
+      try {
+        expect(mount.assignedSlot).toBe(slot);
+        const {plot} = renderChart({}, mount);
+        tap(plot, X.Feb);
+        expect(shown()).toBe('Feb7');
+        fireEvent.scroll(scroller);
+        expect(shown()).toBeNull();
+      } finally {
+        host.remove();
+      }
+    });
+
     it('ends on a second tap on the kept column', () => {
       const {plot} = renderChart();
       tap(plot, X.Feb);

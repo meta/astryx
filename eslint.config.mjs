@@ -380,7 +380,8 @@ export default defineConfig(
   // title at whole characters through Core's character splitter,
   // translates through Core's component translator, registering the
   // English of only the keys it names, and ends a tooltip selection that
-  // stays after a touch lifts through Core's outside-press watch.
+  // stays after a touch lifts through Core's outside-press watch and
+  // flat-tree helpers.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -400,6 +401,7 @@ export default defineConfig(
             '@astryxdesign/core/internal/characters',
             '@astryxdesign/core/internal/component-translator',
             '@astryxdesign/core/internal/outside-press',
+            '@astryxdesign/core/internal/flat-tree',
           ],
         },
       ],

@@ -239,7 +239,8 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   // `internal/calendar-system`, `internal/shared-context`,
   // `internal/committed-ref`, `internal/text-direction`,
   // `internal/line-clamp`, `internal/characters`,
-  // `internal/component-translator` and `internal/outside-press` in Charts
+  // `internal/component-translator`, `internal/outside-press` and
+  // `internal/flat-tree` in Charts
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',
