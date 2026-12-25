@@ -968,8 +968,8 @@ export function ChartTooltip({
       const rectWidth = rectRight - rectX;
       const topPad = Math.min(pad, margin.top);
       const bandHeight = height + topPad;
-      // A bar series reports its theme corner rule to the chart; the band
-      // applies the rule to its own width and height.
+      // A bar series reports this corner rule to the chart.
+      // The band applies the rule to its own width and height.
       return (
         <HoverTint
           x={rectX}

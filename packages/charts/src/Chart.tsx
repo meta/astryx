@@ -296,26 +296,9 @@ const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
     : function skipLinkWarnings() {};
 
 /**
- * Renders several series against one responsive x/y coordinate system.
- *
- * @example
- * ```
- * <Chart
- *   data={monthlyRevenue}
- *   xKey="month"
- *   series={[bar('revenue'), line('trend')]}
- *   title="Monthly revenue"
- *   grid={<ChartGrid horizontal />}
- *   axes={<><ChartAxis position="bottom" /><ChartAxis position="left" /></>}
- *   legend
- *   tooltip
- * />
- * ```
- */
-/**
  * Holds the bars' theme corner for the hover band. The state lives here, not
- * in Chart, so a bar series' report re-renders only the band that reads it:
- * this scope's children are Chart's elements, which React keeps as they are.
+ * in Chart, so a report re-renders only the context's readers. This scope's
+ * children are Chart's elements, which React keeps as they are.
  */
 function ChartThemeCornerScope({children}: {children: ReactNode}) {
   // The state is the context value: `report` keeps its identity, and the
@@ -334,6 +317,23 @@ function ChartThemeCornerScope({children}: {children: ReactNode}) {
   );
 }
 
+/**
+ * Renders several series against one responsive x/y coordinate system.
+ *
+ * @example
+ * ```
+ * <Chart
+ *   data={monthlyRevenue}
+ *   xKey="month"
+ *   series={[bar('revenue'), line('trend')]}
+ *   title="Monthly revenue"
+ *   grid={<ChartGrid horizontal />}
+ *   axes={<><ChartAxis position="bottom" /><ChartAxis position="left" /></>}
+ *   legend
+ *   tooltip
+ * />
+ * ```
+ */
 export function Chart({
   data,
   xKey,

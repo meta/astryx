@@ -177,8 +177,8 @@ function BarPaths({
   // probe. The read runs when the probe attaches, before the browser paints,
   // so the first frame with bars already has the theme's corners.
   const themed = !(typeof radius === 'number' && Number.isFinite(radius));
-  // Each read also goes to the chart, so the tooltip's hover band takes the
-  // same corners, also after a theme change while a column is hovered.
+  // Each read also goes to the chart. The tooltip's hover band then takes
+  // the theme's corners, also after a theme change under a resting hover.
   const report = useContext(ChartThemeCornerContext)?.report;
   const read = useCallback(
     (probe: Element) => {
