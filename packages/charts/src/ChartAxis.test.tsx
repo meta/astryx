@@ -1630,3 +1630,272 @@ describe('ChartAxis category label fit', () => {
     expect(headers).toEqual(PRODUCTS);
   });
 });
+
+// ─── Time axis ─────────────────────────────────────────────────────────────
+
+describe('ChartAxis on a time axis', () => {
+  const T0 = Date.UTC(2024, 0, 1);
+  const DAY = 86_400_000;
+  const ORIGINAL_TZ = process.env.TZ;
+  const days = (count: number) =>
+    Array.from({length: count}, (_, i) => ({
+      day: new Date(T0 + i * DAY),
+      v: i + 1,
+    }));
+  const plain = (text: string) => text.replace(/\u202f/g, ' ');
+
+  afterEach(() => {
+    if (ORIGINAL_TZ === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = ORIGINAL_TZ;
+    }
+  });
+
+  function renderTime(
+    axes: React.ReactNode,
+    data: Record<string, unknown>[],
+    {
+      width = 600,
+      ...props
+    }: Partial<React.ComponentProps<typeof Chart>> & {width?: number} = {},
+  ) {
+    const utils = render(
+      <Chart
+        data={data}
+        xKey="day"
+        xScaleType="time"
+        timezoneID="UTC"
+        series={[line('v')]}
+        axes={axes}
+        {...props}
+      />,
+    );
+    reportWidth(width);
+    return utils;
+  }
+
+  const bottomTicks = () =>
+    Array.from(
+      screen.getByRole('group', {name: 'bottom axis'}).querySelectorAll('text'),
+    );
+  const tickOffsets = () =>
+    bottomTicks().map(
+      text => (text.parentElement as HTMLElement).style.transform,
+    );
+
+  it('puts day ticks at their instants with the first date in full', () => {
+    renderTime(<ChartAxis position="bottom" tickCount={4} />, days(5));
+    expect(bottomTicks().map(text => text.textContent)).toEqual([
+      'Jan 1, 2024',
+      'Jan 2',
+      'Jan 3',
+      'Jan 4',
+      'Jan 5',
+    ]);
+    // The 528 px plot puts one day every 132 px.
+    expect(tickOffsets()).toEqual([
+      'translateX(0px)',
+      'translateX(132px)',
+      'translateX(264px)',
+      'translateX(396px)',
+      'translateX(528px)',
+    ]);
+  });
+
+  it('draws every label on one line, unturned, even when it thins', () => {
+    const {container} = renderTime(
+      <ChartAxis position="bottom" tickCount={31} />,
+      days(31),
+      {width: 300},
+    );
+    const ticks = bottomTicks();
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(ticks.length).toBeLessThan(31);
+    for (const text of ticks) {
+      expect(text.querySelector('tspan')).toBeNull();
+      expect(text.getAttribute('transform')).toBeNull();
+    }
+    expect(
+      container.querySelector('[role="group"] text[transform]'),
+    ).toBeNull();
+  });
+
+  it('calls formatTick once per tick with a Date, and not on hover', () => {
+    const svgProto = SVGSVGElement.prototype as unknown as {
+      createSVGPoint?: () => unknown;
+    };
+    const elementProto = SVGElement.prototype as unknown as {
+      getScreenCTM?: () => unknown;
+    };
+    const saved = {
+      point: svgProto.createSVGPoint,
+      ctm: elementProto.getScreenCTM,
+    };
+    svgProto.createSVGPoint = () => {
+      const point = {
+        x: 0,
+        y: 0,
+        matrixTransform: () => ({x: point.x, y: point.y}),
+      };
+      return point;
+    };
+    elementProto.getScreenCTM = () => ({inverse: () => ({})});
+    try {
+      const calls: unknown[] = [];
+      const {container} = renderTime(
+        <ChartAxis
+          position="bottom"
+          tickCount={4}
+          formatTick={value => {
+            calls.push(value);
+            return null;
+          }}
+        />,
+        days(5),
+      );
+      expect(calls).toHaveLength(5);
+      expect(calls.every(value => value instanceof Date)).toBe(true);
+      expect((calls as Date[]).map(date => date.getTime())).toEqual(
+        days(5).map(row => row.day.getTime()),
+      );
+      const capture = container.querySelector('rect[fill="transparent"]');
+      fireEvent.pointerMove(capture as Element, {clientX: 100, clientY: 50});
+      fireEvent.pointerMove(capture as Element, {clientX: 300, clientY: 50});
+      expect(calls).toHaveLength(5);
+    } finally {
+      svgProto.createSVGPoint = saved.point;
+      elementProto.getScreenCTM = saved.ctm;
+    }
+  });
+
+  it('shows the default text for a null formatTick result and a returned string as given', () => {
+    renderTime(
+      <ChartAxis
+        position="bottom"
+        tickCount={4}
+        formatTick={value =>
+          (value as Date).getUTCDate() === 3 ? 'Wednesday' : undefined
+        }
+      />,
+      days(5),
+    );
+    expect(bottomTicks().map(text => text.textContent)).toEqual([
+      'Jan 1, 2024',
+      'Jan 2',
+      'Wednesday',
+      'Jan 4',
+      'Jan 5',
+    ]);
+  });
+
+  it('reads local hours with an offset at the repeated hour, and UTC on request', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    expect(new Date(T0).getTimezoneOffset()).toBe(480);
+    const hours = Array.from({length: 6}, (_, i) => ({
+      day: new Date(Date.parse('2024-11-03T07:00:00Z') + i * 3_600_000),
+      v: i,
+    }));
+    const {unmount} = renderTime(
+      <ChartAxis position="bottom" tickCount={6} />,
+      hours,
+      {width: 1200, timezoneID: undefined, margin: {left: 100, right: 60}},
+    );
+    expect(bottomTicks().map(text => plain(text.textContent ?? ''))).toEqual([
+      'Nov 3, 2024, 12:00 AM',
+      '1:00 AM GMT-7',
+      '1:00 AM GMT-8',
+      '2:00 AM',
+      '3:00 AM',
+      '4:00 AM',
+    ]);
+    unmount();
+    renderTime(<ChartAxis position="bottom" tickCount={6} />, hours, {
+      width: 1200,
+      margin: {left: 100, right: 60},
+    });
+    expect(bottomTicks().map(text => plain(text.textContent ?? ''))).toEqual([
+      'Nov 3, 2024, 7:00 AM',
+      '8:00 AM',
+      '9:00 AM',
+      '10:00 AM',
+      '11:00 AM',
+      '12:00 PM',
+    ]);
+  });
+
+  it('puts day ticks on local midnight at +05:30, and on UTC midnight in UTC', () => {
+    process.env.TZ = 'Asia/Kolkata';
+    expect(new Date(T0).getTimezoneOffset()).toBe(-330);
+    const rows = [
+      {day: new Date('2024-01-01T00:00:00+05:30'), v: 1},
+      {day: new Date('2024-01-04T00:00:00+05:30'), v: 2},
+    ];
+    const {unmount} = renderTime(
+      <ChartAxis position="bottom" tickCount={3} />,
+      rows,
+      {timezoneID: 'local'},
+    );
+    expect(bottomTicks().map(text => text.textContent)).toEqual([
+      'Jan 1, 2024',
+      'Jan 2',
+      'Jan 3',
+      'Jan 4',
+    ]);
+    unmount();
+    renderTime(<ChartAxis position="bottom" tickCount={3} />, rows);
+    // UTC midnights inside 31 Dec 18:30 to 3 Jan 18:30 UTC.
+    expect(bottomTicks().map(text => text.textContent)).toEqual([
+      'Jan 1, 2024',
+      'Jan 2',
+      'Jan 3',
+    ]);
+  });
+
+  it('prints at most a positive whole maxTicks, at calendar boundaries', () => {
+    renderTime(
+      <ChartAxis position="bottom" tickCount={4} maxTicks={2} />,
+      days(5),
+    );
+    expect(bottomTicks().map(text => text.textContent)).toEqual([
+      'Jan 1, 2024',
+      'Jan 5',
+    ]);
+  });
+
+  it('truncates once and gives each shortened label a target with its full text', () => {
+    const {container} = renderTime(
+      <ChartAxis position="bottom" tickCount={4} truncate={3} />,
+      days(5),
+    );
+    const texts = bottomTicks().map(text => text.textContent ?? '');
+    expect(texts[0]).toBe('Jan\u2026');
+    expect(texts.every(text => text.split('\u2026').length <= 2)).toBe(true);
+    const shortened = texts.filter(text => text.endsWith('\u2026'));
+    const targets = Array.from(
+      container.querySelectorAll<HTMLElement>('svg ~ span:not([hidden])'),
+    );
+    expect(targets).toHaveLength(shortened.length);
+  });
+
+  it('draws no ticks with a tick count of 0 or without a domain', () => {
+    const {unmount} = renderTime(
+      <ChartAxis position="bottom" tickCount={0} />,
+      days(5),
+    );
+    expect(bottomTicks()).toHaveLength(0);
+    unmount();
+    renderTime(<ChartAxis position="bottom" />, [{day: null, v: 1}]);
+    expect(bottomTicks()).toHaveLength(0);
+  });
+
+  it('keeps numeric ticks on the y axis', () => {
+    renderTime(<ChartAxis position="left" />, days(5));
+    const labels = Array.from(
+      screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+      text => text.textContent,
+    );
+    expect(labels.length).toBeGreaterThan(1);
+    expect(labels.every(text => /^-?\d+(\.\d+)?$/.test(text ?? ''))).toBe(true);
+  });
+});

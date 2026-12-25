@@ -893,3 +893,44 @@ describe('ErrorBarOptions', () => {
     errorBar({series: {attach() {}}, high: 'aHi', low: 'aLo'});
   });
 });
+
+describe('error bar linked to a bar on a time axis', () => {
+  it('paints each whisker on its own stack in grouped stacks', () => {
+    const p = bar('p', {group: 'g', stack: 'one'});
+    const q = bar('q', {group: 'g', stack: 'one'});
+    const s = bar('s', {group: 'g', stack: 'two'});
+    const t = bar('t', {group: 'g', stack: 'two'});
+    const timed = STACKED.map((row, i) => ({
+      ...row,
+      r: Date.UTC(2024, 0, 1 + 2 * i),
+    }));
+    const {container} = render(
+      <Chart
+        data={timed}
+        xKey="r"
+        xScaleType="time"
+        series={[
+          p,
+          q,
+          s,
+          t,
+          errorBar({series: follow(q), high: 'pqHi', low: 'pqLo'}),
+          errorBar({series: follow(s), high: 'stHi', low: 'stLo'}),
+        ]}
+      />,
+    );
+    reportWidth(600);
+    const groups = seriesGroups(container);
+    const oneCenters = barCenters(groups[1]);
+    const twoCenters = barCenters(groups[2]);
+    // The two stacks of a group sit apart, each off the instant.
+    oneCenters.forEach((x, row) => expect(x).toBeLessThan(twoCenters[row]));
+    whiskerXs(groups[4]).forEach((x, row) =>
+      expect(x).toBeCloseTo(oneCenters[row], 6),
+    );
+    whiskerXs(groups[5]).forEach((x, row) =>
+      expect(x).toBeCloseTo(twoCenters[row], 6),
+    );
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

@@ -16,8 +16,16 @@
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {describe, it, expect, vi, type Mock} from 'vitest';
-import {render, act, within} from '@testing-library/react';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  it,
+  expect,
+  vi,
+  type Mock,
+} from 'vitest';
+import {render, act, within, fireEvent} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
 import {timeBarTint} from './timeBars';
@@ -30,6 +38,7 @@ import {
   useTranslator,
 } from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
+import {Chart} from './Chart';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {ChartProvider, ChartValueTextContext} from './ChartContext';
 import {bar} from './marks/bar';
@@ -1172,5 +1181,258 @@ describe('ChartTooltip empty values', () => {
     );
     harness.dispatch(hoverAt(1));
     expect(leafTexts()).toEqual(['Aucune donnée', 'Aucune donnée']);
+  });
+});
+
+// ─── Time-bar groups ───────────────────────────────────────────────────────
+
+describe('ChartTooltip on a time axis with bars', () => {
+  const T0 = Date.UTC(2024, 0, 1);
+  const DAY = 86_400_000;
+  let resizeCallbacks: ResizeObserverCallback[] = [];
+  const svgProto = SVGSVGElement.prototype as unknown as {
+    createSVGPoint?: () => unknown;
+  };
+  const elementProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => unknown;
+  };
+  let saved: {point: unknown; ctm: unknown};
+
+  beforeEach(() => {
+    resizeCallbacks = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          resizeCallbacks.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    saved = {point: svgProto.createSVGPoint, ctm: elementProto.getScreenCTM};
+    // The pointer's client x reads as plot x.
+    svgProto.createSVGPoint = () => {
+      const point = {
+        x: 0,
+        y: 0,
+        matrixTransform: () => ({x: point.x, y: point.y}),
+      };
+      return point;
+    };
+    elementProto.getScreenCTM = () => ({inverse: () => ({})});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    svgProto.createSVGPoint = saved.point as () => unknown;
+    elementProto.getScreenCTM = saved.ctm as () => unknown;
+  });
+
+  function renderTimeChart(
+    data: Record<string, unknown>[],
+    series: SeriesDef[],
+    tooltip: boolean | {hoverIndicator?: boolean} = true,
+  ) {
+    const utils = render(
+      <Chart
+        data={data}
+        xKey="day"
+        xScaleType="time"
+        series={series}
+        tooltip={tooltip}
+      />,
+    );
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback(
+          [{contentRect: {width: 600}} as unknown as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    });
+    return utils;
+  }
+
+  function hoverPlotX(container: HTMLElement, x: number) {
+    const capture = container.querySelector('rect[fill="transparent"]');
+    act(() => {
+      fireEvent.pointerMove(capture as Element, {clientX: x, clientY: 40});
+    });
+  }
+
+  const tint = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('rect')).filter(
+      rect => rect.getAttribute('y') === '-8',
+    );
+
+  // Two instants over a 528 px plot: one slot is 240 px, a group 192 px,
+  // with centers at 144 and 384 px.
+  const rows = () => [
+    {day: T0, trend: 5},
+    {day: T0, sales: 3},
+    {day: T0 + DAY, sales: 4, trend: 6},
+  ];
+
+  it('picks the bar row at the nearest instant and borrows no value', () => {
+    const {container} = renderTimeChart(rows(), [
+      bar('sales', {label: 'Sales'}),
+      line('trend', {label: 'Trend'}),
+    ]);
+    hoverPlotX(container, 150);
+    const text = card()?.textContent ?? '';
+    expect(text).toContain('Sales3');
+    expect(text).toContain('TrendNo data');
+    expect(text).not.toContain('5');
+  });
+
+  it('compares group centers, not bar positions, to pick the row', () => {
+    // Centers 99, 264 and 429 px; group 1's second bar sits at 298.65 px.
+    // At 350 px the line-only instant's center (79 px away) is nearer than
+    // group 1's center (86 px away), though the bar itself is nearer.
+    const {container} = renderTimeChart(
+      [
+        {day: T0, a: 3, b: 4},
+        {day: T0 + DAY, a: 2, b: 1},
+        {day: T0 + 2 * DAY, trend: 6},
+      ],
+      [
+        bar('a', {group: 'g', label: 'A'}),
+        bar('b', {group: 'g', label: 'B'}),
+        line('trend', {label: 'Trend'}),
+      ],
+    );
+    hoverPlotX(container, 350);
+    expect(card()?.textContent ?? '').toContain('Trend6');
+    expect(tint(container)).toHaveLength(0);
+  });
+
+  it('draws one tint for the whole group, bounded by the neighbour midpoint', () => {
+    const {container} = renderTimeChart(rows(), [
+      bar('sales', {group: 'g'}),
+      bar('trend', {group: 'g'}),
+    ]);
+    hoverPlotX(container, 150);
+    const rects = tint(container);
+    expect(rects).toHaveLength(1);
+    // 144 - 96 - 8 = 40 to 144 + 96 + 8 = 248; the midpoint 264 does not cut it.
+    expect(Number(rects[0].getAttribute('x'))).toBeCloseTo(40, 9);
+    expect(Number(rects[0].getAttribute('width'))).toBeCloseTo(208, 9);
+    expect(container.querySelector('line[pointer-events="none"]')).toBeNull();
+  });
+
+  it('stops the tint at the midpoints to close neighbouring groups', () => {
+    // Ten days over 528 px: one slot is 528 / 10.2 px, so the 8 px reach
+    // passes the midpoints and they bound the tint to one slot.
+    const slot = 528 / 10.2;
+    const days = Array.from({length: 10}, (_, i) => ({
+      day: T0 + i * DAY,
+      sales: i + 1,
+    }));
+    const {container} = renderTimeChart(days, [bar('sales')]);
+    const center = 0.6 * slot + slot;
+    hoverPlotX(container, center);
+    const rects = tint(container);
+    expect(rects).toHaveLength(1);
+    expect(Number(rects[0].getAttribute('x'))).toBeCloseTo(
+      center - slot / 2,
+      9,
+    );
+    expect(Number(rects[0].getAttribute('width'))).toBeCloseTo(slot, 9);
+  });
+
+  it('anchors the card at the selected instant, not at one bar of the group', () => {
+    const {container} = renderTimeChart(rows(), [
+      bar('sales', {group: 'g'}),
+      bar('trend', {group: 'g'}),
+    ]);
+    hoverPlotX(container, 150);
+    // The left inset (48 px) plus the instant (144 px) plus the 8 px gap.
+    expect(Number.parseFloat(layerHost().style.left)).toBeCloseTo(200, 9);
+  });
+
+  it('draws the crosshair at an instant with a line and no bar', () => {
+    const {container} = renderTimeChart(
+      [
+        {day: T0, sales: 3},
+        {day: T0 + DAY, trend: 6},
+      ],
+      [bar('sales'), line('trend')],
+    );
+    hoverPlotX(container, 380);
+    expect(tint(container)).toHaveLength(0);
+    expect(
+      container.querySelector('line[pointer-events="none"]'),
+    ).not.toBeNull();
+  });
+
+  it('draws the crosshair, not a tint, at a missing value in a stack', () => {
+    const {container} = renderTimeChart(
+      [
+        {day: T0, sales: null, trend: 5},
+        {day: T0 + DAY, sales: 4, trend: 6},
+      ],
+      [bar('sales', {stack: 's'}), line('trend')],
+    );
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(0);
+    expect(
+      container.querySelector('line[pointer-events="none"]'),
+    ).not.toBeNull();
+  });
+
+  it('draws the crosshair, not a tint, where grouped bar slots have no width', () => {
+    const keys = Array.from({length: 22}, (_, i) => `k${i}`);
+    const values = (value: number) =>
+      Object.fromEntries(keys.map(key => [key, value]));
+    const {container} = renderTimeChart(
+      [
+        {day: T0, trend: 5, ...values(3)},
+        {day: T0 + DAY, trend: 6, ...values(4)},
+      ],
+      [...keys.map(key => bar(key, {group: 'g'})), line('trend')],
+    );
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(0);
+    expect(
+      container.querySelector('line[pointer-events="none"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps the group tint when the card shows only the line', () => {
+    const sales = bar('sales');
+    const trend = line('trend');
+    const {container} = render(
+      <Chart
+        data={[
+          {day: T0, sales: 3, trend: 5},
+          {day: T0 + DAY, sales: 4, trend: 6},
+        ]}
+        xKey="day"
+        xScaleType="time"
+        series={[sales, trend]}>
+        <ChartTooltip series={[trend]} />
+      </Chart>,
+    );
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback(
+          [{contentRect: {width: 600}} as unknown as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    });
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(1);
+    expect(container.querySelector('line[pointer-events="none"]')).toBeNull();
+  });
+
+  it('draws no tint with hoverIndicator={false}', () => {
+    const {container} = renderTimeChart(rows(), [bar('sales'), line('trend')], {
+      hoverIndicator: false,
+    });
+    hoverPlotX(container, 150);
+    expect(tint(container)).toHaveLength(0);
   });
 });

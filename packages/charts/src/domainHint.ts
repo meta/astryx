@@ -22,6 +22,11 @@ export interface DomainHint {
   readonly axis: 'x' | 'y';
   readonly lo: number;
   readonly hi: number;
+  /**
+   * The ends in the order the mark reads them. A time axis drops both ends
+   * when the first is invalid, and only the second when the second is invalid.
+   */
+  readonly ends?: readonly [first: number, second?: number];
 }
 
 // A registered key, so every copy of the package reads one hint.

@@ -16,9 +16,11 @@ import type {
   ColorAccessor,
   ChartValueFormat,
 } from '../types';
-import type {ScaleBand} from 'd3-scale';
+import type {ScaleBand, ScaleLinear} from 'd3-scale';
 import {pointFill} from '../markColor';
 import {barSlot} from '../utils';
+import {timeInstant, timeScaleInfo} from '../timeScale';
+import {barInGroup} from '../timeBars';
 
 export type {ColorAccessor};
 
@@ -138,25 +140,54 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
 
     resolve(ctx, stackOffsets, groupInfo) {
       const {data, xKey, xScale, yScale} = ctx;
-      if (!('bandwidth' in xScale)) {
-        return [];
+      const time = timeScaleInfo(xScale);
+      let xOf: (d: Record<string, unknown>) => number;
+      if (time) {
+        // On a time axis each group centers on its row's instant. A row
+        // outside the domain, a missing y or a slot with no width draws no
+        // bar. Such a row gets no position, so inspection skips it.
+        const slot = barInGroup(
+          time.barGroupWidth ?? 0,
+          groupInfo?.index ?? 0,
+          groupInfo?.count ?? 1,
+        );
+        barWidth = slot.width;
+        barOffset = slot.offset;
+        const domain = time.domain;
+        const lo = domain ? Math.min(domain[0], domain[1]) : NaN;
+        const hi = domain ? Math.max(domain[0], domain[1]) : NaN;
+        xOf = d => {
+          const instant = timeInstant(d[xKey]);
+          const raw = d[dataKey];
+          return barWidth > 0 &&
+            typeof raw === 'number' &&
+            Number.isFinite(raw) &&
+            instant >= lo &&
+            instant <= hi
+            ? (xScale as ScaleLinear<number, number>)(instant) + barOffset
+            : NaN;
+        };
+      } else {
+        if (!('bandwidth' in xScale)) {
+          return [];
+        }
+        const bandScale = xScale as ScaleBand<string>;
+        const bw = bandScale.bandwidth();
+
+        const slot = barSlot(bw, groupInfo?.index ?? 0, groupInfo?.count ?? 1);
+        barWidth = slot.width;
+        barOffset = slot.start;
+        // Unknown categories aren't in the band domain → NaN px so render
+        // skips them rather than stacking phantom bars at the origin.
+        xOf = d => {
+          const xBase = bandScale(String(d[xKey]));
+          return xBase == null ? NaN : xBase + barOffset + barWidth / 2;
+        };
       }
-
-      const bandScale = xScale as ScaleBand<string>;
-      const bw = bandScale.bandwidth();
-
-      const slot = barSlot(bw, groupInfo?.index ?? 0, groupInfo?.count ?? 1);
-      barWidth = slot.width;
-      barOffset = slot.start;
 
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {
         const d = data[i];
-        // Unknown categories aren't in the band domain → NaN px so render skips
-        // them rather than stacking phantom bars at the origin.
-        const xBase = bandScale(String(d[xKey]));
-        const px = xBase == null ? NaN : xBase + barOffset + barWidth / 2;
-
         let py: number;
         let py0: number;
         if (stackOffsets) {
@@ -169,7 +200,7 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
           py = yScale(v);
           py0 = yScale(0);
         }
-        points.push({px, py, py0, dataIndex: i});
+        points.push({px: xOf(d), py, py0, dataIndex: i});
       }
       return points;
     },

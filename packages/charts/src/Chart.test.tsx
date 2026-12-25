@@ -27,7 +27,11 @@ import {Chart} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
-import {bar, candlestick, dot, line} from './marks';
+import {bar, candlestick, dot, line, referenceLine} from './marks';
+import {isBandScale, xPixel} from './utils';
+import {timeScaleInfo} from './timeScale';
+import type {ChartScale} from './types';
+import type {ScaleLinear} from 'd3-scale';
 import {heatmapGL} from './marks/heatmapGL';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
@@ -2152,5 +2156,448 @@ describe('Chart axis titles', () => {
       expect(target.tabIndex).toBe(-1);
       expect(target).not.toHaveAttribute('aria-describedby');
     });
+  });
+});
+
+// ─── Time axis ─────────────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+const T0 = Date.UTC(2024, 0, 1);
+
+/** The resolved x pixels of one series in a time layout. */
+function timePixels(
+  rows: Record<string, unknown>[],
+  options: Partial<Parameters<typeof computeLayout>[0]> = {},
+): number[] {
+  const series = options.series ?? [line('v')];
+  const layout = computeLayout({
+    data: rows,
+    xKey: 'x',
+    series,
+    width: 230,
+    height: 100,
+    xScaleType: 'time',
+    timezoneID: 'UTC',
+    ...options,
+  });
+  return (layout.resolved.get(series[0]._uid ?? '') ?? []).map(p => p.px);
+}
+
+/** The `d` of every bar path the chart draws, in document order. */
+function barPaths(container: HTMLElement): string[] {
+  return Array.from(
+    container.querySelectorAll('g[opacity] > path'),
+    path => path.getAttribute('d') ?? '',
+  );
+}
+
+/** Expects two lists of paths to draw the same shapes, to 1e-9 px. */
+function expectSamePaths(actual: string[], expected: string[]) {
+  const numbers = (d: string) =>
+    (d.match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []).map(Number);
+  expect(actual).toHaveLength(expected.length);
+  actual.forEach((d, i) => {
+    expect(d.replace(/[-\d.e]+/g, '#')).toBe(
+      expected[i].replace(/[-\d.e]+/g, '#'),
+    );
+    const want = numbers(expected[i]);
+    numbers(d).forEach((value, j) => expect(value).toBeCloseTo(want[j], 9));
+  });
+}
+
+function expectCloseList(actual: number[], expected: number[]) {
+  expect(actual).toHaveLength(expected.length);
+  actual.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 9));
+}
+
+function ReadXScale({onScale}: {onScale: (scale: unknown) => void}) {
+  const {xScale} = useChart();
+  onScale(xScale);
+  return null;
+}
+
+describe('Chart time axis: when it applies (FR1)', () => {
+  const dates = [
+    {x: new Date(T0), v: 1},
+    {x: new Date(T0 + DAY_MS), v: 2},
+  ];
+
+  it('builds a time axis only with xScaleType="time"', () => {
+    let scale: unknown;
+    const {rerender} = render(
+      <Chart
+        data={dates}
+        xKey="x"
+        series={[line('v')]}
+        interactions={<ReadXScale onScale={s => (scale = s)} />}
+      />,
+    );
+    reportWidth(300);
+    expect(isBandScale(scale as ChartScale)).toBe(true);
+    expect(timeScaleInfo(scale as ChartScale)).toBeUndefined();
+
+    rerender(
+      <Chart
+        data={dates}
+        xKey="x"
+        xScaleType="time"
+        series={[line('v')]}
+        interactions={<ReadXScale onScale={s => (scale = s)} />}
+      />,
+    );
+    expect(isBandScale(scale as ChartScale)).toBe(false);
+    expect(timeScaleInfo(scale as ChartScale)).toBeDefined();
+  });
+
+  it('keeps a finite numeric window linear, not time, without the option', () => {
+    const layout = computeLayout({
+      data: dates,
+      xKey: 'x',
+      series: [line('v')],
+      width: 100,
+      height: 100,
+      xDomain: [T0, T0 + DAY_MS],
+    });
+    expect(isBandScale(layout.xScale)).toBe(false);
+    expect(timeScaleInfo(layout.xScale)).toBeUndefined();
+  });
+});
+
+describe('Chart time axis: placement (FR2)', () => {
+  it('spaces rows by elapsed milliseconds', () => {
+    // Rows 1 day and 22 days apart over 230 px: 10 px per day.
+    expect(
+      timePixels([
+        {x: new Date(T0), v: 1},
+        {x: new Date(T0 + DAY_MS), v: 2},
+        {x: new Date(T0 + 23 * DAY_MS), v: 3},
+      ]),
+    ).toEqual([0, 10, 230]);
+  });
+
+  it('places epoch numbers and the continuous conversion, and parses no date string', () => {
+    const rows = [
+      {x: 0, v: 1},
+      {x: 10, v: 1},
+      {x: '4', v: 1},
+      {x: [6], v: 1},
+      {x: [], v: 1},
+      {x: '2024-01-01', v: 1},
+      {x: new Date(Number.NaN), v: 1},
+      {x: null, v: 1},
+    ];
+    // Domain 0 to 10 ms over 230 px: 23 px per ms.
+    expect(timePixels(rows)).toEqual([0, 230, 92, 138, 0, NaN, NaN, NaN]);
+  });
+
+  it('places the ends of the Date range and nothing beyond them', () => {
+    const px = timePixels([
+      {x: -8.64e15, v: 1},
+      {x: 8.64e15, v: 1},
+      {x: 1e16, v: 1},
+    ]);
+    expect(px).toEqual([0, 230, NaN]);
+  });
+
+  it('lets a conversion that throws throw out of the layout', () => {
+    expect(() => timePixels([{x: Symbol('x'), v: 1}])).toThrow(TypeError);
+  });
+});
+
+describe('Chart time axis: domain (FR3)', () => {
+  const rows = [
+    {x: new Date(T0 + DAY_MS), v: 1},
+    {x: new Date(T0 + 2 * DAY_MS), v: 2},
+  ];
+
+  it('uses a valid explicit domain as given, in either order or equal', () => {
+    expect(timePixels(rows, {xDomain: [T0, T0 + 4 * DAY_MS]})).toEqual([
+      57.5, 115,
+    ]);
+    // Descending: later instants on the left.
+    expect(timePixels(rows, {xDomain: [T0 + 4 * DAY_MS, T0]})).toEqual([
+      172.5, 115,
+    ]);
+    // Equal: every instant at the middle.
+    expect(timePixels(rows, {xDomain: [T0 + DAY_MS, T0 + DAY_MS]})).toEqual([
+      115, 115,
+    ]);
+  });
+
+  it('ignores an explicit domain with an end that is not finite or out of range', () => {
+    expect(timePixels(rows, {xDomain: [Number.NaN, T0]})).toEqual([0, 230]);
+    expect(timePixels(rows, {xDomain: [T0, 1e16]})).toEqual([0, 230]);
+  });
+
+  it('widens one instant by 12 hours each way, clamped to the Date range', () => {
+    expect(timePixels([{x: new Date(T0), v: 1}])).toEqual([115]);
+    const layout = computeLayout({
+      data: [{x: 8.64e15, v: 1}],
+      xKey: 'x',
+      series: [line('v')],
+      width: 100,
+      height: 100,
+      xScaleType: 'time',
+    });
+    expect(layout.xScale.domain()).toEqual([8.64e15 - DAY_MS / 2, 8.64e15]);
+  });
+
+  it('has no domain and places nothing without an instant', () => {
+    const layout = computeLayout({
+      data: [{x: null, v: 1}],
+      xKey: 'x',
+      series: [line('v')],
+      width: 100,
+      height: 100,
+      xScaleType: 'time',
+    });
+    expect(timeScaleInfo(layout.xScale)?.domain).toBeNull();
+    expect(xPixel({x: 0}, 'x', layout.xScale)).toBeNaN();
+  });
+
+  it('joins a reference line beyond the data, and drops one outside the Date range', () => {
+    expect(
+      timePixels(rows, {
+        series: [line('v'), referenceLine({x: T0 + 5 * DAY_MS})],
+      }),
+    ).toEqual([0, 57.5]);
+    expect(
+      timePixels(rows, {
+        series: [line('v'), referenceLine({x: 1e16, x2: T0 + 5 * DAY_MS})],
+      }),
+    ).toEqual([0, 230]);
+  });
+
+  it('maps every instant to the left edge of a zero-width plot', () => {
+    expect(timePixels(rows, {width: 0})).toEqual([0, 0]);
+  });
+});
+
+describe('Chart time axis: bars (FR6)', () => {
+  it('draws evenly spaced time bars exactly as category bars', () => {
+    const values = [4, 8, 3, 6, 5, 7];
+    const {container: bandChart} = render(
+      <Chart
+        data={values.map((v, i) => ({x: `d${i}`, v}))}
+        xKey="x"
+        series={[bar('v')]}
+      />,
+    );
+    reportWidth(600);
+    const expected = barPaths(bandChart);
+    expect(expected).toHaveLength(6);
+    const {container: timeChart} = render(
+      <Chart
+        data={values.map((v, i) => ({x: new Date(T0 + i * DAY_MS), v}))}
+        xKey="x"
+        xScaleType="time"
+        series={[bar('v')]}
+      />,
+    );
+    reportWidth(600);
+    expectSamePaths(barPaths(timeChart), expected);
+  });
+
+  it('gives one instant the width of one category', () => {
+    const {container: bandChart} = render(
+      <Chart data={[{x: 'a', v: 5}]} xKey="x" series={[bar('v')]} />,
+    );
+    reportWidth(420);
+    const {container: timeChart} = render(
+      <Chart
+        data={[{x: new Date(T0), v: 5}]}
+        xKey="x"
+        xScaleType="time"
+        series={[bar('v')]}
+      />,
+    );
+    reportWidth(420);
+    expectSamePaths(barPaths(timeChart), barPaths(bandChart));
+  });
+
+  it('leaves a missing period empty and sizes bars from the smallest gap', () => {
+    const layout = computeLayout({
+      data: [
+        {x: T0, v: 1},
+        {x: T0 + DAY_MS, v: 1},
+        {x: T0 + 3 * DAY_MS, v: 1},
+      ],
+      xKey: 'x',
+      series: [bar('v')],
+      width: 420,
+      height: 100,
+      xScaleType: 'time',
+    });
+    // One-day slot over a 3-day span: 420 / (3 + 1.2) = 100 px.
+    expect(timeScaleInfo(layout.xScale)?.barGroupWidth).toBeCloseTo(80, 9);
+    const centers = (layout.resolved.values().next().value ?? []).map(
+      p => p.px,
+    );
+    expectCloseList(centers, [60, 160, 360]);
+  });
+
+  it('places grouped bars inside a group centered on the instant', () => {
+    const series = [bar('a', {group: 'g'}), bar('b', {group: 'g'})];
+    const layout = computeLayout({
+      data: [
+        {x: T0, a: 1, b: 2},
+        {x: T0 + DAY_MS, a: 1, b: 2},
+      ],
+      xKey: 'x',
+      series,
+      width: 440,
+      height: 100,
+      xScaleType: 'time',
+    });
+    // Slot 440 / 2.2 = 200 px; group 160 px; two bars of 76 px with an 8 px
+    // gutter, centered 42 px each side of the instant.
+    const [a, b] = series.map(s => layout.resolved.get(s._uid ?? '') ?? []);
+    expectCloseList(
+      a.map(p => p.px),
+      [120 - 42, 320 - 42],
+    );
+    expectCloseList(
+      b.map(p => p.px),
+      [120 + 42, 320 + 42],
+    );
+  });
+
+  it('draws no rectangle for a bar outside an explicit window', () => {
+    const {container} = render(
+      <Chart
+        data={[
+          {x: new Date(T0), v: 1},
+          {x: new Date(T0 + 10 * DAY_MS), v: 2},
+        ]}
+        xKey="x"
+        xScaleType="time"
+        xDomain={[T0 - DAY_MS, T0 + DAY_MS]}
+        series={[bar('v')]}
+      />,
+    );
+    reportWidth(400);
+    expect(barPaths(container).filter(d => d !== '')).toHaveLength(1);
+  });
+});
+
+describe('Chart time axis: categorical rows (FR6)', () => {
+  const rows = [
+    {x: new Date(T0), day: 'Mon', heat: 3, v: 2},
+    {x: new Date(T0 + DAY_MS), day: 'Tue', heat: 5, v: 4},
+  ];
+  const heatmap = () =>
+    heatmapGL({
+      xKey: 'x',
+      yKey: 'day',
+      valueKey: 'heat',
+      colorRange: ['#ffffff', '#000000'],
+    });
+
+  it('draws no categorical series, keeps the bars and leaves the legend out', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {container, rerender} = render(
+      <Chart
+        data={rows}
+        xKey="x"
+        xScaleType="time"
+        series={[heatmap(), bar('v', {label: 'Sales'})]}
+        legend
+      />,
+    );
+    reportWidth(400);
+    expect(barPaths(container).filter(d => d !== '')).toHaveLength(2);
+    expect(container.querySelector('canvas')).toBeNull();
+    expect(screen.getByText('Sales')).toBeInTheDocument();
+    expect(screen.queryByText('heatmap-heat')).toBeNull();
+    rerender(
+      <Chart
+        data={rows}
+        xKey="x"
+        xScaleType="time"
+        series={[heatmap(), bar('v', {label: 'Sales'})]}
+        legend
+      />,
+    );
+    const messages = warn.mock.calls.map(call => String(call[0]));
+    expect(messages.filter(m => m.includes('heatmapGL'))).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('keeps a categorical series on a chart without the option', () => {
+    const layout = computeLayout({
+      data: rows.map(row => ({...row, x: 'Jan'})),
+      xKey: 'x',
+      series: [heatmap()],
+      width: 400,
+      height: 200,
+    });
+    expect(layout.yBandScale?.domain()).toEqual(['Mon', 'Tue']);
+  });
+});
+
+describe('Chart time axis: timezoneID without a time axis (FR5)', () => {
+  it('warns once for a supplied value and never for an omitted one', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const rows = [{x: 'a', v: 1}];
+    const {rerender} = render(
+      <Chart data={rows} xKey="x" series={[line('v')]} />,
+    );
+    expect(warn).not.toHaveBeenCalled();
+    rerender(
+      <Chart data={rows} xKey="x" timezoneID="UTC" series={[line('v')]} />,
+    );
+    rerender(
+      <Chart data={rows} xKey="x" timezoneID="local" series={[line('v')]} />,
+    );
+    const timezoneWarnings = warn.mock.calls.filter(call =>
+      String(call[0]).includes('timezoneID'),
+    );
+    expect(timezoneWarnings).toHaveLength(1);
+    warn.mockRestore();
+  });
+
+  it('does not warn on a time axis', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <Chart
+        data={[{x: T0, v: 1}]}
+        xKey="x"
+        xScaleType="time"
+        timezoneID="UTC"
+        series={[line('v')]}
+      />,
+    );
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe('Chart time axis: the scale readers see (FR7)', () => {
+  it('is linear over milliseconds and places only numeric references', () => {
+    let scale: ScaleLinear<number, number> | undefined;
+    const {container} = render(
+      <Chart
+        data={[
+          {x: new Date(T0), v: 1},
+          {x: new Date(T0 + 10 * DAY_MS), v: 2},
+        ]}
+        xKey="x"
+        xScaleType="time"
+        series={[
+          line('v'),
+          referenceLine({x: T0 + 5 * DAY_MS, label: 'mid'}),
+          referenceLine({x: '2024-01-03', label: 'text'}),
+        ]}
+        interactions={
+          <ReadXScale
+            onScale={s => (scale = s as ScaleLinear<number, number>)}
+          />
+        }
+      />,
+    );
+    reportWidth(400);
+    expect(scale?.invert(scale(T0 + 5 * DAY_MS))).toBe(T0 + 5 * DAY_MS);
+    expect(within(container).queryByText('mid')).not.toBeNull();
+    expect(within(container).queryByText('text')).toBeNull();
   });
 });

@@ -65,6 +65,8 @@ import {
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
+import {timeScaleInfo} from './timeScale';
+import {timeBarTint} from './timeBars';
 import {formatValueText} from './valueText';
 import {readHeatmapCells} from './marks/heatmapHook';
 import {
@@ -154,6 +156,16 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  // The time-bar group tint: the chart hover tint, with the theme's inner
+  // radius capped at half the rect and rounded down to a whole pixel.
+  timeBarTint: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
+  },
+  timeBarTintRadius: (halfWidth: number, halfHeight: number) => ({
+    rx: `round(down, min(${radiusVars['--radius-inner']}, ${halfWidth}px, ${halfHeight}px), 1px)`,
+  }),
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -648,7 +660,12 @@ export function ChartTooltip({
       }
 
       const svgRect = svg.getBoundingClientRect();
-      const screenX = svgRect.left + margin.left + e.nearest.px;
+      // On a time axis the card anchors at the selected instant, not at one
+      // bar of its group.
+      const row = timeScaleInfo(xScale) ? data[e.nearest.dataIndex] : undefined;
+      const instantPx = row ? xPixel(row, xKey, xScale) : NaN;
+      const anchorPx = Number.isFinite(instantPx) ? instantPx : e.nearest.px;
+      const screenX = svgRect.left + margin.left + anchorPx;
       const screenY = svgRect.top + margin.top;
       const cardWidth = layerHost.offsetWidth;
       const cardHeight = layerHost.offsetHeight;
@@ -687,7 +704,7 @@ export function ChartTooltip({
         current.x === x && current.y === y ? current : {x, y},
       );
     },
-    [svgRef, margin, placement, hideLayer, showLayer],
+    [svgRef, margin, placement, hideLayer, showLayer, xScale, data, xKey],
   );
 
   // Syncs with the browser's idle scheduler: builds the point index before
@@ -901,6 +918,23 @@ export function ChartTooltip({
     resolved,
   ]);
 
+  // On a time axis, the rows that draw a bar and the on-screen centers of
+  // their groups bound the group tint. They come from Chart's own groups:
+  // `series` only picks the card's rows.
+  const timeBarGroups = pointModeContext?.timeBarGroups;
+  const {timeBarRows, timeBarCenters} = useMemo(() => {
+    const rows = new Set<number>();
+    const centers: number[] = [];
+    for (const group of timeBarGroups ?? []) {
+      const bars = group.rows.filter(row => row.hasBar);
+      bars.forEach(row => rows.add(row.index));
+      if (bars.length > 0 && group.center >= 0 && group.center <= width) {
+        centers.push(group.center);
+      }
+    }
+    return {timeBarRows: rows, timeBarCenters: centers};
+  }, [timeBarGroups, width]);
+
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
   // visual idioms picked automatically based on the series mix.
@@ -943,6 +977,30 @@ export function ChartTooltip({
       );
     }
 
+    // A drawn time bar at the selected row → one tint for its whole group.
+    const time = timeScaleInfo(xScale);
+    const groupWidth = time?.barGroupWidth ?? 0;
+    if (time && groupWidth > 0 && timeBarRows.has(hoveredIndex)) {
+      const center = xPixel(hoveredDatum, xKey, xScale);
+      if (Number.isFinite(center)) {
+        const tint = timeBarTint(center, groupWidth, timeBarCenters, width);
+        const topPad = Math.min(TINT_PAD, margin.top);
+        const tintHeight = height + topPad;
+        return (
+          <rect
+            x={tint.x}
+            y={-topPad}
+            width={tint.width}
+            height={tintHeight}
+            {...stylex.props(
+              styles.timeBarTint,
+              styles.timeBarTintRadius(tint.width / 2, tintHeight / 2),
+            )}
+          />
+        );
+      }
+    }
+
     // Line / area / dot charts → vertical crosshair through the point
     // (band-center or linear position, resolved by the shared helper).
     const px = xPixel(hoveredDatum, xKey, xScale);
@@ -973,6 +1031,8 @@ export function ChartTooltip({
     width,
     height,
     margin.top,
+    timeBarRows,
+    timeBarCenters,
   ]);
 
   // Render props are ordinary React content. Resolve them once per commit so a

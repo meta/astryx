@@ -10,7 +10,7 @@
  * then calls each series' own resolve() method.
  */
 
-import {scaleLinear, scaleBand} from 'd3-scale';
+import {scaleLinear, scaleBand, type ScaleLinear} from 'd3-scale';
 import {stack as d3Stack, stackOrderNone, stackOffsetNone} from 'd3-shape';
 import type {
   SeriesDef,
@@ -19,8 +19,16 @@ import type {
   SeriesContext,
   YBaseline,
 } from './types';
-import {domainHintOf} from './domainHint';
+import {domainHintOf, type DomainHint} from './domainHint';
 import {CATEGORY_PADDING} from './utils';
+import {
+  isInDateRange,
+  markTimeScale,
+  resolveTimeDomain,
+  timeInstant,
+  type TimeZoneID,
+} from './timeScale';
+import {barInstants, timeBarBudget} from './timeBars';
 
 /**
  * Fraction of the data range added as padding above/below for continuous-only
@@ -44,6 +52,10 @@ export interface LayoutInput {
    * even when `data` is empty (stable streaming window). Ignored for band scales.
    */
   xDomain?: [number, number];
+  /** `'time'` builds a time x axis; absent keeps the existing selection. */
+  xScaleType?: 'time';
+  /** The axis timezone of a time x axis. */
+  timezoneID?: TimeZoneID;
 }
 
 export interface LayoutResult {
@@ -104,6 +116,8 @@ export function computeLayout({
   yBaseline,
   yDomain,
   xDomain,
+  xScaleType,
+  timezoneID,
 }: LayoutInput): LayoutResult {
   // A categorical y-axis (heatmap) means BOTH axes are categorical: columns
   // should tile the plot edge-to-edge just like the rows. Drop the bar-style
@@ -138,7 +152,17 @@ export function computeLayout({
   const xRange: [number, number] = [xInset, width - xInset];
 
   let xScale: ChartScale;
-  if (xDomain && isFiniteDomain(xDomain) && !isCategoricalX) {
+  if (xScaleType === 'time') {
+    xScale = timeXScale({
+      data,
+      xKey,
+      series,
+      width,
+      xDomain,
+      overhang: xInset,
+      zone: timezoneID === 'UTC' ? 'UTC' : 'local',
+    });
+  } else if (xDomain && isFiniteDomain(xDomain) && !isCategoricalX) {
     // Explicit domain is authoritative (no .nice()) — enables a stable
     // streaming window and a valid scale even when `data` is empty. Trusted
     // only when finite; a NaN/Infinity domain would collapse the scale.
@@ -412,4 +436,69 @@ export function computeLayout({
   }
 
   return {xScale, yScale, yBandScale, resolved};
+}
+
+/**
+ * The values a time axis takes from a series hint: an invalid first end
+ * gives none, and an invalid second end gives only the first.
+ */
+function timeHintValues(hint: DomainHint): number[] {
+  if (!hint.ends) {
+    return [hint.lo, hint.hi];
+  }
+  const [first, second] = hint.ends;
+  if (!isInDateRange(first)) {
+    return [];
+  }
+  return second != null && isInDateRange(second) ? [first, second] : [first];
+}
+
+/**
+ * A linear scale over epoch milliseconds, marked as a time axis. Its range
+ * reserves the larger of the marks' overhang and the time-bar allowance.
+ */
+function timeXScale({
+  data,
+  xKey,
+  series,
+  width,
+  xDomain,
+  overhang,
+  zone,
+}: {
+  data: Record<string, unknown>[];
+  xKey: string;
+  series: SeriesDef[];
+  width: number;
+  xDomain: [number, number] | undefined;
+  overhang: number;
+  zone: TimeZoneID;
+}): ScaleLinear<number, number> {
+  const hints: number[] = [];
+  for (const s of series) {
+    const hint = domainHintOf(s);
+    if (hint?.axis === 'x') {
+      hints.push(...timeHintValues(hint));
+    }
+  }
+  const domain = resolveTimeDomain(
+    xDomain,
+    data.map(row => timeInstant(row[xKey])),
+    hints,
+  );
+  const barKeys = series.filter(s => s.type === 'bar').flatMap(s => s.dataKeys);
+  const budget = timeBarBudget({
+    instants: domain ? barInstants(data, xKey, barKeys, domain) : [],
+    domain: domain ?? [0, 0],
+    width,
+    overhang,
+  });
+  const scale = scaleLinear()
+    .domain(domain ?? [0, 1])
+    .range([budget.inset, width - budget.inset]);
+  return markTimeScale(scale, {
+    zone,
+    domain,
+    barGroupWidth: budget.groupWidth,
+  });
 }

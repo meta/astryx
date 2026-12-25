@@ -7,11 +7,10 @@
  * @output The instants a time axis places, its domain, its calendar tick step
  *   and tick instants, the coarser steps above a step, and the registered
  *   marker that identifies a time scale in every copy of the package
- * @position Package-internal; Chart's layout, ChartAxis and ChartGrid read it
+ * @position Package-internal calendar engine for Chart's time axis
  */
 
 import type {ChartScale} from './types';
-import {chartsKey} from './sharedSlot';
 import {continuousXValue} from './utils';
 
 /** The largest distance from the epoch, in ms, that a JavaScript `Date` holds. */
@@ -245,9 +244,9 @@ export function coarserSteps(step: TimeStep, spanMs: number): TimeStep[] {
 
 // ─── Wall time ────────────────────────────────────────────────────────────
 //
-// Calendar work runs in "wall time": the wall-clock fields of the axis
-// timezone counted in ms as if they were UTC, with plain integer arithmetic,
-// so a wall time near the Date range's ends stays a finite number.
+// Calendar work runs in "wall time": the axis timezone's wall-clock fields,
+// counted in ms as if they were UTC. Plain integer arithmetic keeps a wall
+// time near the Date range's ends finite.
 
 /** Days from the Unix epoch to a proleptic Gregorian date; `month` is 1 to 12. */
 function daysFromCivil(year: number, month: number, day: number): number {
@@ -480,13 +479,17 @@ export function generateTimeTicks(
 
 // ─── Scale identity ───────────────────────────────────────────────────────
 
-// A registered key, so a separately evaluated copy of the package reads it.
-const TIME_SCALE = /* @__PURE__ */ chartsKey('time-scale', 1);
+// A registered key in sharedSlot.ts's format, so a separately evaluated copy
+// of the package reads it. It is written out because `bar()` and `line()`
+// import this module and must not load the shared-slot code.
+const TIME_SCALE = Symbol.for('@astryxdesign/charts/time-scale/v1');
 
 /** What a time scale carries beside its linear millisecond mapping. */
 export interface TimeScaleInfo {
   readonly zone: TimeZoneID;
   readonly domain: readonly [number, number] | null;
+  /** The width of one time-bar group, in CSS pixels; absent or 0 draws no bar. */
+  readonly barGroupWidth?: number;
 }
 
 /** Marks `scale` as the time axis of a chart and returns it. */

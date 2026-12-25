@@ -12,6 +12,7 @@ import * as stylex from '@stylexjs/stylex';
 import {borderVars, colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useChart} from './ChartContext';
 import {isBandScale} from './utils';
+import {generateTimeTicks, timeScaleInfo} from './timeScale';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
 
 export interface ChartGridProps {
@@ -86,12 +87,20 @@ export function ChartGrid({
         .domain()
         .map(d => ({value: d, pos: (xScale(d) ?? 0) + xScale.bandwidth() / 2}));
     }
+    // A time axis draws a line at every calendar tick its axis generates.
+    const time = timeScaleInfo(xScale);
+    if (time) {
+      const linear = xScale as ScaleLinear<number, number>;
+      return generateTimeTicks(time.domain, time.zone, tickCount).instants.map(
+        instant => ({value: String(instant), pos: linear(instant)}),
+      );
+    }
     const linear = xScale as
       ScaleLinear<number, number> | ScaleTime<number, number>;
     return linear
       .ticks(safeTickCount)
       .map(d => ({value: String(d), pos: linear(d as number & Date)}));
-  }, [vertical, xScale, safeTickCount]);
+  }, [vertical, xScale, safeTickCount, tickCount]);
 
   return (
     <g>
