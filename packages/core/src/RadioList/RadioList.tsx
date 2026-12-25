@@ -592,7 +592,11 @@ export function RadioList({
         aria-invalid={status?.type === 'error' ? true : undefined}
         aria-required={isEffectivelyRequired || undefined}
         {...mergeProps(
-          themeProps('radio-list', {orientation, size}),
+          themeProps('radio-list', {
+            orientation,
+            size,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
           stylex.props(
             styles.radiogroup,
             orientation === 'vertical' ? styles.vertical : styles.horizontal,
