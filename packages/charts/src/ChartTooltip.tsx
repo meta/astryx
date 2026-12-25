@@ -51,6 +51,8 @@ import {
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
+import {useLayerDismissal} from '@astryxdesign/core/Layer';
+import {watchOutsidePress} from '@astryxdesign/core/internal/outside-press';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   ChartBarShapeContext,
@@ -68,6 +70,7 @@ import {
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
+import {chartsSlot} from './sharedSlot';
 import {formatValueText} from './valueText';
 import {
   heatmapHook,
@@ -166,6 +169,10 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  // While a touch selection is kept, its card takes the press that ends it.
+  cardKept: {
+    pointerEvents: 'auto',
+  },
   hoverTint: {
     fill: colorVars['--color-tint-hover'],
     opacity: 0.06,
@@ -251,6 +258,74 @@ function sameOverlayStack(
   b: readonly (Element | null)[],
 ): boolean {
   return a.length === b.length && a.every((canvas, i) => canvas === b[i]);
+}
+
+/**
+ * The touch selection kept after a lift, one per document: a press that
+ * starts or keeps a selection on one chart ends the one kept on another.
+ * Copies of Charts on this protocol share the store.
+ */
+interface KeptTouchStore {
+  readonly byDocument: WeakMap<Document, () => void>;
+}
+
+const keptTouchStore: KeptTouchStore = chartsSlot(
+  'touch-selection/kept',
+  1,
+  (): KeptTouchStore => ({byDocument: new WeakMap()}),
+  (value): value is KeptTouchStore =>
+    typeof value === 'object' &&
+    value !== null &&
+    (value as KeptTouchStore).byDocument instanceof WeakMap,
+);
+
+/**
+ * Whether `scroller` contains `node`, looking through every shadow root
+ * between them, so a scroller outside a shadow host contains what the host
+ * renders.
+ */
+function containsAcrossShadows(scroller: Node, node: Node): boolean {
+  let current: Node | null = node;
+  while (current) {
+    if (scroller.contains(current)) {
+      return true;
+    }
+    const root = current.getRootNode();
+    current = root instanceof ShadowRoot ? root.host : null;
+  }
+  return false;
+}
+
+/**
+ * Ends a kept selection on a scroll of the page or of a scroller that
+ * contains `plot`, in its document or any shadow root around it. Returns the
+ * cleanup.
+ */
+function watchContainingScroll(plot: Element, onScroll: () => void) {
+  const targets: (Document | ShadowRoot)[] = [];
+  let root = plot.getRootNode();
+  while (root instanceof ShadowRoot) {
+    targets.push(root);
+    root = root.host.getRootNode();
+  }
+  targets.push(plot.ownerDocument);
+  const handle = (event: Event) => {
+    const target = event.target;
+    if (
+      target instanceof Document ||
+      (target instanceof Node && containsAcrossShadows(target, plot))
+    ) {
+      onScroll();
+    }
+  };
+  for (const target of targets) {
+    target.addEventListener('scroll', handle, {capture: true, passive: true});
+  }
+  return () => {
+    for (const target of targets) {
+      target.removeEventListener('scroll', handle, {capture: true});
+    }
+  };
 }
 
 interface TintBox {
@@ -411,6 +486,18 @@ export function ChartTooltip({
     cellSessionRef.current ??= (heatmapHook.cellMode as CellMode).session();
     return cellSessionRef.current;
   }, []);
+  // A touch or pen-contact selection is active while the contact is down,
+  // kept after it lifts, and idle otherwise. The press records the selection
+  // it made and whether it landed on the kept one, so a second tap on the
+  // kept selection ends it and a drag scrubs instead.
+  const touchRef = useRef({
+    phase: 'idle' as 'idle' | 'active' | 'kept',
+    pressKey: null as string | null,
+    pressOnKept: false,
+    scrubbed: false,
+  });
+  const [touchKept, setTouchKept] = useState(false);
+  const keptCleanupRef = useRef<(() => void) | null>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
   // definition in the same slot, or with the same key, is another series.
@@ -752,9 +839,78 @@ export function ChartTooltip({
     });
   }, [pointIndexInputs, ensurePointIndex]);
 
+  /** The selection a touch press made: a cell, or an x-group row. */
+  const selectionKey = useCallback((): string | null => {
+    if (cellModel) {
+      const pick = cellSession().current();
+      return pick ? `${pick.column}\u0000${pick.row}` : null;
+    }
+    return groupIndexRef.current == null ? null : String(groupIndexRef.current);
+  }, [cellModel, cellSession]);
+
+  // Ends a touch selection, kept or active: closes its card, clears its
+  // indicator and releases its dismissal watchers.
+  const endTouchSelection = useCallback(() => {
+    keptCleanupRef.current?.();
+    keptCleanupRef.current = null;
+    touchRef.current = {
+      phase: 'idle',
+      pressKey: null,
+      pressOnKept: false,
+      scrubbed: false,
+    };
+    cellSessionRef.current?.clear();
+    groupIndexRef.current = null;
+    cardHiddenRef.current = true;
+    hideLayer();
+    setTouchKept(false);
+    setCellPick(null);
+    setHoveredIndex(null);
+  }, [hideLayer]);
+
+  const plotRef = pointModeContext?.plotRef;
+  // Keeps the selection after a lift. A press outside the plot, an outside
+  // pan, or a scroll of the page or of a scroller around the chart ends it.
+  const keepTouchSelection = useCallback(() => {
+    touchRef.current.phase = 'kept';
+    setTouchKept(true);
+    const plot = plotRef?.current;
+    if (!plot || keptCleanupRef.current) {
+      return;
+    }
+    const doc = plot.ownerDocument;
+    const other = keptTouchStore.byDocument.get(doc);
+    if (other && other !== endTouchSelection) {
+      other();
+    }
+    keptTouchStore.byDocument.set(doc, endTouchSelection);
+    const root = plot.getRootNode();
+    const stopPress = watchOutsidePress(
+      plot,
+      (path: ReadonlyArray<EventTarget>) => path.includes(plot),
+      endTouchSelection,
+      {closesOnPan: true, root: root instanceof ShadowRoot ? root : null},
+    );
+    const stopScroll = watchContainingScroll(plot, endTouchSelection);
+    keptCleanupRef.current = () => {
+      stopPress();
+      stopScroll();
+      if (keptTouchStore.byDocument.get(doc) === endTouchSelection) {
+        keptTouchStore.byDocument.delete(doc);
+      }
+    };
+  }, [plotRef, endTouchSelection]);
+
+  // Escape ends a kept selection through Core's shared dismissal stack.
+  useLayerDismissal({
+    isActive: touchKept,
+    onDismiss: endTouchSelection,
+    getContainer: () => svgRef.current?.parentElement ?? null,
+  });
+
   // ─── Subscribe to pointer events ───────────────────────────────────────
   useEffect(() => {
-    const unsub = onPointer((e: ChartPointerEvent) => {
+    const select = (e: ChartPointerEvent) => {
       lastPointerEventRef.current = e;
       if (cellModel) {
         const next = cellSession().move(e, cellModel, () => positionCard(e));
@@ -814,8 +970,87 @@ export function ChartTooltip({
         setHoveredIndex(newIndex);
       }
       positionCard(e);
+    };
+    const unsub = onPointer((e: ChartPointerEvent) => {
+      const touch = touchRef.current;
+      const input = pointerInputRef?.current ?? null;
+      const contact =
+        input != null &&
+        (input.pointerType === 'touch' ||
+          (input.pointerType === 'pen' &&
+            ((input.buttons & 33) !== 0 ||
+              (input.buttons === 0 && input.pressure > 0))));
+      // A contact selects only from its press, which the chart reports as a
+      // gesture; a move from a contact with no press, such as after a
+      // cancel, selects nothing.
+      if (contact && touch.phase === 'idle' && pointModeContext?.onGesture) {
+        return;
+      }
+      if (touch.phase !== 'idle') {
+        // A leave that follows a lift keeps the selection.
+        if (e.nearest == null) {
+          return;
+        }
+        // A mouse move replaces a kept touch selection with the hovered one.
+        if (input?.pointerType === 'mouse') {
+          endTouchSelection();
+        } else if (touch.phase === 'kept') {
+          return;
+        }
+      }
+      select(e);
+      if (touch.phase === 'active' && selectionKey() !== touch.pressKey) {
+        touch.scrubbed = true;
+      }
     });
-    return unsub;
+    const unsubGesture = pointModeContext?.onGesture?.((e, phase) => {
+      const touch = touchRef.current;
+      if (phase === 'cancel') {
+        if (touch.phase !== 'idle') {
+          endTouchSelection();
+        }
+        return;
+      }
+      if (phase === 'down') {
+        const plot = plotRef?.current;
+        const other = plot
+          ? keptTouchStore.byDocument.get(plot.ownerDocument)
+          : undefined;
+        if (other && other !== endTouchSelection) {
+          other();
+        }
+        const keptKey = touch.phase === 'kept' ? selectionKey() : null;
+        select(e);
+        const key = selectionKey();
+        if (key == null) {
+          // A press with nothing to select shows nothing.
+          if (touch.phase !== 'idle') {
+            endTouchSelection();
+          }
+          return;
+        }
+        touchRef.current = {
+          phase: 'active',
+          pressKey: key,
+          pressOnKept: keptKey === key,
+          scrubbed: false,
+        };
+        return;
+      }
+      if (touch.phase !== 'active') {
+        return;
+      }
+      if (touch.pressOnKept && !touch.scrubbed) {
+        // A second tap on the kept selection ends it on release.
+        endTouchSelection();
+      } else {
+        keepTouchSelection();
+      }
+    });
+    return () => {
+      unsub();
+      unsubGesture?.();
+    };
   }, [
     onPointer,
     positionCard,
@@ -826,6 +1061,11 @@ export function ChartTooltip({
     cellModel,
     svgRef,
     margin,
+    pointModeContext,
+    plotRef,
+    selectionKey,
+    endTouchSelection,
+    keepTouchSelection,
   ]);
 
   // ─── Derived data ──────────────────────────────────────────────────────
@@ -1216,21 +1456,37 @@ export function ChartTooltip({
   // card's final content, and moves the tint's origin when the plot moves.
   // React calls the callback again only when the cell, its content or the
   // plot geometry changes. A move within one cell commits nothing, so it does
-  // not call the callback.
+  // not call the callback. The card lives for the tooltip's lifetime, so the
+  // cleanup also releases a kept touch selection's watchers when the tooltip
+  // unmounts.
   const attachCard = useCallback(
     (card: HTMLDivElement | null) => {
       cardRef.current = card;
-      if (!card || !isCellChart) {
+      if (!card) {
         return;
       }
-      cardHiddenRef.current = isCardHidden;
-      const pointerEvent = lastPointerEventRef.current;
-      cellSession().attach(
-        cellView(card, isCardHidden),
-        cellPick != null,
-        setCellOverlay,
-        pointerEvent ? () => positionCard(pointerEvent) : null,
-      );
+      if (isCellChart) {
+        cardHiddenRef.current = isCardHidden;
+        const pointerEvent = lastPointerEventRef.current;
+        cellSession().attach(
+          cellView(card, isCardHidden),
+          cellPick != null,
+          setCellOverlay,
+          pointerEvent ? () => positionCard(pointerEvent) : null,
+        );
+      }
+      return () => {
+        cardRef.current = null;
+        // When only the callback's inputs change, React attaches the new
+        // callback in the same commit; a card still unset afterwards means
+        // the tooltip unmounted.
+        queueMicrotask(() => {
+          if (cardRef.current == null) {
+            keptCleanupRef.current?.();
+            keptCleanupRef.current = null;
+          }
+        });
+      };
     },
     // `cell`, `xText`, `seriesValues` and `render` stand for the committed
     // card content; `positionCard` changes with the plot geometry.
@@ -1321,7 +1577,7 @@ export function ChartTooltip({
                 // remove our guard before showPopover() measures it. Layer's
                 // reduced fallback needs the explicit closed display state.
                 style: shouldHideLayerHost ? {display: 'none'} : undefined,
-                xstyle: styles.card,
+                xstyle: [styles.card, touchKept && styles.cardKept],
               },
             ),
             portalTarget,

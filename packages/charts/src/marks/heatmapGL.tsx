@@ -330,6 +330,10 @@ function cellSession(): CellSession {
   let pick: CellPick | null = null;
   let stale = true;
   return {
+    current: () => pick,
+    clear() {
+      pick = null;
+    },
     markStale() {
       stale = true;
     },

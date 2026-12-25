@@ -4,7 +4,7 @@
 
 import {useContext} from 'react';
 import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
-import type {ChartContext, SeriesDef} from './types';
+import type {ChartContext, ChartPointerEvent, SeriesDef} from './types';
 import type {ValueTextContext} from './valueText';
 
 // Each context is registered under a versioned name, so a swizzled copy of
@@ -45,11 +45,26 @@ export interface ChartPointerInput {
   readonly pressure: number;
 }
 
+/** A touch or pen-contact press, its lift, or its cancel, on the plot. */
+export type ChartGesturePhase = 'down' | 'up' | 'cancel';
+
+export type ChartGestureHandler = (
+  event: ChartPointerEvent,
+  phase: ChartGesturePhase,
+) => void;
+
 export interface ChartPointModeValue {
   /** The chart's own series, which decide whether the tooltip picks one dot. */
   readonly series: readonly SeriesDef[];
   /** Written by Chart before each dispatch; read by ChartTooltip's handler. */
   readonly inputRef: {current: ChartPointerInput | null};
+  /**
+   * Subscribes to touch and pen-contact presses, lifts and cancels on the
+   * plot. Absent from a Chart that delivers none.
+   */
+  readonly onGesture?: (handler: ChartGestureHandler) => () => void;
+  /** The plot's pointer layer: a press there is a press on the plot. */
+  readonly plotRef?: {readonly current: Element | null};
 }
 
 /**

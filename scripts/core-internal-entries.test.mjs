@@ -32,6 +32,7 @@ const TEXT_DIRECTION = '@astryxdesign/core/internal/text-direction';
 const LINE_CLAMP = '@astryxdesign/core/internal/line-clamp';
 const CHARACTERS = '@astryxdesign/core/internal/characters';
 const COMPONENT_TRANSLATOR = '@astryxdesign/core/internal/component-translator';
+const OUTSIDE_PRESS = '@astryxdesign/core/internal/outside-press';
 
 /** The rule's setting as the repository's config resolves it for `file`. */
 async function settingAt(file) {
@@ -72,7 +73,7 @@ describe('core internal entries in lint', () => {
     expect(await settingAt('apps/docsite/src/Example.tsx')).toEqual([2]);
   });
 
-  it('are refused in Charts, except its calendar, shared-context, committed-ref, text-direction, line-clamp, characters and component-translator entries', async () => {
+  it('are refused in Charts, except its calendar, shared-context, committed-ref, text-direction, line-clamp, characters, component-translator and outside-press entries', async () => {
     const file = 'packages/charts/src/Example.tsx';
     expect(await settingAt(file)).toEqual([
       2,
@@ -85,6 +86,7 @@ describe('core internal entries in lint', () => {
           LINE_CLAMP,
           CHARACTERS,
           COMPONENT_TRANSLATOR,
+          OUTSIDE_PRESS,
         ],
       },
     ]);
@@ -98,6 +100,7 @@ describe('core internal entries in lint', () => {
         `import {TruncationTooltip} from '${LINE_CLAMP}';`,
         `import {splitCharacters} from '${CHARACTERS}';`,
         `import {useComponentTranslator} from '${COMPONENT_TRANSLATOR}';`,
+        `import {watchOutsidePress} from '${OUTSIDE_PRESS}';`,
         `import {useReorderSession} from '@astryxdesign/core/internal/reorder';`,
         `import {touch} from '@astryxdesign/core/internal/touch';`,
         `import {spring} from '@astryxdesign/core/motion';`,

@@ -45,6 +45,8 @@ import {
   ChartPointModeContext,
   ChartProvider,
   ChartValueTextContext,
+  type ChartGestureHandler,
+  type ChartGesturePhase,
   type ChartPointerInput,
 } from './ChartContext';
 import {
@@ -246,6 +248,12 @@ const styles = stylex.create({
     overflow: 'hidden',
     visibility: 'hidden',
     pointerEvents: 'none',
+  },
+  // While a tooltip takes touch gestures, a sideways drag on the chart scrubs
+  // it; vertical panning and pinch zoom stay with the page. Chromium honors
+  // touch-action on the SVG root, not on the shapes inside it.
+  touchGestures: {
+    touchAction: 'pan-y pinch-zoom',
   },
 });
 
@@ -612,23 +620,37 @@ export function Chart({
 
   const pointerInputRef = useRef<ChartPointerInput | null>(null);
   const nearestIndexRef = useRef<NearestX | null>(null);
+  const gestureHandlers = useRef<Set<ChartGestureHandler>>(new Set());
+  const plotRef = useRef<SVGRectElement>(null);
+  // Whether any tooltip takes touch gestures: only then does the chart keep
+  // sideways drags from the page.
+  const [takesGestures, setTakesGestures] = useState(false);
+  const onGesture = useCallback((handler: ChartGestureHandler) => {
+    gestureHandlers.current.add(handler);
+    setTakesGestures(true);
+    return () => {
+      gestureHandlers.current.delete(handler);
+      setTakesGestures(gestureHandlers.current.size > 0);
+    };
+  }, []);
   const pointModeValue = useMemo(
-    () => ({series, inputRef: pointerInputRef}),
-    [series],
+    () => ({series, inputRef: pointerInputRef, onGesture, plotRef}),
+    [series, onGesture],
   );
 
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
+  /** The chart event for a pointer event on the plot, or null without an SVG. */
+  const toChartEvent = useCallback(
+    (e: React.PointerEvent<SVGRectElement>): ChartPointerEvent | null => {
       const svg = svgRef.current;
       if (!svg) {
-        return;
+        return null;
       }
       const point = svg.createSVGPoint();
       point.x = e.clientX;
       point.y = e.clientY;
       const ctm = e.currentTarget.getScreenCTM()?.inverse();
       if (!ctm) {
-        return;
+        return null;
       }
       const cursor = point.matrixTransform(ctm);
       pointerInputRef.current = {
@@ -637,22 +659,49 @@ export function Chart({
         pressure: e.pressure,
       };
       if (pointerHandlers.current.size === 0) {
-        return;
+        return null;
       }
 
       // The nearest point by x only: the full plot column is the hover zone.
       // The ref holds only the current layout's index.
       const index = nearestIndexRef.current;
-      dispatch({
+      return {
         x: cursor.x,
         y: cursor.y,
         nearest: index
           ? index(cursor.x)
           : scanNearestX(layout.resolved, cursor.x),
         active: e.buttons > 0,
-      });
+      };
     },
-    [layout.resolved, dispatch],
+    [layout.resolved],
+  );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent<SVGRectElement>) => {
+      const event = toChartEvent(e);
+      if (event) {
+        dispatch(event);
+      }
+    },
+    [toChartEvent, dispatch],
+  );
+
+  // A touch or pen-contact press starts a tooltip selection with no move;
+  // its lift keeps it. A mouse presses nothing here.
+  const sendGesture = useCallback(
+    (e: React.PointerEvent<SVGRectElement>, phase: ChartGesturePhase) => {
+      if (e.pointerType === 'mouse' || gestureHandlers.current.size === 0) {
+        return;
+      }
+      const event = toChartEvent(e);
+      if (event) {
+        for (const handler of gestureHandlers.current) {
+          handler(event, phase);
+        }
+      }
+    },
+    [toChartEvent],
   );
 
   // A large layout builds its index when the browser is idle after its
@@ -672,6 +721,19 @@ export function Chart({
       });
     },
     [layout.resolved],
+  );
+  // The event layer is the plot for gestures and schedules the nearest-x
+  // index for its layout.
+  const plotLayerRef = useCallback(
+    (node: SVGRectElement | null) => {
+      plotRef.current = node;
+      const stop = scheduleNearestIndex(node);
+      return () => {
+        stop?.();
+        plotRef.current = null;
+      };
+    },
+    [scheduleNearestIndex],
   );
 
   const handlePointerLeave = useCallback(() => {
@@ -981,6 +1043,7 @@ export function Chart({
         {...stylex.props(
           (hasAxisTitle || hasCategoryScale) &&
             styles.plotAnchor(plotAnchorName),
+          takesGestures && styles.touchGestures,
         )}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
@@ -1024,7 +1087,7 @@ export function Chart({
 
           {/* 4. Event capture + interactions */}
           <rect
-            ref={scheduleNearestIndex}
+            ref={plotLayerRef}
             x={0}
             y={0}
             width={innerWidth}
@@ -1032,6 +1095,9 @@ export function Chart({
             fill="transparent"
             onPointerMove={handlePointerMove}
             onPointerLeave={handlePointerLeave}
+            onPointerDown={e => sendGesture(e, 'down')}
+            onPointerUp={e => sendGesture(e, 'up')}
+            onPointerCancel={e => sendGesture(e, 'cancel')}
           />
           {interactions}
 

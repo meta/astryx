@@ -171,6 +171,22 @@ type Input = {pointerType: string; buttons?: number; pressure?: number};
 const MOUSE: Input = {pointerType: 'mouse'};
 
 function move(layer: Element, x: number, y: number, input: Input = MOUSE) {
+  // A touch or a pen in contact selects from its press (touchInput FR1), so
+  // a contact move here presses first.
+  const buttons = input.buttons ?? 0;
+  const contact =
+    input.pointerType === 'touch' ||
+    (input.pointerType === 'pen' &&
+      ((buttons & 33) !== 0 || (buttons === 0 && (input.pressure ?? 0) > 0)));
+  if (contact) {
+    fireEvent.pointerDown(layer, {
+      clientX: x,
+      clientY: y,
+      pointerType: input.pointerType,
+      buttons,
+      pressure: input.pressure ?? 0,
+    });
+  }
   fireEvent.pointerMove(layer, {
     clientX: x,
     clientY: y,
@@ -554,7 +570,7 @@ describe('point mode composition and closure', () => {
 });
 
 describe('point mode and x-group switching', () => {
-  it('clears a grouped card when a hover miss or leave follows a re-subscription', () => {
+  it('clears a grouped card when a hover miss or a touch cancel follows a re-subscription', () => {
     const series = [dot('a', {radius: 4}), dot('b', {radius: 4})];
     const chart = (placement: 'right' | 'left') => (
       <Chart data={DATA} xKey="x" series={series} tooltip={{placement}} />
@@ -577,7 +593,11 @@ describe('point mode and x-group switching', () => {
     move(pointerLayer, aRow1.x, aRow1.y, {pointerType: 'touch'});
     expect(cardOpen()).toBe(true);
     rerender(chart('right'));
+    // A leave during a touch keeps its selection (touchInput FR3); a cancel
+    // ends it.
     fireEvent.pointerLeave(pointerLayer);
+    expect(cardOpen()).toBe(true);
+    fireEvent.pointerCancel(pointerLayer, {pointerType: 'touch'});
     expect(cardOpen()).toBe(false);
     expect(crosshairs(svg)).toHaveLength(0);
   });
