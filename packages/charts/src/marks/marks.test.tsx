@@ -20,7 +20,7 @@ import {
   beforeEach,
   afterEach,
 } from 'vitest';
-import {render, act, screen} from '@testing-library/react';
+import {render, act, screen, cleanup} from '@testing-library/react';
 import {Chart} from '../Chart';
 import {bar, type BarOptions} from './bar';
 import {line, type LineOptions} from './line';
@@ -61,24 +61,38 @@ const BOUNDS = [
 
 // Capture the ResizeObserver callback so tests can drive the reported width.
 let resizeCallback: ResizeObserverCallback | undefined;
+// Every observer and what it watches, across tests: Core's shared observer is
+// created once per module and outlives a test's stub.
+const observers: {callback: ResizeObserverCallback; targets: Set<Element>}[] =
+  [];
 
 beforeEach(() => {
   resizeCallback = undefined;
   vi.stubGlobal(
     'ResizeObserver',
     class {
+      private readonly record: (typeof observers)[number];
       constructor(cb: ResizeObserverCallback) {
         resizeCallback = cb;
+        this.record = {callback: cb, targets: new Set()};
+        observers.push(this.record);
       }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
+      observe(target: Element) {
+        this.record.targets.add(target);
+      }
+      unobserve(target: Element) {
+        this.record.targets.delete(target);
+      }
+      disconnect() {
+        this.record.targets.clear();
+      }
     },
   );
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function reportWidth(width: number) {
@@ -164,14 +178,15 @@ describe('formatValue option', () => {
 
 describe('bar', () => {
   it('renders one top-rounded path per datum in the configured color', () => {
+    stubInnerRadius('4px');
     const {plot} = renderMarks([bar('v', {color: '#123456'})]);
     const paths = plot.querySelectorAll('path');
     expect(paths).toHaveLength(3);
     for (const p of paths) {
       expect(p).toHaveAttribute('fill', '#123456');
       expect(p.getAttribute('d')).toMatch(/^M/);
-      // Positive bars round the top corners (default radius 4).
-      expect(p.getAttribute('d')).toContain('Q');
+      // Positive bars round the top corners with the theme's inner radius.
+      expect(p.getAttribute('d')).toContain('A4,4 0 0 1');
     }
   });
 
@@ -181,6 +196,7 @@ describe('bar', () => {
   });
 
   it('stacked bars round only the topmost layer', () => {
+    stubInnerRadius('4px');
     const stacked = [
       {m: 'A', a: 2, b: 3},
       {m: 'B', a: 4, b: 1},
@@ -197,10 +213,10 @@ describe('bar', () => {
     expect(upperPaths).toHaveLength(2);
     // The lower layer is drawn square; only the stack top gets rounded corners.
     for (const p of lowerPaths) {
-      expect(p.getAttribute('d')).not.toContain('Q');
+      expect(p.getAttribute('d')).not.toContain('A');
     }
     for (const p of upperPaths) {
-      expect(p.getAttribute('d')).toContain('Q');
+      expect(p.getAttribute('d')).toContain('A4,4');
     }
   });
 
@@ -223,6 +239,507 @@ describe('bar', () => {
       );
     // For the same category, the second group's sub-bar starts further right.
     expect(firstX(groups[1])).toBeGreaterThan(firstX(groups[0]));
+  });
+});
+
+/**
+ * Whether `element` is the box in a bar series' theme-radius probe: the rect
+ * in a hidden group. These charts draw no axes, so no other probe exists.
+ */
+function isRadiusProbe(element: Element): boolean {
+  const group = element.parentElement;
+  return (
+    element.localName === 'rect' &&
+    group?.localName === 'g' &&
+    group.getAttribute('aria-hidden') === 'true'
+  );
+}
+
+/** What the stubbed probe resolves to; a test may change it. */
+let probeWidth = '0px';
+
+/**
+ * Makes every bar series' theme-radius probe resolve to `width`, as a browser
+ * resolves `--radius-inner` for the chart. jsdom applies no theme CSS.
+ */
+function stubInnerRadius(width: string) {
+  probeWidth = width;
+  const real = globalThis.getComputedStyle.bind(globalThis);
+  return vi
+    .spyOn(globalThis, 'getComputedStyle')
+    .mockImplementation((element: Element, pseudo?: string | null) =>
+      isRadiusProbe(element)
+        ? ({width: probeWidth} as CSSStyleDeclaration)
+        : real(element, pseudo),
+    );
+}
+
+/** Calls the observers that watch `target` with a new content width. */
+function resizeElement(target: Element, width: number) {
+  act(() => {
+    for (const {callback, targets} of observers) {
+      if (targets.has(target)) {
+        callback(
+          [{target, contentRect: {width}} as unknown as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    }
+  });
+}
+
+/**
+ * A 600 px chart whose plot is `plotWidth` wide and 200 px tall, with no axes.
+ * With `yDomain` [0, 200] one value unit is one pixel.
+ */
+function renderBars(
+  series: SeriesDef[],
+  data: Record<string, unknown>[],
+  {
+    plotWidth = 420,
+    yDomain = [0, 200] as [number, number],
+  }: {plotWidth?: number; yDomain?: [number, number]} = {},
+) {
+  const side = (600 - plotWidth) / 2;
+  return renderMarks(series, data, 'm', {
+    height: 200,
+    margin: {top: 0, right: side, bottom: 0, left: side},
+    yDomain,
+  });
+}
+
+/** A path with each number rounded to 6 decimals, past floating-point noise. */
+function roundPath(d: string): string {
+  return d.replace(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g, n =>
+    String(Math.round(Number(n) * 1e6) / 1e6),
+  );
+}
+
+/** The `d` of each bar path, one array per series group. */
+function barPathsBySeries(plot: Element): string[][] {
+  return Array.from(plot.children)
+    .filter(el => el.tagName === 'g')
+    .map(g =>
+      Array.from(g.querySelectorAll('path')).map(p =>
+        roundPath(p.getAttribute('d')!),
+      ),
+    );
+}
+
+// Four categories on a 420 px plot with the band's 0.2 padding: a 100 px step,
+// so each bar is 80 px wide and the first starts at x = 20.
+const ONE = [{m: 'A', v: 50}];
+
+describe('bar corners', () => {
+  describe('which corners round', () => {
+    it('rounds the top of a positive bar with quarter circles of the radius', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,200V154A4,4 0 0 1 24,150H96A4,4 0 0 1 100,154V200Z'],
+      ]);
+    });
+
+    it('rounds the bottom of a negative bar and leaves the top square', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars([bar('v')], [{m: 'A', v: -30}], {
+        plotWidth: 120,
+        yDomain: [-100, 100],
+      });
+      // The baseline is at y = 100; the bar ends 30 px below it.
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,100V126A4,4 0 0 0 24,130H96A4,4 0 0 0 100,126V100Z'],
+      ]);
+    });
+
+    it('draws a zero bar square', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars([bar('v')], [{m: 'A', v: 0}], {
+        plotWidth: 120,
+      });
+      expect(barPathsBySeries(plot)).toEqual([['M20,200V200H100V200Z']]);
+    });
+
+    it('draws each corner as a quarter circle: radius r, ends r away on both axes', () => {
+      stubInnerRadius('6px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      const d = barPathsBySeries(plot)[0][0];
+      // Walk the absolute commands, keeping the current point.
+      const commands = [...d.matchAll(/([MVHAZ])([^MVHAZ]*)/g)];
+      let x = 0;
+      let y = 0;
+      const arcs: {r: [number, number]; dx: number; dy: number}[] = [];
+      for (const [, command, args] of commands) {
+        const n = args
+          .trim()
+          .split(/[\s,]+/)
+          .filter(Boolean)
+          .map(Number);
+        if (command === 'M') {
+          [x, y] = n;
+        } else if (command === 'V') {
+          y = n[0];
+        } else if (command === 'H') {
+          x = n[0];
+        } else if (command === 'A') {
+          const [rx, ry, , , , endX, endY] = n;
+          arcs.push({r: [rx, ry], dx: endX - x, dy: endY - y});
+          x = endX;
+          y = endY;
+        }
+      }
+      // A quarter circle of radius 6 moves 6 px along each axis.
+      expect(arcs).toEqual([
+        {r: [6, 6], dx: 6, dy: -6},
+        {r: [6, 6], dx: 6, dy: 6},
+      ]);
+    });
+  });
+
+  describe('the theme radius', () => {
+    it('takes the theme radius, 6 px as in Neutral', () => {
+      stubInnerRadius('6px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,200V156A6,6 0 0 1 26,150H94A6,6 0 0 1 100,156V200Z'],
+      ]);
+    });
+
+    it('caps the radius at half the height and rounds down: a 7 px bar gets 3', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars([bar('v')], [{m: 'A', v: 7}], {
+        plotWidth: 120,
+      });
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,200V196A3,3 0 0 1 23,193H97A3,3 0 0 1 100,196V200Z'],
+      ]);
+    });
+
+    it('caps the radius at half the width of a bar narrower than twice the token', () => {
+      stubInnerRadius('6px');
+      // One category on a 12 px plot: an 8 px bar from x = 2. Half is 4.
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 12});
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M2,200V154A4,4 0 0 1 6,150H6A4,4 0 0 1 10,154V200Z'],
+      ]);
+    });
+
+    it('rounds a token with a fraction of a pixel down to a whole pixel', () => {
+      stubInnerRadius('4.5px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)[0][0]).toContain('A4,4 0 0 1');
+    });
+
+    it('uses a radius multiplied by the theme, as the theme resolves it', () => {
+      stubInnerRadius('8px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)[0][0]).toBe(
+        'M20,200V158A8,8 0 0 1 28,150H92A8,8 0 0 1 100,158V200Z',
+      );
+    });
+
+    it('draws square bars when the theme radius is 0', () => {
+      stubInnerRadius('0px');
+      const {plot} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)).toEqual([['M20,200V150H100V200Z']]);
+    });
+  });
+
+  describe('an explicit radius', () => {
+    it.each([
+      ['0 stays square', 0, 120, 'M20,200V150H100V200Z'],
+      [
+        '2.5 stays 2.5',
+        2.5,
+        120,
+        'M20,200V152.5A2.5,2.5 0 0 1 22.5,150H97.5A2.5,2.5 0 0 1 100,152.5V200Z',
+      ],
+      [
+        '10 on a 9 px bar caps at 4.5 without rounding down',
+        10,
+        13.5,
+        'M2.25,200V154.5A4.5,4.5 0 0 1 6.75,150H6.75A4.5,4.5 0 0 1 11.25,154.5V200Z',
+      ],
+      ['-2 clamps to 0', -2, 120, 'M20,200V150H100V200Z'],
+      [
+        'NaN uses the theme',
+        Number.NaN,
+        120,
+        'M20,200V156A6,6 0 0 1 26,150H94A6,6 0 0 1 100,156V200Z',
+      ],
+    ])('%s', (_name, radius, plotWidth, expected) => {
+      stubInnerRadius('6px');
+      const {plot} = renderBars([bar('v', {radius})], ONE, {plotWidth});
+      expect(barPathsBySeries(plot)).toEqual([[expected]]);
+    });
+
+    it('changes how much the stack top rounds, not which segment rounds', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [
+          bar('a', {stack: 's', radius: 10}),
+          bar('b', {stack: 's', radius: 10}),
+        ],
+        [{m: 'A', a: 100, b: 50}],
+        {plotWidth: 120},
+      );
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,200V100H100V200Z'],
+        ['M20,100V60A10,10 0 0 1 30,50H90A10,10 0 0 1 100,60V100Z'],
+      ]);
+    });
+  });
+
+  describe('stacks', () => {
+    // Two categories on a 440 px plot: a 200 px step and 160 px bars, from
+    // x = 40 and x = 240.
+    const two = {plotWidth: 440};
+
+    it('rounds only the outer segment of a positive stack', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 100, b: 50}],
+        {plotWidth: 120},
+      );
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,200V100H100V200Z'],
+        ['M20,100V54A4,4 0 0 1 24,50H96A4,4 0 0 1 100,54V100Z'],
+      ]);
+    });
+
+    it('rounds the first segment where the last series is missing or zero', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [
+          {m: 'A', a: 100},
+          {m: 'B', a: 100, b: 0},
+        ],
+        two,
+      );
+      const [first, second] = barPathsBySeries(plot);
+      expect(first).toEqual([
+        'M40,200V104A4,4 0 0 1 44,100H196A4,4 0 0 1 200,104V200Z',
+        'M240,200V104A4,4 0 0 1 244,100H396A4,4 0 0 1 400,104V200Z',
+      ]);
+      // The missing value draws nothing; the zero value draws a square line.
+      expect(second).toEqual(['M240,100V100H400V100Z']);
+    });
+
+    it.each([
+      ['+10, −3, +2', {a: 100, b: -30, c: 20}],
+      ['+10, −15', {a: 100, b: -150, c: 0}],
+      ['−10, +3, −2', {a: -100, b: 30, c: -20}],
+    ])('rounds no segment where signs mix: %s', (_name, values) => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [
+          bar('a', {stack: 's'}),
+          bar('b', {stack: 's'}),
+          bar('c', {stack: 's'}),
+        ],
+        [{m: 'A', ...values}],
+        {plotWidth: 120, yDomain: [-200, 200]},
+      );
+      const paths = barPathsBySeries(plot).flat();
+      expect(paths).toHaveLength(3);
+      for (const d of paths) {
+        expect(d).not.toContain('A');
+      }
+    });
+
+    // The stack converts a numeric string to its number, so the corners
+    // follow the segments it draws.
+    it('reads the signs of values the stack converts, such as numeric strings', () => {
+      stubInnerRadius('4px');
+      const {plot: mixed} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 100, b: '-30'}],
+        {plotWidth: 120, yDomain: [-200, 200]},
+      );
+      const mixedPaths = barPathsBySeries(mixed).flat();
+      expect(mixedPaths).toHaveLength(2);
+      for (const d of mixedPaths) {
+        expect(d).not.toContain('A');
+      }
+      cleanup();
+
+      const {plot: positive} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 100, b: '50'}],
+        {plotWidth: 120, yDomain: [0, 200]},
+      );
+      expect(barPathsBySeries(positive)).toEqual([
+        ['M20,200V100H100V200Z'],
+        ['M20,100V54A4,4 0 0 1 24,50H96A4,4 0 0 1 100,54V100Z'],
+      ]);
+      cleanup();
+
+      // Text that is not a number gives the stack no segment, so the segment
+      // below it has the outer end.
+      const {plot: text} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 100, b: 'n/a'}],
+        {plotWidth: 120, yDomain: [0, 200]},
+      );
+      expect(barPathsBySeries(text)[0]).toEqual([
+        'M20,200V104A4,4 0 0 1 24,100H96A4,4 0 0 1 100,104V200Z',
+      ]);
+    });
+
+    it('rounds the bottom of the outer segment of a negative stack', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: -100, b: -50}],
+        {plotWidth: 120, yDomain: [-200, 0]},
+      );
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,100V0H100V100Z'],
+        ['M20,100V146A4,4 0 0 0 24,150H96A4,4 0 0 0 100,146V100Z'],
+      ]);
+    });
+
+    it('rounds each grouped stack at one x on its own', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [
+          bar('a', {group: 'g', stack: 's1'}),
+          bar('b', {group: 'g', stack: 's1'}),
+          bar('c', {group: 'g', stack: 's2'}),
+          bar('d', {group: 'g', stack: 's2'}),
+        ],
+        [{m: 'A', a: 100, b: 50, c: 80, d: 0}],
+        {plotWidth: 120},
+      );
+      const [a, b, c, d] = barPathsBySeries(plot).map(paths => paths[0]);
+      expect(a).not.toContain('A');
+      expect(b).toContain('A4,4');
+      expect(c).toContain('A4,4');
+      expect(d).not.toContain('A');
+    });
+
+    it('caps the radius by the height of the segment that rounds', () => {
+      stubInnerRadius('4px');
+      const {plot} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 150, b: 7}],
+        {plotWidth: 120},
+      );
+      expect(barPathsBySeries(plot)[1]).toEqual([
+        'M20,50V46A3,3 0 0 1 23,43H97A3,3 0 0 1 100,46V50Z',
+      ]);
+    });
+
+    it('keeps the stack layout: segment edges are unchanged', () => {
+      stubInnerRadius('0px');
+      const {plot} = renderBars(
+        [bar('a', {stack: 's'}), bar('b', {stack: 's'})],
+        [{m: 'A', a: 100, b: -30}],
+        {plotWidth: 120, yDomain: [-100, 100]},
+      );
+      // stackOffsetNone: a spans 0..100 (y 100 to 0) and b spans 100..70
+      // (y 0 to 30), over a.
+      expect(barPathsBySeries(plot)).toEqual([
+        ['M20,100V0H100V100Z'],
+        ['M20,30V0H100V30Z'],
+      ]);
+    });
+  });
+
+  describe('resolving the theme radius', () => {
+    function probeReads(spy: ReturnType<typeof stubInnerRadius>) {
+      return spy.mock.calls.filter(([element]) => isRadiusProbe(element))
+        .length;
+    }
+
+    it.each([10, 1000])(
+      'reads the token once for a chart with %i bars',
+      count => {
+        const spy = stubInnerRadius('4px');
+        const data = Array.from({length: count}, (_, i) => ({
+          m: `c${i}`,
+          v: 1,
+        }));
+        renderBars([bar('v')], data);
+        expect(probeReads(spy)).toBe(1);
+      },
+    );
+
+    it('renders no probe and reads nothing without a bar', () => {
+      const spy = stubInnerRadius('4px');
+      const {container} = renderBars([line('v')], [{m: 'A', v: 10}]);
+      expect(
+        container.querySelector('g[aria-hidden="true"] > rect'),
+      ).toBeNull();
+      expect(probeReads(spy)).toBe(0);
+    });
+
+    it('redraws the corners when the token changes, reading it once more', () => {
+      const spy = stubInnerRadius('4px');
+      const {plot, container} = renderBars([bar('v')], ONE, {plotWidth: 120});
+      expect(barPathsBySeries(plot)[0][0]).toContain('A4,4');
+      const probe = container.querySelector('g[aria-hidden="true"] > rect')!;
+      expect(isRadiusProbe(probe)).toBe(true);
+
+      probeWidth = '6px';
+      resizeElement(probe, 6);
+
+      expect(barPathsBySeries(plot)[0][0]).toBe(
+        'M20,200V156A6,6 0 0 1 26,150H94A6,6 0 0 1 100,156V200Z',
+      );
+      expect(probeReads(spy)).toBe(2);
+    });
+
+    it('reads nothing on a resize that leaves the token alone', () => {
+      const spy = stubInnerRadius('4px');
+      renderBars([bar('v')], ONE, {plotWidth: 120});
+      reportWidth(500);
+      reportWidth(700);
+      expect(probeReads(spy)).toBe(1);
+    });
+
+    it('commits no bar with another radius before the theme radius', async () => {
+      stubInnerRadius('6px');
+      const seen = new Set<string>();
+      const watcher = new MutationObserver(records => {
+        for (const record of records) {
+          if (record.attributeName === 'd' && record.oldValue) {
+            seen.add(record.oldValue);
+          }
+        }
+      });
+      const utils = render(
+        <Chart
+          data={ONE}
+          xKey="m"
+          series={[bar('v')]}
+          height={200}
+          margin={{top: 0, right: 240, bottom: 0, left: 240}}
+          yDomain={[0, 200]}
+        />,
+      );
+      watcher.observe(utils.container, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['d'],
+        attributeOldValue: true,
+      });
+      reportWidth(600);
+      for (const record of watcher.takeRecords()) {
+        if (record.oldValue) {
+          seen.add(record.oldValue);
+        }
+      }
+      watcher.disconnect();
+      for (const path of utils.container.querySelectorAll('path')) {
+        seen.add(path.getAttribute('d')!);
+      }
+      expect([...seen].map(roundPath)).toEqual([
+        'M20,200V156A6,6 0 0 1 26,150H94A6,6 0 0 1 100,156V200Z',
+      ]);
+    });
   });
 });
 
