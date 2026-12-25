@@ -378,7 +378,7 @@ export const docs = {
               'Bar, stacked segment, heatmap step, candle',
               'Filled square',
               '8 × 8 px',
-              '2px, fixed. Use a literal 2px until Core provides `--radius-data-key`',
+              '`--radius-data-key` (2px in Core, unscaled)',
             ],
             ['Line, area', 'Short line', '10 × 3 px', 'Round ends'],
             [
@@ -391,7 +391,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Legend labels use `--text-supporting-size`. Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. That table also says why a filled key keeps fixed 2px corners, the `--radius-data-key` value, instead of a scaled radius token. Tooltips use the same keys at the same size, so a key never turns into a circle.',
+          text: 'Legend labels use `--text-supporting-size`. Leave `--spacing-1` between a key and its label and `--spacing-3` between items, as "Legends" under "Chart styling" in {@link generic:chart-color-guidance} says. That table also says why a filled key uses `--radius-data-key`, which doesn\'t scale with the theme\'s radius multiplier, instead of a scaled radius token. Tooltips use the same keys at the same size, so a key never turns into a circle.',
         },
         {
           type: 'prose',

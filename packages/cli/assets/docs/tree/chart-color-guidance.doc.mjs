@@ -448,7 +448,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              "Match the series color and any non-color cue. Draw an 8 × 8 px square with fixed 2px corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. No radius token in Core fits today: `--radius-inner` is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. `--radius-data-key` is the token for these corners, fixed at 2px, but Core doesn't define it yet, so use 2px until it does. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with small corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. Use `--radius-data-key` for these corners: it defaults to 2px in Core and doesn't scale with the theme's radius multiplier; `--radius-inner` doesn't fit: it is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
@@ -483,7 +483,7 @@ export const docs = {
             ],
             [
               'Keys',
-              'Match the plotted mark’s shape, series color, and any non-color cue. Use the same keys as the legend, at the same size: filled keys are 8 × 8 px with fixed 2px corners (see "Legends" under "Chart styling" in this guide).',
+              'Match the plotted mark’s shape, series color, and any non-color cue. Use the same keys as the legend, at the same size: filled keys are 8 × 8 px with `--radius-data-key` corners (see "Legends" under "Chart styling" in this guide).',
               'Series color',
             ],
           ],
