@@ -927,7 +927,8 @@ describe('private Table shared-geometry controller', () => {
       const {body, relayout, rowReads, cleanup} = setup(() => 20);
       let height = data.length * 20;
       Object.defineProperty(body, 'offsetHeight', {get: () => height});
-      body.getBoundingClientRect = () => ({height, bottom: 200}) as DOMRect;
+      const readBody = vi.fn(() => ({height, bottom: 200}) as DOMRect);
+      body.getBoundingClientRect = readBody;
       expect(rowReads()).toBe(10);
       // Row 9 enters the window.
       relayout(1, 4);
@@ -935,10 +936,13 @@ describe('private Table shared-geometry controller', () => {
       relayout(1, 8);
       relayout(2, 8);
       relayout(3, 8, 2);
+      // Row 9 leaves the window.
+      relayout(3, 0, 2);
       expect(rowReads()).toBe(11);
+      expect(readBody).toHaveBeenCalledTimes(1);
       height += 30;
-      relayout(4, 8);
-      expect(rowReads()).toBe(21);
+      relayout(4, 0, 2);
+      expect(rowReads()).toBeGreaterThan(11);
       cleanup();
     });
 

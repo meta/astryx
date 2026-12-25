@@ -196,17 +196,19 @@ test('a scroll reads only the rows it mounts', async ({page}) => {
       rowReads += this.localName === 'tr' ? 1 : 0;
       return native.call(this);
     };
-    const results: {rowReads: number; added: number}[] = [];
+    const results: {rowReads: number; added: number; dropped: number}[] = [];
     try {
       for (let step = 0; step < 40; step++) {
-        const before = new Set(mounted());
+        const before = mounted();
         rowReads = 0;
         region.scrollTop += 4;
         for (let frame = 0; frame < 3; frame++) {
           await new Promise(resolve => requestAnimationFrame(resolve));
         }
-        const added = mounted().filter(row => !before.has(row)).length;
-        results.push({rowReads, added});
+        const after = mounted();
+        const added = after.filter(row => !before.includes(row)).length;
+        const dropped = before.filter(row => !after.includes(row)).length;
+        results.push({rowReads, added, dropped});
       }
     } finally {
       Element.prototype.getBoundingClientRect = native;
@@ -214,6 +216,9 @@ test('a scroll reads only the rows it mounts', async ({page}) => {
     return results;
   });
   expect(reads.some(({added}) => added > 0)).toBe(true);
+  expect(reads.some(({added, dropped}) => added === 0 && dropped > 0)).toBe(
+    true,
+  );
   for (const {rowReads, added} of reads) {
     if (added === 0) {
       expect(rowReads).toBe(0);

@@ -60,15 +60,15 @@ export function createRowMeasurer(readHeights: RowHeightReader): RowMeasurer {
     const rowCount = keys.length;
     const isSameList =
       last !== undefined && last.keys === keys && last.rowHeight === rowHeight;
-    const isSameRange =
+    const hasNoNewRow =
       isSameList &&
-      last.start === inputs.start &&
-      last.end === inputs.end &&
-      last.focusIndex === inputs.focusIndex;
-    // A scroll that mounts no row reads nothing. A content or layout
-    // change reads the rows only when the list is no longer as tall as the stored heights.
+      inputs.start >= last.start &&
+      inputs.end <= last.end &&
+      (inputs.focusIndex === undefined || isMounted(last, inputs.focusIndex));
+    // A scroll that mounts no row reads nothing. A content or layout change
+    // reads the rows only when the list is not as tall as the stored heights.
     if (
-      isSameRange &&
+      hasNoNewRow &&
       (last.revision === inputs.revision ||
         Math.abs(container.offsetHeight - offsets.offset(rowCount)) <=
           EXTENT_TOLERANCE)
@@ -77,7 +77,7 @@ export function createRowMeasurer(readHeights: RowHeightReader): RowMeasurer {
     }
     // Rows that stay mounted keep their heights, so only new rows are read.
     const isPartial =
-      isSameList && !isSameRange && last.revision === inputs.revision;
+      isSameList && !hasNoNewRow && last.revision === inputs.revision;
     const rows = readHeights(
       container,
       index => index < rowCount && !(isPartial && isMounted(last, index)),
