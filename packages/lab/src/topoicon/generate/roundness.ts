@@ -32,9 +32,11 @@ import {
   type Feature,
 } from './cornerFeatures';
 import {
+  endTangent,
   parse,
   resolveParams,
   resolveTable,
+  startTangent,
   weight,
   type ParamLevel,
   type ParamSpec,
@@ -47,6 +49,7 @@ import {
   distance,
   dot,
   flattenSegment,
+  lineSegment,
   outlineLoops,
   strokeDataOf,
   strokeGraph,
@@ -56,6 +59,7 @@ import {
   type StrokeData,
 } from './strokeGraph';
 import {countParts} from './topology';
+import {blendPaths} from './pathBlend';
 import type {Bounds} from './geometry';
 import type {ExactPath, Point} from '../format/types';
 
@@ -64,6 +68,12 @@ const DEG = Math.PI / 180;
 const SAME_PLACE = 0.2;
 /** How much thinner than the stroke the ink ahead of a corner may get. */
 const WALL_TOLERANCE = 0.1;
+/** A line shorter than this has no reliable direction in rounded path data. */
+const SHORTEST_LINE = 0.05;
+/** The farthest that the end of a drawn curve moves to meet a redrawn corner. */
+const CURVE_SHIFT = 0.4;
+/** Cosine of the widest angle at which a curve still runs smoothly into a side. */
+const SMOOTH_JOIN = 0.8;
 
 /** Every tuning number of the roundness morph. */
 export const PARAMS = {
@@ -89,6 +99,13 @@ export const PARAMS = {
     min: 0,
     max: 1,
     doc: 'A corner that a gap cuts through is redrawn when cornerScale is below this. Above it the drawn curve stays.',
+  },
+  cornerBlend: {
+    type: 'number',
+    default: 0.1,
+    min: 0,
+    max: 1,
+    doc: 'Change of cornerScale over which a corner goes from its drawn curve to a true arc: from 1, and from cutCornerScale for a corner that a gap cuts. 0 = at once.',
   },
   miterTurn: {
     type: 'number',
@@ -277,6 +294,25 @@ function distanceToOutline(p: Point, points: readonly Point[]): number {
   }, Infinity);
 }
 
+/** The last value from `safe` towards `unsafe` that passes the test. */
+function lastSafe(
+  safe: number,
+  unsafe: number,
+  passes: (value: number) => boolean,
+): number {
+  const HALVINGS = 10;
+  let [low, high] = [safe, unsafe];
+  for (let i = 0; i < HALVINGS; i++) {
+    const middle = (low + high) / 2;
+    if (passes(middle)) {
+      low = middle;
+    } else {
+      high = middle;
+    }
+  }
+  return low;
+}
+
 /**
  * A corner with ink ahead of its tip and no mate, such as the end of a hole
  * against a side of the drawing. It gets sharper only while the ink ahead
@@ -300,7 +336,7 @@ function wallRadius(
   for (let i = 1; i <= STEPS; i++) {
     const r = c.radius + ((radius - c.radius) * i) / STEPS;
     if (wall(r) < least) {
-      break;
+      return lastSafe(safe, r, x => wall(x) >= least);
     }
     safe = r;
   }
@@ -363,7 +399,11 @@ function roomOnSides(
     const second =
       x.joint ??
       (next.side || next.cover?.atEnd === false ? null : next.corner);
-    const free = distance(first?.tip ?? x.p0, second?.tip ?? x.p1);
+    // Between a corner and a point, a short line keeps the direction of the side.
+    const isPoint = (c: Corner | null): boolean => !c || !wanted.get(c);
+    const kept =
+      x.line && isPoint(first) !== isPoint(second) ? SHORTEST_LINE : 0;
+    const free = distance(first?.tip ?? x.p0, second?.tip ?? x.p1) - kept;
     const limit = (c: Corner | null, other: Corner | null, drawn: number) => {
       if (!c) {
         return;
@@ -463,9 +503,18 @@ class ContourWriter {
   readonly segs: Segment[] = [];
   private start: Point | null = null;
   private current: Point | null = null;
+  private startsAlong: Point | null = null;
+  private leavesAlong: Point | null = null;
 
   get empty(): boolean {
     return !this.start;
+  }
+
+  /** The segments, or a line without length when only one point is drawn. */
+  get run(): Segment[] {
+    return this.segs.length || !this.start
+      ? this.segs
+      : [lineSegment(this.start, this.start)];
   }
 
   lineTo(p: Point): void {
@@ -496,15 +545,92 @@ class ContourWriter {
 
   draw(segs: readonly Segment[]): void {
     this.lineTo(segs[0].p0);
-    this.segs.push(...segs);
+    this.leavesAlong = null;
+    this.segs.push(...segs.filter(s => distance(s.p0, s.end) > 0));
     this.current = segs[segs.length - 1].end;
+  }
+
+  /** Draws a corner. The drawn curves on both sides of it meet it without a small line. */
+  corner({a, b}: Corner, bend: readonly Segment[]): void {
+    const start = bend[0].p0;
+    if (this.current) {
+      this.current = this.endCurveAt(start, a);
+    } else {
+      this.startsAlong = a;
+    }
+    this.draw(bend);
+    this.leavesAlong = b;
+  }
+
+  curve(segs: readonly Segment[]): void {
+    const [first, ...others] = segs;
+    this.draw([
+      this.current && this.leavesAlong
+        ? startCurveAt(first, this.current, this.leavesAlong)
+        : first,
+      ...others,
+    ]);
+  }
+
+  close(): void {
+    if (!this.start || !this.current) {
+      return;
+    }
+    if (this.startsAlong) {
+      this.endCurveAt(this.start, this.startsAlong);
+    } else if (this.leavesAlong) {
+      this.segs[0] = startCurveAt(this.segs[0], this.current, this.leavesAlong);
+    }
+  }
+
+  private endCurveAt(p: Point, direction: Point): Point | null {
+    const last = this.segs[this.segs.length - 1];
+    if (!last || (last.kind !== 'C' && last.kind !== 'Q')) {
+      return this.current;
+    }
+    const v = joinShift(sub(p, last.end), direction, endTangent(last));
+    const end = along(last.end, v, 1);
+    this.segs[this.segs.length - 1] =
+      last.kind === 'C'
+        ? {...last, end, c2: along(last.c2, v, 1)}
+        : {...last, end};
+    return end;
   }
 }
 
-function drawCorner(out: ContourWriter, c: Corner, radius: number): void {
+/**
+ * How far a drawn curve moves so that only a line along the side is left of
+ * `gap`. A curve that meets the side at an angle does not move.
+ */
+function joinShift(gap: Point, direction: Point, tangent: Point | null): Point {
+  if (!tangent || dot(tangent, direction) < SMOOTH_JOIN) {
+    return [0, 0];
+  }
+  const ahead = dot(gap, direction);
+  const v = ahead > SHORTEST_LINE ? along(gap, direction, -ahead) : gap;
+  return Math.hypot(...v) < CURVE_SHIFT ? v : [0, 0];
+}
+
+function startCurveAt(s: Segment, p: Point, direction: Point): Segment {
+  if (s.kind !== 'C' && s.kind !== 'Q') {
+    return s;
+  }
+  const back = joinShift(sub(s.p0, p), direction, startTangent(s));
+  const p0 = along(s.p0, back, -1);
+  return s.kind === 'C' ? {...s, p0, c1: along(s.c1, back, -1)} : {...s, p0};
+}
+
+/** The arc of a corner, or its point when the radius is 0. */
+function cornerBend(c: Corner, radius: number): Segment[] {
   const t = tangentLength(c, radius);
-  out.lineTo(along(c.tip, c.a, -t));
-  out.arcTo(radius, c.turn > 0 ? 1 : 0, along(c.tip, c.b, t));
+  const p0 = along(c.tip, c.a, -t);
+  const end = along(c.tip, c.b, t);
+  if (radius <= 1e-3) {
+    return [lineSegment(c.tip, c.tip)];
+  }
+  const sweep = c.turn > 0 ? 1 : 0;
+  const arc = {rx: radius, ry: radius, rot: 0, large: 0, sweep} as const;
+  return [{letter: 'A', kind: 'A', p0, end, arc}];
 }
 
 /** Draws the part of a corner that the other stroke leaves visible. */
@@ -655,33 +781,55 @@ function drawLoop(
     return loop.segs;
   }
   const out = new ContourWriter();
+  // The drawn curve becomes the redrawn one while cornerScale moves `change` away.
+  const blended = (
+    f: Feature,
+    change: number,
+    redrawn: readonly Segment[],
+  ): readonly Segment[] =>
+    change < P.cornerBlend - 1e-6
+      ? blendPaths(f.segs, redrawn, change / P.cornerBlend)
+      : redrawn;
+  const drawnBy = (draw: (part: ContourWriter) => void): Segment[] => {
+    const part = new ContourWriter();
+    draw(part);
+    return part.run;
+  };
+  const change = Math.abs(1 - P.cornerScale);
   const last = features[features.length - 1];
   const closesWithCorner = !!last.corner || !!last.joint || isCut(last);
   features.forEach(f => {
     if (f.side) {
       if (!f.line) {
-        out.draw(f.segs);
+        out.curve(f.segs);
       } else if (out.empty && !f.joint && !closesWithCorner) {
         out.lineTo(f.p0);
       }
       if (f.joint) {
-        drawCorner(out, f.joint, radii.get(f.joint) ?? 0);
+        out.corner(f.joint, cornerBend(f.joint, radii.get(f.joint) ?? 0));
       }
     } else if (f.corner && changes(f.corner)) {
-      const radius = radii.get(f.corner) ?? 0;
-      if (f.cover) {
-        drawCoveredCorner(out, f.corner, f.cover, radius);
+      const {corner, cover} = f;
+      const radius = radii.get(corner) ?? 0;
+      if (cover) {
+        const visible = drawnBy(part =>
+          drawCoveredCorner(part, corner, cover, radius),
+        );
+        out.draw(blended(f, change, visible));
       } else {
-        drawCorner(out, f.corner, radius);
+        out.corner(corner, blended(f, change, cornerBend(corner, radius)));
       }
     } else if (f.cut && isCut(f)) {
-      drawCutCorner(out, f.cut, P.cornerScale);
+      const {cut} = f;
+      const redrawn = drawnBy(part => drawCutCorner(part, cut, P.cornerScale));
+      out.draw(blended(f, P.cutCornerScale - P.cornerScale, redrawn));
     } else if (isEnd(f)) {
       drawLineEnd(out, f, P.endRound);
     } else {
       out.draw(f.segs);
     }
   });
+  out.close();
   return out.segs;
 }
 
@@ -776,7 +924,7 @@ function changeWeight(
       parse(p.d).forEach(s => {
         if (s.kind === 'M') {
           contours.push([]);
-        } else if (s.kind !== 'Z') {
+        } else if (s.kind !== 'Z' && distance(s.p0, s.end) > 1e-5) {
           contours[contours.length - 1].push(s);
         }
       });

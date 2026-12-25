@@ -12,6 +12,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
+import {frameOverflow} from '../../../../../../../packages/lab/src/topoicon/__tests__/harness';
+import {parse} from '../../../../../../../packages/lab/src/topoicon/generate/modulate';
+import {flattenSegment} from '../../../../../../../packages/lab/src/topoicon/generate/strokeGraph';
 import {countParts} from '../../../../../../../packages/lab/src/topoicon/generate/topology';
 import {AS_DRAWN, buildIcon, openLibrary, type Settings} from './engine';
 import {
@@ -74,6 +77,23 @@ describe.each(LIBRARY_IDS)('TopoIcon playground: %s', id => {
       expect(count(name, {sharpness: 1, squareEnds: 1}), name).toEqual(
         count(name, {}),
       );
+    }
+  });
+
+  it.each([-1, 0.95])('keeps heavy icons in the frame at %d', sharpness => {
+    for (const name of library.names) {
+      for (const style of ['outline', 'filled'] as const) {
+        const {ink} = buildIcon(library, name, {
+          ...AS_DRAWN,
+          style,
+          sharpness,
+          weight: 700,
+        });
+        const outline = parse(ink).flatMap(s =>
+          s.kind === 'Z' ? [] : s.kind === 'M' ? [s.end] : flattenSegment(s),
+        );
+        expect(frameOverflow([outline]), `${name} ${style}`).toBeLessThan(0.01);
+      }
     }
   });
 
