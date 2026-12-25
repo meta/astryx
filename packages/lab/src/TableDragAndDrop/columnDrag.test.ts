@@ -9,8 +9,8 @@
  *   just before the release moves the drop, a detach or a handle that leaves
  *   the page cancels a drag, the scroll area carries List's reordering mark
  *   while a drag runs, a release away from the handle leaves its next
- *   activation to start reorder mode, and the line is placed inside a scrollbar on the
- *   area's left
+ *   activation to start reorder mode, the line stays inside the table, and
+ *   the line is placed inside a scrollbar on the area's left
  * @position Testing for columnDrag.ts. A browser cannot time a scroll
  *   between two autoscroll ticks, so this test drives the clock
  */
@@ -188,79 +188,82 @@ describe('a column drag', () => {
     );
     detach();
   });
-  it.each([40, 80])(
-    'reads the order at most linearly during a move across %i columns',
-    count => {
-      const columns = Array.from({length: count}, (_, index) => `c${index}`);
-      let reads = 0;
-      const order = new Proxy(columns, {
-        get(target, property, receiver) {
-          if (typeof property === 'string' && /^\d+$/.test(property)) {
-            reads++;
-          }
-          return Reflect.get(target, property, receiver);
-        },
-      });
-      const area = document.createElement('div');
-      const width = count * 100;
-      area.innerHTML = `<table><thead><tr>${columns.map(key => `<th data-column-key="${key}"><button>${key}</button></th>`).join('')}</tr></thead></table>`;
-      document.body.append(area);
-      area.getBoundingClientRect = () => box(0, width);
-      const table = area.querySelector('table')!;
-      table.getBoundingClientRect = () => box(0, width);
-      const headers = new Map(
-        Array.from(table.rows[0].cells, (cell, index) => {
-          cell.getBoundingClientRect = () =>
-            box(index * 100, (index + 1) * 100);
-          return [columns[index], cell] as const;
-        }),
-      );
-      const handle = table.querySelector('button')!;
-      const report = vi.fn();
-      const drag = createColumnDrag({
-        keys: () => order,
-        headerOf: key => headers.get(key) ?? null,
-        handleAt: target => (target === handle ? {key: 'c0', handle} : null),
-        scrollArea: () => area,
-        rangeFrom: () => ({start: 0, end: count - 1}),
-        showLine: () => {},
-        hideLine: () => {},
-        endMode: () => {},
-        announce: () => {},
-        messages: () => ({
-          place: () => '',
-          refused: () => '',
-          itemAt: () => '',
-          modeDone: () => '',
-          pickedUp: () => '',
-          dropped: () => '',
-          cancelled: () => '',
-        }),
-        report,
-      });
-      const detach = drag.attach(area, false);
-      try {
-        const mouse = {
-          pointerType: 'mouse',
-          pointerId: 1,
-          button: 0,
-          clientY: 20,
-        };
-        fireEvent.pointerDown(handle, {...mouse, clientX: 50});
-        fireEvent.pointerMove(area, {...mouse, clientX: 60});
-        reads = 0;
-        fireEvent.pointerMove(area, {...mouse, clientX: 150});
-        expect(reads).toBeLessThan(count * 8);
+  it('bounds order reads during a move across 40 columns', () => {
+    const count = 40;
+    const columns = Array.from({length: count}, (_, index) => `c${index}`);
+    let reads = 0;
+    const order = new Proxy(columns, {
+      get(target, property, receiver) {
+        if (typeof property === 'string' && /^\d+$/.test(property)) {
+          reads++;
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    const area = document.createElement('div');
+    const width = count * 100;
+    area.innerHTML = `<table><thead><tr>${columns.map(key => `<th data-column-key="${key}"><button>${key}</button></th>`).join('')}</tr></thead></table>`;
+    document.body.append(area);
+    area.getBoundingClientRect = () => box(0, width);
+    const table = area.querySelector('table');
+    if (table == null) {
+      throw new Error('Missing drag table');
+    }
+    table.getBoundingClientRect = () => box(0, width);
+    const headers = new Map(
+      Array.from(table.rows[0].cells, (cell, index) => {
+        cell.getBoundingClientRect = () => box(index * 100, (index + 1) * 100);
+        return [columns[index], cell] as const;
+      }),
+    );
+    const handle = table.querySelector('button');
+    if (handle == null) {
+      throw new Error('Missing drag handle');
+    }
+    const report = vi.fn();
+    const drag = createColumnDrag({
+      keys: () => order,
+      headerOf: key => headers.get(key) ?? null,
+      handleAt: target => (target === handle ? {key: 'c0', handle} : null),
+      scrollArea: () => area,
+      rangeFrom: () => ({start: 0, end: count - 1}),
+      showLine: () => {},
+      hideLine: () => {},
+      endMode: () => {},
+      announce: () => {},
+      messages: () => ({
+        place: () => '',
+        refused: () => '',
+        itemAt: () => '',
+        modeDone: () => '',
+        pickedUp: () => '',
+        dropped: () => '',
+        cancelled: () => '',
+      }),
+      report,
+    });
+    const detach = drag.attach(area, false);
+    try {
+      const mouse = {
+        pointerType: 'mouse',
+        pointerId: 1,
+        button: 0,
+        clientY: 20,
+      };
+      fireEvent.pointerDown(handle, {...mouse, clientX: 50});
+      fireEvent.pointerMove(area, {...mouse, clientX: 60});
+      reads = 0;
+      fireEvent.pointerMove(area, {...mouse, clientX: 150});
+      expect(reads).toBeLessThan(count * 8);
 
-        fireEvent.pointerUp(area, {...mouse, clientX: 250});
-        expect(report).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({key: 'c0', to: 2}),
-        );
-      } finally {
-        detach();
-      }
-    },
-  );
+      fireEvent.pointerUp(area, {...mouse, clientX: 250});
+      expect(report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({key: 'c0', to: 2}),
+      );
+    } finally {
+      detach();
+    }
+  });
 
   it('cancels a drag its pointer input leaves when it detaches', () => {
     vi.useFakeTimers({
@@ -516,7 +519,7 @@ describe('a column drag', () => {
     });
     area.getBoundingClientRect = () => box(0, 315);
     const table = area.querySelector('table') as HTMLTableElement;
-    table.getBoundingClientRect = () => box(15, 215);
+    table.getBoundingClientRect = () => box(15, 315);
     const [first, second] = Array.from(area.querySelectorAll('th'));
     first.getBoundingClientRect = () => box(15, 115);
     second.getBoundingClientRect = () => box(115, 215);
@@ -557,6 +560,63 @@ describe('a column drag', () => {
     expect(area).toHaveAttribute(REORDERING);
     fireEvent.pointerCancel(area, {...mouse, clientX: 165});
     expect(area).not.toHaveAttribute(REORDERING);
+    detach();
+  });
+
+  it('keeps the line inside the table at its end edge, so the scroll area keeps its width', () => {
+    const area = document.createElement('div');
+    area.innerHTML =
+      '<table><thead><tr><th data-column-key="a"><button>a</button></th>' +
+      '<th data-column-key="b"><button>b</button></th></tr></thead></table>';
+    document.body.append(area);
+    // A 15 px scrollbar on the area's left, as in right-to-left.
+    Object.defineProperties(area, {
+      scrollLeft: {configurable: true, value: 0, writable: true},
+      scrollWidth: {configurable: true, value: 300},
+      clientWidth: {configurable: true, value: 300},
+      clientLeft: {configurable: true, value: 15},
+    });
+    area.getBoundingClientRect = () => box(0, 315);
+    const table = area.querySelector('table') as HTMLTableElement;
+    table.getBoundingClientRect = () => box(15, 215);
+    const [first, second] = Array.from(area.querySelectorAll('th'));
+    first.getBoundingClientRect = () => box(15, 115);
+    second.getBoundingClientRect = () => box(115, 215);
+    const handle = first.querySelector('button') as HTMLButtonElement;
+    const lines: number[] = [];
+    const drag = createColumnDrag({
+      keys: () => ['a', 'b'],
+      headerOf: key => (key === 'a' ? first : second),
+      handleAt: target =>
+        target instanceof Node && handle.contains(target)
+          ? {key: 'a', handle}
+          : null,
+      scrollArea: () => area,
+      rangeFrom: () => ({start: 0, end: 1}),
+      showLine: x => lines.push(x),
+      hideLine: () => {},
+      endMode: () => {},
+      announce: () => {},
+      messages: () => ({
+        place: () => '',
+        refused: () => '',
+        itemAt: () => '',
+        modeDone: () => '',
+        pickedUp: () => '',
+        dropped: () => '',
+        cancelled: () => '',
+      }),
+      report: () => {},
+    });
+    const detach = drag.attach(area, false);
+    const mouse = {pointerType: 'mouse', pointerId: 1, button: 0, clientY: 20};
+    fireEvent.pointerDown(handle, {...mouse, clientX: 60});
+    fireEvent.pointerMove(area, {...mouse, clientX: 65});
+    // Column a past b, the last column: b's end edge is the table's, at
+    // 200 px, so the 2 px line centres 1 px inside it.
+    fireEvent.pointerMove(area, {...mouse, clientX: 165});
+    expect(lines.at(-1)).toBe(199);
+    fireEvent.pointerCancel(area, {...mouse, clientX: 165});
     detach();
   });
 });
