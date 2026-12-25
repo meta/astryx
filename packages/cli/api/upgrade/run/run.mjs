@@ -74,6 +74,7 @@ import {
   withoutProtected,
 } from '../../../assets/codemods/runner.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
+import {levenshteinDistance} from '../../../foundation/text/levenshtein.mjs';
 
 /**
  * Collapse per-codemod protection hits into one stable row per file.
@@ -696,6 +697,32 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       if (skipCodemods.has(t.name)) continue;
       if (t.optional && !options.codemod) totalOptional++;
       else totalTransforms++;
+    }
+  }
+
+  // A --skip-codemod name that is a likely typo of a codemod of this run stops
+  // it before any write, since the codemod it meant to hold back would run.
+  // The integration codemods count when the config already loads.
+  if (!cliBehindCore) {
+    const runNames = versionManifests.flatMap(m =>
+      m.transforms.map(t => t.name),
+    );
+    if ([...skipCodemods].some(name => !runNames.includes(name))) {
+      try {
+        const {integrations: found} = await loadProjectContext(
+          cwd,
+          options.integration ?? [],
+        );
+        const groups = await selectIntegrationCodemodsFor(
+          found,
+          currentVersion,
+          targetVersion,
+        );
+        runNames.push(...groups.flatMap(g => g.codemods.map(c => c.id)));
+      } catch {
+        // A config only a Core config codemod can repair loads later.
+      }
+      checkSkips(skipCodemods, runNames);
     }
   }
 
@@ -1421,4 +1448,35 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       /** @type {unknown} */ (receipt)
     ),
   };
+}
+
+/**
+ * Stops on a --skip-codemod name within a mistyped command's distance of one
+ * of the run's codemods (one edit up to four letters, else two; a swap is
+ * one); any other unmatched name only warns.
+ * @param {Set<string>} skips
+ * @param {string[]} runNames
+ */
+function checkSkips(skips, runNames) {
+  for (const name of skips) {
+    if (runNames.includes(name)) continue;
+    const allowed = name.length <= 4 ? 1 : 2;
+    const near = runNames.find(
+      run => levenshteinDistance(name, run, allowed, {swaps: true}) <= allowed,
+    );
+    if (near == null) {
+      logger.warn(
+        `--skip-codemod ${name} matches no codemod in this upgrade, so nothing is skipped for it.`,
+      );
+      continue;
+    }
+    const msg = `\`${name}\` isn't a codemod in this upgrade. Did you mean \`${near}\`?`;
+    logger.error(msg);
+    logger.log('Aborted\n');
+    throw new AstryxError(
+      msg,
+      [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+      ERROR_CODES.ERR_UNKNOWN_CODEMOD,
+    );
+  }
 }

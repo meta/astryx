@@ -16,7 +16,7 @@ export const doc = {
   summary:
     'After bumping @astryxdesign/core, migrate project source with codemods and update copied compositions.',
   description:
-    'Runs the codemods between `from` and the installed version of the run\'s active base ' +
+    "Runs the codemods between `from` and the installed version of the run's active base " +
     '(Core, or the base a project or `--base` names), then refreshes the ' +
     'managed agent-docs block. Dry-run by default; `apply` writes changes only after the ' +
     'selected codemods and hooks succeed. Config codemods run before astryx.config is ' +
@@ -43,7 +43,7 @@ export const doc = {
       name: 'options.from',
       type: 'string',
       description:
-        'Version before the dependency bump; the target is the installed version of the run\'s active base: @astryxdesign/core (or legacy @xds/core) in a run on Core, or the base\'s package in a run on another base, which runs no Core codemod and checks no copied composition. Required unless `list` or `registry` is set.',
+        "Version before the dependency bump; the target is the installed version of the run's active base: @astryxdesign/core (or legacy @xds/core) in a run on Core, or the base's package in a run on another base, which runs no Core codemod and checks no copied composition. Required unless `list` or `registry` is set.",
     },
     {
       name: 'options.apply',
@@ -135,7 +135,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: '`from` is missing (and neither `list` nor `registry` is set); `codemod` is an empty string; `list` and `registry` are both set; `list` is combined with `from`, `force`, `apply`, `path` (non-default), `codemod`, `skipCodemod`, `integration` or `installDeps`; `registry` is combined with `from`, `force`, `codemod`, `skipCodemod`, `integration` or `installDeps`; an `integration` specifier is invalid or not installed; or astryx.config fails to load or validate and no pending config codemod repairs it (when core codemods already wrote files, the error carries their receipt on `receipt`)',
+      when: '`from` is missing (and neither `list` nor `registry` is set); `codemod` or a `skipCodemod` name is an empty string; `list` and `registry` are both set; `list` is combined with `from`, `force`, `apply`, `path` (non-default), `codemod`, `skipCodemod`, `integration` or `installDeps`; `registry` is combined with `from`, `force`, `codemod`, `skipCodemod`, `integration` or `installDeps`; an `integration` specifier is invalid or not installed; or astryx.config fails to load or validate and no pending config codemod repairs it (when core codemods already wrote files, the error carries their receipt on `receipt`)',
     },
     {code: 'ERR_INVALID_VERSION', when: '`from` is not a valid semver string'},
     {
@@ -152,7 +152,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_CODEMOD',
-      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them',
+      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them; or a `skipCodemod` name is a likely typo of a codemod in the range',
     },
     {
       code: 'ERR_CODEMOD_FAILED',
