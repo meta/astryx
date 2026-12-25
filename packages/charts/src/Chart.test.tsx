@@ -1044,6 +1044,18 @@ describe('Chart heatmap tables', () => {
     expect(first.valueAt('10', 'Tue')).toBe(4);
   });
 
+  it('keeps the pairs of each layout when two charts draw the same rows', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const rows = [...small];
+    const first = {};
+    const second = {};
+    const firstPairs = resolveHeatmapPairs(rows, cells, first);
+    const secondPairs = resolveHeatmapPairs(rows, cells, second);
+    expect(secondPairs).not.toBe(firstPairs);
+    expect(resolveHeatmapPairs(rows, cells, first)).toBe(firstPairs);
+    expect(resolveHeatmapPairs(rows, cells, second)).toBe(secondPairs);
+  });
+
   it('reads each data row once when it resolves the pairs', () => {
     // heatmapCells PR1: resolving duplicate rows reads each data row once.
     const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};

@@ -60,14 +60,14 @@ type ResolvedHeatmapPairs = {
 
 interface HeatmapPairCaches {
   /**
-   * The pairs of each data array per key set, for the latest layout, so the
-   * table and the tooltip share one resolution per layout. A new layout
-   * resolves again, as Chart's layout reads the rows again, so rows changed
-   * in place show once the chart lays out again.
+   * The pairs of each data array per layout and key set, so a table resolves
+   * the rows once per layout, also when two charts draw the same array. A new
+   * layout resolves again, as Chart's layout reads the rows again, so rows
+   * changed in place show once the chart lays out again.
    */
   readonly byData: WeakMap<
     readonly Record<string, unknown>[],
-    {scope: object; byKeys: Map<string, ResolvedHeatmapPairs>}
+    WeakMap<object, Map<string, ResolvedHeatmapPairs>>
   >;
   /**
    * A summary per resolved pairs, which belong to one layout, so a render
@@ -102,12 +102,16 @@ export function resolveHeatmapPairs(
   scope: object,
 ): ResolvedHeatmapPairs {
   const key = `${xKey}\u0000${yKey}\u0000${valueKey}`;
-  let entry = pairCaches.byData.get(data);
-  if (entry?.scope !== scope) {
-    entry = {scope, byKeys: new Map()};
-    pairCaches.byData.set(data, entry);
+  let byScope = pairCaches.byData.get(data);
+  if (!byScope) {
+    byScope = new WeakMap();
+    pairCaches.byData.set(data, byScope);
   }
-  const {byKeys} = entry;
+  let byKeys = byScope.get(scope);
+  if (!byKeys) {
+    byKeys = new Map();
+    byScope.set(scope, byKeys);
+  }
   const cached = byKeys.get(key);
   if (cached) {
     return cached;
