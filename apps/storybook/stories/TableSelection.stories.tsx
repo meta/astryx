@@ -13,6 +13,7 @@ import {
   useTableSelection,
   useTableSelectionState,
   useTableSingleSelection,
+  tableAccessibilityGrid,
 } from '@astryxdesign/core/Table';
 import type {TableColumn, TableSelectionState} from '@astryxdesign/core/Table';
 import {
@@ -231,11 +232,12 @@ export const DisabledRows: Story = {
 /**
  * `useTableSingleSelection` with `selectionMode: 'single'` lets a person choose
  * exactly one row. Each selectable row shows a radio; the radios form one
- * group, so Tab reaches the group once and the arrow keys move the choice.
+ * group. By default Tab reaches the group once and arrows choose. With a
+ * grid, arrows move focus and Space chooses the focused radio.
  * Diana's row is locked: its radio stays focusable, and an arrow onto it moves
  * only the focus.
  */
-function ReviewerSingleSelection() {
+function ReviewerSingleSelection({isGrid = false}: {isGrid?: boolean}) {
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
 
   const {selectionConfig} = useTableSelectionState<User>({
@@ -254,6 +256,7 @@ function ReviewerSingleSelection() {
   return (
     <Table
       aria-label="Reviewers"
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
       data={users}
       columns={columns}
       idKey="id"
@@ -261,6 +264,10 @@ function ReviewerSingleSelection() {
     />
   );
 }
+
+export const SingleSelectionGrid: Story = {
+  render: () => <ReviewerSingleSelection isGrid />,
+};
 
 export const SingleSelection: Story = {
   render: () => <ReviewerSingleSelection />,

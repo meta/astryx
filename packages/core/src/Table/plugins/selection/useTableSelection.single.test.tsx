@@ -236,6 +236,26 @@ describe('useTableSingleSelection', () => {
     expect(rowOf('Team')).toHaveAttribute('aria-selected', 'false');
   });
 
+  it('lets grid arrows move focus without choosing and Space choose the focused radio', async () => {
+    const user = userEvent.setup();
+    render(<SinglePlanTable isGrid initial={['basic']} />);
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).toHaveAttribute('tabindex', '-1');
+    }
+    const basic = screen.getByRole('radio', {name: 'Select Basic'});
+    const team = screen.getByRole('radio', {name: 'Select Team'});
+    basic.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(rowOf('Team')).toHaveFocus();
+    expect(basic).toBeChecked();
+    expect(team).not.toBeChecked();
+    await user.keyboard('{ArrowRight}');
+    expect(team).toHaveFocus();
+    await user.keyboard(' ');
+    expect(team).toBeChecked();
+    expect(basic).not.toBeChecked();
+  });
+
   it('renders a radio for each selectable row and no checkbox', () => {
     render(<SinglePlanTable />);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);

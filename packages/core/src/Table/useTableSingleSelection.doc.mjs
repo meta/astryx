@@ -7,7 +7,7 @@ export const docs = {
   subComponentOf: 'Table',
   displayName: 'useTableSingleSelection',
   description:
-    "Hook that returns a TablePlugin for a table where a person chooses exactly one row, such as the plan to upgrade to or the address to ship to. Each selectable row shows a radio instead of a checkbox. The radios of one Table form one radio group: Tab reaches the group once, and the arrow keys move the choice. The header shows no select-all control. A chosen radio stays chosen. A disabled row's radio stays focusable but cannot be chosen. Row highlighting, aria-selected, the selected theme state and TableSelectionToolbar work as they do with useTableSelection. Pair it with useTableSelectionState and selectionMode: 'single', which replaces the selection with the chosen row's key.",
+    "Hook that returns a TablePlugin for a table where a person chooses exactly one row, such as the plan to upgrade to or the address to ship to. Each selectable row shows a radio instead of a checkbox. By default, Tab reaches the radio group once and the arrow keys move the choice. With an active grid module such as tableAccessibilityGrid, the row is the Tab stop. Arrow keys move focus without choosing, and Space chooses the focused radio. The header shows no select-all control. A chosen radio stays chosen. A disabled row's radio stays focusable but cannot be chosen. Row highlighting, aria-selected, the selected theme state and TableSelectionToolbar work as they do with useTableSelection. Pair it with useTableSelectionState and selectionMode: 'single', which replaces the selection with the chosen row's key.",
   props: [
     {
       name: 'getIsItemSelected',
@@ -100,7 +100,7 @@ const selection = useTableSingleSelection<Plan>({
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    "Returns a TablePlugin for choosing exactly one row: a radio per selectable row, one radio group per Table (one Tab stop, arrows move the choice), no select-all. Disabled radios stay focusable. Row wash, aria-selected and toolbar as useTableSelection. Pair with useTableSelectionState({selectionMode: 'single'}).",
+    "Returns a TablePlugin for choosing exactly one row: a radio per selectable row, no select-all. By default the radio group has one Tab stop and arrows move the choice. In an active grid the row is the Tab stop, arrows move focus and Space chooses the focused radio. Disabled radios stay focusable. Row wash, aria-selected and toolbar as useTableSelection. Pair with useTableSelectionState({selectionMode: 'single'}).",
   propDescriptions: {
     getIsItemSelected: 'Returns whether item is the chosen row.',
     onSelectItem:

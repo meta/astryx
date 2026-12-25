@@ -99,6 +99,30 @@ test('Tab reaches the radio group once, and the arrow keys move the choice', asy
   await expect(table.getByRole('radio', {name: 'Select Eve'})).toBeFocused();
 });
 
+test('grid arrows leave the radio choice to Space', async ({page}) => {
+  await openSingleSelection(page, 'single-selection-grid');
+  const grid = page.getByRole('grid', {name: 'Reviewers'});
+  const radios = grid.getByRole('radio');
+  await expect(radios).toHaveCount(5);
+  for (const radio of await radios.all()) {
+    await expect(radio).toHaveAttribute('tabindex', '-1');
+  }
+  const alice = grid.getByRole('radio', {name: 'Select Alice'});
+  const bob = grid.getByRole('radio', {name: 'Select Bob'});
+  await alice.focus();
+  await page.keyboard.press('Space');
+  await expect(alice).toBeChecked();
+  await page.keyboard.press('ArrowDown');
+  await expect(grid.locator('tbody tr').nth(1)).toBeFocused();
+  await expect(alice).toBeChecked();
+  await expect(bob).not.toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(bob).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(bob).toBeChecked();
+  await expect(alice).not.toBeChecked();
+});
+
 test('a keyboard-focused radio draws the indicator ring, and a click selects one row', async ({
   page,
 }) => {
