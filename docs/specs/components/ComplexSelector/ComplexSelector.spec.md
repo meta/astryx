@@ -171,10 +171,7 @@ props:
   onChange:
     type: callback(host-data)
     doc: Called when custom content commits a new value.
-  changeAction:
-    type: callback(host-data awaitable)
-    class: web
-    doc: Async action after onChange.
+  changeAction: {type: callback(host-data awaitable), doc: Async action after onChange.}
   children:
     type: function(host-data,callback(host-data),callback(),named(ComplexSelectorRenderState:record{isOpen:boolean,isBusy:boolean,triggerId:string,contentId:string})->content)
     class: web

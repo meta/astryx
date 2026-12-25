@@ -163,7 +163,6 @@ props:
   maxLines: {type: integer, default: 0, doc: Maximum lines before truncation.}
   hasTruncateTooltip:
     type: union[boolean,enum[above,below,start,end]]
-    class: web
     default: true
     doc: Controls tooltip behavior for truncated text.
   wordBreak:

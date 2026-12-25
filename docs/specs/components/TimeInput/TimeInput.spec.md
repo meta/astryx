@@ -181,7 +181,6 @@ props:
     doc: Callback fired when the time changes.
   changeAction:
     type: callback(named(ISOTimeString:string) awaitable)
-    class: web
     doc: Async action fired after onChange.
   isLoading:
     type: boolean
@@ -227,7 +226,6 @@ props:
     doc: Controls the height of the input element.
   onEntryErrorChange:
     type: callback(named(TimeInputEntryError:record{kind:enum[unreadable,outOfRange],text:string,value?:named(ISOTimeString:string)}))
-    class: web
     doc: Called each time the field's rejection of typed text changes, and with null when the rejection ends.
   entryErrorBehavior:
     type: named(EntryErrorBehavior:enum[complete,blur-or-enter])

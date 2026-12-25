@@ -158,7 +158,6 @@ props:
     doc: Maximum visible rows before the input scrolls.
   triggers:
     type: list[named(ChatComposerTrigger:host-data)]
-    class: web
     doc: Trigger definitions for typeahead menus.
   debounceMs:
     type: number

@@ -189,7 +189,6 @@ props:
     doc: Callback invoked when the selected datetime changes.
   changeAction:
     type: callback(named(ISODateTimeString:string) awaitable)
-    class: web
     doc: Async action fired after onChange.
   isLoading:
     type: boolean
@@ -203,7 +202,6 @@ props:
     doc: Maximum selectable datetime.
   dateConstraints:
     type: list[function(host-data->boolean)]
-    class: web
     doc: Array of custom constraint functions that disable specific dates.
   hasSeconds:
     type: boolean
@@ -243,7 +241,6 @@ props:
     doc: Size of the input control.
   onEntryErrorChange:
     type: callback(named(DateInputEntryError:record{kind:enum[unreadable,incomplete,nonexistent,outOfRange,unavailable],text:string,date?:named(ISODateString:string)}))
-    class: web
     doc: Called each time the date segment's rejection of typed text changes, and with null when the rejection ends.
   entryErrorBehavior:
     type: named(EntryErrorBehavior:enum[complete,blur-or-enter])

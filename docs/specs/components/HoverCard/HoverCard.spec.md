@@ -179,7 +179,6 @@ props:
     doc: Callback fired when hover card visibility changes.
   hasHoverIndication:
     type: union[boolean,enum[auto]]
-    class: web
     default: auto
     doc: Shows a dashed underline on a text trigger.
   isDefaultOpen: {type: boolean, doc: Whether the hover card should be shown on mount.}

@@ -157,7 +157,8 @@ platform-only type, which only a platform record uses.
   block marks a web-only prop with `class: web` and nothing else.
 - **INV7a — React Native's core contracts decide what is web-only.** A prop
   React Native declares in a component's core contract is portable
-  (`spec:AST-112/FR10`), except a render function, which stays web-only
+  (`spec:AST-112/FR10`), except a render function or a callback whose argument
+  is not portable (such as a DOM event), which stays web-only
   (`spec:AST-082/FR4`); a prop React Native leaves out for a web reason
   (element choice, an HTML attribute or id reference, a styling input such as
   a CSS length or CSS text layout, or a callback whose argument is a DOM

@@ -185,7 +185,6 @@ props:
     doc: Callback when the range changes.
   changeAction:
     type: callback(named(DateRange:record{start:named(ISODateString:string),end:named(ISODateString:string)}) awaitable)
-    class: web
     doc: Async action fired after onChange.
   isLoading:
     type: boolean
@@ -195,7 +194,6 @@ props:
   max: {type: 'named(ISODateString:string)', doc: Maximum selectable date.}
   dateConstraints:
     type: list[function(host-data->boolean)]
-    class: web
     doc: Custom constraint functions to disable specific dates.
   maxRangeSpan:
     type: integer

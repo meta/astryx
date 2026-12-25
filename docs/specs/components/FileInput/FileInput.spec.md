@@ -121,7 +121,6 @@ props:
     doc: Callback fired when files are selected or removed.
   changeAction:
     type: callback(union[host-data,list[host-data]] awaitable)
-    class: web
     doc: Async change action (React 19 transitions pattern).
   accept: {type: string, doc: Accepted file types.}
   isMultiple:

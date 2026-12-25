@@ -3,8 +3,8 @@
 /**
  * @file Device explorer data: decode, presets, coverage and plain wording.
  * @input The generated pairing table (`__generated__/device-explorer.json`),
- *   written by `scripts/generate-device-explorer.mjs` from the contracts
- *   resolver in `internal/device-sim/generator/`.
+ *   written by `scripts/generate-device-explorer.mjs` with the Node resolver
+ *   in `internal/device-sim/explorer.mjs`.
  * @output Typed devices, component results, coverage counts and labels.
  * @position Data layer of the device explorer page; no React.
  */

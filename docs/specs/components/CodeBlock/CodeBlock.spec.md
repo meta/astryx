@@ -166,7 +166,6 @@ props:
   onCopy: {type: callback(), doc: Callback after the code is copied.}
   onCopyError:
     type: callback(host-data)
-    class: web
     doc: Called once with the rejection when the clipboard write fails.
   endContent:
     type: content
@@ -184,7 +183,6 @@ props:
     doc: Container presentation style.
   tokenizer:
     type: function(string,string->list[record{type:string,start:number,end:number}])
-    class: web
     doc: 'Deprecated: pass language={createCodeLanguage({name, identifiers, tokenize})} with this same function instead.'
   syntaxTheme:
     type: named(SyntaxThemeDefinition:record{name:string,tokens:named(SyntaxThemeTokenMap:host-data)})
