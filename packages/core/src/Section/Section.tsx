@@ -2,9 +2,11 @@
 
 /**
  * @file Section.tsx
- * @input Uses container utility, StyleX
+ * @input Uses container utility, StyleX, StackItemScrollRegion
  * @output Exports Section component and SectionProps
- * @position Core section container component
+ * @position Core section container component. A scrollable section renders
+ *   its painted surface through StackItemScrollRegion, a client island that
+ *   names it while it scrolls; Section itself stays a static render.
  *
  * Two-box anatomy — the props split across them:
  * - OUTER box: the flex child. Sizing (width/height/maxWidth/minHeight) and
@@ -45,6 +47,7 @@ import {
 import type {SizeValue, SpacingStep} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
+import {StackItemScrollRegion} from '../hooks/StackItemScrollRegion';
 import type {SectionVariantMap} from './index';
 
 /**
@@ -276,11 +279,13 @@ export interface SectionProps extends BaseProps<HTMLElement> {
    * "this pane scrolls on its own" prop. Matches `isScrollable` on
    * `LayoutContent` and `LayoutPanel`.
    *
-   * Applied to the padded surface, so the background and dividers stay put
-   * while the content scrolls under them, and the section's own padding is
-   * respected at the scroll extremes. It also applies the flex
+   * Applied to the painted surface, so its background and dividers stay put
+   * and its padding scrolls with the content. It also applies the flex
    * `min-height: 0` / `min-width: 0` reset, so the section can actually
-   * shrink (and therefore scroll) inside a Stack.
+   * shrink (and therefore scroll) inside a Stack. While its content
+   * overflows, the surface is a group named by the caller's `aria-label`, or
+   * by a translated "Content", and a Tab stop, so a pane of text still
+   * scrolls from the keyboard.
    *
    * The section still needs a bounded height to scroll against: give it a
    * `height`, or put it in a Stack that has one. Wrapped in a `StackItem`
@@ -372,6 +377,73 @@ export function Section({
     xstyle,
   );
 
+  const surfaceProps = mergeProps(
+    themeProps('section', {variant}),
+    stylex.props(
+      nestedStyles.inner,
+      fillsMinHeight && minHeightFillStyles.inner,
+      ...container(
+        useThemeDefault
+          ? {useThemeDefault: 'section'}
+          : {
+              paddingInnerX: paddingToken,
+              paddingInnerY: paddingToken,
+              paddingOuterX: paddingToken,
+              paddingOuterY: paddingToken,
+            },
+      ),
+      !useThemeDefault &&
+        effectivePadding !== 4 &&
+        paddingStyles[effectivePadding],
+      !useThemeDefault &&
+        effectivePadding !== 4 &&
+        containerPaddingInlineVarStyles[effectivePadding],
+      !useThemeDefault &&
+        effectivePadding !== 4 &&
+        containerPaddingBlockStartVarStyles[effectivePadding],
+      !useThemeDefault &&
+        effectivePadding !== 4 &&
+        containerPaddingBlockEndVarStyles[effectivePadding],
+      !useThemeDefault && sectionPaddingPropagationStyles[effectivePadding],
+      paddingInline != null && paddingInlineStyles[paddingInline],
+      paddingInline != null && containerPaddingInlineVarStyles[paddingInline],
+      paddingBlock != null && paddingBlockStyles[paddingBlock],
+      paddingBlock != null && containerPaddingBlockStartVarStyles[paddingBlock],
+      paddingBlock != null && containerPaddingBlockEndVarStyles[paddingBlock],
+      // Per-edge overrides come last so they win over `paddingBlock`
+      // and `padding` on their own edge. The matching container var is
+      // updated alongside so bleed children (Table, Divider, nested
+      // Section) compensate against the padding actually applied.
+      paddingBlockStart != null && paddingBlockStartStyles[paddingBlockStart],
+      paddingBlockStart != null &&
+        containerPaddingBlockStartVarStyles[paddingBlockStart],
+      paddingBlockEnd != null && paddingBlockEndStyles[paddingBlockEnd],
+      paddingBlockEnd != null &&
+        containerPaddingBlockEndVarStyles[paddingBlockEnd],
+      paddingInlineStart != null &&
+        paddingInlineStartStyles[paddingInlineStart],
+      paddingInlineStart != null &&
+        containerPaddingInlineStartVarStyles[paddingInlineStart],
+      paddingInlineEnd != null && paddingInlineEndStyles[paddingInlineEnd],
+      paddingInlineEnd != null &&
+        containerPaddingInlineEndVarStyles[paddingInlineEnd],
+      variantStyles[variant],
+      dividers?.includes('top') && dividerStyles.top,
+      dividers?.includes('bottom') && dividerStyles.bottom,
+      dividers?.includes('start') && dividerStyles.start,
+      dividers?.includes('end') && dividerStyles.end,
+      // Overflow belongs on the INNER box: it is the painted surface
+      // (background, dividers) and it owns the padding. Scrolling the
+      // outer box would slide this box — background and dividers with
+      // it — out of view, and push content past the bottom padding.
+      isScrollable === true && scrollableStyles.scrollable,
+    ),
+  );
+
+  // A scrolling section's name goes to its scrolling surface, the element a
+  // screen reader reaches; the outer box keeps the caller's other props.
+  const {'aria-label': label, ...outerProps} = props;
+
   return (
     <div
       ref={ref as React.Ref<HTMLDivElement>}
@@ -384,78 +456,17 @@ export function Section({
           ? {...outerStylex.style, ...style}
           : style || outerStylex.style
       }
-      {...props}>
-      <div
-        {...mergeProps(
-          themeProps('section', {variant}),
-          stylex.props(
-            nestedStyles.inner,
-            fillsMinHeight && minHeightFillStyles.inner,
-            ...container(
-              useThemeDefault
-                ? {useThemeDefault: 'section'}
-                : {
-                    paddingInnerX: paddingToken,
-                    paddingInnerY: paddingToken,
-                    paddingOuterX: paddingToken,
-                    paddingOuterY: paddingToken,
-                  },
-            ),
-            !useThemeDefault &&
-              effectivePadding !== 4 &&
-              paddingStyles[effectivePadding],
-            !useThemeDefault &&
-              effectivePadding !== 4 &&
-              containerPaddingInlineVarStyles[effectivePadding],
-            !useThemeDefault &&
-              effectivePadding !== 4 &&
-              containerPaddingBlockStartVarStyles[effectivePadding],
-            !useThemeDefault &&
-              effectivePadding !== 4 &&
-              containerPaddingBlockEndVarStyles[effectivePadding],
-            !useThemeDefault &&
-              sectionPaddingPropagationStyles[effectivePadding],
-            paddingInline != null && paddingInlineStyles[paddingInline],
-            paddingInline != null &&
-              containerPaddingInlineVarStyles[paddingInline],
-            paddingBlock != null && paddingBlockStyles[paddingBlock],
-            paddingBlock != null &&
-              containerPaddingBlockStartVarStyles[paddingBlock],
-            paddingBlock != null &&
-              containerPaddingBlockEndVarStyles[paddingBlock],
-            // Per-edge overrides come last so they win over `paddingBlock`
-            // and `padding` on their own edge. The matching container var is
-            // updated alongside so bleed children (Table, Divider, nested
-            // Section) compensate against the padding actually applied.
-            paddingBlockStart != null &&
-              paddingBlockStartStyles[paddingBlockStart],
-            paddingBlockStart != null &&
-              containerPaddingBlockStartVarStyles[paddingBlockStart],
-            paddingBlockEnd != null && paddingBlockEndStyles[paddingBlockEnd],
-            paddingBlockEnd != null &&
-              containerPaddingBlockEndVarStyles[paddingBlockEnd],
-            paddingInlineStart != null &&
-              paddingInlineStartStyles[paddingInlineStart],
-            paddingInlineStart != null &&
-              containerPaddingInlineStartVarStyles[paddingInlineStart],
-            paddingInlineEnd != null &&
-              paddingInlineEndStyles[paddingInlineEnd],
-            paddingInlineEnd != null &&
-              containerPaddingInlineEndVarStyles[paddingInlineEnd],
-            variantStyles[variant],
-            dividers?.includes('top') && dividerStyles.top,
-            dividers?.includes('bottom') && dividerStyles.bottom,
-            dividers?.includes('start') && dividerStyles.start,
-            dividers?.includes('end') && dividerStyles.end,
-            // Overflow belongs on the INNER box: it is the painted surface
-            // (background, dividers) and it owns the padding. Scrolling the
-            // outer box would slide this box — background and dividers with
-            // it — out of view, and push content past the bottom padding.
-            isScrollable === true && scrollableStyles.scrollable,
-          ),
-        )}>
-        {children}
-      </div>
+      {...(isScrollable === true ? outerProps : props)}>
+      {isScrollable === true ? (
+        <StackItemScrollRegion
+          as="div"
+          elementProps={{...surfaceProps, 'aria-label': label}}
+          isTabStop>
+          {children}
+        </StackItemScrollRegion>
+      ) : (
+        <div {...surfaceProps}>{children}</div>
+      )}
     </div>
   );
 }

@@ -8,12 +8,13 @@
  * @output StackItemScrollRegion (internal; not re-exported from
  *   hooks/index.ts), which renders that element and names it as a group
  *   while its content overflows
- * @position Internal client island for StackItem, which itself stays a
- *   static render. Only a scrollable `div` or `span` item measures its
- *   overflow, on the client; another element keeps its own role.
+ * @position Internal client island for StackItem and Section, which
+ *   themselves stay static renders. Only a scrollable `div` or `span`
+ *   measures its overflow, on the client; another element keeps its own role.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Stack/StackItem.tsx
+ * - /packages/core/src/Section/Section.tsx
  * - /packages/core/src/serverSafeComponents.test.ts
  */
 
@@ -30,6 +31,11 @@ export interface StackItemScrollRegionProps {
     [prop: string]: unknown;
   };
   children?: ReactNode;
+  /**
+   * While it overflows with no caller role, the element is a Tab stop, so a
+   * pane with nothing focusable still scrolls from the keyboard.
+   */
+  isTabStop?: boolean;
 }
 
 export function StackItemScrollRegion({
@@ -37,6 +43,7 @@ export function StackItemScrollRegion({
   ref,
   elementProps,
   children,
+  isTabStop = false,
 }: StackItemScrollRegionProps) {
   const region = useScrollRegionProps({
     isScrollable: true,
@@ -51,6 +58,9 @@ export function StackItemScrollRegion({
       ref: mergedRef,
       role: region.role,
       'aria-label': region['aria-label'],
+      ...(isTabStop &&
+        elementProps.role == null &&
+        region.role === 'group' && {tabIndex: 0}),
     },
     children,
   );

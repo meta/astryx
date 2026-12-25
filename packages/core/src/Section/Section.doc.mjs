@@ -100,7 +100,7 @@ export const docs = {
     {
       name: 'isScrollable',
       type: 'boolean',
-      description: 'Makes the section scroll its own overflow (overflow: auto) — the "this pane scrolls on its own" prop. The section still needs a bounded height to scroll against: give it a height, or put it in a Stack that has one. Wrapped in a StackItem (a plain block box), give it height="100%" so it fills the item. Matches isScrollable on LayoutContent and LayoutPanel.',
+      description: 'Makes the section scroll its own overflow (overflow: auto) — the "this pane scrolls on its own" prop. The background and dividers stay put and the padding scrolls with the content. While it overflows, the scrolling surface is a group named by aria-label (or a translated "Content") and a Tab stop. The section still needs a bounded height to scroll against: give it a height, or put it in a Stack that has one. Wrapped in a StackItem (a plain block box), give it height="100%" so it fills the item. Matches isScrollable on LayoutContent and LayoutPanel.',
       default: 'false',
     },
     {
