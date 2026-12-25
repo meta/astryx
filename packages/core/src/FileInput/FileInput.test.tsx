@@ -988,6 +988,72 @@ describe('FileInput', () => {
       expect(order).toEqual(['onChange', 'changeAction']);
     });
 
+    it.each([
+      {selection: 'a file', isMultiple: false},
+      {selection: 'several files', isMultiple: true},
+    ])(
+      'calls changeAction with null when a rejected pick clears $selection',
+      async ({isMultiple}) => {
+        const order: string[] = [];
+        const handleChange = vi.fn(() => {
+          order.push('onChange');
+        });
+        const changeAction = vi.fn(async () => {
+          order.push('changeAction');
+        });
+        const file = createFile('resume.pdf', 200, 'application/pdf');
+        render(
+          <FileInput
+            label="Upload"
+            accept=".pdf"
+            isMultiple={isMultiple}
+            value={isMultiple ? [file, file] : file}
+            onChange={handleChange}
+            changeAction={changeAction}
+          />,
+        );
+        await act(async () => {
+          fireEvent.change(fileInputEl(), {
+            target: {files: [createFile('photo.png', 100, 'image/png')]},
+          });
+        });
+
+        expect(handleChange).toHaveBeenCalledWith(null);
+        expect(changeAction).toHaveBeenCalledWith(null);
+        expect(order).toEqual(['onChange', 'changeAction']);
+        expect(
+          screen.getByText('"photo.png" is not an accepted file type'),
+        ).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      {selection: 'null', isMultiple: false, value: null},
+      {selection: 'an empty list', isMultiple: true, value: []},
+    ])(
+      'does not call changeAction for a rejected pick when the value is $selection',
+      async ({isMultiple, value}) => {
+        const changeAction = vi.fn(async () => {});
+        render(
+          <FileInput
+            label="Upload"
+            accept=".pdf"
+            isMultiple={isMultiple}
+            value={value}
+            onChange={() => {}}
+            changeAction={changeAction}
+          />,
+        );
+        await act(async () => {
+          fireEvent.change(fileInputEl(), {
+            target: {files: [createFile('photo.png', 100, 'image/png')]},
+          });
+        });
+
+        expect(changeAction).not.toHaveBeenCalled();
+      },
+    );
+
     it('presents optimistic file name and aria-busy while changeAction is pending', async () => {
       let resolveAction: () => void = () => {};
       const changeAction = vi.fn(

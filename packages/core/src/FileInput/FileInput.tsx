@@ -692,6 +692,18 @@ export function FileInput({
 
       if (valid.length === 0) {
         onChange(null);
+        // Rejecting every file clears the current selection, so the Action
+        // hears about it as it does for the clear button. With nothing
+        // selected there is no change to act on.
+        const hasSelection = Array.isArray(value)
+          ? value.length > 0
+          : value != null;
+        if (changeAction && hasSelection) {
+          startTransition(async () => {
+            setOptimisticValue(null);
+            await changeAction(null);
+          });
+        }
         return;
       }
 
@@ -724,6 +736,7 @@ export function FileInput({
       isMultiple,
       maxFiles,
       maxSize,
+      value,
       onChange,
       changeAction,
       startTransition,
