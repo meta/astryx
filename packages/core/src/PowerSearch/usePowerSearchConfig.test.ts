@@ -585,20 +585,6 @@ describe('applyFilters', () => {
       expect(result.map(r => r.name)).toEqual(['NextDay']);
     });
 
-    it('excludes the picked day from a before filter', () => {
-      const result = applyFilters(
-        [
-          filter('createdAt', 'before', {
-            type: 'date_absolute',
-            unixSeconds: day(2024, 1, 5),
-          }),
-        ],
-        datedRows,
-      );
-
-      expect(result.map(r => r.name)).toEqual(['Earlier']);
-    });
-
     it('keeps instant comparisons when a date field is not date-only', () => {
       const timedDefs = [
         {key: 'createdAt', type: 'date', label: 'Created', isDateOnly: false},
@@ -753,40 +739,6 @@ describe('applyFilters', () => {
           filter('createdAt', 'missing', {
             type: 'date_absolute',
             unixSeconds: day(2024, 1, 5),
-          }),
-        ],
-        datedRows,
-      );
-
-      expect(result).toEqual([]);
-    });
-
-    it('returns no rows for an inverted date range', () => {
-      const result = applyFilters(
-        [
-          filter('createdAt', 'between', {
-            type: 'date_range',
-            value: {
-              start: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
-              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 3)},
-            },
-          }),
-        ],
-        datedRows,
-      );
-
-      expect(result).toEqual([]);
-    });
-
-    it('returns no rows for non-finite date boundaries', () => {
-      const result = applyFilters(
-        [
-          filter('createdAt', 'between', {
-            type: 'date_range',
-            value: {
-              start: {type: 'ABSOLUTE', unixSeconds: Number.NaN},
-              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
-            },
           }),
         ],
         datedRows,

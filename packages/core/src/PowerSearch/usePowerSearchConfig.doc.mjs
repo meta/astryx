@@ -30,6 +30,13 @@ export const docs = {
         'Optional name for the PowerSearchConfig object (defaults to "PowerSearchConfig").',
       required: false,
     },
+    {
+      name: 'timezoneID',
+      type: 'string',
+      description:
+        'Optional zone date-only values are read in (defaults to UTC). Pass the same value as the PowerSearch timezoneID prop so applyFilters matches the days the editor shows.',
+      required: false,
+    },
   ],
   returns: [
     {
@@ -60,6 +67,11 @@ export const docs = {
           'Pass the returned config to PowerSearch and use applyFilters to compute the filtered data rows for a Table or List.',
       },
       {
+        guidance: true,
+        description:
+          'Pass the same timezoneID as the PowerSearch timezoneID prop as the third argument so applyFilters matches the days the editor shows.',
+      },
+      {
         guidance: false,
         description:
           'Recreate field definitions inline on every render without as const or memoization.',
@@ -79,6 +91,8 @@ export const docsDense = {
   paramDescriptions: {
     definitions: 'Typed field definitions (key, type, label, enumValues).',
     configName: 'Optional config name (defaults to "PowerSearchConfig").',
+    timezoneID:
+      'Zone for date-only days (defaults to UTC); pass the same value as PowerSearch timezoneID.',
   },
   returnDescriptions: {
     config: 'Memoized PowerSearchConfig for PowerSearch.',
@@ -96,6 +110,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Pass config to PowerSearch and use applyFilters for Table/List data.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass the same timezoneID as PowerSearch timezoneID as the third argument.',
       },
       {
         guidance: false,

@@ -452,7 +452,7 @@ function prepareFilter(
   if (value.type === 'date_absolute' && isDateOnly === true) {
     dayBounds = calendarDayBounds(value.unixSeconds, timezoneID);
   } else if (value.type === 'date_range' && filter.operator === DateOps.BETWEEN) {
-    // FR25: every date_range part, including a resolved NOW/RELATIVE
+    // Every date_range part, including a resolved NOW or RELATIVE
     // part, is read as a calendar day.
     const start = calendarDayBounds(
       resolveDateTimeRangePart(value.value.start, nowSeconds),
@@ -551,7 +551,7 @@ function matchesFilter(
         if (operator === DateOps.AFTER) {
           return ts >= dayBounds.endExclusive;
         }
-        return true;
+        return false;
       }
       if (operator === DateOps.BEFORE) {
         return ts < filterValue.unixSeconds;
@@ -559,7 +559,7 @@ function matchesFilter(
       if (operator === DateOps.AFTER) {
         return ts > filterValue.unixSeconds;
       }
-      return true;
+      return false;
     }
 
     case 'date_range': {
@@ -653,6 +653,10 @@ const numberOpHandlers = {
 /**
  * Creates a PowerSearchConfig and an applyFilters function from field definitions.
  *
+ * `timezoneID` is the zone date-only values are read in, UTC when omitted.
+ * Pass the same value as the `PowerSearch` `timezoneID` prop so the filtered
+ * days match the days the editor shows.
+ *
  * @example
  * ```
  * const defs = [
@@ -708,6 +712,10 @@ export function createPowerSearchConfig<
 
 /**
  * React hook that memoizes the result of createPowerSearchConfig.
+ *
+ * `timezoneID` is the zone date-only values are read in, UTC when omitted.
+ * Pass the same value as the `PowerSearch` `timezoneID` prop so the filtered
+ * days match the days the editor shows.
  *
  * @example
  * ```
