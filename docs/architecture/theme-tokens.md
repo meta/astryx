@@ -371,8 +371,8 @@ The smallest scaled radius, `--radius-inner`, is 4px in Core, half the key's
 width, which draws a circle, and every scaled radius grows with the theme's
 multiplier. `--radius-data-key` gives the key its own corner, fixed at 2px,
 the value Astryx Charts already draws. It sits in the radius family beside
-the other fixed radii, because the data domain is the canonical group of
-data colours that `spec:AST-066` defines.
+the other fixed radii, because the data domain is the canonical data token
+group that `spec:AST-066` defines.
 
 Decided 2026-12-22 (**Decider:** `marie-lucas`, `2026-12-22 15:59 PT`): a
 fixed 2px `--radius-data-key`. Filled legend and tooltip keys are rounded

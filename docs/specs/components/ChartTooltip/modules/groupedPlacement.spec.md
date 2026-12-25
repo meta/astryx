@@ -47,11 +47,19 @@ This table is a review projection; the body below is authoritative.
 ## Intent
 
 A grouped tooltip card sits one card gap from the hovered x when it fits on its
-side; the hovered x is the centre of a band, so on a band wider than two gaps
-the card still covers part of the band. This module owns which side grouped
-(x-group) `auto` prefers and when it prefers the left, and it describes the
-clamp that follows. Both modes use the same margin-aware fit policy: point mode
-measures from the picked point's highlight, grouped mode from the hovered x.
+side. The hovered x is the x of the resolved point nearest the pointer in x,
+which Chart's pointer event carries; a bar with no value still has its slot's
+point. On a band scale that is the band centre for a line, a lone bar or a
+single stack of bars, and the centre of the nearest bar for grouped bars. On a
+chart that also draws another mark with a point per category, such as a line,
+dots, an area, a band or error bars, that mark's point at the band centre can
+be the nearest instead. So the card can move from one bar of a group to the
+next while it shows the same category. On a bar or band wider than two gaps the
+card covers part of it, and in a group it can also cover the bars beside the
+hovered one. This module owns which side grouped (x-group) `auto` prefers and
+when it prefers the left, and it describes the clamp that follows. Both modes
+use the same margin-aware fit policy: point mode measures from the picked
+point's highlight, grouped mode from the hovered x.
 
 This record contracts grouped `auto`'s preferred horizontal coordinate. It
 describes the existing horizontal clamp so that the `auto` rule can be read
