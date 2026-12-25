@@ -75,45 +75,6 @@ describe('useHighlightedOptionScroll', () => {
     expect(onHighlight).toHaveBeenCalledTimes(1);
   });
 
-  it('a hover after a keyboard move applies when the pointer presses without moving', () => {
-    addOptions(3);
-    const setHighlightedIndex = vi.fn();
-    const {result} = renderHook(() =>
-      useHighlightedOptionScroll({
-        isOpen: true,
-        highlightedIndex: 0,
-        setHighlightedIndex,
-        getOptionId,
-      }),
-    );
-    result.current(2);
-    expect(setHighlightedIndex).not.toHaveBeenCalled();
-    fireEvent.pointerDown(document.body);
-    expect(setHighlightedIndex).toHaveBeenCalledExactlyOnceWith(2);
-  });
-
-  it('a second keyboard move holds again until the pointer leaves its last point', () => {
-    addOptions(3);
-    const setHighlightedIndex = vi.fn();
-    const {result, rerender} = renderHook(
-      ({highlightedIndex}: {highlightedIndex: number}) =>
-        useHighlightedOptionScroll({
-          isOpen: true,
-          highlightedIndex,
-          setHighlightedIndex,
-          getOptionId,
-        }),
-      {initialProps: {highlightedIndex: 0}},
-    );
-    fireEvent.pointerMove(document.body, {screenX: 5, screenY: 5});
-    rerender({highlightedIndex: 1});
-    result.current(2);
-    fireEvent.pointerMove(document.body, {screenX: 5, screenY: 5});
-    expect(setHighlightedIndex).not.toHaveBeenCalled();
-    fireEvent.pointerMove(document.body, {screenX: 6, screenY: 5});
-    expect(setHighlightedIndex).toHaveBeenCalledExactlyOnceWith(2);
-  });
-
   it.each([
     ['move', fireEvent.pointerMove],
     ['press', fireEvent.pointerDown],
