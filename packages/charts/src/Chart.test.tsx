@@ -618,14 +618,22 @@ describe('Chart data table fallback', () => {
       });
     const stream = () => streamGL({color: '#00ff00'});
 
-    it.each([
-      ['heatmapGL', heatmap],
-      ['streamGL', stream],
-    ])('omits the table for a %s-only chart', (_name, makeKeyless) => {
-      render(<Chart data={data} xKey="month" series={[makeKeyless()]} />);
+    it('omits the table for a streamGL-only chart', () => {
+      render(<Chart data={data} xKey="month" series={[stream()]} />);
       reportWidth(600);
 
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('leaves out the per-row table for a heatmapGL-only chart, which has its own', () => {
+      render(<Chart data={data} xKey="month" series={[heatmap()]} />);
+      reportWidth(600);
+
+      const tables = screen.getAllByRole('table');
+      expect(tables).toHaveLength(1);
+      expect(tables[0]).toHaveAccessibleName(
+        'Chart of heatmap-profit by month: heatmap-profit',
+      );
     });
 
     it.each([
@@ -643,7 +651,8 @@ describe('Chart data table fallback', () => {
         );
         reportWidth(600);
 
-        const table = screen.getByRole('table');
+        // The per-row table comes first; a heatmap's own table follows it.
+        const table = screen.getAllByRole('table')[0];
         expect(
           within(table)
             .getAllByRole('columnheader')
@@ -885,6 +894,273 @@ describe('Chart data summary', () => {
         data={rows(10000, i => i % 97)}
         xKey="month"
         series={[bar('revenue')]}
+      />,
+    );
+    reportWidth(600);
+    const region = screen.getByRole('list').parentElement!;
+    expect(region.querySelectorAll('*').length).toBeLessThanOrEqual(3);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('Chart heatmap tables', () => {
+  const canvasProto = HTMLCanvasElement.prototype;
+  let originalGetContext: typeof canvasProto.getContext;
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => unknown;
+  };
+  let hadGetScreenCTM: boolean;
+
+  beforeEach(() => {
+    originalGetContext = canvasProto.getContext;
+    canvasProto.getContext = vi.fn(
+      () => null,
+    ) as unknown as typeof canvasProto.getContext;
+    hadGetScreenCTM = 'getScreenCTM' in svgProto;
+    if (!hadGetScreenCTM) {
+      svgProto.getScreenCTM = () => null;
+    }
+  });
+
+  afterEach(() => {
+    canvasProto.getContext = originalGetContext;
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
+
+  const heat = (valueKey = 'v') =>
+    heatmapGL({
+      xKey: 'hour',
+      yKey: 'day',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+
+  /** Every row of a table as its cells' text, headers included. */
+  const tableRows = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('row')
+      .map(row =>
+        Array.from(row.querySelectorAll('th, td')).map(c => c.textContent),
+      );
+
+  // Two hours by two days, in data order: 9 and 10, Mon and Tue.
+  const small = [
+    {hour: '9', day: 'Mon', v: 1},
+    {hour: '10', day: 'Mon', v: 2},
+    {hour: '9', day: 'Tue', v: 3},
+    // A duplicate pair: the last finite value, 4, wins, and the later
+    // missing value erases nothing.
+    {hour: '10', day: 'Tue', v: 9},
+    {hour: '10', day: 'Tue', v: 4},
+    {hour: '10', day: 'Tue', v: null},
+  ];
+
+  it('lays a heatmap out as a table: a row per x category, a column per row category', () => {
+    render(<Chart data={small} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    const table = screen.getByRole('table', {name: 'Load: heatmap-v'});
+    expect(tableRows(table)).toEqual([
+      ['hour', 'Mon', 'Tue'],
+      ['9', '1', '3'],
+      ['10', '2', '4'],
+    ]);
+  });
+
+  it('reads a missing pair as no data', () => {
+    render(
+      <Chart
+        data={small.filter(d => !(d.hour === '9' && d.day === 'Tue'))}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))[1]).toEqual([
+      '9',
+      '1',
+      'No data',
+    ]);
+  });
+
+  it('associates each value with its row and column headers', () => {
+    render(<Chart data={small} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    const table = screen.getByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map(c => c.textContent),
+    ).toEqual(['hour', 'Mon', 'Tue']);
+    expect(
+      within(table)
+        .getAllByRole('rowheader')
+        .map(c => c.textContent),
+    ).toEqual(['9', '10']);
+    for (const header of within(table).getAllByRole('rowheader')) {
+      expect(header).toHaveAttribute('scope', 'row');
+    }
+  });
+
+  it('formats row headers with formatXValue and shows values without a format', () => {
+    render(
+      <Chart
+        data={small}
+        xKey="hour"
+        title="Load"
+        formatXValue={value => `${String(value)}:00`}
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))).toEqual([
+      ['hour', 'Mon', 'Tue'],
+      ['9:00', '1', '3'],
+      ['10:00', '2', '4'],
+    ]);
+  });
+
+  it('gives each heatmap its own captioned table, after the per-row table', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10, total: 5}));
+    render(
+      <Chart
+        data={data}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat('v'), heat('w')]}
+      />,
+    );
+    reportWidth(600);
+    expect(
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent),
+    ).toEqual(['Load data', 'Load: heatmap-v', 'Load: heatmap-w']);
+  });
+
+  const grid = (hours: number, days: number) =>
+    Array.from({length: hours * days}, (_, i) => ({
+      hour: `h${Math.floor(i / days)}`,
+      day: `d${i % days}`,
+      v: i,
+    }));
+
+  it.each([
+    ['10 by 10', 10, 10, true],
+    ['11 by 10', 11, 10, false],
+  ])(
+    'a %s grid gets a table only within 100 cells',
+    (_name, hours, days, hasTable) => {
+      render(
+        <Chart
+          data={grid(hours, days)}
+          xKey="hour"
+          title="Load"
+          series={[heat()]}
+        />,
+      );
+      reportWidth(600);
+      expect(screen.queryByRole('table') != null).toBe(hasTable);
+      expect(screen.queryByRole('list') != null).toBe(!hasTable);
+    },
+  );
+
+  it('keeps a small per-row table beside a large heatmap, and the reverse', () => {
+    // 20 rows name 11 hours and 10 days: a 110-cell grid but a 20-cell
+    // per-row table.
+    const sparse = Array.from({length: 20}, (_, i) => ({
+      hour: `h${i % 11}`,
+      day: `d${i % 10}`,
+      v: i,
+      total: 1,
+    }));
+    const {unmount} = render(
+      <Chart
+        data={sparse}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load data');
+    expect(
+      screen.getByText('Load: heatmap-v data summary'),
+    ).toBeInTheDocument();
+    unmount();
+
+    // 101 rows over a 2-by-2 grid: a large per-row table, a small heatmap.
+    const dense = Array.from({length: 101}, (_, i) => ({
+      hour: `h${i % 2}`,
+      day: `d${Math.floor(i / 2) % 2}`,
+      v: i,
+      total: 1,
+    }));
+    render(
+      <Chart
+        data={dense}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: heatmap-v');
+    expect(screen.getByText('Load data summary')).toBeInTheDocument();
+  });
+
+  it('summarizes a large sparse heatmap from its resolved cells', () => {
+    // 11 hours by 10 days; only four pairs hold a value. h3/d4 holds a smaller
+    // value first, then a later one that supersedes it.
+    const data = [
+      ...grid(11, 10).map(d => ({...d, v: null as number | null})),
+      {hour: 'h0', day: 'd0', v: 5},
+      {hour: 'h3', day: 'd4', v: -50},
+      {hour: 'h3', day: 'd4', v: 7},
+      {hour: 'h9', day: 'd2', v: 12},
+      {hour: 'h10', day: 'd9', v: 5},
+    ];
+    render(<Chart data={data} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    expect(
+      screen.getByText('Load: heatmap-v data summary'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list'))
+        .getAllByRole('listitem')
+        .map(item => item.textContent),
+    ).toEqual([
+      // −50 is superseded; the tie at 5 names h0, d0, first in data order.
+      'heatmap-v: 110 points, from 5 at h0, d0 to 12 at h9, d2, 106 missing',
+    ]);
+  });
+
+  it('gives only the counts for a large heatmap with no value', () => {
+    render(
+      <Chart
+        data={grid(11, 10).map(d => ({...d, v: null}))}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getByRole('listitem').textContent).toBe(
+      'heatmap-v: 110 points, 110 missing',
+    );
+  });
+
+  it('keeps a 200 by 200 heatmap summary to a few nodes', () => {
+    render(
+      <Chart
+        data={grid(200, 200)}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
       />,
     );
     reportWidth(600);

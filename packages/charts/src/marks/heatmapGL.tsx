@@ -23,7 +23,7 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
-import {heatmapHook} from './heatmapHook';
+import {heatmapHook, type HeatmapCells} from './heatmapHook';
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -32,6 +32,42 @@ export interface HeatmapGLOptions {
   colorRange: string[];
   domain?: [number, number];
   cellGap?: number;
+}
+
+export interface HeatmapPair {
+  readonly value: number;
+  /** The data index of the row that supplies the value. */
+  readonly index: number;
+}
+
+/**
+ * Each pair's value: the last finite value in data order among the rows that
+ * name it, so a later missing row never erases it. Also the first row of each
+ * x category, whose x value the row header formats. One pass over the rows.
+ */
+export function resolveHeatmapPairs(
+  data: readonly Record<string, unknown>[],
+  {xKey, yKey, valueKey}: HeatmapCells,
+) {
+  const pairs = new Map<string, Map<string, HeatmapPair>>();
+  const firstRow = new Map<string, number>();
+  for (let i = 0; i < data.length; i++) {
+    const d = data[i];
+    const x = String(d[xKey]);
+    if (!firstRow.has(x)) {
+      firstRow.set(x, i);
+    }
+    const value = d[valueKey];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      let row = pairs.get(x);
+      if (!row) {
+        row = new Map();
+        pairs.set(x, row);
+      }
+      row.set(String(d[yKey]), {value, index: i});
+    }
+  }
+  return {pairs, firstRow};
 }
 
 const VERT = `
