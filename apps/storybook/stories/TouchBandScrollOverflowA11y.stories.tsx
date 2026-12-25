@@ -67,6 +67,17 @@ export const Cases: StoryObj = {
         <Fill height={176} />
         <Switch label="Wi-Fi" value={false} onChange={noop} />
       </Area>
+      {/* The last child is 32 px tall and its content overflows it by 120 px:
+          the area still scrolls to that content. */}
+      <Area id="overflow-last">
+        <Fill height={168} />
+        <div style={{height: 32}}>
+          <Button label="Save" />
+          <div data-overflow="1" style={{height: 120}}>
+            Content past its box
+          </div>
+        </div>
+      </Area>
       <Area id="padded-button">
         <Fill height={144} />
         <Button label="Save" />

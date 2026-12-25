@@ -7,7 +7,8 @@
  *   CheckboxInput, a Switch or a sheet of rows at the end
  * @output Proves that a control's touch band adds no scrollable overflow, so
  *   a scroll area whose content fits does not scroll and is no tab stop, and
- *   that the band still takes a tap (spec:AST-094 FR42)
+ *   that content past the last child's box can still be scrolled to, and that
+ *   the band still takes a tap (spec:AST-094 FR42)
  * @position Browser layer of the band's containment in
  *   internal/touchHitArea.stylex.ts and Switch's wrapper
  */
@@ -49,6 +50,33 @@ test.describe('a touch band adds no scrollable overflow (spec:AST-094 FR42)', ()
       expect(area.tabIndex).toBe(-1);
     });
   }
+
+  test('content that overflows the last child’s box can still be scrolled to', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    const area = page
+      .locator('[data-case="overflow-last"] [data-scroll-content]')
+      .locator('..');
+    await area.evaluate(element => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const reach = await page
+      .locator('[data-case="overflow-last"]')
+      .evaluate(caseElement => {
+        const content = caseElement.querySelector('[data-scroll-content]');
+        const scroller = content?.parentElement as HTMLElement;
+        const overflow = caseElement.querySelector('[data-overflow]');
+        if (overflow == null) {
+          throw new Error('no overflowing content');
+        }
+        return (
+          scroller.getBoundingClientRect().bottom -
+          overflow.getBoundingClientRect().bottom
+        );
+      });
+    expect(reach).toBeGreaterThanOrEqual(-0.5);
+  });
 
   test('a padded fitting area does not scroll', async ({page}) => {
     await openStory(page, storybook(), STORY);
