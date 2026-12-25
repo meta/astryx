@@ -6,8 +6,8 @@
  *   and whose second child is 1em wide, in a label's text style
  * @output The label metrics it resolves to, and their comparison, for
  *   `useProbeMetric`
- * @position Shared by the chart parts that place labels from the theme's
- *   type and spacing
+ * @position Read by ChartAxis through `useProbeMetric`; other chart parts
+ *   that place labels from the theme's type and spacing can pass it too
  */
 
 import type {LabelMetrics} from './categoryLabelFit';

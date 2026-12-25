@@ -191,8 +191,9 @@ Non-normative. The contract above does not depend on these choices; they name
 the internal seam that this record's approval covers.
 
 - `probeMetric.ts` holds `useProbeMetric`, the hook through which a chart part
-  reads a theme value from a small hidden probe of its own, again on each of
-  the probe's size changes through Core's shared resize observer.
+  reads a theme value from a small hidden probe of its own, again each time
+  one of the probe's children changes size, through Core's shared resize
+  observer.
   `labelMetrics.ts` reads label metrics (font size, line height and a gap)
   from such a probe. The axis reads its labels' metrics this way, with
   `--spacing-2`, from the probe it draws only when it draws category label

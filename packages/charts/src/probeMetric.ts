@@ -18,10 +18,9 @@ import {observeResize} from '@astryxdesign/core/utils';
 /**
  * The value that `read` takes from the probe `probeRef` attaches to, read
  * once when the probe attaches and again whenever one of the probe's children
- * changes size. Until the first
- * read, and where `read` gives undefined, `initial` applies; an equal read
- * keeps the current value, so it re-renders nothing. `read` and `equals` must
- * keep their identity across renders.
+ * changes size. `initial` applies until a read resolves. A read that gives
+ * undefined, or an equal value, keeps the current value and re-renders
+ * nothing. `read` and `equals` must keep their identity across renders.
  */
 export function useProbeMetric<T>(
   initial: T,
