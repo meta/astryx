@@ -45,7 +45,7 @@ export const docs = {
       name: 'changeAction',
       type: '(value: number | null) => void | Promise<void>',
       description:
-        'Async action fired after onChange. Triggers optimistic update and shows a loading spinner while pending.',
+        'Async action fired after onChange, with the proposed number, or null when a clearable field clears. Triggers an optimistic update; while it is pending, the input shows a loading spinner only if the shown value differs from value, so not when onChange stores the value.',
     },
     {
       name: 'size',
@@ -406,7 +406,7 @@ export const docsZh = {
       name: 'changeAction',
       type: '(value: number | null) => void | Promise<void>',
       description:
-        '在 onChange 之后触发的异步操作。触发乐观更新并在挂起时显示加载旋转器。',
+        '在 onChange 之后触发的异步操作，传入建议的数字；可清除的字段清除时传入 null。触发乐观更新；挂起期间，只有显示的值与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
     },
     {
       name: 'size',
@@ -802,7 +802,7 @@ export const docsDense = {
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
     changeAction:
-      'Async action after onChange. Triggers optimistic update+spinner while pending.',
+      'Async action after onChange w/ the proposed number (null on clear). Optimistic update; spinner while pending only if the shown value differs from value (none when onChange stores it).',
     size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
