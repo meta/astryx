@@ -16,7 +16,7 @@ import {
   type TablePlugin,
   type UseTablePaginationConfig,
 } from '@astryxdesign/core/Table';
-import {useLoadingTablePlugin} from './useLoadingTablePlugin';
+import {useLoadingTablePlugin} from '../TableServerPagination/useLoadingTablePlugin';
 
 /** The parts of a Relay-style connection that the hook reads. */
 export interface TableRelayConnection<N> {
