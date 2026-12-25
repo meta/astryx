@@ -616,6 +616,34 @@ describe('TopNavHeading', () => {
       );
     });
 
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <TopNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
+
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
@@ -1513,6 +1541,37 @@ describe('TopNavHeading hover/click guard', () => {
     expect(firstItem).toHaveFocus();
 
     vi.useRealTimers();
+  });
+
+  it('keeps a hover-opened menu open when a click lands on its panel heading within the click guard', async () => {
+    __resetMenuPressForTest();
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+      render(<TopNavHeading heading="My App" menu={menuItems} />);
+      const trigger = screen.getByRole('button', {name: /Open menu/});
+
+      await user.hover(trigger);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      // The panel overlaps the block, so the click that confirms a
+      // hover-open lands on the panel's heading button.
+      const panelHeading = screen.getByRole('menu', {hidden: true})
+        .previousElementSibling as HTMLElement;
+      await user.click(panelHeading);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getAllByRole('menuitem', {hidden: true})[0]).toHaveFocus();
+      // A later click on it closes the menu, as before.
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      await user.click(panelHeading);
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('returns focus to the trigger on Escape', async () => {

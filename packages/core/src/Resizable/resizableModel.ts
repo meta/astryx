@@ -64,7 +64,7 @@ export interface PersistedResizableState {
  * - a plain non-zero number — a legacy width-only entry that never recorded
  *   collapse, so `isCollapsed` is null (unknown)
  * - a plain `0` — written by legacy collapse, which restored the region as a
- *   zero-width expanded panel (#4790); read as "collapsed, no saved size"
+ *   zero-width expanded panel; read as "collapsed, no saved size"
  */
 export function loadPersistedState(
   key: string,

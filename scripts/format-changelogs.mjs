@@ -223,6 +223,11 @@ function formatVersionBlock(version, body) {
       let line = `- ${it.text}`;
       if (it.extra) line += '\n' + it.extra;
       out.push(line);
+      // An entry whose body holds a blank line is a loose list item. Prettier
+      // puts a blank line after a loose item, so write it here. A one-line
+      // entry has an empty body and stays tight. At the end of the
+      // section, the join below merges it with the section's own blank line.
+      if (it.extra && /^$/m.test(it.extra)) out.push('');
     }
     out.push('');
   }
@@ -331,7 +336,11 @@ function main() {
 }
 
 // Run as a script, but stay importable for unit tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }
 

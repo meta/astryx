@@ -250,6 +250,7 @@ describe('experimental icon new-set --from', () => {
   });
 
   it('--variants and --default-variant declare the variants; the library license notice is copied', async () => {
+    fs.writeFileSync(path.join(pkg, 'package-lock.json'), '');
     const lib = path.join(pkg, 'node_modules', '@acme', 'glyph-library');
     fs.writeFileSync(path.join(lib, 'LICENSE'), 'MIT License\n');
     const pkgJson = JSON.parse(
@@ -296,6 +297,75 @@ describe('experimental icon new-set --from', () => {
       ),
     );
     expect(check).not.toContain('icon_license_notice_missing');
+  });
+
+  it("names the project's package manager in the TypeScript note, and no command when lockfiles tie", async () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(pkg, 'package.json'), 'utf-8'),
+    );
+    fs.writeFileSync(
+      path.join(pkg, 'package.json'),
+      JSON.stringify({...manifest, packageManager: 'pnpm@10.0.0'}, null, 2),
+    );
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+
+    const missing = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'glyphs',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(missing.code).toBe(0);
+    const missingNotes = missing.body.data.notes.join(' ');
+    expect(missingNotes).toContain('pnpm add -D typescript@6');
+    expect(missingNotes).not.toContain('npm install');
+
+    // TypeScript 7 (no compiler API) also names pnpm.
+    const tsDir = path.join(pkg, 'node_modules', 'typescript');
+    fs.mkdirSync(tsDir, {recursive: true});
+    fs.writeFileSync(
+      path.join(tsDir, 'package.json'),
+      JSON.stringify({
+        name: 'typescript',
+        version: '7.0.0',
+        exports: {'./package.json': './package.json'},
+      }),
+    );
+    const unusable = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'solid',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(unusable.code).toBe(0);
+    const unusableNotes = unusable.body.data.notes.join(' ');
+    expect(unusableNotes).toContain('pnpm add -D typescript@6');
+    expect(unusableNotes).toContain('pnpm add -D @typescript/typescript6');
+    expect(unusableNotes).not.toContain('npm install');
+  });
+
+  it('names no install command in the TypeScript note when lockfiles tie', async () => {
+    fs.writeFileSync(path.join(pkg, 'pnpm-lock.yaml'), '');
+    fs.writeFileSync(path.join(pkg, 'yarn.lock'), '');
+    const tie = await json([
+      'experimental',
+      'icon',
+      'new-set',
+      'duotone',
+      '--from',
+      '@acme/glyph-library',
+    ]);
+    expect(tie.code).toBe(0);
+    const tieNotes = tie.body.data.notes.join(' ');
+    expect(tieNotes).toMatch(
+      /(pnpm-lock\.yaml and yarn\.lock|yarn\.lock and pnpm-lock\.yaml) both sit in \S+/,
+    );
+    expect(tieNotes).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+    expect(tieNotes).toContain('which this package does not have');
   });
 
   it('refuses a --default-variant that is not a variant, and --default-variant without --variants', async () => {
@@ -459,7 +529,7 @@ describe('icon add', () => {
     expect(refused.code).toBe(1);
     expect(refused.body.code).toBe('ERR_INVALID_ARGUMENT');
     expect(refused.body.error).toBe(
-      'Icon set "outline" declares no variant "solid". Declare it first, and name the variant its icons draw now as the default variant in place of <default>.',
+      'Icon set "outline" declares no variant "solid". Declare it first, and name the look its icons draw now as the default variant in place of <default>.',
     );
     expect(refused.body.suggestions[0].name).toBe(
       'astryx experimental icon new-set outline --variants <default>,solid --default-variant <default>',
@@ -833,13 +903,13 @@ describe('experimental icon use', () => {
     );
     expect(used.code).toBe(0);
     expect(used.stdout).toContain(
-      '[ok] experimental.iconVariant is now "solid": every icon draws its solid variant where its set has one.',
+      '[ok] experimental.iconVariant is now "solid": every icon draws its solid look where its set has one.',
     );
     expect(used.stdout).toContain(
-      '[note] @acme/lines/lines declares no variants, so its icons draw as they are.',
+      '[note] @acme/lines/lines declares no variants: its icons draw its one look.',
     );
     expect(used.stdout).toContain(
-      "A theme draws the built-in icons in this variant with `icons: themeIconsSolid` (import {themeIconsSolid} from '@acme/glyphs').",
+      "A theme draws the built-in icons in this look with `icons: themeIconsSolid` (import {themeIconsSolid} from '@acme/glyphs').",
     );
     const removed = await runCli(
       ['experimental', 'icon', 'use', 'glyphs', '--backup', 'lines'],
@@ -849,7 +919,7 @@ describe('experimental icon use', () => {
       '[ok] experimental.iconSet already names main set "glyphs" (@acme/glyphs/glyphs), then "lines" (@acme/lines/lines)',
     );
     expect(removed.stdout).toContain(
-      '[ok] Removed experimental.iconVariant (it was "solid"): each set draws its default variant.',
+      '[ok] Removed experimental.iconVariant (it was "solid"): each set draws its default look.',
     );
     const refused = await json(
       ['experimental', 'icon', 'use', 'lines', '--variant', 'solid'],

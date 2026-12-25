@@ -26,6 +26,7 @@ verified_by:
     packages/core/src/ClickableCard/ClickableCard.test.tsx,
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
     packages/core/src/Item/Item.test.tsx,
+    packages/core/src/Timestamp/Timestamp.test.tsx,
   ]
 members:
   [
@@ -44,6 +45,7 @@ members:
     component:SideNavHeading,
     component:SideNavItem,
     component:Tab,
+    component:Timestamp,
     component:Token,
     component:TopNavHeading,
     component:TopNavItem,
@@ -94,7 +96,8 @@ control.
   ClickableCard; DropdownMenuItem link rows (and the data-mode item they render,
   in the pointer menu and the touch sheet); Item; Link; ListItem; Markdown
   links; NavHeadingMenuItem; Pagination page links;
-  SideNavHeading and SideNavItem; navigation-mode Tab; Token link mode;
+  SideNavHeading and SideNavItem; navigation-mode Tab; Timestamp links; Token
+  link mode;
   TopNavHeading, TopNavItem, TopNavMenu, TopNavMegaMenuItem, and
   TopNavMegaMenuFeaturedCard; and TreeListItem.
 - **Collaborators:** `useLinkComponent`, `LinkProvider`,

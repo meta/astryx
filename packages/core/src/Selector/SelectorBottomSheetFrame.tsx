@@ -13,7 +13,7 @@ import {useCallback, type ReactNode, type RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Heading} from '../Heading/Heading';
-import {Section} from '../Section/Section';
+import {SectionFrame} from '../Section/SectionFrame';
 import {spacingVars} from '../theme/tokens.stylex';
 import {isCoarsePointer} from '../utils/coarsePointer';
 
@@ -35,6 +35,11 @@ export interface SelectorBottomSheetProps {
   isSearchRequested?: boolean;
   label: string;
   onOpenChange: (isOpen: boolean) => void;
+  /**
+   * An id for the sheet's dialog, so a caller-rendered trigger's
+   * `aria-controls` can name it.
+   */
+  dialogId?: string;
 }
 
 export function SelectorBottomSheetFrame({
@@ -45,11 +50,24 @@ export function SelectorBottomSheetFrame({
   isSearchRequested = false,
   label,
   onOpenChange,
+  dialogId,
 }: SelectorBottomSheetProps) {
   const setPanelRef = useCallback(
     (panel: HTMLDivElement | null) => {
-      if (!isOpen || panel == null) {
+      if (panel == null) {
         return;
+      }
+      // BottomSheet gives its own props to the panel inside its dialog, so the
+      // id goes on the dialog around the panel.
+      const dialog = dialogId != null ? panel.closest('dialog') : null;
+      if (dialog != null && dialogId != null) {
+        dialog.id = dialogId;
+      }
+      const releaseDialogId = () => {
+        dialog?.removeAttribute('id');
+      };
+      if (!isOpen) {
+        return releaseDialogId;
       }
       const view = panel.ownerDocument.defaultView;
       const hasTouchSearch =
@@ -82,9 +100,10 @@ export function SelectorBottomSheetFrame({
         if (hasTouchSearch) {
           panel.removeAttribute('autofocus');
         }
+        releaseDialogId();
       };
     },
-    [initialFocusRef, isOpen, isSearchRequested],
+    [dialogId, initialFocusRef, isOpen, isSearchRequested],
   );
   return (
     <BottomSheet
@@ -95,14 +114,14 @@ export function SelectorBottomSheetFrame({
       label={label}
       height="hug"
       purpose="info">
-      <Section paddingBlockStart={4} paddingBlockEnd={0} paddingInline={1}>
+      <SectionFrame paddingBlockStart={4} paddingBlockEnd={0} paddingInline={1}>
         <div {...stylex.props(styles.content)}>
           <Heading level={3} xstyle={styles.heading}>
             {label}
           </Heading>
           {children}
         </div>
-      </Section>
+      </SectionFrame>
     </BottomSheet>
   );
 }

@@ -103,6 +103,9 @@ export const colorDefaults = {
   // Border
   '--color-border': 'light-dark(#05365919, #F2F4F619)',
   '--color-border-emphasized': 'light-dark(#CCD3DB, #494D53)',
+  // The edge of a field shell and of a checkbox or radio box. It holds 3:1
+  // against the surface and the page body.
+  '--color-border-control': 'light-dark(#878D95, #666A70)',
 
   // Effects
   '--color-skeleton': 'light-dark(#CCD3DB, #5A5E66)',
@@ -262,6 +265,9 @@ export const radiusDefaults = {
   // A distinct token, so a theme can make chat rounder or squarer than its cards.
   '--radius-chat': 'var(--radius-container)',
   '--radius-full': '9999px',
+  // A chart legend or tooltip key is an 8 × 8 px square. This radius stays
+  // fixed at every multiplier, so the key never turns into a circle.
+  '--radius-data-key': '2px',
 } as const;
 
 export const radiusVars = stylex.defineVars(radiusDefaults);

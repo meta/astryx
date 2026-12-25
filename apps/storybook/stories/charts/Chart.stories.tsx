@@ -23,7 +23,7 @@ import {
   type SeriesDef,
   type YBaseline,
 } from '@astryxdesign/charts';
-import {Grid, VStack, useLocale} from '@astryxdesign/core';
+import {Grid, VStack} from '@astryxdesign/core';
 import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
 import {
   cpuUtilizationData,
@@ -437,14 +437,10 @@ export const Playground: Story = {
 const fixedScenario = {controls: {disable: true}};
 
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -668,6 +664,8 @@ const styles = stylex.create({
   },
 });
 
+const narrowLegendMargins = {left: 48, right: 24};
+
 /**
  * Both charts are at most 358 px wide: a 390 px phone screen less the page
  * padding. A legend at the top or bottom wraps and keeps the full plot. A
@@ -699,14 +697,16 @@ export const NarrowSideLegend: Story = {
           tooltip
           grid={<ChartGrid />}
           axes={<CompactAxes />}
+          margin={narrowLegendMargins}
           height={240}
         />
       ))}
     </VStack>
   ),
   play: async ({canvasElement}) => {
-    // The default margins: 48 px at the start and 24 px at the end.
-    const horizontalMargin = 48 + 24;
+    // Keep title alignment from changing the insets in this legend test.
+    const horizontalMargin =
+      narrowLegendMargins.left + narrowLegendMargins.right;
     const tolerance = 0.5;
     const positions = ['bottom', 'end'] as const;
     const fixture = (position: (typeof positions)[number]) => {
@@ -963,5 +963,83 @@ export const ValueFormatDates: Story = {
       }
       height={300}
     />
+  ),
+};
+
+export const AxisTitles: Story = {
+  name: 'Axis titles',
+  parameters: fixedScenario,
+  render: () => (
+    <Chart
+      data={monthlyData}
+      xKey="month"
+      title="Revenue by month"
+      subtitle="Revenue rose in April."
+      series={[bar('revenue', {label: 'Revenue'})]}
+      grid={<ChartGrid />}
+      axes={<CompactAxes />}
+      bottomAxisTitle="Month"
+      leftAxisTitle="Revenue (thousands of USD)"
+      height={300}
+    />
+  ),
+  play: async ({canvasElement}) => {
+    const svg = canvasElement.querySelector('svg[role="img"]');
+    await waitFor(() => {
+      expect(svg?.getAttribute('aria-describedby')?.split(' ')).toHaveLength(3);
+    });
+  },
+};
+
+export const NarrowAxisTitles: Story = {
+  name: 'Narrow width: axis titles',
+  parameters: fixedScenario,
+  render: () => (
+    <VStack gap={8} xstyle={styles.phoneWidth}>
+      <Chart
+        data={monthlyData}
+        xKey="month"
+        title="Recurring revenue"
+        series={[line('revenue', {label: 'Revenue'})]}
+        grid={<ChartGrid />}
+        axes={<CompactAxes />}
+        bottomAxisTitle="Monthly recurring revenue per active customer, by billing month"
+        leftAxisTitle="Monthly recurring revenue (USD)"
+        height={240}
+      />
+    </VStack>
+  ),
+};
+
+const axisTitleScripts = [
+  ['Latin', 'Monthly recurring revenue per active customer'],
+  ['CJK', '每位活跃客户的月度经常性收入（美元）'],
+  ['Arabic', 'الإيرادات الشهرية المتكررة لكل عميل نشط بالدولار'],
+  ['Emoji', '📈 Revenue 💵 per 👩‍💻 active user 🇺🇸 and 🇫🇷'],
+  ['Digits', '2024–2025 · 2026–2027 · 2028–2029 · 2030'],
+  ['Mixed', 'Revenue الإيرادات per customer لكل عميل (USD)'],
+  ['Digits, then Arabic', '12345678901234567890 الإيرادات الشهرية'],
+] as const;
+
+export const AxisTitleScripts: Story = {
+  name: 'Narrow width: axis titles in several scripts',
+  parameters: fixedScenario,
+  render: () => (
+    <VStack gap={8} xstyle={styles.phoneWidth}>
+      {axisTitleScripts.map(([script, axisTitle]) => (
+        <Chart
+          key={script}
+          data-testid={`axis-title-${script}`}
+          data={monthlyData}
+          xKey="month"
+          title={script}
+          series={[line('revenue', {label: 'Revenue'})]}
+          axes={<CompactAxes />}
+          bottomAxisTitle={axisTitle}
+          leftAxisTitle={axisTitle}
+          height={200}
+        />
+      ))}
+    </VStack>
   ),
 };

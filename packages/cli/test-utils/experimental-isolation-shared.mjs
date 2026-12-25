@@ -46,17 +46,6 @@ export const GOLDEN = path.join(CLI_ROOT, 'test', '__golden__', 'no-icon-set');
 /** Words an experimental surface's text uses; a stable doc that gains one leaks. */
 export const LEAK_WORDS =
   /\bexperimental\b|\bicon[- ]?sets?\b|\bicon[- ]definitions?\b|\bicon[- ]meanings?\b/iu;
-/**
- * The one named exception (AST-017 FR27): stable theme help and docs may
- * point at the experimental theme editor (`experimental theme editor`,
- * `experimental theme preview`) as the way to make and change a theme, until
- * it graduates or is removed. Only those two entry points are taken out
- * before the leak check; every other experimental surface a stable text
- * names still fails it.
- * @param {string} text
- */
-export const withoutThemeEditor = text =>
-  text.replace(/\bexperimental theme (?:editor|preview)\b/giu, 'theme-editor');
 /** Writing the goldens from main's CLI, not checking this branch's. */
 export const REGENERATING = Boolean(process.env.GOLDEN_CLI_ROOT);
 /**
@@ -386,8 +375,7 @@ export function leakMentions(value) {
   const visit = each => {
     if (typeof each === 'string') {
       for (const sentence of each.split(/(?<=[.!?])\s+/u)) {
-        if (LEAK_WORDS.test(withoutThemeEditor(sentence)))
-          found.add(sentence.trim());
+        if (LEAK_WORDS.test(sentence)) found.add(sentence.trim());
       }
     } else if (Array.isArray(each)) {
       each.forEach(visit);

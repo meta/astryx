@@ -127,6 +127,8 @@ Battle-tested design solutions for common interactions and workflows: table page
 
 We welcome contributions! See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full guide.
 
+Translations are welcome on [Crowdin](https://crowdin.com/project/astryx).
+
 Questions, or want a hand with a PR? Come find us in
 **[Discord](https://discord.com/invite/XnsUcFykEP)**.
 

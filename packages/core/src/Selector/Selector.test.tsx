@@ -31,9 +31,14 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
-import {Suspense, startTransition, use, useState} from 'react';
-import type {ReactNode} from 'react';
-import {Selector} from './Selector';
+import {StrictMode, Suspense, startTransition, use, useState} from 'react';
+import type {ReactElement, ReactNode} from 'react';
+import {
+  Selector,
+  type SelectorProps,
+  type SelectorRenderTriggerProps,
+} from './Selector';
+import {computeAccessibleName} from 'dom-accessibility-api';
 import {SelectorOption} from './SelectorOption';
 import {Item} from '../Item';
 import type {SelectorOptionData} from './types';
@@ -766,7 +771,7 @@ describe('Selector', () => {
     expect(popover?.className).toContain('useLayer__styles.alignInlineStart');
   });
 
-  it('clamps the default selected-item overlay to the viewport', async () => {
+  it('places the default selected-item overlay by CSS, clamped to the gutter and the room above a keyboard, with no position fallback', async () => {
     const restoreRects = mockSelectorRects();
     const user = userEvent.setup();
     try {
@@ -782,138 +787,23 @@ describe('Selector', () => {
       await user.click(screen.getByRole('combobox'));
       const popover = screen
         .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // The measured shift, or higher by the software keyboard's term. With
-      // no keyboard inset the term falls back to the room below the anchor,
-      // so it is 0 and the shift stands.
+        .closest('[popover]') as HTMLElement;
+      // The layer owns the placement: the selected row's point on the
+      // anchor's centre, between the block-start gutter and the room above
+      // the block-end gutter or a software keyboard. Scrolling reads nothing.
       await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px, max(-190px, calc(-110px - var(--_layer-keyboard-inset-block-end, -110px))))',
+        expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+          '46px',
         );
       });
-      expect(popover?.getAttribute('style')).toContain(
-        'margin-block-start: var(--_selector-overlay-margin)',
+      const style = popover.getAttribute('style') ?? '';
+      expect(style).toContain(
+        'calc(anchor(center) - var(--_layer-align-offset))',
       );
+      expect(style).toContain('var(--_layer-keyboard-inset-block-end, 0px)');
+      expect(style).toContain('position-try-fallbacks: none');
+      expect(style).not.toContain('--_selector-overlay-margin');
     } finally {
-      restoreRects();
-    }
-  });
-
-  it.each([
-    ['below its anchor', 'marginBlockEnd', null],
-    ['already flipped above its anchor', 'marginBlockStart', 'self-end'],
-  ])(
-    "keeps the overlay out of the layer's viewport gutter, the layer %s",
-    async (_, gutterMargin, flippedAlignSelf) => {
-      const restoreRects = mockSelectorRects();
-      // The layer keeps a 16 px gutter from the viewport's block end. A flip
-      // moves it to the block-start margin and mirrors the layer's block
-      // self alignment to the block end.
-      const realGetComputedStyle = window.getComputedStyle.bind(window);
-      const styleSpy = vi
-        .spyOn(window, 'getComputedStyle')
-        .mockImplementation((element, pseudo) => {
-          const style = realGetComputedStyle(element, pseudo);
-          if (
-            element instanceof HTMLElement &&
-            element.hasAttribute('popover')
-          ) {
-            Object.defineProperty(style, gutterMargin, {value: '16px'});
-            if (flippedAlignSelf != null) {
-              Object.defineProperty(style, 'alignSelf', {
-                value: flippedAlignSelf,
-              });
-            }
-          }
-          return style;
-        });
-      const user = userEvent.setup();
-      try {
-        render(
-          <Selector
-            label="Fruit"
-            options={OPTIONS}
-            value="Banana"
-            onChange={() => {}}
-          />,
-        );
-
-        await user.click(screen.getByRole('combobox'));
-        const popover = screen
-          .getByRole('listbox', {hidden: true})
-          .closest('[popover]');
-        // 16 px higher than without the gutter (110 px), so the list ends at
-        // the gutter in the 200 px viewport.
-        await waitFor(() => {
-          expect(popover?.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-126px,',
-          );
-        });
-      } finally {
-        styleSpy.mockRestore();
-        restoreRects();
-      }
-    },
-  );
-
-  it('measures the overlay again when a scroll stop re-picks the list onto the other side', async () => {
-    const restoreRects = mockSelectorRects();
-    // The browser picks the layer's side. A block flip mirrors the layer's
-    // block self alignment to the block end and moves the gutter to the
-    // block-start margin.
-    let isFlipped = false;
-    const realGetComputedStyle = window.getComputedStyle.bind(window);
-    const styleSpy = vi
-      .spyOn(window, 'getComputedStyle')
-      .mockImplementation((element, pseudo) => {
-        const style = realGetComputedStyle(element, pseudo);
-        if (
-          isFlipped &&
-          element instanceof HTMLElement &&
-          element.hasAttribute('popover')
-        ) {
-          Object.defineProperty(style, 'alignSelf', {value: 'self-end'});
-          Object.defineProperty(style, 'marginBlockStart', {value: '16px'});
-        }
-        return style;
-      });
-    // Scroll stops arrive as `scrollend`.
-    const view = window as {onscrollend?: unknown};
-    view.onscrollend = null;
-    const user = userEvent.setup();
-    try {
-      render(
-        <Selector
-          label="Fruit"
-          options={OPTIONS}
-          value="Banana"
-          onChange={() => {}}
-        />,
-      );
-      await user.click(screen.getByRole('combobox'));
-      const popover = screen
-        .getByRole('listbox', {hidden: true})
-        .closest('[popover]');
-      // Opened below its anchor: the margin below the anchor.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-110px,',
-        );
-      });
-      // A scroll stops, and the re-pick puts the list above its anchor.
-      isFlipped = true;
-      act(() => {
-        document.dispatchEvent(new Event('scrollend'));
-      });
-      // The margin for a list above its anchor ends at the keyboard's term.
-      await waitFor(() => {
-        expect(popover?.getAttribute('style')).toContain(
-          'var(--_layer-keyboard-inset-block-end, 0px))))',
-        );
-      });
-    } finally {
-      delete view.onscrollend;
-      styleSpy.mockRestore();
       restoreRects();
     }
   });
@@ -951,10 +841,13 @@ describe('Selector', () => {
         .getByRole('listbox', {hidden: true})
         .closest('[popover]');
       await waitFor(() => {
-        // 68px geometric alignment plus the 1px optical correction.
-        expect(popover?.getAttribute('style')).toContain(
-          '--_selector-overlay-margin: min(-69px,',
-        );
+        // The row's untransformed centre, 36 + 32 / 2, plus the 1 px optical
+        // correction; the scaled rects play no part.
+        expect(
+          (popover as HTMLElement | null)?.style.getPropertyValue(
+            '--_layer-align-offset',
+          ),
+        ).toBe('53px');
       });
     } finally {
       restoreRects();
@@ -1128,8 +1021,8 @@ describe('Selector', () => {
           .getByRole('listbox', {hidden: true})
           .closest('[popover]') as HTMLElement;
         await waitFor(() => {
-          expect(popover.getAttribute('style')).toContain(
-            '--_selector-overlay-margin: min(-110px,',
+          expect(popover.style.getPropertyValue('--_layer-align-offset')).toBe(
+            '46px',
           );
         });
         expect(popover.style.getPropertyValue('--x-marginBlockStart')).toBe('');
@@ -3647,6 +3540,70 @@ describe('Selector', () => {
       },
     );
 
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes and resets the open $presentation, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <Selector
+              label="Fruit"
+              options={OPTIONS}
+              value="Apple"
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(
+          screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}),
+        );
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {
+          name: SEARCH_TRIGGER_NAME,
+        });
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
+      },
+    );
+
     it.each(disabledPrecedenceCases)(
       'matches disabled-only semantics for $presentation (search=$hasSearch, reason=$hasDisabledMessage)',
       async ({presentation, hasSearch, hasDisabledMessage}) => {
@@ -5035,6 +4992,114 @@ describe('Selector light dismiss focus (spec:Popover AR4)', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger when a tapped control moves focus to the container in its click, after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+        <button
+          type="button"
+          onClick={() => screen.getByTestId('container').focus()}>
+          Show details
+        </button>
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const details = screen.getByRole('button', {
+      name: 'Show details',
+      hidden: true,
+    });
+    fireEvent.pointerDown(details, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(details, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      details.focus();
+    });
+    // The button's click moves focus to the container.
+    fireEvent.click(details, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('leaves focus on the container after a later tap on it, once the list is closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Banana"
+          onChange={() => {}}
+          placement="below"
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // The tap closes the list and brings no click: the finger slid off.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    expect(trigger).toHaveFocus();
+    // A later tap on the container, with no list open, focuses it and clicks.
+    // It is a new press, so the closed list's check does not run for it.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 10});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 10});
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(container).toHaveFocus();
+  });
+
   it('leaves focus on a field a press moved it to inside the same focusable container', async () => {
     const user = userEvent.setup();
     render(
@@ -6364,5 +6429,625 @@ describe('Selector with hasSearch: the closed trigger names the selection', () =
     expect(screen.getByRole('combobox', {name: 'Team'})).toHaveTextContent(
       'Banana',
     );
+  });
+});
+
+describe('Selector renderTrigger', () => {
+  const renderPill = (props: SelectorRenderTriggerProps) => (
+    <button type="button" {...props}>
+      Status pill
+    </button>
+  );
+  // The accessible name the built-in trigger has in the same state, which
+  // the caller's control must match.
+  const builtInName = (props: Partial<SelectorProps>): string => {
+    const {container, unmount} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        {...(props as object)}
+      />,
+    );
+    const trigger = container.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (trigger == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const name = computeAccessibleName(trigger);
+    unmount();
+    return name;
+  };
+  // The caller's own button, found by its own content, so a test cannot pass
+  // on the built-in trigger.
+  const getPill = (): HTMLElement => {
+    const pill = screen.getByText('Status pill').closest('button');
+    if (pill == null) {
+      throw new Error('The caller control did not render');
+    }
+    return pill;
+  };
+
+  it('warns once that container and control styling do nothing with a caller control', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <InputGroup label="Filters">
+          <Selector
+            label="Fruit"
+            options={OPTIONS}
+            onChange={() => {}}
+            renderTrigger={renderPill}
+            containerClassName="pill-field"
+            controlClassName="pill-control"
+          />
+        </InputGroup>,
+      );
+      const messages = warn.mock.calls.map(call => String(call[0]));
+      expect(
+        messages.filter(m => m.includes('no effect with `renderTrigger`')),
+      ).toHaveLength(1);
+      // The caller-control message replaces the no-Field-box one.
+      expect(
+        messages.some(m => m.includes('have no effect here because')),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('does not warn about caller-control styling without a caller control', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          onChange={() => {}}
+          controlClassName="box"
+        />,
+      );
+      expect(
+        warn.mock.calls.some(call =>
+          String(call[0]).includes('no effect with `renderTrigger`'),
+        ),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('renders the caller control as the only opener, with no Field, status, clear or chevron', () => {
+    render(
+      <Selector
+        label="Fruit"
+        description="Pick one"
+        status={{type: 'warning', message: 'Check this'}}
+        options={OPTIONS}
+        value="Apple"
+        hasClear
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    expect(pill).toHaveTextContent('Status pill');
+    expect(screen.getAllByRole('combobox')).toEqual([pill]);
+    expect(screen.queryByText('Pick one')).toBeNull();
+    expect(screen.queryByText('Check this')).toBeNull();
+    expect(screen.queryByRole('button', {name: /clear/i})).toBeNull();
+    expect(pill).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('opens from the caller control, names the listbox, selects, and returns focus on Escape', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={onChange}
+        renderTrigger={renderPill}
+      />,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'true');
+    expect(popupOf(pill)).toHaveAttribute('role', 'listbox');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalled();
+    await user.click(pill);
+    await user.keyboard('{Escape}');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).toHaveFocus();
+  });
+
+  // spec:AST-055 AR3: a light dismiss returns focus to the caller's control,
+  // even when the press that closed the list focused another field.
+  it('returns focus to the caller control after a light dismiss onto another field', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+        <input aria-label="Notes" />
+      </>,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'true');
+    act(() => {
+      screen.getByRole('textbox', {name: 'Notes'}).focus();
+    });
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(pill).toHaveFocus();
+  });
+
+  it('carries required, busy and error states as the built-in trigger does, and keeps a caller description', () => {
+    render(
+      <>
+        <span id="caller-hint">Hint</span>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          isRequired
+          isLoading
+          status={{type: 'error', message: 'Required'}}
+          aria-describedby="caller-hint"
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+      </>,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName(builtInName({isRequired: true}));
+    expect(pill).toHaveAttribute('aria-required', 'true');
+    expect(pill).toHaveAttribute('aria-busy', 'true');
+    expect(pill).toHaveAttribute('aria-invalid', 'true');
+    expect(pill).toHaveAccessibleDescription('Hint');
+  });
+
+  it('read-only: a combobox with no popup that does not open, described as read-only', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        isReadOnly
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    expect(pill).not.toHaveAttribute('aria-haspopup');
+    expect(pill).toHaveAttribute('aria-readonly', 'true');
+    expect(pill.getAttribute('aria-describedby')).toBeTruthy();
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('disabled: says so and does not open', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        isDisabled
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    expect(pill).toHaveAttribute('aria-disabled', 'true');
+    await user.click(pill);
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('with hasSearch, the editable trigger has no combobox role and is named by the label then the value', () => {
+    const {rerender} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Banana"
+        hasSearch
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(getPill()).not.toHaveAttribute('role');
+    expect(getPill()).toHaveAccessibleName('Fruit Banana');
+    expect(getPill()).toHaveAttribute('aria-haspopup', 'listbox');
+    rerender(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Banana"
+        hasSearch
+        aria-label="Favorite fruit"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName('Favorite fruit Banana');
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({
+        value: 'Banana',
+        hasSearch: true,
+        'aria-label': 'Favorite fruit',
+      }),
+    );
+  });
+
+  it('names the combobox with the label then a caller aria-labelledby', () => {
+    render(
+      <>
+        <span id="caller-name">Filter</span>
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          aria-labelledby="caller-name"
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+      </>,
+    );
+    expect(getPill()).toHaveAccessibleName('Fruit Filter');
+  });
+
+  it('submits the selected value through htmlName', () => {
+    const {container} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Cherry"
+        htmlName="fruit"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAttribute('role', 'combobox');
+    expect(
+      container.querySelector('input[type="hidden"][name="fruit"]'),
+    ).toHaveValue('Cherry');
+  });
+
+  it('with hasSearch and isRequired, says Required as the built-in trigger does', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Banana"
+        hasSearch
+        isRequired
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({value: 'Banana', hasSearch: true, isRequired: true}),
+    );
+    expect(getPill()).toHaveAccessibleName(/Required/);
+  });
+
+  it("a caller aria-label takes the label's place, as on the built-in trigger", () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        aria-label="Favorite fruit"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName('Favorite fruit');
+    expect(getPill()).toHaveAccessibleName(
+      builtInName({'aria-label': 'Favorite fruit'}),
+    );
+  });
+
+  it('with an Optional marker, names the control as the built-in trigger', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        isOptional
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleName(builtInName({isOptional: true}));
+  });
+
+  it('runs a caller onClick first, and stopping propagation keeps the list closed', async () => {
+    const user = userEvent.setup();
+    const order: string[] = [];
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        onClick={event => {
+          order.push(
+            event.currentTarget.getAttribute('aria-expanded') ?? 'unset',
+          );
+          event.stopPropagation();
+        }}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    expect(order).toEqual(['false']);
+    expect(getPill()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('returns focus to the caller control after a pick', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    await user.click(
+      screen.getByRole('option', {name: /Banana/, hidden: true}),
+    );
+    expect(getPill()).toHaveAttribute('aria-expanded', 'false');
+    expect(getPill()).toHaveFocus();
+  });
+
+  it('with isDisabled and a disabledMessage, the reason describes the caller control', () => {
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        isDisabled
+        disabledMessage="No fruit today"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    expect(getPill()).toHaveAccessibleDescription(/No fruit today/);
+  });
+
+  it('while a changeAction is pending, the caller control is busy', async () => {
+    const user = userEvent.setup();
+    let finish = () => {};
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        changeAction={async () =>
+          new Promise<void>(resolve => {
+            finish = resolve;
+          })
+        }
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    await user.click(
+      screen.getByRole('option', {name: /Banana/, hidden: true}),
+    );
+    expect(getPill()).toHaveAttribute('aria-busy', 'true');
+    await act(async () => {
+      finish();
+    });
+  });
+
+  it('with no options, opens a group named by the label', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[]}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    const group = popupOf(getPill());
+    expect(group).toHaveAttribute('role', 'group');
+    expect(group).toHaveAccessibleName('Fruit');
+  });
+
+  it('with sections, lists their options', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={[
+          {
+            type: 'section',
+            title: 'Citrus',
+            options: [{value: 'orange', label: 'Orange'}],
+          },
+          {
+            type: 'section',
+            title: 'Berries',
+            options: [{value: 'blueberry', label: 'Blueberry'}],
+          },
+        ]}
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    await user.click(getPill());
+    expect(
+      screen.getByRole('option', {name: /Orange/, hidden: true}),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', {name: /Blueberry/, hidden: true}),
+    ).toBeInTheDocument();
+  });
+
+  // The names of the built-in trigger and of the caller's control, rendered
+  // with the same props inside the same surroundings.
+  const namesOnBothPaths = (
+    surround: (selector: ReactElement) => ReactElement,
+    props: Partial<SelectorProps>,
+  ): [string, string] => {
+    const shared = {
+      label: 'Status',
+      options: OPTIONS,
+      onChange: () => {},
+      ...props,
+    } as SelectorProps;
+    const builtIn = render(surround(<Selector {...shared} />));
+    const trigger = builtIn.container.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (trigger == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const expected = computeAccessibleName(trigger);
+    builtIn.unmount();
+    render(surround(<Selector {...shared} renderTrigger={renderPill} />));
+    return [expected, computeAccessibleName(getPill())];
+  };
+  const inFilters = (selector: ReactElement) => (
+    <InputGroup label="Filters">{selector}</InputGroup>
+  );
+
+  it('inside an InputGroup, the group names the control even with a caller aria-label', () => {
+    const [builtIn, pill] = namesOnBothPaths(inFilters, {
+      'aria-label': 'Favorite',
+    });
+    expect(builtIn).toBe('Filters Status');
+    expect(pill).toBe(builtIn);
+  });
+
+  it('inside an InputGroup, a searchable selector is named by a caller aria-label and the value', () => {
+    const [builtIn, pill] = namesOnBothPaths(inFilters, {
+      'aria-label': 'Favorite',
+      hasSearch: true,
+      value: 'Banana',
+    });
+    expect(builtIn).toBe('Favorite Banana');
+    expect(pill).toBe(builtIn);
+  });
+
+  it('a caller aria-labelledby outranks a caller aria-label, as on the built-in trigger', () => {
+    const [builtIn, pill] = namesOnBothPaths(
+      selector => (
+        <>
+          <span id="caller-extra">Extra</span>
+          {selector}
+        </>
+      ),
+      {'aria-label': 'Favorite', 'aria-labelledby': 'caller-extra'},
+    );
+    expect(builtIn).toBe('Status Extra');
+    expect(pill).toBe(builtIn);
+  });
+
+  it('passes a caller onPointerDownCapture and onPointerEnter to the control', () => {
+    const onPointerDownCapture = vi.fn();
+    const onPointerEnter = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        onPointerDownCapture={onPointerDownCapture}
+        onPointerEnter={onPointerEnter}
+        renderTrigger={renderPill}
+      />,
+    );
+    fireEvent.pointerEnter(getPill());
+    fireEvent.pointerDown(getPill());
+    expect(onPointerEnter).toHaveBeenCalledTimes(1);
+    expect(onPointerDownCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('inside an InputGroup, is named as the built-in trigger is', () => {
+    const {unmount} = render(
+      <InputGroup label="Filters">
+        <Selector label="Status" options={OPTIONS} onChange={() => {}} />
+      </InputGroup>,
+    );
+    const builtIn = document.querySelector<HTMLElement>(
+      'button[aria-haspopup]',
+    );
+    if (builtIn == null) {
+      throw new Error('The built-in trigger did not render');
+    }
+    const expected = computeAccessibleName(builtIn);
+    unmount();
+    render(
+      <InputGroup label="Filters">
+        <Selector
+          label="Status"
+          options={OPTIONS}
+          onChange={() => {}}
+          renderTrigger={renderPill}
+        />
+      </InputGroup>,
+    );
+    expect(expected).toMatch(/Status/);
+    expect(getPill()).toHaveAccessibleName(expected);
+  });
+
+  it('in the bottom sheet, announces a dialog and names the sheet dialog in aria-controls', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        presentation="bottom-sheet"
+        onChange={() => {}}
+        renderTrigger={renderPill}
+      />,
+    );
+    const pill = getPill();
+    expect(pill).toHaveAttribute('role', 'combobox');
+    expect(pill).toHaveAccessibleName('Fruit');
+    expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+    await user.click(pill);
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    await waitFor(() => {
+      expect(dialog.id).not.toBe('');
+      expect(pill).toHaveAttribute('aria-controls', dialog.id);
+    });
+    // A pick closes the sheet; when its exit ends, focus is back on the
+    // caller control.
+    const panel = dialog.querySelector<HTMLElement>('.astryx-bottom-sheet');
+    await user.click(screen.getByRole('option', {name: /Banana/}));
+    await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+    fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+    await waitFor(() => expect(pill).toHaveFocus());
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
   });
 });
