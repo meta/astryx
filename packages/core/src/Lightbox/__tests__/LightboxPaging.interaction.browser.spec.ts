@@ -825,31 +825,61 @@ test("a drag that starts on custom content stays the content's; a drag beside it
   const card = await dialog
     .locator('[data-current] [data-lightbox-page-media] > div')
     .boundingBox();
-  if (card == null) {
+  const heading = await dialog
+    .getByRole('heading', {name: 'Custom slide'})
+    .boundingBox();
+  if (card == null || heading == null) {
     throw new Error('no custom content');
   }
   const width = page.viewportSize()?.width ?? 0;
-  // On the content, the drag is the content's: a slider's or a text field's.
-  await driver.play(
-    slowDrag(
-      {x: card.x + card.width * 0.8, y: card.y + card.height / 2},
-      -width * 0.6,
-    ),
-  );
+  // What a drag starts on, and the boxes around it, for a failure message.
+  const startsOn = async (point: {x: number; y: number}) =>
+    page.evaluate(({x, y}) => {
+      const box = (element: Element | null | undefined) => {
+        const r = element?.getBoundingClientRect();
+        return r == null
+          ? null
+          : [r.x, r.y, r.width, r.height].map(n => Math.round(n));
+      };
+      const target = document.elementFromPoint(x, y);
+      const first = document.querySelector('[data-lightbox-page]');
+      return JSON.stringify({
+        point: [Math.round(x), Math.round(y)],
+        target:
+          target == null
+            ? null
+            : `${target.tagName.toLowerCase()}[role=${target.getAttribute('role') ?? ''}]`,
+        page: target
+          ?.closest('[data-lightbox-page]')
+          ?.getAttribute('data-lightbox-page'),
+        card: box(
+          document.querySelector(
+            '[data-current] [data-lightbox-page-media] > div',
+          ),
+        ),
+        track: box(first?.parentElement),
+        viewport: [innerWidth, innerHeight],
+        maxTouchPoints: navigator.maxTouchPoints,
+      });
+    }, point);
+  // On the content, the drag is the content's: here it starts on its heading.
+  const onContent = {
+    x: heading.x + heading.width / 2,
+    y: heading.y + heading.height / 2,
+  };
+  const onContentStart = await startsOn(onContent);
+  await driver.play(slowDrag(onContent, -width * 0.6));
   await waitForRest(track);
-  expect(await counter()).toBe('2 / 3');
+  expect(await counter(), onContentStart).toBe('2 / 3');
   // Beside the content, on the stage, the drag pages.
-  await driver.play(
-    slowDrag(
-      {
-        x: card.x + card.width + (width - card.x - card.width) / 2,
-        y: card.y + card.height / 2,
-      },
-      -width * 0.6,
-    ),
-  );
+  const beside = {
+    x: card.x + card.width + (width - card.x - card.width) / 2,
+    y: onContent.y,
+  };
+  const besideStart = await startsOn(beside);
+  await driver.play(slowDrag(beside, -width * 0.6));
   await waitForRest(track);
-  expect(await counter()).toBe('3 / 3');
+  expect(await counter(), besideStart).toBe('3 / 3');
 });
 
 test('a video that ends during a drag on its frame leaves the drag to page', async ({

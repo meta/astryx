@@ -37,7 +37,7 @@ system_specs: [spec:AST-017, spec:AST-020, spec:AST-086, spec:AST-094]
 
 ## Intent
 
-Lightbox presents one active image or video in a full-viewport viewer and may
+Lightbox presents one active image, video, or custom item in a full-viewport viewer and may
 add gallery navigation, a caption, and a position counter. On a touch screen it
 behaves like a native photo viewer: a person pinches and double-taps to zoom,
 swipes between items, drags a photo down or pinches it in to close, and taps to
@@ -179,9 +179,10 @@ return included, plays `springs.settle`.
 
 ### Allowed variation
 
-- **AV1 — Media mode.** Media may be an image or video; zoom, pan, drag down to
-  close, pinch to close, and the tap that hides the controls are available only
-  on images. Paging applies to both (FR7).
+- **AV1 — Media mode.** Media may be an image, a video, or a custom item
+  (FR20); zoom, pan, drag down to close, pinch to close, and the tap that hides
+  the controls are available only on images. Every item can be paged to and
+  from (FR7); a drag that starts on custom content stays the content's (FR20).
 - **AV2 — Gallery mode.** Previous, Next, and Counter are absent for a single
   item. Navigation button disabled state follows the current gallery boundary.
 - **AV3 — Caption content.** Caller-provided Caption content may vary without

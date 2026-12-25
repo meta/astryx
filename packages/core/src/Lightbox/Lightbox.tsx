@@ -157,7 +157,6 @@ export interface LightboxCustomItem {
  */
 export type LightboxItem = LightboxMedia | LightboxCustomItem;
 
-/** Narrows a lightbox item to a custom (arbitrary React content) item. */
 function isCustomItem(entry: LightboxItem): entry is LightboxCustomItem {
   return entry.type === 'custom';
 }
@@ -1246,25 +1245,14 @@ export function Lightbox({
     () => (Array.isArray(media) ? media : [media]),
     [media],
   );
-  // Whether an event starts inside a custom item's content: the box that
-  // renderMedia puts in a page's media slot, found by the page's item index.
-  // The slot fills the page, so a point beside the content is not in it.
-  // Keys and drags that start in the content stay the content's own.
+  // The current custom item's content box. Keys and drags that start in it
+  // stay the content's own.
+  const customContentRef = useRef<HTMLDivElement>(null);
   const isInCustomContent = useCallback(
-    (target: unknown) => {
-      if (!(target instanceof Element)) {
-        return false;
-      }
-      const page = target
-        .closest('[data-lightbox-page-media] > *')
-        ?.parentElement?.closest('[data-lightbox-page]');
-      if (page == null || page.parentElement !== trackRef.current) {
-        return false;
-      }
-      const item = mediaArray[Number(page.getAttribute('data-lightbox-page'))];
-      return item != null && isCustomItem(item);
-    },
-    [mediaArray],
+    (target: unknown) =>
+      target instanceof Node &&
+      customContentRef.current?.contains(target) === true,
+    [],
   );
   // Every item is a page of the track, a single photo too, so its photo and
   // caption sit as a gallery page's do. Only paging needs more than one item.
@@ -1326,7 +1314,6 @@ export function Lightbox({
       return;
     }
     const item = mediaArray[index];
-    // Custom items narrate by their required `label`.
     const name = item ? (isCustomItem(item) ? item.label : item.alt) : '';
     const position = {index: index + 1, total: mediaArray.length};
     announce(
@@ -1868,7 +1855,8 @@ export function Lightbox({
     const page = viewer?.querySelector('[data-current]');
     const media =
       page?.querySelector<HTMLElement>('[data-lightbox-page-media] > img') ??
-      page?.querySelector<HTMLElement>('[data-lightbox-page-media] > video');
+      page?.querySelector<HTMLElement>('[data-lightbox-page-media] > video') ??
+      customContentRef.current;
     // The page's photo box, which centres the photo.
     const box = media?.parentElement;
     const group = mediaGroupRef.current;
@@ -2256,7 +2244,7 @@ export function Lightbox({
       sized(page?.querySelector('[data-lightbox-page-media] > img')) ??
       sized(page?.querySelector('[data-lightbox-page-media] > video')) ??
       (currentItem != null && isCustomItem(currentItem)
-        ? sized(page?.querySelector('[data-lightbox-page-media] > div'))
+        ? sized(customContentRef.current)
         : null);
     const caption = sized(page?.querySelector('[data-lightbox-caption]'));
     const boxes = [media, caption].filter((r): r is DOMRect => r != null);
@@ -2430,7 +2418,13 @@ export function Lightbox({
 
   const renderMedia = (item: LightboxItem, isCurrent: boolean) => {
     if (isCustomItem(item)) {
-      return <div {...stylex.props(styles.customContent)}>{item.content}</div>;
+      return (
+        <div
+          ref={isCurrent ? customContentRef : undefined}
+          {...stylex.props(styles.customContent)}>
+          {item.content}
+        </div>
+      );
     }
     const {src, alt, type: kind = 'image'} = item;
     return kind === 'video' ? (
@@ -2482,8 +2476,6 @@ export function Lightbox({
         onKeyDownProp?.(e);
         handleKeyDown(e);
       }}
-      // Custom items carry a required `label`; media items name the dialog
-      // by `alt`, falling back to a generic viewer label when unlabeled.
       aria-label={
         isCustomItem(currentItem)
           ? currentItem.label

@@ -1097,6 +1097,50 @@ describe('Lightbox', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
+    it('closes on a mouse click beside a custom slide, and not on one inside it', () => {
+      const onOpenChange = vi.fn();
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={onOpenChange}
+          media={{
+            type: 'custom',
+            label: 'Card',
+            content: <div data-testid="card-body">Body</div>,
+          }}
+        />,
+      );
+      const current = document.querySelector('[data-current]')!;
+      const slot = current.querySelector('[data-lightbox-page-media]')!;
+      const content = slot.firstElementChild!;
+      const define = (element: Element, values: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(values)) {
+          Object.defineProperty(element, key, {configurable: true, value});
+        }
+      };
+      const shown = rectAt(250, 100, 300, 300);
+      define(content, {
+        getBoundingClientRect: () => shown,
+        offsetHeight: shown.height,
+        offsetWidth: shown.width,
+      });
+      define(slot, {
+        getBoundingClientRect: () => shown,
+        clientHeight: shown.height,
+        clientWidth: shown.width,
+      });
+      define(
+        current.closest('[data-lightbox-page]')!.parentElement!.parentElement!,
+        {
+          clientWidth: 1000,
+        },
+      );
+      mousePress(screen.getByTestId('card-body'), {x: 400, y: 250});
+      expect(onOpenChange).not.toHaveBeenCalled();
+      mousePress(slot, {x: 150, y: 250});
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
     it('closes on a mouse click beside a large photo shown smaller, level with it', () => {
       const onOpenChange = vi.fn();
       render(
@@ -2194,12 +2238,9 @@ describe('Lightbox', () => {
             }}
           />,
         );
-        // A custom item has no image surface, so there is nothing to zoom/pan
-        // and no zoomable affordance is rendered.
+        // A custom item has no image surface, so nothing zooms or pans.
         expect(container.querySelector('img')).toBeNull();
-        expect(
-          container.querySelectorAll('[class*="imageWrapperZoomable"]').length,
-        ).toBe(0);
+        expect(screen.queryByRole('button', {name: /zoom/i})).toBeNull();
         expect(screen.getByTestId('custom-body')).toBeInTheDocument();
       });
 
