@@ -191,6 +191,40 @@ export const ToastVariants: StoryObj = {
 };
 
 // =============================================================================
+// Surfaces written in a newer color syntax
+// =============================================================================
+
+export const NewerColorSyntaxes: StoryObj = {
+  render: function NewerColorSyntaxesStory() {
+    return (
+      <Stack gap={4} style={{maxWidth: 440}}>
+        {[
+          'oklch(0.2 0 0)',
+          'oklch(0.97 0 0)',
+          'color-mix(in oklab, black 70%, transparent)',
+        ].map(backgroundColor => (
+          <div
+            key={backgroundColor}
+            style={{...surfaceStyle, backgroundColor, width: 'auto'}}>
+            <MediaTheme mode="auto">
+              <Text>{backgroundColor}</Text>
+            </MediaTheme>
+          </div>
+        ))}
+      </Stack>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A browser reports a computed `oklch()` or `color-mix()` color in its own color space, not as `rgb()`. Auto converts it, so each surface gets readable text in both color modes.',
+      },
+    },
+  },
+};
+
+// =============================================================================
 // The limit: a surface auto cannot read
 // =============================================================================
 
