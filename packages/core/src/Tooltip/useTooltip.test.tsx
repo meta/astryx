@@ -331,6 +331,54 @@ describe('useTooltip — a pointer that does not move', () => {
     frame.remove();
   });
 
+  it.each(['pointerUp', 'pointerCancel', 'detach'] as const)(
+    "a press on a trigger in another document listens on that document's window until %s",
+    end => {
+      const frame = document.createElement('iframe');
+      document.body.appendChild(frame);
+      const frameWindow = frame.contentWindow as Window;
+      const frameDocument = frame.contentDocument as Document;
+      const add = vi.spyOn(frameWindow, 'addEventListener');
+      const remove = vi.spyOn(frameWindow, 'removeEventListener');
+      const live = () => {
+        const count = (calls: unknown[][]) =>
+          calls.filter(
+            ([type]) => type === 'pointerup' || type === 'pointercancel',
+          ).length;
+        return count(add.mock.calls) - count(remove.mock.calls);
+      };
+      function Framed() {
+        const tooltip = useTooltip({});
+        return (
+          <>
+            {createPortal(
+              <button type="button" ref={tooltip.ref}>
+                Trigger
+              </button>,
+              frameDocument.body,
+            )}
+            {tooltip.renderTooltip('Helpful text')}
+          </>
+        );
+      }
+      const view = render(<Framed />);
+      const button = frameDocument.querySelector('button')!;
+      const atRest = live();
+      fireEvent.pointerDown(button, {pointerType: 'mouse', button: 0});
+      expect(live()).toBe(atRest + 2);
+      if (end === 'detach') {
+        view.unmount();
+      } else {
+        fireEvent[end](button, {pointerType: 'mouse', button: 0});
+      }
+      expect(live()).toBe(atRest);
+      view.unmount();
+      add.mockRestore();
+      remove.mockRestore();
+      frame.remove();
+    },
+  );
+
   it('keeps the hold across a re-render that re-attaches the trigger', async () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
