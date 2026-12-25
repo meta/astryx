@@ -502,6 +502,7 @@ export function SideNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    onTriggerKeyDown,
     close: closeMenu,
     confirmHoverOpen,
     focusMenu,
@@ -664,7 +665,11 @@ export function SideNavHeading({
             {...pressable}
             data-testid={testId}
             {...ownHandlersFirst(
-              {...popover.triggerProps, ...triggerProps},
+              {
+                ...popover.triggerProps,
+                ...triggerProps,
+                onKeyDown: onTriggerKeyDown,
+              },
               props,
             )}
             {...mergeProps(
@@ -996,6 +1001,7 @@ export function SideNavHeading({
                 props.onClick as
                   React.MouseEventHandler<HTMLButtonElement> | undefined,
               )}
+              onKeyDown={onTriggerKeyDown}
               {...popover.triggerProps}
               {...focusOutlineProps.focusVisible(
                 styles.chevron,
@@ -1090,6 +1096,7 @@ export function SideNavHeading({
                   props.onClick as
                     React.MouseEventHandler<HTMLButtonElement> | undefined,
                 )}
+                onKeyDown={onTriggerKeyDown}
                 {...popover.triggerProps}
                 {...focusOutlineProps.focusVisible(
                   styles.chevron,

@@ -23,15 +23,11 @@
  * Ticks use CSS transitions for smooth sliding during streaming updates.
  */
 
-import {useCallback, useContext, useId, useMemo, useState} from 'react';
+import {useCallback, useContext, useId, useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useLocale} from '@astryxdesign/core';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
-import {
-  characterCount,
-  observeResize,
-  truncateCharacters,
-} from '@astryxdesign/core/utils';
+import {characterCount, truncateCharacters} from '@astryxdesign/core/utils';
 import {
   borderVars,
   colorVars,
@@ -57,6 +53,8 @@ import {
   type LabelTarget,
 } from './labelRoom';
 import {CategoryLabelTargetsInSvg} from './categoryLabelTargets';
+import {readLabelMetrics, sameLabelMetrics} from './labelMetrics';
+import {useProbeMetric} from './probeMetric';
 import {chartAxisEdgeProps} from './privateAttributes/chartAxisEdge.stylex';
 import type {ChartValueFormat} from './types';
 import {isBandScale} from './utils';
@@ -163,47 +161,6 @@ const styles = stylex.create({
 const TICK_SIZE = 6;
 const CONTINUOUS_SIDE_LABEL_STEP = 18;
 
-function cssPixels(value: string): number {
-  return value.endsWith('px') ? Number.parseFloat(value) : Number.NaN;
-}
-
-function useLabelMetrics() {
-  const [metrics, setMetrics] = useState(DEFAULT_LABEL_METRICS);
-  const probeRef = useCallback((node: SVGGElement | null) => {
-    if (!node) {
-      return;
-    }
-    const [gapAndLeading, size] = node.children;
-    const read = () => {
-      const box = getComputedStyle(gapAndLeading);
-      const gap = cssPixels(box.width);
-      const lineHeight = cssPixels(box.height);
-      const fontSize = cssPixels(getComputedStyle(size).width);
-      if (!Number.isFinite(gap) || !(fontSize > 0) || !(lineHeight > 0)) {
-        return;
-      }
-      setMetrics(previous =>
-        gap === previous.gap &&
-        lineHeight === previous.lineHeight &&
-        fontSize === previous.fontSize
-          ? previous
-          : {gap, fontSize, lineHeight},
-      );
-    };
-    const stopBox = observeResize(gapAndLeading, read);
-    const stopSize = observeResize(size, entry => {
-      if (entry.contentRect) {
-        read();
-      }
-    });
-    return () => {
-      stopBox();
-      stopSize();
-    };
-  }, []);
-  return {metrics, probeRef};
-}
-
 /**
  * Chart axis. Always draws tick labels; the axis edge line and tick marks
  * are independently toggleable. Pair with `<ChartGrid>` for grid lines.
@@ -231,7 +188,11 @@ export function ChartAxis({
   const renderAxisLine = showAxisLine || showTicks;
   const {width, height, xScale, yScale, yBandScale, margin} = useChart();
   const labelRoom = useContext(ChartLabelRoomContext);
-  const {metrics, probeRef} = useLabelMetrics();
+  const {value: metrics, probeRef} = useProbeMetric(
+    DEFAULT_LABEL_METRICS,
+    readLabelMetrics,
+    sameLabelMetrics,
+  );
   const axisId = useId();
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');

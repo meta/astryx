@@ -50,6 +50,7 @@ import {
   strokeGraph,
   type EdgeSide,
   type OutlineLoop,
+  type StrokeGraph,
 } from '../../../../../../../packages/lab/src/topoicon/generate/strokeGraph';
 import {
   boundsOf,
@@ -103,8 +104,8 @@ export const AS_DRAWN: Settings = {
 export interface FillMatch {
   /** The holes that close, one bit per contour. */
   mask: number;
-  /** Overlap with the drawn filled icon, 0 to 1. */
-  overlap: number;
+  /** Overlap with the drawn filled icon, 0 to 1. Without a drawing there is none. */
+  overlap?: number;
 }
 
 /** What is slow to compute per icon. generate-shapes.mjs writes it to data/. */
@@ -124,7 +125,7 @@ export interface BuiltIcon {
   base: DrawnStyle;
 }
 
-interface Part {
+export interface Part {
   outer: string;
   holes: string[];
 }
@@ -140,6 +141,8 @@ interface Shape {
 
 export interface IconLibrary {
   strokeWidth: number;
+  /** The icons that are not drawn with `strokeWidth`. */
+  strokeWidths?: Readonly<Record<string, number>>;
   names: readonly string[];
   shapes: LibraryShapes;
   model: Model;
@@ -181,6 +184,10 @@ export function hasStyle(
   style: IconStyle,
 ): boolean {
   return library.model.icons[name]?.variants[style] != null;
+}
+
+export function strokeWidthOf(library: IconLibrary, name: string): number {
+  return library.strokeWidths?.[name] ?? library.strokeWidth;
 }
 
 // ----------------------------------------------------------------- geometry
@@ -239,7 +246,7 @@ function partsInOrder(d: string, holeCounts: readonly number[]): Part[] {
 }
 
 /** Splits path data into parts by nesting. A part inside a filled hole becomes a hole. */
-function partsByNesting(d: string): Part[] {
+export function partsByNesting(d: string): Part[] {
   const items = contoursOf(d).map(contour => {
     const loop = polygon(contour);
     return {contour, loop, area: boxArea(loop)};
@@ -366,7 +373,7 @@ function areasOf(library: IconLibrary, name: string): ColorAreas | null {
     const {paths, holeCounts} = shapeOf(library, name, 'outline');
     areas = colorAreas(
       partsInOrder(paths[0].d, holeCounts).map(part => polygonsOf(part)),
-      library.strokeWidth,
+      strokeWidthOf(library, name),
     );
     library.areas.set(name, areas);
   }
@@ -442,7 +449,8 @@ export function buildIcon(
   name: string,
   settings: Settings,
 ): BuiltIcon {
-  const {strokeWidth, shapes} = library;
+  const {shapes} = library;
+  const strokeWidth = strokeWidthOf(library, name);
   const {style, size, isPixel, grid} = settings;
   const base = baseOf(library, name, settings);
   const shape = shapeOf(library, name, base);
@@ -574,7 +582,16 @@ function meanOf(points: readonly Point[]): Point {
 /** Computes the stroke graph of one outline and draws its middle lines. */
 export function centrelines(library: IconLibrary, name: string): Centrelines {
   const loops = outlineLoops(drawingPaths(library, name, 'outline'));
-  const graph = strokeGraph(loops, library.params);
+  let graph: StrokeGraph;
+  try {
+    graph = strokeGraph(loops, {
+      ...library.params,
+      strokeWidth: library.strokeWidths?.[name] ?? 0,
+    });
+  } catch {
+    // The graph does not fit a few uploaded solids.
+    return {d: '', nodes: []};
+  }
   const middle = (
     side: EdgeSide,
     {at, partner}: EdgeSide['samples'][number],

@@ -258,9 +258,11 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/committed-ref',
   'internal/text-direction',
   'internal/characters',
+  'internal/outside-press',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',
+  'internal/component-translator',
 ];
 
 /**

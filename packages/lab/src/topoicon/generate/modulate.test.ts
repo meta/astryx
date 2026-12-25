@@ -258,6 +258,57 @@ describe('weight modulation', () => {
     }
   });
 
+  it.each([
+    ['outer edge', 1],
+    ['hole', 0],
+  ] as const)(
+    'corners of the %s do not jump or fold when their radius passes the offset',
+    (_, sweep) => {
+      const square = (r: number): string => {
+        const [a, b] = [6 + r, 18 - r];
+        const arc = (x: number, y: number) =>
+          `A${r} ${r} 0 0 ${sweep} ${x} ${y}`;
+        return sweep
+          ? `M${a} 6L${b} 6${arc(18, a)}L18 ${b}${arc(b, 18)}L${a} 18${arc(6, b)}L6 ${a}${arc(a, 6)}Z`
+          : `M${a} 6${arc(6, a)}L6 ${b}${arc(a, 18)}L${b} 18${arc(18, b)}L18 ${a}${arc(b, 6)}Z`;
+      };
+      const frame = 'M1 1H23V23H1Z';
+      for (const delta of [-0.25, 0.25]) {
+        const reach = (r: number): number => {
+          const d = sweep ? square(r) : frame + square(r);
+          const [out] = M.weight([{rule: 'evenodd', d}], delta);
+          const last = M.parse(out.d.slice(out.d.lastIndexOf('M')));
+          return Math.max(
+            ...last.flatMap(s =>
+              Array.from({length: 9}, (__, i) => {
+                const [x, y] = s.kind === 'M' ? s.end : M.pointAt(s, i / 8);
+                return x + y;
+              }),
+            ),
+          );
+        };
+        const side = 18 + (sweep ? delta : -delta);
+        expect(reach(0.001)).toBeCloseTo(2 * side, 2);
+        for (let r = 0.01; r < 0.4; r += 0.01) {
+          expect(
+            Math.abs(reach(r) - reach(r - 0.005)),
+            `delta ${delta}, radius ${r}`,
+          ).toBeLessThan(0.015);
+        }
+      }
+    },
+  );
+
+  it('a small corner on the frame edge does not bulge past the frame', () => {
+    const d = 'M19.5 9.1L23.917 6.155A.053 .053 0 0 1 24 6.199V16.5H19.5Z';
+    const [out] = M.weight([{rule: 'nonzero', d}], 0.1875);
+    for (const s of M.parse(out.d)) {
+      for (let i = 0; i <= 16; i++) {
+        expect(M.pointAt(s, i / 16)[0], out.d).toBeLessThanOrEqual(24.0001);
+      }
+    }
+  });
+
   it('lighter weights move frame points inward (as drawn light masters do); heavier ones hold them', () => {
     const lighter = M.weight(EDGE, -0.25)[0].d;
     const heavier = M.weight(EDGE, 0.25)[0].d;

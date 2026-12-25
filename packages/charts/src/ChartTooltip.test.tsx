@@ -19,7 +19,8 @@ import {join} from 'node:path';
 import {describe, it, expect, vi, type Mock} from 'vitest';
 import {render, act, within} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
-import {scaleLinear, scaleBand} from 'd3-scale';
+import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
+import {timeBarTint} from './timeBars';
 import {
   InternationalizationProvider,
   MediaTheme,
@@ -761,6 +762,82 @@ describe('ChartTooltip series without a value key', () => {
   );
 });
 
+describe('ChartTooltip on a chart that holds a heatmap', () => {
+  const heatmap = (valueKey = 'profit') =>
+    heatmapGL({
+      xKey: 'month',
+      yKey: 'month',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+  const salesBar = () => bar('sales', {label: 'Sales', color: '#ff0000'});
+  const salesLine = () => line('sales', {label: 'Sales', color: '#ff0000'});
+
+  /** Hovers Feb on a chart of `defs` and counts the markers drawn. */
+  function hoverChart(
+    defs: SeriesDef[],
+    overrides: Partial<ChartContext> = {},
+  ) {
+    const resolved = new Map<string, ResolvedPoint[]>();
+    defs.forEach((def, i) => {
+      def._uid = `${i}:${def.key}`;
+      resolved.set(def._uid, def.dataKeys.length ? SALES_POINTS : []);
+    });
+    const harness = makeHarness({resolved, ...overrides});
+    const {container} = renderTooltip(harness, {series: defs});
+    harness.dispatch({
+      x: SALES_POINTS[1].px,
+      y: 100,
+      nearest: {...SALES_POINTS[1], seriesKey: defs[0]._uid!},
+      active: false,
+    });
+    return {
+      crosshairs: container.querySelectorAll('line').length,
+      bands: container.querySelectorAll('rect').length,
+      dots: container.querySelectorAll('circle').length,
+    };
+  }
+
+  const none = {crosshairs: 0, bands: 0, dots: 0};
+
+  it('draws no marker on a chart with two heatmaps', () => {
+    expect(hoverChart([heatmap('profit'), heatmap('sales')])).toEqual(none);
+    expect(card().textContent).toBe('Feb');
+  });
+
+  it('draws no band beside a bar, and keeps the bar row', () => {
+    expect(hoverChart([salesBar(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no crosshair and no hover dot beside a line', () => {
+    expect(hoverChart([salesLine(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no marker for one heatmap on a continuous x scale', () => {
+    expect(
+      hoverChart([heatmap()], {
+        xScale: scaleLinear().domain([0, 2]).range([0, 500]),
+        data: DATA.map((d, i) => ({...d, month: i})),
+      }),
+    ).toEqual(none);
+  });
+
+  it('keeps the markers beside a custom series typed heatmapGL', () => {
+    const custom = makeSeries({
+      type: 'heatmapGL',
+      key: 'custom',
+      dataKeys: [],
+    });
+    expect(hoverChart([salesLine(), custom])).toEqual({
+      crosshairs: 1,
+      bands: 0,
+      dots: 1,
+    });
+  });
+});
+
 describe('ChartTooltip default layout', () => {
   it('shows the bare value for a chart with one series', () => {
     const harness = makeHarness();
@@ -868,6 +945,28 @@ describe('ChartTooltip hover indicators', () => {
     const highlight = container.querySelector('rect')!;
     expect(highlight).not.toBeNull();
     expect(Number(highlight.getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('reaches as far past a category band as a time-bar tint reaches past its group', () => {
+    const harness = makeHarness();
+    const {container} = renderTooltip(harness, {
+      series: [makeSeries({type: 'bar'})],
+    });
+    harness.dispatch(hoverAt(1));
+    const band = harness.ctx.xScale as ScaleBand<string>;
+    const left = band('Feb') ?? 0;
+    const expected = timeBarTint(
+      left + band.bandwidth() / 2,
+      band.bandwidth(),
+      [],
+      500,
+    );
+    const highlight = container.querySelector('rect')!;
+    expect(Number(highlight.getAttribute('x'))).toBeCloseTo(expected.x, 9);
+    expect(Number(highlight.getAttribute('width'))).toBeCloseTo(
+      expected.width,
+      9,
+    );
   });
 });
 

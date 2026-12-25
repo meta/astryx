@@ -51,7 +51,8 @@ references:
     "packages/charts/src/ChartTooltip.tsx",
     "packages/charts/src/tooltip.ts",
     "packages/charts/src/pointPick.ts",
-    "packages/charts/src/marks/heatmapGL.tsx"
+    "packages/charts/src/marks/heatmapGL.tsx",
+    "packages/charts/src/marks/heatmapHook.ts"
   ]
 }
 ```
@@ -182,6 +183,10 @@ missing cell's box. Keyboard access to cells is uncontracted.
 - `module:ChartTooltip/hoverTint` owns the tint's paint (DEC-2).
 - `module:Chart/heatmapCells` paints no cell for a missing value and owns the
   heatmap's hidden table; FR5 resolves the same missing value to "No data".
+- `packages/charts/src/marks/heatmapHook.ts` is the realm slot that the
+  `heatmapGL()` factory fills. ChartTooltip finds a chart's built-in heatmaps,
+  and runs cell mode, only through it, so a chart without a heatmap ships no
+  cell-mode code.
 - `spec:AST-115` FR14 excepts cell mode: the card shows the row FR5 states, and
   the heatmap table shows its values as text. DEC-7 there names these.
 
