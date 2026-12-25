@@ -22,17 +22,31 @@ verified_by:
   ]
 modules: [module:Dialog/DialogHeader]
 families: [family:overlay-dismissal]
-design_specs: []
+design_specs:
+  [
+    design:reduced-motion/DR1,
+    design:reduced-motion/DR2,
+    design:reduced-motion/DR4,
+    design:reduced-motion/DR3,
+  ]
 architecture:
   [
     architecture:interaction-modality,
     architecture:layer-runtime,
     architecture:public-component-api,
     architecture:react-component-runtime,
+    architecture:interaction-modality/INV1,
   ]
 contributing: []
 system_specs:
-  [spec:AST-013, spec:AST-020, spec:AST-021, spec:AST-094/FR35, spec:AST-116]
+  [
+    spec:AST-013,
+    spec:AST-020,
+    spec:AST-021,
+    spec:AST-094/FR35,
+    spec:AST-116,
+    spec:AST-013/FR13,
+  ]
 ---
 
 # Dialog component contract
@@ -157,7 +171,7 @@ theming owners. FR9 sets the backdrop's appearance.
 | Contract     | Verification                                                                                                                                        | Representative states                                                                                                                            | Mutation or failure expectation                                                                                                                                                                                             | Audit section                |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
 | FR1–FR3, AR1 | shared modal-dialog binding in `Dialog.a11y.test.tsx` and `Dialog.a11y.chromium.spec.ts`; local DialogHeader focus tests                            | header default, explicit descendant, no request                                                                                                  | the shared contract fails when focus is applied before native modality, misses the declared target, or leaves the visible modal on native fallback                                                                          | audit:Dialog/accessibility   |
-| FR4, AR2     | shared modal-dialog browser binding plus the local unavailable-invoker close test                                                                   | external trigger, descendant mount focus, removed trigger                                                                                        | the shared contract records an exact current failure when descendant focus replaces the return owner; the local test keeps close safe after invoker removal                                                                 | audit:Dialog/behavior        |
+| FR4, AR2     | shared modal-dialog browser binding, the local unavailable-invoker close test, and the `Dialog.test.tsx` autoFocus opener cases                     | external trigger, descendant mount focus, removed trigger                                                                                        | the shared contract records an exact current failure when descendant focus replaces the return owner; the local tests keep close safe after invoker removal and fail when an autoFocus field replaces the opener            | audit:Dialog/behavior        |
 | AR2          | `Dialog.test.tsx` "unmounting while open" cases                                                                                                     | dialog rendered only while open and unmounted by its own action; removed with its view; focus moved elsewhere first; StrictMode                  | focus left on the page body after an open dialog unmounts, or focus pulled back from where the user moved it, fails                                                                                                         | audit:Dialog/behavior        |
 | AR4          | `Dialog.test.tsx` late-mounted DialogHeader naming cases, and the late `aria-label` case                                                            | header mounted after open, then removed; consumer `aria-labelledby` with a late header; an `aria-label` that arrives while the header is mounted | an unnamed dialog while its header title is mounted, a name left after the header leaves, or a consumer name replaced fails                                                                                                 | `audit:Dialog/accessibility` |
 | FR5          | inline Dialog tests                                                                                                                                 | DialogHeader and focusable children                                                                                                              | inline preview steals focus or invokes native modal methods                                                                                                                                                                 | audit:Dialog/behavior        |

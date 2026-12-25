@@ -10,6 +10,7 @@ export {
   Selector,
   type SelectorProps,
   type SelectorPresentation,
+  type SelectorRenderTriggerProps,
   type SelectorSize,
   type SelectorStatus,
   type SelectorStatusType,

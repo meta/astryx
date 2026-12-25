@@ -123,6 +123,7 @@
  * SYNC: When modified, update GestureHost.test.ts and README.md.
  */
 
+import {couldPanAlongMainAxis} from './nativeScroll';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {
   presentedElements,
@@ -3248,11 +3249,11 @@ export class GestureHost {
         if (input == null || touch.scroll == null) {
           return true;
         }
-        const dx = input.x - touch.startX;
-        const dy = input.y - touch.startY;
-        return Math.abs(dx) >= Math.abs(dy)
-          ? touch.scroll.canScroll(dx, 0)
-          : touch.scroll.canScroll(0, dy);
+        return couldPanAlongMainAxis(
+          touch.scroll,
+          input.x - touch.startX,
+          input.y - touch.startY,
+        );
       });
       if (taken.length > 0) {
         this.browserTook(taken, time);

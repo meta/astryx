@@ -8,7 +8,9 @@
  * jobs use this run), the flags, and a section with no prices in it.
  */
 
+import {readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
+import yaml from 'yaml';
 import impactLib from './ci-impact.js';
 
 const {
@@ -83,6 +85,63 @@ describe('diffWorkflow', () => {
     ]);
     expect(diff.triggersChanged).toBe(false);
   });
+
+  it('names a job whose name is an expression as the run reports it', () => {
+    const job = name => ({name, 'runs-on': 'ubuntu-latest', steps: [1]});
+    const diff = diffWorkflow(
+      {
+        on: {pull_request: {}},
+        jobs: {build: job(undefined), test: job('test')},
+      },
+      {
+        on: {pull_request: {}},
+        jobs: {
+          build: job(
+            "${{ needs.heavy-ci.outputs.deferred == 'true' && 'build (waiting for review)' || 'build' }}",
+          ),
+          test: job("${{ github.event_name == 'push' && 'test (ci)' }}"),
+        },
+      },
+    );
+    expect(diff.names.after).toEqual(['build', 'test']);
+  });
+
+  it("names the CI workflow's required jobs by the names their runs report", () => {
+    const ci = yaml.parse(
+      readFileSync(new URL('../../workflows/ci.yml', import.meta.url), 'utf8'),
+    );
+    const {names} = diffWorkflow(ci, ci);
+    expect(names.after).toEqual(
+      expect.arrayContaining([
+        'build',
+        'test',
+        'docsite-test',
+        'test-ui',
+        'test-node',
+        'pr-a11y',
+        'pr-interaction',
+        'Stable visual scout',
+        'pr-rtl',
+      ]),
+    );
+    expect(names.after.filter(name => name.includes('${{'))).toEqual([]);
+  });
+
+  it('keeps the literal text of a name that mixes text with a matrix expression', () => {
+    const job = name => ({name, 'runs-on': 'ubuntu-latest', steps: [1]});
+    const {names} = diffWorkflow(null, {
+      on: {pull_request: {}},
+      jobs: {
+        'pr-rtl-shard': job(
+          "pr-rtl (${{ matrix.package }}${{ matrix.parts > 1 && format(' {0}/{1}', matrix.part, matrix.parts) || '' }})",
+        ),
+        'visual-scout': job(
+          'Stable visual scout (${{ matrix.shard }}/${{ strategy.job-total }})',
+        ),
+      },
+    });
+    expect(names.after).toEqual(['pr-rtl', 'Stable visual scout']);
+  });
 });
 
 describe('describeWorkflow', () => {
@@ -110,7 +169,7 @@ describe('describeWorkflow', () => {
   });
 });
 
-describe('runner classes shared with the free-runner contract', () => {
+describe('runner classes shared with the standard-runner contract', () => {
   it('reads a variable with a default as unknown, never standard', () => {
     expect(
       runnerClass("${{ vars.LARGE_RUNNER || 'ubuntu-latest' }}").kind,

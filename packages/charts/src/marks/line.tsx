@@ -2,31 +2,23 @@
 
 /**
  * @file marks/line.tsx
- * @output Line series — self-contained resolve + render
+ * @output Line series — resolve + render through the shared line path helpers
  *
  * Missing / non-finite values become gaps (via d3's `.defined()`) instead of a
  * misleading drop to the baseline, and per-point dots are only drawn where the
  * point is finite.
  */
 
-import {
-  line as d3Line,
-  curveLinear,
-  curveMonotoneX,
-  curveNatural,
-  curveStep,
-} from 'd3-shape';
-import type {SeriesDef, ResolvedPoint} from '../types';
+import type {SeriesDef, ChartValueFormat} from '../types';
 import {seriesFill} from '../markColor';
-import {xPixel} from '../utils';
+import {
+  isFinitePoint,
+  linePath,
+  resolveLinePoints,
+  type CurveType,
+} from './linePath';
 
-const CURVES = {
-  linear: curveLinear,
-  monotone: curveMonotoneX,
-  natural: curveNatural,
-  step: curveStep,
-} as const;
-export type CurveType = keyof typeof CURVES;
+export type {CurveType};
 
 export interface LineOptions {
   color?: string;
@@ -39,11 +31,12 @@ export interface LineOptions {
   strokeWidth?: number;
   dots?: boolean;
   label?: string;
-}
-
-/** A point is drawable only when both of its plotted coordinates are finite. */
-function isFinitePoint(p: ResolvedPoint): boolean {
-  return Number.isFinite(p.px) && Number.isFinite(p.py);
+  /**
+   * How this series' values read in the tooltip and the hidden data table.
+   * It receives each value, empty values included, with the provider locale
+   * and calendar. A `null` or `undefined` result reads "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 export function line(dataKey: string, options: LineOptions = {}): SeriesDef {
@@ -63,37 +56,18 @@ export function line(dataKey: string, options: LineOptions = {}): SeriesDef {
     dataKeys: [dataKey],
     color,
     label: options.label ?? dataKey,
+    formatValue: options.formatValue,
     layout: dots ? {xOverhang: dotRadius} : {},
 
     resolve(ctx) {
-      const {data, xKey, xScale, yScale} = ctx;
-      const points: ResolvedPoint[] = [];
-      for (let i = 0; i < data.length; i++) {
-        const d = data[i];
-        const raw = d[dataKey];
-        const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN;
-        points.push({
-          px: xPixel(d, xKey, xScale),
-          py: yScale(v),
-          py0: yScale(0),
-          dataIndex: i,
-        });
-      }
-      return points;
+      return resolveLinePoints(ctx, dataKey);
     },
 
     render(resolved) {
       if (resolved.length === 0) {
         return null;
       }
-      const curveFactory = CURVES[curve] ?? curveLinear;
-      const pathGen = d3Line<ResolvedPoint>()
-        .defined(isFinitePoint)
-        .x(d => d.px)
-        .y(d => d.py)
-        .curve(curveFactory);
-
-      const pathD = pathGen(resolved) ?? '';
+      const pathD = linePath(resolved, curve);
       const strokeColor = seriesFill(seriesDef, color);
       return (
         <g>

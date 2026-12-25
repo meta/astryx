@@ -27,7 +27,8 @@ import {
   radiusVars,
   spacingVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
-import {monthlyData} from './_data';
+import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';
+import {monthlyData, monthlyRevenueData} from './_data';
 
 const styles = stylex.create({
   modal: {
@@ -47,34 +48,61 @@ const modalLayeringTheme = defineTheme({
   tokens: {'--color-accent': '#7c3aed'},
 });
 
+/**
+ * These examples show the chart's grouped tooltip, which lists the values at
+ * the x position nearest the pointer: the default card, a custom card body, and
+ * the hover indicator and hover dot options. Turn it on with the `tooltip` prop
+ * of `Chart`. See the bare-value card for one primary series and grouped rows
+ * for comparison.
+ */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Chrome/Tooltip',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
-function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
+type TooltipOptions = Pick<
+  ChartTooltipProps,
+  'placement' | 'hoverIndicator' | 'showHoverDots'
+>;
+
+function TooltipChart({
+  showLineDots = false,
+  tooltip = true,
+}: {
+  showLineDots?: boolean;
+  tooltip?: true | TooltipOptions;
+}) {
   const locale = useLocale();
   return (
     <Chart
       data={monthlyData}
       xKey="month"
       series={[
-        bar('revenue', {color: '#3b82f6', label: 'Revenue', stack: 'x'}),
-        bar('costs', {color: '#ef4444', label: 'Costs', stack: 'x'}),
+        bar('revenue', {
+          color: dataVars['--color-data-categorical-blue'],
+          label: 'Revenue',
+          stack: 'x',
+        }),
+        bar('costs', {
+          color: dataVars['--color-data-categorical-red'],
+          label: 'Costs',
+          stack: 'x',
+        }),
         line('trend', {
-          color: '#f59e0b',
+          color: dataVars['--color-data-categorical-orange'],
           label: 'Trend',
           dots: showLineDots,
         }),
       ]}
-      tooltip
+      tooltip={tooltip}
       grid={<ChartGrid />}
       axes={
         <>
           <ChartAxis position="bottom" />
-          <ChartAxis position="left" tickFormat={currency('$', locale)} />
+          <ChartAxis position="left" formatTick={currency('$', locale)} />
         </>
       }
       height={320}
@@ -84,13 +112,30 @@ function TooltipChart({showLineDots = false}: {showLineDots?: boolean}) {
 
 /** Hover the chart: a grouped tooltip shows every series value at that x, with a
  *  column highlight for bars and hover dots on lines. Today `placement`
- *  defaults to `'auto'`, which puts the card to the right of the hovered x and
- *  flips it left at the viewport edge; `'right'` and `'left'` pin the card to
- *  that side, and `'top'` centers it on the hovered x above the plot's top
- *  edge. Every value keeps the card inside the viewport. What placement should
- *  mean is ChartTooltip open question OQ1. */
-export const Default: StoryObj = {
-  render: () => <TooltipChart />,
+ *  defaults to `'auto'`, which prefers the right of the hovered x and flips
+ *  left at the viewport edge; `'right'` and `'left'` prefer that side, and
+ *  `'top'` centers the card on the hovered x above the plot's top edge. Every
+ *  placement uses the plot's top edge as its vertical origin before the card
+ *  is clamped to the viewport, so a preferred side is not guaranteed after
+ *  clamping, and a card larger than the viewport is not kept inside it. What
+ *  placement should mean is ChartTooltip open question OQ1. */
+export const Default: StoryObj<Required<TooltipOptions>> = {
+  args: {placement: 'auto', hoverIndicator: true, showHoverDots: true},
+  argTypes: {
+    placement: {
+      control: 'inline-radio',
+      options: ['auto', 'right', 'left', 'top'],
+    },
+    hoverIndicator: {control: 'boolean'},
+    showHoverDots: {control: 'boolean'},
+  },
+  parameters: {
+    controls: {
+      disable: false,
+      include: ['placement', 'hoverIndicator', 'showHoverDots'],
+    },
+  },
+  render: args => <TooltipChart tooltip={args} />,
   play: async ({canvasElement}) => {
     const hoveredMonth = 'Apr';
     const datum = monthlyData.find(row => row.month === hoveredMonth);
@@ -279,9 +324,10 @@ export const HoverIndicatorOff: StoryObj = {
 };
 
 /**
- * `tooltip.showHoverDots: false` removes the ring that marks the hovered point
- * on each line, area and dot series. Bars never get a ring. The card and the
- * column highlight stay.
+ * `tooltip.showHoverDots: false` removes the ring that marks the hovered point.
+ * Eligible points on line, area, dot and candlestick marks get a ring; bars,
+ * annotation marks and a missing value never do. The card and the column
+ * highlight stay.
  *
  * To check: hover any day. The card and the shaded column appear, but the
  * Resolved line has no ring at that day.
@@ -412,4 +458,45 @@ export const ModalLayering: StoryObj = {
     expect(layerRect.height).toBeGreaterThan(0);
     layer.removeEventListener('beforetoggle', recordToggle);
   },
+};
+
+/**
+ * In the default card, one resolved row on a chart with a single primary
+ * series shows the x value as its heading and a bare value below it, with no
+ * series label and no color swatch. There is only one value to read, so there
+ * are no rows to tell apart. A chart with two or more primary series labels
+ * every row, as in Default, even when only one of its rows resolves at the
+ * hovered x. Utility marks, such as a reference line, do not count as primary
+ * series. The series still sets the value format, here `currency('$')`. This
+ * is a fixed example, so its controls are off.
+ *
+ * To check: hover Apr. The card reads "Apr" and "$95.8K", with no "Revenue"
+ * label and no swatch.
+ */
+export const SingleSeries: StoryObj = {
+  name: 'Single series',
+  render: () => (
+    <Chart
+      data={monthlyRevenueData}
+      xKey="month"
+      series={[
+        line('revenue', {
+          label: 'Revenue',
+          formatValue: currency('$'),
+        }),
+      ]}
+      title="Monthly revenue"
+      subtitle="US dollars, January to December"
+      tooltip
+      grid={<ChartGrid />}
+      axes={
+        <>
+          <ChartAxis position="bottom" />
+          <ChartAxis position="left" formatTick={currency('$')} />
+        </>
+      }
+      height={320}
+    />
+  ),
+  parameters: {controls: {disable: true}},
 };

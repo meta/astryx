@@ -43,7 +43,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Stack, HStack, VStack, Grid, Toolbar, OverflowList, and ChatMessageList take a `gap` step: 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, or 10 (×4px). Carousel takes the steps from 0 to 4. For custom layouts, use the spacing tokens in StyleX.',
+          text: '`Stack`, `HStack`, `VStack`, `Grid`, `Toolbar`, `OverflowList`, and `ChatMessageList` take a `gap` step: 0, 0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, or 10 (×4px). `Carousel` takes the steps from 0 to 4. For custom layouts, use the spacing tokens in StyleX.',
         },
         {
           type: 'code',

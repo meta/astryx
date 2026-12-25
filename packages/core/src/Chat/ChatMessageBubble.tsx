@@ -17,7 +17,7 @@
  *   needs alignment without a visual boundary.
  * - For custom content (cards, attachments, citations) that should span
  *   the full message column instead of the default width cap, combine
- *   `ghost` with `width="100%"` (#2574).
+ *   `ghost` with `width="100%"`.
  * - Put `name` on the first bubble in a message, `metadata` on the last.
  * - For unbubbled messages, use ChatMessage's `name` and `metadata`
  *   props instead.

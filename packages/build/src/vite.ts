@@ -677,6 +677,10 @@ function listHtmlFiles(dir: string): string[] {
  * is left alone; a missing reference is inserted exactly once. A build with no
  * HTML at all — library mode — is left alone because its consumer imports the
  * CSS themselves.
+ *
+ * A relative `base` (`'./'` or `''`) makes Vite resolve each URL from the page
+ * that holds it. The link path then starts from the page's own folder, so a
+ * page in a nested folder reaches the same stylesheet as the root page.
  */
 function linkStylesheetsForEveryPage(
   outDir: string,
@@ -685,6 +689,7 @@ function linkStylesheetsForEveryPage(
 ): void {
   const pages = listHtmlFiles(outDir);
   if (pages.length === 0) return;
+  const isRelativeBase = base === '' || base.startsWith('.');
 
   for (const page of pages) {
     const html = fs.readFileSync(page, 'utf-8');
@@ -695,16 +700,26 @@ function linkStylesheetsForEveryPage(
 
     const links = missing
       .map(css => {
-        const href =
-          base.replace(/\/$/, '') +
-          '/' +
-          path.relative(outDir, css).split(path.sep).join('/');
+        const href = isRelativeBase
+          ? pathFromPage(page, css)
+          : base.replace(/\/$/, '') +
+            '/' +
+            path.relative(outDir, css).split(path.sep).join('/');
         return `<link rel="stylesheet" crossorigin href="${href}">`;
       })
       .join('\n    ');
 
     fs.writeFileSync(page, html.replace('</head>', `  ${links}\n  </head>`));
   }
+}
+
+/** A URL path from a page's folder to a file, `./` or `../` first, as Vite writes it. */
+function pathFromPage(page: string, file: string): string {
+  const relative = path
+    .relative(path.dirname(page), file)
+    .split(path.sep)
+    .join('/');
+  return relative.startsWith('../') ? relative : `./${relative}`;
 }
 
 /**

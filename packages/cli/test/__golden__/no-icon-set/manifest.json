@@ -40,8 +40,7 @@
           "full",
           "compact",
           "brief"
-        ],
-        "default": "<text>"
+        ]
       },
       {
         "flag": "--base <package>",
@@ -1290,7 +1289,6 @@
         "json": false,
         "available": true,
         "examples": [
-          "<text>",
           "<text>",
           "<text>",
           "<text>",

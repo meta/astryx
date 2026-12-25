@@ -4,7 +4,8 @@
 /**
  * @file SideNavHeadingAudit.a11y.chromium.spec.ts
  * @input Exact-head SideNav stories with a heading: a whole-heading link, a
- *   link with end content beside it, links plus a menu trigger, a whole menu
+ *   link with end content beside it, links plus a menu trigger (also in
+ *   AppShell's phone top bar), a whole menu
  *   trigger with its open menu, and a collapsed rail with a heading link and
  *   with a heading menu, in light and dark and both directions
  * @output Screenshots and fail-closed sensor receipts for the SideNavHeading
@@ -16,13 +17,17 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   test,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
+import {
+  checkAxe,
+  type CheckAxeOptions,
+  waitForSettledPage,
+} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -35,13 +40,20 @@ const EVIDENCE = path.resolve('test-results/side-nav-heading-audit-evidence');
 const LINK_STORY = 'core-sidenav--default';
 const END_CONTENT_STORY = 'core-sidenav--header-end-content-action';
 const LINKS_MENU_STORY = 'core-sidenav--suite-header';
+const APP_SHELL_STORY = 'core-sidenav--suite-header-in-app-shell';
 const MENU_STORY = 'core-sidenav--with-header-menu-items';
 const COLLAPSIBLE_STORY = 'core-sidenav--collapsible-sidebar';
 const COLLAPSED_MENU_STORY = 'core-sidenav--collapsed-header-menu';
 
 type Mode = 'light' | 'dark';
-/** Every case runs in the Storybook default theme. */
-type Theme = 'neutral';
+/**
+ * Every case runs in the Storybook default theme. The links-menu case also
+ * runs, left to right only, in butter and gothic: butter's suite line is the
+ * shortest (stone's matches it), and gothic's misses by the least. The
+ * phone top-bar case runs in matcha, whose suite link has the spacing there
+ * (y2k's matches it).
+ */
+type Theme = 'neutral' | 'butter' | 'gothic' | 'matcha';
 type Direction = 'ltr' | 'rtl';
 type Viewport = {width: number; height: number};
 type Check = (condition: boolean, message: string) => void;
@@ -59,6 +71,7 @@ type AuditCase = {
 };
 
 const DESKTOP = {width: 900, height: 700};
+const PHONE = {width: 390, height: 800};
 const TARGET = '.astryx-side-nav-heading';
 
 /**
@@ -84,22 +97,30 @@ const KNOWN: {
   {
     story: LINKS_MENU_STORY,
     rule: 'target-size',
-    within: `${TARGET} .astryx-link, ${MENU_HEADING_BUTTON} .astryx-link`,
-    reason: 'Open finding: a supporting-line link is shorter than 24 px.',
-  },
-  {
-    story: LINKS_MENU_STORY,
-    rule: 'aria-required-children',
-    within: '[popover] [role="menu"]',
-    reason: 'Story content: the menu holds list items, not menu items.',
-  },
-  {
-    story: LINKS_MENU_STORY,
-    rule: 'listitem',
-    within: '[popover] [role="menu"]',
-    reason: 'Story content: the menu holds list items, not menu items.',
+    within: `${TARGET} .astryx-link`,
+    reason:
+      'axe measures the suite link box, not its hit layer; checkTargetSpacing measures the hit regions.',
   },
 ];
+
+/** axe options: a KNOWN failure of `story` is excused with its reason. */
+function axeOptions(page: Page, story: string): CheckAxeOptions {
+  return {
+    except: async ({rule, target}) => {
+      const known = KNOWN.find(
+        item => item.story === story && item.rule === rule,
+      );
+      const isKnown =
+        known != null &&
+        (await page.evaluate(
+          ([selector, within]) =>
+            document.querySelector(selector)?.closest(within) != null,
+          [target, known.within] as const,
+        ));
+      return isKnown ? known.reason : false;
+    },
+  };
+}
 
 test.describe.configure({retries: 0});
 
@@ -115,6 +136,24 @@ interface StorybookPreviewWindow extends Window {
 
 async function settle(page: Page) {
   await holdMotionStill(page);
+  // holdMotionStill stops CSS motion only. The Reduce Motion cross-fade runs
+  // on the Web Animations API with a copy of the part, so wait until each
+  // finite animation ends and its copy is gone. An infinite animation is not
+  // waited for, and a finite one that runs past 2 s fails the audit.
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter(animation =>
+        Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+      )
+      .map(async animation => animation.finished.catch(() => undefined));
+    const limit = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error('settle: an animation still runs after 2 s'));
+      }, 2000);
+    });
+    await Promise.race([Promise.all(running), limit]);
+  });
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
@@ -132,6 +171,9 @@ async function pageSensors(page: Page) {
         document.documentElement.getAttribute('data-theme') ??
         document.documentElement.style.getPropertyValue('color-scheme'),
       direction: root == null ? null : getComputedStyle(root).direction,
+      theme: document
+        .querySelector('[data-astryx-theme]')
+        ?.getAttribute('data-astryx-theme'),
       viewport: {width: innerWidth, height: innerHeight},
       dpr: devicePixelRatio,
       fonts: document.fonts.status,
@@ -140,40 +182,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check, story: string) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      const known = KNOWN.find(
-        item => item.story === story && item.rule === violation.id,
-      );
-      const isKnown =
-        known != null &&
-        (await page.evaluate(
-          ([selector, within]) =>
-            document.querySelector(selector)?.closest(within) != null,
-          [target, known.within] as const,
-        ));
-      if (isKnown) {
-        excepted.push(`${line} (${known.reason})`);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
 }
 
 /** The heading block: its target count, interactive parts and geometry. */
@@ -320,12 +328,169 @@ async function checkFocusRing(
   return ring;
 }
 
+/**
+ * The suite link is shorter than 24 px in these themes, and its 24 px circle
+ * meets the heading link: a recorded gap in `component:SideNavHeading` AR3.
+ */
+const TARGET_SPACING_GAP: Theme[] = ['butter', 'gothic'];
+
+/**
+ * WCAG 2.2 SC 2.5.8 for every link and button in the heading. A point is
+ * sampled every 0.25 px down and 1 px across the heading, and each target's
+ * hit region is the box of the points that land on it, so a pseudo-element
+ * hit layer and the rail's clipping count as a pointer sees them. A target
+ * under 24 px passes only if a 24 px circle centred on its region meets no
+ * other target's region and no other undersized target's circle.
+ */
+async function checkTargetSpacing(page: Page, check: Check, theme: Theme) {
+  const result = await page.locator(TARGET).evaluate(root => {
+    const near = root.getBoundingClientRect();
+    const targets = Array.from(
+      document.querySelectorAll<HTMLElement>('a[href], button'),
+    ).filter(element => {
+      const box = element.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.bottom > near.top - 40 &&
+        box.top < near.bottom + 40
+      );
+    });
+    const regions = new Map<
+      HTMLElement,
+      {left: number; top: number; right: number; bottom: number}
+    >();
+    for (let y = near.top - 30; y < near.bottom + 30; y += 0.25) {
+      for (let x = near.left - 30; x < near.right + 30; x += 1) {
+        const hit = document.elementFromPoint(x, y);
+        const target = hit && targets.find(element => element.contains(hit));
+        if (!target) {
+          continue;
+        }
+        const region = regions.get(target) ?? {
+          left: x,
+          top: y,
+          right: x,
+          bottom: y,
+        };
+        region.left = Math.min(region.left, x);
+        region.top = Math.min(region.top, y);
+        region.right = Math.max(region.right, x + 1);
+        region.bottom = Math.max(region.bottom, y + 0.25);
+        regions.set(target, region);
+      }
+    }
+    const items = Array.from(regions, ([element, region]) => ({
+      name: `${element.tagName.toLowerCase()} "${(
+        element.getAttribute('aria-label') ??
+        element.textContent ??
+        ''
+      ).trim()}"`,
+      ...region,
+      width: region.right - region.left,
+      height: region.bottom - region.top,
+    }));
+    const isUndersized = (item: (typeof items)[number]) =>
+      item.width < 24 || item.height < 24;
+    const centre = (item: (typeof items)[number]) => ({
+      x: (item.left + item.right) / 2,
+      y: (item.top + item.bottom) / 2,
+    });
+    return items.map(item => {
+      if (!isUndersized(item)) {
+        return {
+          name: item.name,
+          width: item.width,
+          height: item.height,
+          meets: [],
+        };
+      }
+      const {x, y} = centre(item);
+      const meets = items
+        .filter(other => other !== item)
+        .filter(other => {
+          const nearestX = Math.max(other.left, Math.min(x, other.right));
+          const nearestY = Math.max(other.top, Math.min(y, other.bottom));
+          const toRegion = Math.hypot(nearestX - x, nearestY - y);
+          const otherCentre = centre(other);
+          const toCircle = Math.hypot(otherCentre.x - x, otherCentre.y - y);
+          return toRegion < 12 || (isUndersized(other) && toCircle < 24);
+        })
+        .map(other => other.name);
+      return {name: item.name, width: item.width, height: item.height, meets};
+    });
+  });
+  const failures = result.filter(item => item.meets.length > 0);
+  if (TARGET_SPACING_GAP.includes(theme)) {
+    // The recorded gap, exactly: only the suite link misses, and only
+    // against the heading link.
+    check(
+      failures.length === 1 &&
+        failures[0].name.includes('Suite Name') &&
+        failures[0].meets.length === 1 &&
+        failures[0].meets[0].includes('Product Name') &&
+        !failures[0].meets[0].startsWith('button'),
+      `target spacing differs from the recorded ${theme} gap: ${JSON.stringify(result)}`,
+    );
+  } else {
+    check(
+      failures.length === 0,
+      `targets under 24 px fail WCAG 2.2 2.5.8 spacing: ${JSON.stringify(failures)}`,
+    );
+  }
+  return result;
+}
+
 /** Start edge of a box in the given direction. */
 function startEdge(
   box: {left: number; right: number},
   direction: Direction,
 ): number {
   return direction === 'ltr' ? box.left : box.right;
+}
+
+/**
+ * Right after a collapse starts, while the Reduce Motion cross-fade shows a
+ * copy of the old rail: the copy is hidden from assistive technology and
+ * takes no focus, so the page still has the navigation landmarks it had. On
+ * a runner fast enough that the 200 ms fade ended before this reads the
+ * page, there is no copy to check: it says so and checks nothing.
+ */
+async function checkMidFade(
+  page: Page,
+  check: Check,
+  landmarks: number,
+): Promise<string> {
+  const fade = await page.evaluate(() => {
+    const copies = [
+      ...document.querySelectorAll<HTMLElement>('.astryx-side-nav'),
+    ].filter(nav => nav.closest('[inert]') != null);
+    const focusable = copies.flatMap(copy => [
+      ...copy.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      ),
+    ]);
+    for (const node of focusable) {
+      node.focus();
+    }
+    return {
+      copies: copies.length,
+      hidden: copies.every(
+        copy => copy.closest('[aria-hidden="true"]') != null,
+      ),
+      focusTaken: focusable.some(node => node === document.activeElement),
+    };
+  });
+  if (fade.copies === 0) {
+    return 'fade ended before check';
+  }
+  const during = await page.getByRole('navigation').count();
+  check(fade.hidden, 'the cross-fade copy is not aria-hidden');
+  check(!fade.focusTaken, 'the cross-fade copy takes focus');
+  check(
+    during === landmarks,
+    `${during} navigation landmarks mid-fade (was ${landmarks})`,
+  );
+  return 'checked';
 }
 
 const cases: AuditCase[] = [];
@@ -366,7 +531,7 @@ for (const mode of ['light', 'dark'] as const) {
         await page.mouse.up();
         await page.locator('body').focus();
         const ring = await checkFocusRing(page, check, link, 'heading link');
-        const axe = await checkAxe(page, check, LINK_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, LINK_STORY));
         await frame('focus-visible', {heading, ring, axe});
       },
     });
@@ -386,57 +551,96 @@ for (const mode of ['light', 'dark'] as const) {
           partNamed(heading, 'a', /My App/).length === 1,
           'heading link missing',
         );
-        const axe = await checkAxe(page, check, END_CONTENT_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, END_CONTENT_STORY),
+        );
         await frame('rest', {heading, axe});
       },
     });
 
-    cases.push({
-      ...base,
-      key: `links-menu__${mode}__${direction}`,
-      group: 'links-menu',
-      story: LINKS_MENU_STORY,
-      run: async (page, check, frame) => {
-        const heading = await readHeading(page);
-        checkOneTarget(check, heading);
-        check(
-          partNamed(heading, 'a', /^Suite Name$/).length === 1,
-          'suite link missing',
-        );
-        check(
-          partNamed(heading, 'a', /^Product Name$/).length === 2,
-          'icon link and heading link must both be named by the heading',
-        );
-        const chevrons = partNamed(heading, 'button', /Product Name/);
-        check(
-          chevrons.length === 1,
-          `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
-        );
-        const axe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('rest', {heading, axe});
+    const linksMenuThemes: Theme[] =
+      mode === 'light' && direction === 'ltr'
+        ? ['neutral', 'butter', 'gothic']
+        : ['neutral'];
+    if (mode === 'light' && direction === 'ltr') {
+      cases.push({
+        ...base,
+        theme: 'matcha',
+        viewport: PHONE,
+        key: `links-menu-app-shell__matcha__${mode}__${direction}`,
+        group: 'links-menu',
+        story: APP_SHELL_STORY,
+        run: async (page, check, frame) => {
+          // In the top bar the suite link's hit layer cannot grow upward, so
+          // its region must not grow into the heading row either.
+          const targetSpacing = await checkTargetSpacing(page, check, 'matcha');
+          await frame('rest', {targetSpacing});
+        },
+      });
+    }
+    for (const theme of linksMenuThemes) {
+      cases.push({
+        ...base,
+        theme,
+        key:
+          theme === 'neutral'
+            ? `links-menu__${mode}__${direction}`
+            : `links-menu__${theme}__${mode}__${direction}`,
+        group: 'links-menu',
+        story: LINKS_MENU_STORY,
+        run: async (page, check, frame) => {
+          const heading = await readHeading(page);
+          checkOneTarget(check, heading);
+          check(
+            partNamed(heading, 'a', /^Suite Name$/).length === 1,
+            'suite link missing',
+          );
+          check(
+            partNamed(heading, 'a', /^Product Name$/).length === 2,
+            'icon link and heading link must both be named by the heading',
+          );
+          const chevrons = partNamed(heading, 'button', /Product Name/);
+          check(
+            chevrons.length === 1,
+            `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
+          );
+          const axe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
+          const targetSpacing = await checkTargetSpacing(page, check, theme);
+          await frame('rest', {heading, axe, targetSpacing});
 
-        const chevron = page
-          .locator(TARGET)
-          .getByRole('button', {name: /Product Name/});
-        const ring = await checkFocusRing(page, check, chevron, 'chevron');
-        await frame('chevron-focus-visible', {ring});
-        await page.keyboard.press('Enter');
-        await settle(page);
-        const menu = await readMenu(page);
-        check(menu.open, 'Enter on the chevron does not open the menu');
-        check(!menu.dialog, 'menu is wrapped in a dialog');
-        check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-        const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
-        await frame('open', {menu, axe: openAxe});
-        await page.keyboard.press('Escape');
-        await settle(page);
-        check(!(await readMenu(page)).open, 'Escape does not close the menu');
-        check(
-          await chevron.evaluate(node => node === document.activeElement),
-          'Escape does not return focus to the chevron',
-        );
-      },
-    });
+          const chevron = page
+            .locator(TARGET)
+            .getByRole('button', {name: /Product Name/});
+          const ring = await checkFocusRing(page, check, chevron, 'chevron');
+          await frame('chevron-focus-visible', {ring});
+          await page.keyboard.press('Enter');
+          await settle(page);
+          const menu = await readMenu(page);
+          check(menu.open, 'Enter on the chevron does not open the menu');
+          check(!menu.dialog, 'menu is wrapped in a dialog');
+          check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
+          const openAxe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
+          await frame('open', {menu, axe: openAxe});
+          await page.keyboard.press('Escape');
+          await settle(page);
+          check(!(await readMenu(page)).open, 'Escape does not close the menu');
+          check(
+            await chevron.evaluate(node => node === document.activeElement),
+            'Escape does not return focus to the chevron',
+          );
+        },
+      });
+    }
 
     cases.push({
       ...base,
@@ -454,7 +658,7 @@ for (const mode of ['light', 'dark'] as const) {
           .locator(TARGET)
           .getByRole('button', {name: /Product Name/});
         check((await chevron.count()) === 1, 'named chevron missing');
-        const axe = await checkAxe(page, check, MENU_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, MENU_STORY));
         await frame('rest', {heading, axe});
 
         const ring = await checkFocusRing(page, check, chevron, 'chevron');
@@ -487,7 +691,11 @@ for (const mode of ['light', 'dark'] as const) {
             menu.box.top < heading.box.bottom,
           'expanded menu does not overlap the block',
         );
-        const openAxe = await checkAxe(page, check, MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, MENU_STORY),
+        );
         await frame('open', {menu, ring, axe: openAxe});
         await page.keyboard.press('Escape');
         await settle(page);
@@ -505,7 +713,9 @@ for (const mode of ['light', 'dark'] as const) {
       group: 'collapsed-link',
       story: COLLAPSIBLE_STORY,
       run: async (page, check, frame) => {
+        const landmarks = await page.getByRole('navigation').count();
         await page.getByRole('button', {name: 'Collapse sidebar'}).click();
+        const midFade = await checkMidFade(page, check, landmarks);
         await page.mouse.move(0, 0);
         await settle(page);
         const heading = await readHeading(page);
@@ -515,8 +725,12 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed heading ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed link shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSIBLE_STORY);
-        await frame('collapsed', {heading, axe});
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSIBLE_STORY),
+        );
+        await frame('collapsed', {heading, axe, midFade});
       },
     });
 
@@ -533,12 +747,18 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed trigger ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed trigger shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('rest', {heading, axe});
 
         const trigger = page.locator(TARGET);
         const ring = await checkFocusRing(page, check, trigger, 'trigger');
         await settle(page);
+        // The trigger's tooltip opens on this focus; its code may still load.
+        await waitForSettledPage(page, {open: '[role="tooltip"]'});
         const tooltip = await page.evaluate(() => {
           // The rail's items have tooltips too; take the visible heading one.
           const tip = [...document.querySelectorAll('[role="tooltip"]')].find(
@@ -578,7 +798,11 @@ for (const mode of ['light', 'dark'] as const) {
           menu.focused?.role === 'menuitem',
           `focus after Enter ${JSON.stringify(menu.focused)}`,
         );
-        const openAxe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('open', {menu, axe: openAxe});
         await page.keyboard.press('Enter');
         await settle(page);
@@ -696,6 +920,7 @@ async function runCase(page: Page, item: AuditCase) {
     sensors = await pageSensors(page);
     check(!sensors.storybookError, 'storybook error display');
     check(sensors.mode === item.mode, `mode ${sensors.mode}`);
+    check(sensors.theme === item.theme, `theme ${sensors.theme}`);
     check(
       sensors.direction === item.direction,
       `direction ${sensors.direction}`,

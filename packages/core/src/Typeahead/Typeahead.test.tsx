@@ -49,6 +49,7 @@ import {Typeahead} from './Typeahead';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {BaseTypeahead} from './BaseTypeahead';
+import {OpeningQueryContext} from './OpeningQueryContext';
 import {
   BusyIndicatorLaneProvider,
   createBusyIndicatorLane,
@@ -3794,5 +3795,48 @@ describe('BaseTypeahead Enter before the typed text is searched', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0][0]).toMatchObject({label: 'Apple'});
     await act(async () => finish([]));
+  });
+});
+
+describe('Typeahead opening query (component:Typeahead FR14)', () => {
+  it('mounts an empty field with its input holding the opening query, searched once focused', async () => {
+    const search = vi.fn(fruitSource.search);
+    render(
+      <OpeningQueryContext value="app">
+        <Typeahead
+          label="Fruit"
+          searchSource={{...fruitSource, search}}
+          value={null}
+          onChange={() => {}}
+          debounceMs={0}
+        />
+      </OpeningQueryContext>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Fruit'});
+    expect(input).toHaveValue('app');
+    act(() => input.focus());
+    await screen.findByRole('option', {name: 'Apple', hidden: true});
+    expect(search).toHaveBeenLastCalledWith('app', expect.anything());
+  });
+
+  it('keeps the Token of a field that mounts with a value and reads no opening query', async () => {
+    const search = vi.fn(fruitSource.search);
+    render(
+      <OpeningQueryContext value="app">
+        <Typeahead
+          label="Fruit"
+          searchSource={{...fruitSource, search}}
+          value={fruits[1]}
+          onChange={() => {}}
+          debounceMs={0}
+        />
+      </OpeningQueryContext>,
+    );
+    const input = screen.getByRole('combobox', {name: 'Fruit'});
+    expect(input).toHaveValue('');
+    expect(screen.getByText(fruits[1].label, VISIBLE)).toBeInTheDocument();
+    act(() => input.focus());
+    await act(async () => {});
+    expect(search).not.toHaveBeenCalled();
   });
 });

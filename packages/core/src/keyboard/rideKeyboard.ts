@@ -68,8 +68,8 @@ export function rideKeyboard(
     return null;
   }
   // Under Reduce Motion nothing travels. The animator's default cross-fades
-  // the element to its new place on a touch screen, and elsewhere moves it at
-  // once. An entrance lands it at once and fades it in.
+  // the element to its new place, on every pointer. An entrance lands it at
+  // once and fades it in.
   const options = entrance
     ? {at: transition.start, crossfadeAs: 'entrance' as const}
     : {at: transition.start};

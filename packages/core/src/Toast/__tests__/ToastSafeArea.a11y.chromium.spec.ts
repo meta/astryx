@@ -4,9 +4,9 @@
  * @file ToastSafeArea.a11y.chromium.spec.ts
  * @input The Default story on an iPhone-sized page in Chromium, whose DevTools
  *   protocol emulates the bottom safe-area inset (34 px in portrait).
- * @output Tests that a bottom toast sits its 16 px gap above that inset. Under a
- *   finger it clears 34 px even with no reported inset. With a mouse and no
- *   inset the gap is 16 px.
+ * @output Tests that a bottom toast sits its 16 px gap above that inset, and
+ *   that with no inset the gap is 16 px under a finger and a mouse alike:
+ *   only iOS and iPadOS add the 34 px floor, which Chromium is not.
  * @position Chromium only: Playwright's WebKit has no safe-area emulation.
  */
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
@@ -83,11 +83,11 @@ test('a bottom toast sits its 16 px gap above the bottom safe-area inset', async
   expect(await bottomGap(page)).toBeCloseTo(34 + GAP, 0);
 });
 
-test('under a finger with no reported inset, a bottom toast still clears 34 px', async ({
+test('under a finger with no reported inset, a bottom toast keeps its 16 px gap off iOS', async ({
   page,
 }) => {
   await emulateBottomInset(page, 0);
-  expect(await bottomGap(page)).toBeCloseTo(34 + GAP, 0);
+  expect(await bottomGap(page)).toBeCloseTo(GAP, 0);
 });
 
 test('a bottom inset above 34 px adds its own size', async ({page}) => {

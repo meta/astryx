@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/core",
-  "version": "0.7.18",
+  "version": "0.7.36",
   "displayName": "Astryx Core",
   "description": "The Astryx component library: accessible, themeable React components with built-in spacing, dark mode, and StyleX styling.",
   "author": "Meta Open Source",
@@ -284,6 +284,11 @@
       "types": "./dist/CodeBlock/index.d.ts",
       "default": "./dist/CodeBlock/index.js"
     },
+    "./CodeDiff": {
+      "source": "./src/CodeDiff/index.ts",
+      "types": "./dist/CodeDiff/index.d.ts",
+      "default": "./dist/CodeDiff/index.js"
+    },
     "./Collapsible": {
       "source": "./src/Collapsible/index.ts",
       "types": "./dist/Collapsible/index.d.ts",
@@ -293,6 +298,11 @@
       "source": "./src/CommandPalette/index.ts",
       "types": "./dist/CommandPalette/index.d.ts",
       "default": "./dist/CommandPalette/index.js"
+    },
+    "./CommentPin": {
+      "source": "./src/CommentPin/index.ts",
+      "types": "./dist/CommentPin/index.d.ts",
+      "default": "./dist/CommentPin/index.js"
     },
     "./ComplexSelector": {
       "source": "./src/ComplexSelector/index.ts",
@@ -449,6 +459,11 @@
       "types": "./dist/List/index.d.ts",
       "default": "./dist/List/index.js"
     },
+    "./ListInput": {
+      "source": "./src/ListInput/index.ts",
+      "types": "./dist/ListInput/index.d.ts",
+      "default": "./dist/ListInput/index.js"
+    },
     "./Markdown": {
       "source": "./src/Markdown/index.ts",
       "types": "./dist/Markdown/index.d.ts",
@@ -553,6 +568,11 @@
       "source": "./src/SelectableCard/index.ts",
       "types": "./dist/SelectableCard/index.d.ts",
       "default": "./dist/SelectableCard/index.js"
+    },
+    "./SelectableCardGroup": {
+      "source": "./src/SelectableCardGroup/index.ts",
+      "types": "./dist/SelectableCardGroup/index.d.ts",
+      "default": "./dist/SelectableCardGroup/index.js"
     },
     "./Selector": {
       "source": "./src/Selector/index.ts",
@@ -693,6 +713,11 @@
       "source": "./src/TopNav/index.ts",
       "types": "./dist/TopNav/index.d.ts",
       "default": "./dist/TopNav/index.js"
+    },
+    "./TransferList": {
+      "source": "./src/TransferList/index.ts",
+      "types": "./dist/TransferList/index.d.ts",
+      "default": "./dist/TransferList/index.js"
     },
     "./TreeList": {
       "source": "./src/TreeList/index.ts",
@@ -854,6 +879,11 @@
       "types": "./dist/internal/reorderHandle.stylex.d.ts",
       "default": "./dist/internal/reorderHandle.stylex.js"
     },
+    "./internal/scrollbarPresentation.stylex": {
+      "source": "./src/internal/scrollbarPresentation.stylex.ts",
+      "types": "./dist/internal/scrollbarPresentation.stylex.d.ts",
+      "default": "./dist/internal/scrollbarPresentation.stylex.js"
+    },
     "./internal/touchHitArea.stylex": {
       "source": "./src/internal/touchHitArea.stylex.ts",
       "types": "./dist/internal/touchHitArea.stylex.d.ts",
@@ -914,6 +944,21 @@
       "types": "./dist/internal/committed-ref.d.ts",
       "default": "./dist/internal/committed-ref.js"
     },
+    "./internal/text-direction": {
+      "source": "./src/internal/text-direction.ts",
+      "types": "./dist/internal/text-direction.d.ts",
+      "default": "./dist/internal/text-direction.js"
+    },
+    "./internal/characters": {
+      "source": "./src/internal/characters.ts",
+      "types": "./dist/internal/characters.d.ts",
+      "default": "./dist/internal/characters.js"
+    },
+    "./internal/outside-press": {
+      "source": "./src/internal/outside-press.ts",
+      "types": "./dist/internal/outside-press.d.ts",
+      "default": "./dist/internal/outside-press.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
@@ -933,8 +978,6 @@
   "files": [
     "dist",
     "src",
-    "scripts/postinstall.mjs",
-    "scripts/agent-doc-state.mjs",
     "locales",
     "docs.mjs",
     "groups.doc.mjs",
@@ -956,7 +999,6 @@
   ],
   "scripts": {
     "prepack": "pnpm build",
-    "postinstall": "node scripts/postinstall.mjs",
     "build": "node ../../scripts/clean-dist.mjs && pnpm build:i18n && pnpm build:esm && tsc --project tsconfig.build.json && node ../../scripts/add-declaration-extensions.mjs && pnpm build:css && node ../../scripts/check-no-dev-jsx.mjs && node ../../scripts/check-fully-specified.mjs",
     "build:i18n": "node ../../scripts/generate-i18n-runtime.mjs && node scripts/build-pseudo-locale.mjs",
     "build:esm": "babel src --out-dir dist --extensions .ts,.tsx --out-file-extension .js --ignore \"**/*.test.ts,**/*.test.tsx,**/__tests__/**,**/*.perf.test.*,**/*.doc.mjs,**/*.d.ts,**/*.css,**/*.css.d.ts\" --config-file ./babel.config.json",
@@ -988,10 +1030,9 @@
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/babel__core": "^7.20.5",
+    "intl-messageformat": "^11.2.9",
+    "next": "16.5.2",
     "tailwindcss": "^4.3.2",
     "temporal-polyfill": "^1.0.6"
-  },
-  "dependencies": {
-    "intl-messageformat": "^11.2.9"
   }
 }

@@ -105,14 +105,14 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                          | Basis                                   |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| FR1 | When supported and idle, the control is an enabled, icon-only ghost Button with the microphone icon, named by `label` or the translated start label, that calls `dictation.toggle` when activated. | Current source and tests                |
-| FR2 | While listening, the Button is named by `label` or the translated stop label and shows no icon, and five bars, hidden from assistive technology, scale with the supplied `bands`.                  | Current source and tests                |
-| FR3 | When dictation is unsupported, the control renders nothing; with `isHiddenWhenUnsupported={false}` it renders a disabled Button.                                                                   | Current source and tests                |
-| FR4 | The bars use `--color-accent`, blending toward `--color-error` as `volume` passes the clipping threshold, so a theme retints both ends (`architecture:theme-tokens` INV3).                         | Current source and tests                |
-| FR5 | `ref`, DOM, data, and ARIA props, `className`, `style`, and `xstyle` reach the wrapper span, which carries the `chat-dictation-button` target; `size` sizes the Button and the bars together.      | Current source and tests                |
-| FR6 | Under reduced motion the bars change scale and color at once, with no transition.                                                                                                                  | `design:reduced-motion`; current source |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                              | Basis                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| FR1 | When supported and idle, the control is an enabled, icon-only ghost Button with the microphone icon, named by `label` or the translated start label, that calls `dictation.toggle` when activated.                                                                                                                     | Current source and tests                |
+| FR2 | While listening, the Button is named by `label` or the translated stop label and shows no icon, and five bars, hidden from assistive technology, scale with the supplied `bands`.                                                                                                                                      | Current source and tests                |
+| FR3 | When dictation is unsupported, the control renders nothing; with `isHiddenWhenUnsupported={false}` it renders a disabled Button.                                                                                                                                                                                       | Current source and tests                |
+| FR4 | The bars use `--color-accent`, blending toward `--color-error` as `volume` passes the clipping threshold, so a theme retints both ends (`architecture:theme-tokens` INV3).                                                                                                                                             | Current source and tests                |
+| FR5 | `ref`, DOM and data props, `className`, `style`, and `xstyle` reach the wrapper span, caller ARIA props reach its Button (`architecture:public-component-api` INV5; implementation gap: they reach the wrapper span), which carries the `chat-dictation-button` target; `size` sizes the Button and the bars together. | Current source and tests                |
+| FR6 | Under reduced motion the bars change scale and color at once, with no transition.                                                                                                                                                                                                                                      | `design:reduced-motion`; current source |
 
 ### Allowed variation
 
@@ -187,7 +187,7 @@ Read from source, with no focused test yet:
 - FR2: no icon while listening, the bars scaling with `bands`, and the
   caller's `label` while listening.
 - FR4: the plain accent below the clipping threshold.
-- FR5: ARIA props reaching the wrapper, `className`, `style`, and `xstyle` composing on the wrapper, the
+- FR5: ARIA props reaching the wrapper (the FR5 implementation gap), `className`, `style`, and `xstyle` composing on the wrapper, the
   `chat-dictation-button` target, and `sm` sizing.
 - FR6: the reduced-motion transition removal.
 

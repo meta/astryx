@@ -10,7 +10,8 @@
  *   than trusted.
  * @input --output <file> --registry <file> --candidate <id> --check --json
  * @output Readiness report JSON (schema v1) and the derived Storybook
- *   registry. Exits 1 in `--check` mode when a manifest claim is contradicted.
+ *   registry. Exits 1 in `--check` mode when a manifest claim is contradicted,
+ *   and 0 with a note when the manifest lists no candidate.
  * @position Run locally via `pnpm lab:readiness`, and in CI to keep the
  *   committed report honest. Replaces the ad-hoc report that was generated
  *   from an unlanded working tree and could never be reproduced.
@@ -292,17 +293,44 @@ function writeJSON(repoRoot, relPath, value) {
   return abs;
 }
 
-function main() {
-  const only = getArg('candidate');
-  const candidates = only
-    ? CANDIDATES.filter(c => c.id === only)
-    : CANDIDATES;
+/**
+ * The candidates to audit: every manifest candidate, or the one `only` names.
+ * An empty manifest has nothing to audit, which is not an error; a name that
+ * matches no candidate is.
+ */
+export function selectCandidates(all, only) {
+  if (only == null) {
+    return all.length === 0
+      ? {
+          candidates: [],
+          note: 'No lab graduation candidates in the manifest; nothing to audit.',
+        }
+      : {candidates: all};
+  }
+  const candidates = all.filter(c => c.id === only);
+  return candidates.length === 0
+    ? {
+        candidates,
+        error: `No candidate matches "${only}". Known: ${all.map(c => c.id).join(', ')}`,
+      }
+    : {candidates};
+}
 
-  if (candidates.length === 0) {
-    console.error(
-      `No candidate matches "${only}". Known: ${CANDIDATES.map(c => c.id).join(', ')}`,
-    );
+function main() {
+  const {candidates, note, error} = selectCandidates(
+    CANDIDATES,
+    getArg('candidate'),
+  );
+
+  if (error != null) {
+    console.error(error);
     process.exit(1);
+  }
+  if (note != null) {
+    console.log(note);
+    if (hasFlag('check')) {
+      return;
+    }
   }
 
   const report = buildReport(REPO_ROOT, candidates);
@@ -340,11 +368,7 @@ function main() {
       const candidate = CANDIDATES.find(cand => cand.id === c.id);
       if (!candidate) return [];
       return c.checks
-        .filter(
-          ch =>
-            ch.provenance === 'derived' &&
-            ch.state === PASSING_STATE,
-        )
+        .filter(ch => ch.provenance === 'derived' && ch.state === PASSING_STATE)
         .filter(ch => {
           const declared = candidate.declared?.[ch.key];
           return (
@@ -380,6 +404,10 @@ function main() {
   console.log(`Wrote ${path.relative(REPO_ROOT, registryPath)}`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }
