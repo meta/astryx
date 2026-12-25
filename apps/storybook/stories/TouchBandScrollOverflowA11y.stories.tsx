@@ -86,28 +86,32 @@ export const Cases: StoryObj = {
         <Fill height={300} />
         <Button label="Save" />
       </Area>
-      {/* A list row at the end whose own content sits 42 px past the row:
-          rows hold a caller's content, so that content stays reachable. */}
-      <Area id="row-offset">
-        <Fill height={120} />
-        <List>
-          <ListItem
-            label="Row"
-            onClick={noop}
-            endContent={
-              <span
-                data-overflow="1"
-                style={{
-                  position: 'relative',
-                  top: 42,
-                  display: 'inline-block',
-                }}>
-                Past the row
-              </span>
-            }
-          />
-        </List>
-      </Area>
+      {/* A list row at the end whose own content sits 42 px past the row.
+          No height: the area is as tall as its content, so the row ends at
+          the area's end. Rows hold a caller's content, so that content stays
+          reachable. */}
+      <div data-case="row-offset" style={{width: 300, marginBottom: 16}}>
+        <ScrollableArea label="row-offset">
+          <Fill height={120} />
+          <List>
+            <ListItem
+              label="Row"
+              onClick={noop}
+              endContent={
+                <span
+                  data-overflow="1"
+                  style={{
+                    position: 'relative',
+                    top: 42,
+                    display: 'inline-block',
+                  }}>
+                  Past the row
+                </span>
+              }
+            />
+          </List>
+        </ScrollableArea>
+      </div>
       <div data-case="row-ltr" style={{width: 300, marginBottom: 16}}>
         <ScrollableArea label="row-ltr" axis="inline">
           <div style={{display: 'flex'}}>
