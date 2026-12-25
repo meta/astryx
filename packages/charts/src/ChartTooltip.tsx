@@ -5,9 +5,10 @@
  * @output Chart tooltip. On a chart whose primary series are all dot marks
  *         (dot, dotGL, dotGLInteractive), a hovering mouse or pen gets the
  *         nearest eligible dot's tooltip, within the dot's radius plus 8 px.
- *         A chart with any other primary series, touch and a pen in contact
- *         show all series values at the hovered x-position. Composable: drop
- *         into `<Chart tooltip>` or render directly inside a chart.
+ *         A one-heatmap chart describes the hovered cell. Any other chart,
+ *         touch and a pen in contact show all series values at the hovered
+ *         x-position. Composable: drop into `<Chart tooltip>` or render
+ *         directly inside a chart.
  * @position Reads from ChartContext — must render inside an <Chart>.
  *
  * @example
@@ -67,8 +68,15 @@ import {
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
+import {DEFAULT_SERIES_COLOR, isUtilityMarkType} from './types';
 import {formatValueText} from './valueText';
 import {readHeatmapCells} from './marks/heatmapHook';
+import {
+  bandSteps,
+  cellPaintBox,
+  resolveHeatmapPairs,
+  stepAt,
+} from './marks/heatmapGL';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -161,6 +169,11 @@ const styles = stylex.create({
     opacity: 0.06,
     pointerEvents: 'none',
   },
+  cellTint: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
+  },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -190,6 +203,12 @@ const CARD_GAP = 8;
 interface PointIndexInputs extends EligibilityContext {
   readonly series: readonly SeriesDef[];
   readonly resolved: ReadonlyMap<string, ResolvedPoint[]>;
+}
+
+/** The hovered heatmap cell: its column and row categories. */
+interface CellPick {
+  readonly column: string;
+  readonly row: string;
 }
 
 /** Where a picked dot sits, for placing its card and highlight. */
@@ -305,15 +324,74 @@ export function HoverBand(box: TintBox) {
   );
 }
 
+/** A box in viewport px. */
+interface ViewportBox {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * Where a cell-mode card goes, beside the hovered cell's paint box. `auto`
+ * tries the inline-end side first: right of the box in a left-to-right
+ * region, left of it in a right-to-left one, and takes the other side when
+ * the card's far edge would pass the viewport margin. The card's top aligns
+ * with the box's top, moving up to stay above the bottom margin but never
+ * above the top margin. `top` centers the card above the box, or below it
+ * when it would start inside the top margin. The horizontal clamp of the
+ * grouped card then applies.
+ */
+export function placeCellCard(
+  box: ViewportBox,
+  cardWidth: number,
+  cardHeight: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  placement: ChartTooltipPlacement,
+  rightToLeft: boolean,
+): {x: number; y: number} {
+  const margin = CARD_GAP;
+  let x: number;
+  let y: number;
+  if (placement === 'top') {
+    x = (box.left + box.right) / 2 - cardWidth / 2;
+    y = box.top - CARD_GAP - cardHeight;
+    if (y < margin) {
+      y = box.bottom + CARD_GAP;
+    }
+  } else {
+    const rightX = box.right + CARD_GAP;
+    const leftX = box.left - CARD_GAP - cardWidth;
+    if (placement === 'right') {
+      x = rightX;
+    } else if (placement === 'left') {
+      x = leftX;
+    } else if (rightToLeft) {
+      x = leftX >= margin ? leftX : rightX;
+    } else {
+      x = rightX + cardWidth <= viewportWidth - margin ? rightX : leftX;
+    }
+    y = Math.max(
+      margin,
+      Math.min(box.top, viewportHeight - margin - cardHeight),
+    );
+  }
+  x = Math.max(margin, Math.min(x, viewportWidth - cardWidth - margin));
+  return {x, y};
+}
+
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
   xText,
   rows,
   labelRows,
+  swatches = true,
 }: {
   xText: string;
   rows: TooltipSeriesValue[];
   labelRows: boolean;
+  swatches?: boolean;
 }) {
   return (
     <VStack gap={2}>
@@ -326,10 +404,12 @@ const DefaultTooltipContent = memo(function DefaultTooltipContent({
         <VStack gap={2}>
           {rows.map((row, i) => (
             <HStack key={`${row.key}-${i}`} gap={2} vAlign="center">
-              <ChartSwatch
-                color={row.color}
-                variant={swatchVariantForType(row.type)}
-              />
+              {swatches && (
+                <ChartSwatch
+                  color={row.color}
+                  variant={swatchVariantForType(row.type)}
+                />
+              )}
               <Text type="supporting">{row.label}</Text>
               <Text type="supporting" weight="semibold">
                 {row.formattedValue}
@@ -367,6 +447,7 @@ export function ChartTooltip({
     width,
     height,
     formatXValue,
+    yBandScale,
   } = useChart();
   // The chart's own formatting context, so this tooltip and the chart's data
   // table agree under a nested provider.
@@ -389,6 +470,39 @@ export function ChartTooltip({
     () => chartSeries.some(s => readHeatmapCells(s) != null),
     [chartSeries],
   );
+  // Cell mode: on a chart whose only primary series is one built-in heatmap
+  // with both band scales, the tooltip describes the one cell whose steps
+  // hold the pointer. The steps and each pair's value are cached per layout,
+  // so a move costs one step lookup per axis.
+  const cellModel = useMemo(() => {
+    const primary = chartSeries.filter(s => !isUtilityMarkType(s.type));
+    const cells =
+      primary.length === 1 ? readHeatmapCells(primary[0]) : undefined;
+    if (!cells || !isBandScale(xScale) || !yBandScale) {
+      return null;
+    }
+    const columns = bandSteps(xScale);
+    const rows = bandSteps(yBandScale);
+    return {
+      def: primary[0],
+      cells,
+      columns,
+      rows,
+      columnIndex: new Map(columns.categories.map((c, i) => [c, i])),
+      rowIndex: new Map(rows.categories.map((r, i) => [r, i])),
+      ...resolveHeatmapPairs(data, cells, xScale),
+    };
+  }, [chartSeries, xScale, yBandScale, data]);
+  const isCellChart = cellModel != null;
+  const [cellPick, setCellPick] = useState<CellPick | null>(null);
+  const cellPickRef = useRef<CellPick | null>(null);
+  // Where the cell tint goes: above the heatmap's canvas, which paints over
+  // the chart's SVG, at the plot's top-left corner inside the chart's parent.
+  const [cellOverlay, setCellOverlay] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const cellPlacementStaleRef = useRef(true);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
   // definition in the same slot, or with the same key, is another series.
@@ -462,13 +576,14 @@ export function ChartTooltip({
   );
 
   // Syncs with the window's scroll and resize events: either moves the picked
-  // dot on screen, so the next point-mode move re-places the card once.
+  // dot or cell on screen, so the next move within it re-places the card once.
   useEffect(() => {
-    if (!isPointChart) {
+    if (!isPointChart && !isCellChart) {
       return;
     }
     const markStale = () => {
       pointPlacementStaleRef.current = true;
+      cellPlacementStaleRef.current = true;
     };
     window.addEventListener('scroll', markStale, {
       capture: true,
@@ -479,7 +594,7 @@ export function ChartTooltip({
       window.removeEventListener('scroll', markStale, {capture: true});
       window.removeEventListener('resize', markStale);
     };
-  }, [isPointChart]);
+  }, [isPointChart, isCellChart]);
 
   // The highlight's place above a WebGL overlay is set even when a custom
   // render leaves the card empty. A pick change commits before the browser
@@ -690,6 +805,46 @@ export function ChartTooltip({
       if (!card) {
         return;
       }
+      if (cellModel) {
+        const pick = cellPickRef.current;
+        const column = pick
+          ? cellModel.columnIndex.get(pick.column)
+          : undefined;
+        const row = pick ? cellModel.rowIndex.get(pick.row) : undefined;
+        if (!svg || column == null || row == null || cardHiddenRef.current) {
+          hideLayer();
+          return;
+        }
+        showLayer();
+        const layerHost = card.parentElement;
+        if (!layerHost) {
+          return;
+        }
+        const svgRect = svg.getBoundingClientRect();
+        const box = cellPaintBox(
+          cellModel.columns,
+          cellModel.rows,
+          column,
+          row,
+          cellModel.cells.cellGap,
+        );
+        const left = svgRect.left + margin.left + box.x;
+        const top = svgRect.top + margin.top + box.y;
+        const {x, y} = placeCellCard(
+          {left, top, right: left + box.width, bottom: top + box.height},
+          layerHost.offsetWidth,
+          layerHost.offsetHeight,
+          window.innerWidth,
+          window.innerHeight,
+          placement,
+          getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
+        );
+        cellPlacementStaleRef.current = false;
+        setCardPosition(current =>
+          current.x === x && current.y === y ? current : {x, y},
+        );
+        return;
+      }
       if (!svg || !e.nearest || cardHiddenRef.current) {
         hideLayer();
         return;
@@ -741,7 +896,7 @@ export function ChartTooltip({
         current.x === x && current.y === y ? current : {x, y},
       );
     },
-    [svgRef, margin, placement, hideLayer, showLayer],
+    [svgRef, margin, placement, hideLayer, showLayer, cellModel],
   );
 
   // Syncs with the browser's idle scheduler: builds the point index before
@@ -760,6 +915,36 @@ export function ChartTooltip({
   useEffect(() => {
     const unsub = onPointer((e: ChartPointerEvent) => {
       lastPointerEventRef.current = e;
+      if (cellModel) {
+        const column =
+          e.nearest == null ? null : stepAt(cellModel.columns, e.x);
+        const row = e.nearest == null ? null : stepAt(cellModel.rows, e.y);
+        const next =
+          column == null || row == null
+            ? null
+            : {
+                column: cellModel.columns.categories[column],
+                row: cellModel.rows.categories[row],
+              };
+        const previous = cellPickRef.current;
+        if (previous?.column === next?.column && previous?.row === next?.row) {
+          // A move within the hovered cell's steps changes nothing, unless a
+          // scroll or resize moved the cell on screen.
+          if (next != null && cellPlacementStaleRef.current) {
+            positionCard(e);
+          }
+          return;
+        }
+        cellPickRef.current = next;
+        if (next == null) {
+          cardHiddenRef.current = true;
+          hideLayer();
+        }
+        // The card ref callback places the card once React commits the new
+        // cell's content.
+        setCellPick(next);
+        return;
+      }
       const input = pointerInputRef?.current ?? null;
       // The tip and eraser bits (1 and 32) decide whether a pen touches the
       // surface. With no button pressed, a pressure above 0 also means
@@ -813,6 +998,9 @@ export function ChartTooltip({
     pointerInputRef,
     handlePointMove,
     hideLayer,
+    cellModel,
+    svgRef,
+    margin,
   ]);
 
   // ─── Derived data ──────────────────────────────────────────────────────
@@ -866,26 +1054,65 @@ export function ChartTooltip({
     [pointSeries, series],
   );
   const datum = activeIndex != null ? data[activeIndex] : undefined;
-  const xValue = datum?.[xKey];
+  // The hovered cell, while its column and row are still in the chart. Its
+  // row carries the pair's last finite value, or null for a missing cell.
+  const cell = useMemo(() => {
+    if (!cellModel || !cellPick) {
+      return null;
+    }
+    const column = cellModel.columnIndex.get(cellPick.column);
+    const row = cellModel.rowIndex.get(cellPick.row);
+    if (column == null || row == null) {
+      return null;
+    }
+    const {def, cells, pairs, firstRow} = cellModel;
+    const value = pairs.valueAt(cellPick.column, cellPick.row) ?? null;
+    const xIndex = firstRow.get(cellPick.column);
+    const seriesValue: TooltipSeriesValue = {
+      key: def.key,
+      label: cellPick.row,
+      color: def.color ?? def._resolvedColor ?? DEFAULT_SERIES_COLOR,
+      type: def.type,
+      value,
+      formattedValue: formatValueText(value, undefined, textContext),
+    };
+    return {
+      column,
+      row,
+      xValue: xIndex == null ? cellPick.column : data[xIndex][cells.xKey],
+      seriesValue,
+    };
+  }, [cellModel, cellPick, data, textContext]);
+  const hasContent = cell != null || datum != null;
+  const xValue = cell ? cell.xValue : datum?.[xKey];
 
   const seriesValues = useMemo(
     () =>
-      deriveTooltipSeriesValues(rowSeries, datum, resolvedKeys, textContext),
-    [rowSeries, datum, resolvedKeys, textContext],
+      cell
+        ? [cell.seriesValue]
+        : deriveTooltipSeriesValues(
+            rowSeries,
+            datum,
+            resolvedKeys,
+            textContext,
+          ),
+    [cell, rowSeries, datum, resolvedKeys, textContext],
   );
   // A custom render shows its own heading, so the x format does not run.
   const xText = useMemo(
     () =>
-      datum == null || render != null
+      !hasContent || render != null
         ? ''
         : formatValueText(xValue, formatXValue, textContext),
-    [datum, render, xValue, formatXValue, textContext],
+    [hasContent, render, xValue, formatXValue, textContext],
   );
   // A picked row is labelled by the chart's own series, which a composed
-  // tooltip may list only in part.
+  // tooltip may list only in part. A cell's row always names its row.
   const labelRows = useMemo(
-    () => hasMultiplePrimarySeries(isPointActive ? chartSeries : series),
-    [isPointActive, chartSeries, series],
+    () =>
+      cell != null ||
+      hasMultiplePrimarySeries(isPointActive ? chartSeries : series),
+    [cell, isPointActive, chartSeries, series],
   );
 
   // Hover dots — read from the resolved map at the hovered index.
@@ -1029,21 +1256,17 @@ export function ChartTooltip({
   // custom renderer is not invoked separately by the visibility synchronizer.
   // Keep it browser-only: the layer has no portal target during SSR.
   const cardContent =
-    typeof document === 'undefined' ||
-    activeIndex == null ||
-    datum == null ? null : render ? (
+    typeof document === 'undefined' || !hasContent ? null : render ? (
       render(xValue, seriesValues)
     ) : (
       <DefaultTooltipContent
         xText={xText}
         rows={seriesValues}
         labelRows={labelRows}
+        swatches={cell == null}
       />
     );
-  const isCardHidden =
-    activeIndex == null ||
-    datum == null ||
-    (render != null && cardContent == null);
+  const isCardHidden = !hasContent || (render != null && cardContent == null);
   const hasNativePopover =
     typeof HTMLElement !== 'undefined' &&
     typeof HTMLElement.prototype.showPopover === 'function';
@@ -1054,8 +1277,9 @@ export function ChartTooltip({
   // new card body. The second positioning pass measures that final body; later
   // moves within the same data point usually resolve to the existing state.
   useEffect(() => {
-    // Point mode opens, closes and places the card in its pointer handler.
-    if (isPointActive) {
+    // Point mode opens, closes and places the card in its pointer handler;
+    // cell mode does it in the card's ref callback.
+    if (isPointActive || isCellChart) {
       return;
     }
     cardHiddenRef.current = isCardHidden;
@@ -1070,6 +1294,7 @@ export function ChartTooltip({
     }
   }, [
     isPointActive,
+    isCellChart,
     isCardHidden,
     hoveredIndex,
     xValue,
@@ -1184,6 +1409,63 @@ export function ChartTooltip({
     placePointCard,
   ]);
 
+  // Cell mode opens, closes and places its card here, after React commits the
+  // card's final content, and moves the tint's origin when the plot moves.
+  // The callback changes with the cell, its content and the plot geometry, so
+  // React calls it again exactly then; a move within one cell commits
+  // nothing and does not call it.
+  const attachCard = useCallback(
+    (card: HTMLDivElement | null) => {
+      cardRef.current = card;
+      if (!card || !isCellChart) {
+        return;
+      }
+      cardHiddenRef.current = isCardHidden;
+      if (cellPick == null) {
+        hideLayer();
+        return;
+      }
+      const svg = svgRef.current;
+      const parent = svg?.parentElement;
+      if (svg && parent) {
+        const svgRect = svg.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        const overlay = {
+          left: svgRect.left + margin.left - parentRect.left,
+          top: svgRect.top + margin.top - parentRect.top,
+        };
+        setCellOverlay(current =>
+          current?.left === overlay.left && current.top === overlay.top
+            ? current
+            : overlay,
+        );
+      }
+      if (isCardHidden) {
+        hideLayer();
+        return;
+      }
+      const pointerEvent = lastPointerEventRef.current;
+      if (pointerEvent) {
+        positionCard(pointerEvent);
+      }
+    },
+    // `cell`, `xText`, `seriesValues` and `render` stand for the committed
+    // card content; `positionCard` changes with the plot geometry.
+    [
+      isCellChart,
+      isCardHidden,
+      cellPick,
+      cell,
+      xText,
+      seriesValues,
+      render,
+      svgRef,
+      margin,
+      hideLayer,
+      positionCard,
+    ],
+  );
+
   // ─── Render ────────────────────────────────────────────────────────────
   if (typeof document === 'undefined') {
     // SSR: no DOM portal target; band highlight + dots still render in SVG.
@@ -1226,15 +1508,52 @@ export function ChartTooltip({
         )
       : null;
 
+  const cellBox =
+    cell && cellModel
+      ? cellPaintBox(
+          cellModel.columns,
+          cellModel.rows,
+          cell.column,
+          cell.row,
+          cellModel.cells.cellGap,
+        )
+      : null;
+  const cellTint =
+    cellBox && hoverIndicator && cellOverlay && portalTarget
+      ? createPortal(
+          <svg
+            aria-hidden
+            {...stylex.props(
+              styles.ringOverlay,
+              styles.ringOverlayAt(
+                cellOverlay.left,
+                cellOverlay.top,
+                width,
+                height,
+              ),
+            )}>
+            <rect
+              x={cellBox.x}
+              y={cellBox.y}
+              width={cellBox.width}
+              height={cellBox.height}
+              {...stylex.props(styles.cellTint)}
+            />
+          </svg>,
+          portalTarget,
+        )
+      : null;
+
   return (
     <>
       {hoverIndicatorElement}
       {dots}
       {overlayRing}
+      {cellTint}
       {portalTarget
         ? createPortal(
             renderLayer(
-              <div ref={cardRef} role="tooltip">
+              <div ref={attachCard} role="tooltip">
                 {cardContent}
               </div>,
               {

@@ -14,6 +14,7 @@
  *           geometry for the real one).
  */
 
+import {Profiler} from 'react';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, it, expect, vi, type Mock} from 'vitest';
@@ -29,7 +30,7 @@ import {
   useLocale,
   useTranslator,
 } from '@astryxdesign/core';
-import {ChartTooltip} from './ChartTooltip';
+import {ChartTooltip, placeCellCard} from './ChartTooltip';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
 import {
   ChartBarShapeContext,
@@ -838,6 +839,500 @@ describe('ChartTooltip on a chart that holds a heatmap', () => {
       crosshairs: 1,
       bands: 0,
       dots: 1,
+    });
+  });
+});
+
+describe('ChartTooltip cell mode', () => {
+  // Three hours by two days on a 300 by 200 plot with no band padding: every
+  // step is 100 px, and the mark's default 1 px gap leaves a 99 px paint box.
+  const HOURS = ['9', '10', '11'];
+  const DAYS = ['Mon', 'Tue'];
+  const CELLS = [
+    {hour: '9', day: 'Mon', v: 1},
+    {hour: '10', day: 'Mon', v: 2},
+    {hour: '11', day: 'Mon', v: null},
+    {hour: '9', day: 'Tue', v: 4},
+    // A duplicate pair: the last finite value, 5, wins.
+    {hour: '10', day: 'Tue', v: 9},
+    {hour: '10', day: 'Tue', v: 5},
+  ];
+  const heat = (valueKey = 'v') =>
+    heatmapGL({
+      xKey: 'hour',
+      yKey: 'day',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+
+  function cellHarness(
+    series: SeriesDef[],
+    overrides: Partial<ChartContext> = {},
+  ) {
+    const resolved = new Map<string, ResolvedPoint[]>();
+    series.forEach((def, i) => {
+      def._uid = `${i}:${def.key}`;
+      resolved.set(def._uid, [{px: 50, py: 50, py0: 50, dataIndex: 0}]);
+    });
+    return makeHarness({
+      width: 300,
+      height: 200,
+      data: CELLS,
+      xKey: 'hour',
+      xScale: scaleBand<string>().domain(HOURS).range([0, 300]).padding(0),
+      yBandScale: scaleBand<string>().domain(DAYS).range([0, 200]).padding(0),
+      resolved,
+      ...overrides,
+    });
+  }
+
+  const at = (x: number, y: number): ChartPointerEvent => ({
+    x,
+    y,
+    nearest: {px: x, py: y, py0: y, dataIndex: 0, seriesKey: '0:heatmap-v'},
+    active: false,
+  });
+  const leave: ChartPointerEvent = {x: -1, y: -1, nearest: null, active: false};
+
+  const tints = () =>
+    Array.from(document.querySelectorAll('svg[aria-hidden="true"] rect')).map(
+      rect =>
+        ['x', 'y', 'width', 'height'].map(name =>
+          Number(rect.getAttribute(name)),
+        ),
+    );
+
+  function renderCells(
+    props: React.ComponentProps<typeof ChartTooltip> = {},
+    series: SeriesDef[] = [heat()],
+    overrides: Partial<ChartContext> = {},
+  ) {
+    const harness = cellHarness(series, overrides);
+    const view = renderTooltip(harness, {series, ...props});
+    return {harness, ...view};
+  }
+
+  describe('mode', () => {
+    it('describes the cell for one heatmap with both band scales', () => {
+      const {harness} = renderCells();
+      harness.dispatch(at(150, 50));
+      expect(card().textContent).toBe('10Mon2');
+    });
+
+    it.each([
+      ['a heatmap beside a bar', () => [bar('v', {label: 'V'}), heat()]],
+      ['two heatmaps', () => [heat('v'), heat('w')]],
+    ])('keeps the x-group card for %s', (_name, makeSeries) => {
+      const {harness} = renderCells({}, makeSeries());
+      harness.dispatch({
+        ...at(150, 50),
+        nearest: {...at(150, 50).nearest!, dataIndex: 1},
+      });
+      expect(card().textContent).not.toContain('Mon');
+      expect(tints()).toEqual([]);
+    });
+
+    it('keeps the x-group card without the row band scale', () => {
+      const {harness} = renderCells({}, [heat()], {yBandScale: undefined});
+      harness.dispatch({
+        ...at(150, 50),
+        nearest: {...at(150, 50).nearest!, dataIndex: 1},
+      });
+      expect(card().textContent).toBe('10');
+      expect(tints()).toEqual([]);
+    });
+
+    it('keeps the x-group card for a custom series typed heatmapGL', () => {
+      const custom = makeSeries({type: 'heatmapGL', key: 'c', dataKeys: []});
+      const {harness} = renderCells({}, [custom]);
+      harness.dispatch({
+        ...at(150, 50),
+        nearest: {...at(150, 50).nearest!, dataIndex: 1},
+      });
+      expect(card().textContent).toBe('10');
+      expect(tints()).toEqual([]);
+    });
+  });
+
+  describe('pick', () => {
+    it.each([
+      ['inside a cell', 150, 50, '10Mon2'],
+      ['in the gap left of a cell', 100.2, 50, '10Mon2'],
+      ['on the boundary shared by two columns', 200, 50, '11MonNo data'],
+      ['on the boundary shared by two rows', 50, 100, '9Tue4'],
+      ['on a duplicate pair', 150, 150, '10Tue5'],
+      ['on a pair with a null value', 250, 50, '11MonNo data'],
+      ['on a pair no row names', 250, 150, '11TueNo data'],
+    ])('%s', (_name, x, y, text) => {
+      const {harness} = renderCells();
+      harness.dispatch(at(x, y));
+      expect(card().textContent).toBe(text);
+    });
+
+    it.each([
+      ['past the last column', 300, 50],
+      ['below the last row', 50, 200],
+      ['above the plot', 50, -1],
+    ])('hovers no cell %s', (_name, x, y) => {
+      const {harness} = renderCells();
+      harness.dispatch(at(x, y));
+      expect(layerHost().style.display).toBe('none');
+      expect(tints()).toEqual([]);
+    });
+  });
+
+  describe('tint', () => {
+    it('tints the hovered paint box in the hover tint, above the canvas', () => {
+      const {harness} = renderCells();
+      harness.dispatch(at(150, 50));
+      expect(tints()).toEqual([[100.5, 0.5, 99, 99]]);
+      const rect = document.querySelector('svg[aria-hidden="true"] rect')!;
+      expect(getComputedStyle(rect).getPropertyValue('fill')).toBe(
+        'var(--color-tint-hover)',
+      );
+      expect(getComputedStyle(rect).getPropertyValue('opacity')).toBe('0.06');
+      // The overlay is outside the chart's SVG, so it paints above a canvas
+      // mounted over that SVG.
+      expect(rect.closest('svg')!.parentElement!.tagName).toBe('DIV');
+    });
+
+    it('tints a missing cell too', () => {
+      const {harness} = renderCells();
+      harness.dispatch(at(250, 150));
+      expect(tints()).toEqual([[200.5, 100.5, 99, 99]]);
+    });
+
+    it('draws no tint with hoverIndicator off', () => {
+      const {harness} = renderCells({hoverIndicator: false});
+      harness.dispatch(at(150, 50));
+      expect(card().textContent).toBe('10Mon2');
+      expect(tints()).toEqual([]);
+    });
+
+    it('draws no crosshair, band or hover dot', () => {
+      const {harness, container} = renderCells();
+      harness.dispatch(at(150, 50));
+      expect(container.querySelector('svg:not([aria-hidden]) line')).toBeNull();
+      expect(container.querySelectorAll('circle')).toHaveLength(0);
+      expect(
+        container.querySelector('svg:not([aria-hidden]) > g > rect'),
+      ).toBeNull();
+    });
+  });
+
+  describe('card', () => {
+    it('names the column, then the row without a swatch', () => {
+      const {harness} = renderCells({}, [heat()], {
+        formatXValue: value => `${String(value)}:00`,
+      });
+      harness.dispatch(at(150, 50));
+      expect(card().textContent).toBe('10:00Mon2');
+      expect(card().querySelector('svg')).toBeNull();
+    });
+
+    it('passes a custom render the column value and one row for the cell', () => {
+      const renderFn = vi.fn(() => <span>cell</span>);
+      const {harness} = renderCells({render: renderFn});
+      harness.dispatch(at(250, 50));
+      expect(renderFn).toHaveBeenLastCalledWith('11', [
+        {
+          key: 'heatmap-v',
+          label: 'Mon',
+          color: expect.any(String),
+          type: 'heatmapGL',
+          value: null,
+          formattedValue: 'No data',
+        },
+      ]);
+    });
+  });
+
+  describe('lifecycle', () => {
+    it('commits nothing for moves within one cell', () => {
+      let commits = 0;
+      const series = [heat()];
+      const harness = cellHarness(series);
+      render(
+        <Profiler id="t" onRender={() => commits++}>
+          <ChartHarness ctx={harness.ctx}>
+            <svg ref={harness.ctx.svgRef}>
+              <g>
+                <ChartTooltip series={series} />
+              </g>
+            </svg>
+          </ChartHarness>
+        </Profiler>,
+      );
+      act(() => harness.dispatch(at(150, 50)));
+      const settled = commits;
+      for (const [x, y] of [
+        [101, 1],
+        [199, 99],
+        [120, 60],
+        [180, 20],
+      ]) {
+        act(() => harness.dispatch(at(x, y)));
+      }
+      expect(commits).toBe(settled);
+      act(() => harness.dispatch(at(250, 50)));
+      expect(commits).toBeGreaterThan(settled);
+    });
+
+    it('closes the card and removes the tint when the pointer leaves', () => {
+      const {harness} = renderCells();
+      harness.dispatch(at(150, 50));
+      expect(tints()).toHaveLength(1);
+      harness.dispatch(leave);
+      expect(layerHost().style.display).toBe('none');
+      expect(tints()).toEqual([]);
+    });
+
+    it('updates the row in place on a data change that keeps the pair', () => {
+      const series = [heat()];
+      const harness = cellHarness(series);
+      const view = render(
+        <ChartHarness ctx={harness.ctx}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartHarness>,
+      );
+      harness.dispatch(at(150, 50));
+      expect(card().textContent).toBe('10Mon2');
+      const next = {
+        ...harness.ctx,
+        data: CELLS.map(d =>
+          d.hour === '10' && d.day === 'Mon' ? {...d, v: 8} : d,
+        ),
+      };
+      view.rerender(
+        <ChartHarness ctx={next}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartHarness>,
+      );
+      expect(card().textContent).toBe('10Mon8');
+      expect(tints()).toHaveLength(1);
+
+      const without = {
+        ...next,
+        xScale: scaleBand<string>()
+          .domain(['9', '11'])
+          .range([0, 300])
+          .padding(0),
+      };
+      view.rerender(
+        <ChartHarness ctx={without}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartHarness>,
+      );
+      expect(layerHost().style.display).toBe('none');
+      expect(tints()).toEqual([]);
+    });
+
+    it('closes the card but keeps the tint for a null render, and reopens', () => {
+      const {harness} = renderCells({
+        render: xValue =>
+          xValue === '10' ? null : <span>{String(xValue)}</span>,
+      });
+      harness.dispatch(at(50, 50));
+      expect(card().textContent).toBe('9');
+      harness.dispatch(at(150, 50));
+      expect(layerHost().style.display).toBe('none');
+      expect(tints()).toEqual([[100.5, 0.5, 99, 99]]);
+      harness.dispatch(at(250, 50));
+      expect(card().textContent).toBe('11');
+    });
+  });
+
+  describe('placement', () => {
+    const box = {left: 100, top: 50, right: 200, bottom: 150};
+    const place = (
+      b: typeof box,
+      placement: 'auto' | 'left' | 'right' | 'top',
+      rtl = false,
+      card = {w: 80, h: 40},
+    ) => placeCellCard(b, card.w, card.h, 1000, 800, placement, rtl);
+
+    it('starts auto one gap past the box on the inline end', () => {
+      expect(place(box, 'auto')).toEqual({x: 208, y: 50});
+      expect(place(box, 'auto', true)).toEqual({x: 12, y: 50});
+    });
+
+    it('takes the other side when the far edge would pass the margin', () => {
+      const nearRight = {left: 850, top: 50, right: 950, bottom: 150};
+      expect(place(nearRight, 'auto')).toEqual({x: 762, y: 50});
+      const nearLeft = {left: 50, top: 50, right: 150, bottom: 150};
+      expect(place(nearLeft, 'auto', true)).toEqual({x: 158, y: 50});
+    });
+
+    it('keeps the side when the far edge meets the margin exactly', () => {
+      // 904 + 8 + 80 = 992, the viewport less its 8 px margin.
+      const edge = {left: 804, top: 50, right: 904, bottom: 150};
+      expect(place(edge, 'auto').x).toBe(912);
+      // 92 − 8 − 80 = 4 < 8 on the left, so right to left takes the right.
+      const rtlEdge = {left: 96, top: 50, right: 196, bottom: 150};
+      expect(place(rtlEdge, 'auto', true).x).toBe(8);
+    });
+
+    it('takes explicit physical sides in both directions', () => {
+      expect(place(box, 'right', true).x).toBe(208);
+      expect(place(box, 'left').x).toBe(12);
+    });
+
+    it('moves a card up to stay above the bottom margin', () => {
+      const low = {left: 100, top: 780, right: 200, bottom: 800};
+      expect(place(low, 'auto').y).toBe(752);
+    });
+
+    it('starts a card taller than the viewport at the top margin', () => {
+      expect(place(box, 'auto', false, {w: 80, h: 900}).y).toBe(8);
+    });
+
+    it('centers a top card above the box, or below it near the viewport top', () => {
+      const mid = {left: 100, top: 300, right: 200, bottom: 400};
+      expect(place(mid, 'top')).toEqual({x: 110, y: 252});
+      const high = {left: 100, top: 20, right: 200, bottom: 120};
+      expect(place(high, 'top')).toEqual({x: 110, y: 128});
+    });
+
+    it('clamps horizontally, starting a too-wide card at the margin', () => {
+      expect(place(box, 'auto', false, {w: 1100, h: 40}).x).toBe(8);
+    });
+
+    it('anchors the card to the hovered cell, not the plot top', () => {
+      const widthSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? 80 : 0;
+        });
+      try {
+        const {harness} = renderCells();
+        harness.dispatch(at(150, 150));
+        // svg left 0 + margin 48 + box right 199.5 + gap 8; top: margin 24 +
+        // box top 100.5.
+        expect(layerHost().style.left).toBe('255.5px');
+        expect(layerHost().style.top).toBe('124.5px');
+      } finally {
+        widthSpy.mockRestore();
+      }
+    });
+  });
+
+  describe('placement after the card commits', () => {
+    // The card is 80 px wide; jsdom puts the chart's SVG at 0, 0.
+    function withCardWidth(run: () => void) {
+      const widthSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? 80 : 0;
+        });
+      try {
+        run();
+      } finally {
+        widthSpy.mockRestore();
+      }
+    }
+
+    it('places the card beside each new cell, filled or missing', () => {
+      withCardWidth(() => {
+        const {harness} = renderCells();
+        harness.dispatch(at(150, 50));
+        expect(card().textContent).toBe('10Mon2');
+        // margin 48 + paint box right 199.5 + gap 8; margin 24 + box top 0.5.
+        expect(layerHost().style.left).toBe('255.5px');
+        expect(layerHost().style.top).toBe('24.5px');
+        harness.dispatch(at(250, 150));
+        expect(card().textContent).toBe('11TueNo data');
+        expect(layerHost().style.left).toBe('355.5px');
+        expect(layerHost().style.top).toBe('124.5px');
+      });
+    });
+
+    it('opens and places the card when a cell with content follows a null render', () => {
+      withCardWidth(() => {
+        const {harness} = renderCells({
+          render: xValue =>
+            xValue === '10' ? null : <span>{String(xValue)}</span>,
+        });
+        harness.dispatch(at(150, 50));
+        expect(layerHost().style.display).toBe('none');
+        harness.dispatch(at(50, 150));
+        expect(card().textContent).toBe('9');
+        expect(layerHost().style.display).not.toBe('none');
+        expect(layerHost().style.left).toBe('155.5px');
+        expect(layerHost().style.top).toBe('124.5px');
+      });
+    });
+
+    it('moves the card and the tint with the plot when the cell stays', () => {
+      const series = [heat()];
+      const harness = cellHarness(series);
+      const tree = (ctx: ChartContext) => (
+        <ChartHarness ctx={ctx}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartHarness>
+      );
+      withCardWidth(() => {
+        const view = render(tree(harness.ctx));
+        harness.dispatch(at(150, 50));
+        const origin = () =>
+          document
+            .querySelector('svg[aria-hidden="true"]')
+            ?.getAttribute('style') ?? '';
+        expect(origin()).toMatch(/:\s*48px/);
+        expect(layerHost().style.left).toBe('255.5px');
+
+        const moved = {
+          ...harness.ctx,
+          margin: {...harness.ctx.margin, left: 68},
+        };
+        view.rerender(tree(moved));
+        harness.dispatch(at(160, 60));
+        expect(card().textContent).toBe('10Mon2');
+        expect(origin()).toMatch(/:\s*68px/);
+        expect(origin()).not.toMatch(/:\s*48px/);
+        expect(layerHost().style.left).toBe('275.5px');
+      });
+    });
+
+    it('finds a picked cell without scanning its axes', () => {
+      // 2,000 columns: a changed-cell move must not walk an axis.
+      const hours = Array.from({length: 2000}, (_, i) => `h${i}`);
+      const data = hours.map((hour, i) => ({hour, day: 'Mon', v: i}));
+      const series = [heat()];
+      const harness = cellHarness(series, {
+        data,
+        xScale: scaleBand<string>().domain(hours).range([0, 300]).padding(0),
+        yBandScale: scaleBand<string>().domain(['Mon']).range([0, 200]),
+      });
+      renderTooltip(harness, {series});
+      const indexOf = vi.spyOn(Array.prototype, 'indexOf');
+      try {
+        for (const x of [10, 100, 200, 290]) {
+          harness.dispatch(at(x, 50));
+        }
+        const axisScans = indexOf.mock.contexts.filter(
+          context => Array.isArray(context) && context.length >= 2000,
+        );
+        expect(axisScans).toHaveLength(0);
+        expect(card().textContent).toMatch(/^h1933Mon/);
+      } finally {
+        indexOf.mockRestore();
+      }
     });
   });
 });

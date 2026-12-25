@@ -196,6 +196,56 @@ export function resolveHeatmapPairs(
   return resolved;
 }
 
+/**
+ * A band axis's steps. Each category's step is centered on its band and as
+ * wide as the scale's step, so the steps tile the axis, cell gaps included.
+ */
+export interface BandSteps {
+  /** Where the first step starts, in plot px. */
+  readonly origin: number;
+  readonly step: number;
+  readonly categories: readonly string[];
+}
+
+export function bandSteps(scale: ScaleBand<string>): BandSteps {
+  const categories = scale.domain();
+  const step = scale.step();
+  const first = categories.length > 0 ? scale(categories[0]) : undefined;
+  return {
+    origin: first == null ? 0 : first + scale.bandwidth() / 2 - step / 2,
+    step,
+    categories,
+  };
+}
+
+/**
+ * The index of the category whose step holds `position`, or null outside
+ * every step. A position on a boundary shared by two steps is in the later.
+ */
+export function stepAt(steps: BandSteps, position: number): number | null {
+  if (!(steps.step > 0) || !Number.isFinite(position)) {
+    return null;
+  }
+  const index = Math.floor((position - steps.origin) / steps.step);
+  return index >= 0 && index < steps.categories.length ? index : null;
+}
+
+/** The box the mark paints a filled cell in: both steps less the cell gap. */
+export function cellPaintBox(
+  columns: BandSteps,
+  rows: BandSteps,
+  column: number,
+  row: number,
+  cellGap: number,
+): {x: number; y: number; width: number; height: number} {
+  return {
+    x: columns.origin + column * columns.step + cellGap / 2,
+    y: rows.origin + row * rows.step + cellGap / 2,
+    width: Math.max(0, columns.step - cellGap),
+    height: Math.max(0, rows.step - cellGap),
+  };
+}
+
 const VERT = `
   attribute vec2 a_position;
   attribute vec3 a_color;
