@@ -16,6 +16,7 @@ import {
   vi,
   beforeAll,
   beforeEach,
+  afterEach,
   afterAll,
 } from 'vitest';
 import {
@@ -31,13 +32,14 @@ import {Tooltip} from './Tooltip';
 import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {Item} from '../Item/Item';
 import {Token} from '../Token/Token';
-import {useTooltip} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import userEvent from '@testing-library/user-event';
 import {IconButton} from '../IconButton/IconButton';
 import {Toolbar} from '../Toolbar/Toolbar';
 import {TestIcon} from '../__tests__/TestIcon';
 import {getTooltip} from '../__tests__/tooltipDescription';
+import {layerFlipTactics} from '../Layer/layerViewportFallbacks.stylex';
 
 // Store original matches to restore later
 const originalMatches = HTMLElement.prototype.matches;
@@ -109,6 +111,74 @@ describe('Tooltip', () => {
     expect(getTooltip()).toHaveTextContent('Tooltip text');
   });
 
+  it('caps the surface at 300px by default', () => {
+    render(
+      <Tooltip content="Tooltip text" isDefaultOpen>
+        <button type="button">Trigger</button>
+      </Tooltip>,
+    );
+    const content = screen.getByText('Tooltip text');
+    expect(getComputedStyle(content).maxWidth).toBe('300px');
+  });
+
+  it.each([0, Number.POSITIVE_INFINITY])(
+    'keeps the default 300px cap for maxWidth %s, a number that is not positive and finite',
+    maxWidth => {
+      render(
+        <Tooltip content="Tooltip text" isDefaultOpen maxWidth={maxWidth}>
+          <button type="button">Trigger</button>
+        </Tooltip>,
+      );
+      const content = screen.getByText('Tooltip text');
+      expect(content.getAttribute('style') ?? '').not.toContain('--x-maxWidth');
+      expect(getComputedStyle(content).maxWidth).toBe('300px');
+    },
+  );
+
+  describe('a maxWidth string, read with the CSS parser', () => {
+    // jsdom has no `CSS.supports`. This stub rejects only `'5foo'`, which has
+    // the shape of a length, so the browser's check is the only one that
+    // rejects it. The tooltip rejects every other case below itself.
+    beforeEach(() => {
+      vi.stubGlobal('CSS', {
+        ...globalThis.CSS,
+        supports: (_property: string, value: string) => value !== '5foo',
+      });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      '384',
+      '5foo',
+      '0px',
+      '1e999px',
+      `${'9'.repeat(400)}px`,
+      '50%',
+      'inherit',
+      'calc(100px)',
+      'var(--w2)',
+      'if(media(min-width: 1px): none; else: 300px)',
+      '--cb-w(1)',
+    ])(
+      'keeps the default 300px cap for %s, which is not a plain positive length',
+      maxWidth => {
+        render(
+          <Tooltip content="Tooltip text" isDefaultOpen maxWidth={maxWidth}>
+            <button type="button">Trigger</button>
+          </Tooltip>,
+        );
+        const content = screen.getByText('Tooltip text');
+        expect(content.getAttribute('style') ?? '').not.toContain(
+          '--x-maxWidth',
+        );
+        expect(getComputedStyle(content).maxWidth).toBe('300px');
+      },
+    );
+  });
+
   it('calls onOpenChange(true) when shown via hover', async () => {
     const onOpenChange = vi.fn();
     render(
@@ -139,7 +209,7 @@ describe('Tooltip', () => {
         return el;
       });
       expect(tooltip.style.positionTryFallbacks).toBe(
-        'flip-block, --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above',
+        `${layerFlipTactics.clear} --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above`,
       );
     });
   });

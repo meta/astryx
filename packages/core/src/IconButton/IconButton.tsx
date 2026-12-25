@@ -30,7 +30,11 @@ export interface IconButtonProps extends Omit<
   ButtonProps,
   'isIconOnly' | 'children' | 'endContent'
 > {
-  /** Icon element rendered inside the button (required). */
+  /**
+   * Icon element rendered inside the button (required). It takes no pointer
+   * events, so a press on it targets the button, unless it sets
+   * `pointer-events: auto` on itself.
+   */
   icon: ReactNode;
 }
 

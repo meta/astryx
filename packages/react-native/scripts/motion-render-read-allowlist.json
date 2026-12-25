@@ -1,0 +1,4 @@
+{
+  "$comment": "Exceptions to the motion-render-read rule of check:motion-render (scripts/check-motion-render.mjs): an animated read (`__getValue()`, `_value`) or any `addListener(` in a component or hook body. Each entry names a file (or one declaration of it with `within`; `block` describes it) and the one-sentence reason a reviewer accepted. Paths are relative to packages/react-native. Entries never name line numbers; an entry whose file no longer has a hit of this rule fails the check. Started empty on 2026-12-21.",
+  "entries": []
+}

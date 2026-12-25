@@ -12,7 +12,8 @@
  *   are isPressInsideOwnedLayer and isFocusInsideOwnedLayer. hasPanBegun is
  *   the pan test that the watch and an anchored menu's outside hold share
  * @position Internal to Layer: the outside-press dismissal for a manual
- *   popover whose owner decides what counts as inside. Not exported.
+ *   popover whose owner decides what counts as inside. Not a public export:
+ *   `@astryxdesign/core/internal/outside-press` re-exports watchOutsidePress.
  */
 
 import {useCallback, useEffect, useMemo, useRef} from 'react';

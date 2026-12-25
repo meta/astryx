@@ -15,6 +15,7 @@ import {
   plainDateAddMonths,
   plainDateAddDays,
   plainDateDiffDays,
+  plainDateDiffMonths,
   plainDateToInstant,
   plainDateFromInstant,
   plainDateIsBefore,
@@ -1152,5 +1153,22 @@ describe('nearestAcceptedDate', () => {
         searchDays: 30,
       }),
     ).toEqual(d('2026-11-10'));
+  });
+});
+
+describe('plainDateDiffMonths', () => {
+  const pd = (year: number, month: number, day: number) => ({year, month, day});
+
+  it.each([
+    [pd(2026, 6, 25), pd(2026, 12, 22), 5],
+    [pd(2026, 6, 22), pd(2026, 12, 22), 6],
+    [pd(2027, 1, 31), pd(2027, 2, 28), 1],
+    [pd(2027, 1, 31), pd(2027, 2, 27), 0],
+    [pd(2028, 2, 29), pd(2029, 2, 28), 12],
+    [pd(2028, 2, 28), pd(2029, 2, 27), 11],
+    [pd(2026, 12, 22), pd(2026, 12, 22), 0],
+  ])('counts whole months from %o to %o as %i', (a, b, months) => {
+    expect(plainDateDiffMonths(a, b)).toBe(months);
+    expect(plainDateDiffMonths(b, a)).toBe(months === 0 ? 0 : -months);
   });
 });

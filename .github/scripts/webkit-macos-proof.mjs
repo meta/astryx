@@ -17,7 +17,7 @@
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {WEBKIT_A11Y_SPEC_GLOBS, globToRegExp} from './lib/a11y-spec-files.mjs';
 import {noResultsReason, runErrorsOf, testsOf} from './webkit-a11y-report.mjs';
 
@@ -261,6 +261,10 @@ async function main(argv) {
   return 2;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   process.exitCode = await main(process.argv.slice(2));
 }

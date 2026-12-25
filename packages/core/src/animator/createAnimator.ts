@@ -334,8 +334,8 @@ const REST = {x: 0, y: 0, scale: 1, rotate: 0, opacity: 1} as const;
  * velocity. `set` jumps them, and `shift` moves them by an amount, as a layout
  * change does, while their motion goes on. `get` and `getVelocity` read them,
  * `stop` halts them, and `destroy` lets the element go. Under Reduce Motion every call is
- * planned. A move becomes a short cross-fade on a touch screen, and it lands
- * at once with a mouse.
+ * planned. A move or a scale becomes a short opacity cross-fade on every
+ * pointer.
  *
  * Use one animator per element: two on one element overwrite each other.
  *

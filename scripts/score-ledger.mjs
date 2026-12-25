@@ -1035,6 +1035,38 @@ export function ensureWikiClone(dir = WIKI_CACHE_DIR, remote = WIKI_REMOTE) {
   return dir;
 }
 
+/**
+ * The wiki clone runs the git hooks of the checkout that records into it, when
+ * that checkout names a machine-wide hooks folder by absolute path, so a push
+ * from the clone goes through the same checks as a push from the checkout. A
+ * repository-relative value (husky's `.husky/_`) belongs to this repository's
+ * own files, which the wiki does not have, so it is never carried over. With no
+ * absolute value, the clone keeps no hooks path. Returns the path adopted, or
+ * null.
+ */
+export function adoptCallerHooks(repoDir, callerDir = process.cwd()) {
+  // As a path, so git expands a `~/` folder the way it does for the checkout.
+  const caller = tryGit(
+    callerDir,
+    'config',
+    '--type=path',
+    '--get',
+    'core.hooksPath',
+  );
+  const hooks = caller.ok ? caller.out : '';
+  let adopt = null;
+  if (hooks && path.isAbsolute(hooks)) {
+    try {
+      if (fs.statSync(hooks).isDirectory()) adopt = hooks;
+    } catch {
+      adopt = null;
+    }
+  }
+  if (adopt) git(repoDir, 'config', 'core.hooksPath', adopt);
+  else tryGit(repoDir, 'config', '--unset', 'core.hooksPath');
+  return adopt;
+}
+
 /** The repo a wiki remote belongs to, for building URLs. */
 export function repoFromWikiRemote(remote = WIKI_REMOTE) {
   const m = /github\.com[/:]([^/]+)\/(.+?)\.wiki(\.git)?$/.exec(remote);
@@ -1754,6 +1786,7 @@ async function cmdRecord(args) {
         return 1;
       }
       repoDir = ensureWikiClone();
+      adoptCallerHooks(repoDir);
       ledgerPath = path.join(repoDir, LEDGER_FILENAME);
       console.log(
         `score-ledger: wiki clone at ${repoDir} (${WIKI_REMOTE}, ${WIKI_BRANCH})`,
@@ -2043,6 +2076,7 @@ async function cmdFileIssues(args) {
         return 1;
       }
       repoDir = ensureWikiClone();
+      adoptCallerHooks(repoDir);
       ledgerPath = path.join(repoDir, LEDGER_FILENAME);
       console.log(
         `score-ledger: wiki clone at ${repoDir} (${WIKI_REMOTE}, ${WIKI_BRANCH})`,
@@ -2275,7 +2309,8 @@ async function main() {
 // Only run when invoked directly, so tests can import the pure functions.
 if (
   process.argv[1] &&
-  fileURLToPath(import.meta.url) === path.resolve(process.argv[1])
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().then(
     code => process.exit(code),
