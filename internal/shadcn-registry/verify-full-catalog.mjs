@@ -534,7 +534,10 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
       a[0].localeCompare(b[0]),
     )) {
       if (!name.startsWith('@astryxdesign/')) continue;
-      const relDir = path.relative(realProject, directory).split(path.sep).join('/');
+      const relDir = path
+        .relative(realProject, directory)
+        .split(path.sep)
+        .join('/');
       allowBuilds[`${name}@file:${relDir}`] = true;
     }
   } else {
