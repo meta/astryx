@@ -13,6 +13,7 @@ import userEvent from '@testing-library/user-event';
 import {Component, useState, type ReactNode} from 'react';
 import {CommandPalette} from './CommandPalette';
 import {CommandPaletteInput} from './CommandPaletteInput';
+import {useCommandPaletteContext} from './CommandPaletteContext';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
@@ -788,6 +789,92 @@ describe('CommandPalette', () => {
       />,
     );
     fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    expect(
+      await screen.findByRole('option', {name: 'git add'}),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
+  it('ends a search started while closed when it unmounts, so a later palette still settles its own', async () => {
+    // A closed palette keeps its content mounted, so slot content can start
+    // a search through the context.
+    const waiting: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    function SearchWhileClosed() {
+      const ctx = useCommandPaletteContext();
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            void ctx?.setSearch('a');
+          }}>
+          Search while closed
+        </button>
+      );
+    }
+    const first = render(
+      <CommandPalette
+        isOpen={false}
+        onOpenChange={() => {}}
+        searchSource={waiting}
+        input={<SearchWhileClosed />}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Search while closed', hidden: true}),
+    );
+    first.unmount();
+
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={createStaticSource([{id: 'git-add', label: 'git add'}])}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    expect(
+      await screen.findByRole('option', {name: 'git add'}),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).toBeNull(),
+    );
+  });
+
+  it('ends the waiting searches of a source it replaces while open, so the new source settles', async () => {
+    // A search left waiting on the old source would hold the new source's
+    // results, because React keeps a transition's updates while an earlier
+    // async transition is in flight.
+    const waiting: SearchSource = {
+      bootstrap: () => [],
+      async search(): Promise<SearchableItem[]> {
+        return new Promise<SearchableItem[]>(() => {});
+      },
+    };
+    const {rerender} = render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={waiting}
+      />,
+    );
+    fireEvent.change(screen.getByRole('combobox'), {target: {value: 'git'}});
+    await waitFor(() =>
+      expect(document.querySelector('.astryx-spinner')).not.toBeNull(),
+    );
+    rerender(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={() => {}}
+        searchSource={createStaticSource([{id: 'git-add', label: 'git add'}])}
+      />,
+    );
     expect(
       await screen.findByRole('option', {name: 'git add'}),
     ).toBeInTheDocument();

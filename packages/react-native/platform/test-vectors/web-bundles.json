@@ -1,0 +1,15 @@
+{
+  "note": "Shared test vectors of the bundled-origin byte route (docs/architecture/web-bundled-origin.md), read by both platforms' tests — ios/web/tests/AstryxWebBundleSchemeHandlerTests.mm and android/src/web/test/.../AstryxWebBundleRulesTest.kt — so the path an app's onRequest handler receives cannot diverge between iOS and Android again. Not shipped: a test resource on both platforms.",
+  "appRoute": [
+    {"request": "/_app/bytes/id%201/v2/a%2Fb.png", "query": "x=1&y=../z", "path": "/bytes/id 1/v2/a/b.png", "why": "percent-decoded segments; an encoded slash is a separator too; the query rides as given"},
+    {"request": "/_app/data", "query": "", "path": "/data", "why": "the path under /_app keeps its leading slash and loses the prefix"},
+    {"request": "/_app/data/", "query": "", "path": "/data/", "why": "a trailing slash stays: the app sees the path as asked"},
+    {"request": "/_app/", "query": "", "path": "/", "why": "the route's root"},
+    {"request": "/_app/ping", "query": "x=1", "path": "/ping", "why": "the viewer's ping"}
+  ],
+  "notAppRoute": [
+    {"request": "/_appx/data", "why": "a different first segment is a file of the folder"},
+    {"request": "/index.html", "why": "the folder's page"},
+    {"request": "/x/_app/y", "why": "the prefix counts at the root only"}
+  ]
+}

@@ -8,15 +8,12 @@
  * @output Keyboard and pointer control across the full range
  * @position Scrollbar for a clipped Lab viewport
  */
-import {useEffect, useRef, type RefObject} from 'react';
+import {useMemo, useRef, type RefObject} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import * as stylex from '@stylexjs/stylex';
-import {
-  colorVars,
-  radiusVars,
-  spacingVars,
-} from '@astryxdesign/core/theme/tokens.stylex';
-import {focusOutlineStyles} from '@astryxdesign/core/utils';
+import {scrollbarPresentationStyles} from '@astryxdesign/core/internal/scrollbarPresentation.stylex';
+import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {focusOutlineStyles, mergeRefs} from '@astryxdesign/core/utils';
 import {
   endPosition,
   INITIAL_POSITION,
@@ -27,10 +24,7 @@ import {
 } from './scrollWindow';
 
 const styles = stylex.create({
-  track: {
-    position: 'relative',
-    backgroundColor: colorVars['--color-background-surface'],
-  },
+  track: {position: 'relative'},
   trackVertical: (extent: number) => ({
     inlineSize: spacingVars['--spacing-3'],
     blockSize: extent,
@@ -46,11 +40,6 @@ const styles = stylex.create({
     cursor: {
       default: 'grab',
       ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    forcedColorAdjust: {'@media (forced-colors: active)': 'none'},
-    backgroundColor: {
-      default: colorVars['--color-text-secondary'],
-      '@media (forced-colors: active)': 'CanvasText',
     },
   },
   vertical: (size: number) => ({
@@ -106,15 +95,22 @@ export function InfinityScrollbar({
     sign: number;
   } | null>(null);
   const endDrag = useCommittedRef(onDragEnd);
-  // Effect: ends a drag that is still held when the scrollbar unmounts.
-  useEffect(
-    () => () => {
-      if (drag.current !== null) {
-        drag.current = null;
-        endDrag.current();
-      }
-    },
-    [endDrag],
+  // A drag still held when the thumb unmounts ends with it. The merged ref
+  // keeps one identity across renders, so React detaches it only at unmount.
+  const attachThumb = useMemo(
+    () =>
+      mergeRefs<HTMLDivElement>(thumbRef, thumb => {
+        if (thumb == null) {
+          return;
+        }
+        return () => {
+          if (drag.current !== null) {
+            drag.current = null;
+            endDrag.current();
+          }
+        };
+      }),
+    [thumbRef, endDrag],
   );
   const extent = geometry.viewportHeight;
   const vertical = orientation === 'vertical';
@@ -124,6 +120,7 @@ export function InfinityScrollbar({
     <div
       {...stylex.props(
         styles.track,
+        scrollbarPresentationStyles.drawnTrack,
         vertical ? styles.trackVertical(extent) : styles.trackHorizontal,
       )}
       onPointerDown={event => {
@@ -141,12 +138,13 @@ export function InfinityScrollbar({
       <div
         {...stylex.props(
           styles.thumb,
+          scrollbarPresentationStyles.drawnThumb,
           vertical
             ? styles.vertical(thumbHeight)
             : styles.horizontal(thumbHeight),
           focusOutlineStyles.focusVisible,
         )}
-        ref={thumbRef}
+        ref={attachThumb}
         role="scrollbar"
         tabIndex={0}
         aria-orientation={orientation}

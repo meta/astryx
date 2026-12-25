@@ -6,7 +6,8 @@
  *
  * Cell geometry is memoized; GL context, program, and the position/color
  * buffers are created once and reused across redraws, then released (context
- * eagerly lost) on unmount. Handles context loss/restore and empty/NaN data.
+ * eagerly lost) on unmount. Handles context loss/restore and empty data. A row
+ * whose value is missing or non-finite draws no cell.
  */
 
 import {useRef, useEffect, useMemo, useState} from 'react';
@@ -22,6 +23,7 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
+import {heatmapHook} from './heatmapHook';
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -170,8 +172,11 @@ function HeatmapGLCanvas({
         continue;
       }
 
-      const raw = d[valueKey];
-      const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+      // A missing value gets no cell, so it never reads as the color of 0.
+      const v = d[valueKey];
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        continue;
+      }
       const t = (v - dMin) / range;
       const [r, g, b] = sampleRamp(ramp, t);
 
@@ -342,7 +347,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
   const {xKey, yKey, valueKey, colorRange} = options;
   const cellGap = options.cellGap ?? 1;
 
-  return {
+  const def: SeriesDef = {
     type: 'heatmapGL',
     key: `heatmap-${valueKey}`,
     // The value drives cell COLOR, not a linear y-domain — no data keys keeps the
@@ -393,4 +398,6 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
       );
     },
   };
+  heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
+  return def;
 }

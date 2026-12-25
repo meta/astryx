@@ -31,8 +31,9 @@ import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import type {ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {unfoldedDuoInset} from '../Layer/unfoldedDuoInset.stylex';
 import {spacingVars, durationVars, easeVars} from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {getNodeText} from '../utils/getNodeText';
 import {
   moveFocusLeftBehind,
@@ -75,7 +76,7 @@ registerEnglishFallback(english);
 
 const SAFE_AREA_INLINE_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-left, 0px))`;
 const SAFE_AREA_INLINE_END = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-right, 0px))`;
-const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, env(safe-area-inset-top, 0px))`;
+const SAFE_AREA_BLOCK_START = `max(${spacingVars['--spacing-4']}, ${unfoldedDuoInset.topInset})`;
 // On an iPhone, a downward swipe that starts in the bottom inset can pull the
 // whole screen down. Keep the toast clear of that inset.
 const SAFE_AREA_BLOCK_END = `calc(${spacingVars['--spacing-4']} + env(safe-area-inset-bottom, 0px))`;
@@ -96,6 +97,10 @@ const styles = stylex.create({
     display: 'flex',
     boxSizing: 'border-box',
     flexDirection: 'column',
+    '--_is-unfolded-duo': {
+      default: null,
+      [unfoldedDuoInset.query]: '1',
+    },
     paddingBlockStart: SAFE_AREA_BLOCK_START,
     paddingBlockEnd: {
       default: SAFE_AREA_BLOCK_END,
@@ -141,9 +146,9 @@ const styles = stylex.create({
   viewportEmpty: {
     display: 'none',
   },
-  // The viewport sits at the inset the app declared on LayerProvider for a
-  // bar floating over that edge (spec:AST-059 FR6); unset, each reads 0px.
-  // A toast-only `inset` prop writes the same edges inline and wins.
+  // The viewport sits at the inset the app declared on LayerProvider for a bar
+  // floating over that edge; unset, each reads 0px. A toast-only `inset` prop
+  // writes the same edges inline and wins.
   viewportInlineSpan: {
     insetInlineStart: 'var(--astryx-layer-inset-inline-start, 0px)',
     insetInlineEnd: 'var(--astryx-layer-inset-inline-end, 0px)',
@@ -206,6 +211,12 @@ const styles = stylex.create({
   toastWrapperExiting: {
     gridTemplateRows: '0fr',
     paddingBlockEnd: 0,
+    // Under reduced motion the row collapses at once, after the card's
+    // 200 ms fade, so the fade shows before the card unmounts.
+    transitionDelay: {
+      default: null,
+      '@media (prefers-reduced-motion: reduce)': '200ms',
+    },
   },
   toastWrapperInner: {
     width: '100%',
@@ -230,8 +241,8 @@ export interface ToastViewportProps {
   maxVisible?: number;
   inset?: {top?: number; bottom?: number; start?: number; end?: number};
   /**
-   * The app-declared viewport inset from LayerProvider (spec:AST-059 FR6).
-   * The viewport sits at it on each edge unless `inset` overrides that edge.
+   * The app-declared viewport inset from LayerProvider. The viewport sits at it
+   * on each edge unless `inset` overrides that edge.
    */
   layerInset?: LayerInset;
   /**
@@ -331,51 +342,51 @@ function ToastRow({
   // Each move between modal outlets renders the row and its card again. Their
   // starting styles must not apply then.
   const [hasEntryStarted, setHasEntryStarted] = useState(false);
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  // React's transition run and cancel events have no propertyName field.
-  const watchEntry = useCallback((row: HTMLDivElement | null) => {
-    rowRef.current = row;
-    if (row == null) {
-      return;
-    }
-    const onTransition = (event: TransitionEvent) => {
-      if (event.target !== row || event.propertyName !== 'grid-template-rows') {
+  // React's transition run and cancel events have no propertyName field. The
+  // callback runs again when the row starts to exit, after its exit styles
+  // commit, so it can read whether the collapse transition started.
+  const watchEntry = useCallback(
+    (row: HTMLDivElement | null) => {
+      if (row == null) {
         return;
       }
-      setHasEntryStarted(true);
-      // A move cancels the entry, and the row then renders fully open. No
-      // transition ends, so the row settles here.
-      if (event.type === 'transitioncancel') {
-        setIsSettled(true);
+      const onTransition = (event: TransitionEvent) => {
+        if (
+          event.target !== row ||
+          event.propertyName !== 'grid-template-rows'
+        ) {
+          return;
+        }
+        setHasEntryStarted(true);
+        // A move cancels the entry, and the row then renders fully open. No
+        // transition ends, so the row settles here.
+        if (event.type === 'transitioncancel') {
+          setIsSettled(true);
+        }
+      };
+      row.addEventListener('transitionrun', onTransition);
+      row.addEventListener('transitioncancel', onTransition);
+      // A dismissal before the entrance starts finds the row collapsed. The
+      // browser then starts no transition, so no transitionend event comes.
+      if (isExiting && typeof row.getAnimations === 'function') {
+        const collapses = row
+          .getAnimations()
+          .some(
+            animation =>
+              'transitionProperty' in animation &&
+              animation.transitionProperty === 'grid-template-rows',
+          );
+        if (!collapses) {
+          onExited(entry.id);
+        }
       }
-    };
-    row.addEventListener('transitionrun', onTransition);
-    row.addEventListener('transitioncancel', onTransition);
-    return () => {
-      row.removeEventListener('transitionrun', onTransition);
-      row.removeEventListener('transitioncancel', onTransition);
-      rowRef.current = null;
-    };
-  }, []);
-  // Syncs the exit with the browser's CSS transitions. A dismissal before the
-  // entrance starts finds the row collapsed. The browser then starts no
-  // transition, so no transitionend event comes.
-  useLayoutEffect(() => {
-    const row = rowRef.current;
-    if (!isExiting || row == null || typeof row.getAnimations !== 'function') {
-      return;
-    }
-    const collapses = row
-      .getAnimations()
-      .some(
-        animation =>
-          'transitionProperty' in animation &&
-          animation.transitionProperty === 'grid-template-rows',
-      );
-    if (!collapses) {
-      onExited(entry.id);
-    }
-  }, [entry.id, isExiting, onExited]);
+      return () => {
+        row.removeEventListener('transitionrun', onTransition);
+        row.removeEventListener('transitioncancel', onTransition);
+      };
+    },
+    [entry.id, isExiting, onExited],
+  );
 
   return (
     <div
@@ -425,7 +436,7 @@ function ToastRow({
             onDismiss={reason => onDismiss(entry.id, reason)}
             renderContent={o.renderContent}
             timerKey={entry.id}
-            announce={announce}
+            announce={entry.isAnnounced === true ? undefined : announce}
             isRenderedBodyAnnouncement={
               o.renderContent == null && !isPlainTextBody(o.body)
             }
@@ -507,8 +518,8 @@ export function ToastViewport({
   maxVisibleRef.current = maxVisible;
   // Rendered entries a repeat has replaced in this batch: still found by a
   // dismissal in the same handler, as before the swap. One replaced before it
-  // rendered was never shown and reports no onHide (Toast.spec.md FR3). A
-  // render starts a new batch.
+  // rendered was never shown and reports no onHide. A render starts a new
+  // batch.
   const replacedRef = useRef<Map<string, ToastEntry>>(new Map());
   replacedRef.current.clear();
 
@@ -601,9 +612,8 @@ export function ToastViewport({
   const addToast = useCallback(
     (entry: ToastEntry) => {
       const {uniqueID} = entry.options;
-      // A toast holds its uniqueID until it unmounts, leaving included
-      // (Toast.spec.md FR8): an overwrite replaces it in place, and an ignored
-      // namesake is dropped.
+      // A toast holds its uniqueID until it unmounts, leaving included: an
+      // overwrite replaces it in place, and an ignored namesake is dropped.
       const {namesake: overwritten, isDropped} = findToastNamesake(
         toastsRef.current,
         entry,
@@ -619,7 +629,7 @@ export function ToastViewport({
       const {body, renderContent} = entry.options;
       const text =
         renderContent == null && isPlainTextBody(body) ? getNodeText(body) : '';
-      if (text) {
+      if (text && entry.isAnnounced !== true) {
         // Error toasts map to the assertive region (role="alert"); everything
         // else to the polite region (role="status") — mirrors Toast.tsx.
         announce(text, entry.options.type === 'error' ? 'assertive' : 'polite');
@@ -957,6 +967,21 @@ export function ToastViewport({
         if (hadFocus) {
           active.focus({preventScroll: true});
         }
+        // The move cancels a collapsing row's transition, so its
+        // transitionend never comes. Each such exit finishes here.
+        for (const id of exitingIdsRef.current) {
+          const row = host.querySelector(`[data-toast-id="${CSS.escape(id)}"]`);
+          const collapses = row
+            ?.getAnimations?.()
+            .some(
+              animation =>
+                'transitionProperty' in animation &&
+                animation.transitionProperty === 'grid-template-rows',
+            );
+          if (row != null && collapses === false) {
+            handleExited(id);
+          }
+        }
       }
       // Leaving the document hid the popover. Showing it again puts it above
       // the modal that just opened, or above everything once the last modal
@@ -1005,7 +1030,7 @@ export function ToastViewport({
     };
     place();
     return subscribeModalOutlets(place);
-  }, [isTopLayer, host]);
+  }, [isTopLayer, host, handleExited]);
 
   // F6 jumps focus into the toast viewport — the standard "go to
   // notifications" affordance. Focus the first control in the newest toast,

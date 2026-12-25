@@ -2,10 +2,10 @@
 
 /**
  * @file Tests for the CLI's generated copy of the tonal palette engine.
- * @input Core's palette source and the committed CLI copy.
- * @output Proof that the committed copy is byte-identical to what Core's
+ * @input Core's palette source and the generated CLI copy.
+ * @output Proof that the generated copy is byte-identical to what Core's
  *   source generates, and that the copy and Core give the same palettes.
- * @position Drift guard for generate-cli-palette-engine.mjs.
+ * @position Regression coverage for generate-cli-palette-engine.mjs.
  */
 
 import * as fs from 'node:fs';

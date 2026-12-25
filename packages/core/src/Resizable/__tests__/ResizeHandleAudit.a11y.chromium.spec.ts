@@ -17,8 +17,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -26,6 +26,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/resize-handle-audit-evidence');
 let OUTPUT = EVIDENCE;
@@ -92,30 +94,6 @@ async function pageSensors(page: Page) {
       document.querySelector('.sb-show-errordisplay') != null ||
       document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page, scope = '#storybook-root') {
-  const results = await new AxeBuilder({page})
-    .include(scope)
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.length > 0, 'axe checked nothing');
 }
 
 /**
@@ -350,8 +328,7 @@ for (const mode of ['light', 'dark'] as const) {
             rest.zoneCursor === 'col-resize',
           `cursor ${rest.handleCursor} / ${rest.zoneCursor}`,
         );
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, pillSide, axe: result});
 
         // Keyboard: the arrow that points away from the panel grows it.
@@ -423,8 +400,7 @@ for (const mode of ['light', 'dark'] as const) {
         `divider ${rest.handleBox?.height}px tall`,
       );
       check(rest.handleCursor === 'row-resize', `cursor ${rest.handleCursor}`);
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
       check(await tabToHandle(page), 'Tab never reached the Handle');
       await page.keyboard.press('ArrowDown');
@@ -459,8 +435,7 @@ for (const mode of ['light', 'dark'] as const) {
         focused.pillOpacity === 1,
         `pill opacity on keyboard focus ${focused.pillOpacity}`,
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('focus', {focused, axe: result});
       await focusPageStart(page);
       // Hovering the grab zone reveals it too.
@@ -494,8 +469,7 @@ for (const mode of ['light', 'dark'] as const) {
       const rest = await readHandle(page);
       checkHandle(check, rest, {name: 'Locked', axis: 'horizontal'});
       check(rest.disabled === 'true', `aria-disabled ${rest.disabled}`);
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
       // A disabled Handle keeps its tab stop and ignores the keyboard.
       check(await tabToHandle(page), 'Tab never reached the disabled Handle');
@@ -549,8 +523,7 @@ for (const mode of ['light', 'dark'] as const) {
         `collapsed: value text ${collapsed.valueText}, now ${collapsed.valueNow}, min ${collapsed.valueMin}`,
       );
       check(collapsed.focused, 'focus left the Handle on collapse');
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('collapsed', {collapsed, axe: result});
       await page.keyboard.press('Enter');
       await settle(page);
@@ -614,12 +587,10 @@ cases.push({
     checkHandle(check, rest, {name: 'Resize sidebar', axis: 'horizontal'});
     // The story's own text follows the theme's tokens. This check fails only
     // on the Handle. The receipt also records the whole-story result.
-    const handleResult = await axe(
-      page,
-      '#storybook-root [role="separator"].astryx-resize-handle',
-    );
-    checkAxe(check, handleResult);
-    const storyResult = await axe(page);
+    const handleResult = await checkAxe(page, check, {
+      include: '#storybook-root [role="separator"].astryx-resize-handle',
+    });
+    const storyResult = await checkAxe(page, () => {}, AXE_OPTIONS);
     await frame('rest', {rest, axe: handleResult, storyAxe: storyResult});
   },
 });

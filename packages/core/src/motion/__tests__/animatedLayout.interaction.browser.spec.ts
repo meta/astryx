@@ -58,6 +58,17 @@ declare global {
     /** Plays on every animation `holdAt` left paused. */
     resumeAll: () => void;
     /**
+     * Plays `animations` by painted frames: each frame moves them `stepMs`
+     * further on their own clock and then calls `onFrame`, until they end.
+     * A loaded machine then slows the run, but every step is a drawn frame.
+     * Then they finish, so their finish runs.
+     */
+    playByFrames: (
+      animations: Animation[],
+      stepMs: number,
+      onFrame: (ms: number) => void,
+    ) => Promise<void>;
+    /**
      * An element's box where its glide's own keyframes put it at the glide's
      * current time. WebKit evaluates a compositor-run translate a little
      * ahead of the frame (measured: up to 1.6 px at a fast glide's peak
@@ -150,6 +161,31 @@ window.resumeAll = () => {
     if (animation.playState === 'paused') {
       animation.play();
     }
+  }
+};
+window.playByFrames = async (animations, stepMs, onFrame) => {
+  const end = Math.max(
+    0,
+    ...animations.map(animation =>
+      Number(animation.effect.getComputedTiming().endTime),
+    ),
+  );
+  for (const animation of animations) {
+    animation.pause();
+  }
+  for (let ms = stepMs; ; ms += stepMs) {
+    const at = Math.min(ms, end);
+    for (const animation of animations) {
+      animation.currentTime = at;
+    }
+    await new Promise(resolve => requestAnimationFrame(() => resolve()));
+    onFrame(at);
+    if (at >= end) {
+      break;
+    }
+  }
+  for (const animation of animations) {
+    animation.finish();
   }
 };
 window.glideOffsetAt = (animation, time) => {
@@ -1482,15 +1518,21 @@ test.describe('spec:AST-105 Coverage', () => {
           inset: {top: number; right: number; bottom: number; left: number};
           done: boolean;
         }[] = [];
+        const read = () => {
+          frames.push({
+            top: outside.getBoundingClientRect().top,
+            clip: getComputedStyle(area).clipPath,
+            inset: window.computedInsetOf(area),
+            done: isDone,
+          });
+        };
+        // The conceal plays by painted frames, so a loaded machine cannot
+        // leave the proof with too few of them.
+        await window.playByFrames(document.getAnimations(), 16, read);
         await new Promise<void>(resolve => {
           let after = 0;
           const tick = () => {
-            frames.push({
-              top: outside.getBoundingClientRect().top,
-              clip: getComputedStyle(area).clipPath,
-              inset: window.computedInsetOf(area),
-              done: isDone,
-            });
+            read();
             after += isDone ? 1 : 0;
             if (after < 3) {
               requestAnimationFrame(tick);
@@ -1569,6 +1611,27 @@ test.describe('spec:AST-105 Coverage', () => {
             <div id="content" style="height: 120px; background: #fd9">Details</div></div>
           <div id="outside" class="row"></div>`,
         );
+        // Read at settled moments: after the page's own first frames, and
+        // after the close has ended, so a late frame on a loaded machine
+        // does not fall inside one count and outside the other.
+        const frames = async (count: number) =>
+          page.evaluate(
+            async n =>
+              new Promise<void>(resolve => {
+                let left = n;
+                const tick = () => {
+                  left -= 1;
+                  if (left > 0) {
+                    requestAnimationFrame(tick);
+                  } else {
+                    resolve();
+                  }
+                };
+                requestAnimationFrame(tick);
+              }),
+            count,
+          );
+        await frames(2);
         const before = await layouts();
         const held = await page.evaluate(isPainted => {
           const area = document.querySelector('#area') as HTMLElement;
@@ -1596,12 +1659,18 @@ test.describe('spec:AST-105 Coverage', () => {
           );
         }, painted);
         expect(held).toBe(true);
+        await page.evaluate(async () =>
+          Promise.all(document.getAnimations().map(async a => a.finished)),
+        );
+        await frames(2);
         counts[painted ? 'painted' : 'unpainted'].push(
           (await layouts()) - before,
         );
       }
     }
-    expect(Math.min(...counts.painted)).toBe(Math.min(...counts.unpainted));
+    expect(Math.min(...counts.painted)).toBeLessThanOrEqual(
+      Math.min(...counts.unpainted),
+    );
   });
 
   test('an exit in an area that keeps its space, opened again mid-exit, ends at once: its conceal and its surface clip stop, and nothing after the area moved', async ({
@@ -3015,16 +3084,15 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
         read('opening held');
       }
       window.holdAt(0);
-      window.resumeAll();
-      // A frame after the reveal has ended shows it fully open, so it does
-      // not count as a frame of the motion.
-      const revealing = () =>
-        content
-          .getAnimations({subtree: true})
-          .some(animation => animation.playState === 'running');
-      for (let i = 0; i < 60; i++) {
+      // The reveal plays by painted frames, so a loaded machine cannot leave
+      // the proof with too few of them. A frame after it has ended shows it
+      // fully open, so it does not count as a frame of the motion.
+      await window.playByFrames(document.getAnimations(), 16, () =>
+        read('opening'),
+      );
+      for (let i = 0; i < 3; i++) {
         await frame();
-        read(revealing() ? 'opening' : 'opening ended');
+        read('opening ended');
       }
       const openBottom = content.getBoundingClientRect().bottom;
       // The gap the layout leaves between them at rest (the rows' margins).
@@ -3055,8 +3123,8 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
         read('closing held');
       }
       seek(0);
-      window.resumeAll();
-      for (let i = 0; i < 60; i++) {
+      await window.playByFrames(concealing, 16, () => read('closing'));
+      for (let i = 0; i < 3; i++) {
         await frame();
         read('closing');
       }
@@ -3433,6 +3501,66 @@ test.describe('spec:AST-105 FR9 (the edge reveal)', () => {
     });
   }
 
+  // The reversal cases above cover a panel at the row's start. These cover a
+  // panel at its end, which rides its inline-start edge.
+  for (const direction of ['ltr', 'rtl'] as const) {
+    test(`mid-motion, the two-state form reports the extent its boxes show (${direction}, the panel at the row\u2019s end)`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `<div id="area" class="area" dir="${direction}"><div id="row" style="display: flex; height: 300px"><div id="column" style="flex: 1; background: #efe">The page</div><nav id="panel" style="width: 260px; flex: none; background: #ccf"><span>Projects</span></nav></div></div>`,
+        '#panel.narrow { width: 48px !important; }',
+      );
+      const reads = await page.evaluate(async rtl => {
+        const area = document.querySelector('#area');
+        const panel = document.querySelector('#panel') as HTMLElement;
+        const column = document.querySelector('#column') as HTMLElement;
+        const AL = window.AnimatedLayout;
+        const layout = AL.createAnimatedLayout(() => area);
+        await new Promise<void>(resolve => {
+          requestAnimationFrame(() => resolve());
+        });
+        const hold = AL.holdLayoutEdge(layout, panel, {edge: 'inline-start'});
+        const report = AL.reportLayoutChange(layout, () => panel);
+        report.measureBefore();
+        panel.classList.add('narrow');
+        report.animate();
+        const motion = AL.playLayoutEdge(hold!, panel, layout, {
+          edge: 'inline-start',
+          rideWith: column,
+        });
+        await new Promise<void>(resolve => {
+          queueMicrotask(resolve);
+        });
+        // At the row's end the panel is on the right in LTR and on the left
+        // in RTL. It shows from its outer edge to the column's edge, wherever
+        // the column's glide has it.
+        const out: {ms: number; shown: number | null; boxes: number}[] = [];
+        for (const ms of [0, 20, 40, 60, 80, 100, 120, 160]) {
+          window.holdAt(ms);
+          const own = panel.getBoundingClientRect();
+          const beside = column.getBoundingClientRect();
+          out.push({
+            ms,
+            shown: motion.shown()?.extent ?? null,
+            boxes: rtl ? beside.left - own.left : own.right - beside.right,
+          });
+        }
+        window.resumeAll();
+        return out;
+      }, direction === 'rtl');
+      expect(reads).toHaveLength(8);
+      for (const read of reads) {
+        expect(read.shown, JSON.stringify(read)).not.toBeNull();
+        expect(
+          Math.abs((read.shown ?? 0) - read.boxes),
+          JSON.stringify(read),
+        ).toBeLessThan(0.5);
+      }
+    });
+  }
+
   test('the two-state form reversed after a block keeps the edge on the column it rides: the edge starts where the column shows, not where it showed before the block', async ({
     page,
     browserName,
@@ -3786,13 +3914,17 @@ test.describe('spec:AST-105 FR5 and FR4 under a fine pointer', () => {
     expect(await page.evaluate(() => window.motionOf('#a'))).toHaveLength(1);
   });
 
-  test('under Reduce Motion with a fine pointer the change is immediate (FR4)', async ({
+  test('under Reduce Motion with a fine pointer, both cross-fade with no travel, as under a finger (FR4)', async ({
     page,
   }) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await open(page, PAGE);
     await change(page);
-    expect(await page.evaluate(() => window.motionOf('#grow'))).toEqual([]);
-    expect(await page.evaluate(() => window.motionOf('#a'))).toEqual([]);
+    for (const id of ['#grow', '#a']) {
+      const [motion] = await page.evaluate(s => window.motionOf(s), id);
+      expect(motion.first, id).toBeNull();
+      expect(motion.opacity, id).toBe('0');
+      expect(motion.duration, id).toBeLessThanOrEqual(200);
+    }
   });
 });

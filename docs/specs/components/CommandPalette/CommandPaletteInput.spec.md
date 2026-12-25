@@ -30,7 +30,8 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-017, spec:AST-020, spec:AST-056]
+system_specs:
+  [spec:AST-017, spec:AST-020, spec:AST-056, spec:AST-056/AR2, spec:AST-086/FR8]
 ---
 
 # CommandPaletteInput component contract

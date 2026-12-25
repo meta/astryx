@@ -11,6 +11,11 @@
 # helpers come from this workflow's own ref, so a head that predates them still
 # runs.
 name: Chrome macOS stills
+# GitHub sets this title from the dispatch inputs before any job runs, so no code a run executes can change it;
+# dedupe trusts an earlier run's key only when that run's title names the same pull request, head, base and publish
+# choice. The title does not name the cells: the key does, and only code that a run with that title executes (the
+# pull request's head and the base it names) can upload a key in it.
+run-name: "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}"
 
 on:
   workflow_dispatch:
@@ -46,7 +51,113 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A dispatch that does not publish, at the pull request's current head, whose
+  # inputs (cells compared by value), workflow and capture script match a
+  # complete run that this workflow was dispatched from main for in the last six
+  # days and that recorded its key, while that run's stills are still kept,
+  # reuses those stills instead of capturing them again on macOS. A dispatch
+  # that publishes never reuses. A key that cannot be read reuses nothing:
+  # the stills run, and a run whose key was never computed records none.
+  dedupe:
+    runs-on: ubuntu-slim
+    permissions:
+      actions: read
+      contents: read
+    timeout-minutes: 10
+    outputs:
+      key: ${{ steps.find.outputs.key }}
+      reuse: ${{ steps.find.outputs.reuse }}
+    steps:
+      - name: Check out the stills helper
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        continue-on-error: true
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            .github/scripts/chrome-macos-stills.mjs
+            .github/scripts/lib/main-artifact.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Find an earlier run of the same stills
+        id: find
+        continue-on-error: true
+        uses: actions/github-script@v9
+        env:
+          PR: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          BASE_SHA: ${{ inputs.base_sha }}
+          CELLS: ${{ inputs.cells }}
+          PUBLISH: ${{ inputs.publish }}
+        with:
+          script: |
+            const {pathToFileURL} = require('node:url');
+            const {stillsKey} = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/chrome-macos-stills.mjs`).href
+            );
+            const blob = async file =>
+              (await github.rest.repos.getContent({...context.repo, path: file, ref: context.sha})).data.sha;
+            const key = stillsKey({
+              pr: process.env.PR,
+              headSha: process.env.HEAD_SHA,
+              baseSha: process.env.BASE_SHA,
+              cells: process.env.CELLS,
+              publish: process.env.PUBLISH,
+              workflowBlob: await blob('.github/workflows/chrome-macos-stills.yml'),
+              scriptBlob: await blob('.github/scripts/chrome-macos-stills.mjs'),
+            });
+            core.setOutput('key', key);
+            // A dispatch that publishes captures fresh: a reuse skips publish, and
+            // another dispatch at the same head may have published since.
+            if (process.env.PUBLISH === 'true') return;
+            // A moved head reuses nothing, so the stills job reports the move.
+            const {data: pull} = await github.rest.pulls.get({...context.repo, pull_number: Number(process.env.PR)});
+            if (pull.head.sha !== process.env.HEAD_SHA) return;
+            // Only runs on main in this repository count, and only a dispatch of this workflow, made in the last
+            // six days, whose title names this pull request, head, base and publish choice: a run executes the pull
+            // request's build code, which can upload any artifact name, but GitHub sets the title from the dispatch
+            // inputs, so another pull request's run can never match.
+            const {mainArtifacts} = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/lib/main-artifact.cjs`);
+            const keys = await mainArtifacts({github, ...context.repo, name: `chrome-macos-stills-key-${key}`});
+            const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;
+            // A key reuses only while its run's stills are still kept: a late re-run's key can outlive them.
+            let earlier = null;
+            for (const candidate of keys) {
+              const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: candidate.workflow_run.id});
+              if (
+                run.display_title !== title ||
+                run.event !== 'workflow_dispatch' ||
+                Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000 ||
+                run.path.split('@')[0] !== '.github/workflows/chrome-macos-stills.yml'
+              )
+                continue;
+              const {data: kept} = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: candidate.workflow_run.id,
+                name: `chrome-macos-stills-${process.env.PR}-${process.env.HEAD_SHA}`,
+              });
+              if (kept.artifacts.some(artifact => !artifact.expired)) {
+                earlier = candidate;
+                break;
+              }
+            }
+            if (earlier) {
+              const url = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${earlier.workflow_run.id}`;
+              core.setOutput('reuse', url);
+              await core.summary
+                .addRaw(`These stills were captured with the same inputs, workflow and capture script by ${url}; this run reuses them.\n`)
+                .write();
+            }
+
   stills:
+    needs: dedupe
+    # Runs unless dedupe found a kept run of this workflow from main, dispatched
+    # in the last six days for this pull request, head, base and publish choice,
+    # with a key for these cells (a key record uploads only after a complete
+    # run, and the code such a run executes, its head and the base it names,
+    # could also upload); a failed dedupe still runs it.
+    if: ${{ !cancelled() && needs.dedupe.outputs.reuse == '' }}
     # The macOS image the native Swift job uses.
     runs-on: macos-15
     permissions:
@@ -55,6 +166,9 @@ jobs:
     timeout-minutes: 90
     outputs:
       same_repo: ${{ steps.pr.outputs.same_repo }}
+      # Whether the base build and capture steps succeeded; a key records only such a
+      # run. A base cell that fails inside a successful capture step still counts.
+      base_ok: ${{ steps.base.outcome == 'success' && steps.base-capture.outcome == 'success' }}
     steps:
       # Before any checkout: the head must be the pull request's current head,
       # and a fork's head must carry the ci:run label. Whether the pull request
@@ -164,6 +278,7 @@ jobs:
           node .github/scripts/build-packages-and-storybook.mjs
 
       - name: Capture the base
+        id: base-capture
         if: steps.base.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
@@ -193,7 +308,9 @@ jobs:
   # keeps no credentials in its checkout, and writes only assets/pr-<n>.
   publish:
     needs: stills
-    if: inputs.publish && needs.stills.outputs.same_repo == 'true'
+    # An explicit status check: stills needs dedupe, and the implicit success()
+    # would skip publish whenever dedupe fails as a job, though stills ran.
+    if: ${{ !cancelled() && needs.stills.result == 'success' && inputs.publish && needs.stills.outputs.same_repo == 'true' }}
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: write
@@ -249,3 +366,33 @@ jobs:
           PR: ${{ inputs.pr }}
           HEAD_SHA: ${{ inputs.head_sha }}
         run: node .github/scripts/publish-stills.mjs --input stills --pr "$PR" --head-sha "$HEAD_SHA" --repository "$GITHUB_REPOSITORY"
+
+  # The dedupe key of a complete run that does not publish: its stills
+  # succeeded, and its base build and capture steps succeeded. A publishing run
+  # records none, since dedupe never looks one up. dedupe reuses a key only from
+  # a run dispatched in the last six days whose title names the same pull
+  # request, head, base and publish choice, and only while that run's stills
+  # artifact is unexpired.
+  record:
+    needs: [dedupe, stills, publish]
+    if: >-
+      ${{ !cancelled() &&
+      needs.dedupe.outputs.key != '' &&
+      needs.stills.result == 'success' &&
+      needs.stills.outputs.base_ok == 'true' &&
+      !inputs.publish }}
+    runs-on: ubuntu-slim
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Write the key
+        env:
+          KEY: ${{ needs.dedupe.outputs.key }}
+        run: printf '%s\n' "$KEY" > stills-key.txt
+
+      - name: Upload the key
+        uses: actions/upload-artifact@v7
+        with:
+          name: chrome-macos-stills-key-${{ needs.dedupe.outputs.key }}
+          path: stills-key.txt
+          retention-days: 6

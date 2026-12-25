@@ -59,6 +59,7 @@ import {doc as iconNewDefinitionFn} from '../../../../api/icon/iconNewDefinition
 import {NO_RESULT_SET} from '../../../../foundation/debug/index.mjs';
 import {templateMeaningsLine} from '../../../../foundation/text/template-meanings-line.mjs';
 import {defaultVariantText} from '../../../../foundation/text/default-variant.mjs';
+import {limitArg} from '../../lib/limit-arg.mjs';
 
 /**
  * The lowest search score of a whole-word match: an exact name or meaning
@@ -447,8 +448,7 @@ export function registerExperimentalIcon(group, program) {
       /** @type {{list?: boolean, set?: string, limit?: string, allIcons?: boolean, definitions?: boolean}} */ options,
     ) => {
       const query = Array.isArray(words) ? words.join(' ') : words;
-      // Number(), not parseInt(): the API refuses `1.5` and `5abc`.
-      const limit = options.limit != null ? Number(options.limit) : undefined;
+      const limit = options.limit != null ? limitArg(options.limit) : undefined;
 
       /** @type {Awaited<ReturnType<typeof iconApi>>} */
       let result;

@@ -9,7 +9,8 @@
  * SYNC: When TabList components change, update tests to match new behavior
  */
 
-import {useLayoutEffect, useState, type ReactNode} from 'react';
+import {createRef, useLayoutEffect, useState, type ReactNode} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeAll, afterAll} from 'vitest';
 import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
@@ -24,6 +25,7 @@ import type {TabListProps} from './TabList';
 import {Tab} from './Tab';
 import {TabMenu} from './TabMenu';
 import {LinkProvider} from '../Link/LinkProvider';
+import {SizeProvider} from '../SizeContext/SizeContext';
 
 function CustomLink({
   children,
@@ -419,6 +421,172 @@ describe('TabList divider gap', () => {
   });
 });
 
+describe('TabList edge', () => {
+  // jsdom has no layout, so these tests read the declarations. The
+  // EdgeOutsetGeometry and FullBleedGeometry stories measure the boxes in a
+  // browser.
+  function renderEdge(
+    props: Partial<TabListProps> = {},
+    wrap?: (node: ReactNode) => ReactNode,
+  ) {
+    const tabs = (
+      <TabList value="a" onChange={() => {}} {...props}>
+        <Tab value="a" label="Alpha" />
+        <Tab value="b" label="Beta" />
+        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
+      </TabList>
+    );
+    const utils = render(wrap ? wrap(tabs) : tabs);
+    const nav = utils.container.querySelector<HTMLElement>('.astryx-tab-list');
+    const strip =
+      utils.container.querySelector<HTMLElement>('.astryx-tab-strip');
+    const firstTab = utils.container.querySelector<HTMLElement>(
+      '[data-tab-value="a"]',
+    );
+    const menu = utils.container.querySelector<HTMLElement>('[data-tab-menu]');
+    if (!nav || !strip || !firstTab || !menu) {
+      throw new Error('TabList did not render');
+    }
+    return {...utils, nav, strip, firstTab, menu};
+  }
+
+  const hostInset = (element: HTMLElement) => {
+    const cs = getComputedStyle(element);
+    return [
+      cs.getPropertyValue('--_tab-host-inset-start'),
+      cs.getPropertyValue('--_tab-host-inset-end'),
+    ];
+  };
+  const reach = (element: HTMLElement) => {
+    const cs = getComputedStyle(element);
+    return [
+      cs.getPropertyValue('--_tab-reach-start'),
+      cs.getPropertyValue('--_tab-reach-end'),
+    ];
+  };
+  const PAD_BACK_START =
+    'max(var(--_tab-host-inset-start) - var(--_tab-list-inset-start),0px)';
+  const classes = (element: HTMLElement) =>
+    new Set(element.className.split(/\s+/).filter(Boolean));
+  const CONTAINER_INSET = [
+    'var(--container-padding-inline-start,0px)',
+    'var(--container-padding-inline-end,0px)',
+  ];
+  // Under an outset value the host inset is capped at the inset of the stops,
+  // so the strip reaches as far as the edge tabs and gives nothing back.
+  const OUTSET_INSET = [
+    'min(var(--_tab-list-inset-start),var(--container-padding-inline-start,0px))',
+    'min(var(--_tab-list-inset-end),var(--container-padding-inline-end,0px))',
+  ];
+  const REACH = ['var(--_tab-host-inset-start)', 'var(--_tab-host-inset-end)'];
+
+  it('reads no host inset and leaves the TabList box and the strip in place by default', () => {
+    const {nav, strip} = renderEdge();
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+    expect(reach(nav)).toEqual(['0px', '0px']);
+    expect(getComputedStyle(nav).marginInlineStart).toBe('');
+    // Both read zero here, so the strip keeps its place.
+    const cs = getComputedStyle(strip);
+    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start)');
+    expect(cs.paddingInlineStart).toContain(PAD_BACK_START);
+  });
+
+  it('outset: the strip reaches as far as the edge tabs, while the TabList box stays', () => {
+    const {nav, strip} = renderEdge({edge: 'outset'});
+    expect(hostInset(nav)).toEqual(OUTSET_INSET);
+    expect(reach(nav)).toEqual(REACH);
+    expect(getComputedStyle(nav).marginInlineStart).toBe('');
+    const cs = getComputedStyle(strip);
+    expect(cs.marginInlineStart).toContain('var(--_tab-reach-start)');
+    expect(cs.marginInlineEnd).toContain('var(--_tab-reach-end)');
+  });
+
+  it('outsetStart and outsetEnd: only that edge reaches', () => {
+    const start = renderEdge({edge: 'outsetStart'});
+    expect(hostInset(start.nav)).toEqual([OUTSET_INSET[0], '0px']);
+    expect(reach(start.nav)).toEqual([REACH[0], '0px']);
+    start.unmount();
+    const end = renderEdge({edge: 'outsetEnd'});
+    expect(hostInset(end.nav)).toEqual(['0px', OUTSET_INSET[1]]);
+    expect(reach(end.nav)).toEqual(['0px', REACH[1]]);
+  });
+
+  it('bleed: the TabList box reaches the host padding and the strip pads back', () => {
+    const {nav, strip} = renderEdge({edge: 'bleed'});
+    expect(hostInset(nav)).toEqual(CONTAINER_INSET);
+    // The box reaches out, so the strip does not.
+    expect(reach(nav)).toEqual(['0px', '0px']);
+    expect(getComputedStyle(nav).marginInlineStart).toBe(
+      'calc(-1 * var(--container-padding-inline-start,0px))',
+    );
+    expect(getComputedStyle(strip).paddingInlineStart).toContain(
+      PAD_BACK_START,
+    );
+  });
+
+  it('treats the deprecated isFullBleed as edge="bleed" without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const alias = renderEdge({isFullBleed: true});
+    const aliasClasses = [classes(alias.nav), classes(alias.strip)];
+    alias.unmount();
+    const bleed = renderEdge({edge: 'bleed'});
+    expect(aliasClasses).toEqual([classes(bleed.nav), classes(bleed.strip)]);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('lets edge win over the deprecated isFullBleed and warns about the conflict', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {nav} = renderEdge({edge: 'padded', isFullBleed: true});
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+    expect(getComputedStyle(nav).marginInlineStart).toBe('');
+    expect(warn).toHaveBeenCalledTimes(1);
+    const message = String(warn.mock.calls[0][0]);
+    expect(message).toContain('`edge` wins');
+    expect(message).toContain('astryx upgrade');
+    warn.mockRestore();
+  });
+
+  it('outset: takes no host inset in a toolbar, which aligns its own edge items', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div role="toolbar" aria-label="Actions">
+        {node}
+      </div>
+    ));
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+  });
+
+  it('outset: takes no host inset in a banner, which aligns its own edge items', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div className="astryx-banner">{node}</div>
+    ));
+    expect(hostInset(nav)).toEqual(['0px', '0px']);
+  });
+
+  it('outset: keeps the host inset in a dialog that a toolbar holds', () => {
+    const {nav} = renderEdge({edge: 'outset'}, node => (
+      <div role="toolbar" aria-label="Actions">
+        <dialog open>{node}</dialog>
+      </div>
+    ));
+    expect(hostInset(nav)).toEqual(OUTSET_INSET);
+  });
+
+  it.each(['outset'] as const)(
+    '%s: a fill strip renders as padded, since no label sits on the content line',
+    edge => {
+      const outset = renderEdge({edge, layout: 'fill'});
+      const outsetClasses = [classes(outset.nav), classes(outset.strip)];
+      outset.unmount();
+      const padded = renderEdge({layout: 'fill'});
+      expect(outsetClasses).toEqual([
+        classes(padded.nav),
+        classes(padded.strip),
+      ]);
+    },
+  );
+});
+
 describe('TabList keyboard navigation (roving tabindex)', () => {
   it('exposes the tab strip as a single Tab stop (only selected tab is tabbable)', () => {
     render(
@@ -664,6 +832,29 @@ describe('Tab polymorphic link', () => {
 });
 
 describe('TabMenu', () => {
+  it('keeps its selection line mounted and reflects selection on it, so a selection change can fade it', () => {
+    function Controlled() {
+      const [value, setValue] = useState('analytics');
+      return (
+        <TabList value={value} onChange={setValue}>
+          <Tab value="home" label="Home" />
+          <TabMenu
+            label="More"
+            options={[{value: 'analytics', label: 'Analytics'}]}
+          />
+        </TabList>
+      );
+    }
+    const {container} = render(<Controlled />);
+    const line = () =>
+      container.querySelector('.astryx-tab-menu .astryx-tab-indicator');
+    const selectedLine = line();
+    expect(selectedLine).toHaveAttribute('data-selected', 'selected');
+    fireEvent.click(screen.getByRole('button', {name: 'Home'}));
+    expect(line()).toBe(selectedLine);
+    expect(line()).not.toHaveAttribute('data-selected');
+  });
+
   const menuOptions = [
     {value: 'analytics', label: 'Analytics'},
     {value: 'reports', label: 'Reports'},
@@ -1630,8 +1821,37 @@ describe('TabList overflow (scroll)', () => {
     const cs = getComputedStyle(strip);
 
     expect(cs.getPropertyValue('--_tab-strip-bleed')).toBe('0px');
-    expect(cs.paddingInline).toBe('var(--_tab-strip-bleed)');
-    expect(cs.marginInline).toBe('calc(-1 * (var(--_tab-strip-bleed)))');
+    // Each side carries the bleed in both its padding and its margin. The
+    // edge terms beside it read zero outside a padded container.
+    for (const side of [
+      cs.paddingInlineStart,
+      cs.paddingInlineEnd,
+      cs.marginInlineStart,
+      cs.marginInlineEnd,
+    ]) {
+      expect(side).toContain('var(--_tab-strip-bleed,0px)');
+    }
+  });
+
+  it('draws every tab’s focus ring inside the tab, and the TabMenu trigger’s', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="a" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+        <Tab value="b" label="Beta" />
+        <TabMenu label="More" options={[{value: 'c', label: 'Gamma'}]} />
+      </TabList>,
+    );
+    const tab = document.querySelector('[data-tab-value="a"]') as HTMLElement;
+    // A keyboard focus, so the ring shows.
+    await user.tab();
+    expect(document.activeElement).toBe(tab);
+    expect(tab.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(tab).outlineOffset).toBe(
+      'calc(0px - var(--focus-outline-width) - 2px)',
+    );
+    const trigger = document.querySelector('[data-tab-menu]') as HTMLElement;
+    expect(trigger.className).toContain('tabFocusRing__tabFocusRing.inside');
   });
 
   it('does not hand focus to an arrow, which is hidden from assistive tech', () => {
@@ -1733,6 +1953,58 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     expect(screen.getByRole('tablist', {name: 'Project views'})).not.toBeNull();
   });
 
+  it('lets the consumer describe the tablist from another element', () => {
+    render(
+      <>
+        <p id="views-help">Each view filters the same projects.</p>
+        <TabList
+          value="a"
+          onChange={() => {}}
+          role="tablist"
+          aria-label="Project views"
+          aria-describedby="views-help">
+          <Tab value="a" label="Alpha" panelId="panel-a" />
+        </TabList>
+      </>,
+    );
+
+    expect(screen.getByRole('tablist')).toHaveAccessibleDescription(
+      'Each view filters the same projects.',
+    );
+  });
+
+  it('gives the tablist every other ARIA attribute, and keeps aria-hidden on the root', () => {
+    const widgetAria = {
+      'aria-description': 'Each view filters the same projects.',
+      'aria-details': 'views-details',
+      'aria-owns': 'views-extra',
+      'aria-roledescription': 'view switcher',
+      'aria-keyshortcuts': 'Alt+V',
+      'aria-busy': 'true',
+      'aria-controls': 'views-panel',
+    } as const;
+    const {container} = render(
+      <TabList
+        value="a"
+        onChange={() => {}}
+        role="tablist"
+        aria-label="Project views"
+        aria-hidden="true"
+        {...widgetAria}>
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+      </TabList>,
+    );
+
+    const tablist = container.querySelector('[role="tablist"]');
+    const root = container.querySelector('.astryx-tab-list');
+    for (const [name, value] of Object.entries(widgetAria)) {
+      expect(tablist).toHaveAttribute(name, value);
+      expect(root).not.toHaveAttribute(name);
+    }
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(tablist).not.toHaveAttribute('aria-hidden');
+  });
+
   it('renders no navigation landmark around the tabs', () => {
     const {container} = render(
       <TabList value="a" onChange={() => {}} role="tablist">
@@ -1814,6 +2086,34 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     warn.mockRestore();
   });
 
+  it('warns about a stranger a child adds to the strip after mount, with no TabList render', async () => {
+    const warn = warnSpy();
+    let showStranger: () => void = () => {};
+    function LateStranger() {
+      const [isShown, setIsShown] = useState(false);
+      showStranger = () => setIsShown(true);
+      return isShown ? <div>Not a tab</div> : null;
+    }
+    render(
+      <TabList value="a" onChange={() => {}} role="tablist">
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+        <LateStranger />
+      </TabList>,
+    );
+    expect(warn).not.toHaveBeenCalled();
+
+    act(() => {
+      showStranger();
+    });
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('TabList: role="tablist" owns only tabs'),
+      ),
+    );
+    warn.mockRestore();
+  });
+
   it('says nothing when the strip holds only tabs with panels', () => {
     const warn = warnSpy();
     render(
@@ -1882,6 +2182,101 @@ describe('TabList ARIA pattern — no role', () => {
       ),
     );
     warn.mockRestore();
+  });
+});
+
+describe('TabList root', () => {
+  const callerStyles = stylex.create({
+    root: {verticalAlign: 'top'},
+  });
+
+  it('names the navigation landmark "Tabs" when the caller gives no name', () => {
+    render(
+      <TabList value="a" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    expect(screen.getByRole('navigation', {name: 'Tabs'})).toBeInTheDocument();
+  });
+
+  it('takes its size from the enclosing size context when no size is given', () => {
+    render(
+      <SizeProvider value="sm">
+        <TabList value="a" onChange={() => {}} aria-label="Views">
+          <Tab value="a" label="Alpha" />
+        </TabList>
+      </SizeProvider>,
+    );
+
+    expect(screen.getByRole('navigation', {name: 'Views'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+  });
+
+  it('lets the consumer describe the navigation landmark from another element', () => {
+    render(
+      <>
+        <p id="views-help">Each view filters the same projects.</p>
+        <TabList
+          value="a"
+          onChange={() => {}}
+          aria-label="Views"
+          aria-describedby="views-help">
+          <Tab value="a" label="Alpha" />
+        </TabList>
+      </>,
+    );
+
+    expect(screen.getByRole('navigation')).toHaveAccessibleDescription(
+      'Each view filters the same projects.',
+    );
+  });
+
+  it('connects the ref and passes DOM props to the root that carries tab-list', () => {
+    const ref = createRef<HTMLElement>();
+    render(
+      <TabList
+        ref={ref}
+        value="a"
+        onChange={() => {}}
+        id="views"
+        data-view="board"
+        aria-label="Views">
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    const root = screen.getByRole('navigation', {name: 'Views'});
+    expect(ref.current).toBe(root);
+    expect(root).toHaveClass('astryx-tab-list');
+    expect(root).toHaveAttribute('id', 'views');
+    expect(root).toHaveAttribute('data-view', 'board');
+  });
+
+  it('composes className, style and xstyle with the tab-list target', () => {
+    render(
+      <TabList
+        value="a"
+        onChange={() => {}}
+        aria-label="Views"
+        className="caller-tabs"
+        style={{opacity: 0.5}}
+        xstyle={callerStyles.root}>
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    const root = screen.getByRole('navigation', {name: 'Views'});
+    expect(root).toHaveClass('astryx-tab-list', 'caller-tabs');
+    const xstyleClasses =
+      stylex.props(callerStyles.root).className?.split(' ') ?? [];
+    expect(xstyleClasses.length).toBeGreaterThan(0);
+    for (const name of xstyleClasses) {
+      expect(root).toHaveClass(name);
+    }
+    expect(root.style.opacity).toBe('0.5');
   });
 });
 

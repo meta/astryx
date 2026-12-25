@@ -1331,7 +1331,7 @@ describe('DropdownMenu', () => {
         );
       });
       expect(menu).toHaveStyle(
-        'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
+        'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
       );
       expect(menu).not.toHaveStyle({overflowY: 'auto'});
       expect(menu).toHaveAttribute('tabindex', '-1');
@@ -4307,11 +4307,20 @@ describe('DropdownMenu press model', () => {
       }
     });
 
-    it('a show that waits for another popover operation keeps the trigger as the invoker while the press is down, and claims nothing', async () => {
+    it('a press of another button on the trigger opens nothing and claims nothing', () => {
+      const trigger = renderMenu();
+      fireEvent.pointerDown(trigger, {...mouse, button: 2, buttons: 2});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(captured).toEqual([]);
+      fireEvent.pointerUp(trigger, {...mouse, button: 2, buttons: 0});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('a show that waits for another popover operation takes the press back: the trigger stays the invoker and holds the pointer, as for a show accepted at once', async () => {
       const trigger = renderMenu();
       // The press lands inside another layer's show or hide, so the show
-      // waits for that operation and replays after it. The press model has
-      // ended that press, so a settled release outside must still close it.
+      // waits for that operation and replays after it. At that show the menu
+      // takes the press back, so the press model decides its release.
       runPopoverOperation(document, () => {
         fireEvent.pointerDown(trigger, mouse);
       });
@@ -4319,7 +4328,7 @@ describe('DropdownMenu press model', () => {
         await Promise.resolve();
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(captured).toEqual([]);
+      expect(captured).toEqual([trigger]);
       expect(trigger).toHaveAttribute('popovertarget');
     });
 
