@@ -341,18 +341,6 @@ describe('useTableRelayPagination', () => {
     expect(loadNext).toHaveBeenCalledTimes(2);
   });
 
-  it('asks for no more edges while a request is in flight', async () => {
-    const {loadNext} = createLoader();
-    render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    await clickNext();
-    await clickNext();
-
-    await clickNext();
-
-    expect(loadNext).toHaveBeenCalledTimes(1);
-    expect(status()).toBe('page 2, loading');
-  });
-
   it('ignores Previous and Next while edges load', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
