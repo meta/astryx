@@ -4,7 +4,7 @@
 
 /**
  * @file Controls.tsx
- * @input The view, the id of the library on screen and callbacks that change them
+ * @input The view, the library on screen and callbacks that change them
  * @output Exports `Controls`, the `View` that they edit, its default and the presets
  * @position TopoIcon playground; the column of sliders and switches
  */
@@ -17,13 +17,9 @@ import {Slider} from '@astryxdesign/core/Slider';
 import {Switch} from '@astryxdesign/core/Switch';
 import {Text} from '@astryxdesign/core/Text';
 import {VStack} from '@astryxdesign/core/VStack';
+import type {ReactNode} from 'react';
 import type {IconStyle, Settings} from './engine';
-import {
-  LIBRARY_IDS,
-  LIBRARY_LABEL,
-  STROKE_WIDTH,
-  type LibraryId,
-} from './libraryInfo';
+import {LIBRARY_IDS, LIBRARY_LABEL, type ShownLibraryId} from './libraryInfo';
 
 /** The corners slider stops at the drawing when it passes this close. */
 const SNAP = 4;
@@ -91,19 +87,23 @@ function Choice<T extends string>({
   options,
   onChange,
   help,
+  layout = 'fill',
 }: {
   label: string;
   value: T;
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (value: T) => void;
   help?: string;
+  /** `hug` is small and gives long labels more room than short ones. */
+  layout?: 'fill' | 'hug';
 }) {
   return (
     <VStack gap={2}>
       <Text type="label">{label}</Text>
       <SegmentedControl
         label={label}
-        layout="fill"
+        layout={layout}
+        size={layout === 'hug' ? 'sm' : undefined}
         value={value}
         onChange={next => {
           const option = options.find(([id]) => id === next);
@@ -148,18 +148,26 @@ function Toggle({
 export function Controls({
   hasDrawnDuotone,
   libraryId,
+  hasUploaded,
+  uploadPanel,
+  drawnWidth,
   view,
   onChange,
   onLibraryChange,
 }: {
   /** Whether the library has duotone icons of its own. */
   hasDrawnDuotone: boolean;
-  libraryId: LibraryId;
+  libraryId: ShownLibraryId;
+  /** Whether there are uploaded icons to go back to. */
+  hasUploaded: boolean;
+  uploadPanel: ReactNode;
+  /** The stroke width that the chosen icon is drawn with. */
+  drawnWidth: number;
   view: View;
   onChange: (change: Partial<View>) => void;
-  onLibraryChange: (id: LibraryId) => void;
+  onLibraryChange: (id: ShownLibraryId) => void;
 }) {
-  const strokeWidth = (1 + (view.weight - 500) / 800) * STROKE_WIDTH[libraryId];
+  const strokeWidth = (1 + (view.weight - 500) / 800) * drawnWidth;
   const changeSharpness = (next: number) => {
     const isPassing =
       Math.abs(next) < SNAP && Math.abs(next) < Math.abs(view.sharpness);
@@ -176,9 +184,14 @@ export function Controls({
       <Choice
         label="Library"
         value={libraryId}
-        options={LIBRARY_IDS.map(id => [id, LIBRARY_LABEL[id]] as const)}
+        layout={hasUploaded ? 'hug' : 'fill'}
+        options={[
+          ...LIBRARY_IDS.map(id => [id, LIBRARY_LABEL[id]] as const),
+          ...(hasUploaded ? [['uploaded', 'Yours'] as const] : []),
+        ]}
         onChange={onLibraryChange}
       />
+      {uploadPanel}
       <Choice
         label="Style"
         value={view.style}

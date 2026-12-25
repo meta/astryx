@@ -32,6 +32,7 @@
     "@astryxdesign/theme-y2k": "*",
     "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "catalog:",
+    "pathkit-wasm": "1.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
