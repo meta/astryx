@@ -31,7 +31,7 @@ export function registerFixedHeightColumn<T extends Record<string, unknown>>(
 
 /**
  * Names why a first-party column keeps Table from windowing its rows, for the
- * development warning. Without one, the warning reads as a caller's renderCell.
+ * development warning. Without one, the warning names the column key.
  */
 export function registerWindowFallbackReason<T extends Record<string, unknown>>(
   column: TableColumn<T>,

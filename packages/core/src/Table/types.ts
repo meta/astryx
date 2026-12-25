@@ -776,8 +776,8 @@ export interface BaseTableProps<
    * - `'truncate'` — text is clipped with an ellipsis; default-rendered cells
    *   show a tooltip on hover when truncated
    *
-   * Only affects cells using the default renderer (no `renderCell`).
-   * Cells with `renderCell` control their own overflow behavior.
+   * Under `'truncate'`, cells with `renderCell` also stay on one line and
+   * clip; only default-rendered cells show the tooltip.
    *
    * @default 'wrap', or 'truncate' when the table is windowed or has a columns
    *   virtualization capability
