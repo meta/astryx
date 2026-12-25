@@ -57,6 +57,10 @@ type AuditCase = {
 };
 
 const DESKTOP = {width: 900, height: 600};
+// Wide enough that the popover fits at the link's start edge in both
+// directions. At 900 px a right-to-left start-aligned popover would cross the
+// layer's viewport gutter, so the layer aligns it to the end instead.
+const WIDE = {width: 1280, height: 800};
 const NARROW = {width: 320, height: 640};
 
 test.describe.configure({retries: 0});
@@ -236,11 +240,11 @@ for (const direction of ['ltr', 'rtl'] as const) {
       group: 'details',
       mode,
       direction,
-      viewport: DESKTOP,
+      viewport: WIDE,
       run: async (page, check, frame) => {
         await caretInLink(page);
         const observed = await readPopover(page);
-        checkDetails(check, observed, DESKTOP);
+        checkDetails(check, observed, WIDE);
         if (observed.popover != null && observed.link != null) {
           // The popover starts at the link's start edge: its left edge in
           // left-to-right text, its right edge in right-to-left text.
