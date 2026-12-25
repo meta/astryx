@@ -106,8 +106,8 @@ interface TableAppearanceProps<T extends Record<string, unknown>> extends Omit<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
-   *   virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed with no custom
+   *   `renderCell` column, or has a columns virtualization capability
    *
    * @example
    * ```

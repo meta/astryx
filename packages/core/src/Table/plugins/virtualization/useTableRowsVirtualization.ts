@@ -4,7 +4,7 @@
 
 /**
  * @file useTableRowsVirtualization.ts
- * @input Positive finite CSS-pixel row pitch and first-frame viewport height
+ * @input Positive finite CSS-pixel minimum row height and first-frame viewport height
  * @output Stable opaque TableVirtualizationCapability that carries the row
  *   window, and the public config type
  * @position Geometry-only opt-in; Table owns data, admission and rendering.
@@ -26,9 +26,9 @@ const TABLE_ROWS_WINDOWING: TableRowsWindowing = Object.freeze({
 
 export interface UseTableRowsVirtualizationConfig {
   /**
-   * Total body-row pitch, including padding and collapsed borders, in CSS
-   * pixels. Rows never measure shorter. When every mounted row measures
-   * taller, as with enlarged text, windowing uses the measured height.
+   * The height of a typical body row, including padding and borders, in CSS
+   * pixels. It is each row's minimum height and the estimate for rows that
+   * have not mounted. A taller row keeps its own height.
    */
   rowHeight: number;
   /**
@@ -49,8 +49,9 @@ export interface TableVirtualizationCapability {
 }
 
 /**
- * Opt into fixed-height flat-row Table rendering without transferring data ownership.
- * Unsupported geometry, identity or content falls back to ordinary Table rendering.
+ * Opt into flat-row Table windowing without transferring data ownership. Rows
+ * can differ in height. Unsupported geometry, identity or row structure falls
+ * back to ordinary Table rendering.
  *
  * @example
  * ```

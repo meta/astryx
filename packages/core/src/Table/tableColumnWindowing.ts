@@ -91,7 +91,6 @@ export function useUnwindowedTable<T>({
       segments: rowCount === 0 ? [] : [{type: 'rows', start: 0, end: rowCount}],
       logicalPositionWidths: NO_POSITION_WIDTHS,
       isWindowed: false,
-      isFixedHeight: false,
       onRowFocus: noRowFocus,
       onRowBlur: noRowFocus,
     }),
