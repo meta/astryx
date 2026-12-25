@@ -5,9 +5,9 @@
  * @output Chart tooltip. On a chart whose primary series are all dot marks
  *         (dot, dotGL, dotGLInteractive), a hovering mouse or pen gets the
  *         nearest eligible dot's tooltip, within the dot's radius plus 8 px.
- *         A one-heatmap chart describes the hovered cell. Any other chart,
- *         touch and a pen in contact show all series values at the hovered
- *         x-position. Composable: drop into `<Chart tooltip>` or render
+ *         A one-heatmap chart describes the hovered cell. Every other chart,
+ *         and touch or a pen in contact on a dot-only chart, show all series
+ *         values at the hovered x-position. Composable: drop into `<Chart tooltip>` or render
  *         directly inside a chart.
  * @position Reads from ChartContext — must render inside an <Chart>.
  *
@@ -679,10 +679,6 @@ export function ChartTooltip({
     [ensurePointIndex, shownSeries, hideLayer, placePointCard],
   );
 
-  // ─── Card positioning ──────────────────────────────────────────────────
-  // Layer owns top-layer promotion. Pointer moves update coordinates only when
-  // the hovered point or browser geometry changes, so moves within one point do
-  // not force a React commit.
   // What the cell-mode session reads from this tooltip to open, close and
   // place the cell card.
   const cellView = useCallback(
@@ -699,6 +695,10 @@ export function ChartTooltip({
     [svgRef, margin, placement, hideLayer, showLayer],
   );
 
+  // ─── Card positioning ──────────────────────────────────────────────────
+  // Layer owns top-layer promotion. Pointer moves update coordinates only when
+  // the hovered point or browser geometry changes, so moves within one point do
+  // not force a React commit.
   const positionCard = useCallback(
     (e: ChartPointerEvent) => {
       const card = cardRef.current;
@@ -1214,9 +1214,9 @@ export function ChartTooltip({
 
   // Cell mode opens, closes and places its card here, after React commits the
   // card's final content, and moves the tint's origin when the plot moves.
-  // The callback changes with the cell, its content and the plot geometry, so
-  // React calls it again exactly then; a move within one cell commits
-  // nothing and does not call it.
+  // React calls the callback again only when the cell, its content or the
+  // plot geometry changes. A move within one cell commits nothing, so it does
+  // not call the callback.
   const attachCard = useCallback(
     (card: HTMLDivElement | null) => {
       cardRef.current = card;
