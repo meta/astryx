@@ -81,8 +81,8 @@ export interface ChartThemeCornerValue {
 
 /**
  * The bars' theme corner, for the tooltip's hover band, which reads no probe
- * of its own. A bar series reports each radius it reads; Chart re-renders
- * only when the radius changes. Package-private.
+ * of its own. A bar series reports each radius it reads; only the consumers
+ * re-render, and only when the radius changes. Package-private.
  */
 export const ChartThemeCornerContext =
   createSharedContext<ChartThemeCornerValue | null>(
