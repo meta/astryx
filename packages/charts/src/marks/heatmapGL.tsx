@@ -23,6 +23,7 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
+import {heatmapHook} from './heatmapHook';
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -346,7 +347,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
   const {xKey, yKey, valueKey, colorRange} = options;
   const cellGap = options.cellGap ?? 1;
 
-  return {
+  const def: SeriesDef = {
     type: 'heatmapGL',
     key: `heatmap-${valueKey}`,
     // The value drives cell COLOR, not a linear y-domain — no data keys keeps the
@@ -397,4 +398,6 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
       );
     },
   };
+  heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
+  return def;
 }

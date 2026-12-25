@@ -66,6 +66,7 @@ import {
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, xPixel} from './utils';
 import {formatValueText} from './valueText';
+import {readHeatmapCells} from './marks/heatmapHook';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -103,7 +104,8 @@ export interface ChartTooltipProps {
    * Applies to the grouped (x-group) tooltip only. On a chart whose primary
    * series are all dot marks (dot, dotGL, dotGLInteractive), a hovering mouse
    * or pen gets the nearest eligible dot's tooltip, within its radius plus
-   * 8 px (point mode), and this prop draws nothing.
+   * 8 px (point mode), and this prop draws nothing. On a chart that holds a
+   * series the built-in `heatmapGL` made, it draws nothing.
    *
    * Default: `true`.
    */
@@ -111,7 +113,8 @@ export interface ChartTooltipProps {
   /**
    * Whether to draw the highlight rings at the hovered points: one ring at
    * each series' point at the hovered x (skipped for bars), or, in point
-   * mode, the one ring at the picked dot.
+   * mode, the one ring at the picked dot. On a chart that holds a series the
+   * built-in `heatmapGL` made, it draws nothing.
    * Default: `true`.
    */
   showHoverDots?: boolean;
@@ -325,6 +328,12 @@ export function ChartTooltip({
   const isPointChart = useMemo(
     () => pointModeContext != null && isPointModeChart(chartSeries),
     [pointModeContext, chartSeries],
+  );
+  // A heatmap encodes no position along y. A crosshair, band or hover dot on
+  // its chart would mark a place it does not hold.
+  const holdsHeatmap = useMemo(
+    () => chartSeries.some(s => readHeatmapCells(s) != null),
+    [chartSeries],
   );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
@@ -856,7 +865,7 @@ export function ChartTooltip({
         />
       );
     }
-    if (hoveredIndex == null) {
+    if (hoveredIndex == null || holdsHeatmap) {
       return null;
     }
     const elements: ReactNode[] = [];
@@ -888,13 +897,26 @@ export function ChartTooltip({
       );
     }
     return elements;
-  }, [showHoverDots, pointSeries, ringOverlay, hoveredIndex, series, resolved]);
+  }, [
+    showHoverDots,
+    pointSeries,
+    ringOverlay,
+    hoveredIndex,
+    holdsHeatmap,
+    series,
+    resolved,
+  ]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
   // visual idioms picked automatically based on the series mix.
   const hoverIndicatorElement = useMemo(() => {
-    if (!hoverIndicator || isPointActive || hoveredIndex == null) {
+    if (
+      !hoverIndicator ||
+      isPointActive ||
+      hoveredIndex == null ||
+      holdsHeatmap
+    ) {
       return null;
     }
     const hoveredDatum = data[hoveredIndex];
@@ -949,6 +971,7 @@ export function ChartTooltip({
     hoverIndicator,
     isPointActive,
     hoveredIndex,
+    holdsHeatmap,
     series,
     xScale,
     data,
