@@ -163,6 +163,7 @@ cites:
   - FR14
   - FR15
   - ORD1
+  - FR18
 outcome:
   role: spin-button
   name: visible-label
@@ -185,11 +186,21 @@ parts:
     marks: [describes]
 props:
   label: {type: text, required: true, doc: Names the field.}
-  value: {type: number, required: true, doc: 'The committed number, or empty (controlled).'}
+  value:
+    type: number
+    required: true
+    doc: The committed number, or empty (controlled).
   onChange:
     type: callback(number)
     required: true
     doc: Each committed number (a step commits at once).
+  changeAction:
+    type: callback(number awaitable)
+    doc: Async change after onChange; the field shows the proposed number until it settles (FR18).
+  isLoading:
+    type: boolean
+    default: false
+    doc: 'Busy: the field''s busy state (FR18).'
   min: {type: number, doc: The lowest number.}
   max: {type: number, doc: The highest number.}
   step: {type: number, doc: The step grid; one by default (FR4).}
