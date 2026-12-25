@@ -289,9 +289,9 @@ const keptTouchStore: KeptTouchStore = chartsSlot(
 );
 
 /**
- * Ends a kept selection on a scroll of the page or of a scroller that
- * contains `plot` along the flat tree, in its document or any shadow root on
- * the way, a slot's included. Returns the cleanup.
+ * Ends a kept selection when the page scrolls, or when a scroller that holds
+ * `plot` along the flat tree scrolls. The watch crosses shadow roots and
+ * slots. Returns the cleanup.
  */
 function watchContainingScroll(plot: Element, onScroll: () => void) {
   // Every shadow root along the plot's flat tree: the ones it renders in and
@@ -491,9 +491,9 @@ export function ChartTooltip({
     return cellSessionRef.current;
   }, []);
   // A touch or pen-contact selection is active while the contact is down,
-  // kept after it lifts, and idle otherwise. The press records the selection
-  // it made and whether it landed on the kept one, so a second tap on the
-  // kept selection ends it and a drag scrubs instead.
+  // kept after it lifts, and idle otherwise. The press records its selection
+  // and whether it hit the kept one. A second tap on the kept selection then
+  // ends it, and a drag scrubs instead.
   const touchRef = useRef({
     phase: 'idle' as 'idle' | 'active' | 'kept',
     pressKey: null as string | null,

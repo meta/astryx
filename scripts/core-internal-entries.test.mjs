@@ -104,7 +104,7 @@ describe('core internal entries in lint', () => {
         `import {splitCharacters} from '${CHARACTERS}';`,
         `import {useComponentTranslator} from '${COMPONENT_TRANSLATOR}';`,
         `import {watchOutsidePress} from '${OUTSIDE_PRESS}';`,
-        `import {shadowRootsOutward} from '${FLAT_TREE}';`,
+        `import {containsAlongFlatTree} from '${FLAT_TREE}';`,
         `import {useReorderSession} from '@astryxdesign/core/internal/reorder';`,
         `import {touch} from '@astryxdesign/core/internal/touch';`,
         `import {spring} from '@astryxdesign/core/motion';`,
