@@ -392,6 +392,87 @@ describe('Toolbar', () => {
     expect(buttons[2]).toHaveAttribute('tabindex', '-1');
   });
 
+  it('moves its tab stop to a control a click focuses, so Shift+Tab leaves the row', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <button type="button">Cut</button>
+              <button type="button">Copy</button>
+              <button type="button">Paste</button>
+            </>
+          }
+        />
+      </>,
+    );
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    await user.click(paste);
+    expect(paste).toHaveFocus();
+    expect(paste).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Cut'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+  });
+
+  it('gives its tab stop to a disabled control a click focuses, so Shift+Tab leaves the row', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <Button label="Cut" />
+              <Button label="Paste" isDisabled />
+            </>
+          }
+        />
+      </>,
+    );
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    await user.click(paste);
+    expect(paste).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Cut'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+  });
+
+  it('leaves a TabList it holds on its selected tab when a disabled tab takes focus', () => {
+    render(
+      <Toolbar
+        label="Actions"
+        startContent={
+          <>
+            <Button label="Back" />
+            <TabList value="beta" onChange={() => {}}>
+              <Tab value="alpha" label="Alpha" />
+              <Tab value="beta" label="Beta" />
+              <Tab value="gamma" label="Gamma" aria-disabled />
+            </TabList>
+          </>
+        }
+      />,
+    );
+    const beta = screen.getByRole('button', {name: 'Beta'});
+    const gamma = screen.getByRole('button', {name: 'Gamma'});
+    act(() => gamma.focus());
+    expect(beta).toHaveAttribute('tabindex', '0');
+    expect(gamma).toHaveAttribute('tabindex', '-1');
+    act(() => screen.getByRole('button', {name: 'Alpha'}).focus());
+    expect(beta).toHaveAttribute('tabindex', '0');
+  });
+
   it('stays a single tab stop when every control is a disabled Button', async () => {
     const user = userEvent.setup();
     render(
@@ -887,6 +968,45 @@ describe('Toolbar', () => {
         await pressUntilFocused(user, '{ArrowLeft}', back);
         expect(back).toHaveFocus();
         expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(NESTED)(
+      'a click on a control beside a %s takes the tab stop, the arrow keys still pass through, and Shift+Tab leaves the row',
+      async (_name, Nested) => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <>
+            <button type="button">Before</button>
+            <Toolbar
+              label="Actions"
+              startContent={
+                <>
+                  <Button label="Back" />
+                  <Nested onChange={onChange} />
+                  <Button label="Share" />
+                </>
+              }
+            />
+          </>,
+        );
+        const back = screen.getByRole('button', {name: 'Back'});
+        const share = screen.getByRole('button', {name: 'Share'});
+
+        await user.click(share);
+        expect(share).toHaveFocus();
+        expect(share).toHaveAttribute('tabindex', '0');
+        expect(back).toHaveAttribute('tabindex', '-1');
+
+        await pressUntilFocused(user, '{ArrowLeft}', back);
+        expect(back).toHaveFocus();
+        expect(back).toHaveAttribute('tabindex', '0');
+        expect(share).toHaveAttribute('tabindex', '-1');
+        expect(onChange).not.toHaveBeenCalled();
+
+        await user.tab({shift: true});
+        expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
       },
     );
 

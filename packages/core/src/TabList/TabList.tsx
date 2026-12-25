@@ -48,7 +48,7 @@ import {TabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {useSize} from '../SizeContext/SizeContext';
 import {mergeProps, rtlStyles} from '../utils';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {useScrollOverflow} from '../hooks/useScrollOverflow';
 import {useCommittedRef} from '../hooks/useCommittedRef';
@@ -510,12 +510,16 @@ export function TabList({
   // `tabIndex={isSelected ? 0 : -1}` (see Tab.tsx) as the initial source of
   // truth; the hook's repair preserves an existing tab stop and only promotes
   // the first enabled stop when none is tabbable.
-  const {listRef, handleKeyDown, handleFocus} = useListFocus<HTMLElement>({
-    itemSelector: TAB_STOP_SELECTOR,
-    boundarySelector: '.astryx-tab-list, [popover]',
-    orientation: isTabList ? 'horizontal' : 'both',
-    hasRovingTabIndex: true,
-  });
+  const {listRef, handleKeyDown, handleFocus} =
+    useInternalListFocus<HTMLElement>({
+      itemSelector: TAB_STOP_SELECTOR,
+      boundarySelector: '.astryx-tab-list, [popover]',
+      orientation: isTabList ? 'horizontal' : 'both',
+      hasRovingTabIndex: true,
+      // The stop stays on the selected or current item: a click or script
+      // focus does not move it.
+      stopFollowsFocus: false,
+    });
 
   const {
     hintElement,

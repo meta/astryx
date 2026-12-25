@@ -109,7 +109,7 @@ export const docs = {
       name: 'handleFocus',
       type: '(e: React.FocusEvent) => void',
       description:
-        'Focus handler for the container. Keeps the roving tab stop in sync when hasRovingTabIndex is enabled; a no-op otherwise, so it is always safe to attach.',
+        'Focus handler for the container. With hasRovingTabIndex, the item that takes focus (from a key, a click or script) takes the roving tab stop, so Tab returns to it; a disabled item takes it only when the list keeps a disabled stop, and in nested roving lists the innermost one places the stop. A no-op otherwise, so it is always safe to attach.',
     },
     {
       name: 'focusItem',
@@ -199,7 +199,7 @@ export const docsDense = {
     listRef: 'ref to attach to list container element.',
     handleKeyDown: 'key down handler for list container.',
     handleFocus:
-      'focus handler; keeps roving tab stop in sync when hasRovingTabIndex is on (else no-op).',
+      'focus handler; with hasRovingTabIndex the focused item (key, click or script) takes the tab stop (else no-op).',
     focusItem: 'focus specific item by index (clamped to valid range).',
     focusFirst: 'focus first enabled item; returns true when focused.',
     focusLast: 'focus last enabled item; returns true when focused.',

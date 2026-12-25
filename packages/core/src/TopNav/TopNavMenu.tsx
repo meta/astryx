@@ -33,7 +33,7 @@ import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {Icon} from '../Icon';
 import {mergeProps, composeEventHandlers} from '../utils';
@@ -441,9 +441,12 @@ export function TopNavMenu({
   // items render tabIndex={-1} and exactly one is promoted to 0. The
   // composition mirrors NavHeadingMenu.
   const {listRef, handleKeyDown, handleFocus, focusItem} =
-    useListFocus<HTMLDivElement>({
+    useInternalListFocus<HTMLDivElement>({
       itemSelector: '[role="menuitem"]',
       hasRovingTabIndex: true,
+      // The stop stays on the selected or current item: a click or script
+      // focus does not move it.
+      stopFollowsFocus: false,
       // Not popover.hide: Escape must also restore focus to the trigger.
       onEscape: close,
     });
