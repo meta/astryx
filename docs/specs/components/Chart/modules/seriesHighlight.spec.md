@@ -228,7 +228,7 @@ the tooltip card is a Layer in the top layer and paints above both surfaces.
 - `module:Chart/utilityMarks` owns `follow()`; FR4 gives a following band or
   error bar its owner's emphasis.
 - `module:Chart/referenceLine` FR15 and `module:Chart/trendLine` FR5 own the
-  annotation labels and their backing; FR5 keeps an annotation above a raised
+  annotation labels and their halo; FR5 keeps an annotation above a raised
   series it painted above.
 - `module:Chart/webglSeriesColor` owns the WebGL series color; the highlight
   changes only the canvas's opacity (PR1).
