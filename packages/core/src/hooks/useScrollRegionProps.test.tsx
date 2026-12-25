@@ -270,6 +270,57 @@ describe('a scrollable Section', () => {
     expect(surface).toHaveAttribute('aria-label', 'Inbox');
   });
 
+  it("moves a caller's role and name to the surface together, and is a Tab stop while it overflows", () => {
+    render(
+      <Section
+        aria-label="Inbox"
+        data-testid="section"
+        isScrollable
+        role="region">
+        Text only
+      </Section>,
+    );
+    const section = screen.getByTestId('section');
+    const surface = surfaceOf(section);
+    expect(section).not.toHaveAttribute('role');
+    expect(section).not.toHaveAttribute('aria-label');
+    expect(surface).toHaveAttribute('role', 'region');
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+    setOverflow(surface, true);
+    expect(surface).toHaveAttribute('role', 'region');
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+    expect(surface).toHaveAttribute('tabindex', '0');
+  });
+
+  it('gives a caller role no default name', () => {
+    render(
+      <Section data-testid="section" isScrollable role="region">
+        Text only
+      </Section>,
+    );
+    const surface = surfaceOf(screen.getByTestId('section'));
+    setOverflow(surface, true);
+    expect(surface).toHaveAttribute('role', 'region');
+    expect(surface).not.toHaveAttribute('aria-label');
+  });
+
+  it('keeps focus on the surface when it stops overflowing, then drops the Tab stop on blur', () => {
+    render(
+      <Section data-testid="section" isScrollable>
+        Text only
+      </Section>,
+    );
+    const surface = surfaceOf(screen.getByTestId('section'));
+    setOverflow(surface, true);
+    act(() => surface.focus());
+    expect(document.activeElement).toBe(surface);
+    setOverflow(surface, false);
+    expect(surface).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(surface);
+    act(() => surface.blur());
+    expect(surface).not.toHaveAttribute('tabindex');
+  });
+
   it('renders no client island, observer or name when it is not scrollable', () => {
     render(
       <Section aria-label="Inbox" data-testid="section">

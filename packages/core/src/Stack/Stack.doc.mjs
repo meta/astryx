@@ -766,6 +766,12 @@ export const docsZh = {
           default: "'static'",
         },
         {
+          name: 'minWidth',
+          type: 'SizeValue',
+          description:
+            '元素的最小宽度。数字按像素处理，字符串按原样使用。size="fill" minWidth={320} 会扩展以占据剩余空间，但不会缩小到 320px 以下，父级堆叠会改为滚动。',
+        },
+        {
           name: 'isScrollable',
           type: 'boolean',
           description:

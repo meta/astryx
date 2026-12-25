@@ -18,7 +18,14 @@
  * - /packages/core/src/serverSafeComponents.test.ts
  */
 
-import {createElement, type AriaRole, type ReactNode, type Ref} from 'react';
+import {
+  createElement,
+  useState,
+  type AriaRole,
+  type FocusEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import {useMergedRefs} from './useMergedRefs';
 import {useScrollRegionProps} from './useScrollRegionProps';
 
@@ -32,8 +39,9 @@ export interface StackItemScrollRegionProps {
   };
   children?: ReactNode;
   /**
-   * While it overflows with no caller role, the element is a Tab stop, so a
-   * pane with nothing focusable still scrolls from the keyboard.
+   * While it overflows, the element is a Tab stop, whatever its role, so a
+   * pane with nothing focusable still scrolls from the keyboard. Once it
+   * fits it keeps `tabindex="-1"` while it holds focus, so focus stays.
    */
   isTabStop?: boolean;
 }
@@ -45,23 +53,34 @@ export function StackItemScrollRegion({
   children,
   isTabStop = false,
 }: StackItemScrollRegionProps) {
+  const callerRole = elementProps.role;
+  const callerLabel = elementProps['aria-label'];
+  // A Tab stop measures its overflow even under a caller role; the caller's
+  // role then still takes only the caller's name.
   const region = useScrollRegionProps({
     isScrollable: true,
-    role: elementProps.role,
-    label: elementProps['aria-label'],
+    role: isTabStop ? undefined : callerRole,
+    label: callerLabel,
   });
+  const [isFocused, setFocused] = useState(false);
   const mergedRef = useMergedRefs(ref, region.ref);
+  const tabStopProps = isTabStop
+    ? {
+        role: callerRole ?? region.role,
+        'aria-label': callerRole != null ? callerLabel : region['aria-label'],
+        tabIndex: region.role === 'group' ? 0 : isFocused ? -1 : undefined,
+        onFocus: (event: FocusEvent<HTMLElement>) =>
+          setFocused(event.target === event.currentTarget),
+        onBlur: (event: FocusEvent<HTMLElement>) => {
+          if (event.target === event.currentTarget) {
+            setFocused(false);
+          }
+        },
+      }
+    : {role: region.role, 'aria-label': region['aria-label']};
   return createElement(
     element,
-    {
-      ...elementProps,
-      ref: mergedRef,
-      role: region.role,
-      'aria-label': region['aria-label'],
-      ...(isTabStop &&
-        elementProps.role == null &&
-        region.role === 'group' && {tabIndex: 0}),
-    },
+    {...elementProps, ref: mergedRef, ...tabStopProps},
     children,
   );
 }

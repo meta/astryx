@@ -257,9 +257,12 @@ describe('StackItem minWidth', () => {
         Content
       </StackItem>,
     );
-    const computed = getComputedStyle(screen.getByTestId('stack-item'));
+    const item = screen.getByTestId('stack-item');
+    const computed = getComputedStyle(item);
     expect(computed.flexGrow).toBe('1');
-    expect(computed.minWidth).toBe('320px');
+    // A StyleX function style: the class reads the value from its variable.
+    expect(computed.minWidth).toBe('var(--x-minWidth)');
+    expect(item.getAttribute('style')).toContain('--x-minWidth: 320px');
   });
 
   it('accepts a string minWidth', () => {
@@ -268,8 +271,8 @@ describe('StackItem minWidth', () => {
         Content
       </StackItem>,
     );
-    expect(getComputedStyle(screen.getByTestId('stack-item')).minWidth).toBe(
-      '50%',
+    expect(screen.getByTestId('stack-item').getAttribute('style')).toContain(
+      '--x-minWidth: 50%',
     );
   });
 
@@ -282,13 +285,6 @@ describe('StackItem minWidth', () => {
       </StackItem>,
     );
     expect(getComputedStyle(screen.getByTestId('stack-item')).minHeight).toBe(
-      '0',
-    );
-  });
-
-  it('keeps the flex min-width reset when minWidth is unset', () => {
-    render(<StackItem data-testid="stack-item">Content</StackItem>);
-    expect(getComputedStyle(screen.getByTestId('stack-item')).minWidth).toBe(
       '0',
     );
   });

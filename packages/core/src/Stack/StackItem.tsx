@@ -32,6 +32,10 @@ const overflowStyles = stylex.create({
   },
 });
 
+const sizingStyles = stylex.create({
+  minWidth: (value: SizeValue) => ({minWidth: value}),
+});
+
 export interface StackItemProps extends BaseProps<HTMLElement> {
   /** Ref forwarded to the root element */
   ref?: React.Ref<HTMLElement>;
@@ -123,22 +127,18 @@ export function StackItem({
   const stylexProps = stylex.props(
     ...stackItem({crossAlignSelf, size}),
     isScrollable && overflowStyles.scrollable,
+    // After stackItem(), so it replaces the zero min-width reset.
+    minWidth != null && sizingStyles.minWidth(minWidth),
     xstyle,
   );
 
-  // Inline, like Stack's sizing props, so it wins over the class-based
-  // min-width reset from stackItem().
-  const sizingStyle: React.CSSProperties = {
-    ...(minWidth != null && {
-      minWidth: typeof minWidth === 'number' ? `${minWidth}px` : minWidth,
-    }),
-  };
-
   const elementProps = {
-    ...mergeProps(themeProps('stack-item', {size}), stylexProps, className, {
-      ...style,
-      ...sizingStyle,
-    }),
+    ...mergeProps(
+      themeProps('stack-item', {size}),
+      stylexProps,
+      className,
+      style,
+    ),
     ...props,
   };
 

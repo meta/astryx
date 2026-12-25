@@ -630,7 +630,12 @@ export const MultiPane: Story = {
           </Section>
         </StackItem>
         <StackItem size="fill" minWidth={320}>
-          <Section variant="section" height="100%" isScrollable>
+          <Section
+            variant="section"
+            height="100%"
+            isScrollable
+            role="region"
+            aria-label="Details">
             <VStack gap={2}>
               <p {...stylex.props(styles.text)}>
                 This column grows into the leftover space and never shrinks
