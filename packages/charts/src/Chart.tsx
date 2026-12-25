@@ -148,7 +148,7 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
    * `xScaleType="time"`.
    * @default 'local'
    */
-  xTimezoneID?: 'local' | 'UTC';
+  timezoneID?: 'local' | 'UTC';
   /** Grid content rendered behind the series, normally `ChartGrid`. */
   grid?: ReactNode;
   /** Axis content rendered after the series, normally one or more `ChartAxis` elements. */
@@ -313,7 +313,7 @@ const useTimeAxisWarnings: (
     ? function useTimeAxisWarningsInDevelopment(isTime, hasTimezone, excluded) {
         useDevWarning(
           'Chart',
-          'xTimezoneID has no effect without xScaleType="time".',
+          'timezoneID has no effect without xScaleType="time".',
           !isTime && hasTimezone,
         );
         useDevWarning(
@@ -366,7 +366,7 @@ export function Chart({
   yDomain,
   xDomain,
   xScaleType,
-  xTimezoneID,
+  timezoneID,
   grid,
   axes,
   legend,
@@ -423,7 +423,7 @@ export function Chart({
         ),
       ]
     : [];
-  useTimeAxisWarnings(isTimeAxis, xTimezoneID != null, excludedTypes);
+  useTimeAxisWarnings(isTimeAxis, timezoneID != null, excludedTypes);
 
   const legendConfig = legend === true ? {} : legend || null;
   const legendPosition = legendConfig?.position ?? 'bottom';
@@ -577,7 +577,7 @@ export function Chart({
         yDomain,
         xDomain,
         xScaleType,
-        xTimezoneID,
+        timezoneID,
       }),
     [
       data,
@@ -589,7 +589,7 @@ export function Chart({
       yDomain,
       xDomain,
       xScaleType,
-      xTimezoneID,
+      timezoneID,
     ],
   );
 

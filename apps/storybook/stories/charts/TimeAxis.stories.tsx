@@ -6,7 +6,7 @@ import {Chart, ChartAxis, ChartGrid, bar, line} from '@astryxdesign/charts';
 /**
  * `xScaleType="time"` places each row at its instant, so gaps between rows
  * read in proportion and the bottom axis ticks fall on calendar steps. These
- * stories use `xTimezoneID="UTC"`, so every viewer sees the same ticks.
+ * stories use `timezoneID="UTC"`, so every viewer sees the same ticks.
  */
 const meta: Meta<typeof Chart> = {
   title: 'Charts/Time axis',
@@ -63,7 +63,7 @@ export const WeekdayBars: StoryObj = {
       data={weekdayVisits}
       xKey="day"
       xScaleType="time"
-      xTimezoneID="UTC"
+      timezoneID="UTC"
       formatXValue={utcDay}
       series={[
         bar('visits', {label: 'Visits'}),
@@ -112,7 +112,7 @@ export const MonthlyLine: StoryObj = {
       data={monthlyRevenue}
       xKey="month"
       xScaleType="time"
-      xTimezoneID="UTC"
+      timezoneID="UTC"
       formatXValue={utcDay}
       series={[line('revenue', {label: 'Revenue'})]}
       grid={<ChartGrid vertical />}
@@ -134,7 +134,7 @@ export const GroupedBars: StoryObj = {
       data={groupedSignups}
       xKey="day"
       xScaleType="time"
-      xTimezoneID="UTC"
+      timezoneID="UTC"
       formatXValue={utcDay}
       series={[
         bar('web', {label: 'Web', group: 'signups'}),

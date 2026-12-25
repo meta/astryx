@@ -55,7 +55,7 @@ export interface LayoutInput {
   /** `'time'` builds a time x axis; absent keeps the existing selection. */
   xScaleType?: 'time';
   /** The axis timezone of a time x axis. */
-  xTimezoneID?: TimeZoneID;
+  timezoneID?: TimeZoneID;
 }
 
 export interface LayoutResult {
@@ -117,7 +117,7 @@ export function computeLayout({
   yDomain,
   xDomain,
   xScaleType,
-  xTimezoneID,
+  timezoneID,
 }: LayoutInput): LayoutResult {
   // A categorical y-axis (heatmap) means BOTH axes are categorical: columns
   // should tile the plot edge-to-edge just like the rows. Drop the bar-style
@@ -160,7 +160,7 @@ export function computeLayout({
       width,
       xDomain,
       overhang: xInset,
-      zone: xTimezoneID === 'UTC' ? 'UTC' : 'local',
+      zone: timezoneID === 'UTC' ? 'UTC' : 'local',
     });
   } else if (xDomain && isFiniteDomain(xDomain) && !isCategoricalX) {
     // Explicit domain is authoritative (no .nice()) — enables a stable

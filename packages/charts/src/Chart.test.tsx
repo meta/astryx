@@ -2177,7 +2177,7 @@ function timePixels(
     width: 230,
     height: 100,
     xScaleType: 'time',
-    xTimezoneID: 'UTC',
+    timezoneID: 'UTC',
     ...options,
   });
   return (layout.resolved.get(series[0]._uid ?? '') ?? []).map(p => p.px);
@@ -2535,7 +2535,7 @@ describe('Chart time axis: categorical rows (FR6)', () => {
   });
 });
 
-describe('Chart time axis: xTimezoneID without a time axis (FR5)', () => {
+describe('Chart time axis: timezoneID without a time axis (FR5)', () => {
   it('warns once for a supplied value and never for an omitted one', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const rows = [{x: 'a', v: 1}];
@@ -2544,13 +2544,13 @@ describe('Chart time axis: xTimezoneID without a time axis (FR5)', () => {
     );
     expect(warn).not.toHaveBeenCalled();
     rerender(
-      <Chart data={rows} xKey="x" xTimezoneID="UTC" series={[line('v')]} />,
+      <Chart data={rows} xKey="x" timezoneID="UTC" series={[line('v')]} />,
     );
     rerender(
-      <Chart data={rows} xKey="x" xTimezoneID="local" series={[line('v')]} />,
+      <Chart data={rows} xKey="x" timezoneID="local" series={[line('v')]} />,
     );
     const timezoneWarnings = warn.mock.calls.filter(call =>
-      String(call[0]).includes('xTimezoneID'),
+      String(call[0]).includes('timezoneID'),
     );
     expect(timezoneWarnings).toHaveLength(1);
     warn.mockRestore();
@@ -2563,7 +2563,7 @@ describe('Chart time axis: xTimezoneID without a time axis (FR5)', () => {
         data={[{x: T0, v: 1}]}
         xKey="x"
         xScaleType="time"
-        xTimezoneID="UTC"
+        timezoneID="UTC"
         series={[line('v')]}
       />,
     );
