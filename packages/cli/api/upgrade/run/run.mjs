@@ -33,6 +33,7 @@ import {
   uniqueFiles,
   runPostCodemodHooks,
   getCoreVersionManifests,
+  collectAllCodemods,
   ensureCodemodDeps,
   runCoreCodemods,
   loadProjectContext,
@@ -700,29 +701,36 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     }
   }
 
-  // A --skip-codemod name that is a likely typo of a codemod of this run stops
-  // it before any write, since the codemod it meant to hold back would run.
-  // The integration codemods count when the config already loads.
+  // A --skip-codemod name that is a likely typo of a codemod of this run, and
+  // no codemod of another release, stops it before any write, since the
+  // codemod it meant to hold back would run. The integration codemods count
+  // when the config already loads; until then no name warns.
   if (!cliBehindCore) {
     const runNames = versionManifests.flatMap(m =>
       m.transforms.map(t => t.name),
     );
     if ([...skipCodemods].some(name => !runNames.includes(name))) {
+      const known = new Set((await collectAllCodemods()).map(c => c.name));
+      let integrationsRead = true;
       try {
         const {integrations: found} = await loadProjectContext(
           cwd,
           options.integration ?? [],
         );
-        const groups = await selectIntegrationCodemodsFor(
-          found,
-          currentVersion,
-          targetVersion,
-        );
-        runNames.push(...groups.flatMap(g => g.codemods.map(c => c.id)));
+        const ids = async (
+          /** @type {string} */ from,
+          /** @type {string} */ to,
+        ) =>
+          (await selectIntegrationCodemodsFor(found, from, to)).flatMap(g =>
+            g.codemods.map(c => c.id),
+          );
+        runNames.push(...(await ids(currentVersion, targetVersion)));
+        for (const id of await ids('0.0.0', '99999.0.0')) known.add(id);
       } catch {
         // A config only a Core config codemod can repair loads later.
+        integrationsRead = false;
       }
-      checkSkips(skipCodemods, runNames);
+      checkSkips(skipCodemods, runNames, known, integrationsRead);
     }
   }
 
@@ -1451,23 +1459,29 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
 }
 
 /**
- * Stops on a --skip-codemod name within a mistyped command's distance of one
- * of the run's codemods (one edit up to four letters, else two; a swap is
- * one); any other unmatched name only warns.
+ * Stops on a --skip-codemod name that is no codemod of any release but within
+ * a mistyped command's distance of one of the run's codemods (one edit up to
+ * four letters, else two; a swap is one); any other unmatched name warns.
  * @param {Set<string>} skips
  * @param {string[]} runNames
+ * @param {Set<string>} known every codemod name of every release
+ * @param {boolean} warn
  */
-function checkSkips(skips, runNames) {
+function checkSkips(skips, runNames, known, warn) {
   for (const name of skips) {
     if (runNames.includes(name)) continue;
     const allowed = name.length <= 4 ? 1 : 2;
-    const near = runNames.find(
-      run => levenshteinDistance(name, run, allowed, {swaps: true}) <= allowed,
-    );
+    const near = known.has(name)
+      ? null
+      : runNames.find(
+          run =>
+            levenshteinDistance(name, run, allowed, {swaps: true}) <= allowed,
+        );
     if (near == null) {
-      logger.warn(
-        `--skip-codemod ${name} matches no codemod in this upgrade, so nothing is skipped for it.`,
-      );
+      if (warn)
+        logger.warn(
+          `--skip-codemod ${name} matches no codemod in this upgrade, so nothing is skipped for it.`,
+        );
       continue;
     }
     const msg = `\`${name}\` isn't a codemod in this upgrade. Did you mean \`${near}\`?`;

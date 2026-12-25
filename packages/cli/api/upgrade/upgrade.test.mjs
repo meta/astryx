@@ -698,6 +698,16 @@ describe('upgrade() — --skip-codemod names', () => {
     expect(fs.readFileSync(srcFile, 'utf-8')).not.toContain('minSizePx');
   });
 
+  it('runs on past a real codemod of another release that looks like a codemod of the run', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.0.8');
+    const result = await upgrade(
+      {from: '0.0.7', apply: true, skipCodemod: ['migrate-token-names']},
+      {cwd: tmpDir},
+    );
+    expect(result.type).toBe('upgrade.run');
+  });
+
   it('refuses an empty name without writing', async () => {
     const srcFile = writeProject();
     const err = await upgrade(

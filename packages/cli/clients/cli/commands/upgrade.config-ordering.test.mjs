@@ -345,10 +345,9 @@ describe('upgrade — core codemods run before config load', () => {
     expect(onDisk).not.toMatch(/layout\s*:/);
   });
 
-  it('--skip-codemod holds back an integration codemod that reads only after the config repair', async () => {
-    writePkg();
-    writeInstalledCore('0.1.3');
-    writeConfig(`export default {
+  describe('--skip-codemod', () => {
+    function writeWidgetsWithCodemod() {
+      writeConfig(`export default {
   integrations: ['@acme/widgets'],
   layout: {
     components: {
@@ -357,41 +356,57 @@ describe('upgrade — core codemods run before config load', () => {
   },
 };
 `);
-    const pkgDir = path.join(tmpDir, 'node_modules', '@acme', 'widgets');
-    fs.mkdirSync(path.join(pkgDir, 'codemods', '0.1.3'), {recursive: true});
-    fs.writeFileSync(
-      path.join(pkgDir, 'package.json'),
-      JSON.stringify({name: '@acme/widgets', version: '1.0.0'}),
-    );
-    fs.writeFileSync(
-      path.join(pkgDir, 'astryx.integration.mjs'),
-      `export default {codemods: './codemods'};\n`,
-    );
-    fs.writeFileSync(
-      path.join(pkgDir, 'codemods', '0.1.3', 'drop-foo.mjs'),
-      `export default {type: 'code', title: 'Drop foo', transform: file => file.source.replace(/foo/g, 'bar')};\n`,
-    );
-    writeSource();
+      const pkgDir = path.join(tmpDir, 'node_modules', '@acme', 'widgets');
+      fs.mkdirSync(path.join(pkgDir, 'codemods', '0.1.3'), {recursive: true});
+      fs.writeFileSync(
+        path.join(pkgDir, 'package.json'),
+        JSON.stringify({name: '@acme/widgets', version: '1.0.0'}),
+      );
+      fs.writeFileSync(
+        path.join(pkgDir, 'astryx.integration.mjs'),
+        `export default {codemods: './codemods'};\n`,
+      );
+      fs.writeFileSync(
+        path.join(pkgDir, 'codemods', '0.1.3', 'drop-foo.mjs'),
+        `export default {type: 'code', title: 'Drop foo', transform: file => file.source.replace(/foo/g, 'bar')};\n`,
+      );
+    }
+    const args = ['upgrade', '--from', '0.1.2', '--path', 'src', '--apply'];
 
-    const result = await runJson([
-      '--json',
-      'upgrade',
-      '--from',
-      '0.1.2',
-      '--path',
-      'src',
-      '--apply',
-      '--skip-codemod',
-      'drop-foo',
-    ]);
+    it('holds back an integration codemod that reads only after the config repair, with no warning', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeWidgetsWithCodemod();
+      writeSource();
 
-    expect(result.error).toBeUndefined();
-    expect(exitCode).not.toBe(1);
-    expect(
-      fs.readFileSync(path.join(tmpDir, 'astryx.config.mjs'), 'utf-8'),
-    ).toContain('experimental');
-    expect(fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8')).toBe(
-      'const foo = 1;\n',
-    );
+      const out = await runHuman([...args, '--skip-codemod', 'drop-foo']);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).not.toContain('matches no codemod');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'astryx.config.mjs'), 'utf-8'),
+      ).toContain('experimental');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8'),
+      ).toBe('const foo = 1;\n');
+    });
+
+    it('warns in text about a name that matches no codemod of the run, and runs on', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeConfig(`export default { integrations: [] };\n`);
+      writeSource();
+
+      const out = await runHuman([
+        ...args,
+        '--skip-codemod',
+        'acme-only-codemod',
+      ]);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).toContain(
+        '--skip-codemod acme-only-codemod matches no codemod in this upgrade, so nothing is skipped for it.',
+      );
+    });
   });
 });

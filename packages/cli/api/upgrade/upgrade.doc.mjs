@@ -152,7 +152,7 @@ export const doc = {
     },
     {
       code: 'ERR_UNKNOWN_CODEMOD',
-      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them; or a `skipCodemod` name is a likely typo of a codemod in the range',
+      when: 'the version range has codemods but none remain selected: `codemod` names no codemod in the range, or `skipCodemod` excludes all of them; or a `skipCodemod` name is a likely typo of a codemod in the range and no codemod of another release (a CLI older than the installed Core checks no name)',
     },
     {
       code: 'ERR_CODEMOD_FAILED',
