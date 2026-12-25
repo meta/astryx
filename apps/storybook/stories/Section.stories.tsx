@@ -582,16 +582,19 @@ export const Scrollable: Story = {
       <h4 {...stylex.props(styles.heading)}>
         isScrollable — the section scrolls its own content
       </h4>
-      <Section variant="section" width={320} height={200} dividers={['end']}>
-        <Section variant="transparent" height="100%" isScrollable>
-          <VStack gap={2}>
-            {Array.from({length: 14}, (_, i) => (
-              <p key={i} {...stylex.props(styles.text)}>
-                Row {i + 1}
-              </p>
-            ))}
-          </VStack>
-        </Section>
+      <Section
+        variant="section"
+        width={320}
+        height={200}
+        dividers={['end']}
+        isScrollable>
+        <VStack gap={2}>
+          {Array.from({length: 14}, (_, i) => (
+            <p key={i} {...stylex.props(styles.text)}>
+              Row {i + 1}
+            </p>
+          ))}
+        </VStack>
       </Section>
       <p {...stylex.props(styles.text, styles.textSecondary)}>
         The painted surface scrolls: its background and dividers stay put, and
