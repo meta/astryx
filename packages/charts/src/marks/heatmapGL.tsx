@@ -30,7 +30,11 @@ import {
   type HeatmapCells,
   type HeatmapTablesProps,
 } from './heatmapHook';
-import {VisuallyHidden, useTranslator} from '@astryxdesign/core';
+import {VisuallyHidden} from '@astryxdesign/core';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
 import {
   formatValueText,
   MAX_TABLE_CELLS,
@@ -38,6 +42,9 @@ import {
 } from '../valueText';
 import {isBandScale} from '../utils';
 import {chartsSlot} from '../sharedSlot';
+import english from '../i18n/generated-english/marks/heatmapGL.generated';
+
+registerEnglishFallback(english);
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -684,7 +691,7 @@ function HeatmapDataTable({
   textContext,
   scope,
 }: HeatmapTableProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
   const name = seriesLabel ?? seriesKey;
   const gridSize = xCategories.length * rowCategories.length;
   if (gridSize === 0) {
