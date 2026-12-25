@@ -1,5 +1,9 @@
 # @astryxdesign/theme-gothic
 
+# 0.7.36
+
+---
+
 # 0.7.35
 
 ---
