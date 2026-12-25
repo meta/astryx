@@ -61,7 +61,7 @@ function installTheme(
   if (!options.missingBuilt) {
     fs.writeFileSync(
       path.join(packageDir, `dist/${slug}.js`),
-      `export const ${exportName} = {name: '${slug}', __built: true};\n`,
+      `${options.moduleImports ?? ''}export const ${exportName} = {name: '${slug}', __built: true};\n`,
     );
     fs.writeFileSync(
       path.join(packageDir, `dist/${slug}.css`),
@@ -232,6 +232,43 @@ describe('themeAdd', () => {
     expect(fs.readFileSync(moduleFile, 'utf-8')).not.toContain(
       'neutral.fonts.css',
     );
+  });
+
+  it('refuses --no-fonts and names the package when the theme module imports a stylesheet that declares @font-face', async () => {
+    installTheme('neutral', '@acme/themes', {
+      fontCss:
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+      moduleImports: "import './neutral.fonts.css';\n",
+    });
+
+    await expect(
+      themeAdd('neutral', {
+        cwd: tmpDir,
+        package: '@acme/themes',
+        noFonts: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'ERR_THEME_INVALID',
+      message: expect.stringContaining('@acme/themes'),
+    });
+    expect(fs.existsSync(path.join(tmpDir, 'src/astryx-themes.ts'))).toBe(
+      false,
+    );
+  });
+
+  it('accepts --no-fonts when the theme module imports only stylesheets without @font-face', async () => {
+    installTheme('neutral', '@acme/themes', {
+      fontCss:
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+      moduleImports: "import './neutral.css';\n/* @font-face in a comment */\n",
+    });
+
+    const result = await themeAdd('neutral', {
+      cwd: tmpDir,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    expect(result.data.themes[0]).not.toHaveProperty('fontStylesheet');
   });
 
   it.each([

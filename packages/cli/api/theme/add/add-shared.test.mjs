@@ -213,6 +213,40 @@ describe('theme add with a shared theme', () => {
     ).toEqual({themes: {ocean: './src/themes'}, defaultSlug: 'ocean'});
   });
 
+  it('records --no-fonts for a shared theme whose module loads no fonts of its own', async () => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean');
+    const result = await themeAdd(path.join(shared, 'ocean'), {
+      cwd: app,
+      noFonts: true,
+    });
+    expect(
+      parseThemeModuleRecord(
+        fs.readFileSync(path.join(app, result.data.modulePath), 'utf8'),
+      ),
+    ).toEqual({
+      themes: {ocean: './src/themes'},
+      defaultSlug: 'ocean',
+      noFonts: ['ocean'],
+    });
+  });
+
+  it('refuses --no-fonts for a shared theme whose module imports a stylesheet that declares @font-face, and takes the copy back out', async () => {
+    const dir = path.join(shared, 'ocean');
+    writeTheme(dir, 'ocean');
+    fs.writeFileSync(
+      path.join(dir, 'ocean.fonts.css'),
+      '@font-face { font-family: "Ocean Sans"; src: url("./ocean.woff2"); }\n',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'ocean.js'),
+      `import './ocean.fonts.css';\n${fs.readFileSync(path.join(dir, 'ocean.js'), 'utf8')}`,
+    );
+    await expect(
+      themeAdd(dir, {cwd: app, noFonts: true}),
+    ).rejects.toMatchObject({code: 'ERR_THEME_INVALID'});
+    expect(fs.existsSync(path.join(app, 'src/themes/ocean'))).toBe(false);
+  });
+
   it('finds the one theme folder inside a .tgz and adds it', async () => {
     const archive = path.join(shared, 'bundle.tgz');
     fs.writeFileSync(

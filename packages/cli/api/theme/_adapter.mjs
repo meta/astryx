@@ -49,6 +49,7 @@ import {
   resolveThemeImports,
   themePackageDir,
 } from '../../foundation/discovery/theme-imports.mjs';
+import {themeModuleFontStylesheets} from '../../foundation/discovery/theme-module-fonts.mjs';
 import {
   findThemeProject,
   editorThemeRecord,
@@ -1454,6 +1455,36 @@ function unknownThemeSuggestions(slug, available, cwd, pkg) {
 }
 
 /**
+ * Refuse `--no-fonts` for a theme whose own module imports a stylesheet that
+ * declares `@font-face`: leaving the font stylesheet out of the app module
+ * would not stop those fonts loading, and doctor would report the fallback.
+ * @param {string} slug
+ * @param {string} owner
+ * @param {ReturnType<typeof readAppThemeState>} state
+ * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme[]} available
+ */
+function refuseNoFontsForSelfLoadingModule(slug, owner, state, available) {
+  const [resolved] = resolveRecordedThemes(
+    {...state, themes: {[slug]: owner}},
+    available,
+  );
+  const loaded = resolved?.moduleFile
+    ? themeModuleFontStylesheets(resolved.moduleFile)
+    : [];
+  if (loaded.length === 0) return;
+  throw new AstryxError(
+    `Theme "${slug}" from ${owner} loads its own fonts: its module ${resolved.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which declares @font-face. --no-fonts cannot leave those fonts out, so it is refused. Add the theme without --no-fonts, or ask the maintainers of ${owner} for a module that does not import its fonts.`,
+    [
+      {
+        name: formatCliCommand(`theme add ${slug}`, state.projectDir),
+        reason: 'add the theme with its fonts',
+      },
+    ],
+    ERROR_CODES.ERR_THEME_INVALID,
+  );
+}
+
+/**
  * Add one available built theme to the app record.
  * @param {string} slug
  * @param {{cwd?: string, package?: string, makeDefault?: boolean, noFonts?: boolean}} [options]
@@ -1508,6 +1539,9 @@ async function addThemeToAppLocked(slug, cwd, options) {
     }
   }
   const themes = {...state.themes, [match.slug]: owner};
+  if (options.noFonts) {
+    refuseNoFontsForSelfLoadingModule(match.slug, owner, state, available);
+  }
   const noFonts = new Set(state.noFonts ?? []);
   const hadNoFonts = noFonts.has(match.slug);
   if (options.noFonts) noFonts.add(match.slug);
@@ -1916,7 +1950,7 @@ function changedSharedFiles(dir, receipt) {
  * Nothing else the app has is replaced, and a copy whose recording fails is
  * taken back out.
  * @param {string} source a folder, a `.tgz`, or an https URL to a `.tgz`
- * @param {{cwd: string, package?: string}} options
+ * @param {{cwd: string, package?: string, noFonts?: boolean}} options
  * @returns {Promise<import('./theme.type.mjs').ThemeAppResponse>}
  */
 export async function addSharedThemeToApp(source, options) {
@@ -2073,7 +2107,11 @@ export async function addSharedThemeToApp(source, options) {
       } catch {
         // No readable record: no default before this add.
       }
-      const result = await addThemeToApp(name, {cwd, makeDefault: true});
+      const result = await addThemeToApp(name, {
+        cwd,
+        makeDefault: true,
+        noFonts: options.noFonts,
+      });
       const lockfiles =
         install.installed.length > 0
           ? [
