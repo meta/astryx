@@ -167,7 +167,6 @@ props:
     doc: Required accessible action name and hover/focus tooltip.
   participants:
     type: list[host-data]
-    class: web
     required: true
     doc: Non-empty ordered participants, lead first.
   size:

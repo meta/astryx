@@ -433,7 +433,9 @@ props:
     type: string
     doc: 'IANA zone a date-only date_absolute value, and each absolute part of a date_range, is read and written in: the day shows, edits and stores (as that midnight) in it; unset, a day is its UTC day. A date_absolute with isDateOnly: false shows and edits its date and time in it; unset, in the viewer''s zone. E.g. "America/New_York". Date values are written in the InternationalizationProvider calendar, such as calendar="persian"; filter values stay Unix seconds.'
   endContent: {type: content, doc: Content to display at the end of the input row.}
-  resultCount: {type: length, doc: Number of results matching the current filters.}
+  resultCount:
+    type: union[string,number]
+    doc: Number of results matching the current filters.
   size:
     type: named(PowerSearchSize:enum[sm,md,lg])
     default: md

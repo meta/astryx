@@ -141,7 +141,10 @@ parts:
   hover card row: {}
   copy button: {}
 props:
-  value: {type: length, required: true, doc: The date/time to display.}
+  value:
+    type: union[string,number]
+    required: true
+    doc: The date/time to display.
   format:
     type: named(TimestampFormat:enum[relative,relative_short,auto,date,date_long,date_weekday,date_time,time,system_date,system_date_time,system_time,unix_seconds])
     default: auto

@@ -142,8 +142,8 @@ props:
   label: {type: string, required: true, doc: Accessible label for the button.}
   isPressed: {type: boolean, doc: Whether the button is currently pressed.}
   onPressedChange:
-    type: callback(boolean)
-    doc: Called synchronously when pressed state should change.
+    type: callback(boolean preventable)
+    doc: Runs first with the next state; preventing it skips pressedChangeAction.
   pressedChangeAction:
     type: callback(boolean awaitable)
     doc: Action handler for API- or navigation-backed toggles, run in a transition after the synchronous onPressedChange callback unless that callback calls event.preventDefault(). Works without onPressedChange. Shows an optimistic pressed state and a spinner while pending, and remains interruptible by re-clicks. Omit it for callback-only toggles with no Action-pending feedback. Ignored for a ToggleButtonGroup member with a value.

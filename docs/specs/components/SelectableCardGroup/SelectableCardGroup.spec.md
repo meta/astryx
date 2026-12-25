@@ -126,12 +126,10 @@ props:
     doc: '`single`: a radio group with one value.'
   value:
     type: union[string,list[string]]
-    class: web
     required: true
     doc: The chosen value (`single`, `null` while none is chosen) or values (`multiple`).
   onChange:
     type: callback(union[string,list[string]])
-    class: web
     required: true
     doc: Called with the chosen value (`single`) or the new list of values (`multiple`).
   isLabelHidden:

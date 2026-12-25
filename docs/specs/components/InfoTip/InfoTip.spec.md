@@ -139,7 +139,6 @@ props:
     doc: Accessible name for the trigger button.
   size:
     type: enum[sm,md,lg,xsm]
-    class: web
     default: sm
     doc: Size of the info icon (12px, 16px, 20px, 24px).
 reads:
