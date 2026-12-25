@@ -292,16 +292,37 @@ describe('a scrollable Section', () => {
     expect(surface).toHaveAttribute('tabindex', '0');
   });
 
-  it('gives a caller role no default name', () => {
+  it('names a caller role with no label by the default while it is a Tab stop, except main', () => {
     render(
-      <Section data-testid="section" isScrollable role="region">
-        Text only
-      </Section>,
+      <>
+        <Section data-testid="region" isScrollable role="region">
+          Text only
+        </Section>
+        <Section data-testid="main" isScrollable role="main">
+          Text only
+        </Section>
+        <Section
+          aria-labelledby="heading"
+          data-testid="labelled"
+          isScrollable
+          role="region">
+          Text only
+        </Section>
+      </>,
     );
-    const surface = surfaceOf(screen.getByTestId('section'));
-    setOverflow(surface, true);
-    expect(surface).toHaveAttribute('role', 'region');
-    expect(surface).not.toHaveAttribute('aria-label');
+    const region = surfaceOf(screen.getByTestId('region'));
+    const main = surfaceOf(screen.getByTestId('main'));
+    const labelled = surfaceOf(screen.getByTestId('labelled'));
+    for (const surface of [region, main, labelled]) {
+      setOverflow(surface, true);
+      expect(surface).toHaveAttribute('tabindex', '0');
+    }
+    expect(region).toHaveAttribute('role', 'region');
+    expect(region).toHaveAttribute('aria-label', 'Content');
+    expect(main).toHaveAttribute('role', 'main');
+    expect(main).not.toHaveAttribute('aria-label');
+    expect(labelled).toHaveAttribute('aria-labelledby', 'heading');
+    expect(labelled).not.toHaveAttribute('aria-label');
   });
 
   it('keeps focus on the surface when it stops overflowing, then drops the Tab stop on blur', () => {

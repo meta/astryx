@@ -55,6 +55,8 @@ export function StackItemScrollRegion({
 }: StackItemScrollRegionProps) {
   const callerRole = elementProps.role;
   const callerLabel = elementProps['aria-label'];
+  const hasCallerName =
+    callerLabel != null || elementProps['aria-labelledby'] != null;
   // A Tab stop measures its overflow even under a caller role; the caller's
   // role then still takes only the caller's name.
   const region = useScrollRegionProps({
@@ -67,7 +69,12 @@ export function StackItemScrollRegion({
   const tabStopProps = isTabStop
     ? {
         role: callerRole ?? region.role,
-        'aria-label': callerRole != null ? callerLabel : region['aria-label'],
+        // A Tab stop needs a name: a caller role with none takes the
+        // translated default, except a single `main`, which its role names.
+        'aria-label':
+          callerRole == null || (!hasCallerName && callerRole !== 'main')
+            ? region['aria-label']
+            : callerLabel,
         tabIndex: region.role === 'group' ? 0 : isFocused ? -1 : undefined,
         onFocus: (event: FocusEvent<HTMLElement>) =>
           setFocused(event.target === event.currentTarget),
