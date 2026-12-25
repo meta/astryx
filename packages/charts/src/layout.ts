@@ -20,7 +20,7 @@ import type {
   YBaseline,
 } from './types';
 import {domainHintOf} from './domainHint';
-import {CATEGORY_PADDING} from './barSpacing';
+import {CATEGORY_PADDING} from './utils';
 
 /**
  * Fraction of the data range added as padding above/below for continuous-only

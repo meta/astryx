@@ -2,12 +2,39 @@
 
 /**
  * @file utils.ts
- * @output Shared utilities for chart components
+ * @output Shared utilities for chart components, including the bar spacing
+ *   and group split that category bars and time bars share
  * @position Internal helpers; consumed by mark, axis, and interaction components
  */
 
 import type {ScaleBand} from 'd3-scale';
 import type {ChartScale} from './types';
+
+/** The padding an ordinary category band takes on each side, as a share of its step. */
+export const CATEGORY_PADDING = 0.2;
+/** The gutter between bars of one group, as a share of the group width. */
+export const GROUP_GUTTER = 0.05;
+/** How far the hover tint reaches past a bar band or group on each side, in CSS pixels. */
+export const TINT_PAD = 8;
+
+/**
+ * The width of bar `index` of `count` in a group `groupWidth` wide, and the
+ * distance from the group's left edge to the bar's left edge. Bars keep a
+ * gutter of `GROUP_GUTTER` of the group width between them. Many bars in a
+ * narrow group get a width of 0, because a negative width mirrors the path.
+ */
+export function barSlot(
+  groupWidth: number,
+  index: number,
+  count: number,
+): {width: number; start: number} {
+  if (count <= 1) {
+    return {width: groupWidth, start: 0};
+  }
+  const gutter = groupWidth * GROUP_GUTTER;
+  const width = Math.max(0, (groupWidth - gutter * (count - 1)) / count);
+  return {width, start: index * (width + gutter)};
+}
 
 /** Type guard for d3 band scales */
 export function isBandScale(scale: ChartScale): scale is ScaleBand<string> {

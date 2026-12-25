@@ -12,6 +12,7 @@ import {scaleBand, scaleLinear} from 'd3-scale';
 import {
   continuousXValue,
   isMissingValue,
+  barSlot,
   smallestPositiveGap,
   xPixel,
 } from './utils';
@@ -26,6 +27,20 @@ const MISSING: ReadonlyArray<[string, unknown]> = [
   ['a tab and a newline', '\t\n'],
   ['a non-breaking space', '\u00a0'],
 ];
+
+describe('barSlot', () => {
+  it('splits a group into bars with a 5% gutter between them', () => {
+    expect(barSlot(40, 0, 1)).toEqual({width: 40, start: 0});
+    expect(barSlot(100, 0, 3)).toEqual({width: 30, start: 0});
+    expect(barSlot(100, 1, 3)).toEqual({width: 30, start: 35});
+    expect(barSlot(100, 2, 3)).toEqual({width: 30, start: 70});
+    expect(barSlot(100, 3, 4).start).toBeCloseTo(3 * (21.25 + 5), 9);
+  });
+
+  it('gives no bar a negative width when gutters fill the group', () => {
+    expect(barSlot(10, 0, 30).width).toBe(0);
+  });
+});
 
 describe('smallestPositiveGap', () => {
   it('gives the smallest positive neighbour difference and skips equal neighbours', () => {

@@ -104,6 +104,30 @@ describe('spacing shared with category bars', () => {
     const second = barInGroup(groupWidth, 1, 2);
     expect(pb - pa).toBeCloseTo(second.offset - first.offset, 9);
   });
+
+  it('places every bar of a three-bar group as the category bar mark does', () => {
+    const series = ['a', 'b', 'c'].map(key => bar(key, {group: 'g'}));
+    const rows = Array.from({length: 6}, (_, i) => ({
+      x: `c${i}`,
+      a: 1,
+      b: 2,
+      c: 3,
+    }));
+    const layout = computeLayout({
+      data: rows,
+      xKey: 'x',
+      series,
+      width: 600,
+      height: 100,
+    });
+    const band = layout.xScale as ScaleBand<string>;
+    const centers = series.map(s => layout.resolved.get(s._uid ?? '')![0].px);
+    const groupCenter = band('c0')! + band.bandwidth() / 2;
+    series.forEach((_, index) => {
+      const {offset} = barInGroup(band.bandwidth(), index, 3);
+      expect(centers[index] - groupCenter).toBeCloseTo(offset, 9);
+    });
+  });
 });
 
 describe('timeBarBudget', () => {

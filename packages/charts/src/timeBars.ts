@@ -10,9 +10,13 @@
  *   read it on a time axis
  */
 
-import {CATEGORY_PADDING, GROUP_GUTTER, TINT_PAD} from './barSpacing';
 import {timeInstant} from './timeScale';
-import {smallestPositiveGap} from './utils';
+import {
+  barSlot,
+  CATEGORY_PADDING,
+  smallestPositiveGap,
+  TINT_PAD,
+} from './utils';
 
 /**
  * The distinct instants of the rows that take part in the bar width budget:
@@ -112,15 +116,8 @@ export function barInGroup(
   index: number,
   count: number,
 ): {width: number; offset: number} {
-  if (count <= 1) {
-    return {width: groupWidth, offset: 0};
-  }
-  const gutter = groupWidth * GROUP_GUTTER;
-  const width = Math.max(0, (groupWidth - gutter * (count - 1)) / count);
-  return {
-    width,
-    offset: -groupWidth / 2 + index * (width + gutter) + width / 2,
-  };
+  const {width, start} = barSlot(groupWidth, index, count);
+  return {width, offset: -groupWidth / 2 + start + width / 2};
 }
 
 /** A group of bars at one instant, as the pointer sees it. */

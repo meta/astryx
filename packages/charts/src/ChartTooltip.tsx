@@ -64,7 +64,7 @@ import {
   type TooltipSeriesValue,
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
-import {isBandScale, whenIdle, xPixel} from './utils';
+import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
 import {formatValueText} from './valueText';
 import {readHeatmapCells} from './marks/heatmapHook';
 import {
@@ -79,7 +79,6 @@ import {
   type PointCandidate,
   type PointIndex,
 } from './pointPick';
-import {TINT_PAD} from './barSpacing';
 
 export type ChartTooltipPlacement = 'auto' | 'right' | 'left' | 'top';
 
