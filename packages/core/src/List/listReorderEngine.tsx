@@ -1169,10 +1169,10 @@ export class ListReorderController implements ListReorderSession {
   }
 
   /**
-   * The bottom of `row`'s band inside `list`. In a collection with a full
-   * order, the band holds the elements after the row up to the next row,
-   * such as an expanded row's details. A row placed after it lands after them
-   * too. A window's spacer, marked `aria-hidden="true"`, ends the band. The
+   * The bottom of `row`'s band inside `list`. With a full order, the band
+   * holds the elements after the row up to the next row, such as an expanded
+   * row's details. A row placed after it lands after those elements too.
+   * A window's spacer, marked `aria-hidden="true"`, ends the band. The
    * band passes an element with `hidden`, a row on its exit, and an element
    * that is not HTML. Without a full order, as in an attached container, the
    * band is the row's own box. So a divider or an "Add item" row after it is
