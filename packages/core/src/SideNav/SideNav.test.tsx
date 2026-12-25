@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {
   render,
   screen,
@@ -579,6 +580,34 @@ describe('SideNavHeading', () => {
       }
     });
 
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <SideNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
+
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
@@ -793,6 +822,7 @@ describe('SideNavHeading collapsed', () => {
       el =>
         el.textContent === 'My App' &&
         !el.closest('[role="tooltip"]') &&
+        !el.hasAttribute('hidden') &&
         !el.hasAttribute('data-tooltip'),
     );
     expect(inlineHeadingText).toBeUndefined();
@@ -874,6 +904,39 @@ describe('SideNavHeading collapsed', () => {
     for (const button of Array.from(document.querySelectorAll('button'))) {
       expect(menu!.contains(button)).toBe(false);
     }
+  });
+
+  it('opens on the first enabled item on ArrowDown from the collapsed menu button, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <CollapsedWrapper>
+        <SideNavHeading
+          heading="My App"
+          icon={<span data-testid="app-icon">🏠</span>}
+          onKeyDown={handleKeyDown}
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Zero" isDisabled />
+              <NavHeadingMenuItem label="One" onClick={() => {}} />
+              <NavHeadingMenuItem label="Two" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      </CollapsedWrapper>,
+    );
+    const trigger = screen.getByRole('button', {name: 'My App'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: 'One', hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
   });
 
   it('anchors the collapsed icon-only trigger so the popover positions against it', () => {
@@ -2013,9 +2076,15 @@ describe('SideNavItem — collapsed submenu hover intent', () => {
     });
 
   /** The element the trigger's `aria-describedby` names. */
+  /**
+   * The label tooltip the trigger's description names. Until the layer first
+   * mounts, the description is a hidden copy of the label; after, it is the
+   * content inside the layer.
+   */
   function labelTooltipOf(trigger: HTMLElement) {
     const id = trigger.getAttribute('aria-describedby');
-    return id == null ? null : document.getElementById(id);
+    const described = id == null ? null : document.getElementById(id);
+    return described?.closest<HTMLElement>('[role="tooltip"]') ?? described;
   }
 
   /** jsdom does not model `:focus-visible`; stand in for a keyboard focus. */
@@ -2073,11 +2142,10 @@ describe('SideNavItem — collapsed submenu hover intent', () => {
     const showPopover = vi.spyOn(HTMLElement.prototype, 'showPopover');
     try {
       const trigger = renderFlyout();
-      const label = labelTooltipOf(trigger);
       fireEvent.mouseEnter(trigger);
       advance(1000);
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(showPopover.mock.contexts).not.toContain(label);
+      expect(showPopover.mock.contexts).not.toContain(labelTooltipOf(trigger));
     } finally {
       showPopover.mockRestore();
     }
@@ -2717,6 +2785,7 @@ describe('SideNavItem — actions slot', () => {
 
 import {SideNavRenderContext} from './SideNavRenderContext';
 import {AppShellMobileContext} from '../AppShell/AppShellMobileContext';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 describe('SideNavItem — mobile drawer close-on-activate', () => {
   function renderInDrawer(ui: ReactNode, closeMobileNav = vi.fn()) {
@@ -3865,7 +3934,7 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -3883,8 +3952,9 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     act(() => {
       vi.advanceTimersByTime(1200);
     });
@@ -3903,8 +3973,9 @@ describe('SideNavHeading hover/click guard', () => {
 
     await user.hover(trigger);
     act(() => {
-      vi.advanceTimersByTime(50);
+      vi.advanceTimersByTime(150);
     });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const firstItem = screen.getAllByRole('menuitem', {hidden: true})[0];
     expect(firstItem).not.toHaveFocus();
 
@@ -3957,6 +4028,71 @@ describe('SideNavHeading hover/click guard', () => {
       </>,
     );
     expect(container.querySelector('[popovertarget]')).toBeNull();
+  });
+
+  it('stays closed when layout moves SideNavHeading under a stationary pointer', () => {
+    vi.useFakeTimers();
+    render(<SideNavHeading heading="My App" menu={menuItems} />);
+    const trigger = screen.getByRole('button', {name: /Open menu/});
+
+    // Pointer was parked before the layout shift.
+    fireEvent.pointerMove(window, {
+      clientX: 154,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+
+    // The layout change places the heading under the stationary pointer.
+    fireEvent.mouseEnter(trigger, {clientX: 154, clientY: 134});
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Deliberate movement over the heading opens the menu after its delay.
+    fireEvent.pointerMove(trigger, {
+      clientX: 155,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
+  });
+
+  it('opens when the mouse moves over the heading text after layout moved the heading under it', () => {
+    vi.useFakeTimers();
+    render(<SideNavHeading heading="My App" menu={menuItems} />);
+    const trigger = screen.getByRole('button', {name: /Open menu/});
+    const [headingText] = screen.getAllByText('My App');
+
+    fireEvent.pointerMove(window, {
+      clientX: 40,
+      clientY: 20,
+      pointerType: 'mouse',
+    });
+    // The layout change places the heading text under the still mouse.
+    fireEvent.mouseEnter(headingText, {clientX: 40, clientY: 20});
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // The first move over the text is not on the chevron, and it opens the menu.
+    fireEvent.pointerMove(headingText, {
+      clientX: 41,
+      clientY: 20,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
   });
 });
 
@@ -4342,9 +4478,15 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
   // SideNav (the persisted-collapse case) must attach its tooltip on the first
   // render, and the tooltip must describe the control that takes focus — the
   // link or button — not the row around it.
+  /** The rail tooltip's layer: its id is the description id without `-description`. */
   function railTooltipFor(trigger: HTMLElement) {
     const id = trigger.getAttribute('aria-describedby');
-    return id == null ? null : document.getElementById(id);
+    // Before the first show the layer is not mounted; its description holds
+    // the same text.
+    return id == null
+      ? null
+      : (document.getElementById(id.replace(/-description$/, '')) ??
+          document.getElementById(id));
   }
 
   function renderRail(item: ReactNode) {
@@ -4359,6 +4501,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
 
   let showPopover: ReturnType<typeof vi.spyOn> | undefined;
 
+  // The modality tracker is document-wide: a pointer press in an earlier test
+  // reads as a pointer focus here, which opens no tooltip.
+  beforeEach(() => {
+    __resetInteractionModalityForTest();
+  });
+
   afterEach(() => {
     showPopover?.mockRestore();
     showPopover = undefined;
@@ -4371,10 +4519,10 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     );
     const link = screen.getByRole('link', {name: 'Dashboard'});
 
-    const layer = railTooltipFor(link);
-    expect(layer).not.toBeNull();
-    expect(layer).toHaveAttribute('role', 'tooltip');
-    expect(layer).toHaveTextContent('Dashboard');
+    const description = railTooltipFor(link);
+    expect(description).not.toBeNull();
+    expect(description).toHaveTextContent('Dashboard');
+    expect(link).toHaveAccessibleDescription('Dashboard');
   });
 
   it('shows a disabled item its label when the pointer rests on its row', async () => {
@@ -4397,14 +4545,15 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
       name: 'Analytics (Coming Soon)',
     });
     const row = button.parentElement as HTMLElement;
-    const layer = screen.getByRole('tooltip', {hidden: true});
-    expect(layer).toHaveTextContent('Analytics (Coming Soon)');
+    expect(railTooltipFor(button)).toHaveTextContent('Analytics (Coming Soon)');
 
     fireEvent.mouseEnter(row);
+    fireEvent.pointerMove(row);
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    expect(spy.mock.contexts).toContain(layer);
+    // The layer mounts at this first show; the trigger then names it.
+    expect(spy.mock.contexts).toContain(railTooltipFor(button));
   });
 
   it('describes a disabled rail item on the control that takes focus', async () => {
@@ -4446,6 +4595,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     const button = screen.getByRole('button', {
       name: 'Analytics (Coming Soon)',
     });
+    // jsdom decides `:focus-visible` from the focus and key events of earlier
+    // tests in the file; stand in for a keyboard focus.
+    const realMatches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
 
     await user.tab();
     expect(button).toHaveFocus();
@@ -4527,10 +4682,12 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     const layer = railTooltipFor(link);
     expect(layer).toHaveTextContent('Dashboard');
     fireEvent.mouseEnter(link);
+    fireEvent.pointerMove(link);
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    expect(spy.mock.contexts).toContain(layer);
+    // The layer mounts at this first show; the trigger then names it.
+    expect(spy.mock.contexts).toContain(railTooltipFor(link));
   });
 
   it("keeps the tooltip beside a caller's changing aria-describedby", () => {
@@ -4552,7 +4709,7 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     );
 
     const link = screen.getByRole('link', {name: 'Dashboard'});
-    const tooltip = screen.getByRole('tooltip', {hidden: true});
+    const tooltip = getTooltip();
     const ids = (link.getAttribute('aria-describedby') ?? '').split(' ');
     expect(ids).toContain('hint-b');
     expect(ids).toContain(tooltip.id);
@@ -4566,7 +4723,6 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
       <SideNavItem label="Dashboard" icon={StubIcon} href="/dashboard" />,
     );
     const link = screen.getByRole('link', {name: 'Dashboard'});
-    const layer = railTooltipFor(link);
     // jsdom does not model `:focus-visible`; stand in for a keyboard focus.
     const realMatches = link.matches.bind(link);
     vi.spyOn(link, 'matches').mockImplementation((selector: string) =>
@@ -4574,7 +4730,8 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     );
 
     fireEvent.focusIn(link);
-    expect(spy.mock.contexts).toContain(layer);
+    // The layer mounts at this first show; the trigger then names it.
+    expect(spy.mock.contexts).toContain(railTooltipFor(link));
   });
 
   it('keeps a tooltip that was open when the rail expanded shut on the next collapse', () => {
@@ -4589,6 +4746,7 @@ describe('SideNavItem collapsed-from-mount rail tooltip', () => {
     const {rerender} = render(rail(true));
     const link = screen.getByRole('link', {name: 'Dashboard'});
     fireEvent.mouseEnter(link);
+    fireEvent.pointerMove(link);
     act(() => {
       vi.advanceTimersByTime(200);
     });
@@ -4937,6 +5095,174 @@ describe('SideNav keeps its items mounted across a collapse (FR6)', () => {
       rerender(rail(false));
       // The group the person opened is still open.
       expect(screen.getByRole('link', {name: 'Billing'})).toBeInTheDocument();
+    },
+  );
+});
+
+describe('SideNavSection end content while the header is hidden', () => {
+  function Sections({
+    isHeaderHidden = false,
+    isCollapsed = false,
+  }: {
+    isHeaderHidden?: boolean;
+    isCollapsed?: boolean;
+  }) {
+    return (
+      <SideNav
+        collapsible={{
+          isCollapsed,
+          onCollapsedChange: () => {},
+          hasButton: false,
+        }}>
+        <SideNavSection
+          title="Projects"
+          isHeaderHidden={isHeaderHidden}
+          endContent={<Button label="Add project" />}>
+          <SideNavItem label="Alpha" href="/alpha" />
+        </SideNavSection>
+      </SideNav>
+    );
+  }
+
+  it('keeps end content reachable by Tab while the header shows', async () => {
+    const user = userEvent.setup();
+    render(<Sections />);
+    await user.tab();
+    expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+  });
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
+    'restores end content to the tab order when the header shows again after %s',
+    async (_case, props) => {
+      const user = userEvent.setup();
+      const {rerender} = render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action?.closest('[inert]')).not.toBeNull();
+      rerender(<Sections />);
+      // The header changes wrapper, so React renders a new button.
+      const shown = screen.getByText('Add project').closest('button');
+      expect(shown?.closest('[inert]')).toBeNull();
+      await user.tab();
+      expect(screen.getByRole('button', {name: 'Add project'})).toHaveFocus();
+    },
+  );
+
+  it.each([
+    ['isHeaderHidden', {isHeaderHidden: true}],
+    ['a collapsed rail', {isCollapsed: true}],
+  ])(
+    'renders end content inert, out of the tab order and the accessibility tree, with %s',
+    (_case, props) => {
+      render(<Sections {...props} />);
+      const action = screen.getByText('Add project').closest('button');
+      expect(action).not.toBeNull();
+      // Still rendered, so the hidden header keeps its layout and content.
+      expect(action).toBeInTheDocument();
+      expect(action?.closest('[inert]')).not.toBeNull();
+      expect(screen.getByRole('group')).toHaveAccessibleName('Projects');
+      // jsdom ignores `inert` for Tab and for roles. The Chromium spec
+      // SideNavSectionHiddenEndContent proves both.
+    },
+  );
+});
+
+describe('SideNavItem disabled parent', () => {
+  it('keeps a disabled whole-row parent operable and not exposed as disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <SideNavItem label="Projects" collapsible isDisabled>
+        <SideNavItem label="Website" href="/website" />
+      </SideNavItem>,
+    );
+    const row = screen.getByRole('button', {name: 'Projects'});
+    expect(row).not.toHaveAttribute('aria-disabled');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    row.focus();
+    await user.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the toggle of a disabled split row operable while its primary stays inert', async () => {
+    const user = userEvent.setup();
+    const handleClick = vi.fn();
+    render(
+      <SideNavItem label="Reports" onClick={handleClick} collapsible isDisabled>
+        <SideNavItem label="Weekly" href="/weekly" />
+        <SideNavItem label="Archived" href="/archived" isDisabled />
+      </SideNavItem>,
+    );
+    const primary = screen.getByRole('button', {name: 'Reports'});
+    const toggle = screen.getByRole('button', {name: /collapse/i});
+    expect(primary).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+
+    // The disabled primary takes no pointer; a synthetic click still runs
+    // nothing.
+    fireEvent.click(primary);
+    expect(handleClick).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard(' ');
+    // A child keeps its own state.
+    expect(screen.getByRole('button', {name: 'Archived'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('link', {name: 'Weekly'})).toBeInTheDocument();
+  });
+
+  it('does not expose a disabled parent as disabled in a collapsed rail', () => {
+    render(
+      <SideNav
+        aria-label="Main"
+        collapsible={{isCollapsed: true, hasButton: false}}>
+        <SideNavItem label="Projects" icon={StubIcon} isDisabled>
+          <SideNavItem label="Website" href="/website" />
+        </SideNavItem>
+      </SideNav>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Projects'});
+    expect(trigger).not.toHaveAttribute('disabled');
+    expect(trigger).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('SideNavItem collapsible={false} (component:SideNav FR1)', () => {
+  it.each([
+    ['uncontrolled', {defaultIsCollapsed: true}],
+    ['controlled', {isCollapsed: true, onCollapsedChange: () => {}}],
+  ] as const)(
+    'shows the children of an item that was collapsed (%s) before collapsible became false',
+    (_mode, collapsedConfig) => {
+      const {rerender} = render(
+        <SideNavItem label="Project" collapsible={collapsedConfig}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      expect(screen.queryByRole('link', {name: 'Session'})).toBeNull();
+
+      rerender(
+        <SideNavItem label="Project" collapsible={false}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      const group = screen.getByRole('group', {name: 'Project'});
+      expect(group).not.toHaveAttribute('inert');
+      expect(group).not.toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByRole('link', {name: 'Session'})).toBeInTheDocument();
     },
   );
 });

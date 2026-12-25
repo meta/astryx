@@ -174,6 +174,7 @@ describe('per-job scope step', () => {
         'head_file_present',
         'changed_files_path',
         'decided',
+        'docs_only',
         'docsite_only',
         'force_full_component_audits',
         'full_suite',
@@ -183,6 +184,7 @@ describe('per-job scope step', () => {
         'lab_only',
         'lab_specs_path',
         'release_bump',
+        'rn_only',
         'spec_only',
         'times_only',
         'tooling_only',
@@ -385,6 +387,29 @@ describe('per-job scope step', () => {
     expect(mixed.outputs).toMatchObject({lab_only: 'false', applies: 'true'});
   });
 
+  it('does not apply on the React Native-only lane, and still says what the change touches', async () => {
+    const {outputs} = await decide({
+      files: changed(
+        'packages/react-native/platform/ios/controls/AstryxButtonView.mm',
+        '.changeset/rn-button.md',
+      ),
+      inputs: {paths: '^packages/react-native/platform/ios/'},
+    });
+    expect(outputs).toMatchObject({
+      rn_only: 'true',
+      lab_only: 'false',
+      applies: 'false',
+      touches: 'true',
+    });
+    const mixed = await decide({
+      files: changed(
+        'packages/react-native/src/Button/Button.tsx',
+        'packages/core/src/Button/Button.tsx',
+      ),
+    });
+    expect(mixed.outputs).toMatchObject({rn_only: 'false', applies: 'true'});
+  });
+
   it('still runs a changed interaction spec on the Lab-only lane, alone (spec:AST-030 FR26)', async () => {
     const spec =
       'packages/lab/src/NavigationStack/__tests__/NavigationStack.interaction.browser.spec.ts';
@@ -585,12 +610,16 @@ describe('per-job scope step', () => {
     });
 
     it('reports a head without the file whether or not touches holds', async () => {
-      for (const file of ['packages/core/src/Button/Button.tsx', 'README.md']) {
+      // crowdin.yml: outside the paths, and not a specialized lane.
+      for (const file of [
+        'packages/core/src/Button/Button.tsx',
+        'crowdin.yml',
+      ]) {
         const {outputs} = await decide({files: changed(file), inputs});
         expect(outputs.head_file_present, file).toBe('false');
       }
       const {outputs} = await decide({
-        files: changed('README.md'),
+        files: changed('crowdin.yml'),
         headFiles: ['playwright.interaction.config.ts'],
         inputs,
       });

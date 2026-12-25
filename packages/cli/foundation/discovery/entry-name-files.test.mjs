@@ -17,6 +17,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import {
+  coreFilesNaming,
+  coreNameLines,
   foldEntryName,
   integrationDocsSpelling,
   integrationsDocsSpelling,
@@ -107,5 +109,56 @@ describe('integrationsDocsSpelling', () => {
     ]);
     expect(integrationsDocsSpelling(dirs, indexes, 'zorblet')).toEqual([]);
     expect(integrationsDocsSpelling(dirs, indexes, 'hiddentopic')).toEqual([]);
+  });
+});
+
+describe('coreFilesNaming', () => {
+  it('counts a doc-only component file toward component tops while keeping hook matching', () => {
+    const index = coreNameLines([
+      {
+        rel: '',
+        entries: [
+          {name: 'ContextMenu', isDir: true},
+          {name: 'Toast', isDir: true},
+        ],
+      },
+      {
+        rel: 'ContextMenu',
+        entries: [
+          {name: 'ContextMenu.tsx', isDir: false},
+          {name: 'ContextMenu.doc.mjs', isDir: false},
+          {name: 'ContextMenuItem.doc.mjs', isDir: false},
+        ],
+      },
+      {
+        rel: 'Toast',
+        entries: [{name: 'useToast.doc.mjs', isDir: false}],
+      },
+    ]);
+
+    expect(coreFilesNaming(index, 'contextmenuitem')).toEqual({
+      component: true,
+      hook: true,
+      componentTops: new Set(['ContextMenu']),
+      hookTops: new Set(['ContextMenu']),
+    });
+    expect(coreFilesNaming(index, 'toast')).toEqual({
+      component: true,
+      hook: true,
+      componentTops: new Set(['Toast']),
+      hookTops: new Set(['Toast']),
+    });
+    expect(coreFilesNaming(index, 'usetoast')).toEqual({
+      component: true,
+      hook: true,
+      componentTops: new Set(['Toast']),
+      hookTops: new Set(['Toast']),
+    });
+    expect(coreFilesNaming(index, 'zorblet')).toEqual({
+      component: false,
+      hook: false,
+      componentTops: new Set(),
+      hookTops: new Set(),
+    });
   });
 });

@@ -13,7 +13,6 @@
     "FR18",
     "FR4",
     "FR4",
-    "FR4",
     "FR6",
     "FR8",
     "FR8",
@@ -22,7 +21,6 @@
     "component:SideNav",
     "design:reduced-motion",
     "design:reduced-motion",
-    "spec quote",
     "spec:AST-105"
   ],
   "packages/core/src/AppShell/observeMainOverflow.ts": [
@@ -85,14 +83,11 @@
     "family:action-groups"
   ],
   "packages/core/src/Button/Button.tsx": [
-    "#2508",
     "#2717",
     "#4879",
     "FR3",
-    "FR3",
     "INV11",
     "architecture:theme-tokens",
-    "spec quote",
     "spec:AST-086"
   ],
   "packages/core/src/ButtonGroup/ButtonGroup.tsx": ["#2508"],
@@ -301,12 +296,9 @@
     "module:DropdownMenu/useMenuPress"
   ],
   "packages/core/src/DateRangeInput/DateRangeInput.tsx": [
-    "AR3",
-    "FR1",
     "FR1",
     "FR2",
     "FR8",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
@@ -467,7 +459,6 @@
   "packages/core/src/Indicator/CheckIndicator.tsx": ["#4838", "#4893"],
   "packages/core/src/Indicator/indicatorRegistry.ts": ["#4712"],
   "packages/core/src/Indicator/types.ts": ["#4831", "#4918"],
-  "packages/core/src/InputGroup/groupStyles.ts": ["FR3", "spec quote"],
   "packages/core/src/Item/Item.tsx": ["FR2", "FR4", "spec:AST-085"],
   "packages/core/src/Item/ItemDescriptionContext.tsx": [
     "spec quote",
@@ -524,22 +515,11 @@
     "FR4",
     "FR4",
     "FR4",
-    "FR4",
-    "FR4",
-    "FR5",
-    "FR5",
     "FR6",
     "FR6",
-    "FR8",
-    "FR8",
     "INV12",
     "spec quote",
     "spec quote",
-    "spec quote",
-    "spec quote",
-    "spec:AST-059",
-    "spec:AST-059",
-    "spec:AST-059",
     "spec:AST-059",
     "spec:AST-059",
     "spec:AST-059"
@@ -755,7 +735,6 @@
   "packages/core/src/PowerSearch/PowerSearchValueEditor.tsx": [
     "#1103",
     "#1106",
-    "#1106",
     "#1107"
   ],
   "packages/core/src/ProgressBar/ProgressBar.tsx": [
@@ -806,13 +785,11 @@
     "AST-004",
     "FR1",
     "FR2",
-    "FR3",
     "FR8",
     "FR9",
     "spec quote",
     "spec:AST-056",
     "spec:AST-058",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
@@ -903,15 +880,6 @@
     "spec:AST-085",
     "spec:AST-085"
   ],
-  "packages/core/src/Spinner/Spinner.tsx": ["#5410"],
-  "packages/core/src/StatusDot/StatusDot.tsx": [
-    "INV11",
-    "INV11",
-    "INV11",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens",
-    "architecture:theme-tokens"
-  ],
   "packages/core/src/Stepper/Step.tsx": [
     "FR1",
     "FR4",
@@ -923,9 +891,7 @@
     "spec:AST-085"
   ],
   "packages/core/src/Switch/Switch.tsx": [
-    "FR2",
     "FR6",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
   ],
@@ -952,12 +918,6 @@
     "spec quote",
     "spec quote"
   ],
-  "packages/core/src/Table/plugins/groupedRows/useTableGroupedRows.tsx": [
-    "#1",
-    "#1",
-    "#2",
-    "#3"
-  ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
     "FR15",
     "FR15",
@@ -969,20 +929,7 @@
     "spec:AST-105",
     "spec:AST-105"
   ],
-  "packages/core/src/Table/plugins/sortable/useTableSortable.tsx": [
-    "FR15",
-    "spec:AST-020"
-  ],
   "packages/core/src/Text/text.stylex.ts": ["FR3", "spec quote"],
-  "packages/core/src/TextArea/TextArea.tsx": [
-    "FR2",
-    "FR8",
-    "INV16",
-    "architecture:react-component-runtime",
-    "spec:AST-085",
-    "spec:AST-085",
-    "spec:AST-086"
-  ],
   "packages/core/src/TextInput/TextInput.tsx": [
     "#6082",
     "FR2",
@@ -1217,7 +1164,6 @@
     "component:Tokenizer",
     "spec quote"
   ],
-  "packages/core/src/Tooltip/useTooltip.tsx": ["FR11", "FR4", "spec:AST-059"],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "FR1",
     "FR5",
@@ -1287,7 +1233,6 @@
     "FR2",
     "FR2",
     "FR2",
-    "FR2",
     "FR4",
     "FR4",
     "FR4",
@@ -1320,7 +1265,6 @@
     "spec:AST-056",
     "spec:AST-058",
     "spec:AST-059",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
@@ -1393,7 +1337,6 @@
     "FR15",
     "FR15",
     "FR15",
-    "FR16",
     "FR19",
     "FR21",
     "FR24",
@@ -1821,7 +1764,6 @@
     "DR2",
     "DR3",
     "DR3",
-    "DR3",
     "FR2",
     "FR4",
     "FR4",
@@ -1901,8 +1843,6 @@
     "DR2",
     "DR2",
     "DR2",
-    "DR2",
-    "DR3",
     "DR3",
     "DR3",
     "DR4",
@@ -1913,7 +1853,6 @@
     "FR6",
     "INV5",
     "architecture:react-component-runtime",
-    "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
@@ -1956,7 +1895,6 @@
     "spec quote"
   ],
   "packages/core/src/motion/reducedMotion.ts": [
-    "DR2",
     "DR2",
     "DR3",
     "DR4",
@@ -2148,16 +2086,7 @@
     "#5386",
     "https://github.com/meta/astryx/issues/1148"
   ],
-  "packages/core/src/theme/themeAdaptations.ts": [
-    "FR5",
-    "FR9",
-    "FR9",
-    "FR9",
-    "spec:AST-012",
-    "spec:AST-012",
-    "spec:AST-012",
-    "spec:AST-108"
-  ],
+  "packages/core/src/theme/themeAdaptations.ts": ["FR5", "spec:AST-108"],
   "packages/core/src/theme/themeMotion.ts": [
     "FR1",
     "FR15",
@@ -2202,12 +2131,6 @@
     "FR1",
     "FR2",
     "spec:AST-085"
-  ],
-  "packages/core/src/utils/hitArea.ts": [
-    "AST-094",
-    "AST-103",
-    "FR5",
-    "spec quote"
   ],
   "packages/core/src/utils/inputPresentation.ts": ["AST-043"],
   "packages/core/src/utils/plainDate.ts": [
@@ -2281,16 +2204,6 @@
     "DR2",
     "design:bidirectionality"
   ],
-  "packages/lab/src/CommentPin/CommentPin.tsx": [
-    "FR1",
-    "FR2",
-    "FR2",
-    "FR2",
-    "FR4",
-    "FR6",
-    "ORD4",
-    "spec:AST-085"
-  ],
   "packages/lab/src/Comments/CommentActions.tsx": [
     "architecture:react-component-runtime/INV2"
   ],
@@ -2319,7 +2232,6 @@
     "INV2",
     "INV3"
   ],
-  "packages/lab/src/DiffViewer/DiffViewer.tsx": ["FR13", "FR3", "FR3"],
   "packages/lab/src/LogStream/LogStream.tsx": ["FR3"],
   "packages/lab/src/Sankey/SankeyLabel.tsx": ["#0", "#1"],
   "packages/lab/src/Schedule/MonthlyView.tsx": [
@@ -2467,12 +2379,7 @@
     "spec quote",
     "spec:AST-061/DEC-8"
   ],
-  "packages/richtext/src/RichTextView.tsx": [
-    "FR2",
-    "spec:AST-061",
-    "spec:AST-061",
-    "spec:AST-064"
-  ],
+  "packages/richtext/src/RichTextView.tsx": ["FR2", "spec:AST-061"],
   "packages/richtext/src/codeLanguages.ts": ["FR30", "component:Markdown"],
   "packages/richtext/src/editorNodes.ts": ["spec:AST-064"],
   "packages/richtext/src/editorTheme.ts": [

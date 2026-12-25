@@ -22,7 +22,7 @@ verified_by:
     apps/storybook/rtl-audit/verified-not-applicable.json,
   ]
 modules: []
-families: [family:input-fields]
+families: [family:input-fields, family:input-fields/FR10]
 design_specs: []
 architecture:
   [
@@ -32,7 +32,14 @@ architecture:
   ]
 contributing: []
 system_specs:
-  [spec:AST-027/FR1, spec:AST-027/FR2, spec:AST-027/FR3, spec:AST-027/FR11]
+  [
+    spec:AST-027/FR1,
+    spec:AST-027/FR2,
+    spec:AST-027/FR3,
+    spec:AST-027/FR11,
+    spec:AST-085/FR6,
+    spec:AST-020/FR1,
+  ]
 ---
 
 # Field component contract
@@ -155,9 +162,7 @@ spacing tokens.
   "Container": {"target": "field"},
   "Label": {"target": "field-label"},
   "Ordinary description": {
-    "none": {
-      "reason": "reachability-gap: The ordinary-layout description paints supporting text outside the field-label target and has no current public target of its own."
-    }
+    "delegatesTo": {"owner": "component:Text", "target": "text"}
   },
   "Horizontal-label description": {
     "delegatesTo": {"owner": "component:Text", "target": "text"}
@@ -183,7 +188,7 @@ spacing tokens.
 }
 ```
 
-The ordinary description remains stable consumer anatomy without a Field-owned target. A visible horizontal-label description delegates to `Text/text`; when `isLabelHidden` is true, the same content delegates to `VisuallyHidden` and exposes no painted target. The label tooltip splits its `component:InfoTip` trigger button, which has no public target yet, from its layer-hosted `Tooltip/tooltip` surface.
+A visible description, ordinary or horizontal-label, delegates to `Text/text` and has no Field-owned target. When `isLabelHidden` is true, the description is visually hidden and exposes no painted target. The label tooltip splits its `component:InfoTip` trigger button, which has no public target yet, from its layer-hosted `Tooltip/tooltip` surface.
 
 ## Family and system relationships
 
@@ -219,7 +224,20 @@ The ordinary description remains stable consumer anatomy without a Field-owned t
 
 ## Decision log
 
-No component-local decision. Field applies `family:input-fields` and `spec:AST-027`.
+Field applies `family:input-fields` and `spec:AST-027`.
+
+### DEC-1 — Field stays a low-level primitive
+
+**Reference:** `component:Field/DEC-1`
+**Decider:** `cixzhang`, `2026-12-04`
+
+The owner said: "Field is low level and callers composing it are on the hook.
+Do nothing". Field stays a low-level primitive; a caller composing a custom
+control inside Field wires its own label, description and invalid state
+(`architecture:public-component-api` DEC-14's exception).
+
+Rejected: moving a composed control's label, description and invalid-state
+wiring into Field.
 
 ## Open questions
 

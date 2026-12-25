@@ -2,7 +2,7 @@
 
 import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {PowerSearch} from '@astryxdesign/core/PowerSearch';
+import {PowerSearch, PowerSearchToken} from '@astryxdesign/core/PowerSearch';
 import type {
   PowerSearchConfig,
   PowerSearchFilter,
@@ -1208,7 +1208,10 @@ export const WithDateFilters: Story = {
   },
   decorators: [
     Story => (
-      <div style={{width: 700}}>
+      // 700 px on a wide canvas, as before. On a narrow canvas the frame
+      // takes the viewport less the story padding, so the page does not
+      // scroll sideways and the field shows as a phone shows it.
+      <div style={{width: 'min(700px, calc(100vw - 32px))'}}>
         <Story />
       </div>
     ),
@@ -1667,6 +1670,127 @@ export const WithContentSearchFieldKey: Story = {
   name: 'Content Search Field Key',
 };
 
+// Operators that set isValueOnlyMatchAllowed answer a typed value with no
+// field label: "in" suggests `Status is In Progress`, `Status is In Review`
+// and `Tags has any of Infrastructure`, and "al" suggests `Assignee is any of
+// Alice Johnson` once the slow people source answers. A field shows at most
+// three rows. A field with more ends with a "More" row that opens the field's
+// editor; an editor that searches opens on the typed text.
+const valueOnlySlowUserSource: SearchSource = {
+  search: async (query: string) => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    return users.filter(u =>
+      u.label.toLowerCase().includes(query.toLowerCase()),
+    );
+  },
+  bootstrap: () => users,
+};
+
+const valueOnlyConfig: PowerSearchConfig = {
+  name: 'ValueOnlyMatches',
+  contentSearchFieldKey: 'title',
+  fields: [
+    {
+      key: 'title',
+      label: 'Title',
+      defaultOperator: 'contains',
+      operators: [
+        {key: 'contains', label: 'contains', value: {type: 'string'}},
+      ],
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      defaultOperator: 'is',
+      operators: [
+        {
+          key: 'is',
+          label: 'is',
+          value: {type: 'enum', values: statusValues},
+          isValueOnlyMatchAllowed: true,
+        },
+        {
+          key: 'is_not',
+          label: 'is not',
+          value: {type: 'enum', values: statusValues},
+        },
+      ],
+    },
+    {
+      key: 'tags',
+      label: 'Tags',
+      defaultOperator: 'has_any',
+      operators: [
+        {
+          key: 'has_any',
+          label: 'has any of',
+          value: {type: 'enum_list', values: tagValues},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+    {
+      key: 'assignee',
+      label: 'Assignee',
+      defaultOperator: 'is_any_of',
+      operators: [
+        {
+          key: 'is_any_of',
+          label: 'is any of',
+          value: {type: 'entity_list', searchSource: valueOnlySlowUserSource},
+          isValueOnlyMatchAllowed: true,
+        },
+      ],
+    },
+  ],
+};
+
+export const ValueOnlyMatches: Story = {
+  render: args => {
+    const [filters, setFilters] = useState<PowerSearchFilter[]>([]);
+    return (
+      <div>
+        <PowerSearch
+          {...args}
+          config={valueOnlyConfig}
+          filters={filters}
+          onChange={newFilters => setFilters([...newFilters])}
+        />
+        {filters.length > 0 && (
+          <pre
+            style={{
+              marginTop: 16,
+              padding: 12,
+              backgroundColor: '#f5f5f5',
+              borderRadius: 8,
+              fontSize: 12,
+              overflow: 'auto',
+            }}>
+            {JSON.stringify(filters, null, 2)}
+          </pre>
+        )}
+      </div>
+    );
+  },
+  args: {
+    placeholder: 'Type a value, like "in" or "al"...',
+    presentation: 'popover',
+  },
+  name: 'Value-only matches',
+};
+
+// The sheet presentation lists the same rows: the people source's rows join
+// below the others when it answers, and a people field with more than three
+// matches ends with a "More" row that opens its people search on the text.
+export const ValueOnlyMatchesSheet: Story = {
+  ...ValueOnlyMatches,
+  args: {
+    ...ValueOnlyMatches.args,
+    presentation: 'bottom-sheet',
+  },
+  name: 'Value-only matches (sheet)',
+};
+
 export const SizeVariants: Story = {
   render: () => {
     const [smFilters, setSmFilters] = useState<PowerSearchFilter[]>([
@@ -2009,6 +2133,60 @@ export const WithCustomComponents: Story = {
     ),
   ],
   name: 'Custom Components Map',
+};
+
+const defaultTokenComponents: PowerSearchComponents = {
+  enum: {Token: PowerSearchToken},
+  enum_list: {Token: PowerSearchToken},
+  integer: {Token: PowerSearchToken},
+  float: {Token: PowerSearchToken},
+  string: {Token: PowerSearchToken},
+};
+
+/**
+ * The exported `PowerSearchToken` rendered from a `components.Token` override
+ * for every value type the filters use. It is the token a builder starts from
+ * when they replace PowerSearch's own token.
+ */
+export const DefaultTokenOverride: Story = {
+  render: args => {
+    const [filters, setFilters] = useState<PowerSearchFilter[]>([
+      {
+        field: 'status',
+        operator: 'any_of',
+        value: {type: 'enum_list', value: ['open', 'review']},
+      },
+      {field: 'priority', operator: 'is', value: {type: 'enum', value: 'p1'}},
+      {
+        field: 'line_count',
+        operator: 'gt',
+        value: {type: 'integer', value: 200},
+      },
+      {
+        field: 'title',
+        operator: 'contains',
+        value: {type: 'string', value: 'login'},
+      },
+    ]);
+    return (
+      <PowerSearch
+        {...args}
+        config={fullConfig}
+        filters={filters}
+        onChange={newFilters => setFilters([...newFilters])}
+        components={defaultTokenComponents}
+      />
+    );
+  },
+  args: {placeholder: 'Add more filters...'},
+  decorators: [
+    Story => (
+      <div style={{width: 700}}>
+        <Story />
+      </div>
+    ),
+  ],
+  name: 'PowerSearchToken from components.Token',
 };
 
 // Disabled with an explanation tooltip. Hover or keyboard-focus the input to see

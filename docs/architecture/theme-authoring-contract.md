@@ -12,6 +12,7 @@ owners: [cixzhang, imdreamrunner]
 applies_to:
   [
     packages/core/src/theme/defineTheme.ts,
+    packages/core/src/theme/breakpoints.ts,
     packages/core/src/theme/themeAdaptations.ts,
     packages/core/src/theme/syntax/defineSyntaxTheme.ts,
     packages/core/src/theme/expandColorScale.ts,
@@ -24,6 +25,7 @@ applies_to:
     packages/core/src/theme/onMediaTokens.ts,
     packages/core/src/theme/localTokens.ts,
     packages/themes/,
+    packages/cli/assets/templates/themes/,
     packages/cli/assets/theme.template.ts,
   ]
 verified_by:
@@ -119,7 +121,7 @@ Normalization follows one precedence order:
 1. the resolved base theme;
 2. values generated from color, typography, radius, and motion configuration;
 3. the palette's color tokens;
-4. explicit token overrides;
+4. explicit token overrides; an explicit `--color-border` also replaces the control edge step 2 generated when the theme sets no `--color-border-control`, unless that border refers to `--color-border-control` (`architecture:theme-compilation` INV22);
 5. generated component typography, then the palette's part styles, then
    explicit component overrides;
 6. inherited and explicit media-surface overrides;
@@ -177,7 +179,7 @@ __componentIcons as public" (`cixzhang`, 2026-11-11).
 - **INV4 — Invalid bases fail loudly.** An undefined, namespace, or plain object
   passed to `extends` cannot produce a plausible partial theme.
 - **INV5 — Explicit tokens override generated scales.** Generated values provide
-  coherent defaults; an explicit semantic token wins token by token.
+  coherent defaults; an explicit semantic token wins token by token. One explicit token also replaces a generated token it does not name: an explicit `--color-border` replaces a generated `--color-border-control` when the theme sets no `--color-border-control`, unless that border refers to `--color-border-control` (`architecture:theme-compilation` INV22).
 - **INV6 — Component overrides merge deeply.** Restating one CSS property keeps
   inherited properties on the same component/style key. A color-mode block
   merges the same way: restating one property in a style key's `@light` or
@@ -304,8 +306,12 @@ public surface belongs to
   touches no DOM and has no import-time side effects (`spec:AST-108` FR6).
 - `packages/core/src/theme/defineTheme.ts` owns the public input, normalized IR,
   orchestration, and extension behavior.
-- `themeAdaptations.ts` owns the fixed breakpoint/condition vocabulary,
-  validation, inherited rule ordering, axis completion, and concrete rule writes.
+- `breakpoints.ts` owns the fixed breakpoint vocabulary: the width breakpoint
+  names and defaults, the media features and the StyleX key that spell a size
+  edge, and the compact definition (`spec:AST-012` FR9). It imports nothing.
+- `themeAdaptations.ts` owns the fixed condition vocabulary, validation,
+  inherited rule ordering, axis completion, and concrete rule writes. It
+  re-exports the breakpoint vocabulary.
 - `syntax/defineSyntaxTheme.ts` constructs syntax themes before `defineTheme`
   adopts their tokens.
 - `expandColorScale.ts`, `expandTypeScale.ts`, `expandRadiusScale.ts`, and

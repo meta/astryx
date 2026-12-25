@@ -25,6 +25,7 @@ import {CheckboxListItem} from './CheckboxListItem';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
 import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
 import {FormLayout} from '../FormLayout/FormLayout';
 import {indicatorScope} from '../Indicator/indicator.markers.stylex';
@@ -34,6 +35,7 @@ import {
   hasPressedArm,
   hasReleaseFade,
 } from '../__tests__/pressState';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 // FieldStatus announces status messages through the persistent useAnnounce
 // singletons; remove them between tests so role/aria-live queries in this
@@ -185,6 +187,59 @@ describe('CheckboxList', () => {
     // row does not paint.
     expect(screen.getByTestId('ham')).not.toHaveAttribute('data-selected');
     expect(screen.getByTestId('egg')).not.toHaveAttribute('data-selected');
+  });
+
+  it('puts the checkbox-list-item target on every painted choice row, and only there (FR20)', () => {
+    render(
+      <>
+        <CheckboxList label="Toppings" value={['cheese']} onChange={() => {}}>
+          <CheckboxListItem
+            label="Cheese"
+            value="cheese"
+            data-testid="grouped"
+          />
+          <CheckboxListItem
+            label="Olives"
+            value="olives"
+            isDisabled
+            data-testid="disabled"
+          />
+        </CheckboxList>
+        <CheckboxListItem
+          label="Alone"
+          isChecked={false}
+          onCheck={() => {}}
+          data-testid="standalone"
+        />
+        <List>
+          <ListItem
+            label="Task"
+            startContent={
+              <CheckboxInput
+                label="Done"
+                isLabelHidden
+                value={false}
+                onChange={() => {}}
+              />
+            }
+            data-testid="ordinary"
+          />
+        </List>
+      </>,
+    );
+    const grouped = screen.getByTestId('grouped');
+    expect(grouped).toHaveClass('astryx-checkbox-list-item');
+    expect(grouped).toHaveClass('astryx-list-item');
+    expect(grouped).toHaveAttribute('data-selected', 'selected');
+    const disabled = screen.getByTestId('disabled');
+    expect(disabled).toHaveClass('astryx-checkbox-list-item');
+    expect(disabled).toHaveAttribute('data-disabled', 'disabled');
+    expect(screen.getByTestId('standalone')).toHaveClass(
+      'astryx-checkbox-list-item',
+    );
+    expect(screen.getByTestId('ordinary')).not.toHaveClass(
+      'astryx-checkbox-list-item',
+    );
   });
 
   it('renders with label', () => {
@@ -1311,28 +1366,31 @@ describe('CheckboxListItem ARIA props', () => {
 
     it('shows the reason tooltip on hover when the group is disabled with a reason', async () => {
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent(
+      const tooltip = () => getTooltip();
+      expect(tooltip()).toHaveTextContent(
         'Notifications are managed by your administrator',
       );
       const group = screen.getByRole('group');
       fireEvent.mouseEnter(group);
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(group);
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       fireEvent.mouseLeave(group);
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(tooltip()).not.toHaveAttribute('popover-open'),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
       const user = userEvent.setup();
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       await user.tab();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
     });
 
     it('describes each checkbox with the reason', () => {
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       for (const name of ['Email', 'SMS']) {
         const checkbox = screen.getByRole('checkbox', {name});
         expect(checkbox.getAttribute('aria-describedby')?.split(' ')).toContain(
@@ -1359,7 +1417,7 @@ describe('CheckboxListItem ARIA props', () => {
           />
         </CheckboxList>,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       const checkbox = screen.getByRole('checkbox', {name: 'Email'});
       const ids = checkbox.getAttribute('aria-describedby')!.split(' ');
       expect(ids).toHaveLength(2);
@@ -1392,7 +1450,7 @@ describe('CheckboxListItem ARIA props', () => {
       __resetInteractionModalityForTest();
       const onChange = vi.fn();
       renderGroup({onChange});
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       const sms = screen.getByRole('checkbox', {name: 'SMS'});
       // A tap, in the order a browser dispatches it.
       fireEvent.pointerEnter(sms, {pointerType: 'touch'});
@@ -1400,7 +1458,7 @@ describe('CheckboxListItem ARIA props', () => {
       fireEvent.pointerUp(sms, {pointerType: 'touch'});
       fireEvent.mouseEnter(sms);
       fireEvent.click(sms);
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -1456,7 +1514,7 @@ describe('CheckboxListItem ARIA props', () => {
     it('links the reason tooltip from the group via aria-describedby', () => {
       renderGroup();
       const group = screen.getByRole('group');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(group.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 

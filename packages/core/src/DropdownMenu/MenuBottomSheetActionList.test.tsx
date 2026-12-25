@@ -1,7 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import {useState} from 'react';
 import {fireEvent, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi, beforeEach} from 'vitest';
+import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
+import {Switch} from '../Switch/Switch';
 import {Text} from '../Text/Text';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
 import type {DropdownMenuOption} from './DropdownMenu';
@@ -11,6 +14,11 @@ afterEach(() => {
   __resetMenuPressForTest();
   Reflect.deleteProperty(document, 'elementFromPoint');
 });
+
+function PinSwitch() {
+  const [isOn, setIsOn] = useState(false);
+  return <Switch label="Pin" isLabelHidden value={isOn} onChange={setIsOn} />;
+}
 
 const touch = (pointerId = 1) => ({pointerType: 'touch', pointerId});
 const mouse = (pointerId = 1) => ({
@@ -233,10 +241,42 @@ describe('MenuBottomSheetActionList', () => {
           ),
         },
       ]);
-      press(screen.getByRole('button', {name: 'Pin'}), 'touch');
+      const pin = screen.getByRole('button', {name: 'Pin'});
+      press(pin, 'touch');
+      // The browser's own click on the control follows the release.
+      fireEvent.click(pin, {detail: 1});
       expect(onEndClick).toHaveBeenCalledTimes(1);
       expect(onSelect).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['touch', 'switch'],
+      ['touch', 'checkbox'],
+      ['mouse', 'switch'],
+      ['mouse', 'checkbox'],
+    ] as const)(
+      'a %s press on a %s in a row’s end content toggles it and runs no row',
+      (pointerType, role) => {
+        const {onSelect} = renderRows([
+          {
+            label: 'Notes',
+            onClick: () => {},
+            endContent:
+              role === 'switch' ? (
+                <PinSwitch />
+              ) : (
+                <input type="checkbox" aria-label="Pin" />
+              ),
+          },
+        ]);
+        const control = screen.getByRole(role, {name: 'Pin'});
+        press(control, pointerType);
+        // The browser's own click on the control follows the release.
+        fireEvent.click(control, {detail: 1});
+        expect(control).toBeChecked();
+        expect(onSelect).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       [
@@ -261,6 +301,34 @@ describe('MenuBottomSheetActionList', () => {
         ]);
         press(screen.getByLabelText('Pin'), 'touch');
         press(screen.getByLabelText('Pin'), 'mouse');
+        expect(onSelect).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'Switch',
+        <Switch key="s" label="Pin" isLabelHidden value={false} isDisabled />,
+      ],
+      [
+        'CheckboxInput',
+        <CheckboxInput
+          key="c"
+          label="Pin"
+          isLabelHidden
+          value={false}
+          isDisabled
+        />,
+      ],
+    ] as const)(
+      'a press on a disabled %s in a row’s end content neither focuses it nor runs a row',
+      (_kind, control) => {
+        const {onSelect} = renderRows([
+          {label: 'Notes', onClick: () => {}, endContent: control},
+        ]);
+        press(screen.getByLabelText('Pin'), 'touch');
+        press(screen.getByLabelText('Pin'), 'mouse');
+        expect(screen.getByLabelText('Pin')).not.toHaveFocus();
         expect(onSelect).not.toHaveBeenCalled();
       },
     );
@@ -295,5 +363,46 @@ describe('MenuBottomSheetActionList', () => {
       press(row('Cut').querySelector('svg')!, 'touch');
       expect(onSelect).toHaveBeenCalledWith('Cut');
     });
+  });
+
+  it('a held Enter is one press: the key\u2019s auto-repeat on a row of the sheet is cancelled, so the opening key does not activate the first row (component:DropdownMenu FR12)', () => {
+    renderList();
+    const row = screen.getByRole('button', {name: 'Rename'});
+    // fireEvent returns false when the keydown was cancelled; the browser
+    // then does not click the button.
+    expect(fireEvent.keyDown(row, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'Enter', repeat: true})).toBe(false);
+    // Space clicks on its key-up, so a repeat of it is left alone, and so is
+    // any other key.
+    expect(fireEvent.keyDown(row, {key: ' ', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'ArrowDown', repeat: true})).toBe(true);
+  });
+
+  it('a held Enter in a control in a row’s content is left alone: only the row’s own action is cancelled (component:DropdownMenu FR12)', () => {
+    const items: DropdownMenuOption[] = [
+      {
+        label: 'Notes',
+        onClick: () => {},
+        endContent: (
+          <>
+            <input type="text" aria-label="Note" />
+            <button type="button">Clear</button>
+          </>
+        ),
+      },
+    ];
+    render(
+      <MenuBottomSheetActionList
+        items={items}
+        onSelect={() => {}}
+        onOpenSubmenu={() => {}}
+      />,
+    );
+    const field = screen.getByRole('textbox', {name: 'Note'});
+    const clear = screen.getByRole('button', {name: 'Clear'});
+    const row = screen.getByRole('button', {name: 'Notes'});
+    expect(fireEvent.keyDown(field, {key: 'Enter', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(clear, {key: 'Enter', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'Enter', repeat: true})).toBe(false);
   });
 });

@@ -149,8 +149,11 @@ describe('the browser-specs job', () => {
       name: 'Stop a leg the plan gave no share',
       if: "env.RUNS != 'true'",
     });
+    // A clear step runs only after a first checkout try that ran and failed,
+    // so that try's condition holds for it too.
     for (const later of job.steps.slice(1))
-      expect(later.if, later.name).toContain("env.RUNS == 'true'");
+      if (later.name !== "Clear the first try's folder")
+        expect(later.if, later.name).toContain("env.RUNS == 'true'");
     const legNames = job.steps.map(s => s.name);
     expect(legNames.indexOf("Write this leg's share")).toBeLessThan(
       legNames.indexOf('Install Playwright'),
@@ -194,12 +197,18 @@ describe('the browser-specs job', () => {
           cwd: root,
           encoding: 'utf8',
           // Outside a pull request the count needs no pull request's files.
+          // The spec listing runs `pnpm exec`, and pnpm checks the install
+          // before it runs. In a checkout installed outside CI, the case
+          // that sets GITHUB_ACTIONS makes pnpm 11 read a changed setting,
+          // and the check then reinstalls the checkout while other tests
+          // use it. The test turns the check off.
           env: {
             ...process.env,
             GITHUB_EVENT_NAME: 'workflow_dispatch',
             GITHUB_OUTPUT: output,
             WORKFLOW_SHA: '',
             BASE_SHA: '',
+            pnpm_config_verify_deps_before_run: 'false',
             ...env,
           },
         },
@@ -275,8 +284,8 @@ describe('a wide opt-in selection', () => {
     );
     const legs = planLegs(wide.files, wide.seconds, pullRequestMaxLegs());
     expect(legs.count).toBeGreaterThanOrEqual(6);
-    // One file alone takes just over ten minutes: no leg count splits it, so
-    // it sets the budget, and the plan adds no leg past the one that fits it.
+    // One file alone takes just over ten minutes. It runs in a leg of its own,
+    // and the other legs keep to ten minutes.
     const longestFileMs = Math.max(
       ...wide.files.map(file => (wide.seconds[file] ?? 0) * 1000),
     );

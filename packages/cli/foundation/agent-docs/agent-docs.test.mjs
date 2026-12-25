@@ -205,15 +205,16 @@ describe('generateCompressedIndex', () => {
 
   it('includes theme nudge rule', () => {
     const result = generateCompressedIndex('1.0.0');
-    // Themes go through the theme editor (preferred over hand-written files),
-    // never :root overrides; extending a theme and eject-to-fork stay named.
-    expect(result).toMatch(/astryx experimental theme editor new <name>/);
-    expect(result).toMatch(/prefer the experimental theme editor/);
-    expect(result).toContain("in a theme made with the editor, make every change with `editor set` and hand-edit `<slug>.theme.ts` only for what `editor how` says it can't set");
+    // Themes go through the theme, never :root overrides; importing and
+    // eject-to-fork stay named, and no experimental command is.
     expect(result).toMatch(/never :root overrides/);
     expect(result).toContain('astryx docs theme');
+    expect(result).toContain('astryx theme add <slug>');
     expect(result).toContain('theme eject <slug>');
     expect(result).toMatch(/extend an imported theme/);
+    expect(result).toContain('so does a denser or roomier app');
+    expect(result).toContain('A change to one kind of part');
+    expect(result).not.toMatch(/experimental theme/);
   });
 
   it('sends frame choice to the layout doc rather than naming a shell', () => {
@@ -1802,8 +1803,8 @@ describe('injectXdsBlock / removeXdsBlock — malformed managed blocks (no user-
   });
 });
 
-describe('isAstryxInitialized — resilient to malformed markers (postinstall hot path)', () => {
-  // isAstryxInitialized runs on every consumer `npm install` (via postinstall).
+describe('isAstryxInitialized — resilient to malformed markers (setup nudge hot path)', () => {
+  // isAstryxInitialized runs before CLI commands in a project (the setup nudge).
   // It must never throw — even on a half-written or garbage-marker file — so it
   // uses a plain `.includes(MARKER_START)`, never the strict findManagedBlock.
   const START = '<!-- ASTRYX:START -->';

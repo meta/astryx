@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, render, screen, fireEvent} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
@@ -440,6 +440,10 @@ describe('TreeList', () => {
     fireEvent.keyDown(document.body, {key: 'Tab'});
     screen.getByText('First').closest('li')!.focus();
     fireEvent.keyDown(document.activeElement!, {key: 'ArrowDown'});
+    // A browser fires the keyup on the row that took focus. jsdom's
+    // :focus-visible check reads that keyup; without it, the result depends on
+    // the element an earlier case left as the last focus-visible one.
+    fireEvent.keyUp(document.activeElement!, {key: 'ArrowDown'});
     expect(second).toHaveFocus();
 
     expect(
@@ -1589,6 +1593,19 @@ describe('TreeList', () => {
     );
     expect(tabbable).toHaveLength(1);
     expect(tabbable[0]).toBe(screen.getByText('Banana').closest('li'));
+  });
+
+  it('moves the single tab stop to a treeitem focused by a click or programmatically', () => {
+    render(<TreeList items={flatItems} />);
+    const treeitems = screen.getAllByRole('treeitem');
+
+    act(() => treeitems[2].focus());
+
+    expect(treeitems[2]).toHaveAttribute('tabindex', '0');
+    expect(treeitems[0]).toHaveAttribute('tabindex', '-1');
+    expect(
+      treeitems.filter(el => el.getAttribute('tabindex') === '0'),
+    ).toHaveLength(1);
   });
 
   // ===========================================================================

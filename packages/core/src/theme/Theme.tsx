@@ -51,9 +51,16 @@ import React, {
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import * as stylex from '@stylexjs/stylex';
 import type {ThemeMode} from './types';
-import {colorVars, typeScaleVars, typographyVars} from './tokens.stylex';
+import {
+  colorDefaults,
+  colorVars,
+  focusVars,
+  typeScaleVars,
+  typographyVars,
+} from './tokens.stylex';
 import {isDefinedTheme, type DefinedTheme} from './defineTheme';
-import {generateThemeCSS} from './generateThemeRules';
+import {themeColorsMarkProps} from '../privateAttributes/themeColors';
+import {generateThemeCSS, resolvedAdaptationRules} from './generateThemeRules';
 import {registerTheme} from './themeRegistry';
 import {dataAttr} from '../naming';
 import {syncReaderTextSize} from './dynamicType';
@@ -90,6 +97,52 @@ interface ThemeProps {
   children: React.ReactNode;
 }
 
+// Core's own color values, declared again on a wrapper whose theme sets a
+// Core color token. A StyleX theme gives its element the variable group's own
+// class. The group's rule (`:root, .<group>`) declares every default, so an
+// empty theme applies that rule and nothing else. A build that lowers
+// `light-dark()` resolves a custom property where it is declared. A `var()`
+// default resolves there too. So each default follows this wrapper's mode and
+// tokens. The rule is in Core's base layer, so the theme's own rules still
+// win.
+const coreColorDefaults = stylex.createTheme(colorVars, {});
+
+function isCoreColor(name: string): boolean {
+  return Object.hasOwn(colorDefaults, name);
+}
+
+// A theme that sets no Core color token keeps the colors around it, so only a
+// theme that sets one declares the defaults again. A theme can also write
+// colors only in its adaptation rules. A runtime theme's rules go through the
+// same reader as its CSS. A built theme compiled its CSS ahead of time and can
+// carry partial metadata that the runtime reads leniently, so its rule writes
+// are read without validation.
+function setsCoreColors(theme: DefinedTheme | null): boolean {
+  if (theme == null) {
+    return false;
+  }
+  if (Object.keys(theme.tokens).some(isCoreColor)) {
+    return true;
+  }
+  if (!theme.__built) {
+    return resolvedAdaptationRules(theme).some(rule =>
+      Object.keys(rule.tokens).some(isCoreColor),
+    );
+  }
+  if (theme.__adaptationRules != null) {
+    return theme.__adaptationRules.some(rule =>
+      Object.keys(rule.tokens).some(isCoreColor),
+    );
+  }
+  return (
+    theme.__adaptations?.rules.some(
+      ({value}) =>
+        value.color != null ||
+        Object.keys(value.tokens ?? {}).some(isCoreColor),
+    ) ?? false
+  );
+}
+
 /**
  * Styles for the theme wrapper
  */
@@ -112,6 +165,12 @@ const wrapperStyles = stylex.create({
   system: {
     colorScheme: 'light dark',
   },
+  // The focus color is a focus token, not a color default, so a wrapper that
+  // applies a theme declares it again here. Then a nested Theme's ring takes
+  // its own theme's accent.
+  themedFocus: {
+    [focusVars['--focus-outline-color']]: colorVars['--color-accent'],
+  },
   // The mark's custom property (REDUCED_MOTION_PROPERTY), which every element
   // under the mark inherits.
   reducedMotion: {
@@ -129,8 +188,10 @@ const wrapperStyles = stylex.create({
  * (useToast's fallback viewport) provides it as `true` itself, so a Theme
  * rendered in toast content themes its subtree without claiming <html> as
  * if it were the app's root Theme.
- * @internal Not exported from the theme barrel; useToast imports it from
- * './theme/Theme' directly.
+ * @internal Not exported from the theme barrel. useToast declares the same
+ * registered context so that it does not load this module. The
+ * shared-identity check fails when the name, version or helper differs. Keep
+ * the default the same.
  */
 export const ThemeNestingContext = createSharedContext(
   'ThemeNestingContext',
@@ -479,6 +540,8 @@ export function Theme({
           ? wrapperStyles.system
           : null;
 
+  const declaresCoreColors = useMemo(() => setsCoreColors(applied), [applied]);
+
   // Memoize the context value to prevent unnecessary re-renders
   const ctxValue = useMemo(
     () => (applied == null ? null : {theme: applied, mode}),
@@ -501,9 +564,12 @@ export function Theme({
         {...stylex.props(
           wrapperStyles.base,
           colorSchemeStyle,
+          declaresCoreColors && coreColorDefaults,
+          applied != null && wrapperStyles.themedFocus,
           reducesMotion && wrapperStyles.reducedMotion,
         )}
         data-astryx-theme={applied?.name}
+        {...themeColorsMarkProps(declaresCoreColors)}
         {...reducedMotionMarkProps(reducesMotion)}
         data-theme={mode === 'system' ? undefined : mode}>
         {children}

@@ -4,7 +4,7 @@
 
 /**
  * @file ToggleButtonGroup.tsx
- * @input Layer-scoped React context, ToggleButton children, and the shared
+ * @input ToggleButtonGroupContext, ToggleButton children, and the shared
  *   group press tracking (hooks/useGroupPressTracking)
  * @output Exports ToggleButtonGroup component and types
  * @position Groups toggle buttons for single or multi-select behavior
@@ -19,20 +19,15 @@
  * - /packages/cli/assets/templates/blocks/components/ToggleButton/ (showcase blocks)
  */
 
-import {
-  useCallback,
-  use,
-  useMemo,
-  useRef,
-  type ReactNode,
-  type Ref,
-} from 'react';
-import {createLayerScopedContext} from '../Layer/layerScopedContext';
+import {useCallback, useMemo, useRef, type ReactNode, type Ref} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import type {ButtonSize} from '../Button';
 import type {BaseProps} from '../BaseProps';
-import {PressGroupContext} from '../hooks/pressGroupContext';
+import {
+  HitAreaGroupContext,
+  PressGroupContext,
+} from '../hooks/pressGroupContext';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useGroupPressTracking} from '../hooks/useGroupPressTracking';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -40,39 +35,7 @@ import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {mergeProps} from '../utils';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {themeProps} from '../utils/themeProps';
-
-// =============================================================================
-// Context
-// =============================================================================
-
-interface ToggleButtonGroupContextValue {
-  /** Currently selected value(s). */
-  selectedValues: Set<string>;
-  /** Toggle a value on/off. */
-  toggle: (value: string) => void;
-  /** Group size default — individual buttons can override. */
-  size?: ButtonSize;
-  /** Group disabled state. */
-  isDisabled?: boolean;
-  /** The group tracks a press across its toggles that have a value. */
-  tracksPress?: boolean;
-}
-
-const ToggleButtonGroupContext =
-  createLayerScopedContext<ToggleButtonGroupContextValue | null>(
-    'ToggleButtonGroupContext',
-    1,
-    null,
-  );
-ToggleButtonGroupContext.displayName = 'ToggleButtonGroupContext';
-
-/**
- * Hook for ToggleButton to read group context.
- * Returns null when used outside a group.
- */
-export function useToggleButtonGroup(): ToggleButtonGroupContextValue | null {
-  return use(ToggleButtonGroupContext);
-}
+import {ToggleButtonGroupContext} from './ToggleButtonGroupContext';
 
 // =============================================================================
 // Styles
@@ -94,11 +57,6 @@ const styles = stylex.create({
     flexWrap: 'nowrap',
     alignItems: 'stretch',
   },
-  // While the group tracks presses, its hit layer is the root's `::before`,
-  // below its toggles, so the root is the layer's containing block.
-  tracking: {
-    position: 'relative',
-  },
 });
 
 // =============================================================================
@@ -106,9 +64,9 @@ const styles = stylex.create({
 // =============================================================================
 
 /**
- * Host props reach the group element (`architecture:public-component-api`
- * INV5): `className`, `style`, `id`, `aria-*`, `data-*` and handlers. The group
- * keeps its own `role`, `aria-label` and theme target.
+ * Host props reach the group element: `className`, `style`, `id`, `aria-*`,
+ * `data-*` and handlers. The group keeps its own `role`, `aria-label` and theme
+ * target.
  */
 interface ToggleButtonGroupBaseProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -130,7 +88,9 @@ interface ToggleButtonGroupBaseProps extends Omit<
 
   /**
    * Default size for buttons in the group.
-   * Individual buttons can override this with their own `size` prop.
+   * Individual buttons can override this with their own `size` prop. Without
+   * it, buttons take the nearest size provider's size (such as a Toolbar's),
+   * then `md`.
    * @default 'md'
    */
   size?: ButtonSize;
@@ -272,13 +232,13 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
     [selectedValues, toggle, size, isDisabled, tracksPress],
   );
   const groupRef = useRef<HTMLDivElement>(null);
-  const {hitAreaRef} = useGroupPressTracking(groupRef, tracksPress);
+  useGroupPressTracking(groupRef, tracksPress);
   // A caller's `ref` reaches the root, like the other host props. The
   // group's own refs join it.
   const callerRef = (
     props as ToggleButtonGroupProps & {ref?: Ref<HTMLDivElement>}
   ).ref;
-  const mergedRef = useMergedRefs(callerRef, groupRef, hitAreaRef);
+  const mergedRef = useMergedRefs(callerRef, groupRef);
 
   return (
     <ToggleButtonGroupContext value={contextValue}>
@@ -292,9 +252,11 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
           themeProps('toggle-button-group'),
           stylex.props(
             styles.group,
-            tracksPress && styles.tracking,
-            tracksPress && touchHitAreaStyles.layerBelowChildren,
             orientation === 'vertical' && styles.vertical,
+            // Half the gap is each toggle's touch room toward the next.
+            orientation === 'vertical'
+              ? touchHitAreaStyles.blockGroupSpacing1
+              : touchHitAreaStyles.inlineGroupSpacing1,
             xstyle,
           ),
           className,
@@ -302,7 +264,9 @@ export function ToggleButtonGroup(props: ToggleButtonGroupProps): ReactNode {
         )}>
         {/* Only a ToggleButton with a value joins the tracking (ToggleButton
             reads the group). Any other child keeps its own press. */}
-        <PressGroupContext value={null}>{children}</PressGroupContext>
+        <PressGroupContext value={null}>
+          <HitAreaGroupContext value>{children}</HitAreaGroupContext>
+        </PressGroupContext>
       </div>
     </ToggleButtonGroupContext>
   );

@@ -37,10 +37,11 @@ import React, {useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Popover} from './Popover';
 import {usePopover} from './usePopover';
+import {announceMessage} from '../hooks/useAnnounce';
 import type {UsePopoverReturn} from './usePopover';
 import {Dialog} from '../Dialog';
 import {SegmentedControl, SegmentedControlItem} from '../SegmentedControl';
-import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {surfaceEdgeStyles} from './surfaceEdge.stylex';
 
 // Store original matches to restore later
 const originalMatches = HTMLElement.prototype.matches;
@@ -140,6 +141,17 @@ describe('Popover', () => {
       </Popover>,
     );
     expect(screen.getByRole('button', {name: 'Open'})).toBeInTheDocument();
+  });
+
+  it("paints the theme's text color on its surface, not the browser's", () => {
+    render(
+      <Popover isOpen content={<span>Popover content</span>} label="Notes">
+        <button type="button">Open</button>
+      </Popover>,
+    );
+    expect(
+      getComputedStyle(screen.getByRole('dialog', {hidden: true})).color,
+    ).toBe('var(--color-text-primary)');
   });
 
   it('does not open from an aria-disabled trigger', () => {
@@ -1116,8 +1128,9 @@ describe('Popover', () => {
         hidden: true,
       });
       await waitFor(() => expect(dialog).toHaveFocus());
+      // The painted surface carries the focus ring with its forced-colors edge.
       for (const className of stylex
-        .props(focusOutlineStyles.focusVisible)
+        .props(surfaceEdgeStyles.edgeWithFocusRing)
         .className!.split(' ')) {
         expect(dialog).toHaveClass(className);
       }
@@ -1793,11 +1806,14 @@ describe('Popover touch presentation', () => {
   }
   let recorded: RecordedAnimation[] = [];
   let isCoarse = true;
-  const originalMatchMedia = window.matchMedia;
-  const originalShow = HTMLElement.prototype.showPopover;
-  const originalHide = HTMLElement.prototype.hidePopover;
-  const originalRequestFrame = window.requestAnimationFrame;
-  const originalCancelFrame = window.cancelAnimationFrame;
+  // Read in beforeAll, not here: this describe body runs before the file's
+  // beforeAll replaces the popover methods, and the restore must put back
+  // the file's replacements.
+  let originalMatchMedia: typeof window.matchMedia;
+  let originalShow: typeof HTMLElement.prototype.showPopover;
+  let originalHide: typeof HTMLElement.prototype.hidePopover;
+  let originalRequestFrame: typeof window.requestAnimationFrame;
+  let originalCancelFrame: typeof window.cancelAnimationFrame;
   // The animation frames asked for, run by `frame()`: the touch
   // presentation reads its geometry in the next one.
   const frames = new Map<number, FrameRequestCallback>();
@@ -1812,6 +1828,11 @@ describe('Popover touch presentation', () => {
     });
 
   beforeAll(() => {
+    originalMatchMedia = window.matchMedia;
+    originalShow = HTMLElement.prototype.showPopover;
+    originalHide = HTMLElement.prototype.hidePopover;
+    originalRequestFrame = window.requestAnimationFrame;
+    originalCancelFrame = window.cancelAnimationFrame;
     window.requestAnimationFrame = callback => {
       lastFrame += 1;
       frames.set(lastFrame, callback);
@@ -2180,17 +2201,21 @@ describe('usePopover Tab behavior and modality (AST-116 FR12–FR15)', () => {
         </>
       );
     }
-    render(<Step />);
+    // An earlier announcement leaves the page's shared live region, which is
+    // also a status, in the body. The test reads only its own output.
+    announceMessage('Saved', 'polite')?.();
+    const {container} = render(<Step />);
+    const state = () => within(container).getByRole('status');
     fireEvent.click(screen.getByRole('button', {name: 'Start'}));
-    expect(screen.getByRole('status')).toHaveTextContent('open');
+    expect(state()).toHaveTextContent('open');
 
     screen.getByRole('button', {name: 'Elsewhere'}).focus();
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('status')).toHaveTextContent('open');
+    expect(state()).toHaveTextContent('open');
 
     screen.getByRole('button', {name: 'Target'}).focus();
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('status')).toHaveTextContent('closed');
+    expect(state()).toHaveTextContent('closed');
   });
 
   it('rejects an option that usePopover does not have', () => {

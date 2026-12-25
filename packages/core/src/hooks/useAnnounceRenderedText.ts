@@ -9,15 +9,14 @@
  * @output Announces the element's rendered text through the polite live
  *   region, or through the owner's announcer
  * @position Core a11y hook. It is not in hooks/index.ts, because that barrel
- *   is public and a new public hook needs admission (AST-002). Import it by
- *   path.
+ *   is public and a new public hook needs admission. Import it by path.
  */
 
-// Some content reaches assistive technology only through a live region. For
-// example, a listbox permits only `option` and `group` children, so a panel
-// message in it has `role="presentation"`. When that content is a caller's
-// `ReactNode`, announce what was rendered, not a built-in default (AST-056,
-// AST-086).
+// Some content changes without moving focus, so a screen reader hears it only
+// through a live region. For example, a picker's empty message is the content
+// of its empty popup, and a person searching keeps focus in the search input.
+// When that content is a caller's `ReactNode`, announce what was rendered, not
+// a built-in default.
 //
 // The text comes from the DOM after render, not from React children, so text
 // that a child component generates is included. A live region that mounts
@@ -185,9 +184,14 @@ export function useAnnounceRenderedText(
   const announcedOccasionRef = useRef<string | null>(null);
   const isHydrating = useIsHydrating();
   // Captured once: an owner rendered before the document finished loading, or
-  // hydrated from server HTML, is part of the page the person arrived at.
+  // hydrated from server HTML, is part of the page the person arrived at. A
+  // render with no document at all (server rendering, a test renderer) is
+  // part of that page too, and must not throw.
   const [renderedWithPage] = useState(
-    () => isHydrating || document.readyState !== 'complete',
+    () =>
+      isHydrating ||
+      typeof document === 'undefined' ||
+      document.readyState !== 'complete',
   );
   const isFirstRunRef = useRef(true);
 
@@ -199,18 +203,20 @@ export function useAnnounceRenderedText(
     const isFirstRun = isFirstRunRef.current;
     isFirstRunRef.current = false;
     const element = ref.current;
-    if (
-      !isShown ||
-      element?.closest(HIDDEN) ||
-      element?.checkVisibility?.() === false
-    ) {
+    if (!isShown || element?.closest(HIDDEN)) {
       spokenRef.current = null;
       return;
     }
     if (!element) {
       return;
     }
+    // A live container speaks its own content. The ancestor walk is cheap, so
+    // it comes before the visibility read, which forces a style update.
     if (skipFirstRender && element.parentElement?.closest(LIVE_CONTAINER)) {
+      return;
+    }
+    if (element.checkVisibility?.() === false) {
+      spokenRef.current = null;
       return;
     }
     let text = skipFirstRender

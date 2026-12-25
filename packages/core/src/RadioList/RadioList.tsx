@@ -4,8 +4,8 @@
 
 /**
  * @file RadioList.tsx
- * @input Uses React useId, useCallback, useRef, layer-scoped context, ReactNode, Field, InputStatus
- * @output Exports RadioList component, RadioListProps, RadioListContext
+ * @input Uses React useId, useCallback, useRef, useState, useSyncExternalStore, layer-scoped context, ReactNode, Field, InputStatus
+ * @output Exports RadioList component, RadioListProps, RadioListContext, RadioListFormContext
  * @position Core implementation; consumed by index.ts, tested by RadioList.test.tsx
  *
  * SYNC: When modified, update these files to stay in sync:
@@ -16,6 +16,7 @@
  * - /packages/cli/assets/templates/blocks/components/RadioList/ (showcase blocks)
  */
 
+import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {createLayerScopedContext} from '../Layer/layerScopedContext';
 import React, {
@@ -23,13 +24,16 @@ import React, {
   useId,
   useMemo,
   useRef,
+  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import {Field} from '../Field/Field';
 import type {InputStatus} from '../Field/types';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {mergeProps} from '../utils/mergeProps';
@@ -40,7 +44,9 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {useRadioGroupTabStop} from '../utils/radioGroupTabStop';
 import {isElement} from '../utils/nodeType';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 
 /**
  * Size of the radio controls, matching CheckboxInput sizes.
@@ -53,16 +59,64 @@ export interface RadioListContextValue {
   onChange: (value: string) => void;
   isDisabled: boolean;
   /**
-   * True when the whole group is disabled *and* a `disabledMessage` is set. In
-   * that mode radios stay focusable via `aria-disabled` (instead of the native
-   * `disabled` attribute) so the disabled-reason tooltip is keyboard- and
-   * AT-discoverable; selection is still blocked in the item's onChange guard.
+   * True when the whole group is disabled *and* a `disabledMessage` is set, so
+   * the group shows its disabled-reason tooltip. The radios of a disabled
+   * group stay focusable via `aria-disabled` either way; selection is blocked
+   * in the item's onChange guard.
    */
   hasDisabledMessage: boolean;
   isRequired: boolean;
   size: RadioListSize;
   status?: InputStatus;
 }
+
+/**
+ * Counts the checked, disabled options a group shows. Options register from a
+ * ref callback, and the group reads the count with `useSyncExternalStore`.
+ */
+function createSelectedDisabledStore() {
+  let holds = 0;
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach(listener => listener());
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    hasHolds: () => holds > 0,
+    hold() {
+      holds += 1;
+      notify();
+      return () => {
+        holds -= 1;
+        notify();
+      };
+    },
+  };
+}
+
+/**
+ * The group's form membership, internal to RadioList and its items (not part
+ * of the public `RadioListContextValue`).
+ */
+interface RadioListFormContextValue {
+  /**
+   * Whether every radio leaves the form: the group is disabled, or its checked
+   * option is. A disabled value is not submitted, and the radios leave
+   * together so they stay one native radio group.
+   */
+  detachesFromForm: boolean;
+  /** Called by a checked, disabled option while it shows; returns its release. */
+  holdSelectedDisabled: () => () => void;
+}
+
+export const RadioListFormContext =
+  createLayerScopedContext<RadioListFormContextValue | null>(
+    'RadioListFormContext',
+    1,
+    null,
+  );
+RadioListFormContext.displayName = 'RadioListFormContext';
 
 export const RadioListContext =
   createLayerScopedContext<RadioListContextValue | null>(
@@ -86,7 +140,52 @@ const styles = stylex.create({
   },
 });
 
-export interface RadioListProps extends Omit<
+/** One chosen value; activating the checked radio changes nothing. */
+interface RadioListSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   * @default false
+   */
+  isClearable?: false;
+  /**
+   * The currently selected value; `''` while none is chosen.
+   */
+  value: string;
+  /**
+   * Callback fired when the selected value changes.
+   */
+  onChange: (value: string) => void;
+}
+
+/** One chosen value or none; a second press on the checked radio clears it. */
+interface RadioListClearableSelection {
+  /**
+   * Whether a click, a tap, or Space on the checked radio clears the group.
+   */
+  isClearable: true;
+  /**
+   * The currently selected value; `null` (or `''`) while none is chosen.
+   */
+  value: string | null;
+  /**
+   * Callback fired with the chosen value, or `null` when a click, a tap, or
+   * Space on the checked radio clears the group.
+   */
+  onChange: (value: string | null) => void;
+}
+
+/** The props of a RadioList whose checked radio does not clear. */
+export interface RadioListProps
+  extends RadioListBaseProps, RadioListSelection {}
+
+/** The props of a RadioList whose checked radio clears on a second press. */
+interface RadioListClearableProps
+  extends RadioListBaseProps, RadioListClearableSelection {}
+
+type RadioListAnyProps = RadioListBaseProps &
+  (RadioListSelection | RadioListClearableSelection);
+
+interface RadioListBaseProps extends Omit<
   FieldInputBaseProps<HTMLDivElement>,
   'onChange'
 > {
@@ -106,20 +205,14 @@ export interface RadioListProps extends Omit<
    */
   description?: string;
   /**
-   * The currently selected value.
-   */
-  value: string;
-  /**
-   * Callback fired when the selected value changes.
-   */
-  onChange: (value: string) => void;
-  /**
    * Layout direction of the radio items.
    * @default "vertical"
    */
   orientation?: 'vertical' | 'horizontal';
   /**
-   * Whether all radio items are disabled.
+   * Whether all radio items are disabled. The radios stay focusable (via
+   * `aria-disabled`), so keyboard users can still reach the group; selection
+   * stays blocked.
    * @default false
    */
   isDisabled?: boolean;
@@ -134,8 +227,7 @@ export interface RadioListProps extends Omit<
    * Explains why the radio group is disabled. Applies to the whole-group
    * disabled state (`isDisabled`), not individual items. When set together with
    * `isDisabled`, the group shows a tooltip with this text on hover and keyboard
-   * focus, and its radios stay focusable (via `aria-disabled`) so the reason is
-   * discoverable by keyboard and assistive technology. Selection stays blocked.
+   * focus, and each radio is described by it.
    *
    * Use this instead of wrapping a disabled group in `Tooltip` — disabled
    * controls don't emit the pointer events an external tooltip needs.
@@ -198,6 +290,11 @@ export interface RadioListProps extends Omit<
  * </RadioList>
  * ```
  */
+export function RadioList(props: RadioListClearableProps): ReactNode;
+// Either shape, for a caller that picks one at run time.
+export function RadioList(props: RadioListAnyProps): ReactNode;
+// Last, so a type read from the component is the one without `isClearable`.
+export function RadioList(props: RadioListProps): ReactNode;
 export function RadioList({
   ref,
   label,
@@ -205,6 +302,7 @@ export function RadioList({
   description,
   value,
   onChange,
+  isClearable = false,
   orientation = 'vertical',
   isDisabled = false,
   disabledMessage,
@@ -226,7 +324,7 @@ export function RadioList({
   'aria-labelledby': ariaLabelledByProp,
   'aria-describedby': ariaDescribedByProp,
   ...restProps
-}: RadioListProps) {
+}: RadioListAnyProps): ReactNode {
   const {rest, container} = useFieldInputStyling('RadioList', restProps, {
     containerXstyle,
     containerClassName,
@@ -240,6 +338,7 @@ export function RadioList({
   const statusMessageID = useId();
 
   const groupRef = useRef<HTMLDivElement>(null);
+  const {ref: modalityRef, readModality} = useInteractionModalityTracking();
 
   // The radiogroup exposes the *effective* required state so a form-wide
   // `defaultOptionality="required"` is announced even when the group carries no
@@ -248,12 +347,8 @@ export function RadioList({
   // on browser validation for the group.
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
 
-  // Disabled-reason tooltip. Applies to the whole-group disabled state. Disabled
-  // controls swallow pointer events, so the tooltip listeners attach to the
-  // radiogroup container and the radios stay perceivable via aria-disabled
-  // instead of the disabled attribute. Selection is blocked in the item's
-  // onChange guard. The reason describes the radiogroup and each radio (see
-  // RadioListReasonContext).
+  // The reason tooltip listens on the radiogroup. Focus and hover from any
+  // radio reach it.
   const showsDisabledMessage = isDisabled && !!disabledMessage;
   const disabledMessageTooltip = useTooltip({
     placement: 'above',
@@ -263,10 +358,18 @@ export function RadioList({
     isEnabled: showsDisabledMessage,
   });
 
+  const [selectedDisabled] = useState(createSelectedDisabledStore);
+  const hasSelectedDisabled = useSyncExternalStore(
+    selectedDisabled.subscribe,
+    selectedDisabled.hasHolds,
+    () => false,
+  );
+
   const contextValue = useMemo<RadioListContextValue>(
     () => ({
       name,
-      value,
+      // The items read a cleared group as none, as they read ''.
+      value: value ?? '',
       onChange,
       isDisabled,
       hasDisabledMessage: showsDisabledMessage,
@@ -285,6 +388,13 @@ export function RadioList({
       status,
     ],
   );
+  const formContextValue = useMemo<RadioListFormContextValue>(
+    () => ({
+      detachesFromForm: isDisabled || hasSelectedDisabled,
+      holdSelectedDisabled: selectedDisabled.hold,
+    }),
+    [isDisabled, hasSelectedDisabled, selectedDisabled],
+  );
 
   /**
    * Make the tab stop deterministic when a radio group has no selected value.
@@ -297,19 +407,28 @@ export function RadioList({
    * Shift+Tab moves focus backward into an unselected group, lands on the
    * *last* radio; forward Tab lands on the *first*. To keep the entry point
    * predictable we redirect focus:
-   *   - forward entry  → first enabled radio (APG default)
-   *   - backward entry → last enabled radio (matches Chrome's backward tab)
+   *   - forward entry  → first radio (APG default)
+   *   - backward entry → last radio (matches Chrome's backward tab)
    *
    * The redirect only runs when focus arrives from *outside* the group's own
    * radios (guarded via `relatedTarget` containment). Moving between radios
    * inside the group — arrow keys, clicks, programmatic focus of a sibling —
-   * is never hijacked.
+   * is never hijacked. Focus that a mouse, pen or touch press gives a radio
+   * also stays. Moving it can scroll the list, and the press then loses its
+   * click.
    */
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
       // Only correct the no-selection case; a selected value already provides
       // a deterministic native tab stop.
-      if (value !== '') {
+      if (value != null && value !== '') {
+        return;
+      }
+
+      // The tab stop is a keyboard concern. A pointer press focuses the radio
+      // it lands on; the next keydown without Ctrl, Alt or Meta hands entry
+      // back to the keyboard.
+      if (readModality() === 'pointer') {
         return;
       }
 
@@ -347,7 +466,7 @@ export function RadioList({
 
       const target = e.target as HTMLElement;
       const targetIndex = radios.findIndex(radio => radio === target);
-      // Only correct when the focus target is one of our enabled radios (not a
+      // Only correct when the focus target is one of our radios (not a
       // nested control such as end-content).
       if (targetIndex === -1) {
         return;
@@ -357,7 +476,7 @@ export function RadioList({
       // (Shift+Tab) entry into an unselected group, browsers focus the *last*
       // radio; keep it as the deterministic backward tab stop. Any other entry
       // (forward Tab, or a browser that lands mid-group) is normalized to the
-      // *first* enabled radio, the APG default.
+      // *first* radio, the APG default.
       const isBackwardEntry = targetIndex === radios.length - 1;
       const intended = isBackwardEntry ? radios[radios.length - 1] : radios[0];
 
@@ -365,67 +484,45 @@ export function RadioList({
         intended.focus();
       }
     },
-    [value],
+    [value, readModality],
   );
 
-  // Puts back the tab indexes that the last Tab press took away. It runs
-  // after that press, and also before the next press and when focus leaves
-  // the group, so a second press never saves the temporary values.
-  const pendingTabRestoreRef = useRef<(() => void) | null>(null);
-  const restoreTabIndexes = useCallback(() => {
-    const restore = pendingTabRestoreRef.current;
-    pendingTabRestoreRef.current = null;
-    restore?.();
-  }, []);
+  const tabStop = useRadioGroupTabStop(name);
+  // Only a clearable group's handler takes null.
+  const clear = useMemo(
+    () =>
+      isClearable
+        ? () => (onChange as (value: string | null) => void)(null)
+        : null,
+    [isClearable, onChange],
+  );
 
-  // A radio group is one Tab stop. Chromium moves Tab from a radio that
-  // script focused to the group's checked radio when that radio comes next in
-  // order. For this one key press the other radios leave the Tab order, so Tab
-  // leaves the group. They return to the order after the press.
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (e.key !== 'Tab' || e.ctrlKey || e.metaKey) {
-        return;
-      }
-      restoreTabIndexes();
-      const group = groupRef.current;
-      const from = e.target;
-      // A RadioList inside another one's option bubbles its key presses to the
-      // outer group. Each group acts only on its own radios. The check does not
-      // use `instanceof`: a group can render in another window, such as a
-      // same-origin iframe, where that window's element classes apply.
+  // Chromium remembers which radio of a group with none checked had focus last.
+  // A later Tab into the group, in either direction, goes back to that radio.
+  // Setting the radios' name again clears that memory. Then the next entry
+  // lands where the browser normally puts it, and the entry rule above holds.
+  const clearRadioFocusMemory = useCallback(
+    (e: React.FocusEvent<HTMLDivElement>) => {
+      const next = e.relatedTarget;
       if (
-        group == null ||
-        !isElement(from) ||
-        !from.matches('input[type="radio"]') ||
-        (from as HTMLInputElement).name !== name
+        (value != null && value !== '') ||
+        (isElement(next) && e.currentTarget.contains(next))
       ) {
         return;
       }
-      const others = Array.from(
-        group.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
-      ).filter(radio => radio !== from && radio.name === name);
-      if (others.length === 0) {
+      const radios = Array.from(
+        e.currentTarget.querySelectorAll<HTMLInputElement>(
+          'input[type="radio"]',
+        ),
+      ).filter(radio => radio.name === name);
+      if (radios.some(radio => radio.checked)) {
         return;
       }
-      const savedTabIndexes = others.map(
-        radio => [radio, radio.getAttribute('tabindex')] as const,
-      );
-      for (const radio of others) {
-        radio.tabIndex = -1;
+      for (const radio of radios) {
+        radio.name = name;
       }
-      pendingTabRestoreRef.current = () => {
-        for (const [radio, tabIndex] of savedTabIndexes) {
-          if (tabIndex == null) {
-            radio.removeAttribute('tabindex');
-          } else {
-            radio.setAttribute('tabindex', tabIndex);
-          }
-        }
-      };
-      setTimeout(restoreTabIndexes, 0);
     },
-    [name, restoreTabIndexes],
+    [name, value],
   );
 
   return (
@@ -457,6 +554,7 @@ export function RadioList({
         {...rest}
         ref={el => {
           groupRef.current = el;
+          modalityRef(el);
           if (typeof ref === 'function') {
             ref(el);
           } else if (ref) {
@@ -475,8 +573,12 @@ export function RadioList({
         // A caller aria-labelledby names the group together with its label.
         aria-labelledby={joinAriaIDs(labelID, ariaLabelledByProp)}
         onFocus={composeEventHandlers(handleFocus, onFocus)}
-        onKeyDown={composeEventHandlers(handleKeyDown, rest.onKeyDown)}
-        onBlur={composeEventHandlers(restoreTabIndexes, rest.onBlur)}
+        onKeyDown={composeEventHandlers(tabStop.onKeyDown, rest.onKeyDown)}
+        onBlur={composeEventHandlers(
+          tabStop.onBlur,
+          clearRadioFocusMemory,
+          rest.onBlur,
+        )}
         aria-describedby={
           [
             ariaDescribedByProp,
@@ -494,21 +596,29 @@ export function RadioList({
           stylex.props(
             styles.radiogroup,
             orientation === 'vertical' ? styles.vertical : styles.horizontal,
+            // Half the gap is each option's touch room toward the next.
+            orientation === 'vertical'
+              ? touchHitAreaStyles.blockGroupSpacing2
+              : touchHitAreaStyles.inlineGroupSpacing5,
             controlXstyle,
           ),
           controlClassName,
           controlStyle,
         )}>
-        <RadioListContext value={contextValue}>
-          <RadioListReasonContext
-            value={
-              showsDisabledMessage
-                ? disabledMessageTooltip.describedBy
-                : undefined
-            }>
-            {children}
-          </RadioListReasonContext>
-        </RadioListContext>
+        <RadioListFormContext value={formContextValue}>
+          <RadioListContext value={contextValue}>
+            <RadioListReasonContext
+              value={
+                showsDisabledMessage
+                  ? disabledMessageTooltip.describedBy
+                  : undefined
+              }>
+              <RadioListClearContext value={clear}>
+                {children}
+              </RadioListClearContext>
+            </RadioListReasonContext>
+          </RadioListContext>
+        </RadioListFormContext>
       </div>
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}

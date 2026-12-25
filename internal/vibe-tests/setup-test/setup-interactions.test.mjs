@@ -7,21 +7,29 @@ import {
   probeSelector,
 } from './setup-interactions.mjs';
 
-function fakePage({counts = {}, tabOrder = []} = {}) {
+function fakePage({counts = {}, tabOrder = [], mountsOnWait = []} = {}) {
   const events = [];
   let active = null;
   let tabIndex = -1;
+  // A selector here counts 0 until a wait for its attachment, as a surface
+  // that mounts after the step that opens it.
+  const unmounted = new Set(mountsOnWait);
   return {
     events,
     page: {
       locator(selector) {
-        return {
-          count: async () => counts[selector] ?? 1,
+        const locator = {
+          count: async () =>
+            unmounted.has(selector) ? 0 : (counts[selector] ?? 1),
           click: async () => events.push(`click:${selector}`),
           evaluate: async () => active === selector,
-          waitFor: async ({state, timeout}) =>
-            events.push(`wait:${selector}:${state}:${timeout}`),
+          first: () => locator,
+          waitFor: async ({state, timeout}) => {
+            events.push(`wait:${selector}:${state}:${timeout}`);
+            if (state === 'attached') unmounted.delete(selector);
+          },
         };
+        return locator;
       },
       keyboard: {
         press: async key => {
@@ -52,8 +60,35 @@ describe('setup interaction runner', () => {
     expect(events).toEqual([
       `click:${probeSelector('dialog-trigger')}`,
       `click:${probeSelector('popover-trigger')}`,
+      `wait:${probeSelector('dialog-surface')}:attached:3000`,
       `wait:${probeSelector('dialog-surface')}:visible:3000`,
+      `wait:${probeSelector('popover-surface')}:attached:3000`,
       `wait:${probeSelector('popover-surface')}:visible:3000`,
+    ]);
+  });
+
+  it('waits for a surface that mounts after the step that opens it', async () => {
+    const trigger = markerSelector({name: 'tooltip-trigger', source: 'result'});
+    const surface = markerSelector({name: 'tooltip-surface', source: 'result'});
+    const {page, events} = fakePage({
+      tabOrder: [trigger],
+      mountsOnWait: [surface],
+    });
+    await expect(
+      openInteractionState(page, {
+        open: [
+          {name: 'tooltip-trigger', source: 'result', method: 'keyboard-focus'},
+        ],
+        surfaces: [{name: 'tooltip-surface', source: 'result'}],
+      }),
+    ).resolves.toEqual({
+      opened: true,
+      keyboardReached: {'tooltip-trigger': true},
+    });
+    expect(events).toEqual([
+      'key:Tab',
+      `wait:${surface}:attached:3000`,
+      `wait:${surface}:visible:3000`,
     ]);
   });
 

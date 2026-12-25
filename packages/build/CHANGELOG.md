@@ -1,5 +1,141 @@
 # @astryxdesign/build
 
+# 0.7.35
+
+---
+
+# 0.7.34
+
+#### Documentation
+
+- The Next.js plugin's source comment on pnpm's isolated layout no longer names `intl-messageformat`, which Core no longer depends on.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.33
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- Dependency floors move to newer patch and minor releases:
+  - `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.
+  - `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.
+  - The butter, chocolate, gothic, matcha, neutral, stone and y2k themes: `lucide-react` `^1.91.0`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
+# 0.7.23
+
+#### Documentation
+
+- README: the Vite setup shows the zero-config `astryxStylex()` form with its imports. (#14643)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @imdreamrunner
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+---
+
+# 0.7.20
+
+---
+
+# 0.7.19
+
+#### Fixes
+
+- Keep StyleX rules separate when multiple projects build concurrently with Astryx's PostCSS plugin.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @jonxsong
+
+---
+
+# 0.7.18
+
+#### Fixes
+
+- With a relative Vite `base` (`'./'` or `''`), the stylesheet link the plugin adds to a page in a nested folder now points to the shared StyleX stylesheet by a path from that page's folder, instead of resolving inside the nested folder.
+- Normalize backslash path separators on Windows before pattern matching so Astryx library packages are recognized correctly.
+
+#### Performance
+
+- Astryx's stylesheets restyle less when a hover, a focus or a press changes. Each StyleX relation that ends in a bare `*`, such as the one `stylex.when.ancestor(':hover')` prints, now names its rule's own class: `:where(.marker:hover :where(.c))` instead of `:where(.marker:hover *)`. Chromium keeps one invalidation set for each pseudo-class for the whole document. One such relation makes it restyle the whole subtree of every element whose state changes. The prebuilt stylesheets, the source builds, and the app rules that the PostCSS and Vite integrations compile print the keyed form. Each rule matches the same elements with the same specificity. A relation that ends in a bare `*` in any other stylesheet on the page still restyles whole subtrees. No API changes.
+
+#### Documentation
+
+- Each package's CHANGELOG now starts with that package's own name, and older entries name packages by their current `@astryxdesign/*` names.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @jaideepkrishna2008-ui
+- @vjeux
+
+---
+
 # 0.7.17
 
 #### Fixes
@@ -406,11 +542,11 @@ Thanks to everyone who contributed to this release:
 
 #### Breaking Changes
 
-- Rename `@xds/build` exports off the xds name
+- Rename `@astryxdesign/build` exports off the xds name
   The Vite integration's public exports are renamed: `xdsStylex` -> `astryxStylex`,
   and the option types `XDSVitePluginOptions` / `XDSVitePluginLegacyOptions` ->
   `AstryxVitePluginOptions` / `AstryxVitePluginLegacyOptions`. Update imports from
-  `@xds/build/vite` accordingly. Internal plugin names and the babel wrapper are
+  `@astryxdesign/build/vite` accordingly. Internal plugin names and the babel wrapper are
   also rebranded. Part of removing `xds` naming from the public API.
 - Rename Next.js helper `withXDS` to `withAstryx`
   The Next.js configuration wrapper is renamed `withXDS` -> `withAstryx`
@@ -473,8 +609,8 @@ Thanks to everyone who contributed to this release:
 
   ```
 
-- Rename the npm package scope from `@xds/*` to `@astryxdesign/*`
-  All published packages move to the new `@astryxdesign` scope (e.g. `@xds/core` → `@astryxdesign/core`), along with the workspace lockfile, build/runtime scope-directory scans, and docsite slug derivation. Consumers must update their imports and dependency names. The internal ESLint plugin namespace (`@xds/*` rules) is intentionally untouched and tracked separately. Existing `@xds/*` codemods continue to target the old scope so projects still on `@xds/*` can migrate.
+- Move every package to the npm package scope `@astryxdesign/*`
+  All published packages move to the new `@astryxdesign` scope, along with the workspace lockfile, build/runtime scope-directory scans, and docsite slug derivation. Consumers must update their imports and dependency names. The ESLint plugin namespace is unchanged. The existing upgrade codemods still migrate projects from the earlier scope.
 
 #### Contributors
 
@@ -489,7 +625,7 @@ Thanks to everyone who contributed to this release:
 
 #### Fixes
 
-- **Unprefix migration alignment** — Build output and Vite plugin updated for the XDS-prefix migration (bare names canonical, `XDS*` compat aliases) so generated CSS stays in sync with `@xds/core` (#2941).
+- **Unprefix migration alignment** — Build output and Vite plugin updated for the XDS-prefix migration (bare names canonical, `XDS*` compat aliases) so generated CSS stays in sync with `@astryxdesign/core` (#2941).
 
 #### Contributors
 
@@ -504,7 +640,7 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.14
 
-_First public release_ — `@xds/build` is now published to the npm registry.
+_First release_ — the build package is now published.
 
 #### New Features
 

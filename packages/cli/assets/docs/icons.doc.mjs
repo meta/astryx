@@ -16,11 +16,11 @@ export const docs = {
   sections: [
     {
       title: 'Available Names',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
-          text: 'Components that accept an icon prop use IconType: either a built-in meaning string or a direct SVG component. The built-in meanings below are resolved through the global icon registry.',
+          text: '`Icon`\'s `icon` prop takes a built-in meaning name or a direct SVG component (`IconType`). So do the icon slots that components render through `Icon`, such as `TextInput`\'s `startIcon` and a `DropdownMenu` item\'s `icon`; each component\'s props say which. `Button` and `IconButton` take an element, such as `<Icon icon="close" />`. The built-in meanings below are resolved through the global icon registry.',
         },
         {
           type: 'table',
@@ -55,17 +55,18 @@ export const docs = {
             ['wrench', 'Settings, configuration'],
             ['stop', 'Stop/cancel action'],
             ['microphone', 'Voice input, audio recording'],
+            ['drag', 'Drag handles, reorder grips'],
           ],
         },
       ],
     },
     {
       title: 'Custom Icons',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
-          text: 'For icons not in the built-in list, pass an SVG component directly. Any ComponentType<SVGProps<SVGSVGElement>> works; Icon applies size and color styling automatically.',
+          text: 'For icons not in the built-in list, pass an SVG component directly. Any ComponentType<SVGProps<SVGSVGElement>> works; `Icon` applies size and color styling automatically.',
         },
         {
           type: 'code',
@@ -81,7 +82,7 @@ import { HeartIcon } from 'lucide-react';
     },
     {
       title: 'Theme Overrides',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
@@ -104,7 +105,7 @@ export const brandTheme = defineTheme({
         },
         {
           type: 'prose',
-          text: "An entry can also be a function of the request, so the theme maps Icon's size to its icon library's own props or artwork. `Icon` calls it with `{size, variant}`, where `size` is the size it renders at (`xsm`, `sm`, `md`, or `lg`: an explicit `size`, else the owning component's default, else `md`). Reads that return one node — `getIcon()`, `useIcon()`, `getIconRegistry()`, and the theme's `icons` field — call it with `{size: 'md'}`. The same entry shape works in `registerIcons()`.",
+          text: "An entry can also be a function of the request, so the theme maps `Icon`'s size to its icon library's own props or artwork. `Icon` calls it with `{size, variant}`, where `size` is the size it renders at (`xsm`, `sm`, `md`, or `lg`: an explicit `size`, else the owning component's default, else `md`). Reads that return one node — `getIcon()`, `useIcon()`, `getIconRegistry()`, and the theme's `icons` field — call it with `{size: 'md'}`. The same entry shape works in `registerIcons()`.",
         },
         {
           type: 'code',
@@ -129,11 +130,11 @@ export const brandTheme = defineTheme({
     },
     {
       title: 'Icon Variants',
-  category: 'foundations',
+      category: 'foundations',
       content: [
         {
           type: 'prose',
-          text: "A theme lists the icon variant names it supports once, with `iconVariants` in `defineTheme()`. The list belongs to the whole theme, never to one icon, and Astryx defines no names of its own. Inside `defineTheme`, an entry function receives `variant` typed as the listed names, or `undefined`, so a misspelled name is a type error. An entry that receives `undefined` draws its normal artwork.",
+          text: 'A theme lists the icon variant names it supports once, with `iconVariants` in `defineTheme()`. The list belongs to the whole theme, never to one icon, and Astryx defines no names of its own. Inside `defineTheme`, an entry function receives `variant` typed as the listed names, or `undefined`, so a misspelled name is a type error. An entry that receives `undefined` draws its normal artwork.',
         },
         {
           type: 'code',
@@ -170,7 +171,7 @@ brandTheme.iconVariants; // ['outline', 'filled']`,
         },
         {
           type: 'prose',
-          text: 'An application declares the variant names it uses by augmenting `IconVariantMap` from `@astryxdesign/core/Icon`. `IconVariant` is those names, and an entry passed to `registerIcons()` receives `variant` typed as `IconVariant`. `astryx theme build` writes this augmentation for a built theme\'s list.',
+          text: "An application declares the variant names it uses by augmenting `IconVariantMap` from `@astryxdesign/core/Icon`. `IconVariant` is those names, and an entry passed to `registerIcons()` receives `variant` typed as `IconVariant`. `astryx theme build` writes this augmentation for a built theme's list.",
         },
         {
           type: 'code',
@@ -221,7 +222,7 @@ export const brandTheme = defineTheme({
       content: [
         {
           type: 'prose',
-          text: "A component icon slot names why an icon appears in one component, such as `code-block-copy` for CodeBlock's copy button. `defineTheme({componentIcons})` maps a slot to one of the shared icon names. A theme can then change the icon one component uses without changing that name's artwork everywhere; `icons` still chooses the artwork for each name. Each component's docs list its slots, their state, and their fallbacks (`astryx component CodeBlock`).",
+          text: "A component icon slot names why an icon appears in one component, such as `code-block-copy` for `CodeBlock`'s copy button. `defineTheme({componentIcons})` maps a slot to one of the shared icon names. A theme can then change the icon one component uses without changing that name's artwork everywhere; `icons` still chooses the artwork for each name. Each component's docs list its slots, their state, and their fallbacks (`astryx component CodeBlock`).",
         },
         {
           type: 'code',
@@ -240,7 +241,7 @@ export const brandTheme = defineTheme({
         },
         {
           type: 'prose',
-          text: "An unknown icon name, a variant the theme does not list, or a size other than `xsm`, `sm`, `md`, or `lg` is ignored for that field, with one development warning. A theme that extends another merges `componentIcons` by slot ({@link generic:author-a-theme}). `theme.componentIcons` reads back names, `null` values, and static requests, and leaves out the slots a function resolves.",
+          text: 'An unknown icon name, a variant the theme does not list, or a size other than `xsm`, `sm`, `md`, or `lg` is ignored for that field, with one development warning. A theme that extends another merges `componentIcons` by slot ({@link generic:author-a-theme}). `theme.componentIcons` reads back names, `null` values, and static requests, and leaves out the slots a function resolves.',
         },
       ],
     },

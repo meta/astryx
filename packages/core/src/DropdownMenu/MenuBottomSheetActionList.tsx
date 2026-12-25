@@ -17,10 +17,10 @@ import {Icon, renderIconSlot} from '../Icon/Icon';
 import {List} from '../List/List';
 import {ListItem} from '../List/ListItem';
 import {pressBelongsToControl} from '../hooks/useClickableContainer';
-import {elementAtMenuPoint, useMenuPress} from '../hooks/useMenuPress';
+import {elementAtMenuPoint, useMenuPressInternal} from '../hooks/useMenuPress';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {colorVars, spacingVars} from '../theme/tokens.stylex';
-import {rtlStyles} from '../utils/rtlStyles';
+import {menuDirectionMirror} from './menuDirectionMirror.stylex';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import type {DropdownMenuItemData, DropdownMenuOption} from './DropdownMenu';
 import {isModifiedClick} from './menuItemRoles';
@@ -70,6 +70,25 @@ function sheetElementAtPoint(
   return element;
 }
 
+/**
+ * Whether a press that starts on `target` is on a control in a row's content.
+ * Such a control, other than the row's own action, handles its own press. A
+ * switch decides its own drag.
+ */
+function isRowContentControl(target: Element): boolean {
+  const row = target.closest('li');
+  if (row == null || !pressBelongsToControl(target, row)) {
+    return false;
+  }
+  for (const child of row.children) {
+    if (child.matches('button, a') && child.contains(target)) {
+      // The row's own action.
+      return false;
+    }
+  }
+  return true;
+}
+
 const styles = stylex.create({
   // The row under a held finger is the highlight; the browser's held-press
   // callout and text selection must not compete with it.
@@ -98,6 +117,25 @@ const styles = stylex.create({
   },
 });
 
+/**
+ * ListItem renders its action as a native button, which clicks on each
+ * auto-repeated Enter keydown. The key that opened the sheet, held down,
+ * auto-repeats into the first row once focus has moved there, so a repeat on a
+ * row's own action is cancelled and a held Enter is one press, as in the menu
+ * presentation. A control in the row's content keeps its own keys.
+ */
+function cancelEnterRepeat(event: React.KeyboardEvent): void {
+  if (event.key !== 'Enter' || !event.repeat) {
+    return;
+  }
+  // The row's own action is a direct child of its `li`; a control in the
+  // row's content sits beside it, so it is not that action.
+  const action = (event.target as Element).closest(SHEET_ROW_SELECTOR);
+  if (action != null && action.parentElement === action.closest('li')) {
+    event.preventDefault();
+  }
+}
+
 function getItemKey(item: DropdownMenuItemData, index: number): string {
   return `item-${item.id ?? index}`;
 }
@@ -119,15 +157,18 @@ export function MenuBottomSheetActionList({
   // The press model: the row under a finger's RELEASE acts, and the
   // highlight (focus) follows the finger across the rows. The sheet is modal,
   // so a release outside it is the scrim's, not a dismissal of ours.
-  const menuPress = useMenuPress({
-    menuRef: listRef,
-    itemSelector: SHEET_ROW_SELECTOR,
-    // A document without elementFromPoint (jsdom) keeps the hook's own
-    // lookup, which reads the event's target.
-    hitTest: canHitTestByPoint()
-      ? (x, y) => sheetElementAtPoint(listRef.current, x, y)
-      : undefined,
-  });
+  const {press: menuPress} = useMenuPressInternal(
+    {
+      menuRef: listRef,
+      itemSelector: SHEET_ROW_SELECTOR,
+      // A document without elementFromPoint (jsdom) keeps the hook's own
+      // lookup, which reads the event's target.
+      hitTest: canHitTestByPoint()
+        ? (x, y) => sheetElementAtPoint(listRef.current, x, y)
+        : undefined,
+    },
+    {ownsPress: isRowContentControl},
+  );
 
   // `rowPath` names the row within the whole list: an index alone restarts in
   // every section.
@@ -195,7 +236,7 @@ export function MenuBottomSheetActionList({
               icon="chevronRight"
               size="sm"
               color="secondary"
-              xstyle={rtlStyles.mirror}
+              xstyle={menuDirectionMirror.mirror}
             />
           ) : (
             item.endContent
@@ -224,6 +265,7 @@ export function MenuBottomSheetActionList({
       // menu, so a row a cancelled finger lit loses its highlight.
       tabIndex={-1}
       xstyle={styles.list}
+      onKeyDown={cancelEnterRepeat}
       {...menuPress.menuProps}>
       {items.map((option, index) => {
         if ('type' in option && option.type === 'divider') {

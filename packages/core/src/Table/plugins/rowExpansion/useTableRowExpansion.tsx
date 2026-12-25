@@ -47,7 +47,7 @@ import {iconBoxSizeStyles} from '../../../Icon/IconSize.stylex';
 import {VisuallyHidden} from '../../../VisuallyHidden';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useTableContext} from '../../useTableCellStyles';
-import {rtlStyles} from '../../../utils';
+import {rtlStyles} from '../../../utils/rtlStyles';
 import {
   hasInteractiveAncestor,
   hasTextSelection,
@@ -83,6 +83,7 @@ import {
   useComponentTranslator,
 } from '../../../i18n/useComponentTranslator';
 import english from '../../../i18n/generated-english/Table/plugins/rowExpansion/useTableRowExpansion.generated';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -204,12 +205,20 @@ const expansionStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     // Colour only. The rotation belongs to the glyph, not to the button: the
     // button is the hit target and carries the hover chip, and turning that
     // swings the rounded rectangle and its highlight around with the arrow.
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     padding: 0,
     // Match IconButton ghost hover: subtle overlay background.
@@ -218,9 +227,6 @@ const expansionStyles = stylex.create({
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
-    },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
     },
   },
   // The button takes its baseline from this fixed box. A theme's glyph size
@@ -244,7 +250,10 @@ const expansionStyles = stylex.create({
   },
   chevron: {
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   // The RTL mirror is folded into each state's transform rather than living
@@ -1286,19 +1295,6 @@ export function useTableRowExpansion<T extends Record<string, unknown>>(
                     return;
                   }
                   if (target !== row && hasInteractiveAncestor(target, row)) {
-                    return;
-                  }
-                  // A click inside a contenteditable region is an edit
-                  // action, not a row toggle. The shared guard does not
-                  // include contenteditable (it would change ClickableCard
-                  // and other consumers), so the Table row-click path
-                  // checks it separately.
-                  if (
-                    target !== row &&
-                    target.closest(
-                      '[contenteditable]:not([contenteditable="false"])',
-                    )
-                  ) {
                     return;
                   }
                   if (hasTextSelection(row)) {

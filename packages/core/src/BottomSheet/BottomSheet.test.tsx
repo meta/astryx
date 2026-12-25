@@ -9,6 +9,7 @@
  * SYNC: When BottomSheet.tsx changes, update tests to match new behavior
  */
 
+import {isSmallViewportProbe} from '../privateAttributes/smallViewportProbe.stylex';
 import {
   describe,
   it,
@@ -38,6 +39,34 @@ import {__focusTakeoverCallersForTest} from '../keyboard/keyboardHeight';
 import {__resetRevealsAtReportForTest} from '../keyboard/useMobileKeyboard';
 import {getKeyboardLayoutGuide} from '../keyboard/keyboardLayoutGuide';
 import {animatorFor} from '../motion/animator';
+import type * as SharedResizeObserver from '../utils/sharedResizeObserver';
+import {keyboard as androidKeyboard} from '../motion/android/keyboard';
+
+// Captures the shared observer's registration for each touch sheet's
+// `100svh` probe, so a test reports the small viewport it wants.
+const smallViewportProbes = vi.hoisted(
+  () => new Map<Element, (entry: ResizeObserverEntry | null) => void>(),
+);
+vi.mock('../utils/sharedResizeObserver', async importOriginal => {
+  const actual = await importOriginal<typeof SharedResizeObserver>();
+  const {isSmallViewportProbe: isProbe} =
+    await import('../privateAttributes/smallViewportProbe.stylex');
+  return {
+    ...actual,
+    observeResizeAfterLayout: (
+      element: Element,
+      onResize: (entry: ResizeObserverEntry | null) => void,
+    ) => {
+      if (!isProbe(element)) {
+        return actual.observeResizeAfterLayout(element, onResize);
+      }
+      smallViewportProbes.set(element, onResize);
+      return () => {
+        smallViewportProbes.delete(element);
+      };
+    },
+  };
+});
 
 // A press that starts and ends on the scrim: the browser targets the dialog
 // element with the pointer events and with the click.
@@ -169,10 +198,11 @@ function mockVisualViewport(height: number, offsetTop = 0) {
   return viewport;
 }
 
-// The layout viewport — `100dvh`, `window.innerHeight` — which is what the
-// sheet's height budget and its detents are measured against. Deliberately
-// separate from the visual viewport above: the mobile keyboard shrinks that
-// one and leaves this one alone, and the sheet has to tell them apart.
+// The small viewport — `100svh`, which height budgets and touch-sheet detents
+// use — is separate from the live layout viewport used by caller-sized and
+// fine-pointer detents. Both are deliberately separate from the visual
+// viewport above: the mobile keyboard shrinks that one and leaves the layout
+// viewport alone, and the sheet has to tell them apart.
 function mockWindowHeight(height: number) {
   vi.stubGlobal('innerHeight', height);
 }
@@ -204,6 +234,23 @@ function mockPrimaryPointer(pointer: 'coarse' | 'fine') {
     'matchMedia',
     vi.fn((query: string) => ({
       matches: query === `(pointer: ${pointer})`,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  );
+}
+
+function mockTouchPointer() {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches:
+        query === '(pointer: coarse)' || query === '(any-pointer: coarse)',
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -989,6 +1036,138 @@ describe('BottomSheet', () => {
       }
     });
 
+    function OpenOnlyContentHarness() {
+      const [isOpen, setIsOpen] = useState(true);
+      return (
+        <BottomSheet
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          hasScrim={false}
+          label="Filters">
+          {isOpen && (
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          )}
+        </BottomSheet>
+      );
+    }
+
+    it('returns focus to its opener when the focused content closes with the sheet', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // Done closes the sheet and leaves with it, in one commit.
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person left the sheet before content closed with it', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      // A press on the page keeps the page focused.
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // A press on the page body takes focus out of the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(document.body);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('returns focus to its opener when a tab switch blurred the content before it closed', async () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      document.body.appendChild(opener);
+      opener.focus();
+      const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+      try {
+        render(<OpenOnlyContentHarness />);
+        const done = screen.getByRole('button', {name: 'Done'});
+        done.focus();
+        // The person switches tabs: the page loses focus, not the sheet.
+        act(() => done.blur());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        hasFocus.mockReturnValue(true);
+        fireEvent.click(done);
+        finishSheetExit();
+        expect(document.activeElement).toBe(opener);
+      } finally {
+        hasFocus.mockRestore();
+        opener.remove();
+      }
+    });
+
+    it('leaves focus on the page when the person focused the page after the content left', () => {
+      const opener = document.createElement('button');
+      opener.textContent = 'Open';
+      const pageField = document.createElement('input');
+      document.body.append(opener, pageField);
+      opener.focus();
+      function Harness() {
+        const [isOpen, setIsOpen] = useState(true);
+        const [hasContent, setHasContent] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Close from page
+            </button>
+            <BottomSheet
+              isOpen={isOpen}
+              onOpenChange={setIsOpen}
+              hasScrim={false}
+              label="Filters">
+              {hasContent && (
+                <button type="button" onClick={() => setHasContent(false)}>
+                  Remove me
+                </button>
+              )}
+            </BottomSheet>
+          </>
+        );
+      }
+      try {
+        render(<Harness />);
+        const remove = screen.getByRole('button', {name: 'Remove me'});
+        remove.focus();
+        // The content leaves while the sheet stays open; focus falls to the
+        // page body without a blur.
+        fireEvent.click(remove);
+        // The person then focuses a page field, and leaves it for the page.
+        act(() => pageField.focus());
+        act(() => pageField.blur());
+        fireEvent.click(screen.getByRole('button', {name: 'Close from page'}));
+        finishSheetExit();
+        expect(document.activeElement).not.toBe(opener);
+      } finally {
+        opener.remove();
+        pageField.remove();
+      }
+    });
+
     it('always focuses finalFocusRef on close, even when focus had left the sheet', () => {
       const elsewhere = document.createElement('input');
       const target = document.createElement('button');
@@ -1490,11 +1669,11 @@ describe('BottomSheet', () => {
       // would lurch away from the detent before coming back to it.
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       // Transitions come back for the next gesture.
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
     });
 
     it('restores the layout height in the same task as the transform when a drag crosses its detent, without a synchronous render', async () => {
@@ -1809,14 +1988,14 @@ describe('BottomSheet', () => {
 
       expect(sheet.style.transform).toBe('translateY(240px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
 
       fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 240});
       // Release remains transform-only until the snap finishes.
       // p50 is a visible 400px sheet: 784 - 48 - 400 = 336px offset.
       expect(sheet.style.transform).toBe('translateY(336px)');
       expect(sheet.style.height).toBe('784px');
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
       const reconciliationFrames: FrameRequestCallback[] = [];
       vi.mocked(requestAnimationFrame).mockImplementation(callback => {
         reconciliationFrames.push(callback);
@@ -1827,10 +2006,10 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('448px');
       // The transform reset is transition-free so it cannot produce a second
       // fly-in animation after the snap has already reached its destination.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       expect(reconciliationFrames.length).toBeGreaterThan(0);
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
 
       // Ignore ResizeObserver frames from the height reconciliation. The
       // next drag must still use the original 784px border-box height.
@@ -2035,7 +2214,7 @@ describe('BottomSheet', () => {
       // 448px of layout height shows 400px of sheet: half the 800px window.
       expect(sheet.style.height).toBe('448px');
 
-      // Shrink the window. The sheet's budget is `92dvh`, so its border box
+      // Shrink the window. The sheet's budget is `92svh`, so its border box
       // follows: 0.92 * 600 + the 48px reserve = 600px.
       vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
         rect({
@@ -2056,9 +2235,147 @@ describe('BottomSheet', () => {
       expect(sheet.style.height).toBe('348px');
       expect(sheet.style.transform).toBe('');
       // Re-anchoring is not a gesture, so it does not animate.
-      expect(sheet.style.transition).toBe('none');
+      expect(sheet.style.transitionProperty).toBe('none');
       act(() => reconciliationFrames.splice(0).forEach(frame => frame(0)));
-      expect(sheet.style.transition).toBe('');
+      expect(sheet.style.transitionProperty).toBe('');
+    });
+
+    it('keeps a touch detent stable through toolbar movement and re-resolves it after a small-viewport resize', () => {
+      const observers = mockResizeObserverInstances();
+      mockTouchPointer();
+      mockVisualViewport(800);
+      mockWindowHeight(800);
+      render(
+        <BottomSheet
+          isOpen
+          onOpenChange={() => {}}
+          label="Release notes"
+          snapPoints={SNAP_POINTS}
+          height="tall">
+          Content
+        </BottomSheet>,
+      );
+      const sheet = getSheet();
+      const probe = [
+        ...document.body.querySelectorAll<HTMLElement>('div'),
+      ].find(isSmallViewportProbe);
+      if (probe == null) {
+        throw new Error('small viewport probe not found');
+      }
+      const reportSmallViewport = (height: number) =>
+        smallViewportProbes.get(probe)?.(resizeEntry(height));
+      vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
+        rect({
+          top: 0,
+          bottom: sheet.style.height
+            ? Number.parseFloat(sheet.style.height)
+            : 784,
+        }),
+      );
+      const sheetObserver = observers.find(instance =>
+        instance.observed.has(sheet),
+      );
+      act(() => {
+        reportSmallViewport(800);
+        sheetObserver?.callback(
+          [resizeEntry(784, 736)],
+          sheetObserver as unknown as ResizeObserver,
+        );
+      });
+
+      fireTimedPointer(getHandle(), 'pointerdown', {time: 0, y: 0});
+      fireTimedPointer(getHandle(), 'pointermove', {time: 1000, y: 64});
+      fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 64});
+      fireEvent.transitionEnd(sheet, {propertyName: 'transform'});
+      const settledHeight = sheet.style.height;
+      expect(settledHeight).not.toBe('');
+
+      // The layout viewport changes as browser chrome moves, but the small
+      // viewport and therefore the fractional detent do not.
+      act(() => {
+        window.innerHeight = 1000;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(sheet.style.height).toBe(settledHeight);
+      expect(sheet.style.getPropertyValue('--_sheet-reserve')).toBe('320px');
+
+      // A real small-viewport change re-resolves the same fractional stop.
+      act(() => {
+        window.innerHeight = 600;
+        window.dispatchEvent(new Event('resize'));
+        reportSmallViewport(600);
+      });
+      expect(sheet.style.height).not.toBe(settledHeight);
+    });
+
+    it("keeps a styled touch sheet's detent stable through toolbar movement", () => {
+      const observers = mockResizeObserverInstances();
+      mockTouchPointer();
+      mockVisualViewport(800);
+      mockWindowHeight(800);
+      render(
+        <BottomSheet
+          isOpen
+          onOpenChange={() => {}}
+          label="Release notes"
+          snapPoints={SNAP_POINTS}
+          className="caller-styled"
+          height="tall">
+          Content
+        </BottomSheet>,
+      );
+      const sheet = getSheet();
+      const probe = [
+        ...document.body.querySelectorAll<HTMLElement>('div'),
+      ].find(isSmallViewportProbe);
+      if (probe == null) {
+        throw new Error('small viewport probe not found');
+      }
+      const reportSmallViewport = (height: number) =>
+        smallViewportProbes.get(probe)?.(resizeEntry(height));
+      vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
+        rect({
+          top: 0,
+          bottom: sheet.style.height
+            ? Number.parseFloat(sheet.style.height)
+            : 784,
+        }),
+      );
+      const sheetObserver = observers.find(instance =>
+        instance.observed.has(sheet),
+      );
+      act(() => {
+        reportSmallViewport(800);
+        sheetObserver?.callback(
+          [resizeEntry(784, 736)],
+          sheetObserver as unknown as ResizeObserver,
+        );
+      });
+
+      fireTimedPointer(getHandle(), 'pointerdown', {time: 0, y: 0});
+      fireTimedPointer(getHandle(), 'pointermove', {time: 1000, y: 336});
+      fireTimedPointer(getHandle(), 'pointerup', {time: 2000, y: 336});
+      fireEvent.transitionEnd(sheet, {propertyName: 'transform'});
+      // With the smallest reserve (48px), the p50 visible detent is 400px of
+      // the 736px fully-open visible height, so the drag settles there.
+      const settledOffset = sheet.style.height;
+      expect(settledOffset).not.toBe('');
+
+      // The layout viewport changes as browser chrome moves, but the small
+      // viewport and therefore the fractional detent do not.
+      act(() => {
+        window.innerHeight = 1000;
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(sheet.style.height).toBe(settledOffset);
+
+      // A real small-viewport change re-resolves the same fractional stop.
+      act(() => {
+        window.innerHeight = 600;
+        window.dispatchEvent(new Event('resize'));
+        reportSmallViewport(600);
+      });
+      expect(sheet.style.height).not.toBe(settledOffset);
     });
 
     it('keeps its detents when the keyboard shrinks the visual viewport', () => {
@@ -2223,8 +2540,12 @@ describe('BottomSheet', () => {
         });
       });
 
-      // The committed stop is still half the window: 336px of travel.
-      dragHandleTo(336);
+      // The committed stop is still half the window: 336px of travel. The
+      // drag's own update commits when React's work for it is done, as a
+      // browser runs it after the events.
+      await act(async () => {
+        dragHandleTo(336);
+      });
 
       expect(sheet.style.height).toBe('448px');
       expect(sheet.style.transform).toBe('');
@@ -2251,7 +2572,7 @@ describe('BottomSheet', () => {
       dragHandleTo(336);
       expect(sheet.style.height).toBe('448px');
 
-      // Without an inline height the sheet renders its natural 92dvh budget.
+      // Without an inline height the sheet renders its natural 92svh budget.
       vi.spyOn(sheet, 'getBoundingClientRect').mockImplementation(() =>
         rect({
           top: 0,
@@ -2431,7 +2752,9 @@ describe('BottomSheet', () => {
       );
       const title = screen.getByRole('textbox', {name: 'Title'});
       const comment = screen.getByRole('textbox', {name: 'Comment'});
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const focus = vi.spyOn(comment, 'focus');
 
       // The keyboard's Next, Tab, and a programmatic focus() all arrive as this
@@ -2456,7 +2779,9 @@ describe('BottomSheet', () => {
       const {rerender} = render(content(true));
       const sheet = getSheet();
       const input = screen.getByRole('textbox', {name: 'Comment'});
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
       // Closing blurs the field as well, and that blur names no destination —
@@ -2505,7 +2830,9 @@ describe('BottomSheet', () => {
       );
       const sheet = getSheet();
       const input = screen.getByRole('textbox', {name: 'Comment'});
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
       // Done dismisses the keyboard and drops focus on the body. Left there,
@@ -2535,7 +2862,9 @@ describe('BottomSheet', () => {
       const sheet = getSheet();
       const title = screen.getByRole('textbox', {name: 'Title'});
       const comment = screen.getByRole('textbox', {name: 'Comment'});
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const commentFocus = vi.spyOn(comment, 'focus');
       const sheetFocus = vi.spyOn(sheet, 'focus');
 
@@ -2566,7 +2895,9 @@ describe('BottomSheet', () => {
       const input = screen.getByRole('textbox', {name: 'Comment'});
       const focus = vi.spyOn(input, 'focus');
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(focus).not.toHaveBeenCalledWith({preventScroll: true});
       expect(onFocus).toHaveBeenCalledTimes(1);
@@ -2597,7 +2928,9 @@ describe('BottomSheet', () => {
         rect({top: 700, bottom: 740}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(0);
     });
@@ -2632,7 +2965,9 @@ describe('BottomSheet', () => {
         value: scrollBy,
       });
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(scrollBy).not.toHaveBeenCalled();
       expect(body.scrollTop).toBe(0);
@@ -2669,11 +3004,13 @@ describe('BottomSheet', () => {
 
       const initialRect = sheet.getBoundingClientRect();
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(sheet.getBoundingClientRect()).toEqual(initialRect);
       expect(sheet.style.height).toBe('');
-      expect(sheet.style.getPropertyValue('--_sheet-budget')).toBe('92dvh');
+      expect(sheet.style.getPropertyValue('--_sheet-budget')).toBe('92svh');
       expect(positioner.style.getPropertyValue('--_sheet-keyboard-lift')).toBe(
         '',
       );
@@ -2710,7 +3047,9 @@ describe('BottomSheet', () => {
         rect({top: 150 - body.scrollTop, bottom: 190 - body.scrollTop}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
       expect(body.scrollTop).toBe(0);
 
@@ -2766,7 +3105,9 @@ describe('BottomSheet', () => {
         rect({top: 860 - body.scrollTop, bottom: 900 - body.scrollTop}),
       );
 
-      first.focus();
+      act(() => {
+        first.focus();
+      });
       expect(body.scrollTop).toBe(0);
       later.focus();
       expect(body.scrollTop).toBe(448);
@@ -2806,7 +3147,9 @@ describe('BottomSheet', () => {
         rect({top: 660 - body.scrollTop, bottom: 700 - body.scrollTop}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
       input.blur();
       viewport.height = 720;
@@ -2846,12 +3189,29 @@ describe('BottomSheet', () => {
         rect({top: 300, bottom: 340}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(348);
     });
 
     describe('on Gboard\u2019s slides in Chrome on Android (spec:AST-099 FR8)', () => {
+      // One clock for event times and the reads of the guide, the ride and
+      // the animator, as in a browser. jsdom stamps events with `Date.now()`,
+      // so each slide then lasts its own time.
+      let restoreNow: (() => void) | null = null;
+      beforeEach(() => {
+        const now = vi
+          .spyOn(window.performance, 'now')
+          .mockImplementation(() => Date.now());
+        restoreNow = () => now.mockRestore();
+      });
+      afterEach(() => {
+        restoreNow?.();
+        restoreNow = null;
+      });
+
       // A Tall sheet in Chrome on Android. Its body, from top 100 to bottom
       // 800, holds 800 px of content and the room after it. So the last
       // field's reveal scrolls into the room. The body's scroll stays within
@@ -2930,6 +3290,18 @@ describe('BottomSheet', () => {
           await new Promise(resolve => setTimeout(resolve, 400));
         });
 
+      // Half of Gboard's slide down after Chrome reports it: the guide dates
+      // the hide back by the lag measured on blurs.
+      const halfwayThroughTheHide = async () =>
+        act(async () => {
+          await new Promise(resolve =>
+            setTimeout(
+              resolve,
+              androidKeyboard.hideMs / 2 - androidKeyboard.hideReportLagMs,
+            ),
+          );
+        });
+
       it('lands the body at once at the keyboard\u2019s report, and the content\u2019s ride ends with no translate left', async () => {
         const {body, content, input, report, scrollBy} = renderChromeSheet();
         act(() => input.focus());
@@ -2964,6 +3336,11 @@ describe('BottomSheet', () => {
         expect(keyboardInsetOf(body)).toBe(348);
         expect(body.scrollTop).toBe(248);
         expect(content.style.translate).toBe('0px 248px');
+
+        // Halfway through the slide, the room and the ride are still there.
+        await halfwayThroughTheHide();
+        expect(keyboardInsetOf(body)).toBe(348);
+        expect(content.style.translate).not.toBe('');
 
         await afterTheSlide();
         // At rest, in one commit, the room drops, the body's scroll goes back
@@ -3052,19 +3429,6 @@ describe('BottomSheet', () => {
       });
 
       describe('on a slow phone, whose reports of the hide come after Gboard\u2019s slide', () => {
-        // One clock for event times and the guide's own reads, as in a
-        // browser, so the guide's check after the slide runs on time.
-        let restoreNow: (() => void) | null = null;
-        beforeEach(() => {
-          const now = vi
-            .spyOn(window.performance, 'now')
-            .mockImplementation(() => Date.now());
-          restoreNow = () => now.mockRestore();
-        });
-        afterEach(() => {
-          restoreNow?.();
-          restoreNow = null;
-        });
         const wait = async (ms: number) =>
           act(async () => {
             await new Promise(resolve => setTimeout(resolve, ms));
@@ -3228,7 +3592,9 @@ describe('BottomSheet', () => {
         vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
           rect({top: 300, bottom: 340}),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         expect(keyboardInsetOf(body)).toBe(348);
 
         vi.stubGlobal('innerHeight', 400);
@@ -3270,7 +3636,9 @@ describe('BottomSheet', () => {
         vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
           rect({top: 700, bottom: 740}),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         expect(keyboardInsetOf(body)).toBe(0);
       } finally {
         Reflect.deleteProperty(document.documentElement, 'clientWidth');
@@ -3308,7 +3676,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(scrollBy).toHaveBeenCalledWith({top: 248, behavior: 'smooth'});
     });
@@ -3375,14 +3745,18 @@ describe('BottomSheet', () => {
           'requestAnimationFrame',
           vi.fn(() => 1),
         );
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(keyboardInsetOf(body)).toBe(348);
       });
 
       it('keeps the smooth reveal where the browser does not pan to the field', () => {
         const {input, scrollBy, scrollIntoView, report} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(scrollBy).toHaveBeenLastCalledWith({
           top: 248,
@@ -3394,7 +3768,9 @@ describe('BottomSheet', () => {
       it('puts back the browser\u2019s own pan to the field and reveals at once from then on', () => {
         const {body, input, scrollBy, scrollIntoView, report, pan} =
           renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         pan(256);
         expect(scrollIntoView).toHaveBeenCalledWith({
@@ -3431,7 +3807,9 @@ describe('BottomSheet', () => {
           configurable: true,
           value: 700,
         });
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         expect(scrollBy).toHaveBeenLastCalledWith({
           top: 248,
@@ -3457,7 +3835,9 @@ describe('BottomSheet', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
         // The body cannot scroll further: the field stays under the keyboard.
         scrollBy.mockImplementation(() => {});
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         pan(256);
         expect(scrollIntoView).not.toHaveBeenCalled();
@@ -3465,7 +3845,9 @@ describe('BottomSheet', () => {
 
       it('leaves a pan the reader makes', () => {
         const {input, scrollBy, scrollIntoView, report, pan} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         fireEvent.touchStart(document.body);
         pan(256);
@@ -3477,7 +3859,9 @@ describe('BottomSheet', () => {
 
       it('leaves a document scroll, which is not the browser revealing the field', () => {
         const {input, scrollIntoView, report, pan} = renderLowField();
-        input.focus();
+        act(() => {
+          input.focus();
+        });
         report(500);
         vi.stubGlobal('scrollY', 120);
         pan(120);
@@ -3506,7 +3890,9 @@ describe('BottomSheet', () => {
         rect({top: 760, bottom: 790}),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
 
       expect(keyboardInsetOf(body)).toBe(0);
       expect(body.scrollTop).toBe(0);
@@ -3564,7 +3950,9 @@ describe('BottomSheet', () => {
       expect(focus).not.toHaveBeenCalled();
 
       focus.mockRestore();
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       void act(() => viewport.dispatchEvent(new Event('resize')));
 
       expect(keyboardInsetOf(body)).toBe(0);
@@ -3672,7 +4060,9 @@ describe('BottomSheet', () => {
           }),
         );
 
-        input.focus();
+        act(() => {
+          input.focus();
+        });
 
         expect(keyboardInsetOf(body)).toBe(348);
         expect(body.scrollTop).toBe(248);
@@ -3705,7 +4095,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
 
       layoutShift = 200;
@@ -4091,7 +4483,9 @@ describe('BottomSheet', () => {
         }),
       );
 
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(body.scrollTop).toBe(248);
       expect(keyboardInsetOf(body)).toBe(348);
 
@@ -4140,7 +4534,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       input.blur();
@@ -4176,7 +4572,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       rerender(content(false));
@@ -4215,7 +4613,9 @@ describe('BottomSheet', () => {
           bottom: 700 - body.scrollTop,
         }),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
 
       rerender(content('confirmation'));
@@ -4247,7 +4647,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
       const scrolledBy = body.scrollTop;
@@ -4291,7 +4693,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
       Object.defineProperty(window, 'scrollY', {
@@ -4330,7 +4734,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockReturnValue(
         rect({top: 600, bottom: 640}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
 
@@ -4390,7 +4796,9 @@ describe('BottomSheet', () => {
 
       // The first field opens the keyboard and is already inside the safe
       // area, so nothing has to move for it.
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       expect(keyboardInsetOf(body)).toBe(348);
       expect(scrolls).toEqual([]);
 
@@ -4446,7 +4854,9 @@ describe('BottomSheet', () => {
         rect({top: 860 - body.scrollTop, bottom: 900 - body.scrollTop}),
       );
 
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       scrolls.length = 0;
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
@@ -4480,7 +4890,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 600 - body.scrollTop, bottom: 640 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const scrollTo = vi.mocked(window.scrollTo);
       scrollTo.mockClear();
 
@@ -4521,7 +4933,9 @@ describe('BottomSheet', () => {
       vi.spyOn(input, 'getBoundingClientRect').mockImplementation(() =>
         rect({top: 660 - body.scrollTop, bottom: 700 - body.scrollTop}),
       );
-      input.focus();
+      act(() => {
+        input.focus();
+      });
       const inset = keyboardInsetOf(body);
       expect(inset).toBe(layoutBottom - (500 - 48));
 
@@ -4578,7 +4992,9 @@ describe('BottomSheet', () => {
         rect({top: 700 - body.scrollTop, bottom: 740 - body.scrollTop}),
       );
 
-      title.focus();
+      act(() => {
+        title.focus();
+      });
       const inset = keyboardInsetOf(body);
       expect(inset).toBe(layoutBottom - (500 - 48));
 
@@ -4993,7 +5409,7 @@ describe('BottomSheet', () => {
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it leaves at once again', () => {
+    it('a touch swipe dismissal does not outlive the sheet: reopened and closed from a control, it fades out again', () => {
       stubReducedMotion(false);
       function Reopenable() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5023,12 +5439,14 @@ describe('BottomSheet', () => {
       fireEvent.click(screen.getByRole('button', {name: 'Open'}));
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control dismissal: its collapsed transform end closes the dialog.
+      // A control dismissal fades out too, on every pointer.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control leaves at once', () => {
+    it('a refused touch swipe spends its request: a guarded onOpenChange keeps the sheet open, and the next close from a control fades out', () => {
       stubReducedMotion(false);
       function Guarded() {
         const [isOpen, setIsOpen] = useState(true);
@@ -5061,27 +5479,32 @@ describe('BottomSheet', () => {
       expect(dialog).toHaveAttribute('open');
       fireEvent.click(screen.getByRole('button', {name: 'Unlock'}));
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
-      // A control close: its collapsed transform end closes the dialog; the
-      // spent swipe request does not turn it into a cross-fade.
+      // A control close fades out, as every close does under reduced motion.
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a mouse drag dismissal under reduced motion on a fine pointer leaves at once (DR3): a mouse or pen drag is not a touch drag', () => {
+    it('a mouse drag dismissal under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       drag(getHandle(), [{y: 0}, {y: 40}, {y: 120}], 'mouse');
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
-    it('a dismissal from a control under reduced motion on a fine pointer leaves at once (DR3): its (collapsed) transform end closes the dialog', () => {
+    it('a dismissal from a control under reduced motion on a fine pointer fades out (DR3)', () => {
       stubReducedMotion(false);
       render(<Controlled />);
       const dialog = screen.getByRole('dialog');
       fireEvent.click(screen.getByRole('button', {name: 'Close'}));
       fireEvent.transitionEnd(getSheet(), {propertyName: 'transform'});
+      expect(dialog).toHaveAttribute('open');
+      fireEvent.transitionEnd(getSheet(), {propertyName: 'opacity'});
       expect(dialog).not.toHaveAttribute('open');
     });
 
@@ -5209,6 +5632,34 @@ describe('BottomSheet focus region (Dialog DEC-2)', () => {
       </BottomSheet>,
     );
     expectTabWrapsInside(screen.getByRole('dialog'));
+  });
+
+  it('wraps past a roving group\u2019s tabindex="-1" buttons at the end of the sheet', () => {
+    render(
+      <BottomSheet isOpen onOpenChange={() => {}} label="Choose">
+        <button type="button">Save</button>
+        <div role="radiogroup" aria-label="View">
+          <button type="button" role="radio" aria-checked="true" tabIndex={0}>
+            All
+          </button>
+          <button type="button" role="radio" aria-checked="false" tabIndex={-1}>
+            Mine
+          </button>
+          <button type="button" role="radio" aria-checked="false" tabIndex={-1}>
+            This week
+          </button>
+        </div>
+      </BottomSheet>,
+    );
+    const save = screen.getByRole('button', {name: 'Save'});
+    const all = screen.getByRole('radio', {name: 'All'});
+
+    all.focus();
+    expect(fireEvent.keyDown(all, {key: 'Tab'})).toBe(false);
+    expect(save).toHaveFocus();
+
+    expect(fireEvent.keyDown(save, {key: 'Tab', shiftKey: true})).toBe(false);
+    expect(all).toHaveFocus();
   });
 
   it('leaves Tab alone in a non-modal sheet', () => {

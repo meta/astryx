@@ -33,10 +33,11 @@
 // writes the resting values after each commit, so a settle animates from
 // where the finger left the sheet.
 //
-// A resting sheet re-resolves its detent by index on a resize, an
+// A resting sheet re-resolves its detent by index on a real resize, an
 // orientation change, or new snap points, and re-anchors without animating.
 // The pixels change meaning when the viewport changes, but the chosen stop
-// does not.
+// does not. Hosts that ignore browser-chrome-only resizes keep their resolver
+// on the same viewport snapshot, so this hook has no geometry to change.
 //
 // On touch, the body hands the gesture to the sheet when every scroller under
 // the finger is at the edge that the pull opposes (see scrollChainUnder). A
@@ -406,8 +407,8 @@ export interface UseSheetGesturesOptions {
    * Resolver for candidate visible detent heights in px below the fully open
    * visible height. Called at the start of each drag, and again whenever the
    * viewport changes while the sheet rests, so the detents track the window
-   * (rotation, a resized desktop window, collapsing browser chrome). The fully
-   * open height is always the tallest detent. Omit for a single-height sheet
+   * (rotation and a resized desktop window). The fully open height is always
+   * the tallest detent. Omit for a single-height sheet
    * (a drag then only dismisses or springs back).
    *
    * Keep the identity stable: a new function is read as new stops, and
@@ -643,6 +644,12 @@ export function useSheetGestures({
   const scrollPreservationInsetRef = useRef(0);
   const settlingLayoutOffsetRef = useRef<number | null>(null);
   const pendingScrollPreservationInsetRef = useRef<number | null>(null);
+  // What a settle in flight computes its landing inset from. A resize that
+  // moves the settle's detent computes the inset again from the same basis.
+  const settleInsetBasisRef = useRef<{
+    baseLayoutOffset: number;
+    naturalEndGap: number;
+  } | null>(null);
   const offscreenBlockEndInsetRef = useRef(offscreenBlockEndInset);
   offscreenBlockEndInsetRef.current = Math.max(0, offscreenBlockEndInset);
   const recordSettledLayoutOffset = useCallback((offset: number) => {
@@ -666,6 +673,7 @@ export function useSheetGestures({
     // not start a second transition. The layouts have identical visible
     // geometry, so reconcile them with transitions disabled for one frame.
     setIsScrollAreaReconciling(true);
+    settleInsetBasisRef.current = null;
     settlingLayoutOffsetRef.current = null;
     setSettlingLayoutOffset(null);
     const pendingInset = pendingScrollPreservationInsetRef.current;
@@ -695,11 +703,13 @@ export function useSheetGestures({
         !reducesMotion(sheetElRef.current)
       ) {
         pendingScrollPreservationInsetRef.current = targetInset;
+        settleInsetBasisRef.current = {baseLayoutOffset, naturalEndGap};
         settlingLayoutOffsetRef.current = layoutOffset;
         setSettlingLayoutOffset(layoutOffset);
         return;
       }
       pendingScrollPreservationInsetRef.current = null;
+      settleInsetBasisRef.current = null;
       settlingLayoutOffsetRef.current = null;
       setSettlingLayoutOffset(null);
       // Released on the detent, so there is no travel left to animate — but
@@ -935,15 +945,12 @@ export function useSheetGestures({
   // half-height sheet shows 75% of a shorter window, or a peek slides past the
   // whole window while the dialog stays modal. So re-resolve the same detent
   // by index and re-anchor without animating, because the geometry moved, not
-  // the finger.
+  // the finger. A settle in flight keeps moving, toward the same detent in the
+  // new geometry.
   const reanchorToSettledDetent = useCallback(() => {
     // A closed sheet re-anchors on its way back open; a live drag re-measures
-    // on its own, and a settle in flight owns the layout until it lands.
-    if (
-      !isOpenRef.current ||
-      dragStateRef.current != null ||
-      settlingLayoutOffsetRef.current != null
-    ) {
+    // on its own.
+    if (!isOpenRef.current || dragStateRef.current != null) {
       return;
     }
     const height = measureFullyOpenHeight();
@@ -972,15 +979,38 @@ export function useSheetGestures({
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- corrects settled geometry from a measurement
     setSheetHeight(height);
     settledDetentIndexRef.current = index;
-    prepareScrollAreaSettle(
-      baseLayoutOffset,
-      target,
-      targetLayoutOffset,
-      target,
-      baseLayoutOffset,
-      naturalEndGapFor(bodyNodeRef.current),
-      false,
-    );
+    const settleInsetBasis = settleInsetBasisRef.current;
+    const settlingLayoutOffset = settlingLayoutOffsetRef.current;
+    // The settle keeps its layout split until it lands. Below that split the
+    // sheet can rise only as far as the reserve below the screen. A target
+    // higher than that lifts the sheet off the screen's bottom edge.
+    const canRetargetSettle =
+      settlingLayoutOffset != null &&
+      settleInsetBasis != null &&
+      target - settlingLayoutOffset >= -offscreenBlockEndInsetRef.current;
+    if (canRetargetSettle) {
+      // Only the settle's end point moves. The transform turns toward the
+      // new target from where the sheet is now. The landing swaps in the new
+      // layout offset.
+      pendingScrollPreservationInsetRef.current = preservationInsetForOffset(
+        settleInsetBasis.baseLayoutOffset,
+        targetLayoutOffset,
+        settleInsetBasis.naturalEndGap,
+      );
+    } else {
+      // At rest, or when a retarget would lift the sheet, the sheet takes
+      // the new detent at once.
+      prepareScrollAreaSettle(
+        settleInsetBasis?.baseLayoutOffset ?? baseLayoutOffset,
+        target,
+        targetLayoutOffset,
+        target,
+        settlingLayoutOffset ?? baseLayoutOffset,
+        settleInsetBasis?.naturalEndGap ??
+          naturalEndGapFor(bodyNodeRef.current),
+        false,
+      );
+    }
     recordSettledLayoutOffset(targetLayoutOffset);
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- corrects settled geometry from a measurement
     setSettledOffset(target);
@@ -1022,10 +1052,11 @@ export function useSheetGestures({
     };
   }, [isOpen, reanchorToSettledDetent]);
 
-  // The other input to the same geometry: the snap points themselves. A host
-  // that swaps them while the sheet rests has moved the stops out from under
-  // it, exactly as a rotation does, so re-anchor the same way. Skipped on the
-  // first run — the sheet is already anchored to the detents it opened with.
+  // New snap points move the stops, as a rotation does, so re-anchor.
+  // The host writes the new reserve in the render after a resize. So the
+  // resize listener measures the old reserve. Re-anchor again once the new
+  // one is written. The first run does nothing: the sheet is already
+  // anchored to the detents it opened with.
   const hasAnchoredSnapHeightsRef = useRef(false);
   useLayoutEffect(() => {
     if (!hasAnchoredSnapHeightsRef.current) {
@@ -1033,7 +1064,7 @@ export function useSheetGestures({
       return;
     }
     reanchorToSettledDetent();
-  }, [reanchorToSettledDetent, snapHeights]);
+  }, [reanchorToSettledDetent, snapHeights, offscreenBlockEndInset]);
 
   // The one write a finger sample costs: the sheet's compositor transform,
   // on the element, with no render between the input and the paint. The
@@ -1421,7 +1452,6 @@ export function useSheetGestures({
         // In the dismiss zone: no magnet, so it doesn't fight a drag-to-close.
         next = raw;
       } else {
-        // Between detents: magnetically ease toward a nearby one.
         next = magnetize(raw, offsets);
       }
       // Dragging above the base restores the full layout height below the
@@ -1626,7 +1656,6 @@ export function useSheetGestures({
     // armed at `touchstart`. That drag never cancelled the native scroll, so
     // it has to yield again if the finger comes back down.
     promotedAtContentEnd: boolean;
-    // Null while no hold is set.
     releaseContentHold: (() => void) | null;
     // The finger's positions since it landed, for the release velocity of a
     // drag that this touch begins.
@@ -2021,12 +2050,12 @@ export function useSheetGestures({
         // Gated on the sheet being up: suppression must not outlive the sheet
         // it was suppressing for. The host swaps the panel to its closing
         // state in whatever frame the dismissal lands, and a stale `none`
-        // would apply to that transform too, cutting the exit. Reduced motion
-        // is the panel's own stylesheet's to honor (its transform transition
-        // collapses under the preference), not an inline `none` here: the
-        // shorthand would also silence the panel's opacity transition, the
-        // reduced-motion cross-fade on a coarse pointer.
-        transition:
+        // would apply to that transform too, cutting the exit. The panel's
+        // stylesheet honors reduced motion: its transform transition collapses
+        // under the preference. An inline `none` shorthand here would also
+        // stop the opacity cross-fade. The longhand keeps a caller's
+        // transition timing.
+        transitionProperty:
           isOpen && (isDragging || isScrollAreaReconciling)
             ? 'none'
             : undefined,
