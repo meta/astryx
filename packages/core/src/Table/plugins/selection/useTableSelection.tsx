@@ -496,7 +496,10 @@ export function useTableSelection<T extends Record<string, unknown>>(
   const plugin = useMemo(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
-      accessibility: SELECTION_ACCESSIBILITY,
+      accessibility:
+        store.controls === CHECKBOX_CONTROLS
+          ? SELECTION_ACCESSIBILITY
+          : undefined,
       transformTableContext(children: ReactNode) {
         const {Scope} = store.controls;
         return (

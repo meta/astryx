@@ -120,9 +120,9 @@ export function SelectionRadio({
           name={name}
           checked={isChecked}
           aria-disabled={isDisabled ? 'true' : undefined}
-          // Every radio is detached from any form: a radio group spans the
-          // radios with one name and one form owner, so detaching only the
-          // locked ones would split the group. Selection does not submit.
+          // A radio group holds the radios that share one name and one form owner.
+          // Keep every radio out of forms, so a locked radio stays in the group.
+          // Selection does not submit.
           form=""
           aria-label={label}
           onChange={() => {

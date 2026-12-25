@@ -19,6 +19,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Table} from '../../Table';
+import {tableAccessibilityGrid} from '../accessibility/tableAccessibilityGrid';
 import type {TableColumn} from '../../types';
 import {useTableSelection} from './useTableSelection';
 import type {UseTableSelectionConfig} from './useTableSelection';
@@ -47,7 +48,9 @@ const NO_KEYS: string[] = [];
 function SinglePlanTable({
   initial = NO_KEYS,
   onChange,
+  isGrid = false,
 }: {
+  isGrid?: boolean;
   initial?: string[];
   onChange?: (keys: Set<string>) => void;
 }) {
@@ -76,6 +79,7 @@ function SinglePlanTable({
   return (
     <Table
       aria-label="Plans"
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
       data={plans}
       columns={columns}
       idKey="id"
@@ -217,6 +221,21 @@ describe('useTableSelectionState with selectionMode: single', () => {
 });
 
 describe('useTableSingleSelection', () => {
+  it('exposes a single choice and only selectable rows to an active grid', async () => {
+    const user = userEvent.setup();
+    render(<SinglePlanTable isGrid initial={['team']} />);
+    expect(screen.getByRole('grid', {name: 'Plans'})).not.toHaveAttribute(
+      'aria-multiselectable',
+    );
+    expect(rowOf('Team')).toHaveAttribute('aria-selected', 'true');
+    expect(rowOf('Basic')).toHaveAttribute('aria-selected', 'false');
+    expect(rowOf('Legacy')).toHaveAttribute('aria-selected', 'false');
+    expect(rowOf('Staff')).not.toHaveAttribute('aria-selected');
+    await user.click(screen.getByRole('radio', {name: 'Select Basic'}));
+    expect(rowOf('Basic')).toHaveAttribute('aria-selected', 'true');
+    expect(rowOf('Team')).toHaveAttribute('aria-selected', 'false');
+  });
+
   it('renders a radio for each selectable row and no checkbox', () => {
     render(<SinglePlanTable />);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
