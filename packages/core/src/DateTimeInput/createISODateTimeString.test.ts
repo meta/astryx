@@ -44,7 +44,7 @@ describe('createISODateTimeString', () => {
     ['a day past the month end', '2026-04-31T14:30'],
     ['a one-digit month', '2026-1-28T14:30'],
     ['hour 24', '2026-01-28T24:00'],
-    ['a non-digit time field', '2026-01-28T2:30 PM'],
+    ['a non-digit time field', '2026-01-28T2:30PM'],
     ['a UTC suffix', '2026-01-28T14:30Z'],
     ['an offset suffix', '2026-01-28T14:30+02:00'],
   ])('rejects %s', (_, value) => {
