@@ -118,7 +118,8 @@ Astryx keeps different facts in different places:
   and palette mappings, required pairings/states, theme-specific exceptions,
   measured receipts, known gaps, compatibility, and artifacts.
 - System specs record decisions that cross components or themes or change architecture.
-- Consumer docs explain props, examples, and usage.
+- Consumer docs explain props, examples, and usage. The component's record
+  decides the props (`architecture:public-component-api` INV34).
 - Audit records hold current evidence and findings. The operational store is the
   automated wiki `component-scores.json`, which supplies the current post-fix score
   and unresolved findings to the sandbox. The bootstrap reserved colocated
@@ -753,7 +754,8 @@ Then write the authoritative body:
   Later sections cite its ID or canonical owner instead of restating the prose.
 - Contract only the semantic slice being decided. Name adjacent behavior as a
   non-goal or uncontracted gap; do not fill it merely to make the record `current`.
-- Do not duplicate consumer prop tables, usage recipes, shared-system mechanics,
+- State a prop's name, type, default, and basis once, in the component record's
+  `Props` table (`architecture:public-component-api` INV34). Do not copy usage recipes, shared-system mechanics,
   current audit dumps, or implementation steps. Link their canonical owners.
 - Use readable tables for branches or state matrices when they improve scanning.
   Never remove contract content merely to shorten a record.
