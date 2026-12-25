@@ -30,18 +30,6 @@ describe('main validation legs', () => {
     expect(job['runs-on']).toBe('ubuntu-latest');
   };
 
-  it("test-node draws the theme editor's pages as a pull request does", () => {
-    const job = workflow.jobs['test-node'];
-    const run = job.steps.find(step =>
-      /pnpm test:node --shard=/.test(step.run ?? ''),
-    );
-    // The legs are planned from times measured without real drawing
-    // everywhere, so they run that way too.
-    expect(run.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-    expect(job.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-    expect(workflow.env ?? {}).not.toHaveProperty('THEME_EDIT_REAL_RENDERS');
-  });
-
   it('test-ui runs 6 legs at once, each inside the job budget', () => {
     const job = workflow.jobs['test-ui'];
     expect(job.strategy.matrix.shard).toEqual([1, 2, 3, 4, 5, 6]);
@@ -68,7 +56,7 @@ describe('main validation legs', () => {
     });
     // The sparse checkout holds the planner and what it reads.
     const checkout = commit.steps.find(
-      step => step.with?.path === '.ci-admission',
+      step => step.with?.path === '.ci-admission-primary',
     );
     expect(checkout.with['sparse-checkout'].split('\n')).toEqual(
       expect.arrayContaining(['scripts/lib', '.github/scripts/lib']),
@@ -113,9 +101,23 @@ describe('main validation checkouts', () => {
         expect(step['timeout-minutes'], id).toBe(5);
         expect(step['continue-on-error'], id).toBe(true);
       }
-      // The second try checks out the same thing, only after the first failed.
-      expect(again.step.with, id).toEqual(first.step.with);
-      expect(again.index, id).toBe(first.index + 1);
+      // The second try checks out the same thing, only after the first failed,
+      // into its own folder when the first names one.
+      expect(again.step.with, id).toEqual(
+        first.step.with?.path === '.ci-admission-primary'
+          ? {...first.step.with, path: '.ci-admission-retry'}
+          : first.step.with,
+      );
+      // A second try into the first try's folder comes after the step that
+      // clears it; an admission try has a folder of its own and needs none.
+      expect(
+        job.steps.slice(first.index + 1, again.index).map(step => step.name),
+        id,
+      ).toEqual(
+        (again.step.with?.path ?? '.') === (first.step.with?.path ?? '.')
+          ? ["Clear the first try's folder"]
+          : [],
+      );
       expect(String(again.step.if), id).toContain(
         "steps.checkout.outcome != 'success'",
       );

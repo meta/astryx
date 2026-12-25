@@ -29,6 +29,7 @@ import {
   keepsPressOutsideCoarse,
   layerOnlyWhilePressed,
   releasesOnLayer,
+  rulesDeclaredFor,
   showsLayerPress,
 } from '../__tests__/pressState';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
@@ -45,6 +46,30 @@ const narrowRowProbe = stylex.create({
 });
 
 describe('Button', () => {
+  it('takes no text selection on a device whose every pointer is coarse, unless it renders a link', () => {
+    render(
+      <>
+        <Button label="Save" />
+        <Button label="Docs" href="/docs" />
+      </>,
+    );
+    const underCoarseOnly = {
+      insideMedia: /\(pointer: coarse\) and \(not \(any-pointer: fine\)\)/,
+    };
+    const noSelection = (el: Element) =>
+      rulesDeclaredFor(el, underCoarseOnly).some(rule =>
+        /user-select:\s*none/.test(rule),
+      );
+    expect(noSelection(screen.getByRole('button', {name: 'Save'}))).toBe(true);
+    expect(noSelection(screen.getByRole('link', {name: 'Docs'}))).toBe(false);
+    // Outside that query the label selects as before.
+    expect(
+      rulesDeclaredFor(screen.getByRole('button', {name: 'Save'}), {
+        outsideMedia: /pointer/,
+      }).some(rule => rule.includes('user-select')),
+    ).toBe(false);
+  });
+
   it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
     render(
       <div dir="rtl">
@@ -413,6 +438,18 @@ describe('Button', () => {
     expect(button.className).toContain('astryx-button');
     expect(button).toHaveAttribute('data-variant', 'secondary');
     expect(button).toHaveAttribute('data-size', 'sm');
+  });
+
+  it('reflects a caller aria-pressed on the theme target as data-is-pressed', () => {
+    const {rerender} = render(<Button label="Bold" aria-pressed />);
+    const button = screen.getByRole('button', {name: 'Bold'});
+    expect(button).toHaveAttribute('data-is-pressed', 'true');
+    rerender(<Button label="Bold" aria-pressed={false} />);
+    expect(button).toHaveAttribute('data-is-pressed', 'false');
+    rerender(<Button label="Bold" aria-pressed="mixed" />);
+    expect(button).toHaveAttribute('data-is-pressed', 'mixed');
+    rerender(<Button label="Bold" />);
+    expect(button).not.toHaveAttribute('data-is-pressed');
   });
 
   it('applies string width as-is', () => {
@@ -880,6 +917,47 @@ describe('Button', () => {
 
     await user.keyboard('{Escape}');
     expect(handleKeyDown).toHaveBeenCalledTimes(1);
+  });
+
+  describe('a held Enter key', () => {
+    it('cancels the auto-repeated keydowns and leaves the first one alone', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      // fireEvent returns false when the event's default was prevented, which
+      // is what stops the native button from clicking again.
+      expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+      expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+    });
+
+    it('still lets a caller onKeyDown see the repeats', () => {
+      const onKeyDown = vi.fn();
+      render(<Button label="Add" onKeyDown={onKeyDown} />);
+      const button = screen.getByRole('button');
+
+      fireEvent.keyDown(button, {key: 'Enter'});
+      fireEvent.keyDown(button, {key: 'Enter', repeat: true});
+
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not cancel a repeated key that is not Enter', () => {
+      render(<Button label="Add" />);
+      const button = screen.getByRole('button');
+
+      expect(fireEvent.keyDown(button, {key: 'ArrowDown', repeat: true})).toBe(
+        true,
+      );
+    });
+
+    it('cancels the repeats on a Button that renders as a link', () => {
+      render(<Button label="Docs" href="https://example.com" />);
+      const link = screen.getByRole('link');
+
+      expect(fireEvent.keyDown(link, {key: 'Enter', repeat: true})).toBe(false);
+    });
   });
 
   it('uses aria-disabled (not native disabled) when isDisabled, even without a tooltip (AST-085)', () => {

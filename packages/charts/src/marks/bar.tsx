@@ -18,6 +18,7 @@ import type {
 } from '../types';
 import type {ScaleBand} from 'd3-scale';
 import {pointFill} from '../markColor';
+import {barSlot} from '../utils';
 
 export type {ColorAccessor};
 
@@ -144,17 +145,9 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
       const bandScale = xScale as ScaleBand<string>;
       const bw = bandScale.bandwidth();
 
-      if (groupInfo && groupInfo.count > 0) {
-        const gutter = bw * 0.05;
-        const totalGutters = gutter * (groupInfo.count - 1);
-        // Clamp: with many groups in a narrow band, gutters can exceed the band
-        // and drive the raw width negative — a negative width mirrors the path.
-        barWidth = Math.max(0, (bw - totalGutters) / groupInfo.count);
-        barOffset = groupInfo.index * (barWidth + gutter);
-      } else {
-        barWidth = bw;
-        barOffset = 0;
-      }
+      const slot = barSlot(bw, groupInfo?.index ?? 0, groupInfo?.count ?? 1);
+      barWidth = slot.width;
+      barOffset = slot.start;
 
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {

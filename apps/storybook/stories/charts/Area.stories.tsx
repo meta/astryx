@@ -9,8 +9,8 @@ import {
   ChartAxis,
   compactNumber,
   useChartColors,
+  type AreaOptions,
 } from '@astryxdesign/charts';
-import {useLocale} from '@astryxdesign/core';
 import {subscriberGrowthData, visitsByDeviceData} from './_data';
 
 /**
@@ -22,18 +22,23 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Marks/Area',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
+type AreaCurve = NonNullable<AreaOptions['curve']>;
+const AREA_CURVES: readonly AreaCurve[] = [
+  'linear',
+  'monotone',
+  'natural',
+  'step',
+];
+
 function CompactAxes() {
-  const locale = useLocale();
   return (
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis
-        position="left"
-        formatTick={value => compactNumber(value, locale)}
-      />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   );
 }
@@ -44,8 +49,14 @@ function CompactAxes() {
  * Check: the fill fades from the line toward the x axis, and the y axis
  * starts at 0.
  */
-export const Gradient: StoryObj = {
-  render: function GradientStory() {
+export const Gradient: StoryObj<{gradient: boolean; curve: AreaCurve}> = {
+  args: {gradient: true, curve: 'linear'},
+  argTypes: {
+    gradient: {control: 'boolean'},
+    curve: {control: 'select', options: AREA_CURVES},
+  },
+  parameters: {controls: {disable: false, include: ['gradient', 'curve']}},
+  render: function GradientStory({gradient, curve}) {
     // The area and its outline are two series; one palette color keeps them one shape.
     const [color] = useChartColors().categorical(1);
     return (
@@ -55,8 +66,8 @@ export const Gradient: StoryObj = {
         title="Newsletter subscribers"
         subtitle="Subscribers at the end of each month, January to December"
         series={[
-          area('subscribers', {color, gradient: true}),
-          line('subscribers', {color, label: 'Subscribers'}),
+          area('subscribers', {color, gradient, curve}),
+          line('subscribers', {color, curve, label: 'Subscribers'}),
         ]}
         grid={<ChartGrid />}
         axes={<CompactAxes />}

@@ -16,51 +16,89 @@ function deferred() {
   return {promise, resolve, reject};
 }
 
-/** A fake animation: running, and ending at `endTime` (Infinity: endless). */
+/**
+ * A fake animation: running, and ending at `endTime` (Infinity: endless). A
+ * case that presses after the entrance gives it a `startTime` on the page's
+ * clock. A scroll-driven one has a timeline of its own.
+ */
 function fakeAnimation(
   finished: Promise<unknown>,
   {
     endTime = 300,
     playState = 'running',
-  }: {endTime?: number; playState?: AnimationPlayState} = {},
+    startTime,
+    timeline,
+  }: {
+    endTime?: number;
+    playState?: AnimationPlayState;
+    startTime?: number | {value: number; unit: string};
+    timeline?: object;
+  } = {},
 ): Animation {
   return {
     playState,
     finished,
+    startTime,
+    playbackRate: 1,
+    get timeline() {
+      return timeline ?? document.timeline;
+    },
     effect: {getComputedTiming: () => ({endTime})},
   } as unknown as Animation;
 }
 
-/** A layer root in the document whose own animations are `animations`. */
-function mountLayer(animations: Animation[]): HTMLElement {
+/**
+ * A layer root in the document whose own animations are `animations`.
+ * `content` lists animations on its content: only a read of the whole
+ * subtree finds them.
+ */
+function mountLayer(
+  animations: Animation[],
+  content: Animation[] = [],
+): HTMLElement {
   const layer = document.createElement('div');
   layer.append(document.createElement('button'));
   document.body.append(layer);
   Object.defineProperty(layer, 'getAnimations', {
     configurable: true,
-    value: () => animations,
+    value: (options?: GetAnimationsOptions) =>
+      options?.subtree === true ? [...animations, ...content] : animations,
   });
   return layer;
 }
 
 const INIT = {bubbles: true, cancelable: true, composed: true};
 
-/** A press and its click on `element`: the events that reached it. */
-function tap(element: Element, pointerType: string, pointerId: number) {
+/**
+ * A press and its click on `element`, stamped at `time` on the page's clock
+ * when one is given: the events that reached it.
+ */
+function tap(
+  element: Element,
+  pointerType: string,
+  pointerId: number,
+  time?: number,
+) {
   const reached: string[] = [];
   const record = (event: Event) => reached.push(event.type);
   const types = ['pointerdown', 'pointerup', 'click'];
   for (const type of types) {
     element.addEventListener(type, record);
   }
+  const stamped = (event: Event) => {
+    if (time != null) {
+      Object.defineProperty(event, 'timeStamp', {value: time});
+    }
+    return event;
+  };
   element.dispatchEvent(
-    new PointerEvent('pointerdown', {...INIT, pointerId, pointerType}),
+    stamped(new PointerEvent('pointerdown', {...INIT, pointerId, pointerType})),
   );
   element.dispatchEvent(
-    new PointerEvent('pointerup', {...INIT, pointerId, pointerType}),
+    stamped(new PointerEvent('pointerup', {...INIT, pointerId, pointerType})),
   );
   element.dispatchEvent(
-    new PointerEvent('click', {...INIT, pointerType, detail: 1}),
+    stamped(new PointerEvent('click', {...INIT, pointerType, detail: 1})),
   );
   for (const type of types) {
     element.removeEventListener(type, record);
@@ -269,5 +307,92 @@ describe('holdEntranceInput', () => {
       expect(hold(layer)).toBeNull();
       expect(isInHeldLayer(layer)).toBe(false);
     }
+  });
+
+  it('holds nothing when the only animation is scroll-driven: it ends only where a scroll ends, so it is no entrance (spec:AST-094 FR35)', () => {
+    const layer = mountLayer([
+      fakeAnimation(new Promise(() => {}), {
+        startTime: {value: 0, unit: 'percent'},
+        endTime: 100,
+        timeline: {},
+      }),
+    ]);
+    expect(hold(layer)).toBeNull();
+    expect(isInHeldLayer(layer)).toBe(false);
+  });
+
+  it('ends the hold at a press after the entrance ends, though the finished entrance has left the layer’s animations, as a CSS entrance with a backwards fill does (spec:AST-094 FR35)', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const animations = [
+      fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 300}),
+    ];
+    const layer = mountLayer(animations);
+    const button = layer.firstElementChild as Element;
+
+    hold(layer);
+    expect(tap(button, 'touch', 1, 250)).toEqual([]);
+    // It has finished, and the layer no longer lists it.
+    animations.splice(0);
+    expect(tap(button, 'touch', 2, 400)).toEqual([
+      'pointerdown',
+      'pointerup',
+      'click',
+    ]);
+  });
+
+  it('ends the hold at a press after the entrance ends, though content in the layer animates for longer (spec:AST-094 FR35)', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const layer = mountLayer(
+      [fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 300})],
+      [fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 2000})],
+    );
+    const button = layer.firstElementChild as Element;
+
+    hold(layer);
+    expect(tap(button, 'touch', 1, 400)).toEqual([
+      'pointerdown',
+      'pointerup',
+      'click',
+    ]);
+  });
+
+  it('ends the hold at a press after the entrance ends, though a scroll-driven animation runs on the layer (spec:AST-094 FR35)', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const layer = mountLayer([
+      fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 300}),
+      fakeAnimation(new Promise(() => {}), {
+        startTime: {value: 0, unit: 'percent'},
+        endTime: 100,
+        timeline: {},
+      }),
+    ]);
+    const button = layer.firstElementChild as Element;
+
+    hold(layer);
+    expect(tap(button, 'touch', 1, 400)).toEqual([
+      'pointerdown',
+      'pointerup',
+      'click',
+    ]);
+  });
+
+  it('ends the hold at a press after the entrance on another element ends, though the layer itself animates for longer (spec:AST-094 FR35)', () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const layer = mountLayer([
+      fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 2000}),
+    ]);
+    const panel = mountLayer([
+      fakeAnimation(new Promise(() => {}), {startTime: 0, endTime: 300}),
+    ]);
+    const button = layer.firstElementChild as Element;
+    const release = holdEntranceInput(layer, {entrance: panel});
+    releases.push(release as () => void);
+
+    expect(tap(button, 'touch', 1, 250)).toEqual([]);
+    expect(tap(button, 'touch', 2, 400)).toEqual([
+      'pointerdown',
+      'pointerup',
+      'click',
+    ]);
   });
 });

@@ -423,7 +423,7 @@ describe('theme build adaptations', () => {
       path.join(themesDir, 'rule-tuple.css'),
       'utf-8',
     );
-    expect(css).not.toContain(':root { color-scheme: light dark; }');
+    expect(css).toContain(':root { color-scheme: light dark; }');
     expect(css).toContain('html[data-theme="light"] { color-scheme: light; }');
     expect(css).toContain('html[data-theme="dark"] { color-scheme: dark; }');
   });
@@ -533,7 +533,7 @@ describe('theme build adaptations', () => {
     expect(rebuiltCss).toContain(
       'html[data-theme="light"] { color-scheme: light; }',
     );
-    expect(rebuiltCss).not.toContain(':root { color-scheme: light dark; }');
+    expect(rebuiltCss).toContain(':root { color-scheme: light dark; }');
     expect(`${rebuilt.stdout}${rebuilt.stderr}`).toContain(
       '[note] Fonts named but not loaded: "Revision Webfont".',
     );

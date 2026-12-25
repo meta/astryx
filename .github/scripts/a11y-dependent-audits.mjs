@@ -12,8 +12,9 @@
  *   audit; the notice for audits it defers; and the record merge-guard
  *   reads: owed, ran, deferred, complete.
  * @position The plan job writes the legs and the record; each leg runs its
- *   share. An `audit` spec otherwise runs only in its own component-audit pull
- *   request and in the release check.
+ *   share. Otherwise an `audit` spec runs in its own component-audit pull
+ *   request, in the release check, and in the default contract check when
+ *   the pull request changes the spec file and this leg does not owe it.
  */
 
 import {execFileSync} from 'node:child_process';
@@ -98,6 +99,7 @@ export function dependentAudits(specs, folders) {
 /** Every browser accessibility spec file in the tree, with its routing mode. */
 export function listAuditSpecs(root) {
   return execFileSync('git', ['ls-files', '--', 'packages'], {
+    maxBuffer: 1 << 28,
     cwd: root,
     encoding: 'utf8',
   })
@@ -428,6 +430,7 @@ function main() {
 
 if (
   process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
   fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 )
   main();
