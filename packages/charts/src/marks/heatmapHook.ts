@@ -5,7 +5,7 @@
  * @input Nothing; the heatmapGL factory records each series it builds
  * @output The realm-shared record of built-in heatmap series, which Chart and
  *   ChartTooltip read to find a chart's heatmaps, and the hidden table that
- *   the factory installs for Chart
+ *   the factory installs for Chart, kept per React copy
  * @position Package-internal; Chart and ChartTooltip read it, and
  *   marks/heatmapGL.tsx fills it
  *
@@ -14,7 +14,7 @@
  * are built before it renders, so the record is filled for the first render.
  */
 
-import type {ReactNode} from 'react';
+import {useState, type ComponentType} from 'react';
 import type {ChartValueFormat, SeriesDef} from '../types';
 import type {ValueTextContext} from '../valueText';
 import {chartsSlot} from '../sharedSlot';
@@ -32,8 +32,14 @@ export interface HeatmapTableProps {
   readonly data: readonly Record<string, unknown>[];
   readonly formatXValue: ChartValueFormat | undefined;
   readonly cells: HeatmapCells;
-  /** The heatmap name. */
-  readonly name: string;
+  /** The series key, which names a heatmap without a label. */
+  readonly seriesKey: string;
+  /** The series label, if any. */
+  readonly seriesLabel: string | undefined;
+  /** The heatmap's 1-based place among the chart's built-in heatmaps. */
+  readonly position: number;
+  /** How many built-in heatmaps the chart holds. */
+  readonly count: number;
   readonly xCategories: readonly string[];
   readonly rowCategories: readonly string[];
   /** The chart's resolved accessible name. */
@@ -47,8 +53,15 @@ export interface HeatmapTableProps {
 
 interface HeatmapHook {
   readonly records: WeakMap<object, HeatmapCells>;
-  /** A heatmap's hidden table or summary, which the factory installs. */
-  table?: (props: HeatmapTableProps) => ReactNode;
+}
+
+interface HeatmapTables {
+  /**
+   * A heatmap's hidden table or summary, which the factory installs, per
+   * React copy: keyed by that copy's `useState`. A table uses hooks, so it
+   * renders only with the React it was written for.
+   */
+  readonly byReact: WeakMap<object, ComponentType<HeatmapTableProps>>;
 }
 
 // Copies of Charts share one record per realm, so a series that a copy's
@@ -62,6 +75,29 @@ export const heatmapHook: HeatmapHook = chartsSlot(
     value !== null &&
     (value as HeatmapHook).records instanceof WeakMap,
 );
+
+// The tables have a slot of their own, so the record slot keeps the shape
+// that every copy of Charts accepts.
+export const heatmapTables: HeatmapTables = chartsSlot(
+  'heatmap/tables',
+  1,
+  (): HeatmapTables => ({byReact: new WeakMap()}),
+  (value): value is HeatmapTables =>
+    typeof value === 'object' &&
+    value !== null &&
+    (value as HeatmapTables).byReact instanceof WeakMap,
+);
+
+/** The heatmap table that this React copy's heatmapGL installed, if any. */
+export function readHeatmapTable():
+  ComponentType<HeatmapTableProps> | undefined {
+  return heatmapTables.byReact.get(useState);
+}
+
+/** Installs this React copy's heatmap table. */
+export function installHeatmapTable(table: ComponentType<HeatmapTableProps>) {
+  heatmapTables.byReact.set(useState, table);
+}
 
 /**
  * What the built-in heatmapGL factory recorded for `def`, or undefined for a

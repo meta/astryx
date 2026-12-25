@@ -81,7 +81,7 @@ import {
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle} from './utils';
-import {heatmapHook, readHeatmapCells} from './marks/heatmapHook';
+import {readHeatmapCells, readHeatmapTable} from './marks/heatmapHook';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -680,7 +680,7 @@ export function Chart({
   // The heatmapGL factory installs each heatmap's table, so a chart without a
   // heatmap ships none of its code. The table follows the paint: rows are x
   // categories, columns are row categories.
-  const HeatmapTable = heatmapHook.table;
+  const HeatmapTable = readHeatmapTable();
   const heatmapTables =
     isBandScale(layout.xScale) && layout.yBandScale
       ? primarySeries.flatMap(def => {
@@ -873,13 +873,16 @@ export function Chart({
         textContext={textContext}
       />
       {HeatmapTable &&
-        heatmapTables.map(({def, cells}) => (
+        heatmapTables.map(({def, cells}, i) => (
           <HeatmapTable
             key={def._uid ?? def.key}
             data={data}
             formatXValue={formatXValue}
             cells={cells}
-            name={def.label ?? def.key}
+            seriesKey={def.key}
+            seriesLabel={def.label}
+            position={i + 1}
+            count={heatmapTables.length}
             xCategories={layout.xScale.domain() as string[]}
             rowCategories={layout.yBandScale?.domain() ?? []}
             label={accessibleLabel}

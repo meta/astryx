@@ -29,7 +29,11 @@ import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, candlestick, dot, line} from './marks';
 import {heatmapGL, resolveHeatmapPairs} from './marks/heatmapGL';
-import {heatmapHook} from './marks/heatmapHook';
+import {
+  heatmapTables,
+  installHeatmapTable,
+  readHeatmapTable,
+} from './marks/heatmapHook';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
 import {InternationalizationProvider} from '@astryxdesign/core';
@@ -1053,19 +1057,61 @@ describe('Chart heatmap tables', () => {
     expect(tableRows(screen.getByRole('table'))[1][1]).toBe('17');
   });
 
-  it('renders without a heatmap table when the slot holds none', () => {
-    // A chart reads the table from the slot the heatmapGL factory fills, and
-    // does not import the heatmap mark itself.
+  it('renders without a heatmap table when the slot holds none for its React', () => {
+    // A chart reads the table that its own React copy's heatmapGL installed,
+    // and does not import the heatmap mark itself.
     const series = [heat()];
-    const installed = heatmapHook.table;
-    heatmapHook.table = undefined;
+    const installed = readHeatmapTable()!;
+    heatmapTables.byReact.delete(useState);
     try {
       render(<Chart data={small} xKey="hour" title="Load" series={series} />);
       reportWidth(600);
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     } finally {
-      heatmapHook.table = installed;
+      installHeatmapTable(installed);
     }
+  });
+
+  it('names a heatmap with a label by that label, and one without by its key', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10}));
+    const traffic = Object.assign(heat('w'), {label: 'Traffic'});
+    render(
+      <Chart
+        data={data}
+        xKey="hour"
+        title="Load"
+        series={[heat('v'), traffic]}
+      />,
+    );
+    reportWidth(600);
+    expect(
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent),
+    ).toEqual(['Load: heatmap-v', 'Load: Traffic']);
+  });
+
+  it('renders no table that another React copy installed', () => {
+    // Another React copy's heatmapGL installs its table under that copy's
+    // key; rendering it with this React would break its hooks.
+    const series = [heat()];
+    const installed = readHeatmapTable()!;
+    const otherReact = {};
+    const OtherTable = vi.fn(() => <table />);
+    heatmapTables.byReact.delete(useState);
+    heatmapTables.byReact.set(otherReact, OtherTable);
+    try {
+      render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+      reportWidth(600);
+      expect(OtherTable).not.toHaveBeenCalled();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      heatmapTables.byReact.delete(otherReact);
+      installHeatmapTable(installed);
+    }
+    render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+    reportWidth(600);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: heatmap-v');
   });
 
   it('gives each heatmap its own captioned table, after the per-row table', () => {
