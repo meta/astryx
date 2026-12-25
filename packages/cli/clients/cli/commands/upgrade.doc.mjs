@@ -63,7 +63,7 @@ export const doc = {
       description:
         'Exclude named codemods (repeatable). Re-run past a failed codemod by skipping it. ' +
         "A likely typo of one of this upgrade's codemods, that is no codemod of another release, exits 1 with ERR_UNKNOWN_CODEMOD before any file changes and names that codemod; any other unmatched name is a warning, and the upgrade goes on. " +
-        'Integration codemods count only when the config loads before the Core codemods run, and a CLI older than the installed Core checks no name. ' +
+        "No name is checked while an integration's codemods cannot be read (the config loads only after the Core codemods run, or the integration fails to load), or when the CLI is older than the installed Core. " +
         'An empty name exits 1 with ERR_INVALID_ARGUMENT',
     },
     {

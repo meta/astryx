@@ -391,6 +391,33 @@ describe('upgrade — core codemods run before config load', () => {
       ).toBe('const foo = 1;\n');
     });
 
+    it('checks no name while the integration codemods cannot be read yet, so a correct one near a Core codemod runs on', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeWidgetsWithCodemod();
+      const codemods = path.join(
+        tmpDir,
+        'node_modules/@acme/widgets/codemods/0.1.3',
+      );
+      fs.renameSync(
+        path.join(codemods, 'drop-foo.mjs'),
+        path.join(codemods, 'migrate-layout-component-to-experimental.mjs'),
+      );
+      writeSource();
+
+      const out = await runHuman([
+        ...args,
+        '--skip-codemod',
+        'migrate-layout-component-to-experimental',
+      ]);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).not.toContain('Did you mean');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8'),
+      ).toBe('const foo = 1;\n');
+    });
+
     it('warns in text about a name that matches no codemod of the run, and runs on', async () => {
       writePkg();
       writeInstalledCore('0.1.3');
