@@ -30,7 +30,8 @@ import {
 import type {BaseProps} from '../BaseProps';
 import type {Elevation, SizeValue} from '../utils/types';
 import * as stylex from '@stylexjs/stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
@@ -58,7 +59,7 @@ import {useSize} from '../SizeContext/SizeContext';
 import {useButtonGroup} from '../ButtonGroup/ButtonGroupContext';
 import {useIsHydrating} from '../hooks/useIsHydrating';
 import {
-  PressGroupBandContext,
+  HitAreaGroupContext,
   PressGroupContext,
   pressGroupItemProps,
 } from '../hooks/pressGroupContext';
@@ -70,11 +71,11 @@ import {
 } from '../InputGroup/groupStyles';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {useTouchHitArea} from '../utils/touchHitArea';
-import {ButtonHitAreaContext} from './buttonHitArea';
+import {BAND_ON_DESCENDANT, useTouchHitArea} from '../utils/touchHitArea';
 import {createSharedContext} from '../utils/sharedContext';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useLinkComponent} from '../Link/useLinkComponent';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {LinkComponentType} from '../Link/types';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {
@@ -125,6 +126,19 @@ const MENU_POPUPS: ReadonlySet<string> = new Set(['true', 'menu', 'listbox']);
  * https://stylexjs.com/docs/learn/styling-ui/defining-styles#pseudo-classes
  */
 const styles = stylex.create({
+  // On a device whose every pointer is coarse, such as a phone, a finger held
+  // on a Button selects none of its label. Where a mouse, a trackpad or a pen
+  // exists, the label selects as before.
+  noHoldSelection: {
+    userSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
+    WebkitUserSelect: {
+      default: null,
+      '@media (pointer: coarse) and (not (any-pointer: fine))': 'none',
+    },
+  },
   base: {
     // Kept as a public themeable var (documented in Button.doc.mjs) even though
     // it now defaults to the shared token: removing it would break any theme
@@ -184,21 +198,15 @@ const styles = stylex.create({
       // paints on the touch and outlives a scroll), so the touch press model
       // writes `data-astryx-press` instead; see interactionOverlay.stylex.ts.
       [`:active:where(:not(:disabled,[aria-disabled="true"],${POPUP_OPEN}))`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
+        default: reducedMotionTransform.pressScale,
         '@media (pointer: coarse)': 'scale(1)',
         // Under reduced motion a press never scales the button. The overlay
         // alone shows the press.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -213,11 +221,8 @@ const styles = stylex.create({
     transform: {
       default: 'scale(1)',
       [`${PRESSED_ON}:not(${POPUP_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'scale(1)',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'scale(1)',
+        default: reducedMotionTransform.pressScale,
+        '@media (prefers-reduced-motion: reduce)': 'scale(1)',
       },
     },
   },
@@ -263,6 +268,10 @@ const styles = stylex.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    // A press on the glyph targets the content box. A theme can map each
+    // icon to its own component. A state change then replaces the `<svg>`,
+    // and a reader of the event target would hold a node outside the page.
+    pointerEvents: 'none',
   },
   // A real box, not `display: contents`: WebKit before macOS 15 drops an
   // accessible name computed through a `display: contents` element, so
@@ -357,8 +366,8 @@ const variants = stylex.create({
     '--_button-fill': colorVars['--color-error'],
     '--_button-on-fill': colorVars['--color-on-error'],
     // Forced colors replace the fill with ButtonFace; the solid-variant edge
-    // (`forcedColorsEdge`) keeps the destructive fill's shape visible
-    // (architecture:theme-tokens INV11), in this color. A border, not an
+    // (`forcedColorsEdge`) keeps the destructive fill's shape visible,
+    // in this color. A border, not an
     // outline, leaves the shared focus ring intact.
     borderColor: {
       default: null,
@@ -469,7 +478,9 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
     e: React.MouseEvent<HTMLButtonElement>,
   ) => void | Promise<void>;
   /**
-   * Icon element rendered before the label text.
+   * Icon element rendered before the label text. The icon box takes no
+   * pointer events, so a press on the icon targets the Button, unless the
+   * content sets `pointer-events: auto` on itself.
    */
   icon?: ReactNode;
   /**
@@ -544,7 +555,7 @@ const SPINNER_DELAY = durationVars['--duration-medium-min'];
 const loadingStyles = stylex.create({
   // Hide the button's own content while the spinner overlay is shown. Applied
   // to the content wrapper (not the button) so the button keeps its variant
-  // foreground color, which the spinner inherits via shade="inherit" (#2717).
+  // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
   },
@@ -802,8 +813,8 @@ export function Button({
   const isLoadingState = isLoading || isPending;
   // The loading live region must exist empty before it receives "Loading":
   // many screen readers skip a live region that mounts already holding its
-  // text, which is what a Button first rendered loading did (spec:AST-086
-  // FR3). Only that case holds the text back, until the frame after the
+  // text, which is what a Button first rendered loading did. Only that
+  // case holds the text back, until the frame after the
   // region mounts; a Button mounted idle never re-renders for this.
   const [isLiveRegionReady, setIsLiveRegionReady] = useState(
     () => !isLoadingState,
@@ -844,11 +855,12 @@ export function Button({
     buttonDisabled && isHydrating && (type === 'submit' || type === 'reset')
       ? 'button'
       : type;
-  // The group draws one band for all its members: a ButtonGroup, or a
-  // tracking group that says so. A disabled or busy-only button takes no tap.
-  const groupDrawsBand = use(PressGroupBandContext);
-  const hasHitArea = buttonGroup == null && !groupDrawsBand && !buttonDisabled;
-  const hitAreaRef = useTouchHitArea(hasHitArea, use(ButtonHitAreaContext));
+  // A disabled or busy-only button takes no tap, so it draws no touch band.
+  // In a group, the group sets the band's room between its members.
+  const isInHitAreaGroup = use(HitAreaGroupContext);
+  const isHitAreaGroupMember = buttonGroup != null || isInHitAreaGroup;
+  const hasHitArea = !buttonDisabled;
+  const hitAreaRef = useTouchHitArea(hasHitArea, BAND_ON_DESCENDANT);
   // isIconOnly prop is the source of truth for icon-only rendering.
   // When false (default), label is always rendered as visible text.
 
@@ -861,8 +873,7 @@ export function Button({
   // disabled. Disabled links are an accessibility anti-pattern, so a
   // genuinely isDisabled/group-disabled button falls back to <button>.
   // Busy-only does NOT fall back: swapping <a> for a disabled <button>
-  // mid-action would drop focus the same way the native attribute does
-  // (credit @AKnassa, #4879), which is exactly the bug this PR fixes.
+  // mid-action would drop focus the same way the native attribute does.
   const renderAsLink = href != null && !isTrueDisabled;
 
   // Attach tooltip behavior via the hook rather than wrapping the button in a
@@ -950,6 +961,7 @@ export function Button({
     rowPressLayerStyles.cellOnImage,
     controlPressLayerStyles.control,
     isGroupTracked && styles.trackedOverlay,
+    !renderAsLink && styles.noHoldSelection,
     buttonDisabled && styles.inactive,
     isTrueDisabled && styles.disabled,
     buttonDisabled && styles.ariaDisabled,
@@ -973,6 +985,8 @@ export function Button({
     // by the ButtonGroup so the shared surface lifts as one unit.
     !buttonGroup && elevationStyles[elevation],
     width != null && dynamicStyles.width(width),
+    hasHitArea && touchHitAreaStyles.room,
+    hasHitArea && isHitAreaGroupMember && touchHitAreaStyles.member,
     isSolidVariant &&
       (buttonGroup == null
         ? forcedColorsEdge.standalone
@@ -1009,6 +1023,7 @@ export function Button({
     xstyle,
   );
 
+  const ariaPressed = props['aria-pressed'];
   const sharedMergedProps = mergeProps(
     // Inside a group the group owns the surface's elevation, so the button
     // reflects the tier it actually paints rather than the prop it was handed.
@@ -1016,6 +1031,8 @@ export function Button({
       variant,
       size,
       elevation: buttonGroup ? 'none' : elevation,
+      // A caller's aria-pressed lets a theme style a toggle's on state.
+      isPressed: ariaPressed == null ? null : String(ariaPressed),
     }),
     sharedStylexProps,
     className,
@@ -1043,7 +1060,7 @@ export function Button({
           // The content wrapper's `::after` carries the touch band, so the
           // button's own `::before` (the touch press) and `::after` (a
           // caller's decoration) stay as they are.
-          hasHitArea && touchHitAreaStyles.layer,
+          hasHitArea && touchHitAreaStyles.band,
           isLoadingState &&
             (delaySpinner
               ? loadingStyles.hiddenContentDelayed
@@ -1162,7 +1179,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else {
@@ -1194,7 +1213,9 @@ export function Button({
         onBlur={composeEventHandlers(props.onBlur, cutLabel.onBlur)}
         onClick={handleClick}
         onKeyDown={handleKeyDown}>
-        {buttonContent}
+        <InteractiveHostContext value={true}>
+          {buttonContent}
+        </InteractiveHostContext>
       </button>
     );
   }

@@ -35,6 +35,10 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {BottomSheet} from '../BottomSheet';
 import {Button} from '../Button';
@@ -77,13 +81,13 @@ import {localeTextStyles} from '../utils/textDirection';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
 import {
   formatISOTime,
-  isImeKeyEvent,
-  isRenderable,
   clampTime,
-  mergeProps,
   parseISOTime,
   type ISOTimeString,
-} from '../utils';
+} from '../utils/timeParser';
+import {isImeKeyEvent} from '../utils/ime';
+import {isRenderable} from '../utils/isRenderable';
+import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';
@@ -134,6 +138,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import {InternationalizationContext} from '../i18n/InternationalizationContext';
 import english from '../i18n/generated-english/DateTimeInput/TouchDateTimeField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 // The month math needs a date before today is known (server render,
 // hydration). The sheet's content, which shows the month, waits for today.
@@ -554,8 +559,8 @@ export function TouchDateTimeField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A change made in the open modal sheet starts it while
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A change made in the open modal sheet starts it while
   // the sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -643,6 +648,8 @@ export function TouchDateTimeField({
       ? null
       : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
   );
+  // Each open remounts the month grid on its anchor month.
+  const [openCount, setOpenCount] = useState(0);
   // min/max can narrow underneath the mounted sheet. Keep the visible month in
   // range during render, so no commit shows an out-of-range month; the month
   // scroller is keyed on the range and remounts at the clamped month.
@@ -737,12 +744,20 @@ export function TouchDateTimeField({
   const openSheet = useCallback(
     (panel: TouchDateTimePanel) => {
       if (!isEffectivelyDisabled) {
+        // Each open starts on the value's month, else today's, clamped to min
+        // and max. A value change does not move the open sheet.
+        const opening = selectedDate ?? today;
+        if (opening != null) {
+          setAnchoredMonthIndex(monthModel.indexOf(opening));
+        }
+        setMonthIndex(null);
+        setOpenCount(count => count + 1);
         setIsWheelOpen(false);
         setActivePanel(panel);
         setIsSheetOpen(true);
       }
     },
-    [isEffectivelyDisabled],
+    [isEffectivelyDisabled, selectedDate, today, monthModel],
   );
 
   const closeSheet = useCallback(() => {
@@ -754,15 +769,17 @@ export function TouchDateTimeField({
     setIsSheetOpen(false);
   }, [selectedDate]);
 
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
   const handleSheetOpenChange = useCallback(
     (nextOpen: boolean) => {
       if (nextOpen) {
-        setIsSheetOpen(true);
+        openSheet(activePanel);
       } else {
         closeSheet();
       }
     },
-    [closeSheet],
+    [openSheet, activePanel, closeSheet],
   );
 
   useEffect(() => {
@@ -1107,7 +1124,7 @@ export function TouchDateTimeField({
                 ))}
               </div>
               <MonthGrid
-                key={`${minMonthIndex}:${maxMonthIndex}`}
+                key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
                 handleRef={scrollerHandleRef}
                 monthModel={monthModel}
                 minMonthIndex={minMonthIndex}
@@ -1307,6 +1324,8 @@ export function TouchDateTimeField({
           controlStyle,
         )}>
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('date');
@@ -1352,6 +1371,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             {...controlProps}
             ref={mergedDateInputRef}
             id={dateInputId}
@@ -1401,6 +1421,8 @@ export function TouchDateTimeField({
         </div>
 
         <div
+          {...fieldBoxProps}
+          {...fieldFrameProps}
           onClick={event => {
             if (event.target === event.currentTarget) {
               openSheet('time');
@@ -1446,6 +1468,7 @@ export function TouchDateTimeField({
             />
           </button>
           <input
+            {...fieldEditorProps}
             ref={timeInputRef}
             id={timeInputId}
             type="text"

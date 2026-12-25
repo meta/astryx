@@ -1,5 +1,773 @@
 # @astryxdesign/core
 
+# 0.7.35
+
+#### New Features
+
+- BaseTypeahead: a new optional `label` prop names the input for a direct caller that shows no visible label, so the bare combobox no longer needs a hand-written `aria-label`. A composed owner's visible label, passed through `aria-labelledby`, still names the input instead; Typeahead and Tokenizer are unchanged.
+- Who changes on upgrade: a theme that sets `--color-border` and not `--color-border-control`, including a seed-generated theme whose author sets the border. Such a theme now gets a control edge that matches its border: text fields, checkboxes and radios use the theme's own border color instead of the control edge they had before. This holds at the theme root, on `onDark` and `onLight` surfaces and in adaptation rules that set the border, and for a theme generated from a color seed, or extending one, whose author sets the border. A control edge the theme sets, or inherits through `extends`, still wins. A theme that sets neither token keeps its control edge: Core's, or its color seed's computed edge. A border built from the control edge (for example a `color-mix()` of `var(--color-border-control)`) leaves the control edge as it was. An adaptation rule whose border could refer to `--color-border-control`, alone or with another rule, keeps the theme root's control edge wherever it matches; set `--color-border-control` in that rule to give it its own edge. A theme that wants Core's control edge with its own border sets `--color-border-control`.
+- In Neutral, selected Item, ListItem, TreeList, and Command Palette labels change from regular (400) to semibold (600). Item and ListItem descriptions inherit the same weight. Checked CheckboxListItem and RadioListItem labels stay regular, including checkbox items used on their own in a List. The checkmark or radio dot shows the checked state. Selected task rows and rows with a separate checkbox still use semibold. The soft selected fill, Table, and other shipped themes are unchanged.
+  Core exposes the `checkbox-list-item` theme target on built-in checkbox choice rows, including standalone rows. They keep the existing `item` and `list-item` targets.
+
+  To keep the previous regular weight, extend `neutralTheme`. Set `fontWeight: 'var(--font-weight-normal)'` in `components.item.selected[':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))']`, `components['tree-list-item-label'].selected`, and `components['command-palette-item'].selected`.
+
+- Adds `--radius-data-key`, the corner radius of a filled chart data key: the 8 × 8 px square that names a series in a chart legend or tooltip. Its Core value is `2px`, and the theme's radius multiplier does not scale it, so the multiplier never turns the key into a circle. A theme can set it through `tokens`, and `astryx docs tokens` and the theme template list it. Swift code that builds `RadiusTokens` by hand passes the new `dataKey:` argument.
+- New messages for the RichText link popover plugin: `@astryx.richTextEditor.linkPopover.label`, `.openInNewTab`, and `.edit`. The descriptions of `link.urlPlaceholder`, `link.invalidUrl` and `link.remove` now mention the plugin, and `link.cancel` and `link.update` now name the shared link form; their messages are unchanged.
+- New message for the RichText selection toolbar: `@astryx.richTextEditor.selectionToolbar.label`, "Selected text", the toolbar's accessible name.
+- SelectableCard takes `labelField`: a TextInput or TextArea that takes the label's place, as in a "Something else" option. The card's `label` names it and is its placeholder; focusing it or typing in it picks the card; it is reachable by Tab only while the card is picked; a printable key on the card's radio or checkbox moves into it and ↑ at its start moves back (↑ leaves an email field only when it's empty, since an email field reports no caret); the card's control is described by what was typed, except in a password field; and both the card's value and the text submit. Inside a `labelField`, TextInput and TextArea show no Field label, description, counter, over-limit state or status of their own, and warn once in development when given a status. A caller's `aria-labelledby` on the field follows the card's label.
+- Selector: `renderTrigger` renders your own control, such as a filter-bar pill, as the selector's only opener, as MultiSelector and ComplexSelector already allow. The control gets the role, popup state and name the built-in trigger has in the same state, opens and anchors the list, and gets focus back when the list closes on a pick, Escape or a press outside it, while it is in the document.
+- Table: `tableAccessibilityGrid` is the grid module for the `accessibility` prop. `accessibility={tableAccessibilityGrid}` turns a flat data table into a grid that people move through with the keyboard: the body rows share one Tab stop; Up and Down move between rows; Home, End and the Page keys jump; the inline-end arrow moves into a row's buttons, links and checkboxes, the inline-start arrow moves back through the row's controls to the row, and Escape moves to the row. The table's role becomes `grid`, and the controls the grid can reach in the body's data rows (in the light DOM, and in open shadow roots present when their row mounts or changes) leave the Tab order while the module is active; controls in a closed shadow root or in a shadow root attached later, and an empty-state message, keep their own. With `useTableSelection`, the grid carries `aria-multiselectable="true"` and each unselected selectable row `aria-selected="false"`. Enter and Space on a row reach the row's other handlers, with no default prevented. The module needs an `idKey` that gives every row a unique key; it checks the keys privately, so row keys and their status do not change. `accessibility={null}` keeps the native table. Without unique keys, and with tree rows, row expansion, grouped rows, row windowing or a `role` of your own, the module does nothing and warns in development. Tables without a module render as before.
+- Thumbnail takes `htmlLoading` (`'eager' | 'lazy'`), passed to its image's native `loading` attribute, so a long list of thumbnails can load its images lazily. Left out, nothing changes.
+- useTooltip: returns `triggerProps` to spread on the trigger (`ref` and `aria-describedby`), and takes `clickTrigger: 'toggle'` for a trigger that is your own button. With it, a click pins the tooltip open and the next click closes it, and `triggerProps` also carries `aria-expanded` and that click; on a trigger that is not a native button, such as a custom icon element, it also gives the button role, one Tab stop, and Enter and Space as a click. A mouse or pen press on a showing preview keeps it open into the pin. While the tooltip is disabled (`isEnabled: false`), `triggerProps` carries only `ref` and `aria-describedby`; under a controlled `isOpen`, the click reports through `onShow` and `onHide` and you set `isOpen`. Hover and focus previews keep their behavior, and `describedBy`, `show()` and `hide()` stay.
+  ```tsx
+  import {Button} from '@astryxdesign/core/Button';
+  import {useTooltip} from '@astryxdesign/core/Tooltip';
+
+  function BillingHelp() {
+    const tooltip = useTooltip({clickTrigger: 'toggle'});
+    return (
+      <>
+        <Button
+          label="About billing"
+          variant="secondary"
+          {...tooltip.triggerProps}>
+          ?
+        </Button>
+        {tooltip.renderTooltip('Billed monthly, on the first day')}
+      </>
+    );
+  }
+  ```
+- `useCombobox` takes an optional `label` option that names the listbox: `getListboxProps` returns it as the listbox's `aria-label`, so a caller writes no ARIA to name the list. Without `label`, a caller's own `aria-label` beside the spread stays as before.
+
+#### Fixes
+
+- BottomSheet's named heights (`hug`, `capped`, `tall`) and a touch sheet's detents now follow the small viewport (`svh`), so an open sheet no longer changes height while a mobile browser's toolbar collapses or expands. A real resize, such as a rotation or a split screen, still resizes it.
+- A `BottomSheet` keeps the transition timing its caller sets through a drag, with longhands such as `transitionDuration`, with the `transition` shorthand, or with both. Before, a drag cleared a caller's longhands, and a caller's shorthand turned the drag's suppression off. React also no longer warns about the shorthand beside the longhands.
+- Button: on a device whose every pointer is coarse, such as a phone, a Button that renders a `<button>` takes no text selection, so a finger held on its label no longer selects it. Where a mouse, a trackpad or a pen exists, the label selects as before, and a Button rendered as a link keeps its selection. Text beside a Button still selects.
+- Button: keyboard focus on a Button with a cut-off label, when a Tooltip on the Button itself repeats the label and opens on focus, now opens one tooltip instead of two identical ones. A cut label under a Tooltip on the Button that is turned off, has `focusTrigger="never"`, or is held closed with `isOpen={false}` and no `onOpenChange`, and whose content differs from the label, now shows its full-label tooltip on keyboard focus.
+- In Chrome, a finger's press no longer changes the containing block of a Button's own pseudo-elements. With `position: static` and `transform: none` through `xstyle`, a Button's `::after` can cover a row as its tap target. In Chrome, that target now holds through a finger's press and its release, so a tap on the row outside the Button activates the Button again, where it did nothing, and the press tints the whole row, a press on the Button included. An ordinary Button in Chrome looks and responds as before.
+- `CodeBlock` highlights a bash or YAML comment only from a `#` that starts a word. A `#` inside a word, such as the fragment in `https://example.com/#top`, no longer paints the rest of the line as a comment.
+- ContextMenu: in Chromium, opening the menu with Shift+F10 or the Menu key places it at the trigger's bottom start corner (bottom-left, or bottom-right on a right-to-left page). Before, it opened at the middle of the focused element and covered the content there. A right-click and a finger's or a pen's long press still open the menu at the pointer.
+- DateInput and DateTimeInput save only text that is a date. Before, text that no date format matched went to the browser's own date parser, which invents or moves dates: `meeting 3` saved 1 March 2001, and `2026/04/31` saved 1 May. The field now keeps such text and shows its error. A date that ends in an ASCII digit and has a time in ASCII digits and colons after it, such as `11/9/2026 10:30 AM`, still saves on Enter or blur, as the date that was written: the time is ignored, and a zone after it, such as `Z`, `GMT+1` or `EST`, no longer moves the date. Some other text that the browser's parser read is no longer a date, such as `due Nov 9, 2026` and `10:30 Nov 9, 2026`. `parseDateInput` from `@astryxdesign/core/utils` is unchanged.
+- Field, Switch and CheckboxInput: a visible description now renders through Text (`type="supporting"`, `data-color="secondary"`), so a theme reaches it on Text's target (`components.text`, for example `type:supporting` or `color:secondary`), as it already reaches the description beside a horizontal label. Before, a theme could reach the description only by its `id` or its position. With a published theme the description keeps its font, size, line height and colour, because each one's type scale already gives supporting text this font, size and line height, and a word longer than the description's width now wraps instead of overflowing; a theme with its own `text` rules for `type:supporting` or `color:secondary` now styles these descriptions too. A hidden description is unchanged.
+  Reported by @duytbp.
+- In Chromium browsers before 135 (Chrome, Edge and others), opening a menu, popover, select list, tooltip or context menu that has to flip to fit on screen no longer crashes the tab, as it did in Chrome 133 for Android. Those browsers now get the layer's named fallback positions without the flips, so the layer slides or stays in place instead. Two cases can still sit partly off screen there: a Popover whose trigger is at the end edge of the screen, and a Tooltip whose trigger is in the top end corner. Chromium 135 and later, Firefox and Safari keep exactly the same placement as before.
+- On a phone with the software keyboard up and the page panned (the browser scrolls the visible area to keep the focused field in view), a menu, list or popover that would run under the keyboard now ends 10 px above it and scrolls, as it does in a page that has not panned. Before, the cap measured the keyboard's top as if the page had not panned: a tall list opened below that line ran under the keyboard, and one above it was cut short by the pan's distance. Selector's default list is not covered yet: in a panned page it still ends short of the keyboard.
+- Lightbox's Close, Previous, Next and counter always sit on its translucent dark backing, with or without `hasZoom`, so they keep their contrast over any photo and look the same in every viewer.
+- ToggleButton takes its container's size, as Button does: a toggle uses its own `size`, then its ToggleButtonGroup's, then the nearest size provider's (such as a Toolbar's or ButtonGroup's), then `md`. A toggle with no size of its own or from its group now uses its container's size instead of `md`, so a toggle in a `size="sm"` toolbar or button group is now small. Set `size="md"` on the toggle or its group to keep the old size.
+- pnpm users no longer see an "Ignored build scripts" warning for @astryxdesign/core and @astryxdesign/cli: neither package runs a script at install any more, so nothing prints at install with any package manager. Installing the CLI still lists esbuild, which the CLI depends on. The setup reminder the CLI already shows, at most once a day per project, is unchanged. Projects that install only `@astryxdesign/core` no longer get an install-time setup line; the CLI's setup reminder and Core's README point to `astryx init`.
+- Outline: on a page whose `<html>` sets an overflow, such as `html { overflow-y: scroll }` or `html { overflow-x: hidden }`, the current heading now follows the page scroll, a link press with `offset` lands its heading below the fixed header, and `onNavigateEnd` fires when the scroll ends. The outline used to take `<html>` as its scroll container, but the page scroll reports to the window, so the current heading stayed on the first one and an `offset` landing overshot by the scroll position.
+- **What you need to do:** an individually disabled RadioList option no longer carries native `disabled`, so a `:disabled` CSS selector or a `toBeDisabled()` test assertion no longer matches it; use `[aria-disabled="true"]` or `toHaveAttribute('aria-disabled', 'true')` instead.
+  RadioList: an individually disabled option stays focusable with `aria-disabled="true"`, as options of a disabled group already do, so keyboard and screen-reader users can reach it and hear that it is unavailable. It still can't be selected and never submits its value, and a required group whose options are all disabled still does not block its form.
+
+  Reported by @azure-553.
+
+- `SegmentedControl` answers ArrowDown and ArrowUp, as the WAI-ARIA radio group pattern does: ArrowDown moves to the next enabled segment and ArrowUp to the previous, in document order, selecting it and wrapping at the ends, and its keyboard hint names all four arrows outside a `Toolbar`. Before, both keys did nothing, though each segment is announced as a radio button. ArrowLeft and ArrowRight are unchanged and still follow the visual direction. Inside a vertical `Toolbar`, ArrowDown and ArrowUp still move between the toolbar's controls.
+- Selector and MultiSelector ignore an auto-repeated Enter or Space keydown that would open the list or activate the highlighted option, as the menus do. Holding the key that opens Selector's list no longer picks the highlighted option, closes the list and opens it again. On MultiSelector a held key no longer toggles the highlighted option on and off, or fires an option action again. The `onKeyDown` handler that `useCombobox` and `useMultiCombobox` return follows the same rule; `getFieldProps` is unchanged.
+- DropdownMenu: in the bottom-sheet presentation, holding Enter on the trigger opens the sheet without activating its first row. Before, the auto-repeat of the held key reached the row that focus had moved to, so its `onClick` ran and the sheet closed.
+- Show one arrow-key hint when keyboard focus enters a TabList inside a Toolbar. One Escape now dismisses the hint without moving focus.
+- A caller's ARIA attributes on Switch, such as `aria-label`, now reach the switch input, except `aria-checked`, which is dropped, and the four states the switch sets itself (`aria-disabled`, `aria-busy`, `aria-required`, `aria-invalid`), where the switch's value wins. Before, every caller ARIA attribute other than `aria-labelledby` and `aria-describedby` landed on the field wrapper, where it named and described nothing, so an `aria-label` meant to rename the switch was ignored by assistive technology. A caller's `aria-checked` is dropped because the switch's native checked state reports on and off. A disabled Switch also no longer runs a caller's pointer, mouse or other event handlers (focus and blur excepted), as a natively disabled control runs none; before, only click and key handlers were withheld. The `isDisabled` docs now add that a disabled switch does not block a required form, the `disabledMessage` docs that its reason joins the switch description, and the `ref` docs that `ref` reaches the input.
+- `TabList`: with `role="tablist"`, every `aria-*` attribute a caller gives now goes to the tablist itself, except `aria-hidden` and `aria-orientation`, as `aria-label` and `aria-labelledby` already do. A caller's `aria-describedby` or `aria-description` now describes the tablist, so a screen reader reads it when focus enters the tabs. Before, these attributes stayed on the wrapper around the tabs, where they did not apply to the tablist. `aria-hidden` still hides the whole TabList, and TabList still drops `aria-orientation`, because the tablist is horizontal. The navigation pattern is unchanged.
+- Table: under keyboard focus, the grouped-rows toggle draws the theme's shared focus ring, like the tree table's toggles, instead of the browser's default outline. The ring sits inside the toggle's box, so the table's scroll region doesn't cut it off at the start edge.
+- TextArea: with `maxLength`, text no longer runs under the character counter at any scroll position. A strip in the field's background runs along the bottom with the counter on it, so lines scrolled into that space hide across their whole width, and the line with the caret stays above it. The field's height, the number of visible rows and the resize grip's corner are unchanged; in a field with a counter, the text ends a little earlier, so nothing shows beside the grip.
+- Timestamp's relative formats count months and years as calendar months, so an instant 360 to 364 days away reads "11 months", never "12 months", and June 25 seen on December 22 reads "5 months ago", not "6 months ago".
+- Toast: a toast dismissed just before a Dialog, modal Drawer or other modal opens or closes now finishes collapsing and unmounts. Before, it stayed as an invisible zero-height row: the notifications landmark stayed, F6 could focus its hidden dismiss button, and it held one of the `maxVisible` places.
+- A clickable `Token` passes a caller's `aria-label` to its inner button, so tokens with the same visible label (two "Invoice" chips) read as different buttons to screen readers. Before, the `aria-label` sat on the outer `span`, and every such button read only its visible label.
+  Reported by @duytbp and @rheatkhs.
+- Toolbar's arrow keys, Home and End now reach a disabled Button placed in a toolbar slot (a ButtonGroup inside a toolbar keeps its own arrow keys), so a keyboard user can land on it, hear that it is unavailable, and read the reason in its tooltip. The Button stays inert: Enter, Space and a click do nothing (#14167).
+- `useTreeFocus` (and so `TreeList`): with `hasRovingTabIndex`, a click or programmatic focus on an item now moves the tree's single tab stop to that item, instead of leaving `tabindex="0"` on the previous one. A host whose items are not `role="treeitem"` and passes its own `itemSelector` now gets its arrow keys too.
+- BaseTypeahead ignores an auto-repeated Enter keydown while its list is open, as the menus do. After a pick from its focus list, Tokenizer keeps the list open and moves the highlight. Holding Enter there added one result for every repeat. A held Enter now adds at most one.
+
+#### Performance
+
+- ContextMenu loads its menu, with its rows and their keyboard, pointer and dismissal handling, at the trigger's first intent: a mouse or pen that enters the trigger, a press, focus, or an open request. A page no longer loads that code with its first load; it loads when a mouse or pen enters a trigger, or when someone presses or focuses one. A Table whose cells have no actions loads none of the menu's rows or press handling. A right-click, long press or Shift+F10 made before the menu arrives opens it once, at the same point, when it does; when several triggers ask first, only the latest one's menu opens. If the menu fails to load, including a load that a hover, focus or press started, each right-click or long press on any ContextMenu of the page shows the browser's own menu and asks for the menu again; once a load succeeds, the next one opens it.
+- Toast: the swipe holds its touch with a small one-way touch hold on its card, so a page that shows toasts no longer loads the gesture system for it (about 24 KB gzip less on a toast-only page). The swipe feels the same, except that a pan recognizer an app attaches above the toast stack no longer ends it.
+
+#### Other Changes
+
+- ScrollableArea's scrollbar colors move into an internal style module, `@astryxdesign/core/internal/scrollbarPresentation.stylex`, which Lab's InfinityScrollbar also uses. Nothing an app sees changes; the entry is internal and outside the public API.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @AKnassa
+- @azure-553
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @duytbp
+- @emilyhorsman
+- @ernestt
+- @Guihakka2
+- @HelloOjasMutreja
+- @humbertovirtudes
+- @korkt-kim
+- @mangeshraut712
+- @marie-lucas
+- @oyobbeb
+- @rheatkhs
+- @ricardoyang00
+- @rubyycheung
+- @vjeux
+- @wbaha
+
+---
+
+# 0.7.34
+
+#### New Features
+
+- AppShell takes `hiddenRegions?: ReadonlyArray<'topNav' | 'sideNav'>` to hide its top nav or side nav, for example for a focus mode, while they stay mounted. A hidden region takes no space, its contents are inert and keep their state, and focus inside it moves to the main content. The region slides out by its edge as the content takes its space, in one motion. On a phone, the drawer leaves out each hidden region, and its menu button goes when nothing is left to show. A region that hides while the drawer is open closes it, and revealing the region does not reopen it. MobileNav moves focus to main when the button that opened it had focus and is now hidden, inside a shadow root too, or cannot take focus, such as a disabled one (a button inside a frame counts as its frame); inside AppShell, when hidden regions leave the drawer empty and no visible opener is left, focus goes to main.
+- Button and IconButton: a caller's `aria-pressed` now reaches themes. The `button` theme target reflects it as `data-is-pressed` (`true`, `false`, or `mixed`), so a theme can style an icon toggle's on state per variant, for example with a `'variant:ghost+isPressed:true'` entry. No prop is added, and a Button without `aria-pressed` renders no new attribute.
+- `createReorderable` objects have an `attach(container, {items})` method that reorders plain elements you render, without a collection component. `items()` returns each item's `key`, `element` and `handle` in order. As of the latest `items()` read, while the container is not inside a shadow root, the handle of each item with a key that `isReorderable` accepts, unless it is disabled, marked `aria-disabled`, a field that takes typing (a text input, a text area, or editable content), or outside its item or the container, becomes a reorder mode toggle named for its item: Space or Enter turns the mode on, Up and Down move the item, Escape ends it, and screen readers hear each move. The document body is not supported as a container. A move you do not apply by the end of the task is refused and announced. `start(key)` reaches attached items whose handle is wired, and `detach()` removes everything `attach` added, except the page's shared live regions, which other components announce through too, and a dialog live region that another component's message is in or waiting for. Attached items move up and down; dragging an attached handle with a pointer or a finger comes in a later release.
+- TabList's development-only check that a `role="tablist"` strip holds only tabs now also warns when something other than a tab reaches the strip without a TabList render, from a child or other code, and is still there a microtask later, for example a child that renders a non-tab on its own or changes its role. The check runs from the strip's ref callback, in place of an Effect.
+
+#### Fixes
+
+- On a phone or tablet, a pen's tap just past a ButtonGroup or ToggleButtonGroup member, and a finger's or a pen's tap just past an AlertDialog action, now presses that member or action, inside its 44 px touch target. Before, such a tap ran nothing: a group left a pen's press on its band to the group root, and the dialog took the press and hit-tested only the actions' own boxes.
+- `ChatLayoutScrollButton` with an empty `label` keeps its default accessible name ("Scroll to bottom") and renders icon-only, so a screen reader no longer announces an unnamed button.
+- DateInput: with the bottom-sheet presentation, a tap anywhere on the closed field opens the sheet, its border and padding included. On an iPhone, taps near the field's corners opened nothing, because only the text and the calendar icon took the tap. The clear button still only clears, and a disabled field still opens nothing.
+- DialogHeader: placed directly in a Dialog, or in a Section inside one, the header now sits where it sits in a Layout header slot. Its title was 32 px from the dialog's edge and its close action 24 px (the dialog's padding plus the header's own inset); they are now 16 px and 8 px, as in the slot.
+- Anchored layers (Popover, DropdownMenu, Selector, Tooltip, and other `useLayer` surfaces in anchor mode) are placed by CSS anchor positioning, with one style-only re-resolve when scrolling stops. An open layer no longer reads layout to place itself when scrolling stops, and nothing watches whether its trigger is in view. A layer keeps the gutter while any part of its trigger is in view, and one whose trigger scrolls fully out of view goes with it. In Chrome 144 and later, a layer that a scroll carries past the viewport edge returns inside the gutter once scrolling stops; Chrome 134 to 143 leave it there until it reopens. A layer that flipped to its other side keeps that side while it fits.
+- `ListInput` leaves room for the full width of a start reorder handle's touch target. The first field can sit slightly farther from the handle on touch screens, so it no longer covers the edge of the target.
+- On a device whose primary pointer is fine, such as a desktop or a touch-screen laptop, a List link row (`ListItem` with `href`) follows its link on a mouse, pen or finger click in its padding or on non-interactive end content, instead of only from its label, and inside a clickable card that click follows the row's link instead of activating the card. Under a coarse primary pointer, such as a phone or tablet, every pointer's click there already did. A control in the row keeps its own click.
+  Reported by @duytbp.
+- TabMenu, TopNavMenu, the BreadcrumbItem menu and NavHeadingMenu ignore an auto-repeated Enter or Space on an item that runs an action, picks an option or follows a link, as DropdownMenu and ContextMenu items do. Holding the key that opened the menu no longer activates such a first item.
+- A keyboard shortcut an app registers with `useHotkeys`, such as `mod+k` for a command palette, no longer fires behind an open modal layer: a Dialog, a Drawer or BottomSheet with a scrim, a Lightbox or MobileNav, or a menu or popover shown as a bottom sheet. People pressing it while a dialog is open stay in the dialog instead of opening something they cannot reach. Shortcuts registered inside the topmost modal layer still fire. Menus and popovers in their anchored presentation, tooltips and hover cards don't hold page shortcuts, so nothing changes for them. Apps that passed `isDisabled: isModalOpen` to get this can drop it.
+- RadioList with an empty `value`: in Chromium, Tab into the group lands on the first radio and Shift+Tab on the last, also after an earlier visit left focus on the other end.
+- Reduced motion: with the Reduce Motion setting on, a change that cross-fades under a finger now cross-fades the same way under a mouse, a trackpad or a pen, instead of changing at once: popover, menu and tooltip entrances, Dialog's entrance, BottomSheet, SegmentedControl's selection, the card overlays, the pager, the date wheels, the side nav rail and animated layout. Toast's card now fades in and out where it is on every pointer, and a pinned Table column's edge shadow keeps its short fade with a mouse too. Values that change in place, such as a progress fill, and hover and selection colors still apply at once. A dialog's close, and with a mouse the close of a popover, a dropdown or context menu, a tooltip, a hover card, or the menu of a Selector, ComplexSelector, MultiSelector or Tokenizer, Switch's thumb after a click or a key, a TreeList's expand and collapse without an `animatedLayout` handle, Lightbox's page change from Previous, Next or an arrow key, and a List's reorder-mode move or a row still settling when a drag is cancelled still change at once.
+- Selector's list, opened over its selected option, now stays on screen after a vertical page scroll: the layer holds it at the viewport's top or bottom gutter in Chrome 144 and later (Chrome 134 to 143 can leave it cut off until it reopens). Unlike other anchored layers, it does not follow a trigger that scrolls fully out of view above or below, and it does not flip to the other side: it slides up or down inside the room the viewport leaves. Sideways it follows its trigger, as other anchored layers do. `useSelectedItemOffset` is unchanged.
+- A press on a ghost or secondary `Selector`, `MultiSelector` or `ComplexSelector` trigger no longer shrinks it. The press shows as the shared pressed tint, the same for a finger, a mouse and a pen.
+- Skeleton renders a `span` that lays out as a block, so a placeholder inside a line of text no longer breaks the paragraph around it in server-rendered pages. Its size, paint, and pulse are unchanged, and themes still target it as `skeleton`. CSS written against the `div` element itself no longer matches it, and CSS written against `span` elements now does. `SkeletonProps` and its `ref` are now typed for the `span` it renders (`HTMLSpanElement`), so code that spreads them onto a `div` needs its type updated.
+- A range Slider with a decimal `step` and `minStepsBetweenThumbs` rounds the limit that gap sets to the larger of the other thumb's decimals and the step's plus `minStepsBetweenThumbs`'s, when that is 20 or fewer. With `step={0.1}` and a two-step gap below `0.7`, `onChange`, `onChangeEnd` and `aria-valuemax` now get `0.5`, not `0.49999999999999994`.
+- Stack, Center: a full-bleed child inside a padded Stack or Center (such as a full-bleed Divider) now stops at its container's content edge. It no longer pulls by an outer Card's or Section's padding and reaches into the Stack's or Center's padding. Inside a padded Stack or Center, a Table's edge cells keep their density padding, as outside a container.
+- A Table given `useTableRowsVirtualization`, alone or beside `useTableColumnsVirtualization`, keeps the height its parent gives it when its rows fall back to full rendering, for example for wrapped text. The fallback still renders every row, now in the Table's own scroll area inside that height. Before, the fallback sized the Table to all of its rows, so a sized parent had to scroll the whole Table or let it grow past. A columns capability alone, an invalid virtualization list, a caller-provided scroll wrapper and children mode are unchanged.
+- On a phone or tablet, a tap no longer leaves a hover style behind on a Table header's unsorted Sort or inactive Filter button, or a grouped, tree or expandable row's toggle. These hover styles now apply only where the primary input can hover, as Core's other hover styles do. With a mouse or trackpad, hover looks as before.
+- A Table given `useTableRowsVirtualization` warns once in development when its parent gives it no height and it has more rows than its first window, so its scroll area grows as tall as all of its rows and every row mounts. Give the Table's parent a height so windowing can bound the rows. A sized parent that leaves at least a pixel of the scroll area below its content, inside any horizontal scrollbar, does not warn, and rendering is unchanged.
+- TabList: a scrolling strip shows its scroll arrows on every device, touch screens included. Before, only a pointer that could hover saw them, so a person on a phone or tablet could reach hidden tabs only by swiping the strip.
+- A theme's `:hover` styles now apply only where the primary input can hover, the same way a theme's `:active` styles already follow the press model. Where the primary input cannot hover, such as on phones and most tablets, a theme's hover style no longer stays on the last control a finger tapped, and a mouse, trackpad or pen attached to such a device no longer shows theme hover. Where the primary input can hover, theme hover is unchanged. Every theme rule whose key contains `:hover`, such as `:focus-visible:hover`, compiles inside `@media (hover: hover)`. `astryx theme build --family` shares a rule inside the hover query between family members, as it shares other rules. To keep a style on touch screens, put it on the resting style or another state instead of `:hover`.
+- Thumbnail: pressing the Remove button no longer lights up the whole thumbnail with a mouse or a pen. Only the button shows its press, as on cards and rows. A press on the image, which opens it, still lights up the thumbnail.
+- Tooltip: the first hover or keyboard focus on a tooltip's trigger no longer throws in a DOM without layout, such as the jsdom that an app's unit tests run in. Since tooltips load their layer at the first intent, that first interaction called `document.elementFromPoint`, which jsdom does not have, and a window with no animation frames lacked `requestAnimationFrame` too. The trigger now skips both where they are missing.
+- On an unfolded iPhone Duo in Safari, the AppShell header, the sidenav-only phone top bar, a fullscreen Dialog, an anchored layer's top gutter and the toast viewport no longer clear Safari's compact top bar twice. In that state Safari reports a top safe-area inset although the page already starts below its bar, and Core no longer adds it there. Other devices, the folded Duo, and a page with Safari's full bar keep their top inset. No action is needed.
+- A theme-added `StatusDot` variant that the active theme does not paint now draws as the `neutral` dot, and a theme-added `Divider` variant as the `subtle` line, instead of an invisible dot or line. The requested value is still reflected, so a theme rule for it keeps its paint. For a `StatusDot`, a tone whose theme paints only its plate now takes `neutral`'s ink.
+- `useAnnounceRenderedText` no longer reads `document` while rendering, so components that use it, such as Selector, Typeahead, ChatComposer and Spinner, no longer throw from it where there is no `document`, such as react-test-renderer or another non-DOM client renderer. A render with no document counts as part of the page's first load.
+
+#### Performance
+
+- Core formats its translated messages with a small built-in ICU MessageFormat formatter instead of `intl-messageformat`, so a page that uses Core's translated components loads about 6.5 KB (gzip) less JavaScript. Messages format the same: the shipped catalogs of all 31 locales give identical output. For messages an app supplies, Core supports a stated subset of ICU MessageFormat 1, which formats as `intl-messageformat` does for string, number and bigint values (and `Date` values in `date` and `time` arguments) and a valid BCP 47 locale: simple arguments, `number` with no style, `integer`, `percent` and the common skeleton tokens, `date` and `time` with no style or a named style, `plural`, `selectordinal` and `select`, `#`, `offset:`, tags and apostrophe quoting. Two things change for every message: a tag function's result, and a simple argument that is not a string or number, come back as text (`null`, `undefined` and `false` as empty text, a tag's array joined with no separator, anything else as its `String()` text), so a tag function that returns a React element now gives `[object Object]` where `intl-messageformat` returned the element; a value `String()` cannot convert, such as an object with no prototype, throws a `TypeError`. One exception to that match: `date` and `time` arguments use the Gregorian calendar whatever the locale's calendar, as Core's own date components do, where `intl-messageformat` follows the locale's calendar. The message syntax itself (names, keys, white space, offsets, tags and quoting) reads as `intl-messageformat` reads it. Outside the subset, other number skeleton tokens and date and time skeletons may format differently; an unread skeleton token is left out and warns once in development. Core's own catalogs use only simple, `number`, `plural`, `select`, `#` and apostrophe quoting.
+- Under a finger, touch hit areas no longer watch the page. Each control's invisible band grows toward 44 px in CSS, and a group's members share the gap between them at its middle. Nothing measures before a press. At a tap, another control's visible box under the finger, inside the pressed control's own container (a link, button, form field, media player with controls, editable region, or element with an interactive role or a `tabindex`, HTML or SVG, that the browser hit-tests in the same document, outside any shadow root that does not hold the band's control) wins over a band; a tap a band hands on to the field under the finger does not place the caret at the tap point. A tap on the visible box of a natively disabled control (such as a disabled button) does nothing, as it does without the band. A control styled `pointer-events: none` (such as a disabled Link), one in an `inert` subtree, or one inside a shadow root that does not hold the band, or inside an iframe, is not seen, so a neighbouring band can take a tap on it. In empty space where bands overlap, the control whose box is nearest the finger, among the controls inside the pressed control's own container, takes the tap. A control in a list row's end slot grows no taller, so the row takes the taps above and below it. A page with many touch controls reads no layout and starts no observer for them while it loads or scrolls.
+- A Toast page loads a little less JavaScript: the toast's card names the side it takes on a dark page directly on its internal media surface, without a context provider. Toasts look and behave as before.
+- `MediaTheme` applies its side through an internal surface that measures nothing, and `Toast` renders that surface with the side it resolves for its card, so a Toast page loads about 80 B gzip less JavaScript than with `MediaTheme`. `MediaTheme` behaves as before.
+- A DropdownMenu, or a Popover whose trigger is a child element or an `anchorRef`, shown as a bottom sheet no longer downloads its sheet when the page renders. The sheet loads at the trigger's first intent: a mouse or pen entering it, any pointer down, focus, or an open. On a compact touch screen it also loads once the page has loaded and gone idle, so a first tap opens the sheet as fast as before. A Popover with a render-function trigger still loads its sheet at render.
+- Tooltip: a tooltip's layer code now loads at the trigger's first hover, focus, tap or open request instead of with the page. The trigger keeps its ids and its hidden description from the first render, so assistive technology reads the description on the first focus as before, and the loaded layer answers the interaction that loaded it. Pages that only render Button, IconButton or Link load about 17–20 KB gzip less JavaScript at first. Nothing changes in the `Tooltip` or `useTooltip` API.
+
+#### Documentation
+
+- Selector and MultiSelector: a source comment now names what the read-only close keeps in step, the layer's open state and the browser's top layer. No behavior change.
+- StatusDot's usage guidance no longer says a dot must always sit next to a visible text label: a different `icon` per status, or the surrounding UI, also gives the status a non-color mark.
+- Text's docs say that truncated text shows its full text in a tooltip on hover or tap unless `hasTruncateTooltip` is `false`, that `hasCapsize` renders `block` and otherwise `maxLines` above 1 renders a line-clamp box and `maxLines={1}` renders `block`, and they list the `ref` prop, so `astryx component Text` and the docsite match what Text renders.
+- Toast: the `onHide` option's description says it runs once when the toast is dismissed, with the reason, and that a toast a `uniqueID` overwrite replaces reports nothing. It said the callback runs when the toast is removed.
+- `useTheme`'s `token(name)` and `tokens`, and `resolveThemeTokens`, now say that a theme's `localTokens` are left out of what they return: a local token resolves the references that use it, but app code reads no value for it.
+
+#### Other Changes
+
+- Remove comments in Core's BottomSheet, DateInput and Layer that restate the code. No behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @AKnassa
+- @astracat-bot
+- @cixzhang
+- @dante01yoon
+- @duytbp
+- @humbertovirtudes
+- @light-merlin-dark
+- @rubyycheung
+
+---
+
+# 0.7.33
+
+#### New Features
+
+- Add `--color-border-control` theme variable to Tailwind bridge (#15034)
+- FileInput: add family-aligned `size` prop (#5941)
+  `FileInput` now exposes the input-field family's `size` concept (`sm`, `md`, `lg`). In input mode the row height matches same-size single-line inputs; dropzone mode keeps its own geometry. Without `size`, it follows the nearest size provider (`SizeProvider`, `Toolbar`, `ButtonGroup`, `InputGroup`, or SideNav's footer and action slots), else `md`. An unset FileInput inside a provider was 32 px tall (`md`) and now takes the provider's size; pass `size="md"` to keep 32 px. Both modes now carry `data-size`.
+- RadioList takes `isClearable`: a click, a tap or Space on the checked radio clears the group and `onChange` receives `null`. The arrow keys, Enter and focus never clear, the group stays a radio group, and after a clear its radios are one Tab stop. A held Space clears once, and in a clearable SelectableCardGroup too. Without `isClearable`, nothing changes: `RadioListProps`, the component's own props type and `RadioListContextValue` keep their string-only shapes.
+- SelectableCard draws an indicator at its start: the theme's radio in a single-choice card group, its checkbox otherwise, hidden from assistive technology (the card's input keeps the role, name and state). `renderIndicator` draws another one. Its first argument is `state` and `isDisabled`, the props Core's `RadioIndicator` and `CheckboxIndicator` take, so `renderIndicator={props => <RadioIndicator {...props} />}` works as is; its second is `inputType` and `defaultIndicator`. The new `SelectableCardIndicatorState`, rendered inside it, adds the card's `isHovered`, `isFocused` and `index`, such as for a number badge that becomes the radio on hover; a page that does not import it pays nothing for that tracking. The CLI adds two template blocks, `SelectableCardRadioIndicator` and `SelectableCardCheckboxIndicator`, that pass `renderIndicator`'s first argument to Core's `RadioIndicator` and `CheckboxIndicator`.
+  Old look: a card showed its selection only through its ring. New look: every card also draws the theme's radio or checkbox at its start, before its content. To keep the old look, pass `renderIndicator={() => null}`.
+- Table: a new `accessibility` prop takes one accessibility module, a plain `{mode, plugin}` object whose mode is `grid` or `treeGrid`. Table picks one module per render: the prop's module, else `null` for the native table, else the first default module a plugin gives, else the native table. The module's plugin runs after every named plugin, column transform included, and only while Table admits it: data mode, a flat row model, no row windowing, no `role` of your own, and an `idKey` that gives every row a unique key, which Table checks privately so row keys and their status do not change. Otherwise, and for a tree grid module until a plugin gives it tree facts, the table stays native. Plugins gain an optional `accessibility` field (a default module, and whether their rows allow multiple selection), and `TableRenderContext` gains `accessibility`, the mode in effect. A change to another mode or runtime remounts the table. In development, Table warns for a malformed module, for plugin defaults of different modes, for a module the caller passes that stays inert in data mode, and for an active module without an accessible name. Tables without a module render as before. The grid and tree grid modules follow separately.
+
+#### Fixes
+
+- ClickableCard, SelectableCard, Item and Token: a held Space key on a ClickableCard's or Token's own button, an `onClick` Item's action button outside a menu, or a SelectableCard's checkbox or radio, except a checked radio card that clears, now paints its press on the whole card, row or token until the key comes up, as a mouse press does. A control inside it, an Item row's delegated control included, still paints only itself, and a checked radio card that clears on Space acts at key down and paints nothing. A row inside a menu, such as a DropdownMenu or ContextMenu bottom-sheet row, keeps the menu's own highlight.
+- HoverCard: when the caller closes a card (`isOpen={false}`) or Escape closes it while focus is inside it, and the trigger cannot take focus at that moment (natively disabled, hidden or removed), the close no longer swallows the next trigger focus. After Escape, or once the caller lets go of `isOpen`, that focus opens the card again.
+- HoverCard: inside a shadow root, Escape from the card closes it and returns focus to the trigger, and focus moving from the trigger into the card keeps it open. The hook found the card in the document, where a card in a shadow root is not.
+- An `Item` with no `role` whose root is your link component (`as` with `href`) now shows the focus ring on that link under keyboard focus, enabled or disabled. Before, the row drew no focus indicator for it.
+- On iPhone Safari, a first tap on a TextInput, TextArea or NumberInput's padding or border focuses the field without the browser scrolling or panning the page; Core reveals it instead.
+- Inline Code, the chat composer's text and a pasted-text preview wrap long words with `overflow-wrap: anywhere` instead of the deprecated `word-break: break-word`. With default styling they wrap the same way as before.
+  Migration for Code a caller styles or fills: a `word-break: normal` set on Code (through `xstyle`, `style` or `className`) no longer keeps a long token whole; set `overflow-wrap: break-word` instead. An `overflow-wrap` set on Code now takes effect. An element inside Code that sets its own `overflow-wrap`, such as inline Markdown, now keeps a long token whole and can widen its column.
+- Table and CodeBlock: a viewport that hides content sideways now fades its hidden edges the same way on every device, as Tokenizer's grouped strip already did. Desktop users with a mouse or trackpad see the fade too, so they can tell there is more to scroll. A classic scrollbar stays crisp under the fade.
+- A horizontal Slider in a container that sizes to its content (a flex row that sizes its items to their content, an inline box, a Popover) now gives its track a preferred width: the default width of a text field's box in your theme (from the theme's shared input padding; a theme that pads text fields through its own text-input rule is not matched), instead of shrinking to the width of its label with a track too short to use. A wider label still widens it, and a narrower container still shrinks it. It adds no minimum width: a container with its own size keeps that size, and the Slider fills it, as in block layout; in a narrow row the Slider shares the row's shrink with the items beside it, and a row that wraps its items wraps them sooner and grows taller, as with a text field. Where a row's items cannot shrink (`flex: none`, or inline items that cannot wrap), the row grows with the Slider, as it does with a text field, and can overflow. Pass `width` to keep the old size.
+- A labelled Spinner is now one progressbar: the outer element carries `role="progressbar"`, with the ring and the label inside it, so the caller's `aria-labelledby`, `aria-describedby` and other `aria-*` props name and describe it (WCAG 2.2 SC 4.1.2, Name, Role, Value). A string label is its `aria-label` unless the app names the Spinner, and then its visible text is not read a second time; when the app names the Spinner, the label's text stays readable. The caller's `aria-hidden` hides the whole Spinner, label included, and a caller `role` replaces `progressbar`, as it does without a label. A label of `false`, `true`, or an empty or blank string renders as no label. A test that found a labelled Spinner's progressbar inside its outer element now finds the outer element.
+- A StackItem with no `size` now carries `data-size="static"`, the size it already lays out at, so a theme's `stack-item` selector for `static` reaches it.
+- StatusDot: a standalone dot with a tooltip is now a focus stop, so keyboard users can reach its tooltip, and a click on it still reaches its container. Inside an Astryx control, such as a Button, Link, tab, menu item, option, or tree item, the dot adds no focus stop and its tooltip text joins that control's accessible name, so screen readers hear the status with the control. A control named by `aria-label` or by other text, such as a Button whose children differ from its `label`, a Link with `label`, a TreeList row (named by its label) or a Selector trigger (named by its field label), takes no name from its content, so the app includes the status in that name.
+- In a field with a status, focusing its clear, calendar, stepper or status button no longer also lights up the whole field: only the field's own input, text area or trigger draws the field's focus ring. A Typeahead that shows its value draws it while its value token has focus. This applies to TextInput, TextArea, NumberInput, Typeahead, Selector, MultiSelector, Tokenizer, PowerSearch, DateInput, DateRangeInput, DateTimeInput and TimeInput, in every presentation. Every theme keeps its status border, focus ring and forced-colors Highlight border. A field placed inside another field, such as a Selector in a Tokenizer's `endContent`, draws only its own focus paint. A custom field built on the exported status styles is unchanged.
+- Stepper's separated progress bars now expose their disabled state to themes, so a disabled step's bar can be painted differently from an enabled bar.
+- Tab: when the person asks for reduced motion, a tab's label color now changes at once with every pointer, and its hover fill and the onset of its press fill change at once with a mouse or trackpad. Before, these colors faded over the fast duration. The selected indicator keeps its cross-fade, now never longer than 200 ms, and a touch press still fades out on release. A disabled tab (`aria-disabled="true"`) now carries `data-disabled` on its `tab` theming target, so a theme can style the disabled state there, as it already can selection. Nothing else changes.
+- Timestamp: a tap on a linked timestamp follows the link and opens no hover card, also when the tap comes before the card has loaded. Before, the card opened over the page as soon as it loaded, because the tap had focused the link. Keyboard or mouse focus on the link still opens the card when it loads.
+- `Timestamp` with `format="relative"` counts past days in local calendar days once an instant is at least 24 hours old (up to 29 days), so "yesterday" means the previous calendar day: an instant two calendar days back reads "2 days ago" even when it is less than 48 hours old, and on a 25-hour day an instant over 24 hours old from earlier the same day reads "24 hours ago". Instants under 24 hours old still read in hours. The compact form is unchanged.
+
+#### Performance
+
+- An AppShell with `height="fill"` checks whether main overflows in a task after the browser paints, not in a frame callback, so the check no longer lays out the frame's changes before the browser does. Main still becomes a keyboard stop exactly while it scrolls.
+- Inside a section that `content-visibility: auto` skips, touch hit-area measurement now reads the bounds of a control only when the browser's default `checkVisibility()` reports it as not rendered (for example `display: none`), and leaves out every other control there (for example one that `visibility: hidden` or `opacity: 0` hides). Measuring a visible control no longer lays out deferred content for the controls it leaves out; one style check per skipped control still runs. Reading a control that is still read can lay out its section, as before. Controls outside skipped sections are read as before, and browsers without `checkVisibility()` read every control. The pass measures again when a skipped section starts to render.
+- Truncated text in Text, Heading and table cells loads its tooltip's code on the first hover, tap or keyboard focus. A truncating table header or a Button label loads its cut-text code on the first keyboard focus, then shows the full text only when it is cut. Neither preloads after the page's first paint any more, so a page where nobody hovers, taps or keyboard-focuses these controls no longer loads that code; the first tooltip can take a moment to appear.
+
+#### Documentation
+
+- MultiSelector: the docs give `false` as the default of `hasSelectAll`, `hasSearch`, `isDisabled`, `isLabelHidden`, `isOptional`, `isRequired` and `isLoading`.
+- Selector: the `placeholder` and `searchPlaceholder` defaults are given as they render, "Select…" and "Search…", with one ellipsis character.
+- TableSelectionToolbar's select-all-matching example passes `getIsIndeterminate`, so the header checkbox shows a partly selected page as partly checked, and it notes that the app owns and localizes the count label it passes through `renderSelectionLabel`.
+- TextArea's docs say the character counter sits at the bottom end corner, so it follows the reading direction, that screen readers hear the count once when the text enters the last 20% of the limit and once when it passes it, and that `changeAction` does not run when `onChange` calls `preventDefault`, so `astryx component TextArea` and the docsite match what TextArea does.
+
+#### Other Changes
+
+- Internal: Core's character splitter can return the whole text as one unit on a runtime without `Intl.Segmenter`, and an internal entry carries it, with whether it splits by grapheme, for Charts. Lint allows the entry in Core, Lab and Charts. `characterCount`, `firstCharacter` and `truncateCharacters` are unchanged, and apps import nothing new.
+- useKeyboardHint's note on the Effect that closes the hint when its widget becomes disabled now gives the two reasons it must be an Effect that the note left out: the widget becomes disabled through a prop, with no event the hook receives, and CSS cannot close a native popover. Nothing changes for people.
+- Remove comments in Core's shared hooks that restate the code. No behavior change.
+- Internal: Switch and CheckboxInput drop an unused `description` style and the token imports only it used. FieldLabel styles the description, so a consumer sees no change.
+- TabList registers its resize observation from the strip's ref callback, in place of a layout effect. A mounted TabList whose `role` changes to or from `"tablist"` now keeps revealing the selected tab when the strip resizes; before, it stopped.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cheema-corellian
+- @cixzhang
+- @corydeppen
+- @humbertovirtudes
+- @josephfarina
+- @korkt-kim
+- @lumpen-mya
+- @marie-lucas
+- @rubyycheung
+- @sunven
+- @TheAgencyMGE
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- Collapsible: an item that opens or closes beside a moving neighbour, as in a single-open group, keeps its moving edge on the next item from the first moment. Before, an opening item's content could start to show before the next item moved, running up to 4 px into the space above it, and a closing item's content could start to hide before the next item arrived, for up to one frame (each open on a 120 Hz screen, or after a stall).
+- ChatComposer with `elevation="none"`: keyboard focus on Send, or on a button or other non-text control in a header, footer or send slot whose focus is not inside a shadow root, now shows only that control's focus ring. The composer's inner ring no longer shows beside it. A click on a control looks as before, and a custom editor keeps its ring.
+- ChatComposer with `elevation="none"`: keyboard focus in the editor now shows one focus ring, the shared ring around the composer. The thick inner ring no longer shows beside it. A click in the editor still shows the inner ring and the accent border, as before.
+- DropdownMenu and MoreMenu: the Button trigger sets `aria-controls` only while its menu is open, and removes it when the menu closes. Before, a closed trigger still named the hidden menu, or with a header or footer the hidden popover. A `renderTrigger` control still receives `aria-controls` in its props. A test that finds a closed menu through a Button trigger's `aria-controls` now finds none; find it by its role instead.
+- Focus traps in Dialog, Drawer, Popover and the other layers that hold focus no longer count a control that a disabled `<fieldset>` disables, or one inside an ancestor that does not display, as a place keyboard focus can go, and a DropdownMenu's header and footer no longer count a fieldset-disabled control. Tab at a trapped layer's edge now wraps from the control that really is last or first.
+- Focus traps, a DropdownMenu's header and footer, focus return, and a bottom sheet's first focus and autofocus field now read one check for whether a control is rendered. In every browser, focus traps, menu headers and footers, SideNav and focus return's first stop no longer stop on a `visibility: collapse` control, and a bottom sheet's first focus and its autofocus field skip a `visibility: hidden` or `visibility: collapse` control, which the browser cannot focus. In a browser without `checkVisibility()`, focus traps, a bottom sheet's first focus and autofocus field, and focus return skip a control inside an ancestor that does not display.
+- A disabled Item whose root is a link that renders a plain anchor (`as` a link component, with `href`) stays in the keyboard tab order. It takes `aria-disabled`, and the link role when the caller gives no role of its own; it goes nowhere, and keeps focus when it becomes disabled while focused. A caller's `tabIndex` still decides its place.
+- TabMenu, TopNavMenu, and the TopNav and SideNav heading menus: on a touch screen, a finger's or a pen's tap outside the open menu, its trigger and any closed shadow root that holds it closes the menu at its lift, and a button, link or other control beneath it in the menu's document, outside such a shadow root, that acts on a click no longer gets the tap, as with DropdownMenu's touch presentation. A control that acts on the touch itself, such as a range input or a select, still can. A pan outside still scrolls the page, and a mouse click outside works as before. ContextMenu is not covered yet.
+- Selector, MultiSelector and ComplexSelector: with Reduce Motion on, a ghost or secondary trigger no longer shrinks when pressed, as Button already does. The press still shows through the trigger's fill.
+- `Thumbnail`: keyboard focus on the open or remove button now shows the label tooltip, and while the open button can act, a tap on it, or on the remove button beside it, only performs that action.
+- TimeInput: inside an InputGroup with `statusVariant="tooltip"`, the field's own status message now describes the typed or native field, so a screen reader reads it with the field, not only once when it appears. A focused, empty field that becomes disabled now drops the format hint at once and shows its placeholder, and one that becomes enabled shows the hint at once.
+- `Timer`: an elapsed reading takes its locale's direction, so on a right-to-left page a reading in a left-to-right locale keeps its order (`34 Sek.` no longer reads `.Sek 34`), and on a left-to-right page an Arabic or Hebrew reading keeps its order too.
+- Timestamp: `system_date_time` keeps its date before its time on a right-to-left page, as in `2026-03-21 14:51:00`. The other `system_*` formats and `unix_seconds` already read in order and now carry `dir="ltr"` as well. Each hover card value takes the direction of its own format: text the locale writes takes the locale's direction, and an ISO or Unix-seconds value reads left to right. A caller's `dir` on the timestamp still wins, and alignment follows the page.
+- Timestamp: the timestamp's own text, when the locale writes it, now keeps its character order on a page of the other direction: a German date on a right-to-left page and an Arabic, Hebrew or Persian date on a left-to-right page no longer reorder. For text the locale writes, the time element takes the locale's direction; a caller's `dir` wins, and alignment follows the page. The hover card's rows and the `system_*` and `unix_seconds` formats are unchanged.
+
+#### Other Changes
+
+- Core is compiled with StyleX 0.19.2. Class names and styles are unchanged, and it still works with `@stylexjs/stylex` 0.19.0 and later.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+#### Fixes
+
+- ChatComposerInput hides its placeholder and reports the value when text arrives without an input event.
+- ChatLayout and useChatStreamScroll keep a reader who scrolls away just after the transcript opens where they are. The opening frame no longer moves them back to the newest message.
+- CodeDiff: a line number underlines on hover only where the device's main pointer can hover, so on a phone or tablet a tap no longer leaves the tapped number underlined. A mouse or trackpad still underlines it on hover where it is the main pointer.
+- DropdownMenu cancels obsolete initial-focus work after close, unmount or reopen.
+- A translated message with no values now reads its apostrophe quoting as ICU MessageFormat does: an app override such as `Don''t save` shows "Don't save", and a quoted brace shows the brace. A message with no apostrophe is still returned as written.
+- In Firefox, a Popover or HoverCard placed above or below its trigger keeps its start or end alignment in a right-to-left region on a left-to-right page.
+- A spring retarget made in a later task, before an on-time frame (within 34 ms) that commits an earlier retarget of the same property, now starts from where the screen shows the element, unless the call sets its own start time. Before, it started from the earlier retarget's curve, which never reached the screen, so a moving element could step backward for one frame, such as a Switch thumb turned back mid-travel on a busy page.
+- `SelectableCardGroup`'s `selectable-card-group` theme target now reflects a disabled group as `data-disabled="disabled"`, so a theme can style a disabled group's layout element. No shipped theme styles it, so nothing changes on screen.
+- Thumbnail: the remove button takes presses across 24 by 24 px for every pointer (it was 20 by 20 with a mouse); a caller `role` no longer replaces the thumbnail's group role; and a disabled thumbnail reflects `data-disabled` on its `thumbnail` target, so a theme can style it.
+- A disabled Tokenizer in its bottom-sheet presentation now shows the field's focus ring when a keyboard user tabs to it, as the inline field does. Under forced colors its border stays GrayText at rest and turns Highlight on keyboard focus.
+- Tooltip: while a tooltip that a hover opened is still open, and keyboard focus has not reached its trigger since, moving the pointer to another tooltip's trigger in the same document opens it at once, instead of waiting the show delay again. The first tooltip closes unless it is controlled or pinned. Once no such tooltip is open, the next one waits the delay as before. Thanks to @SemihSan for the approach.
+
+#### Other Changes
+
+- Source comments in Core components A to L, except Layer and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; lint-directive reasons and the JSDoc notes that mark a retired API keep theirs. Published files change only in comment text; no behavior change.
+- Source comments in Core components Markdown to VisuallyHidden, except MultiSelector, Tokenizer, Typeahead and the other folders separate cleanups cover, drop pull request, issue and date citations, and record and claim citations once a record holds the link. A citation no record can hold, or whose bare id could name more than one record, stays in its comment, and so does a held citation that shares that comment; JSDoc notes that mark a retired API keep their text. No behavior, type or API change; published declaration maps shift where comment edits move lines.
+- A source comment in Core motion drops one decision date. Published files change only in comment text; no behavior change.
+- Source comments in Core's theme, Layer, utils and hooks folders drop their pull request and issue citations, and most of their whole-record citations. Published files change only in comment text and in the declaration maps that shift with it; no behavior change.
+- Source comments in Core's Tokenizer, Typeahead and MultiSelector drop most of their record, claim, pull request and date citations. No behavior, type or API change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @korkt-kim
+- @SemihSan
+- @sneamonitakis
+- @sontoriyama
+
+---
+
+# 0.7.30
+
+#### New Components
+
+- Core adds `CodeDiff`, imported from `@astryxdesign/core/CodeDiff` or the package root together with `splitUnifiedDiff` and the `CodeDiffSource`, `CodeDiffLineRef` and value types. CodeDiff shows a read-only, syntax-highlighted diff of one file in unified or split view, from one `source`: two versions of the file (`{before, after}`, `null` for an added or deleted side) or one file's unified diff (`{patch}`, the text `git diff` prints, read as written). CodeDiff diffs again only when a source field changes. `splitUnifiedDiff(text)` splits a whole `git diff` into one entry per file, with its kind of change and added and removed line counts, and each entry is a source as it stands: `<CodeDiff source={file} />`. CodeDiff has review annotation rows under any line, optional line-number buttons, and folds for a change too large to show line by line. Every changed line reads as added or removed without colour, also under forced colours. Every code and diff-marking colour in the hunk area comes from CodeBlock's syntax-theme slots, so each syntax theme styles CodeDiff and a CodeBlock diff alike. When the file has a path, a file header above the hunks shows the path, a status token for an added, deleted, or renamed file, and the line counts when lines changed, and is a disclosure that starts open; `collapsible` takes the same `CollapsibleConfig` as Banner and Collapsible. `astryx template` lists its "Unified and split view" showcase and its "CodeDiff — Viewed files" example.
+  Upgrade: Lab's `DiffViewer`, `parseUnifiedDiff` and `createDiffFile` were removed. Use Core's `CodeDiff` in place of `DiffViewer`: pass `createDiffFile`'s two texts to CodeDiff as `source={{before, after}}`, and in place of `parseUnifiedDiff`, pass one file's diff as `source={{patch}}`, or split a whole diff with `splitUnifiedDiff` and pass each entry as `source`. A line ref now carries `kind` and `text` in place of `line` and `hunkIndex`.
+
+#### New Features
+
+- Selected SideNav and TopNav drawer links use semibold text (600) instead of medium (500). Unselected TopNav bar links, TopNav bar menu triggers, and unselected Segmented Control labels use regular text (400) instead of medium. Selected TopNav bar links and segments keep their semibold weight. Custom navigation items that compose `navItemStyles.selected` also change from medium to semibold. To keep the previous weights, set `xstyle` with the earlier `fontWeight` on each TopNav and Segmented Control item. For SideNav, set the earlier `fontWeight` on the `side-nav-item` target's selected state in your theme.
+
+#### Fixes
+
+- `BaseTypeahead` ignores clicks and taps on held results from an earlier query. Current results remain selectable while more results load.
+
+#### Performance
+
+- useToast: with a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), `useToast`'s first load no longer carries the runtime theme code (`Theme` and its rule generator). useToast no longer imports `Theme` or its rule generator. With those bundlers, the toast viewport brings the theme code when it loads, with the first toast or once the page is idle. With those bundlers, a page that uses toasts but renders no `Theme` loads about 21 KB gzip less JavaScript at first; esbuild keeps that re-export, so with esbuild the theme code still loads with the page. Nothing changes in the API or in how toasts look.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @ernestt
+- @rubyycheung
+- @xiezhenjia-meta
+
+---
+
+# 0.7.29
+
+#### Experimental APIs
+
+- Adds two English catalog messages, "Bottom axis: {title}" and "Left axis: {title}", that the canary charts package reads in a chart's accessible description for its axis titles, so a locale can translate them.
+
+#### New Features
+
+- Table: a sortable column can put `data-*` attributes on its Sort button with `sortable: {buttonDataAttributes}`, such as a `data-testid` a test finds it by. The button keeps its own name, press handling and theme attributes.
+
+#### Fixes
+
+- Button: a press on the icon in a Button's leading `icon` slot targets the Button's content box, not the icon's `<svg>`, unless the icon takes pointer events back (the field clear button's glyph does, so it keeps its hover). When a theme maps each icon to its own component and a state change swaps the icon, a click handler or click logging that reads the press target after the swap still finds an element in the page. A theme's `:hover` style on an icon in a Button's leading slot no longer matches, and a handler, native `title` or Tooltip on the icon itself no longer gets the pointer unless the icon sets `pointer-events: auto`; style and handle the Button instead.
+- `TabMenu`: while its menu is open, a press on another tab in the strip that gives that tab focus leaves focus there. Before, the closing menu moved focus back to its trigger, away from the tab the person pressed. In Safari a pressed tab takes no focus, so there focus still returns to the trigger. Escape, choosing an option, and a press on the page that takes no focus still return focus to the trigger, and Tab still moves on from it.
+
+#### Documentation
+
+- The theme template's comment and Core's color-scale generator comment no longer list a 3:1 control edge among their contrast guarantees. Both say the generator tone-bumps `--color-border-control` toward 3:1 today, and that whether a rendered control needs a 3:1 edge is decided per control.
+
+#### Other Changes
+
+- Internal: the header of the `internal/line-clamp` entry says that Charts may import it too. A consumer sees no change.
+- Internal: sync the official Neutral palette table with the installed theme. Generated themes keep their existing border and muted-accent stops.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @marie-lucas
+- @nynexman4464
+- @rubyycheung
+
+---
+
+# 0.7.28
+
+#### Fixes
+
+- DateInput and DateTimeInput: a `value` whose date does not exist, such as `2026-02-30T14:30` or `2026-13-01`, no longer throws and blanks the page in the popover and native presentations, and in DateInput's bottom sheet. The field shows it as no value, the same as `undefined`, in every presentation, so DateTimeInput's bottom sheet, which showed only the time of such a value, now shows no time either. A date-time whose date exists and whose time does not parse still shows its date and no time.
+- DateRangeInput, DateInput and DateTimeInput: a range `start` or `end`, `min` or `max` that is a date string naming no real day, such as `2026-02-30`, no longer throws during render or when a picker opens. DateRangeInput shows such a range as no range, the same as `null`, and every field reads such a bound as no bound, in every presentation and calendar. A missing or non-string end or bound keeps today's behavior.
+- Tokenizer: once `maxEntries` is reached, text typed into the field no longer opens a popup that reads "No results found" while more choices match, and no "Create" entry is offered. The popup stays closed until an entry is removed.
+
+#### Documentation
+
+- The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.
+- TableRow's docs list its `xstyle` prop beside `children` and `isHeaderRow`: a list of StyleX styles applied after the Table's row styles, in English and Chinese, so `astryx component TableRow` and the docsite name it.
+- TableSelectionToolbar's docs say that the default count text, "{count} selected", comes from the localized catalog and formats the count for the locale, so `renderSelectionLabel` is for domain-specific copy, not for localization.
+
+#### Other Changes
+
+- Internal: Core adds an internal entry through which Charts reaches the direction helper for a label's own text. Lint allows the entry in Core, Lab and Charts. Apps import nothing new.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @marie-lucas
+- @nynexman4464
+
+---
+
+# 0.7.27
+
+#### New Features
+
+- Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.
+- Tooltip and useTooltip take `maxWidth`, the widest the tooltip grows before its content wraps. A number is pixels, and a string is a plain positive length, an unsigned number with no exponent, then a unit, such as `'24rem'`. The default stays 300 px. Any other value keeps the 300 px default: a number that is not positive and finite, or a string such as a percentage, a keyword, a function (`calc()`, `var()`), a zero or negative length, a number without a unit (`'384'`), or a unit the browser rejects (`'5foo'`).
+
+#### Fixes
+
+- DropdownMenu: checkbox and radio rows are now as tall as action and sub-menu rows at every menu size (28, 32 and 36 px for `sm`, `md` and `lg` with a fine pointer), so a menu that mixes them reads as one even list. The checkbox and radio indicators keep their size.
+- `PowerSearchFilterEditor`: when the editor opens with a custom value editor, an iframe that comes first now takes focus, and a control with the native `disabled` attribute and a `tabindex` is now skipped. Built-in value types are unchanged. Its props now have JSDoc, and its docs give the defaults of `saveButtonLabel` (the localized "Apply") and `isReadOnly` (`false`), say that only `edit` mode offers Delete, and not when read-only, that `onSave` receives `null` when Delete removes the filter, that `onCancel` runs when Cancel, or Escape pressed inside the editor, leaves it without saving, and that `timezoneID` defaults to the UTC day for a date-only value and to the viewer's zone for a date and time. The docs also say that PowerSearch's `maxOperatorMenuItems` and a typed opening query do not reach it. Nothing else changes for built-in value types.
+- SideNavHeading: in the expanded rail, the suite link (`superheadingHref`) above a heading with a menu takes the pointer across a taller area through a hit layer that grows upward from the link, toward the rail's edge. The link, its focus ring and the layout do not change. The area is 20.75 to 23 px tall in the neutral, chocolate, butter, stone and gothic themes; in butter, stone and gothic the link still misses the spacing WCAG 2.2 2.5.8 allows. The heading row takes the pointer where it meets the suite link, so the suite link's area never grows into it.
+- Slider reaches its explicit maximum when dragging or pressing the track endpoint, or pressing a mark at `max`, even when step rounding would select a lower value (for example, `min={0}`, `max={100}`, and `step={3}`).
+
+#### Documentation
+
+- AppShell's docs give `mobileNav` its full type, `false | MobileNavConfig | ReactNode`, in English and Chinese, so `astryx component AppShell` and the docsite name every value it accepts.
+- Three prop types in the component docs now match the source: CheckboxInput's `status` message is optional, Popover's `children` also takes a render function that receives the trigger props, and Markdown's `components` takes a partial map.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @JatinAggarwal04
+- @jiunshinn
+- @korkt-kim
+- @nynexman4464
+- @rubyycheung
+
+---
+
+# 0.7.26
+
+#### Fixes
+
+- Table column resize: a cancelled drag gives every resizable column the sizes it had before the drag, its declared width and floor, a saved width, or an earlier resize's width, and keeps a width written during the drag, by the app or a keyboard resize. Before, a cancel cleared every resizable column's sizes, so the columns fell to equal automatic widths and lost their floors.
+- `useFocusTrap` no longer pulls focus back in when you click outside after pressing Tab or Shift+Tab on its only tab stop. Before, the press wrapped focus to the control that already had it, and the next outside click was treated as a Tab escape.
+- InputGroup: an entry that a grouped DateInput, TimeInput, or NumberInput rejects now shows its message below the group, with the three exceptions this note names, so that rejection is identified in text and not by color alone (WCAG 2.2 1.4.1 Use of Color and 3.3.1 Error Identification). Before, a rejection inside an InputGroup set `aria-invalid` and was announced through the field's hidden alert; a sighted person saw at most a change of color, and no text. Now the group's status area shows the rejection's message as an `error` status: the row reflects `data-status="error"`, the row and each grouped input are described by the message, and the status announces it in place of the field's alert. Exception one: when more than one grouped field holds a rejection, only the first one in the group shows its message; each other one still sets `aria-invalid`, and its own alert announces it unless the status already announced it. When the first one clears, the status shows the next message and announces it, unless its words are the same. Exception two: a group `error` status with a message still shows in place of the field's message, and a rejection that starts under it is announced through the field's alert. A group `warning` or `success` status, or an `error` status without a message, no longer stays shown while a rejection stands: the rejection's message shows in its place and the group's own status returns when the rejection clears. Exception three: a grouped field's own `status` prop behaves as before, so where its `error` status with a message replaces the field's message in a standalone field, the group shows no message for that rejection. InputGroup's props, types, and exports do not change. No app code changes are needed.
+- RadioList: in a group with no value, a mouse, pen or touch press on an option's radio keeps focus on that radio. Before, a press on the radio of an option other than the first or last moved focus to the first option, which scrolled a long list back to the top and lost the press's click, so nothing was selected. Keyboard entry into an unselected group still lands on the first option, or the last on Shift+Tab.
+- TabList: a theme's tab padding written as a `padding` shorthand whose left and right match now sets the tab's selected indicator inset and TabList's edge inset, as `paddingInline` already did. A tab padding set only in a dark or light block now also sets TabList's edge inset in that mode; it already set the tab's own indicator. So under an outset value or `bleed`, the first and last labels reach the content line when the host's padding is at least that inset. A `paddingLeft` or `paddingRight`, or a shorthand whose left and right differ, still does not set them, and it clears what an earlier padding in the same block gave them. In another block, such as a dark-mode or selected-state block, the stop keeps the inset the theme's other padding gives it.
+
+#### Documentation
+
+- ListInput: the anatomy names the group that carries the `list-input` theming target, and the reorder handle entry says the handle can start the record and can always show, as the `reorderable` prop already allows.
+- TableHeader: the docs say to mark the header row `isHeaderRow`, so it takes no body-row stripe or hover.
+
+#### Other Changes
+
+- Under a theme with `reducedMotion: 'always'`, a press no longer scales Button or the Selector, MultiSelector and ComplexSelector triggers, and the TopNavMegaMenu panel no longer rises as it opens. No theme can set that option yet, so this changes nothing for anyone today.
+- Tab, TabMenu and TabList's edge treatment read one internal default tab inset instead of three copies of it. Nothing renders differently.
+- `useMediaQuery` reads the theme's reduced-motion signal, so once a theme can set `reducedMotion: 'always'`, a `(prefers-reduced-motion: reduce)` query matches under it, on the server too, and a `no-preference` query does not. No shipped theme sets it yet, so nothing changes for any app today.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @lumpen-mya
+- @nynexman4464
+
+---
+
+# 0.7.25
+
+#### New Features
+
+- Promote `ListInput` to Core, imported from `@astryxdesign/core/ListInput` or the package root, with its types `ListInputProps`, `ListInputChange`, `ListInputColumn`, `ListInputRenderContext`, and `ListInputValueContext`. ListInput edits a short, ordered collection of simple records: each record renders each column's `renderInput` control, Add appends a record from `createItem`, Remove deletes one, and `onChange` reports each change with an `add`, `update`, or `remove` descriptor. An add or a removal is announced once the controlled value applies it, and moves focus then unless the user has moved focus to another element in the list's document since (inside a shadow root, a move between its own controls is not seen). Pass an `animatedLayout` handle from `useAnimatedLayout` to animate adds and removals on the same shared layout motion as `List`; without one the list changes at once. For canary users of `@astryxdesign/lab`: Lab no longer exports `ListInput` or its types, so import them from `@astryxdesign/core` or `@astryxdesign/core/ListInput`. Lab's `ListInput` animated without a handle, so a caller that wants the motion passes one. Pass `reorderable={createReorderable({onReorder})}` to give each record a reorder handle; a move goes to `onReorder`, never to `onChange`. As the input fields that follow the shared input-field styling rule do, it takes no root `xstyle`, `className`, or `style`: `containerXstyle`, `containerClassName`, and `containerStyle` style the Field box, and `controlXstyle`, `controlClassName`, and `controlStyle` style the `role="group"` element that holds the records.
+
+#### Fixes
+
+- An enabled Field label draws in the secondary text colour again, as its description and the Optional or Required marker do; a disabled label keeps the disabled text colour. A recent release drew enabled labels in the primary text colour.
+- Item: an `onClick` or `href` row whose button or link is taller than its content, for example under app CSS that sets a minimum button height, now centers its label and description vertically in `align="center"` (#14492)
+- An overlay's position marker after its trigger no longer takes spacing, draws an empty chip, or adds page width or click area in a row whose app styles every child, such as `.row > * { display: inline-flex; padding: 4px 8px }`, in any layer, with or without `!important`, unless that rule also sets the marker's own box (its position, inset, size or visibility). Under an ancestor that creates a containing block for fixed elements (for example a transform, filter, perspective, `will-change` or `contain`), the marker is placed in that ancestor, so such a rule can still widen it. Before, the item after a trigger with a hover preview or a popover sat one gap further away than the others, beside an empty chip.
+- `PowerSearchToken`'s action and remove buttons are now named by all the text the token shows, its value included ("Status: is Open", "Remove Status: is Open"), so each button's name has the text its own token shows. In a locale whose token message puts the value first, the token shows that full text in one weight, as PowerSearch's own token does. Its JSDoc and docs now say what each prop does and how it differs from PowerSearch's own token.
+- Table: in Safari, while rows glide after a row's panel opens, a row's divider no longer steps 1 px between the pinned and the scrolling cells.
+
+#### Performance
+
+- Table, its plugins, and the date, time, menu, selector, typeahead, token and toolbar components it reaches import Core's internal utilities from their own modules instead of the `utils` index. A bundler that assigns modules to chunks by reachability, such as esbuild, then no longer counts the date utilities as reached from a table page. No behavior change.
+- A Table with pinned columns (`useTableStickyColumns`) no longer reads layout inside each commit of the component that calls the hook, while its scroll container holds the same table. There, two updates in one frame now lay the page out once instead of twice. The edge shadows and the pinned dividers are unchanged.
+- Toast: the toast viewport, its cards and the swipe load with the first toast, or once the page is idle, instead of with the page. With a bundler that drops the Toast entry's unused `ToastViewport` re-export (Vite and Rolldown, webpack, Turbopack), a page that calls `useToast` loads about 92 KB gzip less up front when it has no other layer code, and about 25 to 27 KB less on a typical app page; esbuild keeps that re-export, so with esbuild the viewport still loads with the page. A toast shown before the viewport loads waits and then shows. If the download fails, toasts show as plain text, announced once, until it loads (inside a Lightbox, a MobileNav or an app's own modal `<dialog>`, which supply no outlet, that text stays on the page behind the modal and its words reach only the page), and the next toast, a retry 1 s and 4 s later, or the network coming back loads it again; with a bundler that loads chunks as native modules (Vite, Rolldown), an older supported browser keeps toasts in that plain form until the page reloads, and a newer one recovers on the next toast. An older copy of Core whose viewport registers after such a failed download announces a waiting toast a second time.
+
+#### Documentation
+
+- DropdownMenuSubMenu: the drill-in docs name the close arrow as ArrowLeft, or ArrowRight in right-to-left, as the menu already behaves.
+
+#### Other Changes
+
+- Remove comments in Core's Table that restate the code, and review citations. No behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @AbdulNafay42
+- @cheema-corellian
+- @cixzhang
+- @ernestt
+- @josephfarina
+
+---
+
+# 0.7.24
+
+#### New Features
+
+- i18n: Astryx ships a Persian message catalog, `@astryxdesign/core/locales/fa-IR.json`. The other 29 shipped catalogs now cover every current string; before, most of them lacked the strings added since October, which fell back to English. With Persian shipped, a `Calendar` under a Persian locale shows the short weekday names ۱ش to ش in place of single letters.
+- `TableTreeRowMeta` takes optional `posInSet` and `setSize`: a tree row's 1-based position in, and the size of, its sibling group. `useTableTreeState` now supplies both, counted after `sortSiblings`, so a tree grid can tell assistive technology where each row sits. Nothing renders them yet, and row meta without them still works.
+
+#### Fixes
+
+- A highlighted `CommentPin` shows where keyboard focus is in forced colors, whatever palette the system uses. Before, its focus outline kept the theme's focus color: on a light page under a dark high-contrast palette it was dark gray on a black canvas (1.2:1), and on a dark page under a light palette light gray on white (1.1:1). It now takes the `Highlight` system color, the color the browser gives an unhighlighted pin's focus outline in forced colors. Nothing changes outside forced colors.
+- A part of a component that loads on demand no longer takes the whole app down when its import fails. Before, if the network dropped the code for Timestamp's details card, ProgressBar's mark tooltips, the bottom sheets of DropdownMenu, ContextMenu, Popover, Tokenizer and PowerSearch, or Item's swipe actions, React unmounted every component on the page. Now only that part is missing, and development builds warn once. A sheet that fails to load closes again, so its trigger keeps working, and the next press loads it again. ContextMenu instead gives that next right-click or long press to the browser's own menu or callout, and the one after loads the sheet again. The timestamp stays, and its next hover or focus loads the card again. A ProgressBar mark stays with its label; its tooltip comes back after a page reload. An Item row stays, and its swipe actions load again when the row mounts again.
+- MultiSelector: the open popup in the default popover is named by the field's `label`, so a screen reader hears the field's name, not the trigger's value text ("Select...") in Chromium or no name in WebKit.
+- `useScrollOverflow` commits an edge change in the scroll event itself. Before, on a busy page, a scroll arrow whose edge had just run out could stay for one more press, and that press reached neither the arrow nor the item under it. `Carousel`'s edge buttons now stop taking presses in the scroll event that runs their edge out.
+- A clickable `Step` in a horizontal `Stepper` with separated indicators now shows the press under a finger or a pen, as the other `Stepper` layouts do. Before, on a device whose main pointer is touch, a finger or pen press on it painted nothing, because its button was not part of the shared press feedback. In forced colors, a completed step's check now shows on its disc under both light and dark system palettes. Before, when the page's color mode and the system palette differed, the check took the same color as the disc (1:1 on a light page under a dark palette, 1.4:1 on a dark page under a light palette). Nothing else changes: only forced colors and finger or pen presses (and, on a device whose main pointer is touch, mouse and Space presses) are affected.
+- `TableCell`: a cell with context actions inside a `Table`, such as every cell in an expandable row, no longer adds the browser's default 1px cell padding around its content. In cells other than a row's first and last, its text now lines up with the column header and with rows that have no actions, and the right-click area spans the cell's full width.
+- Table: in Safari on iOS, opening a row's detail panel in a long table with `animatedLayout` no longer freezes the page for several seconds before the rows glide. Each moving cell now draws its own part of the row's divider during the glide.
+- Table: when the person asks for reduced motion, a row's hover fill, a pinned cell's copy of it, and the row-expansion toggle's color now change at once, and with a mouse or trackpad the pinned columns' edge shadow does too. On touch, the edge shadow keeps its short fade. Before, the fills and the toggle faded over the fast duration, and the edge shadow over 150 ms. Without reduced motion, nothing changes.
+- TabMenu: when the person asks for reduced motion, the trigger's label color, its hover fill and an option's hover fill now change at once. Before, they faded over the fast duration. The selected indicator now stays mounted and cross-fades when the selection moves to or from the menu: over the fast duration, and in 200 ms or less under reduced motion, where a part that appears or leaves keeps a short cross-fade. Before, it appeared and vanished at once. An unselected menu trigger now carries an unselected `tab-indicator` (no `data-selected`), as every Tab already does, so a theme that styles that target should key its paint on the `selected` state.
+- `DateInput` and `DateTimeInput` bottom sheets now open on the value's month on every open, with its day selected, or on today's month without a value. A value in a month outside `min` and `max` opens on the nearest bound's month with no day selected; a value in the bound's own month opens on that month. Before, a value that arrived or changed after mount could leave the sheet on its mount-time month, and a reopen showed the month the person last browsed to.
+
+#### Performance
+
+- TreeList: a TreeList with no `animatedLayout` handle no longer loads List's layout calls, about 0.2 KB gzip less JavaScript. Lists, and every handle `useAnimatedLayout` makes, are unchanged.
+
+#### Documentation
+
+- `ChatComposerInput`'s `onKeyDown` and `onPaste` rows type their parameters with React's events (`KeyboardEvent<HTMLDivElement>`; `ClipboardEvent<HTMLDivElement>` and `string`).
+- `DropdownMenu`, `Popover`, `NumberInput` and `Drawer` docs match their keyboard and focus behavior: ArrowUp opens an anchored menu on its last enabled row, a sheet popover's fallback close shows when Tab reaches it, `NumberInput`'s step describes the step grid and its edge cases, and the `Drawer` names hasAutoFocus for `TextInput`, `TextArea` and `NumberInput`. (#14764)
+- `DropdownMenu` and `ResizeHandle` each get a short usage example, so the default `astryx component` answer prints a Usage section for them though neither has a required prop. The first sentence of `DropdownMenu`'s `items` row says to pass `items` or compound `children`, not both, and `ResizeHandle`'s `resizable` row says the handle resizes nothing without it, so the CLI's one-sentence summary carries both. `Table`'s `scrollWrapper` row says that a wrapper of your own turns off windowing of rows and columns and loading more rows.
+- `InputClearButton` now has JSDoc with an example, and its `label`, `onClick` and `xstyle` docs say what the button does: the tooltip always shows the localized "Clear", so a label that contains that word, with the same capitalization, keeps the tooltip from also describing the button; Enter and Space call `onClick`; and `xstyle` takes a `stylex.create()` value. Nothing else changes.
+- The component docs and type comments for Resizable snaps, `Item` swipe Escape, the `Drawer` 640px breakpoint, `TimeInput` hasSeconds with native presentation and `DropdownMenu` adaptive presentation now describe the behavior the components have. (#14762)
+- `SelectableCardGroup`'s docs list its anatomy: the group label, the optional description, the group element that lays out the cards, and the cards, in the English, Chinese and dense docs.
+
+#### Other Changes
+
+- Internal: the headers of the `internal/shared-context` and `internal/committed-ref` entries say that Charts may import them too. A consumer sees no change.
+- The touch date fields' month pager measures its width and lands a far jump from ref callbacks, and the pager calls its title follower after it moves for each drag step, instead of four Effects. The title turns on the drag step that crosses half a month, as before; nothing changes for people.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @cr7yash
+- @imdreamrunner
+- @marie-lucas
+- @nynexman4464
+
+---
+
+# 0.7.23
+
+#### New Features
+
+- SelectableCardGroup takes `type="singleClearable"`: a single choice where a click, a tap or Space on the chosen card clears it and `onChange` receives `null`. Enter, the arrow keys and focus never clear, the group stays a radio group, and after a clear the cards are one Tab stop.
+- TabList: add `edge` with `padded`, `outset`, `outsetStart`, `outsetEnd` and `bleed`. `edge="outset"` puts the first tab label on the content line of the container around the TabList, and the last one too when the tabs reach the end of the row, so a tab bar lines up with the heading above it and the content below it. That holds when the container's padding is at least the tab's own inset; with less, the label moves only as far as that padding. The selected line moves with the label. The edge tabs keep their padding, so their hover, press and focus paint reaches into the container padding, while the TabList box and its `hasDivider` divider stay on the content line. Nothing else reaches past the edge tabs, so content beside the TabList stays clickable. `outsetStart` and `outsetEnd` do the same at one edge only: use `outsetStart` when other content comes after the tabs in the row, and `outsetEnd` when it comes before them. Outside a padded container, in a `layout="fill"` strip, in a toolbar and in a banner, the outset values place the tabs as before. `edge="bleed"` is the new name of `isFullBleed`, which still works and is deprecated (DEP-0019); run `astryx upgrade` to rename it. In a theme that sets `paddingInline`, `paddingInlineStart` or `paddingInlineEnd` on `tab` or `tab-menu`, two things change. The selected line now spans the label, with or without `edge`; before, it stayed 12px in from each side of the tab. Under the outset values, `bleed` and `isFullBleed`, the edge tabs move by the theme's padding, so their labels reach the content line when the container's padding is at least that padding; before, `isFullBleed` labels sat the theme padding less 12px off the line. A padding set only in a dark or light block sets the tab's own inset and selected line, but not how far the strip reaches, so under the outset values a wider one leaves its edge label the difference inside the line. Under the outset values, a state, size or `tab-menu` padding wider than the base `tab` padding moves its tab only as far as the base padding, so its label stays the difference inside the line. To choose another line inset, set `insetInline` on `tab-indicator`. A `paddingInline` of one or two values, `paddingInlineStart` and `paddingInlineEnd` set the insets that the line and the edge read, each side on its own; a `padding` shorthand moves the label, but the line and the edge keep the 12px inset. The default, `padded`, places the tabs as before.
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+- Field labels draw in the medium weight again. A recent release drew them semibold, which with Arial, Helvetica and Liberation Sans meant bold; CheckboxInput and Switch labels, which share the label style, change back too. With a font that has no medium face, such as Arial, a label draws in that font's regular face.
+- Item: a disabled row with a parent role, such as an option or menu item, no longer runs onClick when clicked. (#14648)
+- A `useLayer` layer in fixed mode now opens at its `x` and `y` coordinates on a page whose document is right to left (`<html dir="rtl">`) and inside a vertical writing mode. Before, the browser drew it against the viewport's right edge on a right-to-left document, and away from its coordinates in a vertical writing mode. Insets that a caller sets on the layer still apply. Charts' and Lab's `ChartTooltip` and Lab's `RadialTooltip` use this mode.
+- For a Selector or MultiSelector rendered in its own page's document, a tap on a container around its open list that takes focus but is no Tab stop, such as a dialog's content box, returns focus to the field also when the browser moves focus to the container after the list has closed, as it can on a busy device. When that container is the host of a closed shadow root that holds the Selector, or sits inside that root, such a tap leaves focus on the container, as before.
+- Table: `useTableStickyColumns` no longer turns off a children-mode Table's scroll edge fade. In children mode the hook pins no cell, so the edges now fade as they do with no plugin.
+- Theme docs: the theme READMEs, Core's Quick Start and `astryx docs use-a-theme` now say that the module `astryx theme add` generates already imports the theme's `theme.css` and `fonts.css`. Import them in your own stylesheet only when you wire the theme by hand, or when your toolchain cannot import CSS from a JavaScript module. An app that did both registered each font face twice.
+
+#### Performance
+
+- A built theme's media surfaces write the base re-declarations both sides share once, apart from font sizes, in one rule for both sides, where each side and each dark-page copy wrote its own full list. The restatements under adaptation queries keep their copy in each side rule and dark-page copy. Neutral's theme CSS is about 20 KB smaller (57.5 KB to 37.2 KB raw). Every surface still gets the same values, with `light-dark()` kept or lowered.
+
+#### Documentation
+
+- Chat, CommandPalette, CommentPin, ComplexSelector, ContextMenu, DateInput, DateRangeInput, DateTimeInput and Dialog docs now match the code, and useChatStreamScroll has a doc (#14650)
+- Core's component docs now list 36 props their code declares that the tables left out, and mark `required` as the code does for 14 more. Every Core doc the drift check can pair with its source now agrees with it; the check still lets a table leave out `className`, `style`, `xstyle`, `data-testid`, `ref`, `key`, `@internal` props, and props inherited from React or the DOM. The new rows include the class name and inline style props of DateRangeInput, DateTimeInput, and TimeInput; TableCell's `scope`, `headers`, `colSpan`, `rowSpan`, and `contextMenuActions`; Table's `scrollWrapper`; TopNavItem's link props and `size`; and the `onKeyDown` of Tokenizer and Typeahead. The `required` flags of 14 props now match the code. Among them, DropdownMenu's `items` and ResizeHandle's `resizable` are optional, and Toast's `type` is required on the card (`useToast()`'s show function sets it to `'info'`).
+- Component docs now match the code: inherited size defaults, SideNavItem collapsing by default, the useCollapsible options object, Calendar and CollapsibleGroup onChange arguments, Avatar shape and tooltip focus, anatomy and placeholder text, and Chinese text that contradicted the English (#14647)
+- Component doc examples that named types they did not import, or left state and callbacks untyped, now compile in a TypeScript app with `strict: true`, and `useImperativeDialog` documents its `defaultOptions` parameter and lists `show`, `hide`, `isOpen` and `element` as its returns. (#14751)
+- Drawer through Link docs now match the code: props, defaults, keyboard and accessibility notes, and the Chinese and dense overlays. (#14654)
+- Hook, theme API, Resizable and Swipe docs now match their TypeScript signatures. 23 public hooks and components that had no doc get one: 18 hooks, such as `useAvatarGroup`, `useTabListContext` and `useIndicator`, get their own `astryx hook` page, and 5 components get an entry in their owning component doc. The theme authoring guide adds a reference table for 18 theme functions and constants. (#14655)
+- Correct ToggleButton's `onPressedChange` event type and Icon Swap block, and match the Token, Tokenizer, Toolbar, Tooltip, TopNav, TransferList, TreeList, Typeahead and VisuallyHidden docs and example blocks to what the components do. (#14646)
+- README: the Next.js + StyleX setup adds the StyleX compiler, the CDN page matches the one `astryx template --cdn` writes, and the CLI lines for `theme build` and `upgrade` take their required arguments. (#14643)
+- Spinner through Toast docs, overlays and examples now say what the components do. (#14656)
+- Stepper: the docs say horizontalOptions takes both minimumStepWidth and collapsedVariant when you pass it, and show a call that compiles. (#14666)
+- Table and TabList docs and blocks now match the code: hook types and callbacks, sub-component props, and the TabList anatomy. (#14670)
+- In the Chinese (`--zh`) and dense (`--dense`) docs, every overlay that translates a doc's props now has an entry for each component and each prop the English doc lists, apart from the standard `ref`, `xstyle`, `className`, `style` and `data-testid` (45 docs, including Stack, PowerSearch's token and editor, MarkdownPluginNodeRenderer and MobileNavToggle); the zh props left in English are translated, ComplexSelector's dense descriptions now print, and dense entries that named no prop are removed. Overlays that translate only usage text are unchanged. (#14745)
+- Toolbar, ToggleButton: the docs say only controls that read the surrounding size take the toolbar size; ToggleButton, ToggleButtonGroup and others such as ComplexSelector and Pagination need their size set explicitly. (#14677)
+- TopNavMenu: the docs say popover items with a non-empty accepted href render a plain anchor that LinkProvider does not reach, while drawer-mode items with an accepted href render through the LinkProvider link. (#14676)
+- `useImperativeAlertDialog` is documented as a hook that takes no parameters and returns `show`, `hide`, `isOpen` and `element`, and the `createSwipe`, `createDragToSnapPoints` and `useDragToSnapPoints` docs mark their `options` object required. (#14752)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+- @josephfarina
+- @kentonquatman
+- @marie-lucas
+- @nynexman4464
+
+---
+
+# 0.7.22
+
+#### New Features
+
+- DateRangeInput: on a phone or a tablet, the range is picked in a bottom sheet of scrolling months. The new `presentation` prop selects the surface: `'adaptive-bottom-sheet'`, the default, opens the sheet under a coarse primary pointer and the popover otherwise; `'popover'` keeps the popover on every device, as before; `'bottom-sheet'` shows the sheet on every device. Under a coarse pointer the default moves from the popover to the sheet; pass `presentation="popover"` to keep the popover. In the sheet, the first tap marks a start and the second ends the range; Apply reports it through `onChange` and closes the sheet, and closing the sheet without Apply keeps the value. Presets show as one row of chips under the title that scrolls sideways; a chip fills the range, and Apply reports it. The sheet loads on the field's first intent, not with the page.
+
+#### Fixes
+
+- A SideNavItem collapsed through its own toggle or `defaultIsCollapsed` shows its children again when `collapsible` becomes `false`.
+- TabList: every tab's and TabMenu trigger's keyboard focus ring now draws inside the tab. A Card or other container that clips at its padding edge no longer cuts the first or last tab's ring, and every tab's ring looks the same wherever the tab sits. The ring keeps 1 px clear of the selected indicator. A theme's `--focus-outline-offset` no longer moves a tab's or TabMenu trigger's ring; its `--focus-outline-width`, color and style still apply.
+
+#### Other Changes
+
+- `DropdownMenu` and `TransferListSelector` keep their drafts in one shared internal hook: a menu still reopens at its top level after it closes inside a submenu, and a transfer list selector's Cancel still discards the staged draft. No public API changes.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
+# 0.7.21
+
+#### Fixes
+
+- A single-choice `SelectableCardGroup` with nothing chosen stays one Tab stop when it re-renders while a card has focus. In Chromium, each re-render rewrote the radios' `name`, so Tab stopped on the next card instead of leaving the group. The group now takes its other radios out of the Tab order for each Tab press, as `RadioList` already did; `RadioList` shares the same handler.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.20
+
+#### New Components
+
+- Promote `CommentPin` to Core, imported from `@astryxdesign/core/CommentPin` or the package root together with `CommentUser`, the person record its participants take. CommentPin is the avatar-first button that anchors a comment thread, or a group of threads, over content or in a content margin. A single pin shows its lead participant; a group shows up to three participant circles and the thread total. An accent dot marks unread threads. Three sizes follow the element-size scale. The pin keeps no state of its own: `onClick` opens the area it annotates, and `isHighlighted` draws its accent outline while that area is open. A `usePopover` thread's `triggerProps`, spread on the pin with its `triggerRef`, give the button its expanded state. A Lab canary caller that passed `isSelected` and `onSelectedChange` passes `isHighlighted` and `onClick` instead. The host owns anchors, grouping, and which pins render. `@astryxdesign/lab` no longer exports `CommentPin`: an app that used the Lab canary imports it from `@astryxdesign/core` instead.
+
+#### New Features
+
+- The animator from `createAnimator` and `useAnimator` moves channels by an amount while their motion goes on: `shift(offsets)`. After a layout change moved an element by `dy`, `shift({y: -dy})` keeps it where it is drawn. A channel on a spring keeps its spring, velocity and target, so a glide carries on instead of starting over. A coast shifts whole, except opacity, which coasts on from the shifted value and still stops at 0 or 1. A channel at rest takes the amount and stays.
+- Avatar's numeric `size` accepts 28, the participant circle a large CommentPin draws.
+- `Carousel` takes a `label` that names its region for assistive technology, such as `label="Featured products"`, so no caller writes `aria-label`. A caller `aria-label` still works, a caller `aria-labelledby` names the region instead, and without any of them the region takes its translated default name.
+- Let themes map ChatSendButton's send glyph through `componentIcons['chat-send-button-send']` without changing other `arrowUp` users. A name replaces the glyph and `null` hides it without changing the control. An explicit `sendIcon` wins. `sendIcon={null}` previously showed `arrowUp` and now hides the glyph. To keep `arrowUp` when no theme mapping is set, omit `sendIcon` or pass `undefined`. Stop artwork is unchanged. Size-aware send entries receive the Button's contextual `sm` icon size instead of the standalone `md` request; pass `sendIcon` to keep explicit artwork.
+- `useCollapsible` hands a separate button its disclosure wiring. It now also returns `triggerProps` (`onClick`, `aria-expanded` and `aria-controls`), `regionProps` (`{id}`) and `setIsOpen`. Spread `triggerProps` on a button elsewhere on the page and `regionProps` on the inline area or the `Drawer` it opens, and a screen reader hears whether that area is open, and `aria-controls` points at it, with no `aria-*` of your own. A caller that controls the state keeps it: `setIsOpen` and the trigger's click only call `onOpenChange`. `Drawer` puts a caller `id` on its root dialog, so the pointer names the open panel.
+- PowerSearch: a `custom` operator's `Editor` now receives an optional `onSave(value)` beside `onChange`. In a top-level filter in the popover, a call sets the value and saves the filter in one step, and a call with a value from a keydown handler on your editor's own elements makes the popover skip its own Enter save, so the filter saves once; a `null` value saves nothing. Skip an Enter that confirms an IME composition, and to commit later (on keyup, or after an async step), prevent the Enter keydown's default in a keydown handler on your own elements. In a nested filter's row in the popover, a call with a value sets the row's value, and the nested editor's Apply saves it; in the sheet's built-in value step it stages the value, and the step's confirm action applies it. Editors that do not call it work as before.
+- Promote `SelectableCardGroup` to Core, imported from `@astryxdesign/core/SelectableCardGroup` or the package root. SelectableCardGroup is a set of SelectableCards, each with a `value`, that has the semantics of its selection. One choice (`type="single"`, the default) is a radio group: the cards are native radios, so the set is one tab stop, the arrow keys move and select, screen readers speak the position ("2 of 3"), and the chosen card submits its value under `htmlName`. Several choices (`type="multiple"`) are a named group of checkboxes. The group takes a controlled `value` and `onChange`, a `label` and an optional `description` through Field, `isDisabled`, and `orientation`. Like RadioList and CheckboxList, it takes no root `xstyle`, `className`, or `style`: `containerXstyle`, `containerClassName`, and `containerStyle` style the Field box, and `controlXstyle`, `controlClassName`, and `controlStyle` style the group element that lays out the cards. Lab no longer exports `SelectableCardGroup` or `SelectableCardGroupProps`; import them from `@astryxdesign/core/SelectableCardGroup`.
+- Promote `TransferList` and `TransferListSelector` to Core, imported from `@astryxdesign/core/TransferList` or the package root, together with `TransferListOption`, `TransferListProps`, `TransferListSelectorProps`, `TransferListSelectorCommitBehavior`, and `transferListVars`. TransferListSelector is a selector field for choosing and ordering a set of options, such as the columns a table shows. Its popover holds two panels, the selected values in their order and the options that remain, with Add or Remove on each row, optional Add all and Clear, an optional search across both panels, and, with `reorderable={createReorderable(…)}`, a reorder handle on each selected row that can move, while no search filters the list. Each edit commits at once by default; `commitBehavior="staged"` keeps a draft that Apply commits and Cancel discards. While a `changeAction` is pending or `isLoading` is set, the list's actions stay focusable but make no change and announce none. TransferList is the same content for a custom ComplexSelector. As the input-field family's members do, TransferListSelector takes no root `xstyle`, `className`, or `style`: `containerXstyle`, `containerClassName`, and `containerStyle` style the Field box, `controlXstyle`, `controlClassName`, and `controlStyle` style the control box, and `ref`, `id`, `data-*`, and `aria-*` reach the trigger. A search that matches nothing is announced with the text of `emptySearchText` as the panels show it, not with a count. In the available panel, options without a `group` now sit under "Other" before the named groups, as in Typeahead, Tokenizer and PowerSearch; Lab listed groups in the caller's order. `--transfer-list-panel-min-block-size` and `--transfer-list-panel-max-block-size` are declared on the list itself, so a value set on an ancestor no longer reaches the panels: set them on the `transfer-list` theme target, or on the list through its `xstyle`, `className` or `style` with `transferListVars`.
+- `SelectableCard` takes `value`. A card with a `value` in place of `isSelected` and `onChange` is a member of the card group around it, and the group gives the card its selection, its input and its disabled default. In a single-choice group the card is a native radio that selects and never deselects itself; in a multiple-choice group it is a checkbox that submits its `value` under the group's name. The new `SelectableCardMemberProps` type describes a member. `SelectableCardProps` keeps its members, and TypeScript rejects `isSelected` or `onChange` written beside `value`. Outside a group, a member card (a `value` with neither `isSelected` nor `onChange`) is unselected and inert: it reads as disabled and ignores clicks. A standalone card keeps its props type and behavior; a `value` that reaches it unchecked, as through a props spread, keeps it standalone and is no longer forwarded to the card's root element.
+- Change the single-line Text and Heading truncation default from `break-all` to `break-word`; pass `wordBreak="break-all"` to opt into splitting inside words
+- Timestamp: an accepted `href` makes a timestamp a link, such as a comment's permalink, and the link keeps the hover card. The link takes the `<time>`'s tab stop and is the card's trigger, so the card opens on hover and on keyboard focus, and a tap on touch follows the link. It renders through the shared link component (`as`, else the `LinkProvider` component, else `<a>`) with `target` and `rel`, adds `noopener noreferrer` to a `_blank` link as Link does, keeps the timestamp's color, and underlines on hover on hover-capable pointers. Event props, `onClick` included, stay on the `<time>`. A destination that the shared navigation rule rejects renders no link. Before, a Timestamp with its hover card on (relative output or `tooltipEntries`, unless `hasTooltip={false}`) added a tab stop inside a caller's link.
+
+#### Fixes
+
+- On a phone or tablet (a coarse primary pointer), the calendar in the DateInput and DateTimeInput bottom sheets now pages its months like the iOS date picker:
+  - A swipe moves at most one month, chosen at the lift by iOS's paging rule: a quick flick, or a drag past half a month. It settles on iOS's paging curve.
+  - The month title follows the drag and the settle. It changes when the next month is more than half in view.
+  - An arrow scrolls one month. A second tap mid-scroll goes on to the month after.
+  - In the sheet, a drag is decided once it has moved 10 px either way. It pages the calendar if it has moved 10 px sideways by then, and moves the sheet otherwise.
+  - A horizontal trackpad swipe moves the calendar with it and pages at the release, like a drag.
+  - With Reduce Motion on, the arrows' step and a swipe's settle cross-fade in 200 ms instead of travelling.
+
+  Where the primary pointer is a mouse or trackpad, the calendar still scrolls natively. With any pointer, PageUp and PageDown now move the keyboard focus by a month, and by a year with Shift.
+
+- ChatComposerInput no longer shows its placeholder for one frame over a controlled `value` the page sets, such as a draft loaded by a click. The value now reaches the editor from a ref callback in the commit that holds it, in place of an Effect.
+- A theme radius of different corners reaches a Card's or a Dialog's full-bleed child through the container's own corner variables: the theme pipeline writes each corner of a themed Card or Dialog radius there, and neither component keeps corner variables of its own. A full-bleed Table or a bleeding List still takes each corner as the container draws it. Pointer menu rows (DropdownMenu, its sub-menus and ContextMenu) take one radius again, the menu's radius less its padding, when the theme writes the menu's `borderRadius` as one length; a `borderRadius` of more than one value (even equal ones) draws every row square, and a corner longhand such as `borderStartStartRadius` on its own, with no `borderRadius`, leaves the rows at the default radius, except in a drilled-in sub-menu view with its own header or footer, whose rows keep the default corners. This is how rows drew before 0.7.17. Menus are outside the container corner geometry. The `corners` flag of the authoring type `ComponentThemingDerivedVar` keeps its shape and now names a rounded container host's radius entry, whose corners go to the container's corner variables.
+- ContextMenu: in a browser that reports Android, a held finger or pen now opens the menu at the browser's own long-press moment (its `contextmenu` event; in Chrome for Android it follows the device's Touch & hold setting), instead of at a fixed 500 ms. An Android browser showing a desktop site, which reports a desktop platform, keeps the 500 ms timing, as iOS keeps its own; right-click, Shift+F10 and the Menu key are unchanged.
+- After a completed close, Drawer returns focus to the element that opened it only when focus was in the drawer and would otherwise be lost, except in two layouts where it returns focus as before: focus on a page of another origin that holds the drawer's page in a frame, and focus on an element that the drawer cannot rule out as the host of a closed shadow root, such as a `div`, a `span` or a custom element, on a page that holds the drawer's frame chain inside a closed shadow root, above a frame of another origin. Apart from those two layouts, focus that a person or the page moves out of a drawer while it slides out ends on the element it moved to, when that element is on the drawer's page, or on a page of the same origin that holds that page in a frame, outside a closed shadow root or a frame of another origin. After the close of a modal drawer in a frame, that element gets focus back. A page cannot read focus inside a closed shadow root or a frame of another origin. After that close, for a control in a closed shadow root, the shadow host gets focus if it can take focus, and otherwise focus stays on the element that opened the drawer. For a control in a frame of another origin, the frame element gets focus, and the control does not.
+- DropdownMenu: a menu that opens while a mouse press is down takes that press, as a press on its trigger does, when no other layer claimed it and it is the last input Core read. This covers a controlled menu its parent opens during the press, a menu that mounts open under the press, and a show that waits for another popover operation. Releasing over a row picks that row, and a quick release outside leaves the menu open. Before, the row did nothing, and after a show that waited, a quick release outside closed the menu. A press is not taken if it began before any Core component on the page read input, if a key went down during it, or if another layer claimed it.
+- Behind a blocked page, while a finger or pen is the latest contact, a deadline waits up to 50 ms at a time for input stamped before it, once its timer runs more than a frame late or that input reaches the page late. When a coalesced move reaches the page before a pending deadline runs, its samples stamped before the deadline run first, for every pointer, so a hold that the pointer had left before its deadline no longer begins. A late deadline lets input still queued run first. While the latest contact is a finger or a pen, it waits 50 ms when its timer runs more than 17 ms late, even with nothing queued. Each finger's or pen's input from before it that reaches the page more than 33 ms late keeps it waiting 50 ms more. While the latest contact is a mouse or a trackpad, no deadline waits 50 ms. A List reorder hold or a Pager's catch whose finger's drift or lift reaches the page during that wait now ends as it should.
+- Layer: under a finger, a tap or a pan outside a menu acts from the first frame the page draws after the menu's entrance ends, even when the page's timers run late. The input hold no longer covers the page until those timers run. Another animation in the layer, such as a spinner or a longer animation in an alert's content, or a scroll-driven one, no longer keeps the hold.
+- List: in a reorderable row with `onClick` or `href` and no caller-supplied `role`, or with a delegated control, a mouse or pen press on the Reorder handle no longer paints the whole row as pressed; the row keeps its hover paint, as for a press on any other nested control that does not activate the row. Item's press rule now runs before a nested control can stop the press.
+- Media surfaces keep their colors when a bundler lowers `light-dark()`. A bundler that targets older browsers (for example Vite with lightningcss) resolved the theme's scheme-dependent tokens on the theme root, so inside a `MediaTheme` surface accent text, secondary text, borders and backgrounds kept the page's color scheme: in a light page, Neutral's accent text on a dark surface was #1b1b1b. Each media surface now re-declares those tokens so they resolve under its own scheme. Two kinds of token are not re-declared, because the theme cannot see the values they need, and lowered they still keep the page's scheme: a token whose scheme comes from Core's defaults or an enclosing theme, and a token that refers to a surface token the theme leaves to Core or an enclosing theme, even when it also holds the theme's own `light-dark()` value, such as a mix of `--color-text-secondary` with `--color-accent`. A token that reaches such a surface token through another theme token, such as `--color-border: var(--color-border-emphasized)` over that mix, reads it through the theme root, so lowered it keeps the page's scheme too. Under two adaptation rules that match together, a token whose value the two rules make scheme-dependent also keeps the page's scheme when lowered. CSS that keeps `light-dark()` renders as before, with one exception. With `light-dark()` kept, a value an app sets on the theme root, or on an element between it and a media surface, does not reach the tokens the surface re-declares or the scheme-dependent tokens the surface declares itself that they refer to. Every other color follows the app's value through the normal cascade, including a value that reads a token through its `--_theme-root-*` alias and a color that reads a scheme-independent `--color-on-dark`.
+- A disclosure `<summary>`, an element with `role="menuitemcheckbox"` or `role="menuitemradio"`, and editable text (`contenteditable`) now count as nested controls wherever Core's shared nested-control list tells a nested control from its container. A click on one belongs to that control, and a press on one paints only that control:
+  - `ClickableCard`, `SelectableCard`, `Item` and `TreeList` rows: a click on one inside the row or card no longer runs the row's or card's action, and a mouse or pen press, or a finger press where the primary pointer is coarse, on one no longer darkens the whole row or card. A row whose root is a link still runs and paints.
+  - `SideNavItem` rows with `actions` or an expand toggle: a mouse or pen press, or a finger press where the primary pointer is coarse, on one in the row's `actions` no longer darkens the whole row. A click there is unchanged, since `actions` never ran the row. In `endContent`, which sits inside the row's own link or button, a press and a click still belong to the row.
+  - A clickable `Token`: a click or a press on one of these in `endContent` neither runs `onClick` nor paints the token. A click on an editable form control or its label there no longer runs `onClick` either, so the click now matches the press. A control marked `aria-readonly` there still runs `onClick` and paints the token. A natively read-only input (`readOnly` with no `aria-readonly`) there no longer runs `onClick`.
+  - A `Token` that is both a link and removable: a click on one in `endContent` no longer follows the link or runs `onClick`.
+  - `TextInput`, `TextArea` and `NumberInput`: a click on one in the field's start icon no longer moves focus to the input.
+  - The `Tokenizer` sheet field: a click on one inside a custom token no longer opens the sheet.
+  - `FieldLabel` with a `ReactNode` description: a click on one in the description no longer reaches the field's control.
+  - `Overlay` on a touch screen: a tap on one in the media no longer toggles the overlay.
+  - `Toast`: a swipe that starts on a disclosure summary, or on a menu checkbox or radio that has no `tabindex`, no longer moves the toast, and F6 moves focus to one when it is the first focusable control in the newest toast. F6 skips a control role on an element that takes no focus, so it reaches the toast's next control instead.
+  - `SideNavHeading`: hovering or clicking one in the heading's `icon` no longer opens the heading menu.
+  - The menu bottom sheet: a press on one in a row's content stays with that control.
+  - `Table` row expansion and tree rows: a click on a disclosure summary or a menu checkbox or radio inside a row no longer expands or collapses the row. A `Table` inside an editable region now expands and toggles its rows on click, since that region is around the table, not a control in the row.
+  - The exported `INTERACTIVE_SELECTORS`, `hasInteractiveAncestor`, `useClickableContainer` and `useInputContainer` include them, so a container built on them changes the same way.
+- The shared press styles that Button, Item, List, TreeList, CheckboxInput, CheckboxList and RadioList use compile again when an app builds Core from source and runs `next/babel` with its default options on that source, through `@stylexjs/postcss-plugin` without `configFile: false`. Since 0.7.11 that setup failed in this file with "Unsupported expression: FunctionExpression". This fix covers only that setup and this file: other Babel transforms and other Core files are not covered. The compiled CSS is the same.
+- ProgressBar's fill looks and moves the same on every device. Under a touch (coarse) pointer the fill no longer draws at least 16 px or hides at zero, and a value change no longer moves on its own linear timing: the fill draws its true length (3% of a 370 px bar is 11 px, as with a mouse) and moves on the theme's duration and easing, as it already did with a mouse. A mark past the value sits on the track under a finger too. In forced colors, where the fill is sized to the value, a finger now gets the mouse's behavior too: the fill is as wide as the value and resizes over the theme's duration instead of landing at once.
+- RadioIndicator no longer fails with "Unsupported expression: FunctionExpression" when an app compiles Core source through `@stylexjs/postcss-plugin` with `next/babel` loaded from its own Babel config (no `configFile: false`). It failed there since 0.7.17. The radio looks the same. Other Core modules can still fail in that setup.
+- The scroll-edge fade compiles in apps whose own Babel config lowers computed object keys before StyleX reads Core source, such as `next/babel` with no browserslist targets through `@stylexjs/postcss-plugin` without `configFile: false`. Before, this file failed to compile there with "Referenced constant is not defined". The fade looks and behaves the same.
+- SelectableCard: a click or Space on a read-only native control or ARIA control that Core's shared interactive-element list names (a read-only `CheckboxInput` or text field, for example) inside a card no longer selects the card or picks it in its group. The control keeps its own presses, as for any other control inside a card.
+- A `Selector` or `MultiSelector` bottom sheet that opens while its frame still loads scrolls its opening option into view when the list appears. Before, a `Selector` without search opened that list at its top, so a selected option below the rows the sheet shows stayed out of view.
+- SideNavItem: a disabled parent's children stay reachable. `isDisabled` disables only the item's own link or action. The expand toggle of a disabled split row, and a disabled parent's flyout trigger in a collapsed rail, now take a mouse click as they already took Enter and Space. A disabled parent with no link or action of its own (a whole-row parent) now expands by click, Enter and Space, and screen readers no longer announce it as unavailable. Before, a disabled whole-row parent was announced as unavailable and stayed shut, so its enabled children could not be reached by any input. This serves WCAG 2.2 success criterion 2.1.1 Keyboard: a disabled parent's expand control stays enabled.
+- In forced-colors mode (Windows High Contrast), `accent` and `neutral` StatusDots keep a visible outline, as the status dots do, instead of disappearing into the page.
+- `Switch.tsx` no longer fails with "Unsupported expression: FunctionExpression" when an app's own Babel config runs on Core source, for example `next/babel` through `@stylexjs/postcss-plugin` without `configFile: false`. The error started in 0.7.17. Other Core modules still fail in that setup and need their own fixes. The switch looks the same.
+- Table: the column filter trigger in a header cell is now Core's ghost `IconButton` in a 1.25rem-tall box (20 px at the default text size) that fits within the heading's line at the default text size and larger, so it takes Button's own hover fill, focus ring, press and touch band instead of a hand-styled button, and its funnel glyph draws at 16 px at the default text size (was 12 px). Under a mouse, at the default text size and larger, the header row keeps its height where the heading fits beside the trigger; in a column too narrow for that, the heading wraps a line sooner (or, under `textOverflow="truncate"`, is cut sooner), since the trigger takes more of its room (at the default text size, 8 px more where icon-only buttons are square and 20 px more under butter, which pads them inline), and the row grows when that heading is its tallest. Under touch the trigger no longer grows to a 44 px box, so a filter-only header row that the 44 px box made taller is shorter than before, and Button's touch band takes the taps around it. Its name, popover and accent color when a filter is set are unchanged.
+- A sortable Table column's header now holds a separate Sort button beside its label: Core's ghost `IconButton` in a 1.25rem-tall box (20 px at the default text size) that fits within the heading's line at the default text size and larger, like the header's filter trigger, with Button's own hover fill, focus ring, press and touch band; its default glyph draws at 16 px at the default text size (was 12 px). At the default text size and larger the header row keeps its height where the heading fits beside the button (at a smaller reader text size the button's box can hold the row taller than before); in a column too narrow for that, the heading wraps a line sooner (or, under `textOverflow="truncate"`, is cut sooner), since the button takes more of its room than the old glyph, and the row grows when that heading is its tallest. Button's touch band takes the taps around the button. When a theme hides the sort glyph, the button keeps its size. The button is the header's one sort tab stop (the label and the cell add none), a click on the label sorts as before, and under touch a tap elsewhere in the header cell, padding included, now sorts too (a tap in the part of it the previous header control's touch band reaches, up to 12 px past that control at the default text size, presses that control); a press on a button, link, form field or similar control the shared click rule recognizes does not. A header can now hold its own control, such as a button or link, beside the Sort button: assistive technology can operate it, and a click on a button, link, form field or similar control the shared click rule recognizes there does not sort. The development warning for such a header is gone. The Sort button is named by the column label and describes what its next press does.
+- A bottom `ToastViewport` keeps its 34 px home-indicator floor only on iOS and iPadOS, where Safari reports no safe-area inset unless the page opts in. On other devices whose primary pointer is a finger, such as Android phones and tablets, a bottom toast now sits 16 px above the edge (plus any reported inset), as it does with a mouse.
+- The touch hit area that Button, CheckboxInput, RadioListItem, List rows and other controls share now compiles when an app builds Core from source, runs `next/babel` on that source and sets no browserslist (or targets browsers without ES2015 computed property names, such as `ie 11`), for example through `@stylexjs/postcss-plugin` without `configFile: false`. Since 0.7.9 this module failed there with "Referenced constant is not defined". Other Core modules still fail in that setup, so building all of Core from source that way still fails. With a modern browserslist, such as `defaults`, this module compiled before too. The controls look and behave the same.
+
+#### Performance
+
+- In AppShell, a SideNav rail toggled again while it moves no longer reads layout to find the width it shows: its edge reveal now computes that edge from the content's glide, where it read the rail's and the content's boxes each time it was asked.
+- A Tall `BottomSheet` makes React commit its keyboard room at once only when that room changes. A reveal that leaves the room as it is, as with no keyboard up, no longer flushes React's pending updates. In a test that runs animation frames at once, it also no longer logs React's "flushSync was called from inside a lifecycle method" error.
+- A page that renders `MediaTheme`, `Lightbox`, or another surface that measures its backdrop, without otherwise calling `useTheme`, loads less JavaScript: about 9.5 KB gzip with no `Theme` provider, and about 2.6 to 3.3 KB under one, which already loads part of the same token code. The backdrop measurement now decides when to measure again from the theme and the color mode, so it no longer resolves the theme's full token set. It measures again on the same changes as before.
+
+#### Documentation
+
+- The ShadCN registry drops the `components/lab/transfer-list` and `components/lab/transfer-list-selector` routes; add TransferList and TransferListSelector from `components/transfer-list` and `components/transfer-list-selector`.
+- StatusDot: the Chinese docs describe `tooltip`, as the English and dense docs do.
+- VisuallyHidden's docs and its Live Region block announce a change with `useAnnounce` instead of a hand-written `aria-live` region; VisuallyHidden adds no role or live region of its own. The VisuallyHidden showcase keeps its hidden summary without `aria-live`.
+
+#### Other Changes
+
+- The animated-layout engine gains two exits for components to use. In a component's own area, an exiting element can keep its space until its exit ends, so the content after the area moves once, when the exit ends, instead of jumping as the exit starts; an area that paints a surface clips its own end edge with the conceal. An element that plays its own exit fade can give up its space in one layout with nothing drawn on it. A handle from `useAnimatedLayout` keeps today's exit.
+- CommandPalette ends its waiting searches from the Effect that syncs its search source, in place of a second Effect that ran only at unmount; behavior is unchanged.
+- A toast row reads whether its exit started a collapse in its own ref callback instead of an Effect. A toast dismissed before its entrance began still leaves the stack at once; nothing changes for people.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cixzhang
+- @ejhammond
+- @ernestt
+- @JasonOA888
+- @josephfarina
+- @korkt-kim
+- @nynexman4464
+- @vjeux
+
+---
+
 # 0.7.19
 
 #### Fixes
@@ -390,6 +1158,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.7.17
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Experimental APIs
 
@@ -2395,6 +3165,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.7.2
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Experimental APIs
 
 - Drawer's full-viewport mobile coverage ships as experimental: `experimental={{isFullWidthOnMobile: true}}` fills the viewport below 640px instead of keeping the 56px page reveal. Anything inside Drawer's `experimental` prop may change or be removed in a patch release; omitting it keeps the stable behavior.
@@ -2664,6 +3436,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.7.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -3477,6 +4251,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.6.0
 
+> **Correction:** Install 0.6.0 first, then run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `upgrade` requires `--from`, and it migrates code up to the installed `@astryxdesign/core`, so a run before the update finds nothing to migrate.
+
 #### Breaking Changes
 
 - Remove deprecated focus-direction overrides, the hooks-path `isImeKeyEvent` re-export, and Resizable pixel-bound aliases.
@@ -4105,6 +4881,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.5.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Banner: the collapse axis moves onto one `collapsible` prop, and content can opt out of collapsing (#5255)
@@ -4672,6 +5450,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.4.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenu's two item modes are peers again. Compound mode gains a `DropdownMenuDivider` component (aliased as `ContextMenuDivider` and `BreadcrumbMenuDivider`), which the data path also renders, so `{type: 'divider'}` and `<DropdownMenuDivider />` produce identical DOM, spacing, and theme target. Data mode gains `endContent` and `description`, so an `items` row can carry a shortcut hint or secondary text without dropping to compound mode. Its `label` widens from `string` to `ReactNode`, matching compound mode: the narrowing existed only because rows were keyed by label, and they no longer are (#4953).
@@ -4828,6 +5608,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.3.0
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - DropdownMenuRadioGroup now takes a required `label` prop that names the group for assistive tech (applied as aria-label), replacing the previous optional `aria-label`/`aria-labelledby` passthrough -- rename `aria-label="..."` to `label="..."` (pass `aria-labelledby` via base props instead when a visible label already exists). This also covers the ContextMenu/Breadcrumb re-exports (ContextMenuRadioGroup, BreadcrumbMenuRadioGroup). Also fixes ContextMenu to close the menu on Tab per the APG menu pattern.
@@ -4937,6 +5719,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.2.0
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5145,6 +5929,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.8
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - Avatar and AvatarGroup adopt Icon's abbreviated size scale — `size` now takes `xsm`/`sm`/`md`/`lg`/`xl` instead of `tiny`/`xsmall`/`small`/`medium`/`large`. Pixel values are unchanged (20/24/36/48/128px) and the default is now `md` (still 36px, formerly `small`). Avatar's tiers stay larger than Icon's because avatars align with media rather than glyphs. Run `astryx upgrade` to migrate call sites. (#2672)
@@ -5209,6 +5995,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.7
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -5301,6 +6089,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.1.5
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### New Features
 
@@ -5659,6 +6449,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.1.2
 
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - `Text`, `Heading`, `Link`, and `Timestamp` rename the `color="active"` value to `color="accent"`, now mapping to the dedicated `--color-text-accent` token (legible accent text ink) instead of `--color-accent`. Run `astryx upgrade` to migrate call sites automatically. (#2863)
@@ -5899,6 +6691,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.15
 
+> **Correction:** `astryx upgrade` requires `--from`, and it has no `--codemod-only` flag. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `drop-xds-prefix-imports` is registered under 0.1.0, so it runs only when 0.1.0 or later is installed. `migrate-theme-selectors-to-data-attrs` is optional; run it with `npx @astryxdesign/cli upgrade --from <your previous version> --codemod migrate-theme-selectors-to-data-attrs --apply`.
+
 This release makes **bare component names canonical**: `Button`, `Stack`, `useTheme`, etc. are now first-class, and the `XDS*` / `useXDS*` names become compatibility aliases. Existing prefixed code keeps working through the alias layer — migrate when you're ready with the codemod below. It also lands several prop/component renames for cross-component consistency, each with its own codemod.
 
 #### Breaking Changes
@@ -5997,6 +6791,8 @@ Thanks to everyone who contributed to this release:
 ---
 
 # 0.0.14
+
+> **Correction:** `astryx upgrade` requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6109,6 +6905,8 @@ Thanks to everyone who contributed to this release:
 
 # 0.0.13
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **Toolbar `density` → `size`** — `XDSToolbar` replaces the `density` prop with `size`, adds `XDSSizeContext` cascade for child components. (#1448)
@@ -6207,6 +7005,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.12
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`. `add-is-icon-only` is optional, so name it: `npx @astryxdesign/cli upgrade --from <your previous version> --codemod add-is-icon-only --apply`.
+
 #### Breaking Changes
 
 - **Button `isIconOnly` required for icon-only mode** — `XDSButton` and `XDSToggleButton` now require explicit `isIconOnly` for icon-only rendering. (#1257)
@@ -6268,6 +7068,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.10
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **StatusDot and ProgressBar single size** — Both components now have a single fixed size (8px). The `size` prop has been removed. (#966)
@@ -6305,6 +7107,8 @@ List all available codemods: `npx astryx upgrade --list`
 ---
 
 # 0.0.8
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6347,6 +7151,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.7
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 #### Breaking Changes
 
 - **Banner `variant` → `container`** — Renamed the `variant` prop on XDSBanner to `container`. Type references `XDSBannerVariant` → `XDSBannerContainer` and `XDSBannerVariantMap` → `XDSBannerContainerMap`. (#814)
@@ -6366,6 +7172,8 @@ List all available codemods: `npx astryx upgrade --list`
 ---
 
 # 0.0.6
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 
@@ -6417,6 +7225,8 @@ List all available codemods: `npx astryx upgrade --list`
 
 # 0.0.5
 
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install 0.0.6 or later, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
+
 > **Note:** v0.0.5 was the published version. Codemods for this release are registered under v0.0.6 in the CLI. Use `--to 0.0.6` to run them.
 
 See 0.0.6 above for breaking changes and upgrade instructions.
@@ -6464,6 +7274,8 @@ See 0.0.6 above for breaking changes and upgrade instructions.
 ---
 
 # 0.0.2
+
+> **Correction:** Today's `astryx upgrade` has no `--to` flag. It migrates code up to the installed `@astryxdesign/core`, and it requires `--from`. After you install this release, run `npx @astryxdesign/cli upgrade --from <your previous version> --apply`.
 
 #### Breaking Changes
 

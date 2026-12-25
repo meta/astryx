@@ -735,7 +735,6 @@ export function RichTextEditorPlayground() {
                 status={status}
                 statusVariant={statusVariant}
                 maxLength={hasCharacterLimit ? 500 : undefined}
-                hasMarkdownShortcuts={hasMarkdownShortcuts}
                 {...(transformers ? {transformers} : {})}
                 {...(extensions ? {markdownExtensions: extensions} : {})}
                 {...(nodes ? {nodes} : {})}
@@ -753,21 +752,27 @@ export function RichTextEditorPlayground() {
                     />
                   ) : undefined
                 }
-                plugins={
-                  <>
-                    {hasAutoLink && <RichTextEditorAutoLinkPlugin />}
-                    {hasImages && (
-                      <>
-                        <RichTextImagesPlugin />
-                        {/* Outside the toolbar: a Toolbar is a roving tab stop,
-                          so a dialog rendered in its endContent cannot be
-                          tabbed through. RichTextEditorToolbar puts its own
-                          link popover beside the toolbar for the same reason. */}
-                        <InsertImageDialog />
-                      </>
-                    )}
-                  </>
-                }
+                plugins={{
+                  // An empty fragment entry turns the built-in Markdown
+                  // shortcuts off.
+                  ...(hasMarkdownShortcuts ? {} : {markdownShortcuts: <></>}),
+                  extras: (
+                    <>
+                      {hasAutoLink && <RichTextEditorAutoLinkPlugin />}
+                      {hasImages && (
+                        <>
+                          <RichTextImagesPlugin />
+                          {/* Outside the toolbar: a Toolbar is a roving tab
+                            stop, so a dialog rendered in its endContent cannot
+                            be tabbed through. RichTextEditorToolbar puts its
+                            own link popover beside the toolbar for the same
+                            reason. */}
+                          <InsertImageDialog />
+                        </>
+                      )}
+                    </>
+                  ),
+                }}
               />
             </InsertImageProvider>
           </div>

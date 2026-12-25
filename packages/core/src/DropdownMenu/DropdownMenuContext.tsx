@@ -23,9 +23,10 @@ export type DropdownMenuSize = 'sm' | 'md' | 'lg';
 
 /**
  * The drill-in view stack a menu root keeps for its sub-menus.
- * On a phone a sub-menu row pushes its view and the root shows that view in
- * place of its own rows; Back, Escape and ArrowLeft pop it. Sibling rows and
- * dividers need no knowledge of it: they are simply hidden while a view shows.
+ * On a phone a sub-menu row pushes its view, and the root shows that view in
+ * place of its own rows. Back, Escape and the close arrow pop it: ArrowLeft,
+ * or ArrowRight in RTL. Sibling rows and dividers need no knowledge of it:
+ * the root's wrapper hides them while a view shows.
  *
  * Internal. The public surface for this behavior is `presentation` alone;
  * this is a view-stack controller, and exporting it would make internal
@@ -114,7 +115,7 @@ DropdownMenuSurfaceContext.displayName = 'DropdownMenuSurfaceContext';
  * `DropdownMenuContextValue` surface stays unchanged. A sub-menu's hover
  * intent must die with the menu: a hover-open scheduled on its trigger
  * before the menu closed from elsewhere would otherwise fire into the
- * hidden menu and reopen the flyout behind it (#6893). `null` means no
+ * hidden menu and reopen the flyout behind it. `null` means no
  * signal, treated as open, matching providers that have no state to give.
  * @internal
  */

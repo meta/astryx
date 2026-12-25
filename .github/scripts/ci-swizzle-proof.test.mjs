@@ -92,33 +92,68 @@ describe('the swizzle proof in CI', () => {
     ).toBe(false);
   });
 
-  it('proves no target on a pull request without the ci:run-swizzle label: main proves them (spec:AST-110/DEC-3)', () => {
+  it('proves the Core targets its own change reaches on every pull request, without a label (spec:AST-110/DEC-3)', () => {
     const scope = ci.jobs['swizzle-proof-scope'];
     expect(scope.needs).toContain('run-labels');
-    expect(ci.jobs['run-labels'].outputs.swizzle).toBe(
-      '${{ steps.decide.outputs.swizzle }}',
-    );
     const decide = scope.steps.find(step => step.id === 'proof');
-    expect(decide.env.OPTED_OUT).toBe(
-      "${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' }}",
+    const coreOnly =
+      "${{ github.event_name == 'pull_request' && needs.run-labels.outputs.swizzle != 'true' && 'core' || '' }}";
+    // No opt-out: an unlabelled pull request reads the scope, Core only.
+    expect(decide.env.OPTED_OUT).toBeUndefined();
+    expect(decide.env.SWIZZLE_PROOF_PACKAGES).toBe(coreOnly);
+    expect(decide.run).toContain(
+      'node packages/cli/test/swizzle-proof/scope.mjs',
     );
-    // Opted out, it writes mode=none before reading the scope.
-    const lines = decide.run.split('\n').map(line => line.trim());
-    const optedOut = lines.indexOf('if [ "$OPTED_OUT" = true ]; then');
-    expect(optedOut).toBe(0);
-    expect(lines[optedOut + 2]).toBe('echo \'mode=none\' >> "$GITHUB_OUTPUT"');
-    expect(
-      lines.indexOf('node packages/cli/test/swizzle-proof/scope.mjs'),
-    ).toBeGreaterThan(optedOut + 2);
-    // Nor does it check out the change to read it.
+    // It checks out the change to read it, whatever the labels.
     const checkout = scope.steps.find(
       step =>
         step.uses?.startsWith('actions/checkout') &&
         step.with?.['fetch-depth'] === 2,
     );
-    expect(checkout.if).toContain(
-      "(github.event_name != 'pull_request' || needs.run-labels.outputs.swizzle == 'true')",
+    expect(checkout.if).not.toContain('run-labels');
+    // Each leg proves the same packages the scope read.
+    const legs = ci.jobs['swizzle-proof'];
+    expect(legs.needs).toContain('run-labels');
+    const slice = legs.steps.find(step => step.id === 'slice');
+    expect(slice.env.SWIZZLE_PROOF_PACKAGES).toBe(coreOnly);
+  });
+
+  it('counts the legs an unlabelled pull request starts in its admission, by the proof scope, and announces them', () => {
+    const room = ci.jobs.room;
+    const plan = room.steps.find(step => step.id === 'swizzle-legs');
+    expect(plan.run).toBe('node .github/scripts/swizzle-legs.mjs');
+    expect(plan.if).toContain(
+      "!contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')",
     );
+    expect(plan['continue-on-error']).toBe(true);
+    // The sparse checkout brings the planner, the scope rule and the copy's modules.
+    const sparse = room.steps.find(step => step.id === 'checkout').with[
+      'sparse-checkout'
+    ];
+    expect(sparse).toContain('packages/cli/test/swizzle-proof');
+    expect(sparse).toContain('packages/cli/api/swizzle');
+    // A failed plan counts every leg.
+    const legs =
+      "${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs || '0' }}";
+    expect(room.outputs['swizzle-legs']).toBe(legs);
+    const wait = room.steps.find(
+      step => step.name === 'Wait for room under the CI ceiling',
+    );
+    expect(wait.with['auto-legs']).toBe(legs);
+    const admission = ci.jobs.admission.steps.find(
+      step => step.name === 'Wait for room under the CI ceiling',
+    );
+    expect(admission.with['auto-legs']).toBe(
+      "${{ needs.room.outputs.swizzle-legs || '0' }}",
+    );
+    // Other runs read the count from a step name (count.mjs SWIZZLE_STEP).
+    const hold = room.steps.find(step =>
+      step.name?.endsWith('more jobs for the swizzle proof'),
+    );
+    expect(hold.name).toBe(
+      "Hold ${{ steps.swizzle-legs.outcome == 'failure' && '8' || steps.swizzle-legs.outputs.legs }} more jobs for the swizzle proof",
+    );
+    expect(ci.jobs['swizzle-proof'].strategy.matrix.slice).toHaveLength(8);
   });
 
   it('adds every leg to the admission of a run with the label, so the legs start together', () => {

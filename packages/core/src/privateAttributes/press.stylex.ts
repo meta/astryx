@@ -56,6 +56,8 @@ const NESTED_CONTROL_ACTIVE =
   'input:not([type="radio"],[aria-readonly="true"]):active,' +
   'select:not([aria-readonly="true"]):active,' +
   'textarea:not([aria-readonly="true"]):active,' +
+  'summary:not([aria-readonly="true"]):active,' +
+  '[contenteditable]:not([contenteditable="false"]):not([aria-readonly="true"]):active,' +
   '[role="button"]:not([aria-readonly="true"]):active,' +
   '[role="link"]:not([aria-readonly="true"]):active,' +
   '[role="checkbox"]:not([aria-readonly="true"]):active,' +
@@ -63,6 +65,8 @@ const NESTED_CONTROL_ACTIVE =
   '[role="switch"]:not([aria-readonly="true"]):active,' +
   '[role="tab"]:not([aria-readonly="true"]):active,' +
   '[role="menuitem"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemcheckbox"]:not([aria-readonly="true"]):active,' +
+  '[role="menuitemradio"]:not([aria-readonly="true"]):active,' +
   '[role="option"]:not([aria-readonly="true"]):active,' +
   '[role="combobox"]:not([aria-readonly="true"]):active,' +
   '[role="listbox"]:not([aria-readonly="true"]):active,' +
@@ -414,12 +418,15 @@ export const controlPressLayerStyles = stylex.create({
    * scale runs as a transition: the browser makes a layer for it and drops
    * that layer at its end, which repaints the button. Under a coarse primary
    * pointer, a layer kept from the touch to the end of the release keeps the
-   * release free of Paint. With any other pointer nothing here applies.
+   * release free of Paint. The hint names opacity, not transform. A transform
+   * hint makes the control the containing block of its `::after`. A caller's
+   * static control whose `::after` covers a row then loses the row as its tap
+   * target mid-press. With any other pointer nothing here applies.
    */
   control: {
     willChange: {
       default: null,
-      [COARSE]: {default: null, [PRESSED_ANY]: 'transform'},
+      [COARSE]: {default: null, [PRESSED_ANY]: 'opacity'},
     },
   },
 });
