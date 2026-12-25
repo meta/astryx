@@ -42,8 +42,9 @@ export default {
     {
       name: 'options.color',
       type: 'string',
-      description: 'Line and band color.',
-      default: "'var(--color-border-emphasized)'",
+      description:
+        'Line, edge and band color. It does not color the annotation label.',
+      default: "'var(--color-data-neutral)'",
     },
     {
       name: 'options.strokeWidth',
@@ -60,7 +61,8 @@ export default {
     {
       name: 'options.label',
       type: 'string',
-      description: 'Text of a label badge on the line.',
+      description:
+        'Text of an annotation label on the line, in secondary supporting text on a halo in the surface color, so it reads over a mark under it.',
     },
     {
       name: 'options.labelPosition',
