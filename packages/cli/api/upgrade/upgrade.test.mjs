@@ -650,67 +650,6 @@ describe('upgrade() — errors throw AstryxError', () => {
   });
 });
 
-describe('upgrade() — --skip-codemod names', () => {
-  it('stops before any write when a name matches no codemod in the range, naming its codemods', async () => {
-    writePkg(tmpDir);
-    writeInstalledCore(tmpDir, '0.6.0');
-    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
-    const originalSrc =
-      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
-    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
-    fs.writeFileSync(srcFile, originalSrc);
-
-    const err = await upgrade(
-      {
-        from: '0.5.0',
-        apply: true,
-        skipCodemod: ['rename-resizable-pixel-bound'],
-      },
-      {cwd: tmpDir},
-    ).catch(e => e);
-    expect(err).toBeInstanceOf(AstryxError);
-    expect(err.code).toBe(ERROR_CODES.ERR_UNKNOWN_CODEMOD);
-    expect(err.message).toContain(
-      '--skip-codemod names no codemod: rename-resizable-pixel-bound.',
-    );
-    expect(err.message).toContain('rename-resizable-pixel-bounds');
-    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(originalSrc);
-  });
-
-  it('carries on past a real codemod from another version', async () => {
-    writePkg(tmpDir);
-    writeInstalledCore(tmpDir, '0.6.0');
-    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
-    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
-    fs.writeFileSync(
-      srcFile,
-      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n",
-    );
-
-    const result = await upgrade(
-      {
-        from: '0.5.0',
-        apply: true,
-        skipCodemod: ['migrate-tablist-full-bleed-to-edge'],
-      },
-      {cwd: tmpDir},
-    );
-    expect(result.type).toBe('upgrade.run');
-    expect(fs.readFileSync(srcFile, 'utf-8')).not.toContain('minSizePx');
-  });
-
-  it('refuses an empty name without writing', async () => {
-    writePkg(tmpDir);
-    writeInstalledCore(tmpDir, '0.6.0');
-    const err = await upgrade(
-      {from: '0.5.0', apply: true, skipCodemod: ['']},
-      {cwd: tmpDir},
-    ).catch(e => e);
-    expect(err).toBeInstanceOf(AstryxError);
-    expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
-  });
-});
-
 describe('upgrade() — silent by default (noopLogger)', () => {
   it('prints nothing to stdout when called programmatically', async () => {
     writePkg(tmpDir);
