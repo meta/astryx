@@ -538,6 +538,17 @@ export const gothicTheme = defineTheme({
       '--color-text-accent': 'var(--color-accent)',
       '--color-icon-accent': 'var(--color-accent)',
     },
+    // Code sets the page's light ink on itself (OWN_FILL_RULES); on a light
+    // surface it takes that surface's dark ink.
+    components: {
+      code: {
+        base: {
+          '--color-text-primary': 'var(--color-on-light)',
+          '--color-text-secondary': neutral.dark[35],
+          '--color-text-accent': 'var(--color-accent)',
+        },
+      },
+    },
   },
 
   icons: gothicIconRegistry,

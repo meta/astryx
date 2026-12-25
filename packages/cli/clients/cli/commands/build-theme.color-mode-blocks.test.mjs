@@ -18,6 +18,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import {ensureCoreBuilt} from './ensure-core-built.mjs';
 import {runCli} from '../../../test-utils/run-cli.mjs';
+import {stripInvertedAlias} from '../../../../core/src/theme/__tests__/stripInvertedAlias';
 
 beforeAll(() => {
   ensureCoreBuilt();
@@ -43,7 +44,10 @@ async function build(name, components) {
     tmpDir,
   );
   expect(result.code, result.stderr).toBe(0);
-  return fs.readFileSync(path.join(tmpDir, `${name}.css`), 'utf-8');
+  // These tests read each side's own selectors.
+  return stripInvertedAlias(
+    fs.readFileSync(path.join(tmpDir, `${name}.css`), 'utf-8'),
+  );
 }
 
 const OUTSIDE_SURFACES = ':where(:not(:scope [data-astryx-media] *))';

@@ -70,6 +70,10 @@ roles to named Gothic dark-palette stops. Secondary controls retain Gothic's
 established dark-slate treatment, and component states keep their existing
 meanings. Components consume semantic tokens rather than the complete palette.
 
+Code sets Gothic's light page ink on itself. On a light media surface it takes
+that surface's dark ink (`--color-on-light`) instead, so inline code stays
+readable inside a light tooltip or a light `MediaTheme`.
+
 Gothic defines no additional component states or data-visualization colors.
 
 ## Compatibility and migration

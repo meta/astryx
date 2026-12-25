@@ -76,8 +76,8 @@ import {splitTopLevelWhitespace} from './tokenReferences';
 import {withoutUnsetComponents} from './mergeComponents';
 import {PRESS_BELIEVED_SELECTOR} from '../privateAttributes/press';
 import {ROOT_SCHEME_UNNAMED, rootSchemeIs} from '../privateAttributes/scheme';
-import {mediaDarkPageIs} from '../privateAttributes/mediaDarkPage';
-import {darkPageSides} from './invertedSurfaceSide';
+import {mediaDarkPageIs as surfaceDarkPageIs} from '../privateAttributes/mediaDarkPage';
+import {darkPageSides, invertedSideIn} from './invertedSurfaceSide';
 
 /**
  * Theme @scope selectors.
@@ -104,7 +104,9 @@ const THEME_SCOPE_TO = `[data-${dataAttrNamespace}-theme]`;
  */
 function mediaSelector(surface: MediaSurface): string {
   const [side, page] = surface.split('@') as [MediaSide, string | undefined];
-  const own = `[data-${dataAttrNamespace}-media="${side}"]`;
+  const named = `[data-${dataAttrNamespace}-media="${side}"]`;
+  const alias = invertedAlias(side);
+  const own = alias == null ? named : `:is(${named}, ${alias})`;
   if (page === undefined) {
     return own;
   }
@@ -144,6 +146,68 @@ function darkPageConditions(preference: boolean): string[] {
         `:scope[${THEME_MODE_ATTR}="dark"]`,
         `${unforced}:where(${rootSchemeIs('dark')} *)`,
       ];
+}
+
+/**
+ * The sides the theme's inverted fill takes on a light page and on a dark
+ * page, read from its resolved tokens while its rules are generated. A
+ * surface marked `inverted` (a tooltip's content) then takes that side through
+ * the same rules as a surface that names it.
+ */
+let invertedSides: {light: MediaSide | null; dark: MediaSide | null} | null =
+  null;
+
+const INVERTED = `[data-${dataAttrNamespace}-media="inverted"]`;
+const IN_DARK_SURFACE = `[data-${dataAttrNamespace}-media="dark"] *`;
+const IN_LIGHT_SURFACE = `[data-${dataAttrNamespace}-media="light"] *`;
+
+/** Whether the theme writes side rules for a surface marked `inverted`. */
+function marksInverted(): boolean {
+  return invertedSides?.light != null && invertedSides.dark != null;
+}
+
+/**
+ * A surface marked `inverted` takes the side its theme's fill takes on a light
+ * page, and inside a dark surface the side it takes on a dark page.
+ */
+function invertedAlias(side: MediaSide): string | null {
+  if (!marksInverted() || invertedSides == null) {
+    return null;
+  }
+  const {light, dark} = invertedSides;
+  if (light === dark) {
+    return light === side ? INVERTED : null;
+  }
+  return light === side
+    ? `${INVERTED}:where(:not(${IN_DARK_SURFACE}))`
+    : `${INVERTED}:where(${IN_DARK_SURFACE})`;
+}
+
+/**
+ * On a dark page, a surface marked `inverted` takes the side the fill takes
+ * there, except inside a light surface.
+ */
+function mediaDarkPageIs(side: MediaSide): string {
+  const own = surfaceDarkPageIs(side);
+  return invertedSides?.dark === side &&
+    invertedSides.light != null &&
+    invertedSides.light !== side
+    ? `:is(${own}, ${INVERTED}:where(:not(${IN_LIGHT_SURFACE})))`
+    : own;
+}
+
+/**
+ * Whether a theme's `tooltip` rules color the tooltip themselves: a fill, a
+ * text color, or a text or icon role.
+ */
+function colorsOwnTooltip(components: ComponentStyleMap | undefined): boolean {
+  const rules = components?.tooltip;
+  return (
+    rules != null &&
+    /"(background(Color)?|color|--color-(text|icon)-[\w-]+)"\s*:/.test(
+      JSON.stringify(rules),
+    )
+  );
 }
 
 /** The side a surface key draws. */
@@ -1150,6 +1214,15 @@ export function generateThemeRules(
   theme: ThemeRuleSource,
   warnings?: string[],
 ): string[] {
+  return withInvertedSides(theme, () =>
+    generateThemeRulesOnce(theme, warnings),
+  );
+}
+
+function generateThemeRulesOnce(
+  theme: ThemeRuleSource,
+  warnings?: string[],
+): string[] {
   const parts: string[] = [];
   const sink = diagnosticSink(warnings);
 
@@ -1536,7 +1609,12 @@ function generateComponentRules(
           // weight (no scope proximity).
           const inside = (resting: string, ancestor: string) =>
             `:is(${resting}):where(${ancestor} *)`;
-          const outsideSurfaces = `:where(:not(:scope [data-${dataAttrNamespace}-media] *))`;
+          // A surface marked `inverted` that no side rule matches is no
+          // surface here: the root's block reaches inside it.
+          const surfaces = marksInverted()
+            ? `[data-${dataAttrNamespace}-media]`
+            : `[data-${dataAttrNamespace}-media]:not([data-${dataAttrNamespace}-media="inverted"])`;
+          const outsideSurfaces = `:where(:not(:scope ${surfaces} *))`;
           modeEmit(
             resting =>
               `${inside(resting, `:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
@@ -2131,6 +2209,15 @@ export function generateThemeRulesSplit(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeRulesSplit {
+  return withInvertedSides(theme, () =>
+    generateThemeRulesSplitOnce(theme, warnings),
+  );
+}
+
+function generateThemeRulesSplitOnce(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeRulesSplit {
   const allRules = generateThemeRules(theme, warnings);
 
   const prose: string[] = [];
@@ -2633,6 +2720,15 @@ function overlappingRuleBlocks(
  * via onDark.components / onLight.components.
  */
 export function generateOnMediaCSS(
+  theme: DefinedTheme,
+  warnings?: string[],
+): string {
+  return withInvertedSides(theme, () =>
+    generateOnMediaCSSOnce(theme, warnings),
+  );
+}
+
+function generateOnMediaCSSOnce(
   theme: DefinedTheme,
   warnings?: string[],
 ): string {
@@ -3242,6 +3338,15 @@ export function generateAdaptationCSS(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {
+  return withInvertedSides(theme, () =>
+    generateAdaptationCSSOnce(theme, warnings),
+  );
+}
+
+function generateAdaptationCSSOnce(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeCSSOutput {
   const sink = diagnosticSink(warnings);
   // Built themes can reach this compiler without passing through defineTheme.
   // Resolve retained metadata so width points remain observable through
@@ -3402,6 +3507,38 @@ function indentRule(rule: string): string {
  * generator emits only a theme's explicitly authored token overrides.
  */
 export function generateThemeCSS(
+  theme: DefinedTheme,
+  warnings?: string[],
+): ThemeCSSOutput {
+  return withInvertedSides(theme, () => generateThemeCSSOnce(theme, warnings));
+}
+
+/**
+ * Runs `generate` with the sides the theme's inverted fill takes, so every
+ * entry point (runtime CSS and `astryx theme build`) writes the same rules.
+ */
+function withInvertedSides<R>(
+  theme: Pick<ThemeRuleSource, 'tokens' | 'localTokens' | 'components'>,
+  generate: () => R,
+): R {
+  const previousSides = invertedSides;
+  const resolved = resolveModes({...theme.localTokens, ...theme.tokens});
+  // A theme that colors the tooltip itself keeps its colors, so no surface is
+  // marked from the inverted fill.
+  invertedSides = colorsOwnTooltip(theme.components)
+    ? null
+    : {
+        light: invertedSideIn(resolved.light, '--color-background-inverted'),
+        dark: invertedSideIn(resolved.dark, '--color-background-inverted'),
+      };
+  try {
+    return generate();
+  } finally {
+    invertedSides = previousSides;
+  }
+}
+
+function generateThemeCSSOnce(
   theme: DefinedTheme,
   warnings?: string[],
 ): ThemeCSSOutput {

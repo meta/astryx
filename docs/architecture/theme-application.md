@@ -169,7 +169,9 @@ standard width map.
   theme leaves unset there takes the side's content colour, as primary text
   does today. A value the
   theme sets for the media surface itself wins, and a component rule's other
-  properties apply inside the surface as outside it. Tooltip content follows
+  properties apply inside the surface as outside it. A primary control's label
+  (`--color-on-accent`) takes the other side's content colour, so it reads on
+  the side's accent fill. Tooltip content follows
   `component:Tooltip` (DEC-1).
 
   INV8 gap: a media surface sets only primary text, primary icons and the accent
