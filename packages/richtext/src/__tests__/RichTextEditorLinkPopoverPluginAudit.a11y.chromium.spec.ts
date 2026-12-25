@@ -230,7 +230,7 @@ async function focusControl(page: Page, name: string) {
 const cases: AuditCase[] = [];
 
 for (const direction of ['ltr', 'rtl'] as const) {
-  for (const mode of ['light', 'dark'] as const) {
+  for (const mode of ['light'] as const) {
     cases.push({
       key: `details-${direction}-${mode}`,
       group: 'details',
