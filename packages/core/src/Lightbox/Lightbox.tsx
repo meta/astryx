@@ -1246,17 +1246,18 @@ export function Lightbox({
     () => (Array.isArray(media) ? media : [media]),
     [media],
   );
-  // Whether an event starts inside a custom item's content, found from the
-  // item index of its page. Keys and drags that start there stay the
-  // content's own.
+  // Whether an event starts inside a custom item's content: the box that
+  // renderMedia puts in a page's media slot, found by the page's item index.
+  // The slot fills the page, so a point beside the content is not in it.
+  // Keys and drags that start in the content stay the content's own.
   const isInCustomContent = useCallback(
     (target: unknown) => {
       if (!(target instanceof Element)) {
         return false;
       }
       const page = target
-        .closest('[data-lightbox-page-media]')
-        ?.closest('[data-lightbox-page]');
+        .closest('[data-lightbox-page-media] > *')
+        ?.parentElement?.closest('[data-lightbox-page]');
       if (page == null || page.parentElement !== trackRef.current) {
         return false;
       }
