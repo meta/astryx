@@ -336,7 +336,9 @@ function ComponentCard({
         <Text type="supporting" color="secondary">
           {CORE_TODAY[result.component] ?? ''}
         </Text>
-        <Collapsible trigger={<Text type="label">Why (resolver trace)</Text>}>
+        <Collapsible
+          defaultIsOpen={false}
+          trigger={<Text type="label">Why (resolver trace)</Text>}>
           <VStack gap={2}>
             {result.picks.map(p => (
               <VStack key={p.slot} gap={0.5}>
