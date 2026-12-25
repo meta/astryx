@@ -15,6 +15,7 @@ import * as path from 'node:path';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
+import {waitForSettledPage} from '@astryxdesign/a11y-spec/axe';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -648,7 +649,8 @@ for (const item of frames) {
       const statusFocusLabel = await page.evaluate(
         () => document.activeElement?.getAttribute('aria-label') ?? null,
       );
-      await settle(page);
+      // The first focus can load the tooltip layer before opening it.
+      await waitForSettledPage(page);
       const tooltipOpen = await page.evaluate(
         message =>
           Array.from(document.querySelectorAll('[role="tooltip"]')).some(
