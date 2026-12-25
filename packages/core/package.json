@@ -944,6 +944,11 @@
       "types": "./dist/internal/committed-ref.d.ts",
       "default": "./dist/internal/committed-ref.js"
     },
+    "./internal/table-column-settings": {
+      "source": "./src/internal/table-column-settings.ts",
+      "types": "./dist/internal/table-column-settings.d.ts",
+      "default": "./dist/internal/table-column-settings.js"
+    },
     "./internal/text-direction": {
       "source": "./src/internal/text-direction.ts",
       "types": "./dist/internal/text-direction.d.ts",

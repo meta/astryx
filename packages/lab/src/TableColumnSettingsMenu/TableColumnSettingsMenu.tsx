@@ -26,6 +26,7 @@ import type {
   UseTableColumnSettingsStateReturn,
 } from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
+import {includeColumnKeys} from '@astryxdesign/core/internal/table-column-settings';
 
 export interface TableColumnSettingsMenuProps<
   TColumnKey extends string = string,
@@ -54,48 +55,6 @@ export interface TableColumnSettingsMenuProps<
    * height cap of DropdownMenu and scrolls a long column list.
    */
   menuMaxHeight?: number;
-}
-
-/**
- * Adds `key` to the active keys next to the columns around it in the column
- * order. The order the person already set stays the same.
- */
-function withColumnShown<TColumnKey extends string>(
-  activeKeys: ReadonlyArray<TColumnKey>,
-  key: TColumnKey,
-  columnIndex: ReadonlyMap<TColumnKey, number>,
-): TColumnKey[] {
-  if (activeKeys.includes(key)) {
-    return [...activeKeys];
-  }
-  const target = columnIndex.get(key) ?? Number.POSITIVE_INFINITY;
-  let afterPosition = -1;
-  let afterIndex = Number.NEGATIVE_INFINITY;
-  let beforePosition = -1;
-  let beforeIndex = Number.POSITIVE_INFINITY;
-  activeKeys.forEach((activeKey, position) => {
-    const index = columnIndex.get(activeKey);
-    if (index == null) {
-      return;
-    }
-    if (index < target && index > afterIndex) {
-      afterIndex = index;
-      afterPosition = position;
-    }
-    if (index > target && index < beforeIndex) {
-      beforeIndex = index;
-      beforePosition = position;
-    }
-  });
-  const next = [...activeKeys];
-  if (afterPosition >= 0) {
-    next.splice(afterPosition + 1, 0, key);
-  } else if (beforePosition >= 0) {
-    next.splice(beforePosition, 0, key);
-  } else {
-    next.push(key);
-  }
-  return next;
 }
 
 /**
@@ -143,10 +102,7 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
   const countShown = (keys: ReadonlyArray<TColumnKey>) =>
     keys.filter(key => columnIndex.has(key)).length;
 
-  const showAllKeys = columns.reduce<ReadonlyArray<TColumnKey>>(
-    (keys, column) => withColumnShown(keys, column.key, columnIndex),
-    activeKeys,
-  );
+  const showAllKeys = includeColumnKeys(activeKeys, columns, () => true);
   const hideAllKeys = (() => {
     const kept = activeKeys.filter(
       key => !columnIndex.has(key) || !state.isColumnToggleable(key),
@@ -182,7 +138,11 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
         onChange={isChecked => {
           writeKeys(
             isChecked
-              ? withColumnShown(activeKeys, column.key, columnIndex)
+              ? includeColumnKeys(
+                  activeKeys,
+                  columns,
+                  option => option.key === column.key,
+                )
               : activeKeys.filter(key => key !== column.key),
           );
         }}
@@ -210,7 +170,7 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
       alignment={alignment}
       menuMaxHeight={menuMaxHeight}
       header={
-        <Text type="supporting" color="secondary">
+        <Text type="supporting" color="secondary" dir="auto">
           {shownCountText(shownCount, totalCount)}
         </Text>
       }>

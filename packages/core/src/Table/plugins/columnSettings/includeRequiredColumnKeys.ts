@@ -4,7 +4,7 @@
  * @file includeRequiredColumnKeys.ts
  * @input Controlled display order and column settings metadata
  * @output Display order including any omitted mandatory keys
- * @position Shared by the Table column settings plugin and state hook
+ * @position Shared by the Table column settings hooks and the Lab menu
  */
 
 import type {ColumnSettingsOption} from './useTableColumnSettings';
@@ -13,9 +13,22 @@ export function includeRequiredColumnKeys<TColumnKey extends string>(
   keys: ReadonlyArray<TColumnKey>,
   columns: ReadonlyArray<ColumnSettingsOption<TColumnKey>>,
 ): ReadonlyArray<TColumnKey> {
+  return includeColumnKeys(
+    keys,
+    columns,
+    column => column.isAlwaysVisible === true,
+  );
+}
+
+/** Insert missing keys next to their nearest visible metadata neighbours. */
+export function includeColumnKeys<K extends string>(
+  keys: ReadonlyArray<K>,
+  columns: ReadonlyArray<ColumnSettingsOption<K>>,
+  shouldShow: (column: ColumnSettingsOption<K>) => boolean,
+): ReadonlyArray<K> {
   const active = new Set(keys);
   const missing = columns.filter(
-    column => column.isAlwaysVisible && !active.has(column.key),
+    column => shouldShow(column) && !active.has(column.key),
   );
   if (missing.length === 0) {
     return keys;

@@ -257,6 +257,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/virtualization',
   'internal/module-loader',
   'internal/committed-ref',
+  'internal/table-column-settings',
   'internal/text-direction',
   'internal/characters',
   'internal/outside-press',

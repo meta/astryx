@@ -13,14 +13,14 @@ export const docs = {
       name: 'columns',
       type: 'ReadonlyArray<ColumnSettingsOption<TColumnKey>>',
       description:
-        'All available columns with metadata for the settings UI. Each entry has key, label, optional isAlwaysVisible and group. The plugin does not read it; useTableColumnSettingsState does, and passes the same config.',
+        'All available columns with metadata for the settings UI. Each entry has key, label, optional isAlwaysVisible and group. The plugin uses the order and isAlwaysVisible flags to restore omitted required columns. Labels and groups belong to the settings UI.',
       required: true,
     },
     {
       name: 'activeColumnKeys',
       type: 'ReadonlyArray<TColumnKey>',
       description:
-        'Currently active column keys, in display order. Only columns with keys in this array are shown.',
+        'Currently active column keys, in display order. Always-visible columns missing from these keys still appear, in metadata order relative to their nearest visible neighbors.',
       required: true,
     },
     {
@@ -43,19 +43,20 @@ export const docsZh = {
   name: 'useTableColumnSettings',
   displayName: 'useTableColumnSettings',
   description:
-    '无头列可见性和排序管理。T 是行类型；TypeScript 无法从配置推断它，因此默认为 Record<string, unknown>，带类型行的 Table 不接受：请传入，例如 `useTableColumnSettings<Walk>(…)` 对应 `<Table<Walk>>`。列键的类型比 string 更窄时（联合类型，或 useTableColumnSettingsState 从 columns 推断出的键），请传入两个类型参数：`useTableColumnSettings<Walk, WalkColumnKey>(…)`。返回一个 TablePlugin，只按 activeColumnKeys 的顺序显示其中的列。切换、全部显示和重置帮助方法由 useTableColumnSettingsState 提供，列选择器的选项需要自行构建。',
+    '无头列可见性和排序管理。T 是行类型；TypeScript 无法从配置推断它，因此默认为 Record<string, unknown>，带类型行的 Table 不接受：请传入，例如 `useTableColumnSettings<Walk>(…)` 对应 `<Table<Walk>>`。列键的类型比 string 更窄时（联合类型，或 useTableColumnSettingsState 从 columns 推断出的键），请传入两个类型参数：`useTableColumnSettings<Walk, WalkColumnKey>(…)`。返回一个 TablePlugin，按 activeColumnKeys 的顺序显示列，并根据元数据顺序补上遗漏的始终可见列。切换、全部显示和重置帮助方法由 useTableColumnSettingsState 提供，列选择器的选项需要自行构建。',
   props: [
     {
       name: 'columns',
       type: 'ReadonlyArray<ColumnSettingsOption<TColumnKey>>',
       description:
-        '所有可用列及其设置 UI 的元数据。每个条目包含 key、label、可选的 isAlwaysVisible 和 group。插件本身不读取它；useTableColumnSettingsState 读取，并传入同一份配置。',
+        '所有可用列及其设置 UI 的元数据。每个条目包含 key、label、可选的 isAlwaysVisible 和 group。插件根据列顺序和 isAlwaysVisible 补上遗漏的必显列；标签和组用于设置界面。',
       required: true,
     },
     {
       name: 'activeColumnKeys',
       type: 'ReadonlyArray<TColumnKey>',
-      description: '当前活动的列键，按显示顺序排列。',
+      description:
+        '按显示顺序排列的活动列键。遗漏的始终可见列仍按元数据顺序插入。',
       required: true,
     },
     {

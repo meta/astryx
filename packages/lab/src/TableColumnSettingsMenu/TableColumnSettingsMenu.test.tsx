@@ -168,7 +168,7 @@ describe('TableColumnSettingsMenu', () => {
     expect(item('Name')).toHaveAttribute('aria-checked', 'true');
     expect(item('Email')).toHaveAttribute('aria-checked', 'true');
     expect(item('Role')).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('2 of 4 shown')).toBeInTheDocument();
+    expect(screen.getByText('2 of 4 shown')).toHaveAttribute('dir', 'auto');
   });
 
   it('hides and shows a column in the table it controls', async () => {

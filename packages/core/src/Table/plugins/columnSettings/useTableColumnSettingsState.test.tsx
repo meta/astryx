@@ -248,8 +248,7 @@ describe('useTableColumnSettingsState', () => {
       // Try to deselect 'name' (isAlwaysVisible) by not including it
       act(() => result.current.setActiveColumnKeys(['email']));
       const calledWith = onChange.mock.calls[0][0] as string[];
-      expect(calledWith).toContain('name');
-      expect(calledWith).toContain('email');
+      expect(calledWith).toEqual(['name', 'email']);
     });
   });
 

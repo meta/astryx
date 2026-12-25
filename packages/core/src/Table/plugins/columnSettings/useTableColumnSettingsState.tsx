@@ -206,7 +206,10 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
       return;
     }
 
-    const currentKeys = cfg.activeColumnKeys;
+    const currentKeys = includeRequiredColumnKeys(
+      cfg.activeColumnKeys,
+      cfg.columns,
+    );
     const currentSet = new Set(currentKeys);
     if (currentSet.has(key)) {
       cfg.onChangeActiveColumnKeys(currentKeys.filter(k => k !== key));
@@ -233,7 +236,9 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
   const resetToDefault = useCallback(() => {
     const cfg = configRef.current;
     if (cfg.defaultColumnKeys) {
-      cfg.onChangeActiveColumnKeys([...cfg.defaultColumnKeys]);
+      cfg.onChangeActiveColumnKeys(
+        includeRequiredColumnKeys([...cfg.defaultColumnKeys], cfg.columns),
+      );
     } else {
       cfg.onChangeActiveColumnKeys(cfg.columns.map(c => c.key));
     }
@@ -241,16 +246,8 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
 
   const setActiveColumnKeys = useCallback((value: string[]) => {
     const cfg = configRef.current;
-    const avSet = new Set(
-      cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
-    );
-    const valueSet = new Set(value);
-    for (const key of avSet) {
-      valueSet.add(key);
-    }
-    cfg.onChangeActiveColumnKeys(
-      Array.from(valueSet) as unknown as TColumnKey[],
-    );
+    const keys = Array.from(new Set(value)) as TColumnKey[];
+    cfg.onChangeActiveColumnKeys(includeRequiredColumnKeys(keys, cfg.columns));
   }, []);
 
   return {
