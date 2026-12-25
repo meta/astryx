@@ -187,7 +187,7 @@ Read from source, with no focused test yet: the visually hidden close button aft
 
 ## Decision log
 
-### DEC-1 — ArrowDown opens the heading menu
+### DEC-1 — ArrowDown opens the menu
 
 **Reference:** `component:TopNavMenu/DEC-1`
 **Decider:** `cixzhang`, `2026-12-24` (review of this pull request)
