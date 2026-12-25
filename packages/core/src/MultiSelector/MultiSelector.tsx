@@ -17,6 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/MultiSelector/ (showcase blocks)
  */
 
+import {isShortcutChord} from '../utils/typeaheadMatch';
 import React, {
   use,
   useCallback,
@@ -2590,6 +2591,23 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     </div>
   );
 
+  // A character typed on a touch sheet's panel starts the search with that
+  // character. Space and the list's keys act as they do in the list.
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (
+      hasSearch &&
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !isShortcutChord(event)
+    ) {
+      event.preventDefault();
+      handleSearchChange(searchQuery + event.key);
+      searchRef.current?.focus();
+      return;
+    }
+    onKeyDown(event);
+  };
+
   let selectionSurface: ReactNode = null;
   if (surface.activePresentation === 'bottom-sheet') {
     if (!isEffectivelyReadOnly || surface.isSheetPresented) {
@@ -2599,7 +2617,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           onOpenChange={surface.onSheetOpenChange}
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
-          label={label}>
+          label={label}
+          onPanelKeyDown={handlePanelKeyDown}>
           {panelContent}
         </SelectorBottomSheet>
       );

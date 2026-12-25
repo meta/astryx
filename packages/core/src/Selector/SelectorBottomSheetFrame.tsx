@@ -9,13 +9,32 @@
  * @position Internal presentation frame loaded on demand by SelectorBottomSheet
  */
 
-import {useCallback, type ReactNode, type RefObject} from 'react';
+import {
+  useCallback,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Heading} from '../Heading/Heading';
 import {SectionFrame} from '../Section/SectionFrame';
 import {spacingVars} from '../theme/tokens.stylex';
 import {isCoarsePointer} from '../utils/coarsePointer';
+
+/**
+ * The named keys the list takes from the panel, beside typed characters.
+ * Escape and Tab keep their own paths.
+ */
+const LIST_KEYS = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+]);
 
 const styles = stylex.create({
   content: {
@@ -34,6 +53,13 @@ export interface SelectorBottomSheetProps {
   isOpen: boolean;
   isSearchRequested?: boolean;
   label: string;
+  /**
+   * The list's own key handler. While focus rests on the sheet's panel, as
+   * when a searchable sheet opens on a touch screen, the panel hands it the
+   * keys that move and choose the highlighted option, and typed characters,
+   * which go to search.
+   */
+  onPanelKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   onOpenChange: (isOpen: boolean) => void;
   /**
    * An id for the sheet's dialog, so a caller-rendered trigger's
@@ -50,8 +76,22 @@ export function SelectorBottomSheetFrame({
   isSearchRequested = false,
   label,
   onOpenChange,
+  onPanelKeyDown,
   dialogId,
 }: SelectorBottomSheetProps) {
+  // Only a key pressed on the panel itself: search and the list handle their
+  // own keys, and a control inside the sheet keeps its keys.
+  const handlePanelKeyDown =
+    onPanelKeyDown == null
+      ? undefined
+      : (event: KeyboardEvent<HTMLDivElement>) => {
+          if (
+            event.target === event.currentTarget &&
+            (LIST_KEYS.has(event.key) || event.key.length === 1)
+          ) {
+            onPanelKeyDown(event);
+          }
+        };
   const setPanelRef = useCallback(
     (panel: HTMLDivElement | null) => {
       if (panel == null) {
@@ -108,6 +148,7 @@ export function SelectorBottomSheetFrame({
   return (
     <BottomSheet
       ref={setPanelRef}
+      onKeyDown={handlePanelKeyDown}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       finalFocusRef={finalFocusRef}

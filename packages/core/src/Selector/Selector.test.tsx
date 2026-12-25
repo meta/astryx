@@ -353,6 +353,83 @@ describe('Selector', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it("moves and chooses the highlighted option with keys pressed on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    vi.mocked(HTMLDialogElement.prototype.showModal).mockImplementation(
+      function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+        this.querySelector<HTMLElement>('[autofocus]')?.focus();
+      },
+    );
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        hasSearch
+        onChange={onChange}
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Fruit/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith('Banana');
+  });
+
+  it("moves focus to search with a character typed on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    vi.mocked(HTMLDialogElement.prototype.showModal).mockImplementation(
+      function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+        this.querySelector<HTMLElement>('[autofocus]')?.focus();
+      },
+    );
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        hasSearch
+        onChange={vi.fn()}
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Fruit/});
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.keyboard('b');
+    const search = screen.getByRole('combobox');
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(search).toHaveValue('b');
+  });
+
   it('opens a searchable touch sheet on its panel without focusing search, including on reopen', async () => {
     vi.mocked(window.matchMedia).mockImplementation(query => ({
       matches: query === '(pointer: coarse)',

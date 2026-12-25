@@ -2341,6 +2341,7 @@ export function Selector<T extends SelectorOptionType>(
           initialFocusRef={hasSearch ? searchRef : listboxRef}
           dialogId={hasCallerTrigger ? sheetDialogId : undefined}
           isSearchRequested={isSearchRequested}
+          onPanelKeyDown={handleTriggerKeyDown}
           label={label}>
           {panelContent}
         </SelectorBottomSheet>
