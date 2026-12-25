@@ -580,6 +580,34 @@ describe('SideNavHeading', () => {
       }
     });
 
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <SideNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
+
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
@@ -876,6 +904,39 @@ describe('SideNavHeading collapsed', () => {
     for (const button of Array.from(document.querySelectorAll('button'))) {
       expect(menu!.contains(button)).toBe(false);
     }
+  });
+
+  it('opens on the first enabled item on ArrowDown from the collapsed menu button, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <CollapsedWrapper>
+        <SideNavHeading
+          heading="My App"
+          icon={<span data-testid="app-icon">🏠</span>}
+          onKeyDown={handleKeyDown}
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Zero" isDisabled />
+              <NavHeadingMenuItem label="One" onClick={() => {}} />
+              <NavHeadingMenuItem label="Two" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      </CollapsedWrapper>,
+    );
+    const trigger = screen.getByRole('button', {name: 'My App'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: 'One', hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
   });
 
   it('anchors the collapsed icon-only trigger so the popover positions against it', () => {
@@ -5039,6 +5100,104 @@ describe('SideNavSection end content while the header is hidden', () => {
       expect(screen.getByRole('group')).toHaveAccessibleName('Projects');
       // jsdom ignores `inert` for Tab and for roles. The Chromium spec
       // SideNavSectionHiddenEndContent proves both.
+    },
+  );
+});
+
+describe('SideNavItem disabled parent', () => {
+  it('keeps a disabled whole-row parent operable and not exposed as disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <SideNavItem label="Projects" collapsible isDisabled>
+        <SideNavItem label="Website" href="/website" />
+      </SideNavItem>,
+    );
+    const row = screen.getByRole('button', {name: 'Projects'});
+    expect(row).not.toHaveAttribute('aria-disabled');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(row);
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+    row.focus();
+    await user.keyboard('{Enter}');
+    expect(row).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(row).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the toggle of a disabled split row operable while its primary stays inert', async () => {
+    const user = userEvent.setup();
+    const handleClick = vi.fn();
+    render(
+      <SideNavItem label="Reports" onClick={handleClick} collapsible isDisabled>
+        <SideNavItem label="Weekly" href="/weekly" />
+        <SideNavItem label="Archived" href="/archived" isDisabled />
+      </SideNavItem>,
+    );
+    const primary = screen.getByRole('button', {name: 'Reports'});
+    const toggle = screen.getByRole('button', {name: /collapse/i});
+    expect(primary).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).not.toHaveAttribute('aria-disabled');
+
+    // The disabled primary takes no pointer; a synthetic click still runs
+    // nothing.
+    fireEvent.click(primary);
+    expect(handleClick).not.toHaveBeenCalled();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    toggle.focus();
+    await user.keyboard('{Enter}');
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard(' ');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard(' ');
+    // A child keeps its own state.
+    expect(screen.getByRole('button', {name: 'Archived'})).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('link', {name: 'Weekly'})).toBeInTheDocument();
+  });
+
+  it('does not expose a disabled parent as disabled in a collapsed rail', () => {
+    render(
+      <SideNav
+        aria-label="Main"
+        collapsible={{isCollapsed: true, hasButton: false}}>
+        <SideNavItem label="Projects" icon={StubIcon} isDisabled>
+          <SideNavItem label="Website" href="/website" />
+        </SideNavItem>
+      </SideNav>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Projects'});
+    expect(trigger).not.toHaveAttribute('disabled');
+    expect(trigger).not.toHaveAttribute('aria-disabled');
+  });
+});
+
+describe('SideNavItem collapsible={false} (component:SideNav FR1)', () => {
+  it.each([
+    ['uncontrolled', {defaultIsCollapsed: true}],
+    ['controlled', {isCollapsed: true, onCollapsedChange: () => {}}],
+  ] as const)(
+    'shows the children of an item that was collapsed (%s) before collapsible became false',
+    (_mode, collapsedConfig) => {
+      const {rerender} = render(
+        <SideNavItem label="Project" collapsible={collapsedConfig}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      expect(screen.queryByRole('link', {name: 'Session'})).toBeNull();
+
+      rerender(
+        <SideNavItem label="Project" collapsible={false}>
+          <SideNavItem label="Session" href="/project/session" />
+        </SideNavItem>,
+      );
+      const group = screen.getByRole('group', {name: 'Project'});
+      expect(group).not.toHaveAttribute('inert');
+      expect(group).not.toHaveAttribute('aria-hidden', 'true');
+      expect(screen.getByRole('link', {name: 'Session'})).toBeInTheDocument();
     },
   );
 });

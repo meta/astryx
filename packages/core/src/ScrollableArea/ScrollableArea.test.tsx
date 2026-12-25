@@ -411,8 +411,20 @@ describe('ScrollableArea', () => {
   });
 
   it("keeps the platform's own scroll indicator on touch screens", () => {
-    const source = stylesSource();
-    expect(source).toContain("'@media (pointer: coarse)': 'auto'");
+    render(
+      <ScrollableArea label="Messages" data-testid="viewport">
+        Messages
+      </ScrollableArea>,
+    );
+    const viewport = screen.getByTestId('viewport');
+    const coarseRules = [
+      ...getAllInjectedCss().matchAll(
+        /@media \(pointer:\s*coarse\)[^{]*\{\s*\.([\w-]+)[^{]*\{[^{}]*scrollbar-color:\s*auto/g,
+      ),
+    ];
+    expect(
+      coarseRules.some(match => viewport.classList.contains(match[1])),
+    ).toBe(true);
   });
 
   it('guards scroll-state query containment as a progressive enhancement', () => {

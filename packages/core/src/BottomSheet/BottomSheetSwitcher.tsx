@@ -67,7 +67,7 @@ import {useFocusTrapEscapeCompatibilitySignal} from '../hooks/useFocusTrap';
 import {dispatchLayerEscapeKeyDown} from '../Layer/layerStack';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useBackdropPress} from '../Layer/useBackdropPress';
-import {composeEventHandlers} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {mergeRefs} from '../utils/mergeRefs';
 import {isElement, isHTMLElement} from '../utils/nodeType';
@@ -326,7 +326,7 @@ export function BottomSheetSwitcher({
   const isHydrating = useIsHydrating();
   const activeSheet = isHostOpen && !isHydrating ? activeSheetProp : null;
   // The step active on the server opens settled, with no entry motion. The
-  // first change of step animates (AST-013 FR13). It latches on the flow's
+  // first change of step animates. It latches on the flow's
   // own request, because a hydrating host sheet reads as closed.
   const [settledSheet, releaseSettledSheet] = useSettledOpen(
     activeSheetProp,
@@ -578,9 +578,6 @@ export function BottomSheetSwitcher({
         )),
     [],
   );
-  // Records a modal flow's opener once, as the flow first presents. When a
-  // step's autoFocus field has already taken focus, the opener is the element
-  // that focus left.
   const captureOpener = useCallback(() => {
     if (triggerRef.current == null) {
       const focused = document.activeElement as HTMLElement | null;

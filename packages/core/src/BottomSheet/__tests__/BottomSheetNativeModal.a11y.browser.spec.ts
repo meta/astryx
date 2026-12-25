@@ -411,6 +411,10 @@ test('the lock holds a backdrop drag when the flow renders inside a scrolling co
     };
   }, DRAG_START);
   expect(start).toEqual({openDialogs: 1, hitIsOpenDialog: true, painted: true});
+  expect(
+    await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+    'Backdrop drag cancellation requires a coarse primary pointer',
+  ).toBe(true);
   await touchDragDown(page);
 
   const moves = await page.evaluate(

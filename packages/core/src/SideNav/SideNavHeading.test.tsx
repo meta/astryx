@@ -628,6 +628,30 @@ describe('SideNavHeading', () => {
       expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it('does not open the menu on a hover over a disclosure summary in its icon', async () => {
+      __resetMenuPressForTest();
+      const user = userEvent.setup();
+      render(
+        <SideNavHeading
+          heading="Acme"
+          subheading="Account"
+          icon={
+            <details>
+              <summary>Org</summary>
+              Plan
+            </details>
+          }
+          menu={menu}
+        />,
+      );
+      // The heading renders its icon in each of its two layouts.
+      for (const summary of screen.getAllByText('Org')) {
+        await user.hover(summary);
+        await afterHoverDelay();
+        expect(openMenuButton()).toHaveAttribute('aria-expanded', 'false');
+      }
+    });
+
     it('treats a heading line whose destination is rejected as a link, not as the trigger area', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
@@ -807,5 +831,83 @@ describe('first hover-open delay', () => {
     render(<SideNavHeading heading="Acme" menu={menu} />);
     await user.click(openMenuButton());
     expect(openMenuButton()).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('long heading lines', () => {
+  const LONG = 'A very long product name that cannot fit in a narrow rail';
+
+  function truncatesOnOneLine(element: Element | null): void {
+    expect(element).not.toBeNull();
+    const style = getComputedStyle(element as Element);
+    expect(style.whiteSpace).toBe('nowrap');
+    expect(style.textOverflow).toBe('ellipsis');
+    expect(style.overflow).toBe('hidden');
+  }
+
+  function wraps(element: Element | null, root: Element): void {
+    expect(element).not.toBeNull();
+    for (
+      let node: Element | null = element;
+      node != null && node !== root;
+      node = node.parentElement
+    ) {
+      expect(getComputedStyle(node).whiteSpace).not.toBe('nowrap');
+    }
+  }
+
+  it('keeps each plain-text line on one line with an ellipsis', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        heading={LONG}
+        subheading={`Account: ${LONG}`}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    for (const text of [`Suite: ${LONG}`, LONG, `Account: ${LONG}`]) {
+      truncatesOnOneLine(within(root).getByText(text));
+    }
+  });
+
+  it('keeps the lines of a whole-heading link on one line with an ellipsis', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        heading={LONG}
+        headingHref="#home"
+        subheading={`Account: ${LONG}`}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    for (const text of [`Suite: ${LONG}`, LONG, `Account: ${LONG}`]) {
+      truncatesOnOneLine(within(root).getByText(text));
+    }
+  });
+
+  it('keeps the menu-configuration heading link on one line with an ellipsis, and wraps the lines rendered through Link', () => {
+    const {container} = render(
+      <SideNavHeading
+        superheading={`Suite: ${LONG}`}
+        superheadingHref="#suite"
+        heading={LONG}
+        headingHref="#home"
+        subheading={`Account: ${LONG}`}
+        subheadingHref="#account"
+        menu={menu}
+      />,
+    );
+    const root = container.querySelector(`.${TARGET}`) as HTMLElement;
+    const headingLink = within(root).getByText(LONG).closest('a');
+    expect(headingLink).toHaveAttribute('href', '#home');
+    truncatesOnOneLine(headingLink);
+    for (const [text, href] of [
+      [`Suite: ${LONG}`, '#suite'],
+      [`Account: ${LONG}`, '#account'],
+    ]) {
+      const link = within(root).getByText(text).closest('a');
+      expect(link).toHaveAttribute('href', href);
+      wraps(within(root).getByText(text), root);
+    }
   });
 });

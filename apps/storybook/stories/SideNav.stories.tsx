@@ -17,6 +17,7 @@ import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
 import {Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/Stack';
 import {
   HomeIcon,
   FolderIcon,
@@ -193,9 +194,8 @@ export const WithHeaderMenu: Story = {
 // Suite Header
 // =============================================================================
 
-export const SuiteHeader: Story = {
-  name: 'Suite with Independent Links',
-  render: () => (
+function SuiteHeaderNav() {
+  return (
     <SideNav
       header={
         <SideNavHeading
@@ -223,6 +223,25 @@ export const SuiteHeader: Story = {
         <SideNavItem label="Projects" icon={FolderIcon} />
       </SideNavSection>
     </SideNav>
+  );
+}
+
+export const SuiteHeader: Story = {
+  name: 'Suite with Independent Links',
+  render: () => <SuiteHeaderNav />,
+};
+
+/**
+ * The same heading as AppShell's side navigation. On a phone, AppShell shows
+ * it in the top bar and in the navigation drawer.
+ */
+export const SuiteHeaderInAppShell: Story = {
+  name: 'Suite with Independent Links in AppShell',
+  parameters: {layout: 'fullscreen'},
+  render: () => (
+    <AppShell sideNav={<SuiteHeaderNav />}>
+      <Text>Content</Text>
+    </AppShell>
   ),
 };
 
@@ -374,6 +393,60 @@ export const DisabledItem: Story = {
           icon={ChartBarIcon}
           isDisabled
         />
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+// =============================================================================
+// Disabled Parents
+// =============================================================================
+
+/**
+ * A disabled item disables only its own link or action. Its children stay
+ * reachable: the expand control still takes a click, Enter and Space.
+ */
+export const DisabledParents: Story = {
+  name: 'Disabled Parents',
+  render: () => (
+    <SideNav aria-label="Main">
+      <SideNavSection title="Main">
+        <SideNavItem
+          label="Reports"
+          icon={ChartBarIcon}
+          href="#reports"
+          collapsible
+          isDisabled>
+          <SideNavItem label="Weekly" href="#weekly" />
+          <SideNavItem label="Archived" href="#archived" isDisabled />
+        </SideNavItem>
+        <SideNavItem label="Projects" icon={FolderIcon} collapsible isDisabled>
+          <SideNavItem label="Website" href="#website" />
+          <SideNavItem label="Mobile app" href="#mobile" />
+        </SideNavItem>
+      </SideNavSection>
+    </SideNav>
+  ),
+};
+
+/** The same disabled parents in a collapsed rail: each opens its flyout. */
+export const DisabledParentsCollapsed: Story = {
+  name: 'Disabled Parents (Collapsed Rail)',
+  render: () => (
+    <SideNav
+      aria-label="Main"
+      collapsible={{isCollapsed: true, hasButton: false}}>
+      <SideNavSection title="Main">
+        <SideNavItem
+          label="Reports"
+          icon={ChartBarIcon}
+          href="#reports"
+          isDisabled>
+          <SideNavItem label="Weekly" href="#weekly" />
+        </SideNavItem>
+        <SideNavItem label="Projects" icon={FolderIcon} isDisabled>
+          <SideNavItem label="Website" href="#website" />
+        </SideNavItem>
       </SideNavSection>
     </SideNav>
   ),
@@ -702,6 +775,50 @@ export const CollapsibleItems: Story = {
       </SideNavSection>
     </SideNav>
   ),
+};
+
+// =============================================================================
+// Collapsible turned off
+// =============================================================================
+
+/**
+ * An app turns `collapsible` off for a group that was collapsed. The group then
+ * shows its children: `collapsible={false}` always shows them.
+ */
+function CollapsibleTurnedOffDemo() {
+  const [isCollapsible, setIsCollapsible] = useState(true);
+  return (
+    <VStack gap={3}>
+      <Button
+        label={isCollapsible ? 'Turn collapsible off' : 'Turn collapsible on'}
+        onClick={() => setIsCollapsible(current => !current)}
+      />
+      <SideNav
+        header={
+          <SideNavHeading
+            icon={
+              <NavIcon icon={<CubeIcon style={{width: 16, height: 16}} />} />
+            }
+            heading="My App"
+          />
+        }>
+        <SideNavSection title="Projects">
+          <SideNavItem
+            label="Documents"
+            icon={DocumentTextIcon}
+            collapsible={isCollapsible ? {defaultIsCollapsed: true} : false}>
+            <SideNavItem label="Drafts" href="/documents/drafts" />
+            <SideNavItem label="Published" href="/documents/published" />
+          </SideNavItem>
+        </SideNavSection>
+      </SideNav>
+    </VStack>
+  );
+}
+
+export const CollapsibleTurnedOff: Story = {
+  name: 'Collapsible Turned Off',
+  render: () => <CollapsibleTurnedOffDemo />,
 };
 
 // =============================================================================

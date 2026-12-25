@@ -432,6 +432,62 @@ describe('ChartTooltip card', () => {
     expect(layerHost().style.left).toBe('306px');
   });
 
+  describe('grouped auto placement at the right viewport edge', () => {
+    // hoverAt(1) puts the hovered x at svgLeft(0) + margin.left(48) +
+    // px(250) = 298, so a card on the right starts at 306.
+    function placeAt(
+      innerWidth: number,
+      cardWidth: number,
+      placement?: React.ComponentProps<typeof ChartTooltip>['placement'],
+    ) {
+      vi.stubGlobal('innerWidth', innerWidth);
+      const widthSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? cardWidth : 0;
+        });
+      const heightSpy = vi
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute('popover') ? 40 : 0;
+        });
+      try {
+        const harness = makeHarness();
+        renderTooltip(harness, placement ? {placement} : {});
+        harness.dispatch(hoverAt(1));
+        return layerHost().style.left;
+      } finally {
+        widthSpy.mockRestore();
+        heightSpy.mockRestore();
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it('flips left when the card would end inside the 8 px viewport margin', () => {
+      // 306 + 120 ends 4 px from the edge; on the left: 298 - 120 - 8.
+      expect(placeAt(306 + 120 + 4, 120)).toBe('170px');
+    });
+
+    it('keeps the card on the right when it ends exactly at the margin', () => {
+      expect(placeAt(306 + 120 + 8, 120)).toBe('306px');
+    });
+
+    it('holds a flipped card at the margin when the left side lacks room too', () => {
+      // Neither side fits a 290 px card: the left would start at 0.
+      expect(298 - 290 - 8).toBeLessThan(8);
+      expect(placeAt(600, 290)).toBe('8px');
+    });
+
+    it('starts a card wider than the viewport less both margins at the margin', () => {
+      expect(placeAt(120 + 8 + 8 - 6, 120)).toBe('8px');
+    });
+
+    it('clamps an explicit right side at the margin, into its gap', () => {
+      // 430 - 120 - 8: the clamp moves it 4 px into its gap.
+      expect(placeAt(306 + 120 + 4, 120, 'right')).toBe('302px');
+    });
+  });
+
   it('does not open the card when the hovered index no longer exists in data', () => {
     const showSpy = vi.spyOn(HTMLElement.prototype, 'showPopover');
     const hideSpy = vi.spyOn(HTMLElement.prototype, 'hidePopover');
@@ -470,6 +526,117 @@ describe('ChartTooltip card', () => {
       showSpy.mockRestore();
       hideSpy.mockRestore();
     }
+  });
+});
+
+/**
+ * The value a style rule that matches `el` declares for `property`. jsdom's
+ * computed style drops a `var()` from border shorthands, so the card's
+ * declarations are read from its rules.
+ */
+function declared(el: Element, property: string): string {
+  let value = '';
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (rule instanceof CSSStyleRule && el.matches(rule.selectorText)) {
+        value = rule.style.getPropertyValue(property) || value;
+      }
+    }
+  }
+  return value;
+}
+
+describe('ChartTooltip card style', () => {
+  const twoSeries = () => {
+    const profit = makeSeries({
+      key: 'profit',
+      dataKeys: ['profit'],
+      label: 'Profit',
+      _uid: '1:profit',
+    });
+    const harness = makeHarness({
+      resolved: new Map([
+        ['0:sales', SALES_POINTS],
+        ['1:profit', SALES_POINTS.map(p => ({...p, py: p.py + 30}))],
+      ]),
+    });
+    renderTooltip(harness, {series: [makeSeries(), profit]});
+    harness.dispatch(hoverAt(1));
+  };
+
+  function expectCardSurface(host: HTMLElement) {
+    const expected: Record<string, string> = {
+      'background-color': 'var(--color-background-surface)',
+      'border-width': '1px',
+      'border-style': 'solid',
+      'border-color': 'var(--color-border)',
+      'border-radius': 'var(--radius-container)',
+      'box-shadow': 'var(--shadow-med)',
+      // StyleX writes the block padding as physical top and bottom.
+      'padding-top': 'var(--spacing-3)',
+      'padding-bottom': 'var(--spacing-3)',
+      'padding-inline-start': 'var(--spacing-3)',
+      'padding-inline-end': 'var(--spacing-3)',
+    };
+    for (const [property, value] of Object.entries(expected)) {
+      expect(declared(host, property), property).toBe(value);
+    }
+  }
+
+  it('paints the surface card with an edge and pads it evenly', () => {
+    twoSeries();
+    expectCardSurface(layerHost());
+  });
+
+  it('keeps the card paint and padding around a custom render', () => {
+    const harness = makeHarness();
+    renderTooltip(harness, {render: () => <span>custom body</span>});
+    harness.dispatch(hoverAt(1));
+    expectCardSurface(layerHost());
+  });
+
+  it('puts the second spacing step between the title and the rows and between rows', () => {
+    twoSeries();
+    const title = within(card()).getByText('Feb');
+    const content = title.parentElement as HTMLElement;
+    const rows = content.children[1] as HTMLElement;
+    expect(getComputedStyle(content).rowGap).toBe('var(--spacing-2)');
+    expect(rows.children).toHaveLength(2);
+    expect(getComputedStyle(rows).rowGap).toBe('var(--spacing-2)');
+    expect(getComputedStyle(rows.children[0]).columnGap).toBe(
+      'var(--spacing-2)',
+    );
+  });
+
+  it('sets the title, label and value type of labelled rows', () => {
+    twoSeries();
+    const title = getComputedStyle(within(card()).getByText('Feb'));
+    expect(title.fontSize).toBe('var(--text-body-size)');
+    expect(title.lineHeight).toBe('var(--text-body-leading)');
+    expect(title.fontWeight).toBe('var(--font-weight-semibold)');
+    expect(title.color).toBe('var(--color-text-primary)');
+
+    const label = getComputedStyle(within(card()).getByText('Sales'));
+    expect(label.fontSize).toBe('var(--text-supporting-size)');
+    expect(label.fontWeight).toBe('var(--text-supporting-weight)');
+    expect(label.lineHeight).toBe('var(--text-supporting-leading)');
+    expect(label.color).toBe('var(--color-text-secondary)');
+
+    const value = getComputedStyle(within(card()).getByText('7'));
+    expect(value.fontSize).toBe('var(--text-supporting-size)');
+    expect(value.lineHeight).toBe('var(--text-supporting-leading)');
+    expect(value.fontWeight).toBe('var(--font-weight-semibold)');
+    expect(value.color).toBe('var(--color-text-secondary)');
+  });
+
+  it('draws the lone value of a one-series card at the regular supporting weight', () => {
+    const harness = makeHarness();
+    renderTooltip(harness);
+    harness.dispatch(hoverAt(1));
+    const value = getComputedStyle(within(card()).getByText('7'));
+    expect(value.fontSize).toBe('var(--text-supporting-size)');
+    expect(value.fontWeight).toBe('var(--text-supporting-weight)');
+    expect(value.color).toBe('var(--color-text-secondary)');
   });
 });
 
@@ -592,6 +759,82 @@ describe('ChartTooltip series without a value key', () => {
       expect(row?.textContent).toBe('Sales7');
     },
   );
+});
+
+describe('ChartTooltip on a chart that holds a heatmap', () => {
+  const heatmap = (valueKey = 'profit') =>
+    heatmapGL({
+      xKey: 'month',
+      yKey: 'month',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+  const salesBar = () => bar('sales', {label: 'Sales', color: '#ff0000'});
+  const salesLine = () => line('sales', {label: 'Sales', color: '#ff0000'});
+
+  /** Hovers Feb on a chart of `defs` and counts the markers drawn. */
+  function hoverChart(
+    defs: SeriesDef[],
+    overrides: Partial<ChartContext> = {},
+  ) {
+    const resolved = new Map<string, ResolvedPoint[]>();
+    defs.forEach((def, i) => {
+      def._uid = `${i}:${def.key}`;
+      resolved.set(def._uid, def.dataKeys.length ? SALES_POINTS : []);
+    });
+    const harness = makeHarness({resolved, ...overrides});
+    const {container} = renderTooltip(harness, {series: defs});
+    harness.dispatch({
+      x: SALES_POINTS[1].px,
+      y: 100,
+      nearest: {...SALES_POINTS[1], seriesKey: defs[0]._uid!},
+      active: false,
+    });
+    return {
+      crosshairs: container.querySelectorAll('line').length,
+      bands: container.querySelectorAll('rect').length,
+      dots: container.querySelectorAll('circle').length,
+    };
+  }
+
+  const none = {crosshairs: 0, bands: 0, dots: 0};
+
+  it('draws no marker on a chart with two heatmaps', () => {
+    expect(hoverChart([heatmap('profit'), heatmap('sales')])).toEqual(none);
+    expect(card().textContent).toBe('Feb');
+  });
+
+  it('draws no band beside a bar, and keeps the bar row', () => {
+    expect(hoverChart([salesBar(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no crosshair and no hover dot beside a line', () => {
+    expect(hoverChart([salesLine(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no marker for one heatmap on a continuous x scale', () => {
+    expect(
+      hoverChart([heatmap()], {
+        xScale: scaleLinear().domain([0, 2]).range([0, 500]),
+        data: DATA.map((d, i) => ({...d, month: i})),
+      }),
+    ).toEqual(none);
+  });
+
+  it('keeps the markers beside a custom series typed heatmapGL', () => {
+    const custom = makeSeries({
+      type: 'heatmapGL',
+      key: 'custom',
+      dataKeys: [],
+    });
+    expect(hoverChart([salesLine(), custom])).toEqual({
+      crosshairs: 1,
+      bands: 0,
+      dots: 1,
+    });
+  });
 });
 
 describe('ChartTooltip default layout', () => {

@@ -17,7 +17,7 @@ import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 import {
   CELL_KEY,
@@ -28,6 +28,7 @@ import {
   assertFocus,
   focusTarget,
   settle,
+  storyHasBox,
   waitForStoryBox,
   TITLE,
   parseCells,
@@ -35,6 +36,7 @@ import {
   renderReport,
   resolveStory,
   storyPath,
+  stillsKey,
 } from './chrome-macos-stills.mjs';
 import {publishStills, stillsToPublish} from './publish-stills.mjs';
 
@@ -56,38 +58,79 @@ const PNG = Buffer.from(
   'hex',
 );
 
+/*
+ * One real browser serves the file's browser tests: Playwright's Chrome channel, its bundled Chromium, or a system
+ * Chromium (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is
+ * unavailable. It starts once, before the tests and outside the per-test 30 s: on a loaded runner a browser start
+ * can use most of that, and no test checks the start. Each launch attempt may take LAUNCH_ATTEMPT_MS, so a hung
+ * launch moves on to the next browser; the hook's bound holds every attempt. When no browser starts, the browser
+ * tests are skipped, loudly, never passed. STILLS_TEST_LAUNCH_DELAY_MS delays the start, so a test run can show
+ * that a slow start fails no test.
+ */
+const LAUNCH_ATTEMPT_MS = 90_000;
+const MAX_LAUNCH_ATTEMPTS = 5;
+let sharedBrowser = null;
+beforeAll(
+  async () => {
+    const delay = Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0);
+    if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+    let chromium = null;
+    try {
+      ({chromium} = await import('playwright'));
+    } catch {
+      // No Playwright: the browser tests are skipped.
+    }
+    const systemPaths = [
+      process.env.STILLS_TEST_CHROMIUM,
+      '/usr/bin/chromium-browser',
+      '/usr/bin/chromium',
+    ].filter(p => p && fs.existsSync(p));
+    for (const options of chromium
+      ? [
+          launchOptions(),
+          {},
+          ...systemPaths.map(executablePath => ({executablePath})),
+        ]
+      : []) {
+      try {
+        sharedBrowser = await chromium.launch({
+          ...options,
+          timeout: LAUNCH_ATTEMPT_MS,
+        });
+        return;
+      } catch {
+        // Try the next browser.
+      }
+    }
+  },
+  MAX_LAUNCH_ATTEMPTS * LAUNCH_ATTEMPT_MS +
+    Number(process.env.STILLS_TEST_LAUNCH_DELAY_MS ?? 0) +
+    30_000,
+);
+afterAll(async () => {
+  await sharedBrowser?.close();
+});
+
 /**
- * A real browser for the browser tests: Playwright's Chrome channel, its bundled Chromium, or a system Chromium
- * (STILLS_TEST_CHROMIUM, /usr/bin/chromium-browser, /usr/bin/chromium) where the Playwright download is unavailable.
- * Where none starts, the test reports itself skipped, loudly, never passed.
+ * A test's view of the shared browser: each page opens in a browser context of its own, and close() closes this
+ * test's contexts, never the browser. Without a browser the test is skipped, loudly, never passed.
  */
 async function realBrowser(ctx, what) {
-  let chromium = null;
-  try {
-    ({chromium} = await import('playwright'));
-  } catch {
-    // No Playwright: skipped below.
+  if (!sharedBrowser) {
+    console.warn(`skipped: no browser (${what})`);
+    return ctx.skip('skipped: no browser');
   }
-  const systemPaths = [
-    process.env.STILLS_TEST_CHROMIUM,
-    '/usr/bin/chromium-browser',
-    '/usr/bin/chromium',
-  ].filter(p => p && fs.existsSync(p));
-  for (const options of chromium
-    ? [
-        launchOptions(),
-        {},
-        ...systemPaths.map(executablePath => ({executablePath})),
-      ]
-    : []) {
-    try {
-      return await chromium.launch(options);
-    } catch {
-      // Try the next browser.
-    }
-  }
-  console.warn(`skipped: no browser (${what})`);
-  return ctx.skip('skipped: no browser');
+  const contexts = [];
+  return {
+    async newPage(options) {
+      const context = await sharedBrowser.newContext(options);
+      contexts.push(context);
+      return context.newPage();
+    },
+    async close() {
+      await Promise.all(contexts.map(context => context.close()));
+    },
+  };
 }
 
 describe('the workflow', () => {
@@ -143,7 +186,7 @@ describe('the workflow', () => {
   it('writes only in the publish job, for a same-repository pull request, from main', () => {
     expect(publish.permissions).toEqual({contents: 'write'});
     expect(publish.if).toBe(
-      "inputs.publish && needs.stills.outputs.same_repo == 'true'",
+      "${{ !cancelled() && needs.stills.result == 'success' && inputs.publish && needs.stills.outputs.same_repo == 'true' }}",
     );
     const checkout = step(publish, 'Checkout trusted default-branch code');
     expect(checkout.with.ref).toBe('main');
@@ -159,6 +202,67 @@ describe('the workflow', () => {
       publish.steps.filter(s => s.uses?.startsWith('actions/checkout')),
     ).toHaveLength(1);
   });
+
+  const movedSha = 'b'.repeat(40);
+  it.each([
+    ['current head', `${SHA}|owner/repo`, 0, 0, 'publish=true\n', ''],
+    [
+      'moved head',
+      `${movedSha}|owner/repo`,
+      0,
+      1,
+      '',
+      `::error::The head of #17 moved from ${SHA} to ${movedSha}; nothing was published; the captured stills are in this run's artifact; dispatch again with the current head.`,
+    ],
+    ['fork', `${SHA}|owner/fork`, 0, 1, '', '::error::'],
+    ['invalid head', '|owner/repo', 0, 1, '', '::error::'],
+    ['failed API call', `${SHA}|owner/repo`, 1, 1, '', ''],
+  ])(
+    'authorizes publishing only for a current same-repo head: %s',
+    (_case, reply, apiStatus, status, output, annotation) => {
+      const check = step(
+        publish,
+        'Check the pull request is from this repository',
+      );
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stills-pr-'));
+      const outputFile = path.join(dir, 'output');
+      try {
+        fs.writeFileSync(outputFile, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '--noprofile',
+            '--norc',
+            '-eo',
+            'pipefail',
+            '-c',
+            `gh() { printf '%s\\n' "$REPLY"; return "$API_STATUS"; }\n${check.run}`,
+          ],
+          {
+            encoding: 'utf8',
+            env: {
+              PATH: process.env.PATH,
+              PR: '17',
+              REPO: 'owner/repo',
+              HEAD_SHA: SHA,
+              GITHUB_OUTPUT: outputFile,
+              REPLY: reply,
+              API_STATUS: String(apiStatus),
+            },
+          },
+        );
+        expect(result.status, result.stdout + result.stderr).toBe(status);
+        expect(fs.readFileSync(outputFile, 'utf8')).toBe(output);
+        if (annotation) expect(result.stdout).toContain(annotation);
+        for (const name of ['Download the stills', 'Publish the stills'])
+          expect(step(publish, name).if).toBe(
+            `steps.${check.id}.outputs.publish == 'true'`,
+          );
+      } finally {
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    },
+  );
 
   it('loads the publisher from only the files its sparse checkout takes', () => {
     const files = step(publish, 'Checkout trusted default-branch code')
@@ -218,6 +322,11 @@ describe('parseCells', () => {
     ])
       expect(() => parseCells(JSON.stringify(bad))).toThrow();
     expect(() => parseCells('not json')).toThrow('JSON array');
+    expect(() =>
+      parseCells(JSON.stringify([{story: 'core/button', viewport: '400x400'}])),
+    ).toThrow(
+      /only in hyphens before the first "--".*an exact ID wins, and an ID that matches more than one story fails/,
+    );
     expect(() =>
       parseCells(
         JSON.stringify(
@@ -609,27 +718,47 @@ describe('scripted steps', () => {
 });
 
 describe('waiting for the story', () => {
-  it('blocks while the story is empty and passes through a display: contents theme wrapper once the story renders a box; the still is the whole viewport', async ctx => {
+  it('finds no box while only a display: contents theme wrapper is there, and a box once the story renders; the still is the whole viewport', async ctx => {
     const browser = await realBrowser(ctx, 'story readiness test');
     try {
       const page = await browser.newPage({viewport: {width: 400, height: 300}});
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.setContent(
         '<div id="storybook-root"><div class="theme" style="display: contents"></div></div>',
       );
       // Only the empty, box-less wrapper exists: the story has not rendered.
-      await expect(waitForStoryBox(page, {timeout: 300})).rejects.toThrow();
+      expect(await page.evaluate(storyHasBox)).toBe(false);
       await page.evaluate(() => {
         const button = document.createElement('button');
         button.textContent = 'Story';
         document.querySelector('.theme').append(button);
       });
-      await waitForStoryBox(page, {timeout: 2_000});
+      expect(await page.evaluate(storyHasBox)).toBe(true);
       const png = await page.screenshot();
       expect(png.readUInt32BE(16)).toBe(400);
       expect(png.readUInt32BE(20)).toBe(300);
     } finally {
       await browser.close();
     }
+  });
+
+  it('blocks until the story has a box: waitForStoryBox waits on storyHasBox, 30 s by default, and fails when the wait does', async () => {
+    const calls = [];
+    const page = {
+      async waitForFunction(fn, arg, options) {
+        calls.push({fn, arg, options});
+        if (options.timeout < 100) throw new Error('Timeout exceeded');
+      },
+    };
+    await waitForStoryBox(page);
+    await waitForStoryBox(page, {timeout: 2_000});
+    expect(calls).toEqual([
+      {fn: storyHasBox, arg: null, options: {timeout: 30_000}},
+      {fn: storyHasBox, arg: null, options: {timeout: 2_000}},
+    ]);
+    await expect(waitForStoryBox(page, {timeout: 50})).rejects.toThrow(
+      'Timeout exceeded',
+    );
   });
 
   it('the capture waits with waitForStoryBox before its steps and its still', () => {
@@ -1038,5 +1167,213 @@ describe('a held press, and focus checked per side', () => {
     } finally {
       await browser.close();
     }
+  });
+});
+
+describe('the stills dedupe', () => {
+  const base = {
+    pr: '14357',
+    headSha: 'a'.repeat(40),
+    baseSha: '',
+    cells: '[{"story":"core-button--primary","viewport":"1280x800"}]',
+    publish: 'true',
+    workflowBlob: 'b'.repeat(40),
+    scriptBlob: 'c'.repeat(40),
+  };
+
+  it('keys the same dispatch the same, so a repeat that does not publish, of a kept complete run dispatched from main in the last 6 days that recorded its key, at the current head, reuses it', () => {
+    expect(stillsKey(base)).toBe(stillsKey({...base}));
+    expect(
+      stillsKey({
+        ...base,
+        cells:
+          '[ { "story": "core-button--primary", "viewport": "1280x800" } ]',
+      }),
+    ).toBe(stillsKey(base));
+    // Key order does not change the key either.
+    expect(
+      stillsKey({
+        ...base,
+        cells: '[{"viewport":"1280x800","story":"core-button--primary"}]',
+      }),
+    ).toBe(stillsKey(base));
+    expect(stillsKey(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('keys any change to the inputs, the workflow or the capture script differently', () => {
+    for (const change of [
+      {cells: '[{"story":"core-button--secondary","viewport":"1280x800"}]'},
+      {headSha: 'd'.repeat(40)},
+      {baseSha: 'e'.repeat(40)},
+      {pr: '14359'},
+      {publish: 'false'},
+      {workflowBlob: 'f'.repeat(40)},
+      {scriptBlob: '0'.repeat(40)},
+    ]) {
+      expect(stillsKey({...base, ...change})).not.toBe(stillsKey(base));
+    }
+  });
+
+  it('runs the macOS job for a dispatch that does not publish unless a kept run of this workflow from main, dispatched in the last 6 days for this pull request, head, base and publish choice, at the current head, has the key (which record uploads only after a complete run, and the code such a run executes, its head and its base, could also upload), and fails open', () => {
+    const {dedupe, stills, record} = workflow.jobs;
+    expect(dedupe['runs-on']).toBe('ubuntu-slim');
+    expect(dedupe.steps.every(step => step['continue-on-error'] === true)).toBe(
+      true,
+    );
+    expect(stills.needs).toBe('dedupe');
+    expect(stills.if).toContain("needs.dedupe.outputs.reuse == ''");
+    expect(stills.if).toContain('!cancelled()');
+    expect(record.needs).toEqual(['dedupe', 'stills', 'publish']);
+    expect(record.if).toContain("needs.stills.result == 'success'");
+    expect(record.if).toContain("needs.stills.outputs.base_ok == 'true'");
+    expect(stills.outputs.base_ok).toContain(
+      "steps.base-capture.outcome == 'success'",
+    );
+    const find = dedupe.steps.find(step => step.id === 'find').with.script;
+    // Only main's own runs count, and a moved head reuses nothing.
+    expect(find).toContain('mainArtifacts');
+    expect(find).not.toContain('listArtifactsForRepo');
+    expect(find).toContain('pull.head.sha !== process.env.HEAD_SHA');
+    // publish checks the stills job's result itself: with an implicit success()
+    // a dedupe job that failed as a whole would skip publish after a capture.
+    expect(publish.if).toContain("needs.stills.result == 'success'");
+    expect(publish.if).toContain('!cancelled()');
+    // A publishing run records no key: dedupe never looks one up.
+    expect(record.if).toContain('!inputs.publish }}');
+    expect(record.if).not.toContain('needs.publish.result');
+  });
+
+  it('reuses a run only within 6 days of its dispatch and while it keeps the stills, and gives the key a shorter retention than the stills', () => {
+    const upload = (job, name) =>
+      workflow.jobs[job].steps.find(step => step.name === name).with;
+    const stillsDays = upload('stills', 'Upload the stills')['retention-days'];
+    const keyUpload = upload('record', 'Upload the key');
+    expect(keyUpload.name).toBe(
+      'chrome-macos-stills-key-${{ needs.dedupe.outputs.key }}',
+    );
+    expect(keyUpload['retention-days']).toBeLessThan(stillsDays);
+    const find = workflow.jobs.dedupe.steps.find(step => step.id === 'find')
+      .with.script;
+    expect(find).toContain('listWorkflowRunArtifacts');
+    expect(find).toContain('!artifact.expired');
+    // Only a run whose title names these inputs counts, so another pull request's run cannot plant a key.
+    expect(workflow['run-name']).toBe(
+      "Chrome macOS stills #${{ inputs.pr }} at ${{ inputs.head_sha }} base ${{ inputs.base_sha || '-' }} publish ${{ inputs.publish }}",
+    );
+    expect(find).toContain('getWorkflowRun');
+    expect(find).toContain('run.display_title !== title');
+    // A dispatch that publishes never reuses: a reuse would skip publish and
+    // leave another dispatch's stills in the pull request body.
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeGreaterThan(-1);
+    expect(
+      find.indexOf("if (process.env.PUBLISH === 'true') return;"),
+    ).toBeLessThan(find.indexOf('mainArtifacts('));
+    // A run dispatched more than six days ago is not reused, even if a late re-run uploaded its key.
+    expect(find).toContain(
+      'Date.now() - Date.parse(run.created_at) > 6 * 24 * 60 * 60_000',
+    );
+    expect(find).toContain(
+      "const title = `Chrome macOS stills #${process.env.PR} at ${process.env.HEAD_SHA} base ${process.env.BASE_SHA || '-'} publish ${process.env.PUBLISH}`;",
+    );
+  });
+});
+
+describe('a coarse-pointer cell', () => {
+  const one = extra =>
+    parseCells(
+      JSON.stringify([
+        {story: 'core-wheel--minutes', viewport: '420x520', ...extra},
+      ]),
+    )[0];
+
+  it('captures as under a finger, with its own key, and leaves a fine cell unchanged', () => {
+    const coarse = one({pointer: 'coarse', mode: 'dark'});
+    expect(coarse.pointer).toBe('coarse');
+    expect(coarse.key).toBe('core-wheel--minutes__420x520__dark__coarse');
+    expect(one({pointer: 'fine', mode: 'dark'}).key).toBe(
+      'core-wheel--minutes__420x520__dark',
+    );
+    expect(one({mode: 'dark'}).pointer).toBeUndefined();
+  });
+
+  it('refuses any other pointer, and a state named like one', () => {
+    expect(() => one({pointer: 'pen'})).toThrow(
+      'pointer must be one of fine, coarse',
+    );
+    expect(() =>
+      one({
+        state: 'coarse',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow('names a theme, mode or direction');
+  });
+
+  it('keeps motion only when a cell asks, with its own key', () => {
+    expect(one({motion: 'full'}).key).toBe(
+      'core-wheel--minutes__420x520__full',
+    );
+    expect(one({motion: 'reduce'}).key).toBe('core-wheel--minutes__420x520');
+    expect(() => one({motion: 'slow'})).toThrow(
+      'motion must be one of reduce, full',
+    );
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain(
+      "reducedMotion: cell.motion === 'full' ? 'no-preference' : 'reduce'",
+    );
+  });
+
+  it('refuses mouse steps on a coarse cell, and keeps state names that reach no key', () => {
+    expect(() =>
+      one({
+        pointer: 'coarse',
+        state: 'pressed',
+        steps: [{click: {role: 'button', name: 'Go'}}],
+        expectFocus: {body: true},
+      }),
+    ).toThrow(
+      "a coarse cell's steps may only press keys or focus; click uses the mouse",
+    );
+    expect(
+      one({
+        pointer: 'coarse',
+        state: 'tabbed',
+        steps: [{press: 'Tab'}],
+        expectFocus: {body: true},
+      }).key,
+    ).toBe('core-wheel--minutes__420x520__coarse__tabbed');
+    for (const state of ['fine', 'reduce']) {
+      expect(
+        one({
+          state,
+          steps: [{press: 'Tab'}],
+          expectFocus: {body: true},
+        }).state,
+      ).toBe(state);
+    }
+  });
+
+  it('opens the page with touch input and fails a coarse still the page saw as fine', () => {
+    const source = fs.readFileSync(
+      path.join(root, '.github/scripts/chrome-macos-stills.mjs'),
+      'utf8',
+    );
+    expect(source).toContain('hasTouch: coarse');
+    expect(source).toContain('isMobile: coarse');
+    expect(source).toContain("matchMedia('(pointer: coarse)')");
+    expect(source).toContain("'the page did not report (pointer: coarse)'");
+    // The check comes before the image is written.
+    expect(
+      source.indexOf("'the page did not report (pointer: coarse)'"),
+    ).toBeLessThan(
+      source.indexOf(
+        'await page.screenshot({path: path.join(out, `${cell.key}.png`)})',
+      ),
+    );
   });
 });

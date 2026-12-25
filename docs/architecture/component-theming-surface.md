@@ -15,6 +15,8 @@ applies_to:
     packages/lab/src/,
     packages/charts/src/,
     packages/richtext/src/,
+    packages/themes/,
+    packages/cli/assets/templates/themes/,
     packages/core/src/utils/themeProps.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/theme/extensibleAxes.test.ts,
@@ -50,6 +52,8 @@ deciding_specs:
   "scope": "global",
   "triggers": {
     "theming": [
+      "INV1",
+      "INV2",
       "INV3",
       "INV4",
       "INV5",
@@ -58,10 +62,21 @@ deciding_specs:
       "INV8",
       "INV9",
       "INV10",
+      "INV11",
       "INV12",
+      "INV13",
       "INV14",
       "INV15"
     ]
+  },
+  "concerns": {
+    "theme-selector-class": {
+      "patterns": [
+        "['\"`]_astryx-[a-z0-9-]+",
+        "['\"`][^'\"`]*\\.(?:_astryx|astryx)-[a-z0-9-]+"
+      ],
+      "claims": ["INV2", "INV4"]
+    }
   }
 }
 ```
@@ -84,7 +99,11 @@ anatomy entry to one theming disposition. The map is not included in generated
 consumer docs:
 
 1. **`target`** — this component promises a stable public target for the visible
-   part, such as `selector-popup`.
+   part, such as `selector-popup`. When another component already targets that
+   element, the record's Theming anatomy prose beside the map names the target
+   it sits on and, unless it is the component's own root target, the visual
+   contract this component paints there by default that the composed target does
+   not (INV5).
 2. **`inherits`** — the part has no separate target. It uses styles from this
    component's parent target, such as a Button label inheriting from `button`.
 3. **`delegatesTo`** — another Astryx component owns the part and its target, such
@@ -173,8 +192,30 @@ but acceptance alone is best effort, not a compatibility promise.
   paints theme-controlled output—not an event wrapper, speculative internal
   structure, or a node created only for layout plumbing.
 - **INV5 — Composition preserves ownership.** A part rendered by a shared Astryx
-  primitive delegates to that primitive's target unless the parent guarantees a
-  distinct public visual contract.
+  primitive delegates to that primitive's target. A composing component adds its
+  own target to an element that already carries another component's target only
+  when both hold (for the component's own root target, only (a), as below):
+  - (a) its current component record maps that element to its own anatomy entry
+    with `target`, and the record's Theming anatomy prose names the composed
+    target it sits on;
+  - (b) that prose states the visual contract the composing component paints
+    there by default that the composed target does not paint, such as a
+    different default surface, padding or radius.
+
+  A component's own root target, which its current record maps as the
+  component's root part (for example CheckboxList's Group part, `checkbox-list`,
+  on the Field it renders), names that component and is its anatomy part: its
+  root mapping is its own `target` entry, so it meets (a) once its prose names
+  the composed target, and (b) does not apply to it. A compound child whose record hands its theming anatomy
+  to a parent component (CheckboxListItem to CheckboxList) is a sub-part of that
+  parent, so its root is not a component root here. A name whose purpose is to
+  let a theme select, include or exclude elements is not a target. Themes reach
+  such elements through existing targets: an ancestor's part target, the
+  composed target and its reflected states (for example
+  `.astryx-checkbox-list .astryx-item[data-selected]`). Changing an entry from
+  `delegatesTo` to `target` adds a target and must meet (a), and (b) unless
+  the entry becomes the component's own root target.
+
 - **INV6 — State stays on the owning target.** Variant, size, selection, disabled,
   and interaction state are reflected as target capabilities through
   `themeProps`; they do not create parallel targets solely for each state. An
@@ -225,7 +266,13 @@ but acceptance alone is best effort, not a compatibility promise.
   it, so it has no `themeProps()` reflection, `visualProps` entry, or
   component styling map. `Icon.size` does
   not: no missing custom size can be inferred without silently changing
-  geometry, alignment, or composition. Behavioral, structural,
+  geometry, alignment, or composition. StatusDot's and Divider's
+  `variant` axes render a custom value the active theme does not paint as a
+  built-in value, and still reflect the requested value on their target:
+  StatusDot renders as `neutral` and Divider as `subtle` (owner decision,
+  `cixzhang`, 2026-12-04 15:38 PT, "Neutral dot, subtle line"). A value the
+  theme paints keeps the theme's paint. Other open tone and variant axes keep
+  the unpainted outcome their own records state. Behavioral, structural,
   placement, directional, and state-machine axes remain closed regardless. A
   theme may redefine an existing value on a closed axis, but it may not add one.
 - **INV15 — Conditional styling does not create conditional API.** Adaptation
@@ -438,20 +485,39 @@ how themes become output, or the design rationale for a component's appearance.
 
 ## Verification
 
-| Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Failure signal                                                                                                                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1         | Cross-package target/documentation inventory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | An exported target in a participating package is invisible to metadata or CLI validation                                                                                                                              |
-| INV2, INV3   | Bidirectional anatomy-disposition/target check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | A current target has no semantic part owner, anatomy mechanically creates targets, or `none` silently becomes future policy; or separate desktop and touch rows are mounted at once outside the transient switch copy |
-| INV4, INV5   | Component review plus rendered DOM inspection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Public target lands on non-painting plumbing or aliases a child primitive without distinct semantics                                                                                                                  |
-| INV6         | `themingTargets.test.ts` and `extensibleAxes.test.ts`; the visual gate's probe theme gives each declared target, each declared state, and each enumerated value of a reflected prop its own probe colours, so a capture shows which entry last painted each element; entries on one target set the same four colour properties, so a capture proves the winning entry reached the element, not every entry beneath it; props it cannot enumerate are reported unprobed (`.github/scripts/visual-gate/generate-probe-theme.mjs`) | State/variant is invisible to the owner target or becomes an unnecessary parallel target                                                                                                                              |
-| INV7, INV8   | Existing property fixtures (partial; gaps below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A declared property is missing evidence, or an unlisted counterpart is treated as implied                                                                                                                             |
-| INV9         | API docs and compatibility review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Generic property acceptance is presented as a supported compatibility promise                                                                                                                                         |
-| INV10, INV11 | Existing registry/public-var/runtime tests (partial; gaps below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                | A public semantic var bypasses admission, or a consumer must write a private var to reach promised behavior                                                                                                           |
-| INV12, INV13 | Canonical-only runtime emission and discovery, removed-alias rejection, complete codemod mapping/tests, canonical maintained-theme/template inventory, and family-owner fixtures                                                                                                                                                                                                                                                                                                                                                | A removed alias is emitted or discovered, the migration mapping is incomplete, canonical targets change, removed compatibility metadata survives, or ownership stays implicit                                         |
-| INV14        | Component contract, owner review, focused no-match fallback test, and structural `extensibleAxes.test.ts` coverage with its explicit artwork-axis exemption list                                                                                                                                                                                                                                                                                                                                                                | An ineligible axis opens, a missing rule changes behavior unpredictably, the map/reflection/docs wiring drifts, or an artwork axis gains reflection or loses its exemption                                            |
-| INV15        | Shared root/adaptation component-validation fixtures covering finite, open, enrolled, and unresolved domains                                                                                                                                                                                                                                                                                                                                                                                                                    | Root and adaptation disagree, a valid open value requires a root style, a rule conditionally enrolls a custom value, or unresolved behavior becomes adaptation-specific                                               |
+| Invariant    | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Failure signal                                                                                                                                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| INV1         | Cross-package target/documentation inventory                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | An exported target in a participating package is invisible to metadata or CLI validation                                                                                                                              |
+| INV2, INV3   | Bidirectional anatomy-disposition/target check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | A current target has no semantic part owner, anatomy mechanically creates targets, or `none` silently becomes future policy; or separate desktop and touch rows are mounted at once outside the transient switch copy |
+| INV4, INV5   | Component review plus rendered DOM inspection. `themingTargets.test.ts` fails a target that lands, within one file, on an element whose tag is another component (a named or aliased import) and which already carries that component's target, unless a component record maps that target as an anatomy part whose Theming anatomy prose names the composed target and, for a part that is not the component's root, has a sentence naming both targets, where the record states the visual contract; rows that do not meet it yet sit in its frozen `stackedTargets.test.baseline.json`, which only shrinks; the test's file header lists the call shapes it follows | Public target lands on non-painting plumbing or aliases a child primitive without distinct semantics                                                                                                                  |
+| INV6         | `themingTargets.test.ts` and `extensibleAxes.test.ts`; the visual gate's probe theme gives each declared target, each declared state, and each enumerated value of a reflected prop its own probe colours, so a capture shows which entry last painted each element; entries on one target set the same four colour properties, so a capture proves the winning entry reached the element, not every entry beneath it; props it cannot enumerate are reported unprobed (`.github/scripts/visual-gate/generate-probe-theme.mjs`)                                                                                                                                        | State/variant is invisible to the owner target or becomes an unnecessary parallel target                                                                                                                              |
+| INV7, INV8   | Existing property fixtures (partial; gaps below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | A declared property is missing evidence, or an unlisted counterpart is treated as implied                                                                                                                             |
+| INV9         | API docs and compatibility review                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Generic property acceptance is presented as a supported compatibility promise                                                                                                                                         |
+| INV10, INV11 | Existing registry/public-var/runtime tests (partial; gaps below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | A public semantic var bypasses admission, or a consumer must write a private var to reach promised behavior                                                                                                           |
+| INV12, INV13 | Canonical-only runtime emission and discovery, removed-alias rejection, complete codemod mapping/tests, canonical maintained-theme/template inventory, and family-owner fixtures                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | A removed alias is emitted or discovered, the migration mapping is incomplete, canonical targets change, removed compatibility metadata survives, or ownership stays implicit                                         |
+| INV14        | Component contract, owner review, focused no-match fallback test, and structural `extensibleAxes.test.ts` coverage with its explicit artwork-axis exemption list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | An ineligible axis opens, a missing rule changes behavior unpredictably, the map/reflection/docs wiring drifts, or an artwork axis gains reflection or loses its exemption                                            |
+| INV15        | Shared root/adaptation component-validation fixtures covering finite, open, enrolled, and unresolved domains                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Root and adaptation disagree, a valid open value requires a root style, a rule conditionally enrolls a custom value, or unresolved behavior becomes adaptation-specific                                               |
 
 Known conformance and verification gaps:
+
+- INV5 gap: shipped targets sit on another component's target without meeting
+  (a) or (b); `stackedTargets.test.baseline.json` lists each one the check sees,
+  with its gap. They are of three kinds: targets with no anatomy entry of their
+  own (such as `radio-list-item`, `list-item`, `transfer-list-item`,
+  `toggle-button`, `chat-send-button`, `toast-close`, `checkbox-label`, Lab's
+  MediaPlayer controls and Lab's Comments and EmojiPicker roots); mapped targets
+  whose Theming anatomy prose does not yet name the target each sits on (such
+  as `checkbox-list`, `clickable-card`, `switch-label` and `banner-close`, and
+  the indicator, status, toggle, close and clear icons and buttons); and
+  `file-input-icon`, whose prose names `icon` but states no visual contract.
+  The check does not see a target that reaches its element through a
+  component a hook returns or through a forwarded prop:
+  `dropdown-menu-radio` on RadioIndicator's `radio-indicator` and
+  `selector-check` on CheckIndicator's `icon` (both through `useIndicator()`;
+  each record maps its target but does not name the one it sits on), and Lab
+  MediaPlayer's `media-volume-slider`, `media-time-slider` and
+  `media-playback-rate-slider` on Slider's `field` (through
+  `containerClassName`; MediaPlayer's record has no anatomy entry for them).
 
 - Component validation has unresolved domains while the shared contract remains
   incomplete. Root and adaptation surfaces carry the same result and diagnostic;

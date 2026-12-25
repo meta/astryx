@@ -112,6 +112,45 @@ function ImperativeRef({target, ref}: {target: object; ref?: Ref<unknown>}) {
   return null;
 }
 
+// A swap that renders Resolve, Reopen, neither (`'none'`), or both while one
+// leaves (`'both'`). The static Menu button stands in for a control already
+// in the page.
+function FallbackExample({
+  placement,
+  hasFallback = true,
+}: {
+  placement: 'resolve' | 'reopen' | 'none' | 'both';
+  hasFallback?: boolean;
+}) {
+  const ref = useFocusAcrossSwap<HTMLButtonElement>(undefined, {
+    getFallbackTarget: hasFallback ? fallbackTarget : undefined,
+  });
+  return (
+    <div>
+      {placement === 'resolve' || placement === 'both' ? (
+        <button type="button" ref={ref}>
+          Resolve
+        </button>
+      ) : null}
+      {placement === 'reopen' || placement === 'both' ? (
+        <button type="button" ref={ref}>
+          Reopen
+        </button>
+      ) : null}
+      <button type="button" id="fallback-menu">
+        Menu
+      </button>
+    </div>
+  );
+}
+
+function fallbackTarget(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>('button:not(#fallback-menu)') ??
+    document.getElementById('fallback-menu')
+  );
+}
+
 describe('useFocusAcrossSwap', () => {
   it('forwards a DOM-like imperative handle without treating it as a focus target', () => {
     const target = {nodeType: 1, getRootNode: () => null, focus: () => {}};
@@ -345,5 +384,48 @@ describe('useFocusAcrossSwap', () => {
     // A later replacement must not take focus from the earlier handoff.
     rerender(<OptionalContentExample hasContent revision={1} />);
     expect(screen.getByRole('button')).not.toHaveFocus();
+  });
+
+  it('focuses the fallback when the focused node leaves and nothing attaches', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="none" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Menu'})).toHaveFocus();
+  });
+
+  it('focuses the fallback when the replacement attached before the focused node left', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    // Reopen attaches while Resolve still holds focus, then Resolve leaves.
+    rerender(<FallbackExample placement="both" />);
+    rerender(<FallbackExample placement="reopen" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Reopen'})).toHaveFocus();
+  });
+
+  it('hands focus to an attaching replacement, not the fallback', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="reopen" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Reopen'})).toHaveFocus();
+  });
+
+  it('moves no focus when the leaving node did not hold it', async () => {
+    const {rerender} = render(<FallbackExample placement="resolve" />);
+    rerender(<FallbackExample placement="none" />);
+    await act(async () => {});
+    expect(screen.getByRole('button', {name: 'Menu'})).not.toHaveFocus();
+  });
+
+  it('leaves focus on the page without the option, as before', async () => {
+    const {rerender} = render(
+      <FallbackExample placement="resolve" hasFallback={false} />,
+    );
+    screen.getByRole('button', {name: 'Resolve'}).focus();
+    rerender(<FallbackExample placement="none" hasFallback={false} />);
+    await act(async () => {});
+    expect(document.body).toHaveFocus();
   });
 });

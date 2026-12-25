@@ -33,7 +33,8 @@ architecture:
     architecture:public-component-api,
   ]
 contributing: []
-system_specs: [spec:AST-010, spec:AST-020, spec:AST-085, spec:AST-105]
+system_specs:
+  [spec:AST-010, spec:AST-020, spec:AST-085, spec:AST-105, spec:AST-010/FR11]
 ---
 
 # Resizable component contract

@@ -35,6 +35,7 @@ import {
   type MultiSelectorChange,
 } from './MultiSelector';
 import {
+  StrictMode,
   Suspense,
   startTransition,
   use,
@@ -274,6 +275,56 @@ describe('MultiSelector', () => {
       );
     },
   );
+
+  it.each([[defaultOptions], [[]]])(
+    'names the popover popup by the label, not by the trigger (options=%#)',
+    async options => {
+      const user = userEvent.setup();
+      render(
+        <MultiSelector
+          label="Fruit"
+          placeholder="Select..."
+          options={options}
+          value={[]}
+          onChange={() => {}}
+          isRequired
+          presentation="popover"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox');
+      await user.click(trigger);
+      const popup = document.getElementById(
+        trigger.getAttribute('aria-controls') ?? '',
+      );
+      // A reference to the trigger takes its value text ("Select...") in
+      // Chromium.
+      expect(popup).toHaveAttribute('aria-label', 'Fruit');
+      expect(popup).not.toHaveAttribute('aria-labelledby');
+      expect(popup).toHaveAccessibleName('Fruit');
+    },
+  );
+
+  it('keeps the bottom-sheet listbox named while the sheet closes', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={defaultOptions}
+        value={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByRole('dialog', {name: 'Fruit'});
+    const listbox = screen.getByRole('listbox', h);
+    // The sheet plays its exit with focus still on the list, so the list
+    // keeps its name until the exit ends.
+    await user.keyboard('{Escape}');
+    expect(listbox).toHaveAttribute('aria-label', 'Fruit');
+  });
 
   it.each([false, true])(
     'keeps the required state on the trigger, not in the listbox name (hasSearch=%s)',
@@ -997,6 +1048,101 @@ describe('MultiSelector', () => {
     const activeId = trigger.getAttribute('aria-activedescendant');
     expect(activeId).toBeTruthy();
   });
+
+  function FruitHost({hasSearch = false}: {hasSearch?: boolean}) {
+    const [value, setValue] = useState<string[]>([]);
+    return (
+      <MultiSelector
+        label="Fruit"
+        options={['Apple', 'Banana', 'Orange', 'Blueberry']}
+        value={value}
+        onChange={setValue}
+        hasSearch={hasSearch}
+      />
+    );
+  }
+
+  it('keeps focus on the trigger after a mouse press on an option, so arrows still move the highlight', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost />);
+    const trigger = screen.getByRole('combobox');
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await user.click(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    );
+    expect(
+      screen.getByRole('option', {name: 'Banana', hidden: true}),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(trigger).toHaveFocus();
+    const before = trigger.getAttribute('aria-activedescendant');
+    await user.keyboard('{ArrowDown}');
+    expect(trigger.getAttribute('aria-activedescendant')).not.toBe(before);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('keeps focus in the search input after a mouse press on an option, so typing still filters', async () => {
+    const user = userEvent.setup();
+    render(<FruitHost hasSearch />);
+    await user.click(screen.getByRole('button', {name: 'Fruit'}));
+    // Opening moves focus into the search input.
+    const search = document.activeElement as HTMLElement;
+    expect(search.tagName).toBe('INPUT');
+    await user.click(screen.getByRole('option', {name: 'Apple', hidden: true}));
+    expect(search).toHaveFocus();
+    await user.keyboard('Blue');
+    expect(
+      screen.getAllByRole('option', h).map(option => option.textContent),
+    ).toEqual(['Blueberry']);
+  });
+
+  it.each(['caller trigger', 'bottom sheet'] as const)(
+    'keeps focus in the search input after a mouse press on an option with a %s',
+    async setup => {
+      const user = userEvent.setup();
+      function Host() {
+        const [value, setValue] = useState<string[]>([]);
+        const shared = {
+          label: 'Fruit',
+          options: ['Apple', 'Banana', 'Orange', 'Blueberry'],
+          value,
+          onChange: setValue,
+          hasSearch: true,
+        };
+        return setup === 'bottom sheet' ? (
+          <MultiSelector {...shared} presentation="bottom-sheet" />
+        ) : (
+          <MultiSelector
+            {...shared}
+            renderTrigger={props => (
+              <button type="button" {...props}>
+                Pick fruit
+              </button>
+            )}
+          />
+        );
+      }
+      render(<Host />);
+      await user.click(
+        screen.getByRole('button', {
+          name: setup === 'bottom sheet' ? 'Fruit' : 'Pick fruit',
+        }),
+      );
+      const search = await waitFor(() => {
+        const active = document.activeElement as HTMLElement;
+        expect(active.tagName).toBe('INPUT');
+        return active;
+      });
+      await user.click(
+        screen.getByRole('option', {name: 'Apple', hidden: true}),
+      );
+      expect(search).toHaveFocus();
+      await user.keyboard('Blue');
+      expect(
+        screen.getAllByRole('option', h).map(option => option.textContent),
+      ).toEqual(['Blueberry']);
+    },
+  );
 
   it('End/Home jump the highlight to the last/first option (non-search)', async () => {
     const user = userEvent.setup();
@@ -3062,6 +3208,72 @@ describe('MultiSelector', () => {
       },
     );
 
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes the open $presentation once and resets it, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const onOpenChange = vi.fn();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <MultiSelector
+              label="Fruit"
+              options={defaultOptions}
+              value={['Apple']}
+              onChange={() => {}}
+              onOpenChange={onOpenChange}
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+        onOpenChange.mockClear();
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+        expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {name: 'Fruit'});
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+        expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
+      },
+    );
+
     it.each(disabledPrecedenceCases)(
       'matches disabled-only semantics for $presentation (search=$hasSearch, reason=$hasDisabledMessage)',
       async ({presentation, hasSearch, hasDisabledMessage}) => {
@@ -4151,6 +4363,49 @@ describe('MultiSelector built-in trigger focus on close', () => {
 describe('MultiSelector light dismiss focus', () => {
   const OPTIONS = ['Apple', 'Banana', 'Cherry'];
 
+  function closeByLightDismiss() {
+    const popover = document.querySelector('[popover]') as HTMLElement;
+    act(() => {
+      popover.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+  }
+
+  it('returns focus to the trigger when a tap on a focusable container moves focus after the list closed', async () => {
+    const user = userEvent.setup();
+    render(
+      <div tabIndex={-1} data-testid="container">
+        <MultiSelector
+          label="Fruits"
+          options={OPTIONS}
+          value={[]}
+          onChange={() => {}}
+        />
+      </div>,
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    const container = screen.getByTestId('container');
+    // A busy device: the tap's lift closes the list, and the close's focus
+    // check runs, before the tap's compat mousedown moves focus.
+    fireEvent.pointerDown(container, {pointerType: 'touch', pointerId: 9});
+    fireEvent.pointerUp(container, {pointerType: 'touch', pointerId: 9});
+    closeByLightDismiss();
+    act(() => {
+      container.focus();
+    });
+    fireEvent.click(container, {detail: 1});
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(trigger).toHaveFocus();
+  });
+
   it('returns focus to the trigger after a press on a focusable container around the list', async () => {
     const user = userEvent.setup();
     render(
@@ -4201,8 +4456,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
-    // The press on the option moved focus to the container, and the list
-    // stays open.
+    // The press on the option keeps focus on the trigger. A press outside
+    // the rows then moves focus to the container, and the list stays open.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
@@ -4333,6 +4590,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     const popover = document.querySelector('[popover]') as HTMLElement;
     act(() => {
@@ -4365,6 +4626,10 @@ describe('MultiSelector light dismiss focus', () => {
     await user.click(
       screen.getByRole('option', {name: 'Banana', hidden: true}),
     );
+    // The press keeps focus on the trigger; a press outside the rows moves
+    // it to the container.
+    expect(trigger).toHaveFocus();
+    act(() => screen.getByTestId('container').focus());
     expect(screen.getByTestId('container')).toHaveFocus();
     // The key moves focus from the container, so the list stays open.
     await user.tab();
@@ -5325,6 +5590,25 @@ describe('MultiSelector option actions (grid)', () => {
   ];
   beforeEach(() => {
     edit.mockClear();
+  });
+
+  it('lets a press on an action cell move focus to its control', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Labels"
+        options={OPTIONS}
+        value={[]}
+        onChange={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole('combobox'));
+    const editButton = screen.getByRole('button', {
+      name: 'Edit Bug',
+      hidden: true,
+    });
+    await user.click(editButton);
+    expect(editButton).toHaveFocus();
   });
 
   it('stays a listbox when no option carries an action, and action: null is none', async () => {

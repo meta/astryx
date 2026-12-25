@@ -40,7 +40,6 @@ import type {ButtonVariant} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import {devMissingCallback} from '../utils/devWarning';
 import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
@@ -49,15 +48,14 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/AlertDialog/AlertDialog.generated';
-import {useActionGroupTracking} from '../hooks/useActionGroupTracking';
+import {
+  resolveNearestAction,
+  useActionGroupTracking,
+} from '../hooks/useActionGroupTracking';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {GROUP_PRESS_POINTERS} from '../hooks/useGroupPressTracking';
 import {alertController} from '../motion/uikit/alert';
 import {useAlertMotion} from './useAlertMotion';
-
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 
@@ -207,16 +205,6 @@ export function AlertDialog({
   'data-testid': testId,
   ...rest
 }: AlertDialogProps) {
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    typeof onOpenChange !== 'function'
-  ) {
-    onOpenChange = devMissingCallback(
-      'AlertDialog',
-      'onOpenChange',
-      'is required to close the alert dialog, for example onOpenChange={setIsOpen}. AlertDialog has no onClose prop.',
-    );
-  }
   const t = useComponentTranslator();
   const cancelLabel = cancelLabelFromProps ?? t('@astryx.alertDialog.cancel');
   const titleId = useId();
@@ -264,6 +252,9 @@ export function AlertDialog({
     highlightExpansion: alertController.actions.highlightExpansion,
     // A mouse press acts as a native button's under any presentation.
     pointerTypes: GROUP_PRESS_POINTERS,
+    // A finger or a pen picks the nearest action whose grown target holds it,
+    // so a tap on an action's band runs that action.
+    resolveTarget: resolveNearestAction,
     isEnabled: isTracking,
   });
 
