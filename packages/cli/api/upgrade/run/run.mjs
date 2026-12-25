@@ -699,6 +699,40 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     }
   }
 
+  // A --skip-codemod name that matches no codemod in the range stops the run
+  // before any write: otherwise the codemod it meant to hold back runs.
+  const coreNames = versionManifests.flatMap(({transforms}) =>
+    transforms.map(t => t.name),
+  );
+  if ([...skipCodemods].some(name => !coreNames.includes(name))) {
+    /** @type {string[]} */
+    let integrationNames = [];
+    try {
+      const context = await loadProjectContext(cwd, options.integration ?? []);
+      const groups = await selectIntegrationCodemodsFor(
+        context.integrations,
+        currentVersion,
+        targetVersion,
+      );
+      integrationNames = groups.flatMap(g => g.codemods.map(c => c.id));
+    } catch {
+      // A config that only a Core codemod can repair names no integration
+      // codemod yet; the later load reports it.
+    }
+    const known = new Set([...coreNames, ...integrationNames]);
+    const unknown = [...skipCodemods].filter(name => !known.has(name));
+    if (known.size > 0 && unknown.length > 0) {
+      const msg = `--skip-codemod names no codemod in this upgrade: ${unknown.join(', ')}. Its codemods: ${[...known].join(', ')}.`;
+      logger.error(msg);
+      logger.log('Aborted\n');
+      throw new AstryxError(
+        msg,
+        [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+        ERROR_CODES.ERR_UNKNOWN_CODEMOD,
+      );
+    }
+  }
+
   // Read and parse all working-tree protection declarations before any
   // dependency installation or codemod write. Core and integration runners
   // share this exact snapshot.
