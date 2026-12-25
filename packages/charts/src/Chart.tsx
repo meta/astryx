@@ -71,7 +71,11 @@ import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
-import {formatValueText, type ValueTextContext} from './valueText';
+import {
+  formatValueText,
+  MAX_TABLE_CELLS,
+  type ValueTextContext,
+} from './valueText';
 import {
   addTitleAllowance,
   AxisTitles,
@@ -81,7 +85,7 @@ import {
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle} from './utils';
-import {readHeatmapCells, readHeatmapTable} from './marks/heatmapHook';
+import {readHeatmapTables} from './marks/heatmapHook';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -677,17 +681,9 @@ export function Chart({
     key,
     format,
   }));
-  // The heatmapGL factory installs each heatmap's table, so a chart without a
-  // heatmap ships none of its code. The table follows the paint: rows are x
-  // categories, columns are row categories.
-  const HeatmapTable = readHeatmapTable();
-  const heatmapTables =
-    isBandScale(layout.xScale) && layout.yBandScale
-      ? primarySeries.flatMap(def => {
-          const cells = readHeatmapCells(def);
-          return cells ? [{def, cells}] : [];
-        })
-      : [];
+  // The heatmapGL factory installs the heatmaps' tables, so a chart without
+  // a heatmap ships none of their code.
+  const HeatmapTables = readHeatmapTables();
 
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
@@ -872,25 +868,16 @@ export function Chart({
         label={accessibleLabel}
         textContext={textContext}
       />
-      {HeatmapTable &&
-        heatmapTables.map(({def, cells}, i) => (
-          <HeatmapTable
-            key={def._uid ?? def.key}
-            data={data}
-            formatXValue={formatXValue}
-            cells={cells}
-            seriesKey={def.key}
-            seriesLabel={def.label}
-            position={i + 1}
-            count={heatmapTables.length}
-            xCategories={layout.xScale.domain() as string[]}
-            rowCategories={layout.yBandScale?.domain() ?? []}
-            label={accessibleLabel}
-            textContext={textContext}
-            maxCells={MAX_TABLE_CELLS}
-            scope={layout.xScale}
-          />
-        ))}
+      {HeatmapTables && (
+        <HeatmapTables
+          data={data}
+          formatXValue={formatXValue}
+          series={primarySeries}
+          layout={layout}
+          label={accessibleLabel}
+          textContext={textContext}
+        />
+      )}
     </div>
   );
 
@@ -1028,9 +1015,6 @@ function CategoryLabelTargets({
   );
   return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
 }
-
-/** The most body cells a hidden table renders. Above it, a summary stands in. */
-const MAX_TABLE_CELLS = 100;
 
 interface DataTableColumn {
   /** The data key the column reads; also its header. */

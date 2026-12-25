@@ -2,11 +2,12 @@
 
 /**
  * @file valueText.ts
- * @output The shared default value text and the resolvers that turn one chart
- *         value into display text, with or without a declared format
- * @position Used by Chart (hidden data table), ChartTooltip (default body) and
- *           ChartAxis (default tick text), so all three surfaces show the same
- *           text for the same value.
+ * @output The shared default value text, the resolvers that turn one chart
+ *         value into display text, with or without a declared format, and
+ *         the cell cap that the hidden tables share
+ * @position Used by Chart and the heatmap mark (hidden tables), ChartTooltip
+ *           (default body) and ChartAxis (default tick text), so every
+ *           surface shows the same text for the same value.
  */
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
@@ -25,6 +26,9 @@ export function resolveValueText(value: unknown, noDataText: string): string {
 }
 
 /** What a format call needs beside the value. */
+/** The most body cells a hidden table renders. Above it, a summary stands in. */
+export const MAX_TABLE_CELLS = 100;
+
 export interface ValueTextContext {
   /** The translated text for an empty value or a nullish format result. */
   readonly noDataText: string;

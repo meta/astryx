@@ -3,9 +3,9 @@
 /**
  * @file marks/heatmapHook.ts
  * @input Nothing; the heatmapGL factory records each series it builds
- * @output The realm-shared record of built-in heatmap series, which Chart and
- *   ChartTooltip read to find a chart's heatmaps, and the hidden table that
- *   the factory installs for Chart, kept per React copy
+ * @output The realm-shared record of built-in heatmap series, which
+ *   ChartTooltip and the heatmap tables read to find a chart's heatmaps, and
+ *   the hidden tables that the factory installs for Chart, kept per React copy
  * @position Package-internal; Chart and ChartTooltip read it, and
  *   marks/heatmapGL.tsx fills it
  *
@@ -15,7 +15,8 @@
  */
 
 import {useState, type ComponentType} from 'react';
-import type {ChartValueFormat, SeriesDef} from '../types';
+import type {ScaleBand} from 'd3-scale';
+import type {ChartScale, ChartValueFormat, SeriesDef} from '../types';
 import type {ValueTextContext} from '../valueText';
 import {chartsSlot} from '../sharedSlot';
 
@@ -27,28 +28,22 @@ export interface HeatmapCells {
   readonly cellGap: number;
 }
 
-/** What Chart gives a heatmap's hidden table or summary. */
-export interface HeatmapTableProps {
+/**
+ * What Chart gives the heatmap tables that the factory installs. The
+ * component finds the chart's heatmaps among `series` and reads only the
+ * scales from `layout`.
+ */
+export interface HeatmapTablesProps {
   readonly data: readonly Record<string, unknown>[];
   readonly formatXValue: ChartValueFormat | undefined;
-  readonly cells: HeatmapCells;
-  /** The series key, which names a heatmap without a label. */
-  readonly seriesKey: string;
-  /** The series label, if any. */
-  readonly seriesLabel: string | undefined;
-  /** The heatmap's 1-based place among the chart's built-in heatmaps. */
-  readonly position: number;
-  /** How many built-in heatmaps the chart holds. */
-  readonly count: number;
-  readonly xCategories: readonly string[];
-  readonly rowCategories: readonly string[];
+  readonly series: readonly SeriesDef[];
+  readonly layout: {
+    readonly xScale: ChartScale;
+    readonly yBandScale?: ScaleBand<string> | null;
+  };
   /** The chart's resolved accessible name. */
   readonly label: string;
   readonly textContext: ValueTextContext;
-  /** The most cells a hidden table holds; a summary stands in above it. */
-  readonly maxCells: number;
-  /** The chart's x scale, which every layout makes anew; pairs resolve once per scale and data. */
-  readonly scope: object;
 }
 
 interface HeatmapHook {
@@ -57,11 +52,11 @@ interface HeatmapHook {
 
 interface HeatmapTables {
   /**
-   * A heatmap's hidden table or summary, which the factory installs, per
-   * React copy: keyed by that copy's `useState`. A table uses hooks, so it
-   * renders only with the React it was written for.
+   * The heatmaps' hidden tables or summaries, which the factory installs,
+   * per React copy: keyed by that copy's `useState`. A table uses hooks, so
+   * it renders only with the React it was written for.
    */
-  readonly byReact: WeakMap<object, ComponentType<HeatmapTableProps>>;
+  readonly byReact: WeakMap<object, ComponentType<HeatmapTablesProps>>;
 }
 
 // Copies of Charts share one record per realm, so a series that a copy's
@@ -88,14 +83,14 @@ export const heatmapTables: HeatmapTables = chartsSlot(
     (value as HeatmapTables).byReact instanceof WeakMap,
 );
 
-/** The heatmap table that this React copy's heatmapGL installed, if any. */
-export function readHeatmapTable():
-  ComponentType<HeatmapTableProps> | undefined {
+/** The heatmap tables that this React copy's heatmapGL installed, if any. */
+export function readHeatmapTables():
+  ComponentType<HeatmapTablesProps> | undefined {
   return heatmapTables.byReact.get(useState);
 }
 
-/** Installs this React copy's heatmap table. */
-export function installHeatmapTable(table: ComponentType<HeatmapTableProps>) {
+/** Installs this React copy's heatmap tables. */
+export function installHeatmapTables(table: ComponentType<HeatmapTablesProps>) {
   heatmapTables.byReact.set(useState, table);
 }
 

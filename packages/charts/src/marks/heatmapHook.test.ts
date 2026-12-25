@@ -28,7 +28,7 @@ describe('heatmap slots across copies of Charts', () => {
     expect(hook.readHeatmapCells(def)).toBe(cells);
     // The tables live in their own slot and still work.
     const Table = () => null;
-    hook.installHeatmapTable(Table);
-    expect(hook.readHeatmapTable()).toBe(Table);
+    hook.installHeatmapTables(Table);
+    expect(hook.readHeatmapTables()).toBe(Table);
   });
 });

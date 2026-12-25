@@ -25,12 +25,18 @@ import {
 } from '../webgl';
 import {
   heatmapHook,
-  installHeatmapTable,
+  installHeatmapTables,
+  readHeatmapCells,
   type HeatmapCells,
-  type HeatmapTableProps,
+  type HeatmapTablesProps,
 } from './heatmapHook';
 import {VisuallyHidden, useTranslator} from '@astryxdesign/core';
-import {formatValueText} from '../valueText';
+import {
+  formatValueText,
+  MAX_TABLE_CELLS,
+  type ValueTextContext,
+} from '../valueText';
+import {isBandScale} from '../utils';
 import {chartsSlot} from '../sharedSlot';
 
 export interface HeatmapGLOptions {
@@ -548,7 +554,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
     },
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
-  installHeatmapTable(HeatmapDataTable);
+  installHeatmapTables(HeatmapTables);
   return def;
 }
 
@@ -605,6 +611,62 @@ export function summarizePairs(
 }
 
 /**
+ * The hidden table or summary of each built-in heatmap among the chart's
+ * series. The table follows the paint: rows are x categories, columns are row
+ * categories.
+ */
+function HeatmapTables({
+  data,
+  formatXValue,
+  series,
+  layout,
+  label,
+  textContext,
+}: HeatmapTablesProps) {
+  const {xScale, yBandScale} = layout;
+  if (!isBandScale(xScale) || !yBandScale) {
+    return null;
+  }
+  const xCategories = xScale.domain();
+  const rowCategories = yBandScale.domain();
+  return series.map(def => {
+    const cells = readHeatmapCells(def);
+    return cells ? (
+      <HeatmapDataTable
+        key={def._uid ?? def.key}
+        data={data}
+        formatXValue={formatXValue}
+        cells={cells}
+        seriesKey={def.key}
+        seriesLabel={def.label}
+        xCategories={xCategories}
+        rowCategories={rowCategories}
+        label={label}
+        textContext={textContext}
+        scope={xScale}
+      />
+    ) : null;
+  });
+}
+
+interface HeatmapTableProps {
+  readonly data: readonly Record<string, unknown>[];
+  readonly formatXValue: HeatmapTablesProps['formatXValue'];
+  readonly cells: HeatmapCells;
+  /** The series key, which names a heatmap without a label. */
+  readonly seriesKey: string;
+  /** The series label, if any. */
+  readonly seriesLabel: string | undefined;
+  readonly xCategories: readonly string[];
+  readonly rowCategories: readonly string[];
+  /** The chart's resolved accessible name. */
+  readonly label: string;
+  readonly textContext: ValueTextContext;
+  /** The chart's x scale, which every layout makes anew; pairs resolve once per scale and data. */
+  readonly scope: object;
+}
+
+/**
  * One heatmap's hidden text alternative. Within the chart's cell limit it is a
  * table, a row per x category and a column per row category. Above that, a
  * summary stands in. The summary reads only the resolved pairs and counts
@@ -620,7 +682,6 @@ function HeatmapDataTable({
   rowCategories,
   label,
   textContext,
-  maxCells,
   scope,
 }: HeatmapTableProps) {
   const t = useTranslator();
@@ -642,7 +703,7 @@ function HeatmapDataTable({
     series: name,
   });
 
-  if (gridSize <= maxCells) {
+  if (gridSize <= MAX_TABLE_CELLS) {
     return (
       <VisuallyHidden as="div">
         <table>

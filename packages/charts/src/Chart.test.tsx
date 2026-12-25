@@ -35,8 +35,8 @@ import {
 } from './marks/heatmapGL';
 import {
   heatmapTables,
-  installHeatmapTable,
-  readHeatmapTable,
+  installHeatmapTables,
+  readHeatmapTables,
 } from './marks/heatmapHook';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
@@ -1175,15 +1175,30 @@ describe('Chart heatmap tables', () => {
     // A chart reads the table that its own React copy's heatmapGL installed,
     // and does not import the heatmap mark itself.
     const series = [heat()];
-    const installed = readHeatmapTable()!;
+    const installed = readHeatmapTables()!;
     heatmapTables.byReact.delete(useState);
     try {
       render(<Chart data={small} xKey="hour" title="Load" series={series} />);
       reportWidth(600);
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     } finally {
-      installHeatmapTable(installed);
+      installHeatmapTables(installed);
     }
+  });
+
+  it('renders only the per-row table for a chart without a heatmap, after a heatmap was built', () => {
+    // The installed tables read the heatmaps among the chart's series; a
+    // chart with none, here bars on a category axis, gets none of them.
+    heat();
+    expect(readHeatmapTables()).toBeDefined();
+    const data = small.map(d => ({...d, total: 5}));
+    render(
+      <Chart data={data} xKey="hour" title="Load" series={[bar('total')]} />,
+    );
+    reportWidth(600);
+    const tables = screen.getAllByRole('table');
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).toHaveAccessibleName('Load data');
   });
 
   it('names a heatmap with a label by that label, and one without by its key', () => {
@@ -1209,7 +1224,7 @@ describe('Chart heatmap tables', () => {
     // Another React copy's heatmapGL installs its table under that copy's
     // key; rendering it with this React would break its hooks.
     const series = [heat()];
-    const installed = readHeatmapTable()!;
+    const installed = readHeatmapTables()!;
     const otherReact = {};
     const OtherTable = vi.fn(() => <table />);
     heatmapTables.byReact.delete(useState);
@@ -1221,7 +1236,7 @@ describe('Chart heatmap tables', () => {
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
     } finally {
       heatmapTables.byReact.delete(otherReact);
-      installHeatmapTable(installed);
+      installHeatmapTables(installed);
     }
     render(<Chart data={small} xKey="hour" title="Load" series={series} />);
     reportWidth(600);
