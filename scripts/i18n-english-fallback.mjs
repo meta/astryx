@@ -80,7 +80,7 @@ export const FULL_FALLBACK_MODULES = Object.freeze([
 ]);
 
 /**
- * Whether a path under packages/core/src (POSIX separators) ships in the
+ * Whether a path relative to a package's src (POSIX separators) ships in the
  * package build. Mirrors the build's ignore list: tests, stories, docs, perf
  * fixtures, and declarations never ship, and generated catalogs are data.
  */
@@ -141,7 +141,8 @@ export function collectCatalogKeys(sourceText, fileName, catalog) {
 }
 
 /**
- * Map each shipped Core module that names catalog keys to those keys.
+ * Map each shipped module under `srcDir` (Core's by default) that names catalog
+ * keys to those keys.
  * @returns {Map<string, string[]>} module path (relative to src) → keys
  */
 export function collectEnglishFallbackSlices(
