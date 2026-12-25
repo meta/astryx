@@ -161,7 +161,8 @@ export const docs = {
     {
       name: 'hasClear',
       type: 'boolean',
-      description: 'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.',
+      description:
+        'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.',
       default: 'true',
     },
     {
@@ -264,22 +265,16 @@ export const docs = {
       default: '150',
     },
     {
-      name: 'query',
-      type: 'string',
-      description:
-        'The typed query. When set, the field is controlled: it shows this text and reports every change through onChangeQuery, including a pick, a clear, and entering edit mode. Hold this value after a pick to keep the text. A change from outside does not move focus, and it does not open the listbox or announce a result count unless the field is enabled and has focus. Clearing this value while the field is focused does what emptying the field does: the listbox closes, or shows the focus entries with hasEntriesOnFocus.',
-    },
-    {
       name: 'defaultQuery',
       type: 'string',
       description:
-        'Initial typed query when query is not set. Use this to restore a search without owning the text afterward.',
+        'The typed text the input starts with when no value is selected. Read once, when the input mounts; the first focus searches it. Change the text later with handleRef.setQuery().',
     },
     {
       name: 'onChangeQuery',
       type: '(query: string) => void',
       description:
-        'Callback fired when the search query text changes, including a pick, a clear, and entering edit mode, so a controlled field stays in sync.',
+        'Callback fired when the typed text changes: typing, a pick that empties it, entering edit mode, and handleRef.setQuery().',
     },
     {
       name: 'onOpenChange',
@@ -302,7 +297,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes.',
+        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused field searches the text at once; otherwise the next focus searches it. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
     },
     {
       name: 'width',
@@ -405,11 +400,6 @@ export const docs = {
           'Use inside InputGroup when the typeahead needs a single-line prefix or suffix addon.',
       },
       {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore a search, clear it from another control, or keep the text after a pick. Pass defaultQuery when the field should start with text and then own it.',
-      },
-      {
         guidance: false,
         description:
           'Use for short, static option lists; use Selector for better discoverability.',
@@ -450,11 +440,6 @@ export const docsZh = {
         guidance: true,
         description:
           'Provide descriptive placeholder text that hints at what users can search for.',
-      },
-      {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore a search, clear it from another control, or keep the text after a pick. Pass defaultQuery when the field should start with text and then own it.',
       },
       {
         guidance: true,
@@ -539,11 +524,6 @@ export const docsDense = {
         guidance: true,
         description:
           'Use inside InputGroup when the typeahead needs a single-line prefix or suffix addon.',
-      },
-      {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore a search, clear it from another control, or keep the text after a pick. Pass defaultQuery when the field should start with text and then own it.',
       },
       {
         guidance: false,

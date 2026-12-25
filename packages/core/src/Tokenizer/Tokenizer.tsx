@@ -186,12 +186,21 @@ export interface TokenizerHandle {
   /** Blur the typeahead input. */
   blur(): void;
   /**
-   * Open the menu (see `BaseTypeaheadHandle.open`). The sheet presentation
-   * ignores it.
+   * Open the menu (see `BaseTypeaheadHandle.open`). In the sheet
+   * presentation, it opens the sheet as a press on the field does.
    */
   open(): void;
-  /** Close the menu. The sheet presentation ignores it. */
+  /**
+   * Close the menu. The sheet presentation ignores it, so a sheet's unsaved
+   * picks are never discarded from code.
+   */
   close(): void;
+  /**
+   * Set the typed text (see `BaseTypeaheadHandle.setQuery`). In the sheet
+   * presentation, the text shows in the sheet's search field: an open sheet
+   * searches it at once, and a closed sheet starts its next open with it.
+   */
+  setQuery(text: string): void;
 }
 
 export interface TokenizerProps<T extends SearchableItem> extends Omit<
@@ -345,22 +354,16 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    */
   hasCreate?: boolean;
   /**
-   * The typed query. When set, the field is controlled: it shows this text
-   * and reports every change through `onChangeQuery`, including a pick and a
-   * clear. Hold this value after a pick to keep the text. A change from
-   * outside does not move focus, except in the open sheet, where a change that
-   * removes the focused row moves focus to the search field. It does not open
-   * the listbox or announce a result count unless the field is enabled and has
-   * focus.
-   */
-  query?: string;
-  /**
-   * Initial typed query when `query` is not set.
+   * The typed text the field starts with. Read once, when the field mounts:
+   * the inline input holds it and its first focus searches it, and the
+   * sheet's first open starts with it. Change the text later with
+   * `handleRef.setQuery`.
    */
   defaultQuery?: string;
   /**
-   * Query change callback. Fires for every text change, including a pick and
-   * a clear, so a controlled field stays in sync.
+   * Query change callback. Reports each change to the typed text: typing, a
+   * pick that empties it, a close the person makes in the sheet, and
+   * `handleRef.setQuery`.
    */
   onChangeQuery?: (query: string) => void;
   /** Fires when focus enters the tokenizer from outside. */
@@ -404,7 +407,10 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * sheet can present.
    */
   ref?: React.Ref<HTMLInputElement>;
-  /** Imperative handle ref for focus, blur, and opening the menu. */
+  /**
+   * Imperative handle ref for focus, blur, opening the menu, and setting the
+   * typed text.
+   */
   handleRef?: React.Ref<TokenizerHandle>;
   /**
    * What the menu shows: the result list, optionally with information around
@@ -1050,7 +1056,6 @@ export function Tokenizer<T extends SearchableItem>({
   tokenOverflowBehavior = 'none',
   debounceMs,
   hasCreate = false,
-  query: queryProp,
   defaultQuery,
   onChangeQuery,
   onFocus,
@@ -1194,9 +1199,10 @@ export function Tokenizer<T extends SearchableItem>({
   // open sheet keeps its presentation until it closes. A resolution change
   // during a task does not replace the open surface.
   const resolvedPresentation = useAdaptivePresentation(presentation);
-  // The opening query, read once at mount.
+  // The caller's `defaultQuery`, or else a Core owner's opening query, read
+  // once at mount.
   const openingQueryFromContext = use(OpeningQueryContext);
-  const [openingQuery] = useState(openingQueryFromContext);
+  const [openingQuery] = useState(defaultQuery ?? openingQueryFromContext);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // Latched for the sheet's lifetime: a sheet stays presented after it closes
   // until BottomSheet has run its exit and handed focus back to the trigger.
@@ -1218,11 +1224,12 @@ export function Tokenizer<T extends SearchableItem>({
   // a press until its exit completes, and a close the field forces keeps the
   // query (FR18). The ref follows every report; the press snapshots it into the
   // state the next presentation starts from.
-  const initialSheetQuery = queryProp ?? defaultQuery ?? openingQuery ?? '';
-  const sheetQueryRef = useRef(initialSheetQuery);
+  const sheetQueryRef = useRef(openingQuery ?? '');
   // The first open after mount starts with the opening query, in whichever
   // presentation the field mounted. A close the person makes clears it.
-  const [sheetInitialQuery, setSheetInitialQuery] = useState(initialSheetQuery);
+  const [sheetInitialQuery, setSheetInitialQuery] = useState(
+    openingQuery ?? '',
+  );
   // An inline input holds the opening query until the sheet first opens.
   const [inlineOpeningQuery, setInlineOpeningQuery] = useState(openingQuery);
   const handleSheetQueryChange = useCallback(
@@ -1232,6 +1239,19 @@ export function Tokenizer<T extends SearchableItem>({
     },
     [onChangeQuery],
   );
+  // Set by the open sheet's content: shows and searches text from
+  // `handleRef.setQuery` in the sheet's search field.
+  const sheetSetQueryRef = useRef<((query: string) => void) | null>(null);
+  // A press on the field and `handleRef.open()` open the sheet the same way.
+  const openSheet = () => {
+    if (isDisabled) {
+      return;
+    }
+    setIsSheetPresented(true);
+    setSheetInitialQuery(sheetQueryRef.current);
+    setInlineOpeningQuery(null);
+    setIsSheetOpen(true);
+  };
   // Save's one report. The sheet announced each edit as it happened, so
   // nothing is announced here; a field that is disabled at Save reports
   // nothing.
@@ -1463,10 +1483,23 @@ export function Tokenizer<T extends SearchableItem>({
       (isSheetPresentation ? triggerRef : inputRef).current?.blur();
     },
     open() {
-      baseHandleRef.current?.open();
+      if (isSheetPresentation) {
+        openSheet();
+      } else {
+        baseHandleRef.current?.open();
+      }
     },
     close() {
       baseHandleRef.current?.close();
+    },
+    setQuery(text) {
+      if (!isSheetPresentation) {
+        baseHandleRef.current?.setQuery(text);
+      } else if (isSheetOpen && sheetSetQueryRef.current != null) {
+        sheetSetQueryRef.current(text);
+      } else if (text !== sheetQueryRef.current) {
+        handleSheetQueryChange(text);
+      }
     },
   }));
 
@@ -2129,8 +2162,6 @@ export function Tokenizer<T extends SearchableItem>({
                         .filter(Boolean)
                         .join(' ') || undefined
                     }
-                    query={queryProp}
-                    defaultQuery={defaultQuery}
                     onChangeQuery={onChangeQuery}
                     // The resolved required state reaches the combobox, also when a
                     // FormLayout default hides the visible marker (component:FormLayout
@@ -2369,15 +2400,7 @@ export function Tokenizer<T extends SearchableItem>({
             // inline input composes its click. A caller observes the click but
             // cannot cancel the field's own handling.
             onClick={composeEventHandlers<React.MouseEvent<HTMLButtonElement>>(
-              () => {
-                if (isDisabled) {
-                  return;
-                }
-                setIsSheetPresented(true);
-                setSheetInitialQuery(queryProp ?? sheetQueryRef.current);
-                setInlineOpeningQuery(null);
-                setIsSheetOpen(true);
-              },
+              openSheet,
               // Typed for the input by the base props; here the control is the
               // trigger button, and the handler only reads the event.
               callerOnClick as unknown as
@@ -2465,7 +2488,6 @@ export function Tokenizer<T extends SearchableItem>({
               onLoadFailure={() => setIsSheetPresented(false)}
               finalFocusRef={triggerRef}
               initialQuery={sheetInitialQuery}
-              query={queryProp}
               label={label}
               searchSource={searchSource}
               value={value}
@@ -2477,6 +2499,7 @@ export function Tokenizer<T extends SearchableItem>({
               emptySearchText={emptySearchText}
               onCommit={handleSheetCommit}
               onChangeQuery={handleSheetQueryChange}
+              setQueryRef={sheetSetQueryRef}
             />
           )}
       </>

@@ -210,22 +210,16 @@ export const docs = {
       default: 'false',
     },
     {
-      name: 'query',
-      type: 'string',
-      description:
-        'The typed query. When set, the field is controlled: it shows this text and reports every change through onChangeQuery, including a pick and a clear. Hold this value after a pick to keep the text. A change from outside does not move focus, except in the open sheet, where a change that removes the focused row moves focus to the search field. It does not open the listbox or announce a result count unless the field is enabled and has focus. Clearing this value while the field is focused does what emptying the field does: the listbox closes, or shows the focus entries with hasEntriesOnFocus.',
-    },
-    {
       name: 'defaultQuery',
       type: 'string',
       description:
-        'Initial typed query when query is not set. Use this to restore a search without owning the text afterward.',
+        'The typed text the field starts with. Read once, when the field mounts: the inline input holds it and its first focus searches it, and the sheet presentation starts its first open with it. Change the text later with handleRef.setQuery().',
     },
     {
       name: 'onChangeQuery',
       type: '(query: string) => void',
       description:
-        'Callback fired when the search query text changes, including a pick and a clear, so a controlled field stays in sync.',
+        'Callback fired when the typed text changes: typing, a pick that empties it, a close the person makes in the sheet, and handleRef.setQuery().',
     },
     {
       name: 'startIcon',
@@ -248,7 +242,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        'Imperative handle exposing focus(), blur(), open() and close(). open() and close() drive the inline menu; the sheet presentation ignores them.',
+        "Imperative handle exposing focus(), blur(), open(), close() and setQuery(text). open() and close() drive the inline menu. In the sheet presentation, open() opens the sheet as a press on the field does, and close() does nothing, so unsaved picks in the sheet are never discarded from code. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. Inline, a focused field searches the text at once, otherwise the next focus does; called from onChange, it sets the text that stays after the pick. In the sheet presentation, the text shows in the sheet's search field, not in the closed field: an open sheet searches it at once, and a closed sheet starts its next open with it.",
     },
     {
       name: 'menu',
@@ -379,11 +373,6 @@ export const docs = {
         guidance: true,
         description:
           'Use inside InputGroup only when the tokenizer needs a short prefix or suffix addon as part of one decorated input surface; the grouped row stays single-line, so keep selections few (maxEntries) or use tokenOverflowBehavior to summarize them.',
-      },
-      {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore a search, clear it from another control, or keep the text after a pick. Pass defaultQuery when the field should start with text and then own it.',
       },
       {
         guidance: false,
@@ -642,22 +631,16 @@ export const docsZh = {
       default: '150',
     },
     {
-      name: 'query',
-      type: 'string',
-      description:
-        '已输入的查询。设置后字段为受控：显示该文本，并通过 onChangeQuery 报告每一次变更（包括选择和清除），以便受控用法保持同步。选择后继续传入该值即可保留文本。从外部设置查询不会移动焦点，但在打开的面板中，若变更移除了获得焦点的行，焦点会移到搜索框；字段未聚焦或禁用时不会打开列表框，也不会播报结果数量。字段聚焦时将查询清空，效果与用户清空输入相同：列表框关闭，或在设置 hasEntriesOnFocus 时显示聚焦条目。',
-    },
-    {
       name: 'defaultQuery',
       type: 'string',
       description:
-        '未设置 query 时的初始查询。用于恢复一次搜索，之后由字段自行管理文本。',
+        '字段初始的输入文本。仅在字段挂载时读取一次：内联输入框显示它，并在首次获得焦点时搜索；底部面板呈现在首次打开时使用它。之后可用 handleRef.setQuery() 更改文本。',
     },
     {
       name: 'onChangeQuery',
       type: '(query: string) => void',
       description:
-        '搜索查询文本变更时触发的回调，包括选择和清除，以便受控字段保持同步。',
+        '输入文本变更时触发的回调：键入、选中结果后清空文本、用户关闭底部面板，以及 handleRef.setQuery()。',
     },
     {
       name: 'startIcon',
@@ -675,7 +658,7 @@ export const docsZh = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        '命令式句柄，提供 focus()、blur()、open() 和 close()。open() 和 close() 控制内联菜单；底部面板呈现会忽略它们。',
+        '命令式句柄，提供 focus()、blur()、open()、close() 和 setQuery(text)。open() 和 close() 控制内联菜单。在底部面板呈现中，open() 会像点按字段一样打开底部面板，close() 不执行任何操作，因此代码永远不会丢弃底部面板中未保存的选择。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。内联时，已获得焦点的字段会立即搜索该文本，否则在下次获得焦点时搜索；在 onChange 中调用时，它设置选中后保留的文本。在底部面板呈现中，文本显示在底部面板的搜索框中，而不是关闭的字段中：已打开的底部面板会立即搜索，关闭的底部面板在下次打开时使用它。',
     },
     {
       name: 'menu',
@@ -728,12 +711,42 @@ export const docsZh = {
         '字段如何呈现选项。adaptive（默认）在紧凑触摸屏上使用底部面板，其他情况使用 popover，解析方式与 Selector 相同；服务端渲染和水合期间的渲染均为 popover。popover 在所有设备上为内联组合框及其锚定建议菜单。bottom-sheet 在所有设备上改为一个显示已选标记的字段，点按其中的触发按钮后打开一个高的模态底部面板——顶部为搜索行，下方为整行复选框行（面板打开期间位置保持不变），hasCreate 时有「创建」行，底部固定显示需确认的「全部清除」和「保存」；面板编辑的是草稿，onChange 仅在「保存」提交时触发一次，草稿有改动时滑动、点击遮罩或按 Escape 关闭会先询问是否放弃。在底部面板呈现中，字段框包含触发按钮、标记和 endContent，并保留内联字段的外框、主题目标和焦点环；触发按钮即为控件：ref、id、aria-* 和 data-* 都作用于它，ref 在该呈现中收到的是触发按钮，因此请将其类型声明为组件所接受的 Ref<HTMLInputElement | HTMLButtonElement>（TokenizerProps 保留已发布的输入框 ref 类型）。endContent 位于字段的行内末端，renderToken 渲染字段中的标记，与内联字段相同；其中的控件可直接操作，不会打开底部面板。renderItem、hasClear（底部面板自带“全部清除”）、hasEntriesOnFocus、menuWidth、menu、onOpenChange、tokenOverflowBehavior（字段会换行显示标记）和 hasAutoFocus 在底部面板中没有作用对象，传入时开发模式下会警告一次。传入 presentation="popover" 可在所有设备上保留内联字段和这些属性。',
       default: "'adaptive'",
     },
-    {name: 'hasCreate', type: 'boolean', description: '允许用户从自由输入的文本创建新标记。为 true 时，对与现有结果不匹配的输入，下拉框中显示"Create"选项。这些项的 onChange 变更类型为 \'create\'。创建的项为 {id: text, label: text}；若条目类型需要更多字段，请在 onChange 中映射。', default: 'false'},
-    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
-    {name: 'tokenOverflowBehavior', type: "'none' | 'unfocusedInline' | 'unfocusedLayer'", description: '容器过窄时标记的溢出方式。', default: "'none'"},
-    {name: 'onFocus', type: '(e: React.FocusEvent) => void', description: '焦点从外部进入字段时触发：输入框、标记控件、清除按钮或底部面板触发器。'},
-    {name: 'onBlur', type: '(e: React.FocusEvent) => void', description: '焦点完全离开字段时触发。'},
-    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLElement>) => void', description: '按键处理函数。接收来自输入框和字段其他控件（清除按钮和标记）的按键；在底部面板形态下接收来自触发按钮的按键。在输入框上它在内置按键处理之后运行，无法取消导航、选择或标记编辑；清除按钮和标记上的按键先到达它：在那里对 Enter 调用 preventDefault() 会取消该按钮的操作。'},
+    {
+      name: 'hasCreate',
+      type: 'boolean',
+      description:
+        '允许用户从自由输入的文本创建新标记。为 true 时，对与现有结果不匹配的输入，下拉框中显示"Create"选项。这些项的 onChange 变更类型为 \'create\'。创建的项为 {id: text, label: text}；若条目类型需要更多字段，请在 onChange 中映射。',
+      default: 'false',
+    },
+    {
+      name: 'width',
+      type: 'SizeValue',
+      description:
+        '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。',
+    },
+    {
+      name: 'tokenOverflowBehavior',
+      type: "'none' | 'unfocusedInline' | 'unfocusedLayer'",
+      description: '容器过窄时标记的溢出方式。',
+      default: "'none'",
+    },
+    {
+      name: 'onFocus',
+      type: '(e: React.FocusEvent) => void',
+      description:
+        '焦点从外部进入字段时触发：输入框、标记控件、清除按钮或底部面板触发器。',
+    },
+    {
+      name: 'onBlur',
+      type: '(e: React.FocusEvent) => void',
+      description: '焦点完全离开字段时触发。',
+    },
+    {
+      name: 'onKeyDown',
+      type: '(e: KeyboardEvent<HTMLElement>) => void',
+      description:
+        '按键处理函数。接收来自输入框和字段其他控件（清除按钮和标记）的按键；在底部面板形态下接收来自触发按钮的按键。在输入框上它在内置按键处理之后运行，无法取消导航、选择或标记编辑；清除按钮和标记上的按键先到达它：在那里对 Enter 调用 preventDefault() 会取消该按钮的操作。',
+    },
   ],
   theming: {
     targets: [
@@ -780,11 +793,6 @@ export const docsZh = {
         guidance: true,
         description:
           'Use inside InputGroup only when the tokenizer needs a short prefix or suffix addon as part of one decorated input surface; the grouped row stays single-line, so keep selections few (maxEntries) or use tokenOverflowBehavior to summarize them.',
-      },
-      {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore a search, clear it from another control, or keep the text after a pick. Pass defaultQuery when the field should start with text and then own it.',
       },
       {
         guidance: false,
@@ -901,11 +909,6 @@ export const docsDense = {
           'Use inside InputGroup only for a short prefix or suffix addon; the grouped row stays single-line, so keep selections few (maxEntries) or use tokenOverflowBehavior.',
       },
       {
-        guidance: true,
-        description:
-          'Pass query and onChangeQuery to restore, clear, or keep the text after a pick. Pass defaultQuery to start with text the field then owns.',
-      },
-      {
         guidance: false,
         description:
           "Don't use for single-item selection; use Typeahead instead.",
@@ -945,13 +948,15 @@ export const docsDense = {
     hasCreate:
       'Enable free-text token creation. Shows "Create" dropdown option for unmatched typed text.',
     placeholder: 'Input placeholder. Only shown when no tokens selected.',
-    maxEntries: 'Max selections allowed. At limit the input is visually hidden but stays focusable; Backspace still removes the last token.',
+    maxEntries:
+      'Max selections allowed. At limit the input is visually hidden but stays focusable; Backspace still removes the last token.',
     hasClear: 'Clear-all button for bulk removal.',
     renderToken:
       'Custom token render. Default renders Token w/ label+onRemove.',
     renderItem: 'Custom dropdown item render. Default renders TypeaheadItem.',
     isDisabled: 'Disables input+all token interactions.',
-    htmlName: 'HTML name attr; one hidden input per selected item id. Disabled: none rendered, nothing submitted.',
+    htmlName:
+      'HTML name attr; one hidden input per selected item id. Disabled: none rendered, nothing submitted.',
     status: 'Validation status w/ type+message for error/warning/success.',
     statusVariant:
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip shows on status icon.',
@@ -971,24 +976,27 @@ export const docsDense = {
     hasAutoFocus: 'Auto-focus input on mount.',
     size: 'Input+token size; the group size applies inside InputGroup. Unset: inherits the surrounding size context (e.g. a Toolbar), else md.',
     debounceMs: 'Search debounce delay ms. 0 for sync sources.',
-    query:
-      'Controlled typed query. Reports every change through onChangeQuery, including a pick and a clear. Hold it after a pick to keep the text. Setting it from outside does not move focus, except in the open sheet when it removes the focused row: focus then moves to the search field. While the field is unfocused or disabled, it does not open the listbox or announce a result count.',
-    defaultQuery: 'Initial typed query when query is not set.',
-    onChangeQuery: 'Fired on query text change, including a pick and a clear.',
+    defaultQuery:
+      'Initial typed text. Read once at mount; inline first focus searches it; sheet starts its first open with it.',
+    onChangeQuery: 'Fired on typed text change, setQuery() included.',
     startIcon:
       'Icon at input start, before tokens. Icon name, SVG component, or ReactNode.',
     endContent: 'Content at input row end. For buttons, counts, controls.',
     handleRef:
-      'Handle: focus(), blur(), open(), close() (open/close inline only).',
+      'Handle: focus(), blur(), open(), close(), setQuery(text). Sheet: open() opens it, close() does nothing. setQuery: no selection or focus change; inline like BaseTypeahead; sheet shows text in its search field (open: searches now; closed: next open).',
     menu: "Menu content: {role:'listbox', render?({listbox,query,isBusy,isEmptySearch,close})} (info around the list; actions stay results) | {role:'dialog', label, render({query,close})} (takes focus; close returns focus to opener, else input). Astryx owns the layer. open() from onChange keeps it open across a role switch. Sheet ignores it (dev warning).",
     onOpenChange: 'Inline menu open/close report. Not called by the sheet.',
     presentation:
       "'adaptive' (default: sheet on compact touch, else popover; SSR/hydration render popover) | 'popover' (inline combobox, every device) | 'bottom-sheet' (field box with trigger + one searchable modal sheet of checkbox rows editing a draft that Save commits; onChange fires once, on Save). Sheet: field box keeps the inline box, theming target and focus ring; ref reaches the trigger button; endContent (field end) and renderToken (field tokens) work as inline; renderItem/hasClear/hasEntriesOnFocus/menuWidth/menu/onOpenChange/tokenOverflowBehavior/hasAutoFocus inert (dev warning). presentation=\"popover\" keeps them on every device.",
-    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
-    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
+    disabledMessage:
+      'why disabled; w/ isDisabled shows tooltip on hover/focus, input stays focusable via aria-disabled; use instead of Tooltip wrapper',
+    width:
+      'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
     tokenOverflowBehavior: 'how tokens overflow a narrow container',
-    onFocus: 'focus enters the field from outside (input, token, clear button, sheet trigger)',
+    onFocus:
+      'focus enters the field from outside (input, token, clear button, sheet trigger)',
     onBlur: 'focus leaves the field entirely',
-    onKeyDown: 'keys from the input, tokens, clear button (sheet: trigger); runs after built-in handling on the input; first on clear button/tokens, preventDefault() on Enter cancels their action',
+    onKeyDown:
+      'keys from the input, tokens, clear button (sheet: trigger); runs after built-in handling on the input; first on clear button/tokens, preventDefault() on Enter cancels their action',
   },
 };
