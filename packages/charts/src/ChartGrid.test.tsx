@@ -77,6 +77,16 @@ describe('ChartGrid', () => {
     }
   });
 
+  it('paints horizontal and vertical lines in the translucent border color at the border width', () => {
+    const {lines} = renderGrid(<ChartGrid horizontal vertical />);
+    expect(lines).toHaveLength(8);
+    for (const l of lines) {
+      const css = getComputedStyle(l);
+      expect(css.getPropertyValue('stroke')).toBe('var(--color-border)');
+      expect(css.getPropertyValue('stroke-width')).toBe('var(--border-width)');
+    }
+  });
+
   it('draws a vertical line at each band center when vertical is enabled', () => {
     const {lines} = renderGrid(<ChartGrid horizontal={false} vertical />);
     expect(lines).toHaveLength(3); // one per category

@@ -305,7 +305,9 @@ export interface ToolbarProps extends BaseProps<HTMLDivElement> {
 // `a[href]` catches a Button rendered with `href`.
 const TOOLBAR_ITEMS = 'button, input, a[href], [tabindex]';
 const TOOLBAR_BOUNDARY = '[role="toolbar"], [popover]';
-const toolbarTabStop = oneTabStopAmong(TOOLBAR_ITEMS, TOOLBAR_BOUNDARY);
+const toolbarTabStop = oneTabStopAmong(TOOLBAR_ITEMS, TOOLBAR_BOUNDARY, {
+  keepsDisabledStop: true,
+});
 
 /**
  * General-purpose toolbar with start, center, and end content slots.
@@ -359,6 +361,10 @@ export function Toolbar({
       orientation,
       hasRovingTabIndex: true,
       hasCaretGuard: true,
+      // A disabled control stays in the arrow order. A keyboard user can
+      // reach it, hear that it is disabled, and read the reason in its
+      // tooltip. The control stays inert.
+      reachesDisabledItems: true,
       // A read-only toolbar of disabled controls stays one Tab stop.
       tabStopOrder: toolbarTabStop,
     });

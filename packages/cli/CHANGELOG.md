@@ -1,5 +1,80 @@
 # @astryxdesign/cli
 
+# 0.7.35
+
+#### New Features
+
+- BaseTypeahead: a new optional `label` prop names the input for a direct caller that shows no visible label, so the bare combobox no longer needs a hand-written `aria-label`. A composed owner's visible label, passed through `aria-labelledby`, still names the input instead; Typeahead and Tokenizer are unchanged.
+- In Neutral, selected Item, ListItem, TreeList, and Command Palette labels change from regular (400) to semibold (600). Item and ListItem descriptions inherit the same weight. Checked CheckboxListItem and RadioListItem labels stay regular, including checkbox items used on their own in a List. The checkmark or radio dot shows the checked state. Selected task rows and rows with a separate checkbox still use semibold. The soft selected fill, Table, and other shipped themes are unchanged.
+  Core exposes the `checkbox-list-item` theme target on built-in checkbox choice rows, including standalone rows. They keep the existing `item` and `list-item` targets.
+
+  To keep the previous regular weight, extend `neutralTheme`. Set `fontWeight: 'var(--font-weight-normal)'` in `components.item.selected[':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))']`, `components['tree-list-item-label'].selected`, and `components['command-palette-item'].selected`.
+
+- Use semibold for the current page in Neutral Pagination
+  In Neutral and its CLI template, numbered Pagination uses semibold instead of medium for the current page. The existing tint, other variants, and other themes are unchanged. To keep the previous weight in a theme that extends Neutral, set `components['pagination-item'].selected.fontWeight` to `var(--font-weight-medium)`.
+- Adds `--radius-data-key`, the corner radius of a filled chart data key: the 8 × 8 px square that names a series in a chart legend or tooltip. Its Core value is `2px`, and the theme's radius multiplier does not scale it, so the multiplier never turns the key into a circle. A theme can set it through `tokens`, and `astryx docs tokens` and the theme template list it. Swift code that builds `RadiusTokens` by hand passes the new `dataKey:` argument.
+- `useCombobox` takes an optional `label` option that names the listbox: `getListboxProps` returns it as the listbox's `aria-label`, so a caller writes no ARIA to name the list. Without `label`, a caller's own `aria-label` beside the spread stays as before.
+
+#### Fixes
+
+- BottomSheet's named heights (`hug`, `capped`, `tall`) and a touch sheet's detents now follow the small viewport (`svh`), so an open sheet no longer changes height while a mobile browser's toolbar collapses or expands. A real resize, such as a rotation or a split screen, still resizes it.
+- `astryx hook <name>` and the `hook()` API answer only a hook, as `spec:AST-083` FR7 requires. A name that matches no hook (case and the `use` prefix aside) is refused with `ERR_UNKNOWN_HOOK` and nearby hook names as suggestions, as `astryx component` refuses a name that is not a component. Before, a name within three edits of a hook was answered with that hook's docs (`useModal` printed `useLocale`), and a component's name was answered with the component's doc (`astryx hook Button`). A component name that is also a hook's bare name now reads the hook: `astryx hook Layer` prints `useLayer`. Use the hook's exact name, with or without `use`; the refusal lists the nearby hook names.
+- When `astryx template` or `astryx docs` misses a name that `astryx component` opens only through its own doc file (such as `ContextMenuItem` or `ChatComposerTokenElement`), the suggestions now include `astryx component <Name>`, as they already do for other components.
+- pnpm users no longer see an "Ignored build scripts" warning for @astryxdesign/core and @astryxdesign/cli: neither package runs a script at install any more, so nothing prints at install with any package manager. Installing the CLI still lists esbuild, which the CLI depends on. The setup reminder the CLI already shows, at most once a day per project, is unchanged. Projects that install only `@astryxdesign/core` no longer get an install-time setup line; the CLI's setup reminder and Core's README point to `astryx init`.
+- The settings dialog template's section tabs at phone width now use `TabList`: they show their labels, scroll sideways with arrows, and keep the selected tab in view, instead of shrinking to bare icons in a strip squashed into its own vertical scroll.
+- `astryx upgrade --codemod ""` now exits 1 with `ERR_INVALID_ARGUMENT` before it writes anything. Before, it ran the default codemods as if `--codemod` were not given. To run the defaults, leave `--codemod` out; to run one codemod, name it.
+
+#### Documentation
+
+- `useEntryAnimation` has a live example block: pick one of the four presets and show or dismiss a notice to watch it animate in when it mounts; with reduced motion on, it appears without animating. The preset buttons wrap on a narrow screen, so the example fits a phone-width page.
+- `astryx template GridAccessibilityUsage` shows `accessibility={tableAccessibilityGrid}` in a flat table of people, with one button in each row: Tab reaches one row, the arrow keys move between rows, and the right arrow moves into the row's button.
+- The theme template's note on the generated control edge says that a `--color-border` you set replaces it, unless you also set `--color-border-control` or your border refers to it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @humbertovirtudes
+- @marie-lucas
+- @rubyycheung
+- @utkarshpatwa393-sys
+- @vjeux
+- @Zakkaus
+
+---
+
+# 0.7.34
+
+#### New Features
+
+- In Neutral, enabled Calendar dates in a selected range, and a single selected date in a single-date Calendar or DateInput, use semibold instead of regular text. Enabled dates outside the selection use secondary instead of primary text at rest. With a hover-capable primary pointer, enabled non-endpoint dates use semibold primary text on hover. Enabled date presets gain text emphasis when selected or hovered without changing label width; hovered presets use primary text. Disabled controls, the Calendar band, and the endpoint circles keep their previous treatment.
+  To retain the old look, use a custom theme based on the previous Neutral styles for Calendar days and date presets.
+
+#### Fixes
+
+- A theme's `:hover` styles now apply only where the primary input can hover, the same way a theme's `:active` styles already follow the press model. Where the primary input cannot hover, such as on phones and most tablets, a theme's hover style no longer stays on the last control a finger tapped, and a mouse, trackpad or pen attached to such a device no longer shows theme hover. Where the primary input can hover, theme hover is unchanged. Every theme rule whose key contains `:hover`, such as `:focus-visible:hover`, compiles inside `@media (hover: hover)`. `astryx theme build --family` shares a rule inside the hover query between family members, as it shares other rules. To keep a style on touch screens, put it on the resting style or another state instead of `:hover`.
+- Theme CSS sets the page's color scheme again, to the modes the theme supports: `light dark` for a two-mode theme, as through 0.7.16, and the one mode for a light-only or dark-only theme such as Gothic. Apps that load a theme without `reset.css` get their menus, tooltips and cards back where their bundler lowers `light-dark()`. Who changes on upgrade: apps that load `reset.css` with a two-mode theme see no change. A page that draws light around Astryx and sets no scheme of its own now follows the reader's device; add `:where(html:not([data-theme])) { color-scheme: light; }` to keep it light. Hosts that set their scheme only with `<meta name="color-scheme" content="light">` follow the device too; the same line keeps them light. To follow the device on purpose, add `html { color-scheme: light dark }` or load `reset.css`. Gothic pages are now dark. A server-rendered page with a one-mode theme sets `data-astryx-theme` on `<html>` to start in its mode.
+
+#### Documentation
+
+- The motion guide (`astryx docs motion`) says that with the Reduce Motion setting on, Astryx components cross-fade instead of moving under every pointer, and its CSS example fades the panel in its final place both ways under Reduce Motion on any pointer, instead of changing at once with a mouse or trackpad.
+
+#### Other Changes
+
+- Internal: The CLI's swatch table and its copy of the palette engine are built at install and pack instead of committed; the packed files are unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+
+---
+
 # 0.7.33
 
 #### New Features

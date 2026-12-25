@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/cli",
-  "version": "0.7.34",
+  "version": "0.7.36",
   "displayName": "CLI",
   "description": "The Astryx CLI: scaffold projects, browse templates, generate themes, and get agent-ready docs from the command line.",
   "author": "Meta Open Source",
@@ -90,7 +90,6 @@
     "authoring",
     "foundation",
     "host",
-    "scripts/postinstall.mjs",
     "CHANGELOG.md",
     "!**/*.test.*",
     "!**/*.spec.js",
@@ -108,7 +107,6 @@
   ],
   "scripts": {
     "astryx": "node clients/cli/bin/astryx.mjs",
-    "postinstall": "node scripts/postinstall.mjs",
     "test": "cd ../.. && vitest run packages/cli",
     "test:watch": "cd ../.. && vitest packages/cli",
     "typecheck": "pnpm typecheck:template-docs && pnpm typecheck:strict",

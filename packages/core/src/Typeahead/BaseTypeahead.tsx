@@ -8,7 +8,8 @@
  * @output Exports BaseTypeahead. Empty feedback belongs to the current
  *   settled query. Focus bootstraps a replaced search source. A source shows
  *   partial lists through context.update, and later lists only append. A
- *   dismissed popup stays closed while pending work settles
+ *   dismissed popup stays closed while pending work settles. A show asked for
+ *   during a press on the field runs after the release
  * @position Core implementation; used by Typeahead and Tokenizer
  *
  * Pure combobox engine: input, search, keyboard navigation, dropdown.
@@ -91,6 +92,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {subscribeInput} from '../utils/inputStream';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -319,6 +321,13 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
    * this alias takes precedence; otherwise the native prop is preserved.
    */
   ariaLabelledBy?: string;
+
+  /**
+   * The input's accessible name, for a direct caller that shows no visible
+   * label. A composed owner's visible label, given through `aria-labelledby`,
+   * names the input instead.
+   */
+  label?: string;
 
   /**
    * Additional StyleX styles for the input element.
@@ -602,7 +611,7 @@ function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
  *   searchSource={source}
  *   value={selected}
  *   onChange={setSelected}
- *   aria-label="Search frameworks"
+ *   label="Search frameworks"
  *   anchorRef={wrapperRef}
  *   placeholder="Search..."
  * />
@@ -630,6 +639,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   inputId: externalInputId,
   ariaDescribedBy,
   ariaLabelledBy,
+  label,
   inputXStyle,
   inputTabIndex,
   anchorRef,
@@ -645,6 +655,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   onClick: onClickProp,
   id: nativeInputId,
   'aria-describedby': nativeAriaDescribedBy,
+  'aria-label': nativeAriaLabel,
   'aria-labelledby': nativeAriaLabelledBy,
   tabIndex: nativeInputTabIndex,
   ref,
@@ -863,10 +874,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     onLoadingChangeRef.current?.(next);
   }, []);
 
-  // Track active pointer to defer popover.show() past click events, so a
-  // list that opens during a press starts its outside-press watch after that
-  // press ends and never judges it.
-  const pointerActiveRef = useRef(false);
+  // A list that opens during a press on the field waits for the release. Its
+  // outside-press watch then never judges that press.
+  const pressRef = useRef<{
+    isShowPending: boolean;
+    unsubscribe: () => void;
+  } | null>(null);
+  const showFrameRef = useRef<number | null>(null);
 
   // Whether the input was ALREADY the active element the moment the current
   // click gesture began, captured at pointerdown -- before the browser's own
@@ -999,7 +1013,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, setLoading]);
 
   // True from the moment the list is asked to open until it closes, including
-  // a show deferred past the active click, so committed values that change in
+  // a show that waits for the press's release, so committed values that change in
   // the same event that opened the list still reload it.
   const isShowingRef = useRef(false);
 
@@ -1155,8 +1169,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   useIsomorphicLayoutEffect(() => {
     hideListRef.current = hideList;
   });
-  // Show the layer, deferring past the active click if a pointer is down
-  // (see pointerActiveRef).
+  // Show the layer, or during a press on the field, after its release (see
+  // pressRef).
   // Read at show time, so a search or bootstrap that settles after the field
   // became disabled does not open the list.
   const isDisabledRef = useRef(isDisabled);
@@ -1188,21 +1202,67 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     isShowingRef.current = true;
-    if (pointerActiveRef.current) {
-      document.addEventListener(
-        'click',
-        () =>
-          requestAnimationFrame(() => {
-            if (!isDisabledRef.current) {
-              popover.show();
-            }
-          }),
-        {once: true},
-      );
+    if (pressRef.current != null) {
+      pressRef.current.isShowPending = true;
     } else {
       popover.show();
     }
   }, [popover]);
+
+  const trackPress = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      pressRef.current?.unsubscribe();
+      const view = event.currentTarget.ownerDocument.defaultView ?? window;
+      const {pointerId} = event;
+      const end = (isReleased: boolean) => {
+        const press = pressRef.current;
+        if (press !== thisPress) {
+          return;
+        }
+        press.unsubscribe();
+        pressRef.current = null;
+        if (!press.isShowPending) {
+          return;
+        }
+        if (!isReleased) {
+          isShowingRef.current = false;
+          return;
+        }
+        if (showFrameRef.current != null) {
+          cancelAnimationFrame(showFrameRef.current);
+        }
+        showFrameRef.current = requestAnimationFrame(() => {
+          showFrameRef.current = null;
+          if (
+            isShowingRef.current &&
+            !isDisabledRef.current &&
+            !isDialogMenuRef.current
+          ) {
+            popover.show();
+          }
+        });
+      };
+      const stopRelease = subscribeInput(view, 'pointerup', released => {
+        if (released.pointerId === pointerId) {
+          end(true);
+        }
+      });
+      const stopCancel = subscribeInput(view, 'pointercancel', cancelled => {
+        if (cancelled.pointerId === pointerId) {
+          end(false);
+        }
+      });
+      const thisPress = {
+        isShowPending: false,
+        unsubscribe: () => {
+          stopRelease();
+          stopCancel();
+        },
+      };
+      pressRef.current = thisPress;
+    },
+    [popover],
+  );
 
   // Set up anchor on the provided anchorRef or fall back to the input itself
   useEffect(() => {
@@ -2088,6 +2148,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
           break;
         case 'Enter':
           e.preventDefault();
+          if (e.repeat) {
+            // A list kept open after a pick moves its highlight. Each repeat of
+            // a held Enter would then pick the next row.
+            break;
+          }
           if (highlightedIndex >= 0 && highlightedIndex < results.length) {
             handleSelect(displayedResults[highlightedIndex]);
           }
@@ -2306,8 +2371,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [openingQuery],
   );
 
-  // Unmount: clear the pending debounce and cancel in-flight work, and stop
-  // announcing for a field that is gone. A flag rather than a generation bump,
+  // Unmount: clear the pending debounce, cancel in-flight work and a press's
+  // pending show, and stop announcing for a field that is gone. A flag rather than a generation bump,
   // so StrictMode's simulated unmount keeps a search or bootstrap started
   // during mount.
   useEffect(() => {
@@ -2318,6 +2383,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         clearTimeout(searchTimeoutRef.current);
       }
       prevSearchSourceRef.current.cancel?.();
+      pressRef.current?.unsubscribe();
+      pressRef.current = null;
+      if (showFrameRef.current != null) {
+        cancelAnimationFrame(showFrameRef.current);
+        showFrameRef.current = null;
+      }
     };
   }, []);
 
@@ -2459,25 +2530,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         aria-autocomplete="list"
         aria-busy={isLoading || undefined}
         aria-describedby={inputAriaDescribedBy}
+        aria-label={label ?? nativeAriaLabel}
         aria-labelledby={inputAriaLabelledBy}
         aria-disabled={isFocusableDisabled ? 'true' : undefined}
         tabIndex={resolvedInputTabIndex}
         value={query}
         onChange={handleInputChange}
-        onPointerDown={composeEventHandlers(() => {
+        onPointerDown={composeEventHandlers(event => {
           // Captured before the browser's own default action moves focus
           // onto the input as part of this same pointerdown — see
           // wasAlreadyFocusedRef above.
           wasAlreadyFocusedRef.current =
-            document.activeElement === inputRef.current;
-          pointerActiveRef.current = true;
-          document.addEventListener(
-            'click',
-            () => {
-              pointerActiveRef.current = false;
-            },
-            {once: true},
-          );
+            event.currentTarget.ownerDocument.activeElement ===
+            event.currentTarget;
+          trackPress(event);
         }, onPointerDownProp)}
         onFocus={composeEventHandlers(handleFocus, onFocusProp)}
         onClick={composeEventHandlers(handleClick, onClickProp)}

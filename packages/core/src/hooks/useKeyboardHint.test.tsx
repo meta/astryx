@@ -14,6 +14,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {createPortal} from 'react-dom';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {useKeyboardHint, type KeyboardHintOrientation} from './useKeyboardHint';
@@ -291,6 +292,29 @@ describe('useKeyboardHint dismissal', () => {
       cleanup();
       frame.remove();
     }
+  });
+
+  it('shows one hint when nested groups use two copies of Core', async () => {
+    vi.resetModules();
+    const {useKeyboardHint: useOtherHint} = await import('./useKeyboardHint');
+    expect(useOtherHint).not.toBe(useKeyboardHint);
+
+    function NestedRows() {
+      const {onFocus, hintElement} = useOtherHint();
+      return (
+        <div onFocus={onFocus}>
+          <Row />
+          {hintElement}
+        </div>
+      );
+    }
+
+    const user = userEvent.setup();
+    const showPopover = vi.fn();
+    HTMLElement.prototype.showPopover = showPopover;
+    render(<NestedRows />);
+    await user.tab();
+    expect(showPopover).toHaveBeenCalledTimes(1);
   });
 
   it('leaves Escape alone once the hint is gone', () => {

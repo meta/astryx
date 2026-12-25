@@ -141,31 +141,30 @@ export type ModulateParams = Record<ModulateParamName, number>;
 /** One override level: parameter names to values. Unknown names throw. */
 export type ParamLevel = Readonly<Record<string, unknown>>;
 
-const PARAM_NAMES = Object.keys(PARAMS) as ModulateParamName[];
-
-function isParamName(k: string): k is ModulateParamName {
-  return Object.prototype.hasOwnProperty.call(PARAMS, k);
-}
-
 /**
- * Merges parameter levels over the declared defaults. Later levels win
- * (set, then glyph, then theme). Values are clamped to the declared range.
+ * Merges parameter levels over the defaults of one parameter table. Later
+ * levels win (set, then glyph, then theme). Values are clamped to the
+ * declared range. `what` names the transform in the error for an unknown name.
  */
-export function resolveParams(
-  ...levels: Array<ParamLevel | null | undefined>
-): ModulateParams {
+export function resolveTable<K extends string>(
+  table: Readonly<Record<K, ParamSpec>>,
+  what: string,
+  levels: ReadonlyArray<ParamLevel | null | undefined>,
+): Record<K, number> {
+  const isName = (k: string): k is K =>
+    Object.prototype.hasOwnProperty.call(table, k);
   const out = Object.fromEntries(
-    PARAM_NAMES.map(k => [k, PARAMS[k].default]),
-  ) as ModulateParams;
+    (Object.keys(table) as K[]).map(k => [k, table[k].default]),
+  ) as Record<K, number>;
   for (const level of levels) {
     if (!level) {
       continue;
     }
     Object.keys(level).forEach(k => {
-      if (!isParamName(k)) {
-        throw new Error('unknown weight-modulation parameter: ' + k);
+      if (!isName(k)) {
+        throw new Error('unknown ' + what + ' parameter: ' + k);
       }
-      const spec = PARAMS[k];
+      const spec = table[k];
       const v = level[k];
       if (typeof v !== 'number' || !isFinite(v)) {
         throw new TypeError(k + ' must be a finite number');
@@ -174,6 +173,13 @@ export function resolveParams(
     });
   }
   return out;
+}
+
+/** Merges weight-modulation parameter levels over the declared defaults. */
+export function resolveParams(
+  ...levels: Array<ParamLevel | null | undefined>
+): ModulateParams {
+  return resolveTable(PARAMS, 'weight-modulation', levels);
 }
 
 /** Delta per side for a weight, from the declared stroke rate. */
@@ -425,7 +431,7 @@ function same(a: Point, b: Point): boolean {
 }
 
 /** SVG arc endpoint to centre parameterisation (SVG 1.1 F.6.5). */
-function arcCenter(p0: Point, s: ArcSegment): Point | null {
+export function arcCenter(p0: Point, s: ArcSegment): Point | null {
   const a = s.arc;
   const phi = (a.rot * Math.PI) / 180;
   const cos = Math.cos(phi);
@@ -1107,6 +1113,26 @@ function lockToFrame(pt: Point, mv: Point, P: ModulateParams): Point {
   return out;
 }
 
+/**
+ * Whether a straight side cuts so far inside the circle through its ends that
+ * the contour is not round. The ends alone do not show it: the corners of a
+ * rectangle are all equally far from its centre.
+ */
+function hasFlatSide(
+  segs: Segment[],
+  radiusAt: (pt: Point) => number,
+  maxDip: number,
+): boolean {
+  const isFlat = (a: Point, b: Point): boolean => {
+    const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return (radiusAt(a) + radiusAt(b)) / 2 - radiusAt(middle) > maxDip;
+  };
+  return (
+    isFlat(segs[segs.length - 1].end, segs[0].end) ||
+    segs.some(s => (s.kind === 'L' || s.kind === 'Z') && isFlat(s.p0, s.end))
+  );
+}
+
 // Round parts: centre and radius of each round contour, and the contours
 // inside it, which move with it.
 function findRoundParts(prepared: Prepared): void {
@@ -1126,9 +1152,13 @@ function findRoundParts(prepared: Prepared): void {
     const ys = pts.map(q => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const rs = pts.map(q => Math.hypot(q[0] - cx, q[1] - cy));
-    const r = rs.reduce((a, b) => a + b, 0) / rs.length;
-    if (r < 0.5 || rs.some(x => Math.abs(x - r) > tol * r)) {
+    const radiusAt = (q: Point): number => Math.hypot(q[0] - cx, q[1] - cy);
+    const r = pts.reduce((sum, q) => sum + radiusAt(q), 0) / pts.length;
+    if (
+      r < 0.5 ||
+      pts.some(q => Math.abs(radiusAt(q) - r) > tol * r) ||
+      hasFlatSide(c.segs, radiusAt, tol * r)
+    ) {
       return;
     }
     // Does it grow (its points move away from the centre) for a heavier weight?

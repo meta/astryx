@@ -471,7 +471,8 @@ export type TableAccessibilityMode = 'default' | 'grid' | 'treeGrid';
 /**
  * One accessibility mode for a Table: a plain object that Table accepts by
  * shape. `plugin` is the mode's runtime, a hook that Table calls on each
- * render and that returns one plugin. Pass the module to `accessibility`.
+ * render and that returns one plugin. Pass a module constant, such as
+ * `tableAccessibilityGrid`, to `accessibility`.
  */
 export interface TableAccessibilityModule {
   readonly mode: 'grid' | 'treeGrid';
@@ -705,9 +706,10 @@ export interface BaseTableProps<
   /** Plugins to transform render props at each level */
   plugins?: TablePlugin<T>[];
   /**
-   * The accessibility module, which sets the table's accessibility pattern.
-   * `null` keeps a native table and ignores a plugin's default module;
-   * absent, a plugin's default module applies, else the native table.
+   * The accessibility module: `tableAccessibilityGrid` makes a flat data table
+   * one grid with a single row Tab stop and arrow keys. `null` keeps a native
+   * table and ignores a plugin's default module; absent, a plugin's default
+   * module applies, else the native table.
    */
   accessibility?: TableAccessibilityModule | null;
 

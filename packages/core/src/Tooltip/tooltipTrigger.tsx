@@ -23,6 +23,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react';
 import type {ContextRenderProps} from '../Layer/useLayer';
@@ -38,6 +39,7 @@ import {
   TooltipDescriptionIdContext,
   TooltipPresentInterestContext,
   type TooltipPresentInterestState,
+  registerTooltipTrigger,
 } from './tooltipPresentInterest';
 import {TooltipDescription} from './tooltipDescription';
 import {
@@ -49,6 +51,7 @@ import type {
   TooltipLayerReturn,
   TooltipOptions,
   TooltipReturn,
+  TooltipTriggerProps,
 } from './useTooltip';
 
 // The layer module. The first tooltip a page wants loads it; every tooltip
@@ -85,6 +88,21 @@ export async function loadTooltipLayer(): Promise<boolean> {
  */
 export function isTooltipLayerLoaded(): boolean {
   return tooltipLayer.loaded() != null;
+}
+
+/**
+ * The WAI-ARIA button pattern's keys on an element that is not a button:
+ * Enter clicks on its press, and Space on its release. Neither scrolls the
+ * page.
+ */
+function handleButtonKey(event: KeyboardEvent<HTMLElement>): void {
+  const {key} = event;
+  if (key === ' ' || key === 'Enter') {
+    event.preventDefault();
+    if (event.type === (key === ' ' ? 'keyup' : 'keydown') && !event.repeat) {
+      event.currentTarget.click();
+    }
+  }
 }
 
 /** An attached trigger element and how to release it. */
@@ -160,10 +178,16 @@ function attachTrigger(
 export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   const {
     focusTrigger = 'auto',
+    clickTrigger,
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
   } = options;
+  const isToggle = clickTrigger === 'toggle' && isEnabled;
+  // Under 'toggle': whether a click or show() pinned the tooltip, as the
+  // layer reports it, and whether the trigger needs the button role and keys.
+  const [isPinned, setIsPinned] = useState(false);
+  const [isNotButton, setIsNotButton] = useState(false);
   // The layer's id. The layer, once loaded, takes it, so the ids below stay.
   const layerId = useId();
   const describes = use(TooltipDescribesContext);
@@ -217,7 +241,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // also unmount the layer then, and a new layer does not know that the
   // trigger missed the focus that arrived meanwhile.
   const wasSuppressedRef = useRef(false);
-  const latestRef = useCommittedRef({isEnabled, isOpen, focusTrigger});
+  const latestRef = useCommittedRef({
+    isEnabled,
+    isOpen,
+    focusTrigger,
+    onShow: options.onShow,
+  });
   const tapRecognizer = useTapRecognizer();
 
   // Starts the layer module's load at the first intent: a mouse or pen's
@@ -282,6 +311,9 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
   // Attaching the same element again in the same state does nothing.
   const interactionAttachmentRef = useRef<TriggerAttachment | null>(null);
   const positionAttachmentRef = useRef<TriggerAttachment | null>(null);
+  // The trigger's record for the cut-label check. It holds from the first
+  // render, before the layer loads, so the first tooltip on a page counts.
+  const triggerRecordRef = useRef<TriggerAttachment | null>(null);
 
   const attachRecorder = useCallback(
     (el: HTMLElement): (() => void) => {
@@ -309,11 +341,12 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
           rect.left >= 0 &&
           rect.bottom <= view.innerHeight &&
           rect.right <= view.innerWidth &&
+          // A DOM without layout, such as jsdom, has no elementFromPoint.
           el.contains(
-            el.ownerDocument.elementFromPoint(
+            el.ownerDocument.elementFromPoint?.(
               rect.left + rect.width / 2,
               rect.top + rect.height / 2,
-            ),
+            ) ?? null,
           )
           ? `${rect.x} ${rect.y} ${view.scrollX} ${view.scrollY}`
           : null;
@@ -332,12 +365,16 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         isScrollWatchArmed = false;
         placeAtIntent = placeOf();
         if (armFrame != null) {
-          scrollView.cancelAnimationFrame(armFrame);
+          scrollView.cancelAnimationFrame?.(armFrame);
         }
-        armFrame = scrollView.requestAnimationFrame(() => {
-          armFrame = null;
-          isScrollWatchArmed = true;
-        });
+        // A window with no animation frames, such as a plain jsdom one, has
+        // no frame to wait for, so the watch arms at once.
+        armFrame =
+          scrollView.requestAnimationFrame?.(() => {
+            armFrame = null;
+            isScrollWatchArmed = true;
+          }) ?? null;
+        isScrollWatchArmed = armFrame == null;
         stopScrollWatch ??= subscribeInput(scrollView, 'scroll', onScroll);
       };
       // Until the layer has the trigger, these listeners record the
@@ -415,7 +452,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
         el.removeEventListener('focusout', onFocusOut);
         stopScrollWatch?.();
         if (armFrame != null) {
-          view?.cancelAnimationFrame(armFrame);
+          view?.cancelAnimationFrame?.(armFrame);
         }
         releaseMouseMoves?.();
       };
@@ -444,37 +481,70 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       // The layer's trigger API is a new object each render, but its ref
       // callbacks are stable, so they say whether the attachment changed.
       const key = layer?.interactionRef ?? attachRecorder;
-      return attachTrigger(interactionAttachmentRef, el, key, () => {
-        if (layer == null) {
-          return attachRecorder(el as HTMLElement);
-        }
-        if (wasSuppressedRef.current && latestRef.current.isEnabled) {
-          wasSuppressedRef.current = false;
-          // The layer answers the focus that the trigger missed as a focus
-          // before the layer had the trigger: only keyboard focus still on
-          // the trigger shows the tooltip.
-          if (givenInterest == null) {
-            const state = interestRef.current;
-            state.interest = 'focus';
-            state.tapEvent = null;
-            state.isRead = false;
+      // A describing tooltip records its trigger. The cut-label check reads
+      // that record, because a tooltip that repeats the name sets no
+      // aria-describedby. It counts only while it can open on keyboard focus:
+      // not turned off, not `focusTrigger="never"`, and not held closed. A
+      // controlled tooltip that can ask to open (`onShow`) still counts.
+      const releaseRecord = attachTrigger(
+        triggerRecordRef,
+        describes ? el : null,
+        descriptionId,
+        () =>
+          registerTooltipTrigger(
+            el as HTMLElement,
+            () =>
+              latestRef.current.isEnabled &&
+              latestRef.current.focusTrigger !== 'never' &&
+              !(
+                latestRef.current.isOpen === false &&
+                latestRef.current.onShow == null
+              ),
+            descriptionId,
+          ),
+      );
+      const releaseTrigger = attachTrigger(
+        interactionAttachmentRef,
+        el,
+        key,
+        () => {
+          if (layer == null) {
+            return attachRecorder(el as HTMLElement);
           }
-        }
-        const detach = layer.interactionRef(el);
-        if (isShowPendingRef.current) {
-          isShowPendingRef.current = false;
-          layer.show();
-        }
-        const release =
-          typeof detach === 'function'
-            ? detach
-            : () => layer.interactionRef(null);
-        return () => {
-          release();
-          // The release runs before this commit writes the flags.
-          queueMicrotask(noteSuppressedDetach);
-        };
-      });
+          if (wasSuppressedRef.current && latestRef.current.isEnabled) {
+            wasSuppressedRef.current = false;
+            // The layer answers the focus that the trigger missed as a focus
+            // before the layer had the trigger: only keyboard focus still on
+            // the trigger shows the tooltip.
+            if (givenInterest == null) {
+              const state = interestRef.current;
+              state.interest = 'focus';
+              state.tapEvent = null;
+              state.isRead = false;
+            }
+          }
+          const detach = layer.interactionRef(el);
+          if (isShowPendingRef.current) {
+            isShowPendingRef.current = false;
+            layer.show();
+          }
+          const release =
+            typeof detach === 'function'
+              ? detach
+              : () => layer.interactionRef(null);
+          return () => {
+            release();
+            // The release runs before this commit writes the flags.
+            queueMicrotask(noteSuppressedDetach);
+          };
+        },
+      );
+      return releaseTrigger == null
+        ? undefined
+        : () => {
+            releaseRecord?.();
+            releaseTrigger();
+          };
     },
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- enabledCount only makes the trigger attach again
     [
@@ -484,6 +554,8 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       noteSuppressedDetach,
       latestRef,
       givenInterest,
+      describes,
+      descriptionId,
     ],
   );
 
@@ -516,12 +588,19 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
       if (el == null) {
         return;
       }
+      if (clickTrigger === 'toggle') {
+        setIsNotButton(
+          !el.matches(
+            'button,input:is([type=button],[type=submit],[type=reset],[type=image])',
+          ),
+        );
+      }
       return () => {
         detachInteraction?.();
         detachPosition?.();
       };
     },
-    [positionRef, interactionRef],
+    [positionRef, interactionRef, clickTrigger],
   );
 
   const show = useCallback(() => {
@@ -557,6 +636,7 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
             descriptionId,
             presentInterest: givenInterest ?? interestRef,
             layerRef,
+            onPinChange: setIsPinned,
           }}
           renderProps={props}>
           {children}
@@ -577,14 +657,32 @@ export function useTooltip(options: TooltipOptions = {}): TooltipReturn {
     );
   };
 
+  const describedBy = describes ? descriptionId : '';
+  const triggerProps: TooltipTriggerProps = {
+    ref,
+    'aria-describedby': describedBy || undefined,
+  };
+  if (isToggle) {
+    triggerProps['aria-expanded'] = isPinned && isOpen !== false;
+    // Before the layer loads, a click shows the tooltip once it has.
+    triggerProps.onClick = event =>
+      layerRef.current ? layerRef.current.toggleClick(event) : show();
+    if (isNotButton) {
+      triggerProps.role = 'button';
+      triggerProps.tabIndex = 0;
+      triggerProps.onKeyDown = triggerProps.onKeyUp = handleButtonKey;
+    }
+  }
+
   return {
     ref,
     positionRef,
     interactionRef,
     anchorId,
-    describedBy: describes ? descriptionId : '',
+    describedBy,
     renderTooltip,
     show,
     hide,
+    triggerProps,
   };
 }

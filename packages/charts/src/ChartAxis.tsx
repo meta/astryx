@@ -33,6 +33,7 @@ import {
   truncateCharacters,
 } from '@astryxdesign/core/utils';
 import {
+  borderVars,
   colorVars,
   spacingVars,
   typeScaleVars,
@@ -109,12 +110,12 @@ export interface ChartAxisProps {
 
 const styles = stylex.create({
   axisLine: {
-    stroke: colorVars['--color-text-primary'],
-    strokeWidth: 1,
+    stroke: colorVars['--color-border-emphasized'],
+    strokeWidth: borderVars['--border-width'],
   },
   tickMark: {
-    stroke: colorVars['--color-text-primary'],
-    strokeWidth: 1,
+    stroke: colorVars['--color-border-emphasized'],
+    strokeWidth: borderVars['--border-width'],
   },
   labelType: {
     fontSize: typeScaleVars['--text-supporting-size'],

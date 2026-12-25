@@ -249,7 +249,7 @@ const groups = [
     exportName: 'radiusDefaults',
     title: 'Radius Tokens',
     description:
-      "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none and --radius-full are fixed.",
+      "Numeric scale based on a 4dp base unit. Tokens scale with the theme's radius multiplier; --radius-none, --radius-full and --radius-data-key are fixed.",
     headers: VALUE_HEADERS,
     formatRow: (name, value) => [name, value],
   },

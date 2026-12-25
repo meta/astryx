@@ -110,8 +110,9 @@ export const HEAVY_RUNS = '!cancelled()';
 
 /**
  * `!cancelled()` above also drops Actions' implicit success check, so a heavy
- * job that needs admission and had no status check of its own checks
- * admission itself: when CI is full admission fails, and the job must stop
- * (spec:AST-030 FR16).
+ * job that needs admission and had no status check of its own reads
+ * admission's `go`: a pull-request run that stopped for a full CI or a
+ * superseded head fails no job (spec:AST-030 FR7), so admission's result
+ * cannot say whether the run may start (spec:AST-030 FR16).
  */
-export const HEAVY_ADMITTED = "needs.admission.result == 'success'";
+export const HEAVY_ADMITTED = "needs.admission.outputs.go == 'true'";

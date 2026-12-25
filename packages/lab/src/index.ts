@@ -97,6 +97,14 @@ export {
   type TourMissingAnchorBehavior,
 } from './Tour';
 
+// RubyAnnotation — pinyin, zhuyin, or furigana readings above their characters
+export {
+  RubyAnnotation,
+  segmentsToText,
+  type RubyAnnotationProps,
+  type RubySegment,
+} from './RubyAnnotation';
+
 // Stat — experimental KPI/metric display
 export {
   Stat,
@@ -391,3 +399,6 @@ export {
   type TablePrefetchTrigger,
   type UseTablePrefetchOptions,
 } from './TablePrefetch/useTablePrefetch';
+
+// Rating - a star rating: a radio group to pick one, or an image to show one
+export {Rating, type RatingProps, type RatingSize} from './Rating';

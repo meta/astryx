@@ -156,33 +156,22 @@ export const WithHook: Story = {
 };
 
 /**
- * A toggle-style trigger built on `useTooltip`'s `show()` and `hide()`: the
- * app's own button pins the tooltip on a press and closes it on the next one.
- * Escape, a press outside, or focus leaving also close it. The button carries
- * `aria-expanded` while the press holds it, and `aria-describedby` names the
- * tooltip's hidden description. Hover and keyboard focus still preview it.
+ * A toggle-style trigger built on `useTooltip`'s `clickTrigger: 'toggle'`:
+ * the app's own button spreads `triggerProps`, so a press pins the tooltip and
+ * the next one closes it, with no `aria-*` of its own. Escape, a press
+ * outside, or focus leaving also close it. Hover and keyboard focus still
+ * preview it.
  */
 export const CustomToggleTrigger: Story = {
   render: function CustomToggleTriggerExample() {
-    const [isPinned, setIsPinned] = useState(false);
-    const tooltip = useTooltip({onHide: () => setIsPinned(false)});
+    const tooltip = useTooltip({clickTrigger: 'toggle'});
 
     return (
       <div style={{padding: 100}}>
         <Button
           label="About billing"
           variant="secondary"
-          ref={tooltip.ref}
-          aria-describedby={tooltip.describedBy}
-          aria-expanded={isPinned}
-          onClick={() => {
-            if (isPinned) {
-              tooltip.hide();
-            } else {
-              tooltip.show();
-            }
-            setIsPinned(!isPinned);
-          }}>
+          {...tooltip.triggerProps}>
           ?
         </Button>
         {tooltip.renderTooltip('Billed monthly, on the first day')}

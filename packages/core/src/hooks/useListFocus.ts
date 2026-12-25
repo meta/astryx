@@ -22,6 +22,7 @@ import {useCallback, useRef} from 'react';
 import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput} from '../utils/focusReturn';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 /**
  * Navigation orientation for a linear list.
@@ -61,7 +62,11 @@ export interface UseListFocusOptions {
   boundarySelector?: string;
 
   /**
-   * Whether arrow navigation wraps around at the ends.
+   * Whether arrow navigation wraps around at the ends. A list in a
+   * `role="toolbar"`'s row (not one in a popover or dialog the toolbar holds)
+   * does not wrap on the toolbar's arrow keys: at its first and last item it
+   * leaves the key unconsumed, so the toolbar moves focus to its next control.
+   * The element with `role="toolbar"` is expected to handle its own arrow keys.
    * @default true
    */
   wrap?: boolean;
@@ -147,7 +152,8 @@ export interface InternalListFocusOptions extends UseListFocusOptions {
   focusFollowsLastInput?: boolean;
   /**
    * The arrow keys, Home, End and the Page keys visit a disabled item as they
-   * visit any other item. The item must take focus (`tabindex="-1"`). Use it in
+   * visit any other item. The item must take focus (`tabindex="-1"`); an item
+   * with native `disabled` cannot, so the keys still pass over it. Use it in
    * a menu, where a disabled row stays discoverable and inert. `focusFirst` and
    * `focusLast` still land on an enabled item, so an open from the keyboard
    * lands on a row that acts. Unset (the default): navigation skips disabled
@@ -362,12 +368,14 @@ export function useListFocus<T extends HTMLElement = HTMLElement>(
   return useInternalListFocus<T>(options);
 }
 
-function isDisabledItem(el: HTMLElement): boolean {
+function isNativelyDisabled(el: HTMLElement): boolean {
   return (
-    el.getAttribute('aria-disabled') === 'true' ||
-    (el as HTMLButtonElement).disabled === true ||
-    el.hasAttribute('disabled')
+    (el as HTMLButtonElement).disabled === true || el.hasAttribute('disabled')
   );
+}
+
+function isDisabledItem(el: HTMLElement): boolean {
+  return el.getAttribute('aria-disabled') === 'true' || isNativelyDisabled(el);
 }
 
 /**
@@ -375,10 +383,15 @@ function isDisabledItem(el: HTMLElement): boolean {
  * row of disabled Buttons. The group keeps one Tab stop while every item is
  * disabled: the item that holds the stop, else the first enabled item, else
  * the first item. With an enabled item it places the stop as the default does.
+ * With `keepsDisabledStop`, a disabled item that holds focus keeps the stop,
+ * for a group whose arrow keys reach disabled items: the group stays one Tab
+ * stop while focus is on one. A disabled control that renders its own
+ * `tabIndex={0}` does not take the stop at entry.
  */
 export function oneTabStopAmong(
   itemSelector: string,
   boundarySelector: string,
+  {keepsDisabledStop = false}: {keepsDisabledStop?: boolean} = {},
 ): (list: HTMLElement) => HTMLElement[] {
   return list => {
     const items = Array.from(
@@ -388,11 +401,40 @@ export function oneTabStopAmong(
     );
     const enabled = items.filter(el => !isDisabledItem(el));
     const candidates = enabled.length > 0 ? enabled : items;
+    const active = list.ownerDocument.activeElement;
+    const held = keepsDisabledStop
+      ? items.find(
+          el =>
+            el.getAttribute('tabindex') === '0' &&
+            !isNativelyDisabled(el) &&
+            active != null &&
+            (el === active || el.contains(active)),
+        )
+      : undefined;
     const stop =
+      held ??
       candidates.find(el => el.getAttribute('tabindex') === '0') ??
       candidates[0];
     return stop == null ? items : [stop, ...items.filter(el => el !== stop)];
   };
+}
+
+/**
+ * Whether `key` moves focus along a toolbar that holds `list` among its own
+ * controls. A list in a popover or a dialog, or a toolbar itself, is not in
+ * that row.
+ */
+function isToolbarKey(list: HTMLElement | null, key: string): boolean {
+  if (list == null || list.matches('[role="toolbar"]')) {
+    return false;
+  }
+  const owner = enclosingToolbar(list);
+  if (owner == null) {
+    return false;
+  }
+  return owner.getAttribute('aria-orientation') === 'vertical'
+    ? key === 'ArrowDown' || key === 'ArrowUp'
+    : key === 'ArrowLeft' || key === 'ArrowRight';
 }
 
 /**
@@ -507,7 +549,10 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
   );
 
   const isSkippedByKeys = useCallback(
-    (el: HTMLElement): boolean => !reachesDisabledItems && isItemDisabled(el),
+    // An element with native `disabled` cannot take focus, so the keys pass
+    // over it even when they reach disabled items.
+    (el: HTMLElement): boolean =>
+      isNativelyDisabled(el) || (!reachesDisabledItems && isItemDisabled(el)),
     [reachesDisabledItems, isItemDisabled],
   );
 
@@ -835,10 +880,27 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         focusPage(-1);
       } else {
         let target: number;
+        // A list in a toolbar's row (not in a popover or dialog the toolbar
+        // opened) yields the toolbar's arrow key at its edge: it neither wraps
+        // nor consumes the key, so the toolbar moves focus to its next control.
+        const isInToolbarRow = isToolbarKey(listRef.current, e.key);
+        const wrapsHere = wrap && !isInToolbarRow;
         if (isNext) {
-          target = findItemIndex(items, nextFrom, 1, wrap, isSkippedByKeys);
+          target = findItemIndex(
+            items,
+            nextFrom,
+            1,
+            wrapsHere,
+            isSkippedByKeys,
+          );
         } else if (isPrev) {
-          target = findItemIndex(items, prevFrom, -1, wrap, isSkippedByKeys);
+          target = findItemIndex(
+            items,
+            prevFrom,
+            -1,
+            wrapsHere,
+            isSkippedByKeys,
+          );
         } else if (isHome) {
           target = findItemIndex(items, 0, 1, false, isSkippedByKeys);
         } else {
@@ -852,6 +914,8 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         }
         if (target !== -1) {
           focusIndex(items, target);
+        } else if ((isNext || isPrev) && isInToolbarRow) {
+          return;
         }
       }
 

@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+- **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
+  under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
+  pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen
+  heading after it. The pin line now counts the same bars the content's top padding clears, so the header pins where the
+  content starts. iOS is unchanged. No app change is needed.
+- **On a phone, a drawn popover that fits neither side of its trigger but fits the window opens as the bottom
+  sheet.** On a compact window (narrower than 768 dp or lower than 500 dp), a `Popover` (a date input's calendar
+  included) whose whole content fits neither above nor below its trigger, but fits the window, now presents that
+  content in the bottom sheet that `presentation="adaptive"` uses there; content taller than the window stays a capped
+  popover that scrolls. The screen's scroll view moves the trigger up by what the sheet takes, so the trigger stays in
+  view above the sheet where the page can scroll that far; this works for `ScreenScroll` and for a scroll view given
+  `useScreenScrollProps` (through the screen's chrome scroll source), only for a trigger that measures against that
+  scroll view, and without animation under Reduce Motion. `RevealScroller.reveal` takes an optional third argument,
+  the field's view: with it, the scroll view moves only when the field measures against it. Content in a modal surface
+  (a drawn or native sheet, a dialog, an alert dialog, a command palette, a modal drawer, a lightbox, a full-screen
+  modal route) no longer sees the page's reveal scroller or chrome scroll source, so nothing in it scrolls the page
+  under it. Content that fits a side still opens as a popover there, and a wide window still slides the popover over
+  the trigger.
+- **On a phone, a date field's calendar popover never covers its field, as it opens or while it is open.** The calendar
+  popover of `DateInput`, `DateTimeInput` and `DateRangeInput` is placed for its tallest month (six week rows at the
+  current text size; two months side by side count once, stacked months each) from the start, so paging to a longer
+  month no longer grows it over the field. When the room of an open date popover changes (a tab bar slides back, its
+  content grows), it chooses again: a side that fits, else on a compact window the bottom sheet, which shows the same
+  month and keeps the value; a wide window still slides it as before. Only the date fields switch while open, because
+  they keep their content's state across the move; other popovers and menus keep their behavior while open, and choose
+  the sheet only as they open. A `Popover` trigger that a returning bar now covers counts only its part above the bar,
+  so the popover stays clear of the bar.
+- **A list that comes back as a screen's scroll target is read where it is, at once.** When a screen hands its chrome
+  scroll source to another list and back (a feed switch), the source started the scroll value at 0 for every list it
+  took over. So a list that came back deep read as at its top: the screen's sticky headers sat at their content position,
+  off screen, and the header and tab bar chrome read the top, until the list scrolled. The source now starts at the
+  offset the list last reported (a FlatList, SectionList or VirtualizedList), or for another scroll view the offset it
+  left at while the chrome read the value in JavaScript; a new list, or a list whose native scroll view was replaced and
+  has not scrolled since, starts at its top. No app change is needed.
+- **iOS 26: the tab bar shows again when a screen's scroll target moves to a list at its top.** A screen that hands
+  its chrome scroll source to another list (a feed switch between two lists, or a list that re-mounts) brought its
+  header back, but a minimized tab bar stayed minimized until the next scroll: the tabs host followed the new list only
+  after a push or pop. It now follows the new list at once, and shows the whole bar when that list rests at its top; a
+  scrolled list keeps the bar as it is. A first list that mounts after a push has settled, or a tab's first list, also
+  shows a minimized bar in full when it rests at its top. On every iOS version the navigation bar's large title and
+  scroll-edge appearance also follow the new list. Android is unchanged. No app change is needed.
+- **A drawn popover shows its whole content wherever the room between the bars holds it.** On iOS and Android, an
+  open `Popover` (a date input's calendar included) now re-chooses its side when its content or its room changes: it
+  stays where its whole content fits, moves across the trigger when only the other side fits it (a tab bar that slides
+  back), and when neither side holds it, takes the roomier side and slides over the trigger by the shortfall, whole. It
+  scrolls only when its content is taller than the whole room between the bars (largest text, a small screen). On
+  Android, a drawn large-title `AppHeader` keeps reporting its expanded height after it collapses, so the screen's
+  insets do not jump; a layer host inside the screen now takes the collapsed rows' room, so a popover over a field low
+  on the screen fits above it. Other top chrome the screen reports keeps the room. On iOS the header keeps its height,
+  so its room is unchanged.
+- **On Android, a drawn popover mid-screen takes the room a slid-away tab bar left.** The drawn `TabBar`'s
+  hide-on-scroll (`minimize="onScrollDown"`) slides the bar away while the tab screens' insets keep its room, so the
+  content does not jump; `useTabBarHeight()` kept the bar's height too, and an app that builds its layer chrome from it
+  capped a date popover at the hidden bar's edge (four of a month's five week rows, a scroll indicator at rest). The bar
+  now reports when it is wholly away, the drawn tabs view passes that to its screens, and `useTabBarHeight()` returns 0
+  then; a layer host inside a screen takes that room too, while the screen's insets and inset chrome keep it. The room
+  counts as free only while nothing drawn stays above it: with an accessory docked above the bar, bottom chrome the
+  screen reports (a docked bar band) or an inner tab bar of its own, nothing changes. A popover already open re-fits
+  when the bar settles. With the bar
+  on screen, a popover that fits neither side opens on the roomier side and scrolls there, as before.
 - **On Android, Space or Enter on a keyboard-focused `Switch` toggles it.** The drawn switch's track took keyboard focus
   but did not answer the keyboard's confirm keys: Space scrolled the page and Enter did nothing. The track is now
   `focusable`, so Space, Enter, numpad Enter and DPAD centre toggle it once each, as on the web and the system switch. A
