@@ -6,7 +6,7 @@
  * @output The realm-shared record of built-in heatmap series, which
  *   ChartTooltip and the heatmap tables read to find a chart's heatmaps,
  *   the hidden tables that the factory installs for Chart, kept per React
- *   copy, and the tooltip's cell model
+ *   copy, and the tooltip's cell mode
  * @position Package-internal; Chart and ChartTooltip read it, and
  *   marks/heatmapGL.tsx fills it
  *
@@ -17,7 +17,14 @@
 
 import {useState, type ComponentType} from 'react';
 import type {ScaleBand} from 'd3-scale';
-import type {ChartScale, ChartValueFormat, SeriesDef} from '../types';
+import type {
+  ChartMargin,
+  ChartPointerEvent,
+  ChartScale,
+  ChartValueFormat,
+  SeriesDef,
+} from '../types';
+import type {ChartTooltipPlacement} from '../ChartTooltip';
 import type {ValueTextContext} from '../valueText';
 import type {TooltipSeriesValue} from '../tooltip';
 import type {ViewportBox} from '../cardPlacement';
@@ -104,16 +111,74 @@ export interface CellModel {
   anchor(column: number, row: number, left: number, top: number): ViewportBox;
 }
 
-interface HeatmapHook {
-  readonly records: WeakMap<object, HeatmapCells>;
-  /** The tooltip's cell model, which the factory installs. */
-  cellModel?: (
+/** What one cell card placement reads from the tooltip when it runs. */
+export interface CellCardView {
+  readonly card: HTMLDivElement;
+  readonly svg: SVGSVGElement | null;
+  readonly margin: ChartMargin;
+  readonly placement: ChartTooltipPlacement;
+  /** Whether the card has no content to show. */
+  readonly hidden: boolean;
+  hideLayer(): void;
+  showLayer(): void;
+  setCardPosition(
+    update: (current: {x: number; y: number}) => {x: number; y: number},
+  ): void;
+}
+
+/** The plot's top-left corner inside the chart's parent, for the tint. */
+export interface CellOverlay {
+  readonly left: number;
+  readonly top: number;
+}
+
+/** The cell-mode state of one mounted ChartTooltip: its pick and placement. */
+export interface CellSession {
+  /** Marks the placement stale after a page scroll or a window resize. */
+  markStale(): void;
+  /**
+   * Picks the cell under a move. Returns the new pick, or undefined when the
+   * move stays in the picked cell; such a move re-places a stale card.
+   */
+  move(
+    e: ChartPointerEvent,
+    model: CellModel,
+    place: () => void,
+  ): CellPick | null | undefined;
+  /** Opens or closes the card and places it beside the picked cell. */
+  place(model: CellModel, view: CellCardView): void;
+  /**
+   * After React commits the card's content: opens or closes the card, moves
+   * the tint's origin with the plot, then places the card.
+   */
+  attach(
+    view: CellCardView,
+    picked: boolean,
+    setOverlay: (
+      update: (current: CellOverlay | null) => CellOverlay | null,
+    ) => void,
+    place: (() => void) | null,
+  ): void;
+}
+
+/** Cell mode, as the heatmapGL factory installs it. */
+export interface CellMode {
+  /** The cell model of a one-heatmap chart, per layout and data. */
+  model(
     def: SeriesDef,
     cells: HeatmapCells,
     xScale: ScaleBand<string>,
     yScale: ScaleBand<string>,
     data: readonly Record<string, unknown>[],
-  ) => CellModel;
+  ): CellModel;
+  /** A new session for one mounted ChartTooltip. */
+  session(): CellSession;
+}
+
+interface HeatmapHook {
+  readonly records: WeakMap<object, HeatmapCells>;
+  /** The tooltip's cell mode, which the factory installs. */
+  cellMode?: CellMode;
 }
 
 interface HeatmapTables {

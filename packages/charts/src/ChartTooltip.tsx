@@ -73,7 +73,10 @@ import {formatValueText} from './valueText';
 import {
   heatmapHook,
   readHeatmapCells,
+  type CellMode,
+  type CellOverlay,
   type CellPick,
+  type CellSession,
 } from './marks/heatmapHook';
 import {placeCard} from './cardPlacement';
 import {
@@ -388,28 +391,31 @@ export function ChartTooltip({
   );
   // Cell mode applies when the only primary series is one built-in heatmap
   // with both band scales. The tooltip then describes the cell under the
-  // pointer. The heatmapGL factory installs the cell model, so a chart without
-  // a heatmap ships none of its code.
-  const buildCellModel = heatmapHook.cellModel;
+  // pointer. The heatmapGL factory installs cell mode, so a chart without a
+  // heatmap ships none of its code. Every hook here runs whether or not it is
+  // installed, so hook order holds when a heatmap first appears.
+  const cellMode = heatmapHook.cellMode;
   const cellModel = useMemo(() => {
     const primary = chartSeries.filter(s => !isUtilityMarkType(s.type));
     const cells =
       primary.length === 1 ? readHeatmapCells(primary[0]) : undefined;
-    if (!cells || !buildCellModel || !isBandScale(xScale) || !yBandScale) {
+    if (!cells || !cellMode || !isBandScale(xScale) || !yBandScale) {
       return null;
     }
-    return buildCellModel(primary[0], cells, xScale, yBandScale, data);
-  }, [chartSeries, buildCellModel, xScale, yBandScale, data]);
+    return cellMode.model(primary[0], cells, xScale, yBandScale, data);
+  }, [chartSeries, cellMode, xScale, yBandScale, data]);
   const isCellChart = cellModel != null;
   const [cellPick, setCellPick] = useState<CellPick | null>(null);
-  const cellPickRef = useRef<CellPick | null>(null);
   // Where the cell tint goes: above the heatmap's canvas, which paints over
   // the chart's SVG, at the plot's top-left corner inside the chart's parent.
-  const [cellOverlay, setCellOverlay] = useState<{
-    left: number;
-    top: number;
-  } | null>(null);
-  const cellPlacementStaleRef = useRef(true);
+  const [cellOverlay, setCellOverlay] = useState<CellOverlay | null>(null);
+  const cellSessionRef = useRef<CellSession | null>(null);
+  // Only a cell chart calls it, and a cell chart's model came from the
+  // installed cell mode.
+  const cellSession = useCallback((): CellSession => {
+    cellSessionRef.current ??= (heatmapHook.cellMode as CellMode).session();
+    return cellSessionRef.current;
+  }, []);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
   // definition in the same slot, or with the same key, is another series.
@@ -490,7 +496,7 @@ export function ChartTooltip({
     }
     const markStale = () => {
       pointPlacementStaleRef.current = true;
-      cellPlacementStaleRef.current = true;
+      cellSessionRef.current?.markStale();
     };
     window.addEventListener('scroll', markStale, {
       capture: true,
@@ -690,43 +696,16 @@ export function ChartTooltip({
         return;
       }
       if (cellModel) {
-        const pick = cellPickRef.current;
-        const column = pick
-          ? cellModel.columnIndex.get(pick.column)
-          : undefined;
-        const row = pick ? cellModel.rowIndex.get(pick.row) : undefined;
-        if (!svg || column == null || row == null || cardHiddenRef.current) {
-          hideLayer();
-          return;
-        }
-        showLayer();
-        const layerHost = card.parentElement;
-        if (!layerHost) {
-          return;
-        }
-        const svgRect = svg.getBoundingClientRect();
-        // A cell card mirrors in a right-to-left region; the x-group and
-        // point cards do not.
-        const {x, y} = placeCard(
-          cellModel.anchor(
-            column,
-            row,
-            svgRect.left + margin.left,
-            svgRect.top + margin.top,
-          ),
-          {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
-          {width: window.innerWidth, height: window.innerHeight},
+        cellSession().place(cellModel, {
+          card,
+          svg,
+          margin,
           placement,
-          {
-            flipBelow: true,
-            mirror:
-              getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
-          },
-        );
-        cellPlacementStaleRef.current = false;
-        setCardPosition(current =>
-          current.x === x && current.y === y ? current : {x, y},
-        );
+          hidden: cardHiddenRef.current,
+          hideLayer,
+          showLayer,
+          setCardPosition,
+        });
         return;
       }
       if (!svg || !e.nearest || cardHiddenRef.current) {
@@ -756,7 +735,7 @@ export function ChartTooltip({
         current.x === x && current.y === y ? current : {x, y},
       );
     },
-    [svgRef, margin, placement, hideLayer, showLayer, cellModel],
+    [svgRef, margin, placement, hideLayer, showLayer, cellModel, cellSession],
   );
 
   // Syncs with the browser's idle scheduler: builds the point index before
@@ -776,17 +755,10 @@ export function ChartTooltip({
     const unsub = onPointer((e: ChartPointerEvent) => {
       lastPointerEventRef.current = e;
       if (cellModel) {
-        const next = e.nearest == null ? null : cellModel.pick(e.x, e.y);
-        const previous = cellPickRef.current;
-        if (previous?.column === next?.column && previous?.row === next?.row) {
-          // A move within the hovered cell's steps changes nothing, unless a
-          // scroll or resize moved the cell on screen.
-          if (next != null && cellPlacementStaleRef.current) {
-            positionCard(e);
-          }
+        const next = cellSession().move(e, cellModel, () => positionCard(e));
+        if (next === undefined) {
           return;
         }
-        cellPickRef.current = next;
         if (next == null) {
           cardHiddenRef.current = true;
           hideLayer();
@@ -1250,36 +1222,22 @@ export function ChartTooltip({
         return;
       }
       cardHiddenRef.current = isCardHidden;
-      if (cellPick == null) {
-        hideLayer();
-        return;
-      }
-      // Open the Layer before the first read, so the open and its placement
-      // cost one layout.
-      if (isCardHidden) {
-        hideLayer();
-      } else {
-        showLayer();
-      }
-      const svg = svgRef.current;
-      const parent = svg?.parentElement;
-      if (svg && parent) {
-        const svgRect = svg.getBoundingClientRect();
-        const parentRect = parent.getBoundingClientRect();
-        const overlay = {
-          left: svgRect.left + margin.left - parentRect.left,
-          top: svgRect.top + margin.top - parentRect.top,
-        };
-        setCellOverlay(current =>
-          current?.left === overlay.left && current.top === overlay.top
-            ? current
-            : overlay,
-        );
-      }
       const pointerEvent = lastPointerEventRef.current;
-      if (!isCardHidden && pointerEvent) {
-        positionCard(pointerEvent);
-      }
+      cellSession().attach(
+        {
+          card,
+          svg: svgRef.current,
+          margin,
+          placement,
+          hidden: isCardHidden,
+          hideLayer,
+          showLayer,
+          setCardPosition,
+        },
+        cellPick != null,
+        setCellOverlay,
+        pointerEvent ? () => positionCard(pointerEvent) : null,
+      );
     },
     // `cell`, `xText`, `seriesValues` and `render` stand for the committed
     // card content; `positionCard` changes with the plot geometry.
@@ -1293,9 +1251,11 @@ export function ChartTooltip({
       render,
       svgRef,
       margin,
+      placement,
       hideLayer,
       showLayer,
       positionCard,
+      cellSession,
     ],
   );
 

@@ -40,7 +40,7 @@ import {
 } from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
-import {heatmapHook} from './marks/heatmapHook';
+import {heatmapHook, readHeatmapCells} from './marks/heatmapHook';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
@@ -934,12 +934,12 @@ describe('ChartTooltip cell mode', () => {
       expect(tints()).toEqual([]);
     });
 
-    it('keeps the x-group card when the slot holds no cell model', () => {
-      // The tooltip reads the cell model from the slot the heatmapGL factory
+    it('keeps the x-group card when the slot holds no cell mode', () => {
+      // The tooltip reads cell mode from the slot the heatmapGL factory
       // fills, and does not import the heatmap mark itself.
       const series = [heat()];
-      const installed = heatmapHook.cellModel;
-      heatmapHook.cellModel = undefined;
+      const installed = heatmapHook.cellMode;
+      heatmapHook.cellMode = undefined;
       try {
         const {harness} = renderCells({}, series);
         harness.dispatch({
@@ -949,8 +949,40 @@ describe('ChartTooltip cell mode', () => {
         expect(card().textContent).toBe('10');
         expect(tints()).toEqual([]);
       } finally {
-        heatmapHook.cellModel = installed;
+        heatmapHook.cellMode = installed;
       }
+    });
+
+    it('describes cells once cell mode is installed after the tooltip mounted', () => {
+      // The tooltip calls the same hooks with and without cell mode, so a
+      // late install keeps hook order.
+      const series = [heat()];
+      const installed = heatmapHook.cellMode;
+      heatmapHook.cellMode = undefined;
+      let view: ReturnType<typeof renderCells>;
+      try {
+        view = renderCells({}, series);
+        view.harness.dispatch({
+          ...at(150, 50),
+          nearest: {...at(150, 50).nearest!, dataIndex: 1},
+        });
+        expect(card().textContent).toBe('10');
+      } finally {
+        heatmapHook.cellMode = installed;
+      }
+      view.harness.dispatch(leave);
+      view.rerender(
+        <ChartHarness ctx={view.harness.ctx}>
+          <svg ref={view.harness.ctx.svgRef}>
+            <g>
+              <ChartTooltip series={series} />
+            </g>
+          </svg>
+        </ChartHarness>,
+      );
+      view.harness.dispatch(at(150, 50));
+      expect(card().textContent).toBe('10Mon2');
+      expect(tints()).toEqual([[100.5, 0.5, 99, 99]]);
     });
 
     it('keeps the x-group card without the row band scale', () => {
