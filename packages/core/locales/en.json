@@ -531,6 +531,14 @@
     "defaultMessage": "No data",
     "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
   },
+  "@astryx.chart.heatmapName": {
+    "defaultMessage": "Heatmap",
+    "description": "Screen-reader name for a Chart's only heatmap when the heatmap has no label, read in the caption of its hidden table and in its data summary. Noun naming the kind of chart."
+  },
+  "@astryx.chart.heatmapNameNumbered": {
+    "defaultMessage": "Heatmap {position, number}",
+    "description": "Screen-reader name for a heatmap with no label on a Chart that holds several heatmaps, read in the caption of its hidden table and in its data summary. `{position}` is its 1-based place in series order among all of the chart's heatmaps, labeled ones included. Example: `Heatmap 2`. Match the noun of `heatmapName`."
+  },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",
     "description": "Screen-reader-only accessible name for the list of series labels and swatches rendered by ChartLegend."
