@@ -191,26 +191,29 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     [columns],
   );
 
-  const toggleColumn = useCallback((key: TColumnKey) => {
-    const cfg = configRef.current;
-    const avSet = new Set(
-      cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
-    );
-    if (avSet.has(key)) {
-      return;
-    }
+  const toggleColumn = useCallback(
+    (key: TColumnKey) => {
+      const cfg = configRef.current;
+      const avSet = new Set(
+        cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
+      );
+      if (avSet.has(key)) {
+        return;
+      }
 
-    const currentKeys = includeRequiredColumnKeys(
-      cfg.activeColumnKeys,
-      cfg.columns,
-    );
-    const currentSet = new Set(currentKeys);
-    if (currentSet.has(key)) {
-      cfg.onChangeActiveColumnKeys(currentKeys.filter(k => k !== key));
-    } else {
-      cfg.onChangeActiveColumnKeys([...currentKeys, key]);
-    }
-  }, []);
+      const currentKeys = includeRequiredColumnKeys(
+        cfg.activeColumnKeys,
+        cfg.columns,
+      );
+      const currentSet = new Set(currentKeys);
+      if (currentSet.has(key)) {
+        cfg.onChangeActiveColumnKeys(currentKeys.filter(k => k !== key));
+      } else {
+        cfg.onChangeActiveColumnKeys([...currentKeys, key]);
+      }
+    },
+    [configRef],
+  );
 
   const isColumnActive = useCallback(
     (key: TColumnKey) => activeSet.has(key),
@@ -225,7 +228,7 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
   const showAllColumns = useCallback(() => {
     const cfg = configRef.current;
     cfg.onChangeActiveColumnKeys(cfg.columns.map(c => c.key));
-  }, []);
+  }, [configRef]);
 
   const resetToDefault = useCallback(() => {
     const cfg = configRef.current;
@@ -236,13 +239,18 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     } else {
       cfg.onChangeActiveColumnKeys(cfg.columns.map(c => c.key));
     }
-  }, []);
+  }, [configRef]);
 
-  const setActiveColumnKeys = useCallback((value: string[]) => {
-    const cfg = configRef.current;
-    const keys = Array.from(new Set(value)) as TColumnKey[];
-    cfg.onChangeActiveColumnKeys(includeRequiredColumnKeys(keys, cfg.columns));
-  }, []);
+  const setActiveColumnKeys = useCallback(
+    (value: string[]) => {
+      const cfg = configRef.current;
+      const keys = Array.from(new Set(value)) as TColumnKey[];
+      cfg.onChangeActiveColumnKeys(
+        includeRequiredColumnKeys(keys, cfg.columns),
+      );
+    },
+    [configRef],
+  );
 
   return {
     columnSettingsConfig: config,
