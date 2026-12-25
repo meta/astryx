@@ -18,6 +18,7 @@ import type {
 import {registerDotGeometry} from '../pointPick';
 import {pointFill} from '../markColor';
 import {xPixel} from '../utils';
+import {dotFootprint, withFootprint} from './markFootprint';
 
 export type {ColorAccessor};
 
@@ -129,5 +130,6 @@ export function dot(dataKey: string, options: DotOptions = {}): SeriesDef {
   };
 
   registerDotGeometry(seriesDef, {radius, surface: 'svg'});
-  return seriesDef;
+  // A fully transparent dot paints no ink, so it covers nothing.
+  return withFootprint(seriesDef, dotFootprint(opacity > 0 ? radius : 0));
 }

@@ -5,13 +5,19 @@
  * @input One data key read per data row, like `line()`, and stroke and label
  *   options
  * @output A trend line annotation: a dashed line through one value per x, with
- *   an optional label badge at its last visible point
+ *   an optional annotation label at its last visible point
  * @position A utility mark: it adds no tooltip row, legend item, palette slot,
  *   data-table column or pointer point
  */
 
 import type {ResolvedPoint, SeriesDef} from '../types';
-import {AnnotationLabel, BADGE_H, clamp, labelWidth} from './annotationLabel';
+import {
+  AnnotationLabel,
+  annotationLabelWidth,
+  annotationSceneOf,
+  clamp,
+  withAnnotationLabel,
+} from './annotationLabel';
 import {
   isFinitePoint,
   linePath,
@@ -20,7 +26,10 @@ import {
 } from './linePath';
 
 export interface TrendLineOptions {
-  /** Stroke and label color. Default: the secondary text color. */
+  /**
+   * Stroke color. Default: the secondary text color. The annotation label
+   * stays secondary text whatever this color is.
+   */
   color?: string;
   /** How points join, as on `line()`. Default `'linear'`. */
   curve?: CurveType;
@@ -29,10 +38,12 @@ export interface TrendLineOptions {
   /** Dash pattern. Default `'6 3'`. */
   strokeDasharray?: string;
   /**
-   * Text of a badge at the last visible point of the line. The badge width is
-   * estimated from the character count, so a long label or wide glyphs can
-   * overflow it. The badge is left out when the plot is too narrow for the
-   * badge and a small horizontal inset, or shorter than the badge.
+   * Text of an annotation label at the last visible point of the line, in
+   * secondary supporting text. Where it covers a bar, a dot or a line of a
+   * data series, it draws on a surface-colored backing. Its width is estimated
+   * from the character count, so a long label or wide glyphs can overflow it.
+   * The label is left out when the plot is too narrow for it and a small
+   * horizontal inset, or shorter than its line box.
    */
   label?: string;
 }
@@ -41,11 +52,11 @@ const DEFAULT_COLOR = 'var(--color-text-secondary)';
 const DEFAULT_STROKE_WIDTH = 1.5;
 const DEFAULT_DASH = '6 3';
 const LABEL_GAP = 4;
-const BADGE_INSET = 2;
+const LABEL_INSET = 2;
 
 /**
  * The last of the line's finite points that is inside the plot. A line with
- * one finite point draws no visible stroke, so it gets no badge.
+ * one finite point draws no visible stroke, so it gets no label.
  */
 function lastVisiblePoint(
   points: ResolvedPoint[],
@@ -102,9 +113,8 @@ export function trendLine(
       : DEFAULT_STROKE_WIDTH;
   const strokeDasharray = options.strokeDasharray ?? DEFAULT_DASH;
   const label = options.label;
-  const textW = labelWidth(label);
 
-  return {
+  const def: SeriesDef = {
     type: 'trendLine',
     key: `trend-${dataKey}`,
     dataKeys: [dataKey],
@@ -119,40 +129,45 @@ export function trendLine(
       // Joining across rows with no value is deliberate: on an annotation, a
       // missing row states no value.
       const points = resolveLinePoints(ctx, dataKey).filter(isFinitePoint);
-      const pathD = linePath(points, curve);
-      if (pathD === '') {
+      if (points.length === 0) {
         return null;
       }
       const {width, height} = ctx;
-      const badgeFits = textW + 2 * BADGE_INSET <= width && BADGE_H <= height;
+      const {drawLines, drawLabels, metrics, covers} = annotationSceneOf(ctx);
+      const labelW = annotationLabelWidth(label, metrics);
+      const lineBox = metrics.lineBox;
+      const labelFits = labelW + 2 * LABEL_INSET <= width && lineBox <= height;
       const anchor =
-        label && strokeWidth > 0 && badgeFits
+        drawLabels && label && strokeWidth > 0 && labelFits
           ? lastVisiblePoint(points, width, height)
           : undefined;
+      const labelBox = anchor && {
+        x: clamp(anchor.px - labelW, LABEL_INSET, width - labelW - LABEL_INSET),
+        y: clamp(anchor.py - lineBox - LABEL_GAP, 0, height - lineBox),
+        width: labelW,
+        height: lineBox,
+      };
       return (
         <g>
-          <path
-            d={pathD}
-            fill="none"
-            stroke={color}
-            strokeWidth={strokeWidth}
-            strokeDasharray={strokeDasharray}
-          />
-          {label && anchor && (
+          {drawLines && (
+            <path
+              d={linePath(points, curve)}
+              fill="none"
+              stroke={color}
+              strokeWidth={strokeWidth}
+              strokeDasharray={strokeDasharray}
+            />
+          )}
+          {label && labelBox && (
             <AnnotationLabel
-              x={clamp(
-                anchor.px - textW,
-                BADGE_INSET,
-                width - textW - BADGE_INSET,
-              )}
-              topY={clamp(anchor.py - BADGE_H - LABEL_GAP, 0, height - BADGE_H)}
-              width={textW}
-              color={color}
+              box={labelBox}
               text={label}
+              backed={covers(labelBox)}
             />
           )}
         </g>
       );
     },
   };
+  return withAnnotationLabel(def, label);
 }

@@ -18,6 +18,7 @@ import type {
 } from '../types';
 import type {ScaleBand} from 'd3-scale';
 import {pointFill} from '../markColor';
+import {barFootprint, withFootprint} from './markFootprint';
 
 export type {ColorAccessor};
 
@@ -218,5 +219,9 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
     },
   };
 
-  return seriesDef;
+  // A fully transparent bar paints no ink, so it covers nothing.
+  return withFootprint(
+    seriesDef,
+    barFootprint(() => (opacity > 0 ? barWidth : 0)),
+  );
 }

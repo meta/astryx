@@ -121,6 +121,33 @@ export const ReferenceRange: StoryObj = {
 };
 
 /**
+ * An annotation label that covers a mark draws on a surface-colored backing,
+ * in place; one that covers nothing draws as bare text. A vertical line stops
+ * short of its annotation label. Check: the "Alert 0.3%" label at the right
+ * end sits on a backing over the last bars; the "Deploy" label at the top sits
+ * on a backing over the tall 09:00 bar, and its dashed line starts below it.
+ */
+export const AnnotationLabelBacking: StoryObj = {
+  render: () => (
+    <Chart
+      data={apiErrorRateData}
+      xKey="hour"
+      title="API error rate"
+      subtitle="Percent of requests that failed, by hour of day, on a fixed 0–1.5% scale. Dashed: alert threshold 0.3% and a 09:00 deploy"
+      series={[
+        bar('errorRate', {label: 'Error rate'}),
+        referenceLine({y: 0.3, label: 'Alert 0.3%'}),
+        referenceLine({x: '09:00', label: 'Deploy'}),
+      ]}
+      yDomain={[0, 1.5]}
+      grid={<ChartGrid />}
+      axes={axes}
+      height={300}
+    />
+  ),
+};
+
+/**
  * A vertical reference line (`x`) marks a value on a numeric x axis, here the
  * tested capacity of 800 concurrent users. Latency rises steeply above it.
  * Check: the x axis is numeric, and the line sits at 800 users.
