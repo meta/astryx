@@ -252,9 +252,10 @@ internal class AstryxCoverRowViewTest {
       assertEquals("Reply", focused.contentDescription)
       assertTrue(focused.isAccessibilityFocused)
     }
-    // Reply now starts at the edge: it is itself again, so the virtual focus ends.
-    cover(r.row, 100)
-    assertEquals("v0(Post)[Reply,Share],Link", tree(r.row))
+    // At 50 px Like and the badge cross ahead of Reply: they get new ids (ids by walk order would give Like Reply's id
+    // and the focus); Reply is below the edge, itself again, so the virtual focus ends.
+    cover(r.row, 50)
+    assertEquals("v0(Post)[v2(Like)[],Reply,Share],v3(Badge)[],Link", tree(r.row))
     instrumentation.runOnMainSync {
       assertNull(r.row.accessibilityNodeProvider!!.findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY))
     }

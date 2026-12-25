@@ -215,15 +215,18 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
    * Gives a virtual node the view's own bounds, clipped to the part below the edge: on screen, in its parent (this
    * row) and, from API 34, in the window (TalkBack reads each).
    */
-  private fun clipBounds(source: AccessibilityNodeInfo, info: AccessibilityNodeInfo) {
+  private fun clipBounds(view: View, source: AccessibilityNodeInfo, info: AccessibilityNodeInfo) {
     val at = IntArray(2)
     val bounds = Rect()
     getLocationOnScreen(at)
     source.getBoundsInScreen(bounds)
     bounds.top = maxOf(bounds.top, at[1] + appliedPx.toInt())
     info.setBoundsInScreen(bounds)
+    // The view's own node gives its parent bounds in its own coordinates: the edge there is the edge less its top in the row.
+    val inRow = Rect(0, 0, view.width, view.height)
+    offsetDescendantRectToMyCoords(view, inRow)
     @Suppress("DEPRECATION") source.getBoundsInParent(bounds)
-    bounds.top = maxOf(bounds.top, appliedPx.toInt())
+    bounds.top = maxOf(bounds.top, appliedPx.toInt() - inRow.top)
     @Suppress("DEPRECATION") info.setBoundsInParent(bounds)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       getLocationInWindow(at)
@@ -255,7 +258,7 @@ public class AstryxCoverRowView(context: ThemedReactContext) : ReactViewGroup(co
       copyNode(source, info)
       val parent = virtualParents[virtualViewId] ?: HOST
       if (parent == HOST) info.setParent(this@AstryxCoverRowView) else info.setParent(this@AstryxCoverRowView, parent)
-      clipBounds(source, info)
+      clipBounds(entry.view, source, info)
       info.isVisibleToUser = true
       val focused = focusedVirtual == virtualViewId
       info.isAccessibilityFocused = focused
