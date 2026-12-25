@@ -20,12 +20,14 @@ import type {
   ColorAccessor,
   ChartValueFormat,
 } from '../types';
+import {useCallback, useContext} from 'react';
 import type {ScaleBand} from 'd3-scale';
 import * as stylex from '@stylexjs/stylex';
 import {radiusVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {pointFill} from '../markColor';
 import {barSlot} from '../utils';
 import {useProbeMetric} from '../probeMetric';
+import {ChartThemeCornerContext} from '../ChartContext';
 
 export type {ColorAccessor};
 
@@ -175,9 +177,24 @@ function BarPaths({
   // probe. The read runs when the probe attaches, before the browser paints,
   // so the first frame with bars already has the theme's corners.
   const themed = !(typeof radius === 'number' && Number.isFinite(radius));
+  // Each read also goes to the chart. The tooltip's hover band then takes
+  // the theme's corners, also after a theme change under a resting hover.
+  const report = useContext(ChartThemeCornerContext)?.report;
+  const read = useCallback(
+    (probe: Element) => {
+      const next = readInnerRadius(probe);
+      if (next !== undefined && report) {
+        report(next, (width, height) =>
+          cornerRadius(undefined, next, width, height),
+        );
+      }
+      return next;
+    },
+    [report],
+  );
   const {value: innerRadius, probeRef} = useProbeMetric<number | undefined>(
     undefined,
-    readInnerRadius,
+    read,
     sameRadius,
   );
   const probe = (

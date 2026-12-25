@@ -53,6 +53,7 @@ import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   ChartPointModeContext,
+  ChartThemeCornerContext,
   ChartValueTextContext,
   useChart,
 } from './ChartContext';
@@ -154,6 +155,11 @@ const styles = stylex.create({
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
   },
+  hoverTint: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
+  },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
   ringOverlay: {
@@ -251,6 +257,37 @@ function fitsOnRight(
   return rightX + cardWidth <= viewportWidth - margin;
 }
 
+interface TintBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The hover tint: a rectangle in the theme's hover tint color, which takes no
+ * pointer events. Square without a `radius`. Internal to Charts.
+ */
+export function HoverTint({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: TintBox & {readonly radius?: number}) {
+  return (
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius}
+      ry={radius}
+      {...stylex.props(styles.hoverTint)}
+    />
+  );
+}
+
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
   xText,
@@ -323,6 +360,7 @@ export function ChartTooltip({
   // Point mode needs the chart's own series and each move's input type, which
   // the public context does not carry. Without them, the tooltip stays x-group.
   const pointModeContext = useContext(ChartPointModeContext);
+  const themeCorner = useContext(ChartThemeCornerContext)?.corner;
   const chartSeries = pointModeContext?.series ?? series;
   const pointerInputRef = pointModeContext?.inputRef ?? null;
   const isPointChart = useMemo(
@@ -929,16 +967,16 @@ export function ChartTooltip({
       const rectRight = Math.min(width, x + bw + pad);
       const rectWidth = rectRight - rectX;
       const topPad = Math.min(pad, margin.top);
+      const bandHeight = height + topPad;
+      // A bar series reports this corner rule to the chart.
+      // The band applies the rule to its own width and height.
       return (
-        <rect
+        <HoverTint
           x={rectX}
           y={-topPad}
           width={rectWidth}
-          height={height + topPad}
-          fill="currentColor"
-          opacity={0.06}
-          rx={4}
-          pointerEvents="none"
+          height={bandHeight}
+          radius={themeCorner?.(rectWidth, bandHeight) ?? 0}
         />
       );
     }
@@ -973,6 +1011,7 @@ export function ChartTooltip({
     width,
     height,
     margin.top,
+    themeCorner,
   ]);
 
   // Render props are ordinary React content. Resolve them once per commit so a
