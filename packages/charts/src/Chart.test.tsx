@@ -155,6 +155,15 @@ function resizeElement(element: Element, width: number) {
   });
 }
 
+/** Whether `element` is the chart's hidden theme-radius probe. */
+function isRadiusProbe(element: Element): boolean {
+  return (
+    element.localName === 'span' &&
+    element.getAttribute('aria-hidden') === 'true' &&
+    element.parentElement?.firstElementChild === element
+  );
+}
+
 /** Reports a width to the most recently observed chart root or chart area. */
 function reportWidth(width: number) {
   const root = observers
@@ -1469,7 +1478,11 @@ describe('Chart measurement gate', () => {
     const placeholder = container.firstElementChild as HTMLElement;
     expect(placeholder.tagName).toBe('DIV');
     expect(placeholder.style.height).toBe('300px');
-    expect(placeholder.childElementCount).toBe(0);
+    // Its one child is the hidden probe that resolves the theme's radius
+    // before the first bars draw.
+    expect(placeholder.childElementCount).toBe(1);
+    expect(isRadiusProbe(placeholder.firstElementChild!)).toBe(true);
+    expect(placeholder.textContent).toBe('');
   });
 });
 
@@ -1587,10 +1600,17 @@ describe('Chart plot measurement', () => {
     container
       .querySelector('svg > g > rect[fill="transparent"]')
       ?.getAttribute('width');
-  const liveObservers = () => observers.filter(o => !o.disconnected);
-  // The one element a live observer watches.
+  // The observers that measure the plot. Core's shared observer also watches
+  // the theme-radius probe, which measures no width.
+  const measured = (o: MockResizeObserver) =>
+    o.elements.some(el => !isRadiusProbe(el));
+  const plotObservers = () => observers.filter(measured);
+  const liveObservers = () => plotObservers().filter(o => !o.disconnected);
+  // The one element a live observer watches for the plot's width.
   const observedElement = () => {
-    const elements = liveObservers().flatMap(o => o.elements);
+    const elements = liveObservers()
+      .flatMap(o => o.elements)
+      .filter(el => !isRadiusProbe(el));
     expect(elements).toHaveLength(1);
     return elements[0];
   };
@@ -1613,7 +1633,7 @@ describe('Chart plot measurement', () => {
       // No plot is drawn until the chart area beside the legend reports a
       // width. The root is not observed.
       expect(container.querySelector('svg')).toBeNull();
-      expect(observers).toHaveLength(1);
+      expect(plotObservers()).toHaveLength(1);
       const area = observedElement();
       expect(area).not.toBe(root);
       expect(area.parentElement).toContainElement(legendList);
@@ -1645,11 +1665,11 @@ describe('Chart plot measurement', () => {
         />,
       );
       const root = container.firstElementChild as HTMLElement;
-      expect(observers).toHaveLength(1);
+      expect(plotObservers()).toHaveLength(1);
       expect(observedElement()).toBe(root);
 
       reportElementWidth(root, 600);
-      expect(observers).toHaveLength(1);
+      expect(plotObservers()).toHaveLength(1);
       expect(plotWidth(container)).toBe('528');
     },
   );
