@@ -276,14 +276,42 @@ function ColumnReorderHint({reorder}: {reorder: ColumnReorder}): ReactNode {
  * Renders the handles' instructions and the hint beside the table, and hands
  * the reorder the announcer inside the table.
  */
-function ColumnReorderHost({reorder}: {reorder: ColumnReorder}): ReactNode {
+function ColumnReorderHost({
+  reorder,
+  reorderable,
+}: {
+  reorder: ColumnReorder;
+  reorderable: Reorderable;
+}): ReactNode {
   const t = useTranslator();
   // Inside the table, so a table in a modal announces in the modal.
   const announce: AnnounceFn = useAnnounce();
   useCommittedRefInto(reorder.announcer, announce);
+  const lifetime = useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (element != null) {
+        return () => reorder.dispose();
+      }
+    },
+    [reorder],
+  );
+  const starter = useCallback(
+    (element: HTMLSpanElement | null) => {
+      if (element != null) {
+        return mountReorderStarter(reorderable, {
+          startByKey: key => reorder.startByKey(String(key)),
+          get isConnected() {
+            return element.isConnected;
+          },
+        });
+      }
+    },
+    [reorderable, reorder],
+  );
+  const attachHost = useMergedRefs(lifetime, starter);
   return (
     <>
-      <span id={reorder.hintId} hidden>
+      <span id={reorder.hintId} ref={attachHost} hidden>
         {t('@astryx.list.reorderHint')}
       </span>
       <ColumnReorderHint reorder={reorder} />
@@ -329,24 +357,9 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
     messages: reorderMessagesFrom(t),
   });
   const [reorder] = useState(() => createColumnReorder(hintId, configuration));
-  // Effect: synchronizes the reorder's mode, timers and drag with the
-  // plugin's life. Not a callback, ref callback or CSS because no event tells
-  // that the plugin goes, and a move may still wait to land then.
-  useLayoutEffect(() => () => reorder.dispose(), [reorder]);
-  // Effect: synchronizes Core's registry of reorder starters with this table,
-  // so the reorderable's `start(key)` reaches it. Not a callback, ref callback
-  // or CSS because the registry lives outside React and must hold the table
-  // while it is mounted.
-  useLayoutEffect(
-    () =>
-      mountReorderStarter(reorderable, {
-        startByKey: key => reorder.startByKey(String(key)),
-      }),
-    [reorderable, reorder],
-  );
-  // Effect: synchronizes the reorder, which lives outside React, with each
-  // commit of the columns. Not a callback, ref callback or CSS because a move
-  // shows in the header cells only at a commit, which then announces it.
+  // Effect: synchronizes pending moves and focus with the committed headers.
+  // Not a callback, ref callback or CSS because a commit can move existing
+  // headers without attaching a ref, or only remove a focused handle.
   useLayoutEffect(() => {
     reorder.commit();
   });
@@ -447,7 +460,7 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
       transformTableContext: children => (
         <>
           {children}
-          <ColumnReorderHost reorder={reorder} />
+          <ColumnReorderHost reorder={reorder} reorderable={reorderable} />
         </>
       ),
     };

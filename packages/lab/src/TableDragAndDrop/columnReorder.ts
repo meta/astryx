@@ -13,8 +13,12 @@
  */
 
 import type {KeyboardEvent, RefObject} from 'react';
-import {isRtlElement as isRtl} from '@astryxdesign/core/internal/touch';
 import {
+  isFocusLost,
+  isRtlElement as isRtl,
+} from '@astryxdesign/core/internal/touch';
+import {
+  focusForLastInputTemporarily,
   movableRange,
   type ReorderMessages,
 } from '@astryxdesign/core/internal/reorder-mode';
@@ -388,17 +392,13 @@ export function createColumnReorder(
           header ??
           Array.from(handles.values()).find(handle => handle.isConnected) ??
           scrollArea?.current?.querySelector('table');
-        if (fallback != null) {
-          const {activeElement, body} = fallback.ownerDocument;
-          if (
-            hintElement?.contains(activeElement) === true ||
-            (detachedModeFocus && activeElement === body)
-          ) {
-            if (fallback.tabIndex < 0 && !fallback.hasAttribute('tabindex')) {
-              fallback.tabIndex = -1;
-            }
-            fallback.focus({preventScroll: true});
-          }
+        if (
+          fallback != null &&
+          (hintElement?.contains(fallback.ownerDocument.activeElement) ===
+            true ||
+            (detachedModeFocus && isFocusLost(null, fallback.ownerDocument)))
+        ) {
+          focusForLastInputTemporarily(fallback, {preventScroll: true});
         }
         reorder.endMode();
       } else if (readModeEnds() !== modeEnds) {

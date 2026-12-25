@@ -326,6 +326,10 @@ describe('useTableDragAndDropColumns', () => {
           : screen.getByRole('columnheader', {name: 'Owner'}),
       ).toHaveFocus();
       expect(onReorder).not.toHaveBeenCalled();
+      outside.focus();
+      expect(
+        screen.getByRole('columnheader', {name: 'Owner'}),
+      ).not.toHaveAttribute('tabindex');
       rerender(view());
       expect(handleOf('Owner')).toHaveAttribute('aria-pressed', 'false');
     },
