@@ -19,7 +19,8 @@ import {join} from 'node:path';
 import {describe, it, expect, vi, type Mock} from 'vitest';
 import {render, act, within} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
-import {scaleLinear, scaleBand} from 'd3-scale';
+import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
+import {timeBarTint} from './timeBars';
 import {
   InternationalizationProvider,
   MediaTheme,
@@ -944,6 +945,28 @@ describe('ChartTooltip hover indicators', () => {
     const highlight = container.querySelector('rect')!;
     expect(highlight).not.toBeNull();
     expect(Number(highlight.getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('reaches as far past a category band as a time-bar tint reaches past its group', () => {
+    const harness = makeHarness();
+    const {container} = renderTooltip(harness, {
+      series: [makeSeries({type: 'bar'})],
+    });
+    harness.dispatch(hoverAt(1));
+    const band = harness.ctx.xScale as ScaleBand<string>;
+    const left = band('Feb') ?? 0;
+    const expected = timeBarTint(
+      left + band.bandwidth() / 2,
+      band.bandwidth(),
+      [],
+      500,
+    );
+    const highlight = container.querySelector('rect')!;
+    expect(Number(highlight.getAttribute('x'))).toBeCloseTo(expected.x, 9);
+    expect(Number(highlight.getAttribute('width'))).toBeCloseTo(
+      expected.width,
+      9,
+    );
   });
 });
 
