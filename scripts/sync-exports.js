@@ -238,8 +238,9 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   // public API, and allowed by lint only in Core and Lab, plus
   // `internal/calendar-system`, `internal/shared-context`,
   // `internal/committed-ref`, `internal/text-direction`,
-  // `internal/line-clamp`, `internal/characters` and
-  // `internal/component-translator` in Charts
+  // `internal/line-clamp`, `internal/characters`,
+  // `internal/component-translator`, `internal/outside-press` and
+  // `internal/flat-tree` in Charts
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',
@@ -260,6 +261,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/text-direction',
   'internal/characters',
   'internal/outside-press',
+  'internal/flat-tree',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',

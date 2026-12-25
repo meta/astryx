@@ -134,6 +134,10 @@ export interface CellOverlay {
 
 /** The cell-mode state of one mounted ChartTooltip: its pick and placement. */
 export interface CellSession {
+  /** The picked cell, or null. */
+  current(): CellPick | null;
+  /** Forgets the pick. */
+  clear(): void;
   /** Marks the placement stale after a page scroll or a window resize. */
   markStale(): void;
   /**

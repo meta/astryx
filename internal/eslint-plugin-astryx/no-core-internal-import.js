@@ -12,8 +12,10 @@
  * `@astryxdesign/core/internal/shared-context`,
  * `@astryxdesign/core/internal/committed-ref`,
  * `@astryxdesign/core/internal/text-direction`,
- * `@astryxdesign/core/internal/line-clamp` and
- * `@astryxdesign/core/internal/characters`, and no other.
+ * `@astryxdesign/core/internal/line-clamp`,
+ * `@astryxdesign/core/internal/characters`,
+ * `@astryxdesign/core/internal/outside-press` and
+ * `@astryxdesign/core/internal/flat-tree`, and no other.
  *
  * Reported, by `import`, `export … from`, `import()`, `require()` and
  * `typeof import()` (a dynamic import or require named by a string or by a

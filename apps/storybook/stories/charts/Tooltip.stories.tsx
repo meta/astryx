@@ -41,6 +41,9 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-container'],
     backgroundColor: colorVars['--color-background-surface'],
   },
+  tallPage: {
+    minBlockSize: '250vh',
+  },
 });
 
 const modalLayeringTheme = defineTheme({
@@ -497,6 +500,34 @@ export const SingleSeries: StoryObj = {
       }
       height={320}
     />
+  ),
+  parameters: {controls: {disable: true}},
+};
+
+/**
+ * On a touch screen, a press on the plot selects the column under it at once,
+ * a sideways drag moves the selection, and the card and the column highlight
+ * stay after the finger lifts. A vertical swipe on the plot scrolls the page,
+ * which the tall page here allows. A press outside the plot, on the card, or
+ * a second tap on the same column ends the selection, and so do Escape and a
+ * page scroll.
+ *
+ * To check on a phone: tap Mar. The card stays after the lift. Drag sideways
+ * to Jun, lift, then tap the card: it closes. Tap Apr, then swipe up on the
+ * plot: the page scrolls and the card closes.
+ */
+export const TouchSelection: StoryObj = {
+  name: 'Touch selection',
+  // The tall page that lets a vertical swipe scroll would stretch the Docs
+  // page.
+  tags: ['!autodocs'],
+  render: () => (
+    <div {...stylex.props(styles.tallPage)}>
+      <VStack gap={4}>
+        <Text>Tap a column, drag sideways, then lift.</Text>
+        <TooltipChart />
+      </VStack>
+    </div>
   ),
   parameters: {controls: {disable: true}},
 };

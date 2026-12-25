@@ -4,7 +4,7 @@
 
 import {useContext} from 'react';
 import {createSharedContext} from '@astryxdesign/core/internal/shared-context';
-import type {ChartContext, SeriesDef} from './types';
+import type {ChartContext, ChartPointerEvent, SeriesDef} from './types';
 import type {ValueTextContext} from './valueText';
 
 // Each context is registered under a versioned name, so a swizzled copy of
@@ -45,11 +45,42 @@ export interface ChartPointerInput {
   readonly pressure: number;
 }
 
+/**
+ * Whether a pointer touches the surface: a touch, or a pen whose tip or
+ * eraser is down (buttons 1 and 32). With no button pressed, a pen's
+ * pressure above 0 also means contact. With a barrel button pressed,
+ * hardware without pressure support reports 0.5, so pressure does not count.
+ */
+export function isContactInput(input: ChartPointerInput): boolean {
+  if (input.pointerType === 'touch') {
+    return true;
+  }
+  return (
+    input.pointerType === 'pen' &&
+    ((input.buttons & 33) !== 0 || (input.buttons === 0 && input.pressure > 0))
+  );
+}
+
+/** A touch or pen-contact press, its lift, or its cancel, on the plot. */
+export type ChartGesturePhase = 'down' | 'up' | 'cancel';
+
+export type ChartGestureHandler = (
+  event: ChartPointerEvent,
+  phase: ChartGesturePhase,
+) => void;
+
 export interface ChartPointModeValue {
   /** The chart's own series, which decide whether the tooltip picks one dot. */
   readonly series: readonly SeriesDef[];
   /** Written by Chart before each dispatch; read by ChartTooltip's handler. */
   readonly inputRef: {current: ChartPointerInput | null};
+  /**
+   * Subscribes to touch and pen-contact presses, lifts and cancels on the
+   * plot. Absent from a Chart that delivers none.
+   */
+  readonly onGesture?: (handler: ChartGestureHandler) => () => void;
+  /** The plot's pointer layer: a press there is a press on the plot. */
+  readonly plotRef?: {readonly current: Element | null};
 }
 
 /**

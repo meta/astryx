@@ -790,6 +790,9 @@ importers:
         specifier: '>=19.0.0'
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@astryxdesign/a11y-spec':
+        specifier: workspace:*
+        version: link:../../internal/a11y-spec
       '@astryxdesign/cli':
         specifier: workspace:*
         version: link:../cli
