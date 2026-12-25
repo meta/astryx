@@ -35,8 +35,6 @@ import {
   radiusVars,
   durationVars,
   easeVars,
-  typographyVars,
-  typeScaleVars,
   focusVars,
   shadowVars,
 } from '../theme/tokens.stylex';
@@ -46,7 +44,8 @@ import type {IconType} from '../Icon';
 import type {InputStatus} from '../Field/types';
 import {Spinner} from '../Spinner';
 import {useTooltip} from '../Tooltip';
-import {mergeProps, mergeRefs, rtlStyles} from '../utils';
+import {mergeProps, rtlStyles} from '../utils';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {switchFocusInput, switchScope} from './switch.markers.stylex';
 import type {BaseProps} from '../BaseProps';
 import type {SizeValue} from '../utils/types';
@@ -62,22 +61,34 @@ import {
 import english from '../i18n/generated-english/Switch/Switch.generated';
 
 registerEnglishFallback(english);
-import {reducedMotionFadeConsts} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 import {
   interactionOverlayStyles,
   pressVars,
 } from '../utils/interactionOverlay.stylex';
 import {pressHoldsDragProps} from '../privateAttributes/pressHoldsDrag.stylex';
 import {useSwitchTouch, type SwitchTouchParts} from './useSwitchTouch';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
-import {watchHitArea, writeHitInsets} from '../utils/hitArea';
+import {BAND_ON_DESCENDANT, useTouchHitArea} from '../utils/touchHitArea';
+import {grownHitInputProps} from '../privateAttributes/grownHitInput.stylex';
 
 /**
  * The track box of each size, px (width × height), for the touch
  * presentation's thumb geometry.
- * SYNC: wrapperSizeStyles and trackSizeStyles below.
+ * SYNC: trackSizeStyles below.
  */
 const TRACK_SIZE = {sm: [32, 20], md: [40, 24]} as const;
+
+/**
+ * The thumb circle's diameter of each size in each state, px. The thumb size
+ * styles below and the touch presentation's first value change read it.
+ */
+const THUMB_SIZE = {
+  sm: {off: 14, on: 16},
+  md: {off: 16, on: 20},
+} as const;
 
 /**
  * A finger: utils/touchPresentation.ts's TOUCH_QUERY. The touch presentation
@@ -103,38 +114,38 @@ const PRESS_RELEASE_DURATION = durationVars['--duration-exit'];
 const PRESS_RELEASE_DURATION_REDUCED = `min(${durationVars['--duration-exit']}, ${reducedMotionFadeConsts.duration})`;
 const PRESS_RELEASE_EASE = easeVars['--ease-exit'];
 
-// The measured hit insets (utils/hitArea), 0 until measured.
-const HIT_TOP = 'var(--astryx-hit-inset-top, 0px)';
-const HIT_RIGHT = 'var(--astryx-hit-inset-right, 0px)';
-const HIT_BOTTOM = 'var(--astryx-hit-inset-bottom, 0px)';
-const HIT_LEFT = 'var(--astryx-hit-inset-left, 0px)';
-
-const wrapperSizeStyles = stylex.create({
-  sm: {
-    width: 32,
-    height: 20,
-  },
-  md: {
-    width: 40,
-    height: 24,
-  },
-});
-
 // Every touch value sits in the same property as the mouse value, as a
 // nested condition, never in a later style. A later style that names a
 // property replaces all of it, mouse value included.
+// Under a finger the track has no padding: everything in it is placed by
+// insets (the thumb, the press and fade layers), so its content box is its
+// own box, and the thumb's insets read its height from it (100cqb).
 const trackSizeStyles = stylex.create({
   sm: {
     width: 32,
     height: 20,
-    padding: 2,
+    padding: {default: 2, [TOUCH]: 0},
   },
   md: {
     width: 40,
     height: 24,
-    padding: 4,
+    padding: {default: 4, [TOUCH]: 0},
   },
 });
+
+// The thumb's size: a private variable when a theme sizes the thumb
+// (`width` and `height` on `switch-thumb`, through the derived-variable
+// registry), else the size's own. Its touch rest reads the same value.
+// The thumb then sits as far from the track's end as from its top and
+// bottom (100cqb is the track's height). Write these values out. An app's
+// Babel preset can turn a helper arrow into a function expression, and
+// StyleX cannot evaluate that.
+
+// The thumb's place with a mouse, from where the track's padding puts it:
+// as far from its end as from the top and bottom. The padding cancels out:
+// 100cqi and 100cqb read the track's content box, and 50% is the thumb.
+const OFF_PLACE = 'calc(50cqb - 50%)';
+const ON_TRAVEL = 'calc(100cqi - 50cqb - 50%)';
 
 // The thumb is one circle under any pointer, at each state's size. Under a
 // finger it rests by insets instead of a transform, centered in the track's
@@ -142,20 +153,34 @@ const trackSizeStyles = stylex.create({
 // scale alone; useSwitchTouch measures the box it renders.
 const thumbOffSizeStyles = stylex.create({
   sm: {
-    width: 14,
-    height: 14,
-    insetInlineStart: {default: null, [TOUCH]: 3},
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.sm.off}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.sm.off}px)`,
+    insetInlineStart: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.sm.off}px) / 2)`,
+    },
     transform: {
-      default: 'translateX(0)',
+      default: `translateX(${OFF_PLACE})`,
+      ':is([dir="rtl"] *)': {
+        default: `translateX(calc(-1 * ${OFF_PLACE}))`,
+        [TOUCH]: 'none',
+      },
       [TOUCH]: 'none',
     },
   },
   md: {
-    width: 16,
-    height: 16,
-    insetInlineStart: {default: null, [TOUCH]: 4},
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.md.off}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.md.off}px)`,
+    insetInlineStart: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.md.off}px) / 2)`,
+    },
     transform: {
-      default: 'translateX(0)',
+      default: `translateX(${OFF_PLACE})`,
+      ':is([dir="rtl"] *)': {
+        default: `translateX(calc(-1 * ${OFF_PLACE}))`,
+        [TOUCH]: 'none',
+      },
       [TOUCH]: 'none',
     },
   },
@@ -163,33 +188,39 @@ const thumbOffSizeStyles = stylex.create({
 
 const thumbOnSizeStyles = stylex.create({
   sm: {
-    width: 16,
-    height: 16,
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.sm.on}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.sm.on}px)`,
     insetInlineStart: {default: null, [TOUCH]: 'auto'},
-    insetInlineEnd: {default: null, [TOUCH]: 2},
+    insetInlineEnd: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.sm.on}px) / 2)`,
+    },
     // The thumb rests at the inline-start edge (flex-start, which flexbox
     // already mirrors under RTL). The on-state travel toward the inline-end
     // edge is a physical translateX, so it must flip sign under RTL — right
     // in LTR, left in RTL — so the switch mirrors per convention (Material,
     // iOS): off-thumb on the reading-start side, on-thumb on the reading-end.
     transform: {
-      default: 'translateX(12px)',
+      default: `translateX(${ON_TRAVEL})`,
       ':is([dir="rtl"] *)': {
-        default: 'translateX(-12px)',
+        default: `translateX(calc(-1 * ${ON_TRAVEL}))`,
         [TOUCH]: 'none',
       },
       [TOUCH]: 'none',
     },
   },
   md: {
-    width: 20,
-    height: 20,
+    width: `var(--_switch-thumb-width, ${THUMB_SIZE.md.on}px)`,
+    height: `var(--_switch-thumb-height, ${THUMB_SIZE.md.on}px)`,
     insetInlineStart: {default: null, [TOUCH]: 'auto'},
-    insetInlineEnd: {default: null, [TOUCH]: 2},
+    insetInlineEnd: {
+      default: null,
+      [TOUCH]: `calc(50cqb - var(--_switch-thumb-width, ${THUMB_SIZE.md.on}px) / 2)`,
+    },
     transform: {
-      default: 'translateX(14px)',
+      default: `translateX(${ON_TRAVEL})`,
       ':is([dir="rtl"] *)': {
-        default: 'translateX(-14px)',
+        default: `translateX(calc(-1 * ${ON_TRAVEL}))`,
         [TOUCH]: 'none',
       },
       [TOUCH]: 'none',
@@ -235,8 +266,6 @@ const pressOwnerStyles = stylex.create({
       default: null,
       [PRESS_FADING]: {
         default: pressStrengthRelease,
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          'none',
         '@media (pointer: coarse)': 'none',
       },
     },
@@ -256,7 +285,11 @@ const styles = stylex.create({
   container: {
     display: 'flex',
     alignItems: 'center',
-    gap: spacingVars['--spacing-2'],
+    // The room between the switch and its label. A theme sets it with gap on
+    // the `switch-field` target, which the compiler hands to this row as
+    // --_switch-field-gap (derivedVarRegistry): the target is the outer field,
+    // which also holds the status message below the row.
+    gap: `var(--_switch-field-gap, ${spacingVars['--spacing-2']})`,
   },
   // A hidden label is sr-only, so its wrapper is a zero-width flex item — the
   // row gap would still be painted beside the track, making the field box
@@ -271,6 +304,9 @@ const styles = stylex.create({
   statusGap: {
     marginTop: spacingVars['--spacing-2'],
   },
+  // The control's box is the track's: it takes no size of its own, so a
+  // theme that sizes the track (`width` and `height` on `switch`) sizes the
+  // box the invisible input covers and the row it sits in.
   switchWrapper: {
     position: 'relative',
     display: 'flex',
@@ -298,23 +334,16 @@ const styles = stylex.create({
     zIndex: 1,
   },
   // The invisible input covers the track. Under a coarse pointer it is the
-  // hit area a finger needs. It grows toward 44 × 44 px by the insets
-  // utils/hitArea measures, each side stopping at half the gap to a
-  // neighbouring target. Its center moves with any uneven side, and nothing
-  // visible grows. The insets are 0 until measured. Physical left and
-  // translate, as centerInline: the insets are physical sides.
+  // hit area a finger needs: at least 44 × 44 px, centered on the track, and
+  // nothing visible grows. In a row's end slot it grows no taller
+  // (touchHitAreaStyles.rowEnd). Where it lies over another target's visible
+  // box, that target takes the tap (utils/touchHitArea.ts).
   inputCoarse: {
-    width: {
-      default: '100%',
-      '@media (pointer: coarse)': `calc(100% + ${HIT_LEFT} + ${HIT_RIGHT})`,
-    },
+    width: {default: '100%', '@media (pointer: coarse)': 'max(100%, 44px)'},
     height: {
       default: '100%',
-      '@media (pointer: coarse)': `calc(100% + ${HIT_TOP} + ${HIT_BOTTOM})`,
-    },
-    transform: {
-      default: 'translate(-50%, -50%)',
-      '@media (pointer: coarse)': `translate(calc(-50% + (${HIT_RIGHT} - ${HIT_LEFT}) / 2), calc(-50% + (${HIT_BOTTOM} - ${HIT_TOP}) / 2))`,
+      '@media (pointer: coarse)':
+        'max(100%, min(44px, 100% + 2 * var(--_hit-row-block, 22px)))',
     },
   },
   inputDisabled: {
@@ -326,6 +355,8 @@ const styles = stylex.create({
   track: {
     display: 'flex',
     alignItems: 'center',
+    // The thumb's travel and touch rest read the track's size (cq units).
+    containerType: 'size',
     // Under a finger the press layer (::before), the colour fade (::after)
     // and the thumb sit in the track, in a stacking context of its own.
     position: {default: null, [TOUCH]: 'relative'},
@@ -339,9 +370,7 @@ const styles = stylex.create({
     transitionDuration: {
       default: durationVars['--duration-fast'],
       [TOUCH]: '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     boxSizing: 'border-box',
@@ -425,7 +454,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },
@@ -534,7 +563,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radiusVars['--radius-full'],
+    // A circle marks the thumb; it is no corner. 50% draws it on the square
+    // box the size styles set, so a theme that squares its pills through
+    // --radius-full keeps a round thumb.
+    borderRadius: '50%',
     // Under a finger it sits in the track, centered in its height, above the
     // colour fade (::after) and the press layer (::before). useSwitchTouch
     // moves and lifts it on the compositor: nothing of its own transitions.
@@ -547,13 +579,11 @@ const styles = stylex.create({
       default: 'transform, width, height',
       [TOUCH]: 'none',
     },
-    // Under reduced motion nothing slides: under a finger the thumb
-    // cross-fades through the animator, and with a mouse it moves at once.
+    // Under reduced motion nothing slides. Under a finger the animator
+    // cross-fades the thumb; otherwise it moves at once.
     transitionDuration: {
-      default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     // The lifted shadow, under a finger: the theme's elevation on a layer the
@@ -604,7 +634,7 @@ const styles = stylex.create({
           default: null,
           [TOUCH]: {
             default: PRESS_RELEASE_DURATION,
-            '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+            '@media (prefers-reduced-motion: reduce)':
               PRESS_RELEASE_DURATION_REDUCED,
           },
         },
@@ -676,11 +706,6 @@ const styles = stylex.create({
     flexDirection: 'column',
     justifyContent: 'center',
   },
-  description: {
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-supporting-size'],
-    color: colorVars['--color-text-secondary'],
-  },
 });
 
 export type SwitchLabelPosition = 'start' | 'end';
@@ -688,7 +713,7 @@ export type SwitchLabelPosition = 'start' | 'end';
 export type SwitchLabelSpacing = 'hug' | 'spread';
 
 export interface SwitchProps extends Omit<BaseProps, 'onChange'> {
-  /** Ref forwarded to the root element */
+  /** Ref forwarded to the native switch input */
   ref?: React.Ref<HTMLInputElement>;
   /**
    * Label text for the switch (always rendered for accessibility).
@@ -871,6 +896,21 @@ export function Switch({
 }: SwitchProps) {
   const t = useComponentTranslator();
   const id = useId();
+  // Caller ARIA names and describes the switch, so it reaches the input. The
+  // native checked state owns `aria-checked`, so a caller's is dropped. The
+  // other passthrough props reach the field root.
+  const inputAriaProps: Record<string, unknown> = {};
+  const fieldProps: Record<string, unknown> = {};
+  for (const [key, propValue] of Object.entries(rest)) {
+    if (key === 'aria-checked') {
+      continue;
+    }
+    if (key.startsWith('aria-')) {
+      inputAriaProps[key] = propValue;
+    } else {
+      fieldProps[key] = propValue;
+    }
+  }
   // The row is the pressable: the input, the track and the label all sit
   // inside it, and the pressed arms above read the row's scope marker.
   const pressable = usePressFeedback();
@@ -882,9 +922,9 @@ export function Switch({
   const isBusy = isLoading || optimisticValue !== value;
 
   const announce = useAnnounce();
-  // One announcement per busy start (spec:AST-086 FR6). The ref outlives
-  // StrictMode's effect replay and rerenders, so only a new busy start (busy
-  // again after settling) speaks again.
+  // One announcement per busy start. The ref outlives StrictMode's effect
+  // replay and rerenders, so only a new busy start (busy again after settling)
+  // speaks again.
   const announcedBusyRef = useRef(false);
   useEffect(() => {
     if (!isBusy) {
@@ -929,7 +969,7 @@ export function Switch({
   if (status?.message) {
     describedByParts.push(statusMessageID);
   }
-  if (showsDisabledMessage) {
+  if (showsDisabledMessage && disabledMessageTooltip.describedBy) {
     describedByParts.push(disabledMessageTooltip.describedBy);
   }
   const ariaDescribedBy =
@@ -968,31 +1008,21 @@ export function Switch({
         isDisabled && !on && styles.trackDisabledOff,
       ),
     );
-  // Syncs the hit area's insets with the layout around the switch, through
-  // utils/hitArea's observers. Under a coarse pointer they grow toward 44 px,
-  // stopping at half the gap to each neighbouring target. A disabled switch
-  // watches nothing.
-  useIsomorphicLayoutEffect(() => {
-    const surface = surfaceRef.current;
-    if (surface == null || isDisabled) {
-      return;
-    }
-    return watchHitArea(surface, insets => writeHitInsets(surface, insets));
-  }, [isDisabled]);
+  const hitAreaRef = useTouchHitArea(!isDisabled, BAND_ON_DESCENDANT);
   useSwitchTouch(touchParts, {
     isOn,
     isInteractive: !isDisabled && !isBusy,
     isDisabled,
     trackSize: TRACK_SIZE[size],
+    thumbSize: THUMB_SIZE[size],
     otherTrackProps: trackPropsFor(!isOn),
   });
 
   const switchElement = (
     <div
-      ref={surfaceRef}
+      ref={useMergedRefs(surfaceRef, hitAreaRef)}
       {...stylex.props(
         styles.switchWrapper,
-        wrapperSizeStyles[size],
         !isDisabled && !isBusy && styles.switchWrapperInteractive,
       )}>
       <input
@@ -1000,11 +1030,15 @@ export function Switch({
         id={id}
         type="checkbox"
         role="switch"
+        {...grownHitInputProps}
+        // Before the owned ARIA below, so a caller cannot replace the
+        // switch's own state.
+        {...inputAriaProps}
         // Withhold the name while disabled: the input stays focusable (not
         // natively disabled), and a disabled control must not submit.
         name={isDisabled ? undefined : htmlName}
         checked={isOn}
-        // Focusable but detached from the form while disabled (spec:AST-085).
+        // Focusable but detached from the form while disabled.
         aria-disabled={isDisabled ? 'true' : undefined}
         form={isDisabled ? '' : undefined}
         required={isRequired}
@@ -1096,13 +1130,10 @@ export function Switch({
         className,
         style,
       )}
-      {...rest}
-      // Native `disabled` suppressed clicks and key events on the switch; the
-      // switch is no longer natively disabled, so withhold the caller's
-      // handlers while disabled (spec:AST-085 FR2).
-      onClick={isDisabled ? undefined : rest.onClick}
-      onKeyDown={isDisabled ? undefined : rest.onKeyDown}
-      onKeyUp={isDisabled ? undefined : rest.onKeyUp}>
+      // Native `disabled` ran no caller handler. The switch stays focusable
+      // instead, so a disabled switch drops the caller's handlers here,
+      // except focus and blur.
+      {...withholdCallerHandlers(fieldProps, isDisabled)}>
       <div
         ref={el => {
           // Interaction (hover/focus) listeners for the disabled-message

@@ -74,7 +74,7 @@ describe('icon-set guide', () => {
       '--new-definition',
       formatCliCommand('docs cli/experimental/icon-definitions'),
       'icon_builtin_definition_missing',
-      'Unmapped icon definitions (optional)',
+      'Unmapped icon meanings (optional)',
       'unmappedDefinitions',
       'icon_module_not_public',
       'icon_not_component',
@@ -90,6 +90,22 @@ describe('icon-set guide', () => {
       '`experimental.iconSet`',
       '`experimental.iconSets`',
       '`icon.newSet`',
+    ]) {
+      expect(stdout).toContain(phrase);
+    }
+  });
+
+  it('shows how to make a set inside an app, with no other package', async () => {
+    const {status, stdout} = await runCli(['docs', GUIDE, 'in-your-app']);
+    expect(status).toBe(0);
+    for (const phrase of [
+      'Make a set inside your app',
+      formatCliCommand(
+        'experimental icon new-set heroicons --from @heroicons/react/24/outline',
+      ),
+      formatCliCommand('experimental icon use heroicons'),
+      '"private": true',
+      "import {themeIcons} from 'app';",
     ]) {
       expect(stdout).toContain(phrase);
     }
@@ -182,5 +198,21 @@ export default {type: 'icon-definition', name: 'rocketLaunch', description: 'Lau
     expect(withOptIn).toContain('rocket-launch');
     expect(withOptIn).toContain('close');
     expect(without).toEqual(withOptIn);
+  });
+});
+
+describe('icon-set guide install step', () => {
+  it("shows the TypeScript install with the reader's package manager", async () => {
+    const dir = path.join(tmp, 'pnpm-reader');
+    fs.mkdirSync(dir, {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name: 'reader', packageManager: 'pnpm@10.0.0'}),
+    );
+    fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), '');
+    const {status, stdout} = await runCli(['docs', GUIDE, '--full'], dir);
+    expect(status).toBe(0);
+    expect(stdout).toContain('pnpm add -D typescript@6');
+    expect(stdout).not.toContain('npm install -D typescript@6');
   });
 });

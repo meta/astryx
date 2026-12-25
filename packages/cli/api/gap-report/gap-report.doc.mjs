@@ -38,9 +38,10 @@ export const doc = {
   params: [
     {
       name: 'component',
-      type: 'string',
+      type: 'string | undefined',
       description:
-        'Component or general design-system area, up to 120 characters. Required unless listCategories is true.',
+        'Component or general design-system area, up to 120 characters. Pass `undefined` when listCategories is true.',
+      required: true,
     },
     {
       name: 'options.category',

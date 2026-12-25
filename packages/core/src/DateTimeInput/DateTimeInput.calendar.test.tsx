@@ -144,6 +144,18 @@ describe('DateTimeInput typed date entry with a calendar', () => {
     expect(onChange.mock.calls[0][0]).toMatch(/^2026-01-25T/);
   });
 
+  it.each(['meeting 3', '2026/04/31', '2/30/26'])(
+    'keeps text that no known form reads as a date (%s)',
+    text => {
+      const {input, onChange} = renderField('en-US');
+      fireEvent.change(input, {target: {value: text}});
+      fireEvent.blur(input);
+      expect(input).toHaveValue(text);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
   it('commits a day-first date that does not exist month-first, on blur only', () => {
     const {input, onChange} = renderField('en-US');
     typeSlowly(input, '13/5/2026');

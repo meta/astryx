@@ -1,0 +1,85 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export default {
+  type: "component",
+  name: "VisuallyHidden",
+  displayName: "VisuallyHidden",
+  import: "@astryxdesign/react-native",
+  category: "Utility",
+  keywords: [
+    "visually hidden",
+    "sr-only",
+    "screen reader",
+    "accessibility",
+    "a11y",
+    "aria-live",
+    "hidden label",
+    "assistive technology",
+  ],
+  usage: {
+    description: "Words for screen readers that take no space and paint nothing.\n\nOn React Native (iOS and Android): it matches the web component, with the platform differences below.\n\nDifferences from the web component:\n- Inside a parent Text it is a span of that Text: read with the parent’s words rather than as its own element, and laid out at its words’ width (painted transparent), not with zero layout. Place it beside Text, not inside it.\n- Not offered here: `xstyle` (web only).",
+    bestPractices: [
+      {
+        guidance: true,
+        description: "Announce dynamic updates such as result counts with useAnnounce: here VisuallyHidden is not a live region (core’s as and aria-live are web-only).",
+      },
+      {
+        guidance: false,
+        description: "Put interactive controls inside it; the content is not visible and cannot be tapped.",
+      },
+    ],
+  },
+  props: [
+    {
+      name: "children",
+      type: "React.ReactNode",
+      description: "children.",
+    },
+    {
+      name: "isHeading",
+      type: "boolean",
+      description: "The words are a heading (a screen's or a region's name): screen readers announce them as a heading and the headings rotor lands on them. The platform heading trait on the hidden Text itself; a Heading nested inside is dropped from the iOS accessibility tree.",
+    },
+  ],
+  examples: [
+    {
+      label: "Names a group whose items stay separate",
+      code: `
+import {Text, VStack, VisuallyHidden} from '@astryxdesign/react-native';
+
+<VStack
+  gap={2}
+>
+  <VisuallyHidden>Filters</VisuallyHidden>
+  <Text type="label">Open</Text>
+  <Text type="label">Assigned to me</Text>
+  <Text type="label">This week</Text>
+  <Text type="supporting" color="secondary">
+    Read aloud: “Filters”, then each filter
+  </Text>
+</VStack>
+`,
+    },
+    {
+      label: "Supplementary words beside visible text",
+      code: `
+import {Text, VStack, VisuallyHidden} from '@astryxdesign/react-native';
+
+<VStack
+  gap={2}
+>
+  <Text color="secondary">4.5 ★</Text>
+  <VisuallyHidden>
+    out of 5 stars, from 120 reviews
+  </VisuallyHidden>
+  <Text type="supporting" color="secondary">
+    Read aloud: “4.5 out of 5 stars, from 120 reviews”
+  </Text>
+</VStack>
+`,
+    },
+  ],
+};

@@ -44,7 +44,7 @@ import {
   spacingVars,
   durationVars,
 } from '../theme/tokens.stylex';
-import {focusOutlineStyles} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   playReducedMotionDip,
   reducedMotionFade,
@@ -163,6 +163,7 @@ const styles = stylex.create({
     // a wheel the value under the band is the whole interface, and the rows
     // above and below are read at a glance while moving.
     fontSize: typeScaleVars['--text-large-size'],
+    lineHeight: typeScaleVars['--text-large-leading'],
     fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-primary'],
     whiteSpace: 'nowrap',
@@ -375,10 +376,8 @@ export function ScrollWheel({
   }, []);
 
   // What last started a scroll of the wheel: a pointer's type, or 'wheel'
-  // for a mouse wheel or trackpad. Under Reduce Motion the release of a touch
-  // drag cross-fades on any primary pointer. A key step, a row tap or a
-  // trackpad's scroll cross-fades on a coarse primary pointer and lands at
-  // once on a fine one.
+  // for a mouse wheel or trackpad. Under Reduce Motion every landing
+  // cross-fades, on every pointer.
   const lastPointerRef = useRef<string | null>(null);
 
   // The row the wheel's own scroll heads for. A step commits its row at once.
@@ -426,9 +425,8 @@ export function ScrollWheel({
       if (!isReAim) {
         reAimRef.current = null;
       }
-      // Under Reduce Motion the wheel's own scroll lands without travel. It
-      // dips on a touch screen or for a touch drag's release. Otherwise it
-      // lands at once.
+      // Under Reduce Motion the wheel's own scroll lands without travel,
+      // under an opacity dip.
       const fadeTiming =
         behavior === 'smooth'
           ? reducedMotionFade(scroller, {touchRelease})
@@ -441,7 +439,7 @@ export function ScrollWheel({
         scroller.scrollTo({top, behavior});
         return;
       }
-      if (fadeTiming.duration === 0 || typeof scroller.animate !== 'function') {
+      if (typeof scroller.animate !== 'function') {
         pendingFadeRef.current = null;
         scroller.scrollTo({top, behavior: 'auto'});
         return;

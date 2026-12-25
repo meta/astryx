@@ -4,17 +4,17 @@
  * @file Regression test for the `color-scheme` declaration `astryx theme build`
  * emits alongside `light-dark()` token output (see #3658).
  *
- * `astryx theme build` injects a `color-scheme` declaration into
- * `@layer astryx-theme` whenever the generated CSS contains `light-dark()`,
- * so LightningCSS/browsers can resolve it. That declaration must mirror
- * reset.css's own `html[data-theme]` -> `color-scheme` mapping (a bare
- * `:root { color-scheme: light dark; }` alone permanently pins the page to
- * "light dark", defeating `<Theme mode="light|dark">` forcing regardless of
- * `@layer astryx-theme` being declared after `@layer reset` in layer order):
+ * `astryx theme build` pins the page's scheme in `@layer astryx-theme`, when
+ * the generated CSS contains `light-dark()`, where the page or the Theme
+ * provider forces a mode, as reset.css maps it:
  *
- *   :root { color-scheme: light dark; }
  *   html[data-theme="light"] { color-scheme: light; }
  *   html[data-theme="dark"] { color-scheme: dark; }
+ *
+ * It also sets the page's scheme to the modes the theme supports, in
+ * `@layer reset` (spec:AST-066 FR16): `:root { color-scheme: light dark; }`
+ * for a theme with `light-dark()` values, and a one-mode theme's mode only
+ * where html names it.
  *
  * Themes that never use `light-dark()` have no `color-scheme` ambiguity to
  * resolve, so none of the three rules should be emitted for them. Canonical data
@@ -94,8 +94,13 @@ describe('theme build color-scheme output', () => {
 
     expect(css).toContain('light-dark(#0077B6, #48CAE4)');
 
-    // All 3 rules must be present...
+    // The two mode pins are present, and the root rule sets both modes in
+    // @layer reset, below any scheme the app sets...
     expect(css).toContain(COLOR_SCHEME_ROOT_DECL);
+    expect(css.indexOf(COLOR_SCHEME_ROOT_DECL)).toBeLessThan(
+      css.indexOf('@layer astryx-theme {'),
+    );
+    expect(css).toContain(`@layer reset {\n  ${COLOR_SCHEME_ROOT_DECL}\n}`);
     expect(css).toContain(COLOR_SCHEME_LIGHT_DECL);
     expect(css).toContain(COLOR_SCHEME_DARK_DECL);
 
@@ -105,7 +110,6 @@ describe('theme build color-scheme output', () => {
     const themeLayerStart = css.indexOf('@layer astryx-theme');
     expect(themeLayerStart).toBeGreaterThanOrEqual(0);
     const themeLayerBody = css.slice(themeLayerStart);
-    expect(themeLayerBody).toContain(COLOR_SCHEME_ROOT_DECL);
     expect(themeLayerBody).toContain(COLOR_SCHEME_LIGHT_DECL);
     expect(themeLayerBody).toContain(COLOR_SCHEME_DARK_DECL);
   });

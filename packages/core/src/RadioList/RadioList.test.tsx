@@ -12,23 +12,39 @@
  * SYNC: When RadioList.tsx or RadioListItem.tsx changes, update tests to match new behavior
  */
 
+import {useState, type ComponentProps} from 'react';
+import {renderToString} from 'react-dom/server';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import * as stylex from '@stylexjs/stylex';
 import {
   hasReleaseFade,
   readsPressStrength,
   rulesDeclaredFor,
   rulesWithSelector,
 } from '../__tests__/pressState';
-import {RadioList} from './RadioList';
+import {
+  RadioList,
+  type RadioListContextValue,
+  type RadioListProps,
+} from './RadioList';
 import {RadioListItem} from './RadioListItem';
+import {FormLayout} from '../FormLayout/FormLayout';
 import {getForcedColorsRules} from '../__tests__/forcedColors';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
+import {getTooltip} from '../__tests__/tooltipDescription';
+
+const itemTestStyles = stylex.create({
+  custom: {marginBlockStart: 4},
+});
 
 // Mock showPopover/hidePopover (not implemented in jsdom) so the tooltip layer
 // reflects its open state via a `popover-open` attribute the tests can assert.
 beforeEach(() => {
+  // Entry into an unselected group is corrected for keyboard input only, so
+  // start each case from the keyboard rather than an earlier case's press.
+  __resetInteractionModalityForTest();
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
     this.setAttribute('popover-open', '');
     const event = new Event('toggle', {bubbles: false});
@@ -408,7 +424,7 @@ describe('RadioList', () => {
     // element — a `<label>` names a single control and can't be associated
     // with a group. It is rendered as a `<span>` and referenced via
     // aria-labelledby (with no orphaned htmlFor).
-    const labelEl = screen.getByText('Plan');
+    const labelEl = screen.getByText('Plan').parentElement!;
     expect(labelEl.tagName).toBe('SPAN');
     expect(labelEl.closest('label')).toBeNull();
     expect(labelEl).not.toHaveAttribute('for');
@@ -498,7 +514,7 @@ describe('RadioList', () => {
       expect(radios[2]).toHaveFocus();
     });
 
-    it('skips disabled radios when choosing the deterministic tab stop', () => {
+    it('keeps disabled radios in the deterministic tab stop', () => {
       render(
         <>
           <button type="button">before</button>
@@ -511,13 +527,55 @@ describe('RadioList', () => {
         </>,
       );
       const outside = screen.getByText('before');
-      const optionB = screen.getByLabelText('Option B');
       const optionC = screen.getByLabelText('Option C');
-      // A middle enabled radio (C) entered from outside is normalized to the
-      // first *enabled* radio (B) — the disabled Option A is skipped.
+      // A middle radio (C) entered from outside is normalized to the first
+      // radio (A): a disabled radio stays focusable (spec:AST-085 FR1).
       outside.focus();
       optionC.focus();
+      expect(screen.getByLabelText('Option A')).toHaveFocus();
+    });
+
+    it('keeps focus on a middle radio that a pointer press focuses', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionB = screen.getByLabelText('Option B');
+      outside.focus();
+      // A mouse or touch press focuses the radio it lands on. Moving focus
+      // to the first radio would scroll the list and lose the press's click.
+      fireEvent.pointerDown(optionB);
+      optionB.focus();
       expect(optionB).toHaveFocus();
+    });
+
+    it('corrects keyboard entry again after a pointer press', () => {
+      render(
+        <>
+          <button type="button">before</button>
+          <RadioList label="Preference" value="" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" />
+            <RadioListItem label="Option C" value="c" />
+          </RadioList>
+        </>,
+      );
+      const outside = screen.getByText('before');
+      const optionA = screen.getByLabelText('Option A');
+      const optionB = screen.getByLabelText('Option B');
+      fireEvent.pointerDown(outside);
+      outside.focus();
+      // The Tab that enters the group is pressed outside it.
+      fireEvent.keyDown(outside, {key: 'Tab'});
+      optionB.focus();
+      expect(optionA).toHaveFocus();
     });
   });
 
@@ -540,26 +598,31 @@ describe('RadioList', () => {
 
     it('shows the reason tooltip on hover when the group is disabled with a reason', async () => {
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
-      expect(tooltip).toHaveTextContent('Upgrade your account to change plans');
+      const tooltip = () => getTooltip();
+      expect(tooltip()).toHaveTextContent(
+        'Upgrade your account to change plans',
+      );
       const group = screen.getByRole('radiogroup');
       fireEvent.mouseEnter(group);
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(group);
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       fireEvent.mouseLeave(group);
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(tooltip()).not.toHaveAttribute('popover-open'),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
       const user = userEvent.setup();
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       await user.tab();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
     });
 
     it('describes each radio with the reason, as well as the radiogroup', () => {
       renderGroup();
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       for (const name of ['Free', 'Pro']) {
         const radio = screen.getByRole('radio', {name});
         expect(radio.getAttribute('aria-describedby')?.split(' ')).toContain(
@@ -592,7 +655,7 @@ describe('RadioList', () => {
           />
         </RadioList>,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       const radio = screen.getByRole('radio', {name: 'Free'});
       const ids = radio.getAttribute('aria-describedby')!.split(' ');
       expect(ids).toHaveLength(2);
@@ -619,7 +682,7 @@ describe('RadioList', () => {
       __resetInteractionModalityForTest();
       const onChange = vi.fn();
       renderGroup({onChange});
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = () => getTooltip();
       const pro = screen.getByRole('radio', {name: 'Pro'});
       // A tap, in the order a browser dispatches it.
       fireEvent.pointerEnter(pro, {pointerType: 'touch'});
@@ -627,7 +690,7 @@ describe('RadioList', () => {
       fireEvent.pointerUp(pro, {pointerType: 'touch'});
       fireEvent.mouseEnter(pro);
       fireEvent.click(pro);
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() => expect(tooltip()).toHaveAttribute('popover-open'));
       expect(onChange).not.toHaveBeenCalled();
       expect(pro).not.toBeChecked();
     });
@@ -1130,6 +1193,181 @@ describe('RadioList', () => {
   });
 });
 
+describe('one Tab stop', () => {
+  it('takes the other radios out of the Tab order for one Tab press', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <RadioList label="Notify" value="sms" onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push" value="push" />
+        </RadioList>,
+      );
+      const email = screen.getByRole('radio', {name: 'Email'});
+      const sms = screen.getByRole('radio', {name: 'SMS'});
+      const push = screen.getByRole('radio', {name: 'Push'});
+      email.focus();
+      fireEvent.keyDown(email, {key: 'Tab'});
+      expect(sms.tabIndex).toBe(-1);
+      expect(push.tabIndex).toBe(-1);
+      expect(email.tabIndex).toBe(0);
+      vi.runAllTimers();
+      expect(sms).not.toHaveAttribute('tabindex');
+      expect(push).not.toHaveAttribute('tabindex');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restores the original tab indexes when a second Tab press comes before the restore', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <RadioList label="Notify" value="sms" onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push" value="push" />
+        </RadioList>,
+      );
+      const email = screen.getByRole('radio', {name: 'Email'});
+      const sms = screen.getByRole('radio', {name: 'SMS'});
+      const push = screen.getByRole('radio', {name: 'Push'});
+      email.focus();
+      fireEvent.keyDown(email, {key: 'Tab'});
+      fireEvent.keyDown(email, {key: 'Tab', shiftKey: true});
+      expect(sms.tabIndex).toBe(-1);
+      vi.runAllTimers();
+      expect(sms).not.toHaveAttribute('tabindex');
+      expect(push).not.toHaveAttribute('tabindex');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('restores the tab indexes when focus leaves the group before the restore', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <>
+          <RadioList label="Notify" value="sms" onChange={() => {}}>
+            <RadioListItem label="Email" value="email" />
+            <RadioListItem label="SMS" value="sms" />
+          </RadioList>
+          <button type="button">Next</button>
+        </>,
+      );
+      const email = screen.getByRole('radio', {name: 'Email'});
+      const sms = screen.getByRole('radio', {name: 'SMS'});
+      email.focus();
+      fireEvent.keyDown(email, {key: 'Tab'});
+      expect(sms.tabIndex).toBe(-1);
+      screen.getByRole('button', {name: 'Next'}).focus();
+      expect(sms).not.toHaveAttribute('tabindex');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("restores a nested group's radios after a Tab press in it", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <RadioList label="Plan" value="team" onChange={() => {}}>
+          <RadioListItem label="Solo" value="solo" />
+          <RadioListItem
+            label="Team"
+            value="team"
+            endContent={
+              <RadioList label="Seats" value="ten" onChange={() => {}}>
+                <RadioListItem label="Five" value="five" />
+                <RadioListItem label="Ten" value="ten" />
+              </RadioList>
+            }
+          />
+        </RadioList>,
+      );
+      const five = screen.getByRole('radio', {name: 'Five'});
+      const ten = screen.getByRole('radio', {name: 'Ten'});
+      const solo = screen.getByRole('radio', {name: 'Solo'});
+      five.focus();
+      fireEvent.keyDown(five, {key: 'Tab'});
+      expect(ten.tabIndex).toBe(-1);
+      expect(solo).not.toHaveAttribute('tabindex');
+      vi.runAllTimers();
+      expect(ten).not.toHaveAttribute('tabindex');
+      expect(solo).not.toHaveAttribute('tabindex');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('works for a group rendered in a same-origin iframe', () => {
+    vi.useFakeTimers();
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    try {
+      const frameDocument = iframe.contentDocument!;
+      const container = frameDocument.body.appendChild(
+        frameDocument.createElement('div'),
+      );
+      const {unmount} = render(
+        <RadioList label="Notify" value="sms" onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+        </RadioList>,
+        {container},
+      );
+      const email = container.querySelector<HTMLInputElement>(
+        'input[value="email"]',
+      )!;
+      const sms =
+        container.querySelector<HTMLInputElement>('input[value="sms"]')!;
+      expect(email instanceof HTMLInputElement).toBe(false);
+      fireEvent.keyDown(email, {key: 'Tab'});
+      expect(sms.tabIndex).toBe(-1);
+      vi.runAllTimers();
+      expect(sms).not.toHaveAttribute('tabindex');
+      unmount();
+    } finally {
+      iframe.remove();
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the Tab order alone for other keys and for Ctrl+Tab', () => {
+    render(
+      <RadioList label="Notify" value="sms" onChange={() => {}}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" />
+      </RadioList>,
+    );
+    const email = screen.getByRole('radio', {name: 'Email'});
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.keyDown(email, {key: 'ArrowDown'});
+    fireEvent.keyDown(email, {key: 'Tab', ctrlKey: true});
+    expect(sms).not.toHaveAttribute('tabindex');
+  });
+
+  it("runs a caller's onKeyDown after its own handling", () => {
+    const onKeyDown = vi.fn();
+    render(
+      <RadioList
+        label="Notify"
+        value="sms"
+        onChange={() => {}}
+        onKeyDown={onKeyDown}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" />
+      </RadioList>,
+    );
+    fireEvent.keyDown(screen.getByRole('radio', {name: 'Email'}), {
+      key: 'Tab',
+    });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+});
+
 // jsdom cannot emulate forced-colors rendering, so this asserts that the
 // compiled output includes the forced-colors rule; visual behavior needs
 // manual verification under Windows High Contrast.
@@ -1265,5 +1503,619 @@ describe('RadioList group disabled state', () => {
       'aria-disabled',
       'true',
     );
+  });
+});
+
+describe('RadioList record contract', () => {
+  it('orders the group description: caller ids, description, status message, then the disabled reason (FR1)', () => {
+    render(
+      <>
+        <p id="caller-note">Changes apply next week</p>
+        <RadioList
+          label="Preference"
+          value="a"
+          onChange={() => {}}
+          aria-describedby="caller-note"
+          description="Pick one"
+          status={{type: 'warning', message: 'Check your plan'}}
+          isDisabled
+          disabledMessage="Locked by your admin">
+          <RadioListItem label="Option A" value="a" />
+        </RadioList>
+      </>,
+    );
+    const ids =
+      screen
+        .getByRole('radiogroup')
+        .getAttribute('aria-describedby')
+        ?.split(' ') ?? [];
+    expect(ids).toHaveLength(4);
+    expect(ids[0]).toBe('caller-note');
+    expect(document.getElementById(ids[1])).toHaveTextContent('Pick one');
+    expect(document.getElementById(ids[2])).toHaveTextContent(
+      'Check your plan',
+    );
+    // The reason's id is the one each radio of the group adds.
+    expect(ids[3]).toBe(
+      screen.getByRole('radio').getAttribute('aria-describedby'),
+    );
+  });
+
+  it('renders the label tooltip as a button named after the group label (FR1)', () => {
+    render(
+      <RadioList
+        label="Preference"
+        labelTooltip="How we use it"
+        value=""
+        onChange={() => {}}>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    expect(
+      screen.getByRole('button', {name: 'About Preference'}),
+    ).toBeInTheDocument();
+  });
+
+  it('calls onChange once for a click on an option label or description (FR3)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <RadioList label="Preference" value="" onChange={onChange}>
+        <RadioListItem label="Option A" value="a" />
+        <RadioListItem label="Option B" value="b" description="Second" />
+      </RadioList>,
+    );
+    await user.click(screen.getByText('Option A'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenLastCalledWith('a');
+    await user.click(screen.getByText('Second'));
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenLastCalledWith('b');
+  });
+
+  it('enters an empty group disabled with a reason on its first radio (FR4)', () => {
+    render(
+      <>
+        <button type="button">Before</button>
+        <RadioList
+          label="Preference"
+          value=""
+          onChange={() => {}}
+          isDisabled
+          disabledMessage="Locked">
+          <RadioListItem label="Option A" value="a" />
+          <RadioListItem label="Option B" value="b" />
+          <RadioListItem label="Option C" value="c" />
+        </RadioList>
+      </>,
+    );
+    const radios = screen.getAllByRole('radio');
+    screen.getByRole('button', {name: 'Before'}).focus();
+    // A browser that lands mid-group on entry.
+    radios[1].focus();
+    expect(radios[0]).toHaveFocus();
+    expect(radios[0]).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('runs a caller onFocus after its entry handling (FR4, FR8)', () => {
+    const focusedAtCall: Element[] = [];
+    render(
+      <>
+        <button type="button">Before</button>
+        <RadioList
+          label="Preference"
+          value=""
+          onChange={() => {}}
+          onFocus={() => {
+            if (document.activeElement) {
+              focusedAtCall.push(document.activeElement);
+            }
+          }}>
+          <RadioListItem label="Option A" value="a" />
+          <RadioListItem label="Option B" value="b" />
+          <RadioListItem label="Option C" value="c" />
+        </RadioList>
+      </>,
+    );
+    const radios = screen.getAllByRole('radio');
+    screen.getByRole('button', {name: 'Before'}).focus();
+    radios[1].focus();
+    expect(radios[0]).toHaveFocus();
+    // The caller first runs once the entry redirect has moved focus.
+    expect(focusedAtCall[0]).toBe(radios[0]);
+  });
+
+  it('keeps the radios of a group disabled without a reason focusable and aria-disabled (FR5)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <>
+        <button type="button">Before</button>
+        <RadioList label="Plan" value="free" onChange={onChange} isDisabled>
+          <RadioListItem label="Free" value="free" />
+          <RadioListItem label="Pro" value="pro" />
+        </RadioList>
+      </>,
+    );
+    const radios = screen.getAllByRole('radio');
+    for (const radio of radios) {
+      expect(radio).not.toBeDisabled();
+      expect(radio).toHaveAttribute('aria-disabled', 'true');
+    }
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.tab();
+    expect(radios[0]).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    fireEvent.click(radios[1]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps an individually disabled radio focusable and aria-disabled (RadioListItem FR6)', () => {
+    const onChange = vi.fn();
+    render(
+      <RadioList label="Plan" value="free" onChange={onChange}>
+        <RadioListItem label="Free" value="free" />
+        <RadioListItem label="Pro" value="pro" isDisabled />
+      </RadioList>,
+    );
+    const pro = screen.getByRole('radio', {name: 'Pro'});
+    expect(pro).not.toBeDisabled();
+    expect(pro).toHaveAttribute('aria-disabled', 'true');
+    pro.focus();
+    expect(pro).toHaveFocus();
+    fireEvent.click(pro);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('does not block a form when every option of a required group is disabled', () => {
+    const {container} = render(
+      <form>
+        <RadioList
+          label="Plan"
+          htmlName="plan"
+          value=""
+          onChange={() => {}}
+          isRequired>
+          <RadioListItem label="Free" value="free" isDisabled />
+          <RadioListItem label="Pro" value="pro" isDisabled />
+        </RadioList>
+      </form>,
+    );
+    expect(container.querySelector('form')!.checkValidity()).toBe(true);
+  });
+
+  it('leaves a checked disabled option out of the form in server-rendered HTML', () => {
+    const host = document.createElement('form');
+    host.innerHTML = renderToString(
+      <RadioList label="Plan" htmlName="plan" value="pro" onChange={() => {}}>
+        <RadioListItem label="Free" value="free" />
+        <RadioListItem label="Pro" value="pro" isDisabled />
+      </RadioList>,
+    );
+    const pro = host.querySelector<HTMLInputElement>('input[value="pro"]')!;
+    expect(pro).toHaveAttribute('form', '');
+    expect([...new FormData(host).keys()]).toEqual([]);
+  });
+
+  it('keeps the radios in one form group again once a disabled option is no longer checked', () => {
+    function Plan({value}: {value: string}) {
+      return (
+        <form>
+          <RadioList
+            label="Plan"
+            htmlName="plan"
+            value={value}
+            onChange={() => {}}>
+            <RadioListItem label="Free" value="free" />
+            <RadioListItem label="Pro" value="pro" isDisabled />
+          </RadioList>
+        </form>
+      );
+    }
+    const {container, rerender} = render(<Plan value="pro" />);
+    const form = container.querySelector('form')!;
+    const radios = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+    );
+    expect(radios.map(radio => radio.form)).toEqual([null, null]);
+    rerender(<Plan value="free" />);
+    expect(radios.map(radio => radio.form)).toEqual([form, form]);
+    expect([...new FormData(form).entries()]).toEqual([['plan', 'free']]);
+  });
+
+  it('submits no value for a disabled option or a group disabled without a reason (FR5)', () => {
+    const {container} = render(
+      <>
+        <form data-testid="item-disabled">
+          <RadioList label="Plan" htmlName="plan" value="b" onChange={() => {}}>
+            <RadioListItem label="Option A" value="a" />
+            <RadioListItem label="Option B" value="b" isDisabled />
+          </RadioList>
+        </form>
+        <form data-testid="group-disabled">
+          <RadioList
+            label="Region"
+            htmlName="region"
+            value="a"
+            onChange={() => {}}
+            isDisabled>
+            <RadioListItem label="Option A" value="a" />
+          </RadioList>
+        </form>
+      </>,
+    );
+    for (const form of Array.from(container.querySelectorAll('form'))) {
+      expect([...new FormData(form).keys()]).toEqual([]);
+    }
+  });
+
+  it('exposes a form-level required default only through aria-required (FR6)', () => {
+    render(
+      <FormLayout defaultOptionality="required">
+        <RadioList label="Preference" value="" onChange={() => {}}>
+          <RadioListItem label="Option A" value="a" />
+          <RadioListItem label="Option B" value="b" />
+        </RadioList>
+      </FormLayout>,
+    );
+    expect(screen.getByRole('radiogroup')).toHaveAttribute(
+      'aria-required',
+      'true',
+    );
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio).not.toBeRequired();
+    }
+  });
+
+  it('reflects a disabled group on the radio-list target as data-disabled (FR9)', () => {
+    const {rerender} = render(
+      <RadioList label="Preference" value="" onChange={() => {}}>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    const group = screen.getByRole('radiogroup');
+    expect(group).not.toHaveAttribute('data-disabled');
+    rerender(
+      <RadioList label="Preference" value="" onChange={() => {}} isDisabled>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    expect(group).toHaveAttribute('data-disabled', 'disabled');
+  });
+
+  it('puts the radio-list target with orientation and size on the radiogroup, and the size on every item (FR7, FR9)', () => {
+    const {rerender} = render(
+      <RadioList label="Preference" value="" onChange={() => {}}>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    const group = screen.getByRole('radiogroup');
+    expect(group).toHaveClass('astryx-radio-list');
+    expect(group).toHaveAttribute('data-orientation', 'vertical');
+    expect(group).toHaveAttribute('data-size', 'md');
+    rerender(
+      <RadioList
+        label="Preference"
+        value=""
+        onChange={() => {}}
+        orientation="horizontal"
+        size="sm">
+        <RadioListItem label="Option A" value="a" />
+        <RadioListItem label="Option B" value="b" />
+      </RadioList>,
+    );
+    expect(screen.getByRole('radiogroup')).toHaveAttribute(
+      'data-orientation',
+      'horizontal',
+    );
+    expect(screen.getByRole('radiogroup')).toHaveAttribute('data-size', 'sm');
+    for (const radio of screen.getAllByRole('radio')) {
+      expect(radio.closest('.astryx-radio-list-item')).toHaveAttribute(
+        'data-size',
+        'sm',
+      );
+    }
+  });
+
+  it('puts data-testid on the radiogroup (FR8)', () => {
+    render(
+      <RadioList
+        label="Preference"
+        value=""
+        onChange={() => {}}
+        data-testid="group">
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    expect(screen.getByTestId('group')).toBe(screen.getByRole('radiogroup'));
+  });
+});
+
+describe('RadioListItem record contract', () => {
+  it('throws when rendered outside a RadioList (FR1)', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    try {
+      expect(() =>
+        render(<RadioListItem label="Option A" value="a" />),
+      ).toThrow(/must be used within/);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
+  it('renders startContent after the radio, ahead of the label (FR2)', () => {
+    render(
+      <RadioList label="Preference" value="" onChange={() => {}}>
+        <RadioListItem
+          label="Option A"
+          value="a"
+          startContent={<span data-testid="start">*</span>}
+        />
+      </RadioList>,
+    );
+    const radio = screen.getByRole('radio', {name: 'Option A'});
+    const start = screen.getByTestId('start');
+    const label = screen.getByText('Option A');
+    expect(
+      radio.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      start.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('runs a caller onClick on the radio once for a direct click and once for a row-surface click (FR4)', async () => {
+    const user = userEvent.setup();
+    const targets: EventTarget[] = [];
+    render(
+      <RadioList label="Plan" value="" onChange={() => {}}>
+        <RadioListItem
+          label="Pro"
+          value="pro"
+          description="Billed monthly"
+          onClick={event => targets.push(event.currentTarget)}
+        />
+      </RadioList>,
+    );
+    const radio = screen.getByRole('radio', {name: 'Pro'});
+    await user.click(radio);
+    expect(targets).toEqual([radio]);
+    await user.click(screen.getByText('Billed monthly'));
+    expect(targets).toEqual([radio, radio]);
+  });
+
+  it('puts ref, className, style and xstyle on the row (FR12)', () => {
+    const ref = {current: null as HTMLDivElement | null};
+    render(
+      <RadioList label="Preference" value="" onChange={() => {}}>
+        <RadioListItem
+          ref={ref}
+          label="Option A"
+          value="a"
+          className="caller-row"
+          style={{scrollMarginTop: '7px'}}
+          xstyle={itemTestStyles.custom}
+        />
+      </RadioList>,
+    );
+    const row = screen
+      .getByRole('radio', {name: 'Option A'})
+      .closest('.astryx-radio-list-item');
+    expect(row).not.toBeNull();
+    expect(ref.current).toBe(row);
+    expect(row).toHaveClass('caller-row');
+    expect((row as HTMLElement).style.scrollMarginTop).toBe('7px');
+    expect(row!.className).toContain(
+      stylex.props(itemTestStyles.custom).className!.split(' ')[0],
+    );
+  });
+});
+
+describe('isClearable (FR10)', () => {
+  function Clearable({
+    initial = 'sms',
+    onChange,
+    onItemClick,
+    isDisabled = false,
+  }: {
+    initial?: string | null;
+    onChange?: (value: string | null) => void;
+    onItemClick?: () => void;
+    isDisabled?: boolean;
+  }) {
+    const [value, setValue] = useState<string | null>(initial);
+    return (
+      <RadioList
+        label="Notifications"
+        isClearable
+        isDisabled={isDisabled}
+        value={value}
+        onChange={next => {
+          onChange?.(next);
+          setValue(next);
+        }}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" onClick={onItemClick} />
+      </RadioList>
+    );
+  }
+
+  it('a click on the checked radio clears the group once, after the caller onClick', () => {
+    const calls: string[] = [];
+    render(
+      <Clearable
+        onChange={value => calls.push(`change:${value}`)}
+        onItemClick={() => calls.push('click')}
+      />,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    expect(calls).toEqual(['click', 'change:null']);
+    expect(sms).not.toBeChecked();
+    expect(screen.getByRole('radio', {name: 'Email'})).not.toBeChecked();
+  });
+
+  it('a click on the row of the checked option clears it too', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    fireEvent.click(screen.getByText('SMS'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Space on the checked radio clears it; Enter does not', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.keyDown(sms, {key: 'Enter'});
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Space on an unchecked radio leaves it to the browser: no clear, no click, the keydown not prevented', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const email = screen.getByRole('radio', {name: 'Email'});
+    const onClick = vi.fn();
+    email.addEventListener('click', onClick);
+    const isNotPrevented = fireEvent.keyDown(email, {key: ' '});
+    expect(isNotPrevented).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('a click on an unchecked radio picks it, and a click after a clear picks again', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial={null} onChange={onChange} />);
+    expect(screen.getByRole('radio', {name: 'SMS'})).not.toBeChecked();
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole('radio', {name: 'Email'}));
+    expect(onChange).toHaveBeenLastCalledWith('email');
+  });
+
+  it('a disabled group never clears', () => {
+    const onChange = vi.fn();
+    render(<Clearable isDisabled onChange={onChange} />);
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('without isClearable, activating the checked radio changes nothing', () => {
+    const onChange = vi.fn();
+    render(
+      <RadioList label="Notifications" value="sms" onChange={onChange}>
+        <RadioListItem label="Email" value="email" />
+        <RadioListItem label="SMS" value="sms" />
+      </RadioList>,
+    );
+    const sms = screen.getByRole('radio', {name: 'SMS'});
+    fireEvent.click(sms);
+    fireEvent.keyDown(sms, {key: ' '});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('with a cleared value, focus entering the group mid-way lands on the first radio', () => {
+    render(
+      <>
+        <button type="button">before</button>
+        <RadioList
+          label="Notifications"
+          isClearable
+          value={null}
+          onChange={() => {}}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push" value="push" />
+        </RadioList>
+      </>,
+    );
+    screen.getByText('before').focus();
+    screen.getByRole('radio', {name: 'SMS'}).focus();
+    expect(screen.getByRole('radio', {name: 'Email'})).toHaveFocus();
+  });
+});
+
+describe('RadioList types without isClearable', () => {
+  it('keeps the string-only props and context a caller already uses', () => {
+    interface Wrapped extends RadioListProps {
+      hint?: string;
+    }
+    const handler: (value: string) => void = vi.fn();
+    const props: Wrapped = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+      children: null,
+    };
+    const context: RadioListContextValue = {
+      name: 'plan',
+      value: 'a',
+      onChange: handler,
+      isDisabled: false,
+      hasDisabledMessage: false,
+      isRequired: false,
+      size: 'md',
+    };
+    expect(props.onChange).toBe(context.onChange);
+    // ComponentProps of the component keeps the string-only shape too.
+    type Inferred = ComponentProps<typeof RadioList>;
+    const inferred: Omit<Inferred, 'children'> = {
+      label: 'Plan',
+      value: 'a',
+      onChange: handler,
+    };
+    expect(inferred.value).toBe('a');
+  });
+});
+
+describe('RadioList clears the browser radio focus memory on leaving (FR4, PR1)', () => {
+  function renameCount(value: string | null) {
+    render(
+      <>
+        <RadioList label="Plan" isClearable value={value} onChange={() => {}}>
+          <RadioListItem label="Basic" value="basic" />
+          <RadioListItem label="Pro" value="pro" />
+        </RadioList>
+        <button type="button">After</button>
+      </>,
+    );
+    const group = screen.getByRole('radiogroup');
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(found => records.push(...found));
+    observer.observe(group, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['name'],
+    });
+    act(() => screen.getByRole('radio', {name: 'Pro'}).focus());
+    act(() => screen.getByRole('button', {name: 'After'}).focus());
+    records.push(...observer.takeRecords());
+    observer.disconnect();
+    return records.length;
+  }
+
+  it('with an empty value, leaving the group writes the radios name again', () => {
+    expect(renameCount('')).toBe(2);
+  });
+
+  it('with nothing picked in a clearable group, leaving writes the radios name again', () => {
+    expect(renameCount(null)).toBe(2);
+  });
+
+  it('with a picked value, leaving changes nothing', () => {
+    expect(renameCount('pro')).toBe(0);
+  });
+
+  it('with a value no option carries, leaving changes nothing', () => {
+    expect(renameCount('none-of-these')).toBe(0);
   });
 });

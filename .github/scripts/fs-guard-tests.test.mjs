@@ -181,6 +181,67 @@ describe('scopedExtraTests on this repository (contract)', () => {
   });
 });
 
+describe('specReaderTests: the tests a docs-only change runs', () => {
+  const sources = {
+    // Reads the root README by its path from the repository root.
+    'packages/cli/api/docs/react-version.test.mjs':
+      "import fs from 'node:fs';\nconst readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');",
+    // Reads AGENTS.md through a relative path.
+    'scripts/agents.test.mjs':
+      "import fs from 'node:fs';\nconst text = fs.readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8');",
+    // Reads a guidance folder under docs/.
+    'scripts/guides.test.mjs':
+      "import fs from 'node:fs';\nconst guides = fs.readdirSync('docs/contributing');",
+    // Names README.md only in prose.
+    'scripts/prose.test.mjs':
+      "import fs from 'node:fs';\n// See README.md.\nfs.readFileSync('package.json');",
+  };
+  const files = [
+    ...Object.keys(sources),
+    'README.md',
+    'AGENTS.md',
+    'docs/contributing/pull-requests.md',
+    'package.json',
+  ];
+  const read = file => sources[file] ?? '';
+
+  it('runs the tests that read a changed root document or docs folder, and no others', () => {
+    expect(specReaderTests(files, read, ['README.md'])).toEqual([
+      'packages/cli/api/docs/react-version.test.mjs',
+    ]);
+    expect(specReaderTests(files, read, ['AGENTS.md'])).toEqual([
+      'scripts/agents.test.mjs',
+    ]);
+    expect(
+      specReaderTests(files, read, ['docs/contributing/pull-requests.md']),
+    ).toEqual(['scripts/guides.test.mjs']);
+    expect(specReaderTests(files, read, ['LICENSE'])).toEqual([]);
+  });
+});
+
+describe('specReaderTests over this repository', () => {
+  const tracked = execFileSync('git', ['ls-files', '-z'], {
+    cwd: path.resolve(import.meta.dirname, '../..'),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\0')
+    .filter(Boolean);
+  const readTracked = file =>
+    fs.readFileSync(
+      path.join(path.resolve(import.meta.dirname, '../..'), file),
+      'utf8',
+    );
+
+  it.each([
+    ['README.md', 'packages/cli/test/docs-topic-refs.test.mjs'],
+    ['AGENTS.md', 'packages/cli/test/docs-graph.test.mjs'],
+    ['.changeset/a-new-note.md', 'packages/cli/test/docs-topic-refs.test.mjs'],
+  ])('runs the test that reads %s', (changed, reader) => {
+    expect(specReaderTests(tracked, readTracked, [changed])).toContain(reader);
+  });
+});
+
 describe('specReaderTests: the tests a spec-only change runs (spec:AST-030 FR2)', () => {
   const sources = {
     // Reads one record by a path relative to itself.
@@ -252,6 +313,51 @@ describe('specReaderTests: the tests a spec-only change runs (spec:AST-030 FR2)'
         'scripts/vitest-node-durations.json',
       ]),
     ).toEqual(['scripts/plan.test.mjs']);
+  });
+
+  it('lists the tests that read the recorded UI test times for a change to them', () => {
+    const timesSources = {
+      'scripts/split.mjs':
+        "import fs from 'node:fs';\nexport const UI_DURATIONS = path.join(ROOT, 'scripts/vitest-ui-durations.json');",
+      'scripts/split.test.mjs': "import {UI_DURATIONS} from './split.mjs';",
+      'scripts/other.test.mjs':
+        "import fs from 'node:fs';\nfs.readFileSync('scripts/other.json');",
+    };
+    const timesFiles = [
+      ...Object.keys(timesSources),
+      'scripts/vitest-ui-durations.json',
+      'scripts/other.json',
+    ];
+    expect(
+      specReaderTests(timesFiles, file => timesSources[file] ?? '', [
+        'scripts/vitest-ui-durations.json',
+      ]),
+    ).toEqual(['scripts/split.test.mjs']);
+  });
+
+  it('lists the tests that read the recorded interaction test times for a change to them', () => {
+    const timesSources = {
+      '.github/scripts/legs.mjs':
+        "import fs from 'node:fs';\nexport const DURATIONS = path.join(ROOT, '.github/playwright-leg-durations.json');",
+      '.github/scripts/legs.test.mjs': "import {DURATIONS} from './legs.mjs';",
+      '.github/scripts/refresh.mjs': "import {DURATIONS} from './legs.mjs';",
+      '.github/scripts/refresh.test.mjs': "import {x} from './refresh.mjs';",
+      '.github/scripts/other.test.mjs':
+        "import fs from 'node:fs';\nfs.readFileSync('.github/other.json');",
+    };
+    const timesFiles = [
+      ...Object.keys(timesSources),
+      '.github/playwright-leg-durations.json',
+      '.github/other.json',
+    ];
+    expect(
+      specReaderTests(timesFiles, file => timesSources[file] ?? '', [
+        '.github/playwright-leg-durations.json',
+      ]),
+    ).toEqual([
+      '.github/scripts/legs.test.mjs',
+      '.github/scripts/refresh.test.mjs',
+    ]);
   });
 
   it('lists every test whose imports read files and name a spec path in code', () => {
@@ -375,7 +481,7 @@ describe('spec readers on this repository (contract)', () => {
       git('init', '-q');
       git('config', 'user.email', 'test@example.com');
       git('config', 'user.name', 'test');
-      write('vitest.config.ts', read('vitest.config.ts'));
+      write('vitest.config.mts', read('vitest.config.mts'));
       write('docs/specs/AST-1/spec.md', '# Record\n');
       const reader =
         "import fs from 'node:fs';\nfs.readFileSync('docs/specs/AST-1/spec.md');\n";
@@ -431,8 +537,8 @@ describe('spec readers on this repository (contract)', () => {
     }
   });
 
-  it('splits the readers by Vitest project as vitest.config.ts collects them', () => {
-    const roots = uiTestRoots(read('vitest.config.ts'));
+  it('splits the readers by Vitest project as vitest.config.mts collects them', () => {
+    const roots = uiTestRoots(read('vitest.config.mts'));
     expect(roots).toContain('packages/core/src/');
     const all = specReaderTests(files, read);
     const ui = all.filter(test => roots.some(root => test.startsWith(root)));

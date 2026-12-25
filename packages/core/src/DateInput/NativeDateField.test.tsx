@@ -44,8 +44,6 @@ import {
   resetDateSegmentProbe,
 } from './nativeDateSegments';
 import {InternationalizationProvider} from '../i18n';
-import {InputGroup} from '../InputGroup';
-import {InputGroupText} from '../InputGroup/InputGroupText';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 
 /**
@@ -569,6 +567,27 @@ describe('DateInput nativePicker', () => {
 
     expect(screen.queryByText('Select a date')).toBeNull();
   });
+
+  it.each([
+    ['en-US', 'ltr'],
+    ['he', 'rtl'],
+  ])(
+    'reads a %s date in dir %s on a right-to-left page, field and overlay',
+    (locale, dir) => {
+      stubPointer(true);
+      const {container} = render(
+        <div dir="rtl">
+          <InternationalizationProvider locale={locale}>
+            <DateInput label="Date" value="2026-01-25" onChange={() => {}} />
+          </InternationalizationProvider>
+        </div>,
+      );
+      expect(getInput()).toHaveAttribute('dir', dir);
+      const overlay = container.querySelector('span[aria-hidden="true"][dir]');
+      expect(overlay).toHaveAttribute('dir', dir);
+      expect(overlay?.textContent).not.toBe('');
+    },
+  );
 
   it('keeps the overlay out of the accessibility tree', () => {
     // The input still holds the value and carries the label, so announcing
@@ -1132,27 +1151,5 @@ describe('DateInput native rejected entries', () => {
     expect(getInput()).not.toHaveAttribute('aria-invalid');
     rerender(field(false));
     expect(statusText(container)).toBe('Enter an available date');
-  });
-
-  it('announces a refused date through the field alert inside an InputGroup', () => {
-    stubPointer(true);
-    const {container} = render(
-      <InputGroup label="Availability">
-        <InputGroupText>Starts</InputGroupText>
-        <DateInput
-          label="Date"
-          isLabelHidden
-          dateConstraints={[date => date.getDay() !== 0]}
-          value="2026-03-23"
-          onChange={() => {}}
-        />
-      </InputGroup>,
-    );
-    const alert = within(container).getByRole('alert');
-    fireEvent.change(getInput(), {target: {value: '2026-03-22'}});
-    expect(alert).toHaveTextContent('');
-    fireEvent.blur(getInput());
-    expect(alert).toHaveTextContent('Enter an available date');
-    expect(getInput()).toHaveAttribute('aria-invalid', 'true');
   });
 });

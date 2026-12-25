@@ -13,13 +13,101 @@ import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {TestIcon} from '../__tests__/TestIcon';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 import {InternationalizationProvider} from '../i18n';
 import {FieldLabel} from './FieldLabel';
 import {Switch} from '../Switch/Switch';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {themeProps} from '../utils/themeProps';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
 describe('FieldLabel', () => {
+  it('sets the label in the medium weight', () => {
+    // A 500 weight resolves to the regular face in fonts with no 500 face.
+    render(<FieldLabel label="Email" inputID="email-input" />);
+    const label = screen.getByText('Email').closest('label');
+    expect(label).not.toBeNull();
+    expect(declaredValue(label as Element, 'font-weight')).toBe(
+      'var(--font-weight-medium)',
+    );
+  });
+
+  it('draws the label, its description and its optionality marker in the secondary text colour', () => {
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        isOptional
+      />,
+    );
+    const label = screen.getByText('Email').closest('label') as Element;
+    expect(declaredValue(label, 'color')).toBe('var(--color-text-secondary)');
+    expect(
+      declaredValue(
+        screen.getByText('We never share it').parentElement!,
+        'color',
+      ),
+    ).toBe('var(--color-text-secondary)');
+    const marker = screen.getByText('Optional').closest('span') as Element;
+    expect(declaredValue(marker, 'color')).toBe('var(--color-text-secondary)');
+  });
+
+  it('paints a visible description as Text, so a theme rule on Text/text reaches it', () => {
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).toHaveClass('astryx-text');
+    expect(description).toHaveAttribute('data-type', 'supporting');
+    expect(description).toHaveTextContent('We never share it');
+  });
+
+  it('keeps a press on the description out of a clickable card after isLabelHidden changes', () => {
+    const onCardClick = vi.fn();
+    const onControlClick = vi.fn();
+    const field = (isLabelHidden: boolean) => (
+      <ClickableCard label="Open" onClick={onCardClick}>
+        <FieldLabel
+          label="Email"
+          inputID="email-input"
+          description="We never share it"
+          descriptionID="email-desc"
+          isLabelHidden={isLabelHidden}
+        />
+        <input id="email-input" type="checkbox" onClick={onControlClick} />
+      </ClickableCard>
+    );
+    const {rerender} = render(field(true));
+    for (const isLabelHidden of [false, true]) {
+      rerender(field(isLabelHidden));
+      fireEvent.click(document.getElementById('email-desc')!);
+    }
+    expect(onControlClick).toHaveBeenCalledTimes(2);
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
+
+  it('keeps a hidden description out of the Text target', () => {
+    // A hidden description paints nothing, so no theme rule has a box to style.
+    render(
+      <FieldLabel
+        label="Email"
+        inputID="email-input"
+        description="We never share it"
+        descriptionID="email-desc"
+        isLabelHidden
+      />,
+    );
+    const description = document.getElementById('email-desc');
+    expect(description).not.toHaveClass('astryx-text');
+    expect(description).toHaveTextContent('We never share it');
+  });
+
   it('renders label text', () => {
     render(<FieldLabel label="Email" inputID="email-input" />);
     expect(screen.getByText('Email')).toBeInTheDocument();
@@ -361,6 +449,20 @@ describe('FieldLabel', () => {
       expect(document.getElementById('ctrl')).toHaveFocus();
     });
 
+    it('does not forward a click on a disclosure summary in a ReactNode description', async () => {
+      const user = userEvent.setup();
+      const onClick = renderWithControl({
+        description: (
+          <details>
+            <summary>Why we ask</summary>
+            For receipts
+          </details>
+        ),
+      });
+      await user.click(screen.getByText('Why we ask'));
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
     it('does NOT forward description clicks for a group label', async () => {
       const user = userEvent.setup();
       const onClick = renderWithControl({isGroupLabel: true});
@@ -422,5 +524,33 @@ describe('FieldLabel', () => {
       const label = screen.getByText('Email').closest('label');
       expect(label).not.toHaveAttribute('data-layout');
     });
+  });
+});
+
+describe('FieldLabel caller text direction', () => {
+  it('adds no direction span to a hidden label or its description', () => {
+    render(
+      <div dir="rtl">
+        <FieldLabel
+          label="Prefix https://"
+          description="Prefix https://"
+          inputID="hidden"
+          isLabelHidden
+        />
+      </div>,
+    );
+    expect(document.querySelector('[dir="ltr"]')).toBeNull();
+    expect(screen.getAllByText('Prefix https://')).toHaveLength(2);
+  });
+
+  it('marks a visible label with plain text left to right', () => {
+    render(
+      <div dir="rtl">
+        <FieldLabel label="Prefix https://" inputID="shown" />
+      </div>,
+    );
+    expect(document.querySelector('span[dir="ltr"]')).toHaveTextContent(
+      'Prefix https://',
+    );
   });
 });

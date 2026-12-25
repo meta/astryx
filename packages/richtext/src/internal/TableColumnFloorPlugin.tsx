@@ -8,7 +8,7 @@
  * @output Exports TableColumnFloorPlugin, which gives each table column core
  *   Markdown's readable width floor, and tableColumnFloors, the rule itself.
  * @position Rendered by RichTextEditor and RichTextView. Matches core
- *   Markdown's table column floors (spec:AST-061 FR4): automatic table layout
+ *   Markdown's table column floors: automatic table layout
  *   already keeps every column at least as wide as its longest word, but a
  *   prose column's longest word is short, so a narrow table still wraps one
  *   word per line. The floor lets a column's longest cell wrap to about two
@@ -31,7 +31,8 @@ const TABLE_HEADER_ONE_LINE_MAX_CH = 20;
 /**
  * Each column's floor in `ch`, from the text length of every cell, header row
  * first: the longest cell wraps to about two lines, the header reads on one
- * line up to its cap, and every floor stays between the bounds.
+ * line up to its cap, and every floor stays between the bounds
+ * (spec:AST-061 FR4).
  */
 export function tableColumnFloors(
   rows: ReadonlyArray<ReadonlyArray<number>>,

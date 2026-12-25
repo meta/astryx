@@ -43,6 +43,19 @@ describe('build API', () => {
       expect(command).not.toMatch(/^(astryx|npx|pnpm|yarn|bunx?)\b/);
   });
 
+  it('no query still refuses an unknown type or a bad limit', async () => {
+    const bogus = /** @type {any} */ ('bogus');
+    await expect(build(undefined, {type: bogus})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+    await expect(build('', {limit: 0})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+    await expect(build(undefined, {limit: Number.NaN})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+  });
+
   it('the playbook scaffolds the named template before composing', async () => {
     const r = await build();
     if (r.type !== 'build.help') throw new Error(r.type);
@@ -308,7 +321,7 @@ describe('build kit — a thin kit says what to try next', () => {
       name: 'dashboard-scorecard',
       basis: 'closest',
       command:
-        'astryx template dashboard-scorecard --type page src/pages/dashboard-scorecard',
+        'astryx template dashboard-scorecard --type page src/pages/dashboard-scorecard.tsx',
     });
   });
 
@@ -364,7 +377,7 @@ describe('build kit — every page starts from a template', () => {
       name: 'shell-top-nav',
       basis: 'fallback',
       command:
-        'astryx template shell-top-nav --type page src/pages/shell-top-nav',
+        'astryx template shell-top-nav --type page src/pages/shell-top-nav.tsx',
     });
     expect(r.data.start?.description).toBeTruthy();
   });
@@ -563,7 +576,7 @@ describe('build kit — every page starts from a template', () => {
         expect(alt.name).not.toBe(r.data.start?.name);
         expect(alt.description).toBeTruthy();
         expect(alt.command).toBe(
-          `astryx template ${alt.name} --type page src/pages/${alt.name}`,
+          `astryx template ${alt.name} --type page src/pages/${alt.name}.tsx`,
         );
       }
     }

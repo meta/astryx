@@ -8,6 +8,7 @@
  */
 
 import {expect, test, type Page, type Route} from '@playwright/test';
+import {safeFetchError} from '../../../.github/scripts/lib/fetch-error.js';
 
 const deployments = [
   {name: 'production', origin: 'https://astryx.atmeta.com'},
@@ -40,8 +41,38 @@ test.skip(
   'Build and run with NEXT_PUBLIC_INTERNAL_DOCS_ORIGIN and NEXT_PUBLIC_DOCS_ACCESS_CHECK_ORIGIN set',
 );
 
+// The calls of this spec's route handlers that have not settled yet.
+const routeWork = new Set<Promise<unknown>>();
+
+/** `page.route`, with each handler call kept in `routeWork` until it settles. */
+async function routeOn(
+  page: Page,
+  url: string,
+  handler: (route: Route) => unknown,
+) {
+  await page.route(url, route => {
+    const work = Promise.resolve(handler(route));
+    routeWork.add(work);
+    work.then(
+      () => routeWork.delete(work),
+      () => routeWork.delete(work),
+    );
+    return work;
+  });
+}
+
+// Every route handler of this spec settles before the page closes, so none
+// answers into a closed page. The route added here runs before the spec's own
+// routes, so a request the page sends from now on (the idle-time search
+// warm-up, for example) is aborted and starts no handler that outlives the
+// test. Network idle is not the signal for this: when a probe frame loads
+// after the page went idle, Playwright can lose its idle timer, and then idle
+// never comes.
 test.afterEach(async ({page}) => {
-  await page.waitForLoadState('networkidle');
+  await page.route('**', route => route.abort().catch(() => {}));
+  while (routeWork.size > 0) {
+    await Promise.allSettled(routeWork);
+  }
 });
 
 async function servePublicOrigin(
@@ -52,16 +83,20 @@ async function servePublicOrigin(
   if (!baseURL) {
     throw new Error('A local docsite baseURL is required');
   }
-  await page.route(`${origin}/**`, async route => {
+  await routeOn(page, `${origin}/**`, async route => {
     const url = new URL(route.request().url());
-    const response = await route.fetch({
-      url: `${baseURL}${url.pathname}${url.search}`,
-      // A new connection for each proxied request. Playwright's request client
-      // keeps idle sockets open with no timeout of its own, and `next start`
-      // closes one after six idle seconds: a request sent on it as it closes
-      // is reset, and the page it was loading never hydrates.
-      headers: {...route.request().headers(), connection: 'close'},
-    });
+    const response = await route
+      .fetch({
+        url: `${baseURL}${url.pathname}${url.search}`,
+        // A new connection for each proxied request. Playwright's request client
+        // keeps idle sockets open with no timeout of its own, and `next start`
+        // closes one after six idle seconds: a request sent on it as it closes
+        // is reset, and the page it was loading never hydrates.
+        headers: {...route.request().headers(), connection: 'close'},
+      })
+      .catch(error => {
+        throw safeFetchError(error);
+      });
     await route.fulfill({response});
   });
 }
@@ -86,7 +121,7 @@ async function serveReachability(page: Page, origin: string) {
       }
     }).observe(document, {childList: true, subtree: true});
   });
-  await page.route(`${probeOrigin}/embed/access-check?**`, async route => {
+  await routeOn(page, `${probeOrigin}/embed/access-check?**`, async route => {
     requests++;
     expect(
       new URL(route.request().url()).searchParams.get('parent_origin'),
@@ -286,7 +321,7 @@ for (const {name, origin} of deployments) {
         await expect(internal).toBeVisible();
         await page.clock.resume();
         expect(probe.requests()).toBe(2);
-        await page.route(`${internalOrigin}/**`, route =>
+        await routeOn(page, `${internalOrigin}/**`, route =>
           route.fulfill({
             contentType: 'text/html',
             body: '<h1>Internal destination fixture</h1>',
@@ -314,7 +349,7 @@ test(`${target}: a probe with no answer by its deadline exposes no internal word
   await servePublicOrigin(page, baseURL, origin);
   // The probe's request is held and never answered.
   const held: Route[] = [];
-  await page.route(`${probeOrigin}/**`, route => {
+  await routeOn(page, `${probeOrigin}/**`, route => {
     held.push(route);
   });
   await holdClock(page);
@@ -355,7 +390,7 @@ for (const width of [1440, 390]) {
       await page.emulateMedia({colorScheme});
       const origin = deployments[0].origin;
       await servePublicOrigin(page, baseURL, origin);
-      await page.route(`${probeOrigin}/**`, route => route.abort());
+      await routeOn(page, `${probeOrigin}/**`, route => route.abort());
       await page.goto(`${origin}/docs/getting-started?source=test`);
       await expect(
         page.getByRole('heading', {name: 'Getting Started', exact: true}),

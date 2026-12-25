@@ -19,6 +19,7 @@ import {
 } from './add-contribution.mjs';
 import {formatCliCommand} from '../../foundation/env/package-manager.mjs';
 import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
+import {SWATCH_TAGS_CLI} from '../../foundation/integrations/cli-requirement.mjs';
 
 let tmpDir;
 
@@ -77,6 +78,15 @@ describe('verify-only built-by command normalization', () => {
 export const ${slug}Theme = {name: '${slug}'};`,
     });
 
+  it('build --check leaves out the command in the built-by line, and not the theme it names', () => {
+    expect(normalizeThemeBuildForCompare(builtModule('yarn astryx'))).toBe(
+      normalizeThemeBuildForCompare(builtModule('acme tool astryx')),
+    );
+    expect(normalizeThemeBuildForCompare(builtModule('yarn astryx'))).not.toBe(
+      normalizeThemeBuildForCompare(builtModule('yarn astryx', 'other')),
+    );
+  });
+
   // Two published theme packages, "terminal" and "xtra-professional", were
   // built with yarn; verify under pnpm rebuilt each byte for byte except this
   // line and reported theme_module_stale.
@@ -93,7 +103,7 @@ export const ${slug}Theme = {name: '${slug}'};`,
       ).toBe(normalizeThemeVerifyForCompare(builtModule('acme astryx', slug)));
       expect(
         normalizeThemeBuildForCompare(builtModule('yarn astryx', slug)),
-      ).not.toBe(
+      ).toBe(
         normalizeThemeBuildForCompare(builtModule('pnpm exec astryx', slug)),
       );
     },
@@ -141,6 +151,42 @@ describe('verify-only generated CSS header normalization', () => {
       normalizeThemeBuildForCompare(current),
     );
     expect(released).not.toBe(current);
+  });
+
+  it('build --check keeps a missing CLI line, a second one, and one outside the header significant', () => {
+    const current = generatedCssArtifact();
+    const cliLine = ' * CLI: @astryxdesign/cli@0.6.6\n';
+    for (const other of [
+      current.replace(cliLine, ''),
+      current.replace(cliLine, cliLine + ' * CLI: @astryxdesign/cli@0.6.5\n'),
+    ]) {
+      expect(normalizeThemeBuildForCompare(other)).not.toBe(
+        normalizeThemeBuildForCompare(current),
+      );
+    }
+    const inBody = (/** @type {string} */ version) =>
+      generatedCssArtifact({
+        body: `:root { color: red; }\n * CLI: @astryxdesign/cli@${version}`,
+      });
+    expect(normalizeThemeBuildForCompare(inBody('0.7.0'))).not.toBe(
+      normalizeThemeBuildForCompare(inBody('0.6.6')),
+    );
+  });
+
+  it('build --check leaves out only the CLI line, which names the release that built the file', () => {
+    const current = generatedCssArtifact();
+    expect(
+      normalizeThemeBuildForCompare(generatedCssArtifact({cli: '0.7.0'})),
+    ).toBe(normalizeThemeBuildForCompare(current));
+    for (const other of [
+      generatedCssArtifact({core: '0.7.0'}),
+      generatedCssArtifact({source: 'oceanTheme.ts'}),
+      generatedCssArtifact({body: ':root { color: blue; }'}),
+    ]) {
+      expect(normalizeThemeBuildForCompare(other)).not.toBe(
+        normalizeThemeBuildForCompare(current),
+      );
+    }
   });
 
   it.each([
@@ -1963,6 +2009,81 @@ describe('integrationPackCheck', () => {
     pkg.peerDependencies = {'@astryxdesign/cli': '>=0.7.4'};
     fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
     expect(await found()).toEqual([]);
+  }, 120_000);
+
+  it('warns when a package whose docs write a swatch tag where it renders has a CLI range that prints it raw', async () => {
+    writePackage({
+      manifest: "export default {docs: './docs'};\n",
+      themes: false,
+    });
+    fs.mkdirSync(path.join(tmpDir, 'docs'), {recursive: true});
+    const tag = '{@swatch --color-text-primary light}';
+    const write = (/** @type {string} */ name, /** @type {object} */ doc) =>
+      fs.writeFileSync(
+        path.join(tmpDir, 'docs', `${name}.doc.mjs`),
+        `export default ${JSON.stringify({type: 'generic', name, title: 'Notes', description: 'Notes.', ...doc})};\n`,
+      );
+    const pkgFile = path.join(tmpDir, 'package.json');
+    const peer = (/** @type {string} */ range) => {
+      const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf-8'));
+      pkg.peerDependencies = {'@astryxdesign/cli': range};
+      fs.writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
+    };
+    const found = async () =>
+      (await integrationPackCheck({cwd: tmpDir})).data.issues
+        .filter(
+          (/** @type {{code: string}} */ issue) =>
+            issue.code === 'doc_tokens_need_cli',
+        )
+        .map((/** @type {any} */ issue) => issue.message);
+    peer('>=0.7.4');
+    // A tag where it is literal text, or escaped, renders on every CLI.
+    write('literal', {
+      title: `Colors ${tag}`,
+      description: `Colors ${tag}.`,
+      sections: [
+        {
+          title: 'Colors',
+          content: [
+            {type: 'heading', level: 3, text: `Heading ${tag}`},
+            {
+              type: 'prose',
+              text: `Write \`${tag}\` or {@@swatch --color-border light}.`,
+            },
+            {type: 'code', lang: 'tsx', code: `const tag = '${tag}';`},
+          ],
+        },
+      ],
+    });
+    expect(await found()).toEqual([]);
+    write('rendered', {
+      sections: [
+        {
+          title: 'Colors',
+          content: [{type: 'table', headers: ['Light'], rows: [[tag]]}],
+        },
+      ],
+    });
+    expect(await found()).toEqual([
+      expect.stringContaining('writes swatch tags'),
+    ]);
+    peer(`>=${SWATCH_TAGS_CLI}`);
+    expect(await found()).toEqual([]);
+    // A tag that only a translation writes needs the same CLI.
+    peer('>=0.7.4');
+    fs.rmSync(path.join(tmpDir, 'docs', 'rendered.doc.mjs'));
+    expect(await found()).toEqual([]);
+    fs.writeFileSync(
+      path.join(tmpDir, 'docs', 'literal.doc.zh.mjs'),
+      `export const docsZh = ${JSON.stringify({
+        sections: [
+          {section: 'Colors', content: [{type: 'prose', text: `颜色 ${tag}`}]},
+        ],
+      })};\n`,
+    );
+    expect(await found()).toEqual([
+      expect.stringContaining('writes swatch tags'),
+    ]);
   }, 120_000);
 
   it('fails a package with a template that sets replaces on a CLI range that rejects the field', async () => {

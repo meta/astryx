@@ -33,8 +33,10 @@
  * position. UIKit's edit-mode reorder (iOS 26.2, measured) supplies the
  * clocks. They are the hold, the rows' glide to their new places after the
  * drop, and autoscroll. Autoscroll is a 20 ms timer whose step grows with how
- * far the preview's edge is past the scroll edge. With a mouse (the theme's
- * presentation) or Reduce Motion, the rows jump to their new places.
+ * far the preview's edge is past the scroll edge. A drop's glide plays under
+ * every pointer. With a mouse (the theme's presentation), a cancelled drag
+ * and reorder mode's moves put the rows in place at once. Under Reduce
+ * Motion, the rows jump to their new places.
  *
  * HOW IT RUNS. Everything after the drag begins is imperative: no React
  * render and no layout read until the drop, but one. After a scroll the
@@ -64,6 +66,7 @@
  * List/ListReorderHandle.tsx and List/ListReorderTouch.ts.
  */
 
+import {isElement, isHTMLElement, isNode} from '../utils/nodeType';
 import {
   useRef,
   useSyncExternalStore,
@@ -72,6 +75,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import type {StyleXStyles} from '@stylexjs/stylex';
 import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
@@ -95,6 +99,7 @@ import type {LongPressGestureRecognizer} from '../gestures/LongPressGestureRecog
 import {VelocityTracker} from '../gestures/VelocityTracker';
 import {inertClone, paintedBackground} from '../motion/inertClone';
 import {reorder} from '../motion/uikit/reorder';
+import {reducedMotionCrossFade} from '../motion/uikit/timing';
 import {
   animatorFor,
   isMoving,
@@ -103,6 +108,7 @@ import {
   releaseMotion,
 } from '../utils/rowMotion';
 import {edgeAutoscroll, type EdgeAutoscroll} from '../utils/edgeAutoscroll';
+import {msSinceInput} from '../utils/inputAge';
 import {subscribeInput} from '../utils/inputStream';
 import {nearestScroller} from '../utils/scrollingAncestor';
 import {useTouchPresentation} from '../utils/touchPresentation';
@@ -120,6 +126,12 @@ import {
   markReorderSource,
 } from '../privateAttributes/reorderSource.stylex';
 import {markReorderPreview} from '../privateAttributes/reorderPreview.stylex';
+import {reducesMotion} from '../privateAttributes/reducedMotion.stylex';
+import {
+  markTravelling,
+  setTravellingBackdrop,
+  travellingStyles,
+} from '../privateAttributes/travelling.stylex';
 import {
   hideReorderLine,
   showReorderLine,
@@ -134,7 +146,9 @@ import {
   ListReorderHandle,
   ListReorderRowName,
   UNREAD_HANDLE_NAME,
+  reorderListLayout,
   reorderListStyle,
+  reorderRowLayout,
   reorderRowStyle,
 } from './ListReorderHandle';
 import {attachTouchHold, touchMotion} from './ListReorderTouch';
@@ -182,7 +196,7 @@ const sessionsByOptions = new WeakMap<
 >();
 
 /** Records `controller` as mounted with `options`; returns the removal. */
-function mountSession(
+export function mountSession(
   options: ListReorderOptions,
   controller: ListReorderController,
 ): () => void {
@@ -264,13 +278,18 @@ export interface ListReorderHandleName {
 }
 
 /**
+ * Which ends of the list a row sits at: the first place, the last, or both
+ * (the only row). Null for a row between them.
+ */
+type ModeEnds = 'first' | 'last' | 'only' | null;
+
+/**
  * The list's rows: its element children. A removed row put back for its exit
  * holds no place in the order, so it is left out (`markLeaving`).
  */
 function rowsOf(list: HTMLElement): HTMLElement[] {
   return Array.from(list.children).filter(
-    (child): child is HTMLElement =>
-      child instanceof HTMLElement && !isLeaving(child),
+    (child): child is HTMLElement => isHTMLElement(child) && !isLeaving(child),
   );
 }
 
@@ -513,6 +532,8 @@ interface DragSession {
   readonly rows: ReadonlyArray<HTMLElement>;
   /** Their layout tops at the begin, for the commit's rebase. */
   readonly tops: ReadonlyArray<number>;
+  /** Each row's handle top inside the row at the begin (see `handleInset`). */
+  readonly insets: ReadonlyArray<number>;
   readonly geometry: ReorderGeometry;
   readonly dragged: number;
   /** The dragged row's span, where the insertion line runs. */
@@ -539,6 +560,8 @@ interface DragSession {
   readonly restore: RowRestore;
   /** The copy of the dragged row that follows the pointer. */
   readonly preview: HTMLElement;
+  /** The preview's backdrop: the surface behind the list, or none. */
+  readonly background: string | null;
   /** The preview's offset from its row's place, as last written. */
   previewOffset: number;
   /**
@@ -579,6 +602,7 @@ interface PendingDrop {
   readonly list: HTMLElement;
   readonly rows: ReadonlyArray<HTMLElement>;
   readonly tops: ReadonlyArray<number>;
+  readonly insets: ReadonlyArray<number>;
   readonly dragged: number;
   /** Where the preview was at the drop: the dragged row glides from there. */
   readonly droppedTop: number;
@@ -587,6 +611,10 @@ interface PendingDrop {
    */
   readonly velocity: number;
   readonly restore: RowRestore;
+  /** The release's time, when the gesture reported one. */
+  readonly releasedAt: number | undefined;
+  /** The preview's backdrop: the dropped row travels on it. */
+  readonly background: string | null;
 }
 
 /** A reorder mode move, reported and waiting for its commit. */
@@ -604,6 +632,8 @@ interface PendingMove {
  */
 interface PendingAnnouncement {
   readonly row: HTMLElement;
+  /** The moved row's key: a re-rendered row with it has landed too. */
+  readonly key?: Key;
   readonly to: number;
   /** Read as the move lands, so it names the rows as they are named then. */
   readonly landed: () => string;
@@ -612,7 +642,7 @@ interface PendingAnnouncement {
 }
 
 /** The strings the controller announces, from the translator. */
-interface ReorderMessages {
+export interface ReorderMessages {
   /**
    * A row's place in reorder mode: its name, place and count. Also the names
    * of the rows before and after it, null at the top or the end.
@@ -628,6 +658,11 @@ interface ReorderMessages {
   refused: (label: string) => string;
   /** A row's name when it shows no text: its place. */
   itemAt: (position: number) => string;
+  /**
+   * A reorder mode move the app did not apply by the end of the task: the
+   * row's name. Without it, the row's unchanged place is announced.
+   */
+  notMoved?: (label: string) => string;
   /** Reorder mode ended: the row's name and its place. */
   modeDone: (label: string, position: number, total: number) => string;
   pickedUp: (position: number, total: number) => string;
@@ -635,7 +670,7 @@ interface ReorderMessages {
   cancelled: (position: number, total: number) => string;
 }
 
-function messagesFrom(t: TranslatorFn): ReorderMessages {
+export function messagesFrom(t: TranslatorFn): ReorderMessages {
   return {
     place: (label, position, total, previous, next) =>
       previous == null
@@ -677,6 +712,8 @@ export interface ReorderGestureEvent {
    * dropped row's glide starts at.
    */
   readonly velocity?: number;
+  /** At a release, its time on the motion clock. */
+  readonly time?: number;
 }
 
 /** A long press's state as a reorder gesture's; null while it waits. */
@@ -704,8 +741,12 @@ export class ListReorderController implements ListReorderSession {
   readonly Host = ListReorderHost;
   readonly Handle = ListReorderHandle;
   readonly RowName = ListReorderRowName;
-  readonly rowStyle = reorderRowStyle;
+  // A row that is not a ListItem travels with the same styles as one.
+  readonly rowStyle = [reorderRowStyle, travellingStyles.row] as StyleXStyles;
   readonly listStyle = reorderListStyle;
+  readonly rowLayout = reorderRowLayout;
+  readonly listLayout = reorderListLayout;
+
   options: ListReorderOptions | null = null;
   announce: AnnounceFn = () => {};
   messages: ReorderMessages | null = null;
@@ -744,6 +785,7 @@ export class ListReorderController implements ListReorderSession {
   private namelessCount = 0;
   /** The handle whose row is in reorder mode, if any. */
   private modeHandle: HTMLElement | null = null;
+  private modeEndsValue: ModeEnds = null;
   private readonly modeListeners = new Set<() => void>();
   /** Reorder mode's hint, while it shows: focus in it keeps the mode. */
   private hintElement: HTMLElement | null = null;
@@ -766,6 +808,8 @@ export class ListReorderController implements ListReorderSession {
   private claimFocusUntil = 0;
   private session: DragSession | null = null;
   private pending: PendingDrop | null = null;
+  /** A re-grab or the rest step ends the mark that the drop started. */
+  private readonly travelEnds = new WeakMap<HTMLElement, () => void>();
   private fallback: ReturnType<typeof setTimeout> | null = null;
   /** The row whose handle keeps focus across a reorder mode move's commit. */
   private focusRow: HTMLElement | null = null;
@@ -783,6 +827,11 @@ export class ListReorderController implements ListReorderSession {
     /** Finds the collection's rows. A List's rows are its element children. */
     private readonly rows: ReorderRows = CHILD_ROWS,
   ) {}
+
+  /** Whether the collection's element is in a document. */
+  get isConnected(): boolean {
+    return this.getList()?.isConnected ?? false;
+  }
 
   /** The List's latest options, announcer, strings and presentation. */
   configure(options: {
@@ -921,6 +970,12 @@ export class ListReorderController implements ListReorderSession {
 
   private readonly onNamesMutation = (): void => {
     this.refreshNames();
+    // A committed move changes which end the row in reorder mode sits at.
+    const ends = this.readModeEnds();
+    if (ends !== this.modeEndsValue) {
+      this.modeEndsValue = ends;
+      this.notifyMode();
+    }
   };
 
   /** Reads the names once the current commit is done, for every handle. */
@@ -1056,20 +1111,52 @@ export class ListReorderController implements ListReorderSession {
     return this.modeHandle;
   }
 
+  /**
+   * The ends of the list that the row in reorder mode sits at. No move goes
+   * past them. Null when no row is in the mode, or the row is at neither end.
+   */
+  get modeEnds(): ModeEnds {
+    return this.modeEndsValue;
+  }
+
+  private readModeEnds(): ModeEnds {
+    const list = this.getList();
+    const row = this.rowOf(this.modeHandle);
+    if (list == null || row == null) {
+      return null;
+    }
+    const rows = this.rows.read(list);
+    const index = rows.indexOf(row);
+    if (index < 0) {
+      return null;
+    }
+    const isFirst = index === 0;
+    const isLast = index === rows.length - 1;
+    if (isFirst && isLast) {
+      return 'only';
+    }
+    return isFirst ? 'first' : isLast ? 'last' : null;
+  }
+
+  private notifyMode(): void {
+    for (const listener of [...this.modeListeners]) {
+      listener();
+    }
+  }
+
   private setMode(handle: HTMLElement | null): void {
     if (this.modeHandle === handle) {
       return;
     }
     this.modeHandle = handle;
+    this.modeEndsValue = this.readModeEnds();
     this.lastStep = null;
     this.clearModeLine();
     const list = this.getList();
     if (handle != null && list != null) {
       this.placeModeLine(list);
     }
-    for (const listener of [...this.modeListeners]) {
-      listener();
-    }
+    this.notifyMode();
   }
 
   /**
@@ -1145,7 +1232,7 @@ export class ListReorderController implements ListReorderSession {
     for (const [handle, handleKey] of this.keys) {
       if (
         handleKey === key &&
-        handle instanceof HTMLElement &&
+        isHTMLElement(handle) &&
         this.handleOf(handle) === handle
       ) {
         this.setMode(handle);
@@ -1171,8 +1258,23 @@ export class ListReorderController implements ListReorderSession {
     return dragged;
   }
 
+  /**
+   * The row's handle top inside the row, or 0 without a handle. It reads
+   * layout; a transform on the row moves both boxes alike.
+   */
+  private handleInset(row: HTMLElement): number {
+    const handle = this.handleIn(row);
+    return handle == null
+      ? 0
+      : handle.getBoundingClientRect().top - row.getBoundingClientRect().top;
+  }
+
   /** This list's handle in `row`, if it has one: a nested list's are its own. */
   private handleIn(row: HTMLElement): Element | null {
+    // An attached item may be its own handle.
+    if (this.keys.has(row)) {
+      return row;
+    }
     for (const handle of reorderHandlesIn(row)) {
       if (this.keys.has(handle)) {
         return handle;
@@ -1195,7 +1297,7 @@ export class ListReorderController implements ListReorderSession {
    */
   private handleOf(target: unknown): HTMLElement | null {
     const list = this.getList();
-    if (list == null || !(target instanceof Element)) {
+    if (list == null || !isElement(target)) {
       return null;
     }
     const handle = closestReorderHandle(target);
@@ -1275,6 +1377,8 @@ export class ListReorderController implements ListReorderSession {
             state: 'ended',
             y: up.clientY,
             velocity: velocity.velocity(up.timeStamp).y,
+            // The release on the motion clock, from the pointer's own stamp.
+            time: motionNow() - msSinceInput(up.timeStamp, up),
           });
         }
       };
@@ -1344,6 +1448,10 @@ export class ListReorderController implements ListReorderSession {
               state === 'ended' && touch != null
                 ? velocity.velocity(touch.time).y
                 : undefined,
+            // A tracked touch keeps the time of its last move, which can be
+            // long before the lift. The recognizer ends in the lift's own
+            // task, so now is the lift.
+            time: state === 'ended' ? motionNow() : undefined,
           });
         }
       },
@@ -1365,7 +1473,7 @@ export class ListReorderController implements ListReorderSession {
         this.track(event.y);
         break;
       case 'ended':
-        this.drop(event.velocity ?? 0);
+        this.drop(event.velocity ?? 0, event.time);
         break;
       case 'cancelled':
         this.cancel();
@@ -1412,6 +1520,7 @@ export class ListReorderController implements ListReorderSession {
     }
     const at = motionNow();
     const tops = rows.map(element => layoutTop(element, list));
+    const insets = rows.map(element => this.handleInset(element));
     const heights = rows.map(element => element.offsetHeight);
     const lineSpan = lineSpanOf(row, list);
     const previewSpan = previewSpanOf(row, list);
@@ -1430,6 +1539,9 @@ export class ListReorderController implements ListReorderSession {
     const shown = shownY(row, at);
     const origin = row.getBoundingClientRect().top - shown - tops[dragged];
     const scroller = scrollerOf(list);
+    // A row grabbed again mid-glide still travels. Its preview rides above
+    // the rows now, so the mark ends.
+    this.endTravel(row);
     // Every row gets an identity offset for the session. Otherwise a row's
     // first offset changes how it paints in the middle of the drag, with a
     // layout and a paint. With one in place, neither a move nor a slide lays
@@ -1473,6 +1585,7 @@ export class ListReorderController implements ListReorderSession {
       list,
       rows,
       tops,
+      insets,
       geometry,
       dragged,
       lineSpan,
@@ -1498,6 +1611,7 @@ export class ListReorderController implements ListReorderSession {
       step: 0,
       restore,
       preview,
+      background,
       previewOffset: 0,
       scrollStale: false,
       ownScroll: false,
@@ -1667,9 +1781,7 @@ export class ListReorderController implements ListReorderSession {
     const isAround = (target: EventTarget) =>
       own !== doc &&
       (target === doc ||
-        (target instanceof Element &&
-          target !== element &&
-          target.contains(element)));
+        (isElement(target) && target !== element && target.contains(element)));
     return subscribeInput(view, 'scroll', event => {
       const {target} = event;
       if (
@@ -1754,7 +1866,7 @@ export class ListReorderController implements ListReorderSession {
    * The drop: the move is reported, and on its commit the row glides into
    * its place, starting at the release's y `velocity` in px/s.
    */
-  private drop(velocity: number): void {
+  private drop(velocity: number, releasedAt?: number): void {
     const session = this.session;
     if (session == null) {
       return;
@@ -1796,10 +1908,13 @@ export class ListReorderController implements ListReorderSession {
       list,
       rows,
       tops: session.tops,
+      insets: session.insets,
       dragged,
       droppedTop,
       velocity,
       restore: session.restore,
+      releasedAt,
+      background: session.background,
     };
     options.onReorder({key, to: position});
     // A consumer that does not apply the move by the end of the task gets
@@ -1896,6 +2011,24 @@ export class ListReorderController implements ListReorderSession {
     );
   }
 
+  /**
+   * Marks a dropped row as travelling for the length of its glide: it rides
+   * above the rows it passes, on its preview's backdrop.
+   */
+  private travel(row: HTMLElement, backdrop: string | null): void {
+    setTravellingBackdrop(row, backdrop);
+    this.travelEnds.set(row, markTravelling(row));
+  }
+
+  private endTravel(row: HTMLElement): void {
+    const end = this.travelEnds.get(row);
+    if (end != null) {
+      this.travelEnds.delete(row);
+      end();
+      setTravellingBackdrop(row, null);
+    }
+  }
+
   /** Clears the dragged row's stacking once its motion has come to rest. */
   private restWhenDone(element: HTMLElement, restore: RowRestore): void {
     const settle = () => {
@@ -1908,6 +2041,7 @@ export class ListReorderController implements ListReorderSession {
         void running.handle.finished.then(settle);
         return;
       }
+      this.endTravel(element);
       element.style.zIndex = restore.zIndex;
       element.style.backgroundColor = restore.backgroundColor;
       // Identity offsets go; a row still moving keeps its own.
@@ -1971,7 +2105,7 @@ export class ListReorderController implements ListReorderSession {
     const announcement = this.announcement;
     if (
       announcement != null &&
-      this.rows.read(list).indexOf(announcement.row) === announcement.to
+      this.hasLanded(this.rows.read(list), announcement)
     ) {
       this.announcement = null;
       if (this.announcementFallback != null) {
@@ -2034,7 +2168,21 @@ export class ListReorderController implements ListReorderSession {
 
   private rebase(pending: PendingDrop): void {
     const {list} = pending;
-    const at = motionNow();
+    // Under Reduce Motion the fade starts at the release. A late commit then
+    // shortens the fade but never extends it past 200 ms. Nothing travels
+    // there, so the rows read the same at the release as now. The release is
+    // on the motion clock and never after now.
+    const now = motionNow();
+    const releasedAt = reducesMotion(list) ? pending.releasedAt : undefined;
+    const isReduced = releasedAt != null;
+    const at = releasedAt ?? now;
+    // A commit that comes after the fade's first half has passed would show
+    // the rows faded out where they were. They land at once instead, which
+    // also ends the change within the fade's time from the release.
+    // SYNC: the half is where the Reduce Motion dip lands
+    // (motion/reducedMotionPlan.ts).
+    const landsAtOnce =
+      isReduced && now - at >= reducedMotionCrossFade.durationMs / 2;
     // Every read comes before the first write, so the drop lays out once.
     const rows = pending.rows.map((element, index) => {
       if (!this.rows.holds(element, list)) {
@@ -2042,8 +2190,13 @@ export class ListReorderController implements ListReorderSession {
       }
       // The dragged row glides from where its preview was dropped, the rows
       // it passed from their old places.
+      // A row whose own layout changed with its place (ListInput's first
+      // record carries the column labels) glides by its handle's travel, so
+      // its content starts where it was shown.
       const from =
-        index === pending.dragged ? pending.droppedTop : pending.tops[index];
+        (index === pending.dragged ? pending.droppedTop : pending.tops[index]) +
+        pending.insets[index] -
+        this.handleInset(element);
       return {
         element,
         index,
@@ -2058,8 +2211,10 @@ export class ListReorderController implements ListReorderSession {
       Math.abs(row.value + row.shift) < MIN_MOVE_PX && !row.moving;
     const glides = (row: {shift: number; value: number; moving: boolean}) =>
       !settles(row) && Math.abs(row.shift) >= MIN_MOVE_PX;
+    // A drop glides under every pointer: the gesture's settle plays its
+    // spring from the release's velocity, as a finger's drop does.
     const spring =
-      this.animates && rows.some(row => row != null && glides(row))
+      !landsAtOnce && rows.some(row => row != null && glides(row))
         ? touchMotion.glideBase(list)
         : null;
     for (const row of rows) {
@@ -2076,7 +2231,13 @@ export class ListReorderController implements ListReorderSession {
       }
       if (spring != null && index === pending.dragged) {
         // The dragged row glides from where its preview was dropped into its
-        // new layout place, starting at the release's velocity.
+        // new layout place, starting at the release's velocity. It rides
+        // above the rows it passes until it rests, as its preview did, on
+        // the preview's backdrop. A row with its own background keeps it.
+        // Under Reduce Motion the drop does not travel, so nothing rides.
+        if (!reducesMotion(list)) {
+          this.travel(element, pending.background ?? 'transparent');
+        }
         touchMotion.glide(element, shift, spring, at, pending.velocity);
       } else if (spring != null) {
         // Every other row's place after the drop is its new layout place. So
@@ -2166,7 +2327,7 @@ export class ListReorderController implements ListReorderSession {
     while (node != null && !this.rows.holds(node, list)) {
       node = node.parentElement;
     }
-    return node instanceof HTMLElement ? node : null;
+    return isHTMLElement(node) ? node : null;
   }
 
   // --- Keys ------------------------------------------------------------
@@ -2176,7 +2337,18 @@ export class ListReorderController implements ListReorderSession {
    * row a place at once, and Escape ends the mode, keeping the moves. Space
    * and Enter toggle the mode through the handle's click.
    */
-  keyDown(handle: HTMLElement | null, event: KeyboardEvent): void {
+  keyDown(
+    handle: HTMLElement | null,
+    event: Pick<
+      KeyboardEvent,
+      | 'key'
+      | 'altKey'
+      | 'ctrlKey'
+      | 'metaKey'
+      | 'preventDefault'
+      | 'stopPropagation'
+    >,
+  ): void {
     // A modified key is a browser or assistive-technology shortcut.
     if (
       handle == null ||
@@ -2240,9 +2412,12 @@ export class ListReorderController implements ListReorderSession {
     this.lastStep = delta;
     this.announceWhenCommitted({
       row,
+      key,
       to,
       landed: () => this.placeIn(this.rows.read(list), to),
-      kept: this.placeIn(rows, index),
+      kept:
+        this.messages?.notMoved?.(this.nameOf(row, index)) ??
+        this.placeIn(rows, index),
       politeness: undefined,
     });
     if (this.animates) {
@@ -2285,6 +2460,29 @@ export class ListReorderController implements ListReorderSession {
   }
 
   /**
+   * Whether the announced move is in `rows`: its row, or a row rendered
+   * again with its key, at its new place.
+   */
+  private hasLanded(
+    rows: ReadonlyArray<HTMLElement>,
+    announcement: PendingAnnouncement,
+  ): boolean {
+    const at = rows[announcement.to];
+    return (
+      at != null &&
+      (at === announcement.row ||
+        (announcement.key != null && this.keyOf(at) === announcement.key))
+    );
+  }
+
+  /**
+   * Runs as a move's end-of-task fallback starts, before it announces that
+   * the row stayed. A List's commits have run by then; an attached
+   * container reads its items again here.
+   */
+  protected beforeFallback(): void {}
+
+  /**
    * Announces a move once it commits; if the consumer keeps the order by the
    * end of the task, announces that the row stayed instead.
    */
@@ -2295,6 +2493,7 @@ export class ListReorderController implements ListReorderSession {
     }
     this.announcementFallback = setTimeout(() => {
       this.announcementFallback = null;
+      this.beforeFallback();
       const pending = this.announcement;
       if (pending != null) {
         this.announcement = null;
@@ -2311,7 +2510,7 @@ export class ListReorderController implements ListReorderSession {
    */
   blur(handle: HTMLElement | null, next: EventTarget | null): void {
     // Focus a screen reader moves into the mode's hint keeps the mode.
-    if (next instanceof Node && this.hintElement?.contains(next)) {
+    if (isNode(next) && this.hintElement?.contains(next)) {
       return;
     }
     // The UI that started the mode handing its focus back (a closing menu
@@ -2352,7 +2551,7 @@ export class ListReorderController implements ListReorderSession {
     // Focus that went elsewhere meanwhile stays there; focus in the hint
     // (a screen reader's) goes back to the handle.
     if (
-      handle instanceof HTMLElement &&
+      isHTMLElement(handle) &&
       handle === this.modeHandle &&
       (active == null ||
         active === row.ownerDocument.body ||
@@ -2406,7 +2605,8 @@ function ListReorderHost({reorder}: {reorder: ListReorderContextValue}) {
   const announce = useAnnounce();
   const t = useComponentTranslator();
   // UIKit's motion under a finger (one touch model on every touch device);
-  // with a mouse, rows take their places at once.
+  // with a mouse, a cancelled drag and reorder mode's moves put the rows in
+  // place at once.
   const isTouch = useTouchPresentation().isTouch;
   // Syncs the reorder session, which lives outside React, with this render's
   // options, strings and presentation.
@@ -2453,7 +2653,7 @@ function ListReorderHost({reorder}: {reorder: ListReorderContextValue}) {
 const hintStyles = stylex.create({
   // A glyph or Done: the hint's text, with nothing of a button's own, the
   // same size under every pointer. A finger's 44 px target is the shared
-  // touch hit layer, which stops short of a neighbouring target.
+  // touch band, and a box under the finger wins over it.
   button: {
     position: 'relative',
     display: 'inline-flex',
@@ -2476,25 +2676,33 @@ const hintStyles = stylex.create({
   done: {
     paddingInline: spacingVars['--spacing-1'],
   },
+  // The Kbd glyph paints its own color, so the whole button dims.
+  disabled: {
+    opacity: 0.5,
+  },
 });
 
 /**
  * One of the hint's buttons: it never takes the focus from the handle (a
- * press does not move it), and does what its key does.
+ * press does not move it), and does what its key does. A disabled one stays
+ * focusable (`aria-disabled`) and does nothing: a native `disabled` button
+ * would drop a screen reader's focus in the hint to the page.
  */
 function HintButton({
   label,
   onPress,
   isText = false,
+  isDisabled = false,
   children,
 }: {
   label?: string;
   onPress: () => void;
   isText?: boolean;
+  isDisabled?: boolean;
   children: ReactNode;
 }) {
-  // A finger's target: the shared touch hit area grows the button's hit
-  // layer where the primary pointer is coarse.
+  // A finger's target: the button's touch band, with the hint's room between
+  // buttons.
   const hitAreaRef = useTouchHitArea(true);
   return (
     <button
@@ -2502,13 +2710,16 @@ function HintButton({
       type="button"
       tabIndex={-1}
       aria-label={label}
+      aria-disabled={isDisabled || undefined}
       onPointerDown={event => event.preventDefault()}
       onMouseDown={event => event.preventDefault()}
-      onClick={onPress}
+      onClick={isDisabled ? undefined : onPress}
       {...focusOutlineProps.focusVisible([
         hintStyles.button,
         isText && hintStyles.done,
+        isDisabled && hintStyles.disabled,
         touchHitAreaStyles.layer,
+        touchHitAreaStyles.member,
       ])}>
       {children}
     </button>
@@ -2522,9 +2733,10 @@ function HintButton({
  * move is a button that does what its key does, with the same announcement,
  * and the focus stays on the handle. Done ends the mode as Escape does. So
  * a pointer or a finger can reorder by tapping the handle, the moves, then
- * Done.
+ * Done. A move past the list's first or last place is disabled, because its
+ * key does nothing there.
  */
-function ListReorderModeHint({
+export function ListReorderModeHint({
   controller,
 }: {
   controller: ListReorderController;
@@ -2533,6 +2745,11 @@ function ListReorderModeHint({
   const target = useSyncExternalStore(
     controller.subscribeMode,
     () => controller.modeTarget,
+    () => null,
+  );
+  const ends = useSyncExternalStore(
+    controller.subscribeMode,
+    () => controller.modeEnds,
     () => null,
   );
   const layer = useLayer({mode: 'context'});
@@ -2571,14 +2788,21 @@ function ListReorderModeHint({
           hintRef.current = element;
           controller.setHintElement(element);
         }}
-        {...stylex.props(anchoredHintStyles.keys)}>
+        {...stylex.props(
+          anchoredHintStyles.keys,
+          // Half the keys' gap is each button's touch room toward the next.
+          // SYNC: hooks/anchoredHint.tsx keys gap.
+          touchHitAreaStyles.inlineGroupSpacing1,
+        )}>
         <HintButton
           label={t('@astryx.list.reorderMoveUp')}
+          isDisabled={ends === 'first' || ends === 'only'}
           onPress={() => controller.step(target, -1)}>
           <Kbd keys="up" aria-hidden />
         </HintButton>
         <HintButton
           label={t('@astryx.list.reorderMoveDown')}
+          isDisabled={ends === 'last' || ends === 'only'}
           onPress={() => controller.step(target, 1)}>
           <Kbd keys="down" aria-hidden />
         </HintButton>
@@ -2596,7 +2820,11 @@ export const listReorderEngine: ListReorderEngine = {
   createSession: (getList, hintId, rows) =>
     new ListReorderController(getList, hintId, rows),
   start: (options, key) => {
-    const sessions = sessionsByOptions.get(options) ?? [];
+    // A container an app removed without detaching it stays registered;
+    // `start` passes over it.
+    const sessions = (sessionsByOptions.get(options) ?? []).filter(
+      session => session.isConnected,
+    );
     if (sessions.length > 1) {
       devWarn(
         'createReorderable',

@@ -247,7 +247,10 @@ describe('SideNav rail motion (component:SideNav FR6, component:AppShell FR17)',
     );
     expect(slide.keyframes[0].translate).toBe(`${EXPANDED - COLLAPSED}px 0px`);
     expect(slide.keyframes.at(-1)?.translate).toBe('0px 0px');
-    // Every part plays on one clock.
+    // Every part plays on one clock, from the first frame after the task.
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => resolve());
+    });
     const starts = new Set(recorded.map(entry => entry.animation.startTime));
     expect(starts).toEqual(new Set([1000]));
     const durations = new Set(recorded.map(entry => entry.options.duration));
@@ -559,12 +562,18 @@ describe('SideNav rail motion (component:SideNav FR6, component:AppShell FR17)',
     expect(railWidth()).toBe(COLLAPSED);
   });
 
-  it('changes at once under Reduce Motion with a fine pointer (design:reduced-motion DR3)', async () => {
+  it('only cross-fades under Reduce Motion with a fine pointer too (design:reduced-motion DR3)', async () => {
     media['(prefers-reduced-motion: reduce)'] = true;
     render(<Shell />);
     await toggle();
-    expect(recorded).toEqual([]);
-    expect(copies()).toEqual([]);
+    expect(recorded.length).toBeGreaterThan(0);
+    for (const entry of recorded) {
+      for (const frame of entry.keyframes) {
+        expect(Object.keys(frame).filter(key => key !== 'offset')).toEqual([
+          'opacity',
+        ]);
+      }
+    }
   });
 
   it('only cross-fades under Reduce Motion with a coarse pointer (design:reduced-motion DR2)', async () => {

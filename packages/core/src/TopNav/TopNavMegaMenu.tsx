@@ -66,6 +66,7 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // =============================================================================
 // Styles
 // =============================================================================
@@ -80,7 +81,7 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-element'],
     fontSize: typeScaleVars['--text-label-size'],
     lineHeight: typeScaleVars['--text-label-leading'],
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-normal'],
     color: colorVars['--color-text-secondary'],
     textDecoration: 'none',
     cursor: {
@@ -116,24 +117,26 @@ const styles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevronOpen: {
     transform: 'rotate(180deg)',
   },
   // Animation styles applied to the layer's popover element. Under
-  // `prefers-reduced-motion: reduce` the panel never rises (design:reduced-motion
-  // DR1): on a touch screen it cross-fades, 200 ms on easeInOut whatever the
-  // theme's duration (DR2, DR4), and with a mouse it opens and closes at once
-  // (DR3).
+  // `prefers-reduced-motion: reduce` the panel never rises: on every pointer
+  // it cross-fades, 200 ms on easeInOut whatever the theme's duration.
   panelAnimation: {
     opacity: {
       default: 0,
       ':popover-open': 1,
     },
     transform: {
-      default: 'translateY(-4px)',
+      // A theme that reduces motion for everyone zeroes the offset.
+      default: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
       ':popover-open': 'translateY(0)',
       '@media (prefers-reduced-motion: reduce)': 'none',
     },
@@ -143,25 +146,23 @@ const styles = stylex.create({
     },
     transitionDuration: {
       default: durationVars['--duration-medium-min'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '200ms',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '200ms',
     },
     transitionTimingFunction: {
       default: easeVars['--ease-standard'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         'cubic-bezier(0.42, 0, 0.58, 1)',
     },
     transitionBehavior: 'allow-discrete',
     '@starting-style': {
       opacity: 0,
-      transform: 'translateY(-4px)',
+      transform: `translateY(calc(-4px * ${reducedMotionTransform.factor}))`,
     },
   },
   // Clamp the anchored layer to the space available below the nav so a tall
-  // menu never runs off the bottom of the viewport. The layer is positioned
-  // with position-area: self-block-end, so its containing block spans from
-  // the nav's block-end to the viewport edge — 100% is exactly that space.
+  // menu never runs off the bottom of the viewport. The layer's insets span
+  // from the nav's block-end to the viewport edge, so `stretch` is exactly
+  // that space less the layer's clearance and gutter margins.
   // The layer is a flex column so panelContainer can shrink and scroll its
   // own content, keeping the surface radius/shadow static at the edges.
   // Internal scroll is a stopgap until the mobile bottom-sheet lands.
@@ -171,7 +172,7 @@ const styles = stylex.create({
       ':popover-open': 'flex',
     },
     flexDirection: 'column',
-    maxHeight: `calc(100% - ${spacingVars['--spacing-3']})`,
+    maxHeight: stylex.firstThatWorks('stretch', '-webkit-fill-available'),
   },
   // Visual styles for the panel content container.
   panelContainer: {
@@ -242,7 +243,10 @@ const styles = stylex.create({
     height: '1em',
     fontSize: 'inherit',
     transitionProperty: 'transform',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   drawerChevronExpanded: {

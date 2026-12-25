@@ -35,12 +35,15 @@ import {NumberInput} from '../NumberInput';
 import {Selector} from '../Selector';
 import {Text} from '../Text';
 import {useAnnounce} from '../hooks/useAnnounce';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {focusForLastInput} from '../utils/focusReturn';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
+import {useTouchHitArea} from '../utils/touchHitArea';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
-import {mergeProps, rtlStyles} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
 import type {BaseProps} from '../BaseProps';
 import type {LinkComponentType} from '../Link/types';
 import {themeProps} from '../utils/themeProps';
@@ -51,6 +54,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Pagination/Pagination.generated';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 registerEnglishFallback(english);
 
@@ -107,12 +111,13 @@ export interface PaginationProps extends Omit<
 
   // --- Data shape (provide one) ---
   /**
-   * Total number of items. Used to calculate page count.
-   * Takes precedence over totalPages if both provided.
+   * Total number of items. Used to calculate the page count when totalPages
+   * is not given.
    */
   totalItems?: number;
   /**
    * Total number of pages. Use when you know page count but not item count.
+   * Takes precedence over totalItems if both are given.
    */
   totalPages?: number;
   /**
@@ -234,12 +239,14 @@ const styles = stylex.create({
     minHeight: sizeVars['--size-element-md'],
     color: colorVars['--color-text-secondary'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     userSelect: 'none',
   },
   ellipsisSm: {
     minWidth: sizeVars['--size-element-sm'],
     minHeight: sizeVars['--size-element-sm'],
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   infoText: {
     display: 'flex',
@@ -252,6 +259,7 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-1'],
   },
   dot: {
+    position: 'relative',
     width: spacingVars['--spacing-2'],
     height: spacingVars['--spacing-2'],
     borderWidth: 0,
@@ -264,7 +272,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   dotSm: {
@@ -291,18 +302,22 @@ const styles = stylex.create({
   inputLabel: {
     color: colorVars['--color-text-secondary'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     userSelect: 'none',
   },
   inputLabelSm: {
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   inputTotal: {
     color: colorVars['--color-text-secondary'],
     fontSize: typeScaleVars['--text-label-size'],
+    lineHeight: typeScaleVars['--text-label-leading'],
     userSelect: 'none',
   },
   inputTotalSm: {
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
   },
   pageSizeSelector: {
     display: 'flex',
@@ -400,9 +415,29 @@ function navigatesHere(event: React.MouseEvent<HTMLElement>): boolean {
  * Button replaces the element when the control starts or stops being a link.
  * The new element takes the focus.
  */
-function PaginationButton(props: React.ComponentProps<typeof Button>) {
+function PaginationButton({
+  isCurrent = false,
+  rowEnd,
+  ...props
+}: React.ComponentProps<typeof Button> & {
+  isCurrent?: boolean;
+  rowEnd?: 'first' | 'last';
+}) {
   const ref = useFocusAcrossSwap<HTMLButtonElement>();
-  return <Button {...props} ref={ref} />;
+  return (
+    <Button
+      {...props}
+      {...themeProps('pagination-item', {
+        selected: isCurrent ? 'selected' : null,
+        // A theme that joins the controls into one strip reads the row's ends
+        // here. A control with a tooltip renders its layer after it in the
+        // row, so `:last-child` can miss the last control.
+        first: rowEnd === 'first' ? 'first' : null,
+        last: rowEnd === 'last' ? 'last' : null,
+      })}
+      ref={ref}
+    />
+  );
 }
 
 // =============================================================================
@@ -527,15 +562,19 @@ export function Pagination({
     listRef: dotsListRef,
     handleKeyDown: handleDotsKeyDown,
     handleFocus: handleDotsRovingFocus,
-  } = useListFocus<HTMLDivElement>({
+  } = useInternalListFocus<HTMLDivElement>({
     itemSelector: 'button',
     hasRovingTabIndex: true,
+    // The one Tab stop stays on the current page's dot, also while the arrows
+    // move focus through the dots in a toolbar without choosing a page.
+    tabStopOrder: orderDotsTabStop,
     wrap: true,
     orientation: 'horizontal',
   });
   // The click's focus takes the ring of the dots' own document's last input.
   const {ref: modalityRef} = useInteractionModalityTracking();
   const dotsRef = useMergedRefs(dotsListRef, modalityRef);
+  const dotHitAreaRef = useTouchHitArea(variant === 'dots' && !isDisabled);
 
   const computedTotalPages =
     totalPagesProp ??
@@ -583,9 +622,11 @@ export function Pagination({
   // click that focuses it -- we select that dot's page. handleDotsRovingFocus
   // keeps the roving tab stop in sync. The current page is skipped so tabbing
   // into the group is a no-op.
-  const handleDotsFocus = (e: React.FocusEvent) => {
+  const handleDotsFocus = (e: React.FocusEvent<HTMLElement>) => {
     handleDotsRovingFocus(e);
-    if (isDisabled) {
+    // In a toolbar the arrow keys only move focus, through the dots and out to
+    // the toolbar's next control. Space, Enter or a click selects (onClick).
+    if (isDisabled || enclosingToolbar(e.currentTarget) != null) {
       return;
     }
     const focused = (e.target as HTMLElement | null)?.closest<HTMLElement>(
@@ -696,9 +737,9 @@ export function Pagination({
                   <span
                     key={`ellipsis-${previousPage}-${nextPage}`}
                     aria-hidden="true"
-                    {...stylex.props(
-                      styles.ellipsis,
-                      isSm && styles.ellipsisSm,
+                    {...mergeProps(
+                      themeProps('pagination-ellipsis'),
+                      stylex.props(styles.ellipsis, isSm && styles.ellipsisSm),
                     )}>
                     …
                   </span>
@@ -717,6 +758,7 @@ export function Pagination({
                   {...controlProps(item, true)}
                   isDisabled={isDisabled}
                   aria-current={isActive ? 'page' : undefined}
+                  isCurrent={isActive}
                   xstyle={isActive && styles.activePage}>
                   {item}
                 </PaginationButton>
@@ -767,7 +809,10 @@ export function Pagination({
         return (
           <div
             ref={dotsRef}
-            {...stylex.props(styles.dotsContainer)}
+            {...stylex.props(
+              styles.dotsContainer,
+              touchHitAreaStyles.inlineGroupSpacing1,
+            )}
             // The dots already behave as an APG radio group (one Tab stop,
             // arrows, Home/End, selection follows focus), so they expose its
             // roles: a reader announces "Page 3, 3 of 7".
@@ -780,6 +825,7 @@ export function Pagination({
               return (
                 <button
                   key={i + 1}
+                  ref={dotHitAreaRef}
                   type="button"
                   role="radio"
                   data-page={i + 1}
@@ -793,13 +839,24 @@ export function Pagination({
                   // maintains it as focus and the active page move.
                   tabIndex={isActive ? 0 : -1}
                   // Focus selects the page (handleDotsFocus). The click focuses
-                  // the dot, with the ring the last input calls for.
-                  onClick={e => focusForLastInput(e.currentTarget)}
+                  // the dot, with the ring the last input calls for. In a
+                  // toolbar focus does not select, so the click (and Space or
+                  // Enter) does.
+                  onClick={e => {
+                    focusForLastInput(e.currentTarget);
+                    if (
+                      !isDisabled &&
+                      !isActive &&
+                      enclosingToolbar(e.currentTarget) != null
+                    ) {
+                      handlePageChange(i + 1);
+                    }
+                  }}
                   // A press must not choose a page before release. Sliding off
                   // takes it back. So the press does not focus the dot.
                   onMouseDown={e => e.preventDefault()}
-                  // Disabled dots stay focusable (spec:AST-085 FR1); the page
-                  // only follows focus while enabled (handleDotsFocus).
+                  // Disabled dots stay focusable; the page only follows focus
+                  // while enabled (handleDotsFocus).
                   aria-disabled={isDisabled || undefined}
                   {...mergeProps(
                     themeProps('pagination-dot', {
@@ -808,6 +865,8 @@ export function Pagination({
                     }),
                     focusOutlineProps.focusVisible(
                       styles.dot,
+                      !isDisabled && touchHitAreaStyles.layer,
+                      !isDisabled && touchHitAreaStyles.member,
                       isSm && styles.dotSm,
                       isActive && styles.dotActive,
                       isDisabled && styles.dotDisabled,
@@ -920,7 +979,10 @@ export function Pagination({
         </div>
       )}
       <div
-        {...stylex.props(styles.controls)}
+        {...mergeProps(
+          themeProps('pagination-list', {variant, size}),
+          stylex.props(styles.controls),
+        )}
         // A key or pointer press can arrive before that task. The click that
         // it starts counts from the current page too.
         onKeyDownCapture={countFromCurrentPage}
@@ -941,6 +1003,7 @@ export function Pagination({
             {...controlProps(1, hasPrevious)}
             isDisabled={isDisabled || !hasPrevious}
             isIconOnly
+            rowEnd="first"
             xstyle={variant === 'compact' && styles.compactFirst}
           />
         )}
@@ -960,6 +1023,7 @@ export function Pagination({
           {...controlProps(clampPage(linkPage - step), hasPrevious)}
           isDisabled={isDisabled || !hasPrevious}
           isIconOnly
+          rowEnd={showFirstLast ? undefined : 'first'}
         />
 
         {renderIndicator()}
@@ -979,6 +1043,7 @@ export function Pagination({
           {...controlProps(clampPage(linkPage + step), hasNext)}
           isDisabled={isDisabled || !hasNext}
           isIconOnly
+          rowEnd={showFirstLast ? undefined : 'last'}
         />
 
         {showFirstLast && (
@@ -997,6 +1062,7 @@ export function Pagination({
             {...controlProps(computedTotalPages ?? optimisticPage, hasNext)}
             isDisabled={isDisabled || !hasNext}
             isIconOnly
+            rowEnd="last"
             xstyle={variant === 'compact' && styles.compactLast}
           />
         )}
@@ -1006,3 +1072,17 @@ export function Pagination({
 }
 
 Pagination.displayName = 'Pagination';
+
+/**
+ * The dots' Tab stop order: the current page's dot first, else every dot in
+ * order.
+ */
+function orderDotsTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
+  const dots = Array.from(
+    list.querySelectorAll<HTMLElement>('button[data-page]'),
+  );
+  const current = dots.find(dot => dot.getAttribute('aria-checked') === 'true');
+  return current == null
+    ? dots
+    : [current, ...dots.filter(dot => dot !== current)];
+}

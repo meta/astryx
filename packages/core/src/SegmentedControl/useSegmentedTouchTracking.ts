@@ -8,7 +8,8 @@
  *   the control is enabled
  * @output useSegmentedTouchTracking (a press of any pointer, landing to
  *   lift, and its ClickWait), and segmentTargetAt, measureSegments,
- *   measureLiftArea and liftTargetAt, the segment a pointer counts for
+ *   measureLiftArea, liftTargetAt and createSegmentLiftTarget, the segment a
+ *   pointer counts for
  * @position Internal to SegmentedControl; drives useSegmentedSelectionMotion.ts
  *
  * SYNC: When modified, update:
@@ -22,13 +23,18 @@ import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
 import {usePressTracker} from '../gestures/usePressTracker';
 import {
   createActionGroupTracker,
-  type ActionGroupTarget,
   type ActionGroupTracker,
+  type ActionGroupTrackerOptions,
 } from '../hooks/actionGroupTracker';
 import {lockSelection} from '../gestures/selectionLock';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {awaitBrowserClick, clickForLift} from '../utils/browserClickWait';
-import {HIT_INSET_PROPERTIES, type HitInsets} from '../utils/hitArea';
+import {isCoarsePointer} from '../utils/coarsePointer';
+import {
+  resolveHitTarget,
+  touchTargetRect,
+  type HitRect,
+} from '../utils/hitArea';
 import {armClickGuard} from '../utils/clickGuard';
 import {cancelPress} from '../utils/pressFeedback';
 import {
@@ -61,15 +67,31 @@ export interface SegmentSpan {
   readonly element: HTMLElement;
   readonly left: number;
   readonly right: number;
+  /** The box's top and bottom, when measured. */
+  readonly top?: number;
+  readonly bottom?: number;
+  /** The box grown by the segment's touch hit band, when measured. */
+  readonly band?: ControlBounds;
 }
 
-/** Every segment of `track`, disabled ones included, measured once. */
+/**
+ * Every segment of `track`, disabled ones included, measured once. Under a
+ * coarse pointer each also has its touch band: its box grown toward 44 px.
+ */
 export function measureSegments(track: HTMLElement): SegmentSpan[] {
+  const hasBands = isCoarsePointer(track.ownerDocument.defaultView);
   return Array.from(
     track.querySelectorAll<HTMLElement>(SEGMENT_SELECTOR),
     element => {
       const rect = element.getBoundingClientRect();
-      return {element, left: rect.left, right: rect.right};
+      return {
+        element,
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        band: hasBands ? touchTargetRect(rect) : undefined,
+      };
     },
   );
 }
@@ -112,56 +134,111 @@ export function segmentTargetAt(
 }
 
 /**
+ * The segment whose box is nearest `finger`, when its touch band holds the
+ * finger (`resolveHitTarget`, the rule ButtonGroup and AlertDialog also use).
+ */
+function nearestBandHolding(
+  finger: {x: number; y: number},
+  segments: ReadonlyArray<SegmentSpan>,
+): SegmentSpan | undefined {
+  const boxes: HitRect[] = [];
+  const banded: SegmentSpan[] = [];
+  for (const segment of segments) {
+    const {band, left, right, top, bottom} = segment;
+    if (band == null || top == null || bottom == null) {
+      continue;
+    }
+    boxes.push({left, top, right, bottom});
+    banded.push(segment);
+  }
+  const index = resolveHitTarget(finger.x, finger.y, boxes);
+  return index === -1 ? undefined : banded[index];
+}
+
+/**
  * The segment a lift at viewport (`x`, `y`) commits: inside any box of the
- * control's lift `area`, the one `segmentTargetAt` counts it for; outside
- * them, none. The tracker counts a held pointer on the control's center line,
- * so a press never lands outside.
+ * control's lift `area`, the segment whose own box holds the `finger`, else
+ * the one whose box is nearest it when its touch band holds it, else the one
+ * `segmentTargetAt` counts (`x`, `y`) for; outside them, none. The
+ * tracker passes (`x`, `y`) on the control's center line, so a press never
+ * lands outside and a drift off the control keeps its horizontal position.
+ * `finger` is where the pointer really is (it defaults to (`x`, `y`)): the
+ * own-box test on it keeps a tap on its segment when a caller's style wraps
+ * the segments onto more than one row.
  */
 export function liftTargetAt(
   x: number,
   y: number,
   area: ReadonlyArray<ControlBounds>,
   segments: ReadonlyArray<SegmentSpan>,
+  finger: {readonly x: number; readonly y: number} = {x, y},
 ): HTMLElement | null {
   const isInside = area.some(
     box => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
   );
-  return isInside ? segmentTargetAt(x, segments) : null;
+  if (!isInside) {
+    return null;
+  }
+  const holds = (box: ControlBounds) =>
+    finger.x >= box.left &&
+    finger.x <= box.right &&
+    finger.y >= box.top &&
+    finger.y <= box.bottom;
+  // A segment's own box comes first. Then, when a touch band holds the
+  // finger, the nearest box. So a band never takes a press on a neighbor.
+  const under =
+    segments.find(
+      ({left, right, top, bottom}) =>
+        top != null && bottom != null && holds({left, right, top, bottom}),
+    ) ?? nearestBandHolding(finger, segments);
+  if (under != null) {
+    return isDisabled(under.element) ? null : under.element;
+  }
+  return segmentTargetAt(x, segments);
 }
 
 const NO_AREA: ReadonlyArray<ControlBounds> = [];
 
-/** A measured hit inset on `element`, px (0 when none is written). */
-function hitInset(element: HTMLElement, side: keyof HitInsets): number {
-  const value = Number.parseFloat(
-    element.style.getPropertyValue(HIT_INSET_PROPERTIES[side]),
-  );
-  return Number.isFinite(value) ? value : 0;
+/**
+ * The tracker options that pick the segment a lift commits: `onMove` keeps
+ * the pointer's own position, which the tracker reports before it moves the
+ * point onto the control's center line, and `resolveTarget` runs
+ * `liftTargetAt` with both.
+ */
+export function createSegmentLiftTarget(
+  area: () => ReadonlyArray<ControlBounds>,
+  segments: () => ReadonlyArray<SegmentSpan>,
+): Pick<ActionGroupTrackerOptions, 'onMove' | 'resolveTarget'> {
+  let finger: {x: number; y: number} | null = null;
+  return {
+    onMove: (x, y) => {
+      finger = {x, y};
+    },
+    resolveTarget: (x, y) =>
+      liftTargetAt(x, y, area(), segments(), finger ?? {x, y}),
+  };
 }
 
 /**
- * The boxes a lift may commit in: the control's own box, and each segment's
- * box grown by its own touch hit band (utils/hitArea), so a tap on a band
- * selects its segment. Each band is kept apart: a band a neighbor clamped
- * stays clamped, though another segment's band reaches further. Under a fine
- * pointer no band is written, and the segments sit inside the control's box.
+ * The boxes a lift may commit in: the control's own box, and under a coarse
+ * pointer each segment's box grown toward 44 px, as its touch band grows, so
+ * a tap on a band selects its segment. Between segments the grown boxes
+ * overlap inside the control's box, where `segmentTargetAt` splits the gap.
+ * Under a fine pointer the segments sit inside the control's box.
  */
 export function measureLiftArea(
   track: HTMLElement,
   segments: ReadonlyArray<SegmentSpan>,
 ): ReadonlyArray<ControlBounds> {
   const {left, top, right, bottom} = track.getBoundingClientRect();
+  if (!isCoarsePointer(track.ownerDocument.defaultView)) {
+    return [{left, top, right, bottom}];
+  }
   return [
     {left, top, right, bottom},
-    ...segments.map(({element}) => {
-      const box = element.getBoundingClientRect();
-      return {
-        left: box.left - hitInset(element, 'left'),
-        top: box.top - hitInset(element, 'top'),
-        right: box.right + hitInset(element, 'right'),
-        bottom: box.bottom + hitInset(element, 'bottom'),
-      };
-    }),
+    ...segments.map(({element}) =>
+      touchTargetRect(element.getBoundingClientRect()),
+    ),
   ];
 }
 
@@ -199,6 +276,12 @@ export function useSegmentedTouchTracking(
   /** The lift area as the finger found it. */
   const areaRef = useRef<ReadonlyArray<ControlBounds>>(NO_AREA);
   const trackerRef = useRef<ActionGroupTracker | null>(null);
+  const [liftTarget] = useState(() =>
+    createSegmentLiftTarget(
+      () => areaRef.current,
+      () => segmentsRef.current,
+    ),
+  );
   const tracker = (trackerRef.current ??= createActionGroupTracker(() => ({
     roots: () => [trackRef.current],
     itemSelector: SEGMENT_SELECTOR,
@@ -219,11 +302,7 @@ export function useSegmentedTouchTracking(
       }
       motion.cancel();
     },
-    resolveTarget: (
-      x: number,
-      y: number,
-      _targets: ReadonlyArray<ActionGroupTarget>,
-    ) => liftTargetAt(x, y, areaRef.current, segmentsRef.current),
+    ...liftTarget,
     onActivated: (item, cancelled) => {
       const track = trackRef.current;
       const value = item.dataset.value;
