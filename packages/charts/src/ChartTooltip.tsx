@@ -58,6 +58,7 @@ import {
   useChart,
 } from './ChartContext';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
+import {groupedStacks} from './stackSections';
 import {
   deriveTooltipSeriesValues,
   hasMultiplePrimarySeries,
@@ -852,10 +853,18 @@ export function ChartTooltip({
   const datum = activeIndex != null ? data[activeIndex] : undefined;
   const xValue = datum?.[xKey];
 
+  // Count only the series this tooltip shows.
+  const stacks = useMemo(() => groupedStacks(series), [series]);
   const seriesValues = useMemo(
     () =>
-      deriveTooltipSeriesValues(rowSeries, datum, resolvedKeys, textContext),
-    [rowSeries, datum, resolvedKeys, textContext],
+      deriveTooltipSeriesValues(
+        rowSeries,
+        datum,
+        resolvedKeys,
+        textContext,
+        stacks,
+      ),
+    [rowSeries, datum, resolvedKeys, textContext, stacks],
   );
   // A custom render shows its own heading, so the x format does not run.
   const xText = useMemo(
