@@ -2,11 +2,12 @@
 
 /**
  * @file dataTokens.stylex.ts
- * @input None (canonical data-color token definitions)
+ * @input None (canonical data-token definitions)
  * @output dataVars, DataTokenName
  * @position Public StyleX data-token source; generates the plain JS compatibility view
  *
- * This is the single source of truth for Astryx data-color names and defaults.
+ * This is the single source of truth for Astryx data-token names and defaults:
+ * 56 colors and one emphasis opacity.
  * Run `pnpm generate:data-tokens` after editing the static defaults object.
  */
 
@@ -82,9 +83,13 @@ const dataTokenDefaults = {
   '--color-data-gray-3': 'light-dark(#AFB9C4, #B2B8BE)',
   '--color-data-gray-2': 'light-dark(#CCD3DB, #D0D3D6)',
   '--color-data-gray-1': 'light-dark(#F1F4F7, #F2F4F6)',
+
+  // Emphasis: the opacity of a series that recedes while a reader
+  // highlights another series.
+  '--opacity-data-dimmed': '0.4',
 } as const;
 
-/** Public StyleX data-color variables. The complete 56-token group is atomic. */
+/** Public StyleX data variables. The complete 57-token group is atomic. */
 export const dataVars = stylex.defineVars(dataTokenDefaults);
 
 export type DataTokenName = keyof typeof dataTokenDefaults;

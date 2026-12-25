@@ -10,14 +10,18 @@ import {
 } from './generate-data-tokens.mjs';
 
 describe('generate-data-tokens', () => {
-  it('requires one complete 56-token canonical object', () => {
+  it('requires one complete 57-token canonical object', () => {
     const source = `const dataTokenDefaults = {\n${Array.from(
       {length: 56},
       (_, index) =>
         `  '--color-data-probe-${index}': 'light-dark(#000, #fff)',`,
-    ).join('\n')}\n} as const;`;
+    ).join('\n')}\n  '--opacity-data-probe': '0.4',\n} as const;`;
 
-    expect(parseDataTokenDefaults(source)).toHaveLength(56);
+    expect(parseDataTokenDefaults(source)).toHaveLength(57);
+    expect(parseDataTokenDefaults(source).at(-1)).toEqual([
+      '--opacity-data-probe',
+      '0.4',
+    ]);
     expect(() =>
       parseDataTokenDefaults(
         source.replace(
@@ -25,7 +29,7 @@ describe('generate-data-tokens', () => {
           '',
         ),
       ),
-    ).toThrow('Expected 56 data tokens, found 55');
+    ).toThrow('Expected 57 data tokens, found 56');
   });
 
   it('keeps the checked-in compatibility view in sync', () => {
@@ -43,5 +47,6 @@ describe('generate-data-tokens', () => {
     expect(generated).toContain(
       "'--color-data-categorical-green': 'light-dark(#0B991F, #0B991F)'",
     );
+    expect(generated).toContain("'--opacity-data-dimmed': '0.4'");
   });
 });

@@ -66,6 +66,7 @@ export const dataTokenDefaults = {
   '--color-data-gray-3': 'light-dark(#AFB9C4, #B2B8BE)',
   '--color-data-gray-2': 'light-dark(#CCD3DB, #D0D3D6)',
   '--color-data-gray-1': 'light-dark(#F1F4F7, #F2F4F6)',
+  '--opacity-data-dimmed': '0.4',
 } as const;
 
 export type DataTokenName = keyof typeof dataTokenDefaults;

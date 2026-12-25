@@ -85,9 +85,6 @@ contract does not claim token-granular pruning that the compiler does not provid
   and default values. It contains the static object literal consumed by
   `stylex.defineVars()` and exports the public `dataVars` object.
 
-  FR1 gap: `dataTokens.stylex.ts` defines the 56 data colors and no
-  `--opacity-data-dimmed`.
-
   Generation MUST read that `.stylex.ts` source and produce:
 
   1. the existing plain `dataTokenDefaults` compatibility view without importing
