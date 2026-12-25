@@ -46,6 +46,10 @@ committed.
 ## Layout
 
 - `build.mjs` — the build step (Node only).
+- `explorer.mjs` — the device explorer's resolver in Node: facets, the
+  floor, and pairing through the pairing table and the axes. It writes the
+  sandbox explorer's table without Rust, and `explorer.test.mjs` holds it to
+  the same oracle grid as the crate's parity test.
 - `generator/` — the Rust crate (no dependencies): `device` (facets),
   `resolve` (floor and pairing), `gen` (render trees), `modules` (one
   statechart per module), `coverage`, `explorer` (the device explorer's

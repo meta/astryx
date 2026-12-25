@@ -85,7 +85,7 @@ export default function DeviceExplorerPage() {
         <Banner
           status="warning"
           title="Device data is not generated"
-          description="Install Rust and run pnpm -F @astryxdesign/sandbox generate."
+          description="Run pnpm -F @astryxdesign/sandbox generate."
         />
       )}
     </VStack>
