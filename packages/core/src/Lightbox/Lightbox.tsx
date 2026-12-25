@@ -162,15 +162,6 @@ function isCustomItem(entry: LightboxItem): entry is LightboxCustomItem {
   return entry.type === 'custom';
 }
 
-// Marks a custom item's box. Keys and drags that start inside it stay the
-// content's own.
-const CUSTOM_CONTENT_SELECTOR = '[data-lightbox-custom]';
-function isInCustomContent(target: unknown): boolean {
-  return (
-    target instanceof Element && target.closest(CUSTOM_CONTENT_SELECTOR) != null
-  );
-}
-
 export interface LightboxProps extends BaseProps<HTMLDialogElement> {
   /** Ref forwarded to the root dialog element */
   ref?: React.Ref<HTMLDialogElement>;
@@ -1255,6 +1246,25 @@ export function Lightbox({
     () => (Array.isArray(media) ? media : [media]),
     [media],
   );
+  // Whether an event starts inside a custom item's content, found from the
+  // item index of its page. Keys and drags that start there stay the
+  // content's own.
+  const isInCustomContent = useCallback(
+    (target: unknown) => {
+      if (!(target instanceof Element)) {
+        return false;
+      }
+      const page = target
+        .closest('[data-lightbox-page-media]')
+        ?.closest('[data-lightbox-page]');
+      if (page == null || page.parentElement !== trackRef.current) {
+        return false;
+      }
+      const item = mediaArray[Number(page.getAttribute('data-lightbox-page'))];
+      return item != null && isCustomItem(item);
+    },
+    [mediaArray],
+  );
   // Every item is a page of the track, a single photo too, so its photo and
   // caption sit as a gallery page's do. Only paging needs more than one item.
   const isGallery = mediaArray.length > 1;
@@ -2244,7 +2254,9 @@ export function Lightbox({
     const media =
       sized(page?.querySelector('[data-lightbox-page-media] > img')) ??
       sized(page?.querySelector('[data-lightbox-page-media] > video')) ??
-      sized(page?.querySelector(CUSTOM_CONTENT_SELECTOR));
+      (currentItem != null && isCustomItem(currentItem)
+        ? sized(page?.querySelector('[data-lightbox-page-media] > div'))
+        : null);
     const caption = sized(page?.querySelector('[data-lightbox-caption]'));
     const boxes = [media, caption].filter((r): r is DOMRect => r != null);
     const inRows = (r: DOMRect | null) =>
@@ -2352,7 +2364,7 @@ export function Lightbox({
         }
       }
     },
-    [isZoomTarget, stage, goToPrev, goToNext],
+    [isZoomTarget, stage, goToPrev, goToNext, isInCustomContent],
   );
 
   // Enter/Space on the focused zoom button toggles zoom. Keys from a child
@@ -2417,11 +2429,7 @@ export function Lightbox({
 
   const renderMedia = (item: LightboxItem, isCurrent: boolean) => {
     if (isCustomItem(item)) {
-      return (
-        <div data-lightbox-custom="" {...stylex.props(styles.customContent)}>
-          {item.content}
-        </div>
-      );
+      return <div {...stylex.props(styles.customContent)}>{item.content}</div>;
     }
     const {src, alt, type: kind = 'image'} = item;
     return kind === 'video' ? (

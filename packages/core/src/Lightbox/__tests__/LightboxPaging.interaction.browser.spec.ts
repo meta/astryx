@@ -823,7 +823,7 @@ test("a drag that starts on custom content stays the content's; a drag beside it
   await waitForRest(track);
   expect(await counter()).toBe('2 / 3');
   const card = await dialog
-    .locator('[data-current] [data-lightbox-custom]')
+    .locator('[data-current] [data-lightbox-page-media] > div')
     .boundingBox();
   if (card == null) {
     throw new Error('no custom content');

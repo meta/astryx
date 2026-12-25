@@ -12,6 +12,10 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {Lightbox, useLightbox} from '@astryxdesign/core/Lightbox';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Slider} from '@astryxdesign/core/Slider';
+import {Button} from '@astryxdesign/core/Button';
+import {Card} from '@astryxdesign/core/Card';
+import {Heading, Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/VStack';
 import {SAMPLE_IMAGES} from './assets/samples/samples';
 
 const meta: Meta<typeof Lightbox> = {
@@ -1242,25 +1246,23 @@ export const MixedGallery: Story = {
         type: 'custom' as const,
         label: 'Interactive card',
         content: (
-          <div
-            style={{
-              width: 'min(70vw, 720px)',
-              padding: 32,
-              background: '#ffffff',
-              color: '#111827',
-              borderRadius: 12,
-              textAlign: 'center',
-            }}>
-            <h2 style={{marginTop: 0}}>Custom slide</h2>
-            <p>Use arrow keys in these controls without changing slides.</p>
-            <TextInput
-              label="Preview title"
-              value={title}
-              onChange={setTitle}
-            />
-            <Slider label="Volume" value={volume} onChange={setVolume} />
-            <button onClick={() => alert('Interactive!')}>Click me</button>
-          </div>
+          // A themed Card: inside the viewer's dark media theme, its surface
+          // and the controls' text take the same theme, so the text reads.
+          <Card width="min(70vw, 720px)" padding={6}>
+            <VStack gap={3}>
+              <Heading level={2}>Custom slide</Heading>
+              <Text>
+                Use arrow keys in these controls without changing slides.
+              </Text>
+              <TextInput
+                label="Preview title"
+                value={title}
+                onChange={setTitle}
+              />
+              <Slider label="Volume" value={volume} onChange={setVolume} />
+              <Button label="Click me" onClick={() => alert('Interactive!')} />
+            </VStack>
+          </Card>
         ),
         caption: 'A custom slide between images',
       },

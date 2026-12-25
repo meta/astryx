@@ -2128,6 +2128,26 @@ describe('Lightbox', () => {
         expect(onIndexChange).not.toHaveBeenCalled();
       });
 
+      it("runs the consumer's onKeyDown before the gallery shortcut, which still runs when not prevented", () => {
+        const calls: string[] = [];
+        const onIndexChange = vi.fn(() => calls.push('page'));
+        render(
+          <Lightbox
+            isOpen
+            onOpenChange={() => {}}
+            onKeyDown={() => calls.push('consumer')}
+            onIndexChange={onIndexChange}
+            media={[
+              {src: '/a.jpg', alt: 'A'},
+              {src: '/b.jpg', alt: 'B'},
+            ]}
+          />,
+        );
+        fireEvent.keyDown(screen.getByRole('dialog'), {key: 'ArrowRight'});
+        expect(calls).toEqual(['consumer', 'page']);
+        expect(onIndexChange).toHaveBeenCalledWith(1);
+      });
+
       it('keeps both gallery shortcuts on the dialog and gallery chrome', () => {
         const onIndexChange = vi.fn();
         render(
