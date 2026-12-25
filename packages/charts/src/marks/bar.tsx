@@ -86,7 +86,7 @@ export function cornerRadius(
   if (!Number.isFinite(themeRadius)) {
     return 0;
   }
-  // Band arithmetic can leave a whole-pixel bar a hair narrower, such as
+  // Band arithmetic can make a whole-pixel bar slightly narrower, such as
   // 7.999999999999999 px. The margin keeps that bar's radius at its whole pixel.
   return Math.floor(Math.min(Math.max(0, themeRadius), cap) + 1e-9);
 }
@@ -171,9 +171,9 @@ function BarPaths({
   radius,
   barWidth,
 }: BarPathsProps) {
-  // Until the probe is read, the series draws only the probe. The read runs
-  // when the probe attaches, before the browser paints, so the first frame
-  // with bars already has the theme's corners.
+  // Until the probe is read, a series without its own radius draws only the
+  // probe. The read runs when the probe attaches, before the browser paints,
+  // so the first frame with bars already has the theme's corners.
   const themed = !(typeof radius === 'number' && Number.isFinite(radius));
   const {value: innerRadius, probeRef} = useProbeMetric<number | undefined>(
     undefined,
