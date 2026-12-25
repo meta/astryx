@@ -59,7 +59,7 @@ export default {
         criterion: '1.4.3 Contrast (Minimum)',
         requirement: '4.5:1',
         description:
-          'Each band of every ramp takes --color-on-light or --color-on-dark text, in wrapped and truncated cells. With the default tokens, that text reaches 4.5:1 on every band in light and dark mode; the lowest pair is 4.70:1 (white on pink 4 and shamrock 4). A theme that sets its own ramp colors, or softens --color-on-light or --color-on-dark, can fall below 4.5:1 on middle bands: in the Neutral theme, band 4 of the orange, teal and yellow ramps measures 3.3:1 to 3.7:1. Check the bands you use against your theme.',
+          'In browsers that support CSS contrast-color(), the resolved band color determines the text color, including on truncated values. Older browsers use --color-on-light or --color-on-dark for each band. This fallback reaches 4.5:1 with Core defaults, but custom ramps or text tokens can reduce contrast. Check your theme in browsers without contrast-color().',
         states: ['light mode', 'dark mode'],
       },
       {

@@ -105,11 +105,12 @@ describe('useTableHeatmapColumns', () => {
     render(<HeatmapTable heat={SALES} textOverflow="truncate" />);
     const light = cellOf('North', 'sales');
     const dark = cellOf('Central', 'sales');
-    // Text reads --color-text-primary, so the cell sets it to its text colour.
+    // The truncated value must use its own band's resolved background.
+    // The browser suite checks the resulting color on the nested Text.
     expect(styleOf(light)).toContain(
-      'color-text-primary: var(--color-on-light)',
+      'contrast-color(var(--color-data-blue-1))',
     );
-    expect(styleOf(dark)).toContain('color-text-primary: var(--color-on-dark)');
+    expect(styleOf(dark)).toContain('contrast-color(var(--color-data-blue-5))');
     expect(within(dark).getByText('100')).not.toBe(dark);
   });
 

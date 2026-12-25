@@ -6,8 +6,8 @@
  * @input The built Lab/TableHeatmapColumns stories in real Chromium
  * @output Evidence that every heat cell's text reaches 4.5:1 on the color
  *   the cell shows, in light and dark mode, in a selected row, in a pinned
- *   column and in a windowed table whose cells truncate, with Core's default
- *   tokens (the Storybook theme `none`), the tokens the contrast holds for
+ *   column and in a windowed table whose cells truncate, with Core's base
+ *   tokens and the shipped Storybook themes
  * @position Browser binding for the heat cell contrast. The text color and
  *   the band come from resolved theme tokens, and a pinned cell paints the
  *   row's state on a layer over its base, so only a real engine shows the
@@ -44,9 +44,10 @@ async function openStory(
   page: Page,
   story: string,
   globals: string,
+  theme = 'none',
 ): Promise<void> {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=lab-tableheatmapcolumns--${story}&viewMode=story&globals=${globals};astryxTheme:none`,
+    `${storybook.origin}/iframe.html?id=lab-tableheatmapcolumns--${story}&viewMode=story&globals=${globals};astryxTheme:${theme}`,
     {waitUntil: 'load'},
   );
   await page.locator('#storybook-root tbody td').first().waitFor();
@@ -130,6 +131,30 @@ for (const [mode, globals] of [
         );
       }
     });
+
+    for (const theme of [
+      'neutral',
+      'stone',
+      'butter',
+      'chocolate',
+      'gothic',
+      'matcha',
+      'y2k',
+    ]) {
+      test(`the ${theme} theme keeps text readable on every band`, async ({
+        page,
+      }) => {
+        await openStory(page, 'ramps', globals, theme);
+        const cells = await readHeatCells(page);
+        expect(cells).toHaveLength(45);
+        for (const cell of cells) {
+          expect(
+            cell.ratio,
+            `${theme}: ${cell.text} on ${cell.background}`,
+          ).toBeGreaterThanOrEqual(MIN_CONTRAST);
+        }
+      });
+    }
 
     test('a windowed table, whose cells truncate, keeps the contrast', async ({
       page,

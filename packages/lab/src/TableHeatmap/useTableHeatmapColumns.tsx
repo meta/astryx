@@ -61,7 +61,7 @@ export interface UseTableHeatmapColumnsOptions<T> {
 }
 
 /**
- * The first band of each ramp that needs light text. With Core's default
+ * Fallback for browsers without contrast-color(). With Core's default
  * data ramps, `--color-on-light` and `--color-on-dark`, every band reaches
  * 4.5:1 with the text it takes, in both modes. Only the gray ramp changes in
  * dark mode, and its bands keep the same text. A theme with its own ramp
@@ -105,8 +105,14 @@ const styles = stylex.create({
   // sets that token to its text colour too.
   fill: (background: string, text: string) => ({
     backgroundColor: background,
-    color: text,
-    '--color-text-primary': text,
+    color: {
+      default: text,
+      '@supports (color: contrast-color(currentColor))': `contrast-color(${background})`,
+    },
+    '--color-text-primary': {
+      default: text,
+      '@supports (color: contrast-color(currentColor))': `contrast-color(${background})`,
+    },
     '--table-sticky-background': background,
     '--table-row-overlay': 'transparent',
   }),
@@ -195,8 +201,8 @@ function buildScale<T>(
  * band of a data ramp, from the cell value's place in the column's range.
  *
  * The cell keeps its value as text, so the colour is never the only cue.
- * With Core's default text tokens, each band takes a text colour that reaches
- * 4.5:1 on it. The range
+ * CSS contrast-color() chooses text against the resolved band. Older browsers
+ * use the fallback text tokens paired with Core's default bands. The range
  * comes from every row in `data`, so a windowed table scales over all its
  * rows, not only the mounted ones. A missing or non-numeric value leaves its
  * cell unpainted.
