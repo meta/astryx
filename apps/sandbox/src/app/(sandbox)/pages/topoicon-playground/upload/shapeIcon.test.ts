@@ -9,8 +9,9 @@
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import initPathKit, {type PathKit} from 'pathkit-wasm';
-import {beforeAll, describe, expect, it} from 'vitest';
+import {beforeAll, describe, expect, it, vi} from 'vitest';
 import {countParts} from '../../../../../../../../packages/lab/src/topoicon/generate/topology';
+import type * as Engine from '../engine';
 import {
   AS_DRAWN,
   buildIcon,
@@ -24,6 +25,21 @@ import {limitMemory, outlineOf, strokeWidthIn} from './outline';
 import {readSvg, type SvgDrawing} from './readSvg';
 import {shapeIcon} from './shapeIcon';
 import {addIcon, emptyLibrary, finishLibrary} from './uploadedLibrary';
+
+/** An icon with this name cannot be built while it has a filled drawing. */
+const BAD_FILL = 'bad fill';
+vi.mock('../engine', async importOriginal => {
+  const engine = await importOriginal<typeof Engine>();
+  return {
+    ...engine,
+    buildIcon: (...[library, name, settings]: Parameters<typeof buildIcon>) => {
+      if (name === BAD_FILL && engine.hasStyle(library, name, 'filled')) {
+        throw new Error('broken');
+      }
+      return engine.buildIcon(library, name, settings);
+    },
+  };
+});
 
 let kit: PathKit;
 beforeAll(async () => {
@@ -210,6 +226,17 @@ describe('outlineOf and shapeIcon', () => {
     expect(ring.holes).toHaveLength(1);
     expect(ring.outer.segments.length).toBeLessThanOrEqual(6);
   });
+});
+
+it('keeps the outline when the filled drawing breaks the icon', () => {
+  const outline = 'M4 4H20V20H4ZM6 6V18H18V6Z';
+  const job = {name: BAD_FILL, strokeWidth: 2};
+  const {icon, failed} = shapeIcon({
+    ...job,
+    drawings: {outline, filled: 'M4 4H20V20H4Z'},
+  });
+  expect(failed).toEqual(['filled']);
+  expect(icon).toEqual(shapeIcon({...job, drawings: {outline}}).icon);
 });
 
 it('keeps hostile names away from the prototype', () => {

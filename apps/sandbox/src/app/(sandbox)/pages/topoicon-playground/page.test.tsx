@@ -55,7 +55,8 @@ class LocalWorker {
       const {pathname} = this.url;
       if ('drawings' in copy) {
         expect(pathname).toMatch(/shape\.worker/);
-        this.answer({result: shapeIcon(copy)});
+        const isStuck = copy.name === STUCK && copy.drawings.filled;
+        this.answer(isStuck ? 'crashed' : {result: shapeIcon(copy)});
       } else if (copy.shapes.length === CRASH) {
         this.answer('crashed');
       } else {
@@ -71,6 +72,8 @@ class LocalWorker {
 
 /** A drawing of this many shapes breaks the worker. */
 const CRASH = 7;
+/** This icon breaks the second worker while it has two drawings. */
+const STUCK = 'stuck';
 const LINE = 'fill="none" stroke="currentColor" stroke-width="1.5"';
 const file = (name: string, body: string) =>
   new File(
@@ -276,4 +279,31 @@ it('goes on after a drawing that stops the converter', async () => {
   ]);
   await settle(() => expect(text()).toContain('2 icons ready.'));
   expect(text()).toContain('breaks.svg: the converter stopped on it');
+});
+
+it('shows a filled drawing alone when its outline drawing fails', async () => {
+  const dot = '<circle cx="12" cy="12" r="4"/>';
+  const ring = `<circle cx="12" cy="12" r="8" ${LINE}/>`;
+  await choose([
+    file('joined.svg', dot.repeat(CRASH)),
+    file('joined-fill.svg', dot),
+    file(`${STUCK}.svg`, ring),
+    file(`${STUCK}-fill.svg`, dot),
+    file('ring.svg', ring),
+    file('ring-fill.svg', dot.repeat(CRASH)),
+    file('both.svg', dot.repeat(CRASH)),
+    file('both-fill.svg', dot.repeat(CRASH)),
+  ]);
+  await settle(() => expect(text()).toContain('3 icons ready.'));
+  expect(text()).toContain('5 drawings not converted');
+  for (const name of ['joined', STUCK, 'ring-fill', 'both', 'both-fill']) {
+    expect(text()).toContain(`${name}.svg: the converter stopped on it`);
+  }
+  await press('button', 'ring');
+  const outline = largeIcon('ring');
+  await press('button', 'joined');
+  const filled = largeIcon('joined');
+  expect(filled).not.toBe(outline);
+  await press('button', STUCK);
+  expect(largeIcon(STUCK)).toBe(filled);
 });

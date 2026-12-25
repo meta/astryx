@@ -253,8 +253,10 @@ export async function convertFiles(
     }
     return null;
   };
-  const convert = async (icon: ReadIcon): Promise<void> => {
+  /** Gives the drawings that failed. Without its outline, no icon is added. */
+  const convertDrawings = async (icon: ReadIcon): Promise<Set<DrawnStyle>> => {
     const {name, strokeWidth} = icon;
+    const failed = new Set<DrawnStyle>();
     const drawings: ShapeJob['drawings'] = {};
     for (const style of ['outline', 'filled'] as const) {
       const drawing = icon.drawings[style];
@@ -270,11 +272,14 @@ export async function convertFiles(
       const d = resultOf(outcome, path);
       if (d) {
         drawings[style] = d;
-      } else if ('result' in outcome) {
+        continue;
+      }
+      if ('result' in outcome) {
         refused.push({path, reason: NOT_JOINED});
       }
-      if (!d && style === 'outline') {
-        return;
+      failed.add(style);
+      if (style === 'outline') {
+        return failed;
       }
     }
     const path = icon.drawings.outline?.path ?? name;
@@ -283,9 +288,10 @@ export async function convertFiles(
       path,
     );
     if (!shaped) {
-      return;
+      return failed.add('outline');
     }
     for (const style of shaped.failed) {
+      failed.add(style);
       refused.push({
         path: icon.drawings[style]?.path ?? name,
         reason: NOT_JOINED,
@@ -296,6 +302,25 @@ export async function convertFiles(
       if (!shaped.icon.strokes.outline) {
         fixedCorners.push(name);
       }
+    }
+    return failed;
+  };
+  const convert = async (icon: ReadIcon): Promise<void> => {
+    const failed = await convertDrawings(icon);
+    const {filled} = icon.drawings;
+    if (
+      filled &&
+      failed.has('outline') &&
+      !failed.has('filled') &&
+      !signal.aborted
+    ) {
+      // A filled drawing alone is an icon too, as in readIcons.
+      await convertDrawings({
+        name: icon.name,
+        strokeWidth:
+          typeof filled.from === 'string' ? null : strokeWidthIn(filled.from),
+        drawings: {outline: filled},
+      });
     }
   };
 

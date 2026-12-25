@@ -330,10 +330,12 @@ describe('readSvg: refused', () => {
     ['escaped', '<path d="M0 0h9" style="f\\69ll: none"/>'],
     ['has no unit', '<circle r="4" style="r: 8"/>'],
     ['plain number', '<path d="M0 0h9" stroke="red" stroke-width="1em"/>'],
-    ...['.5', '0', '-1', '4px'].map(limit => [
-      'miterlimit',
-      `<path d="M0 0h9" stroke="red" stroke-miterlimit="${limit}"/>`,
-    ]),
+    ...['.5', '0', '-1', '4px', '400%', '0x10', '0b101', '0o7', '1e999'].map(
+      limit => [
+        'miterlimit',
+        `<path d="M0 0h9" stroke="red" stroke-miterlimit="${limit}"/>`,
+      ],
+    ),
     ['below zero', '<path d="M0 0h9" stroke="red" stroke-width="-1"/>'],
     [
       'is not known',

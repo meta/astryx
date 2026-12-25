@@ -458,7 +458,8 @@ function pathOf(element: Element, read: Read): string | null {
 
 /** Browsers differ for a limit under 1, which is not valid. */
 function miterLimitOf(value: string): number {
-  const limit = Number(value);
+  const [, number, unit] = ONE_SHARE.exec(value.trim()) ?? [];
+  const limit = unit ? NaN : Number(number);
   return limit >= 1 && Number.isFinite(limit)
     ? limit
     : refuse(`${quoted('stroke-miterlimit', value)} is not known`);

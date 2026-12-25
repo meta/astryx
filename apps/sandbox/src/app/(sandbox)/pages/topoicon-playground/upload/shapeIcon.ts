@@ -187,7 +187,16 @@ export function shapeIcon(job: ShapeJob): IconResult {
     return {icon, failed};
   }
   const plain = {...icon, strokes: {}};
-  return canMorph(plain)
-    ? {icon: plain, failed}
-    : {icon: null, failed: ['outline']};
+  if (canMorph(plain)) {
+    return {icon: plain, failed};
+  }
+  if (drawings.filled) {
+    // The filled drawing can be what breaks it.
+    const {outline} = job.drawings;
+    const alone = shapeIcon({...job, drawings: {outline}});
+    if (alone.icon) {
+      return {icon: alone.icon, failed: ['filled']};
+    }
+  }
+  return {icon: null, failed: [...failed, 'outline']};
 }
