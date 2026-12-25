@@ -1,10 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
-import {assertOutsideRepo, run, tscErrorsIn} from './workspace.mjs';
+import {assertOutsideRepo, removeTemporary, run, tscErrorsIn} from './workspace.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -34,6 +35,24 @@ describe('assertOutsideRepo', () => {
   it('accepts a temp folder', () => {
     const dir = path.join(os.tmpdir(), 'astryx-vibe-eval-test');
     expect(assertOutsideRepo(dir)).toBe(path.resolve(dir));
+  });
+});
+
+describe('removeTemporary', () => {
+  it('keeps the packages of a folder that an agent linked in place of its workspace', () => {
+    if (process.platform === 'win32') return;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vibe-temporary-'));
+    try {
+      const target = path.join(dir, 'base/node_modules');
+      fs.mkdirSync(target, {recursive: true});
+      fs.symlinkSync(path.join(dir, 'base'), path.join(dir, 'workspace'));
+      removeTemporary(path.join(dir, 'workspace/node_modules'));
+      expect(fs.existsSync(target)).toBe(true);
+      removeTemporary(target);
+      expect(fs.existsSync(target)).toBe(false);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
   });
 });
 

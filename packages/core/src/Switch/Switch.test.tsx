@@ -44,6 +44,7 @@ import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
 import {installPressFeedback} from '../utils/pressFeedback';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 afterEach(() => {
   __resetLiveRegionsForTest();
@@ -715,14 +716,21 @@ describe('Switch', () => {
           disabledMessage="Notifications are turned off org-wide"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent(
         'Notifications are turned off org-wide',
       );
       fireEvent.mouseEnter(getRow());
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      fireEvent.pointerMove(getRow());
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
       fireEvent.mouseLeave(getRow());
-      await waitFor(() => expect(tooltip).not.toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        ),
+      );
     });
 
     it('shows the reason tooltip on keyboard focus', async () => {
@@ -736,10 +744,11 @@ describe('Switch', () => {
           disabledMessage="Notifications are turned off org-wide"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
       await user.tab();
       expect(screen.getByRole('switch', h)).toHaveFocus();
-      await waitFor(() => expect(tooltip).toHaveAttribute('popover-open'));
+      await waitFor(() =>
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open'),
+      );
     });
 
     it('does not render a tooltip when not disabled', () => {
@@ -792,7 +801,7 @@ describe('Switch', () => {
         />,
       );
       const control = screen.getByRole('switch', h);
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(control.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -835,6 +844,45 @@ describe('Switch', () => {
       await user.keyboard(' ');
       expect(onKeyDown).not.toHaveBeenCalled();
       expect(onKeyUp).not.toHaveBeenCalled();
+    });
+
+    // spec:AST-085 FR2: a disabled control invokes no caller callback, so
+    // pointer and mouse handlers are withheld too, as on CheckboxInput.
+    it('does not run caller pointer or mouse handlers while disabled', async () => {
+      const user = userEvent.setup();
+      const onPointerDown = vi.fn();
+      const onMouseDown = vi.fn();
+      const onPointerUp = vi.fn();
+      render(
+        <Switch
+          label="Enable notifications"
+          value={false}
+          onChange={() => {}}
+          onPointerDown={onPointerDown}
+          onMouseDown={onMouseDown}
+          onPointerUp={onPointerUp}
+          isDisabled
+        />,
+      );
+      await user.click(screen.getByRole('switch'));
+      expect(onPointerDown).not.toHaveBeenCalled();
+      expect(onMouseDown).not.toHaveBeenCalled();
+      expect(onPointerUp).not.toHaveBeenCalled();
+    });
+
+    it('still runs caller pointer handlers on an enabled switch', async () => {
+      const user = userEvent.setup();
+      const onPointerDown = vi.fn();
+      render(
+        <Switch
+          label="Enable notifications"
+          value={false}
+          onChange={() => {}}
+          onPointerDown={onPointerDown}
+        />,
+      );
+      await user.click(screen.getByRole('switch'));
+      expect(onPointerDown).toHaveBeenCalledTimes(1);
     });
 
     it('still runs caller key handlers on an enabled switch', async () => {
@@ -1064,18 +1112,20 @@ describe('Switch', () => {
     it('mirrors the on-state thumb travel under RTL (negative translateX)', () => {
       render(<Switch label="Toggle" value={true} onChange={() => {}} />);
       const css = injectedCss();
-      // LTR on-travel moves the thumb toward the physical right (positive px).
-      expect(css).toMatch(/transform:\s*translateX\(1[24]px\)/);
+      // LTR on-travel moves the thumb toward the physical right (positive).
+      expect(css).toMatch(
+        /transform:\s*translateX\(calc\(100cqi - 50cqb - 50%\)\)/,
+      );
       // RTL mirrors it: the on-thumb lands on the inline-end (physical left)
       // side, so the travel flips sign, scoped to `[dir="rtl"]`.
       expect(css).toMatch(
-        /:is\(\[dir="rtl"\][^)]*\)[^{]*\{\s*transform:\s*translateX\(-1[24]px\)/,
+        /:is\(\[dir="rtl"\][^)]*\)[^{]*\{\s*transform:\s*translateX\(calc\(-1 \* calc\(100cqi - 50cqb - 50%\)\)\)/,
       );
     });
   });
 
   describe('rest forwarding', () => {
-    it('forwards data-testid, id, and aria-* to the root element', () => {
+    it('forwards data-testid and id to the root element', () => {
       const {container} = render(
         <Switch
           label="Notifications"
@@ -1083,13 +1133,102 @@ describe('Switch', () => {
           onChange={() => {}}
           data-testid="my-switch"
           id="switch-1"
-          aria-label="Toggle notifications"
         />,
       );
       const root = container.querySelector('[data-testid="my-switch"]');
       expect(root).not.toBeNull();
       expect(root).toHaveAttribute('id', 'switch-1');
-      expect(root).toHaveAttribute('aria-label', 'Toggle notifications');
+    });
+
+    // component:Switch FR12: caller ARIA names and describes the switch, so
+    // it reaches the input (architecture:public-component-api INV5).
+    it('names the switch control from a caller aria-label and keeps other caller ARIA on it', () => {
+      const {container} = render(
+        <Switch
+          label="Notifications"
+          value={false}
+          onChange={() => {}}
+          data-testid="my-switch"
+          aria-label="Toggle notifications"
+          aria-roledescription="toggle"
+        />,
+      );
+      const control = screen.getByRole('switch');
+      expect(control).toHaveAccessibleName('Toggle notifications');
+      expect(control).toHaveAttribute('aria-roledescription', 'toggle');
+      const root = container.querySelector('[data-testid="my-switch"]');
+      expect(root).not.toHaveAttribute('aria-label');
+      expect(root).not.toHaveAttribute('aria-roledescription');
+    });
+
+    it('keeps its own disabled, busy and invalid state over caller ARIA', () => {
+      render(
+        <Switch
+          label="Notifications"
+          value={false}
+          onChange={() => {}}
+          isDisabled
+          isLoading
+          isRequired
+          status={{type: 'error', message: 'Required'}}
+          aria-disabled={false}
+          aria-busy={false}
+          aria-invalid={false}
+          aria-required={false}
+        />,
+      );
+      const control = screen.getByRole('switch');
+      expect(control).toHaveAttribute('aria-required', 'true');
+      expect(control).toHaveAttribute('aria-disabled', 'true');
+      expect(control).toHaveAttribute('aria-busy', 'true');
+      expect(control).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('drops a caller aria-checked, so the native checked state alone reports on and off', () => {
+      const {container} = render(
+        <Switch
+          label="Notifications"
+          value={false}
+          onChange={() => {}}
+          data-testid="my-switch"
+          aria-checked
+        />,
+      );
+      const control = screen.getByRole('switch');
+      expect(control).not.toHaveAttribute('aria-checked');
+      expect(control).not.toBeChecked();
+      const root = container.querySelector('[data-testid="my-switch"]');
+      expect(root).not.toHaveAttribute('aria-checked');
+    });
+
+    // component:Switch ORD2: caller description, description, status
+    // message, then the disabled reason.
+    it('orders the switch description caller first, then description, status message and disabled reason', () => {
+      render(
+        <>
+          <p id="external-hint">Applies to every repository</p>
+          <Switch
+            label="Notifications"
+            description="Sends a daily digest"
+            value={false}
+            onChange={() => {}}
+            isDisabled
+            disabledMessage="Only admins can change this"
+            status={{type: 'warning', message: 'Digest is paused'}}
+            aria-describedby="external-hint"
+          />
+        </>,
+      );
+      const control = screen.getByRole('switch');
+      const ids = control.getAttribute('aria-describedby')?.split(' ') ?? [];
+      expect(ids).toHaveLength(4);
+      expect(ids[0]).toBe('external-hint');
+      const texts = ids.map(
+        describedID => document.getElementById(describedID)?.textContent ?? '',
+      );
+      expect(texts[1]).toContain('Sends a daily digest');
+      expect(texts[2]).toContain('Digest is paused');
+      expect(texts[3]).toContain('Only admins can change this');
     });
 
     it('composes a caller aria-describedby onto the switch control', () => {
@@ -1107,7 +1246,9 @@ describe('Switch', () => {
         </>,
       );
       const control = screen.getByRole('switch');
-      const description = screen.getByText('Sends a daily digest');
+      const description = screen.getByText(
+        'Sends a daily digest',
+      ).parentElement!;
       expect(control.getAttribute('aria-describedby')?.split(' ')).toEqual([
         'external-hint',
         description.id,
@@ -1399,15 +1540,25 @@ describe('Switch', () => {
       expect(off.padding).toBe('4px');
       expect(off.fade[0]).toBe('background-color');
       expect(off.fade[1]).not.toMatch(/^(0s)?$/);
-      expect(off.size).toEqual(['16px', '16px']);
+      // The thumb's size reads the private variable a theme's width and
+      // height on `switch-thumb` set, the size's own by default.
+      expect(off.size).toEqual([
+        'var(--_switch-thumb-width,16px)',
+        'var(--_switch-thumb-height,16px)',
+      ]);
       expect(off.slide[0]).toBe('transform,width,height');
       expect(off.slide[1]).not.toMatch(/^(0s)?$/);
 
       rerender(<Switch label="Wi-Fi" value onChange={() => {}} />);
       const on = look(container);
       expect(on.fill).toContain('--color-accent');
-      expect(on.size).toEqual(['20px', '20px']);
-      expect(on.travel).toBe('translateX(14px)');
+      expect(on.size).toEqual([
+        'var(--_switch-thumb-width,20px)',
+        'var(--_switch-thumb-height,20px)',
+      ]);
+      // The travel reads the track's size: 14px at the shipped 40 × 24 track
+      // (proved in a browser by SwitchThumbRest.interaction.browser.spec).
+      expect(on.travel).toBe('translateX(calc(100cqi - 50cqb - 50%))');
     });
 
     it('adds no element: the thumb is the track’s only child, under a finger too', () => {
@@ -1429,7 +1580,10 @@ describe('Switch', () => {
       );
       const off = look(container);
       expect(off.padding).toBe('2px');
-      expect(off.size).toEqual(['14px', '14px']);
+      expect(off.size).toEqual([
+        'var(--_switch-thumb-width,14px)',
+        'var(--_switch-thumb-height,14px)',
+      ]);
     });
   });
 
@@ -1533,7 +1687,7 @@ describe('touch listeners (spec:AST-094 FR24)', () => {
     };
   };
 
-  it('a switch under a coarse pointer attaches no touch or click listener, and a disabled one arms no press listener', () => {
+  it('a switch under a coarse pointer attaches no touch, click or press listener on the page or its elements', () => {
     const baseline = listenersWhileRendering('none');
     const enabled = listenersWhileRendering(false);
     const disabled = listenersWhileRendering(true);
@@ -1547,10 +1701,11 @@ describe('touch listeners (spec:AST-094 FR24)', () => {
       expect(counts.contextMenu).toBe(baseline.contextMenu);
       expect(counts.click).toBe(0);
     }
-    // The gesture host arms a press listener for an enabled switch only.
-    expect(enabled.pointer).toBeGreaterThan(disabled.pointer);
-    // Busy stays attached, so the change that made it busy keeps its motion.
-    expect(busy.pointer).toBeGreaterThan(disabled.pointer);
+    // Under a coarse pointer the gesture host and the hit area hear presses
+    // through the window's shared input stream: no state adds a press
+    // listener on the page or the switch's elements.
+    expect(enabled.pointer).toBe(disabled.pointer);
+    expect(busy.pointer).toBe(disabled.pointer);
   });
 
   it('under a fine pointer an enabled switch arms one passive pointerdown listener on its own element and adds no page listener until a press; a disabled one arms none (spec:AST-094 FR24, FR43)', () => {
@@ -1637,7 +1792,7 @@ describe('touch listeners (spec:AST-094 FR24)', () => {
     });
   });
 
-  it('runs no hit-area observer or window listener under a fine pointer, or while disabled under a coarse one', () => {
+  it('runs no hit-area observer or resize listener under any pointer', () => {
     const observersWhileRendering = (
       isCoarse: boolean,
       isDisabled: boolean,
@@ -1683,8 +1838,11 @@ describe('touch listeners (spec:AST-094 FR24)', () => {
       observers: 0,
       resize: 0,
     });
-    // Enabled under a coarse pointer it measures.
-    expect(observersWhileRendering(true, false).observers).toBe(1);
+    // Enabled under a coarse pointer it measures nothing ahead of a press.
+    expect(observersWhileRendering(true, false)).toEqual({
+      observers: 0,
+      resize: 0,
+    });
   });
 });
 
@@ -1694,30 +1852,20 @@ describe('hit area under a coarse pointer (Switch FR10)', () => {
     vi.restoreAllMocks();
   });
 
-  it('grows toward 44 × 44 px and stops halfway to a link beside it, so a tap nearer the link is the link’s', () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(pointer: coarse)',
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    let reveal: ((entries: IntersectionObserverEntry[]) => void) | null = null;
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: (entries: IntersectionObserverEntry[]) => void) {
-          reveal = callback;
-        }
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
+  it('toggles for a tap on its grown input, and not for one that lies on a link beside it', () => {
+    // The press check runs while the primary pointer is coarse.
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      media =>
+        ({
+          media,
+          matches: media.includes('pointer: coarse'),
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+        }) as unknown as MediaQueryList,
     );
-    const frames: (() => void)[] = [];
-    vi.stubGlobal('requestAnimationFrame', (run: () => void) =>
-      frames.push(run),
-    );
-    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const onChange = vi.fn();
     const {container} = render(
       <div>
         <Switch
@@ -1725,7 +1873,7 @@ describe('hit area under a coarse pointer (Switch FR10)', () => {
           isLabelHidden
           size="sm"
           value={false}
-          onChange={() => {}}
+          onChange={onChange}
         />
         <a href="#details">Details</a>
       </div>,
@@ -1733,49 +1881,34 @@ describe('hit area under a coarse pointer (Switch FR10)', () => {
     const input = screen.getByRole('switch');
     const surface = input.parentElement as HTMLElement;
     const link = container.querySelector('a') as HTMLElement;
-    const box = (left: number, top: number, width: number, height: number) =>
-      ({
-        left,
-        top,
-        right: left + width,
-        bottom: top + height,
-        width,
-        height,
-        x: left,
-        y: top,
-        toJSON: () => ({}),
-      }) as DOMRect;
-    // A 32 × 20 (small) switch with the link 8 px to its right.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: HTMLElement) {
-        if (this === surface) {
-          return box(100, 100, 32, 20);
-        }
-        if (this === link) {
-          return box(140, 100, 60, 20);
-        }
-        return box(0, 0, 0, 0);
-      },
-    );
-    expect(surface.style.getPropertyValue('--astryx-hit-inset-right')).toBe('');
-    reveal!([
-      {
-        target: surface,
-        isIntersecting: true,
-      } as unknown as IntersectionObserverEntry,
-    ]);
-    frames.splice(0).forEach(run => run());
-    // Up and down 12 px (20 → 44); left 6 px (32 → 44); right stops at
-    // 4 px, half the 8 px gap.
-    expect(surface.style.getPropertyValue('--astryx-hit-inset-top')).toBe(
-      '12px',
-    );
-    expect(surface.style.getPropertyValue('--astryx-hit-inset-left')).toBe(
-      '6px',
-    );
-    expect(surface.style.getPropertyValue('--astryx-hit-inset-right')).toBe(
-      '4px',
-    );
+    // A 32 × 20 (small) switch with the link 4 px to its right.
+    surface.getBoundingClientRect = () =>
+      DOMRect.fromRect({x: 100, y: 100, width: 32, height: 20});
+    link.getBoundingClientRect = () =>
+      DOMRect.fromRect({x: 136, y: 100, width: 60, height: 20});
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: () => [input, link, container.firstElementChild, document.body],
+    });
+    const tap = (x: number): boolean => {
+      const press = new Event('pointerdown', {bubbles: true});
+      Object.assign(press, {pointerType: 'touch', clientX: x, clientY: 110});
+      input.dispatchEvent(press);
+      const click = new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        detail: 1,
+      });
+      input.dispatchEvent(click);
+      return click.defaultPrevented;
+    };
+    // 6 px right of the track: on the grown input, 2 px inside the link.
+    expect(tap(138)).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+    // On the track itself.
+    expect(tap(110)).toBe(false);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    delete (document as {elementsFromPoint?: unknown}).elementsFromPoint;
   });
 });
 
@@ -1816,5 +1949,28 @@ describe('label theme target', () => {
     const label = screen.getByText('Wi-Fi').closest('label');
     expect(label).toHaveClass('astryx-field-label');
     expect(label).toHaveClass('astryx-switch-label');
+  });
+});
+
+describe('mount cost (react-component-runtime INV18)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('reads no box when two hundred switches mount', () => {
+    const boxReads = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    render(
+      <>
+        {Array.from({length: 200}, (_, index) => (
+          <Switch
+            key={index}
+            label={`Setting ${index}`}
+            value={index % 2 === 0}
+            onChange={() => {}}
+          />
+        ))}
+      </>,
+    );
+    expect(boxReads).not.toHaveBeenCalled();
   });
 });

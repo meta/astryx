@@ -41,7 +41,8 @@ import {
 import {expandRadiusScale, type RadiusScaleConfig} from './expandRadiusScale';
 import {easeDefaults} from './tokens.stylex';
 import {expandColorScale, type ColorScaleConfig} from './expandColorScale';
-import {deepMergeComponents} from './mergeComponents';
+import {deepMergeComponents, withoutUnsetComponents} from './mergeComponents';
+import {borderReachesControlEdge} from './statusRoleDefaults';
 
 // =============================================================================
 // Types
@@ -144,9 +145,15 @@ export function resolveTokenValue(
 
 /**
  * Resolve a FontWeight name to a var() reference.
- * Named weights map to var(--font-weight-*); raw values pass through.
+ * Named weights map to var(--font-weight-*); other raw values pass through.
+ * A theme written in JavaScript or read from JSON may give a number: it is
+ * written as its text (`700` as `'700'`), so every path that reads the
+ * weight gets a CSS string.
  */
-export function resolveFontWeight(weight: FontWeight): string {
+export function resolveFontWeight(weight: FontWeight | number): string {
+  if (typeof weight === 'number') {
+    return String(weight);
+  }
   const named: Record<string, string> = {
     normal: 'var(--font-weight-normal)',
     medium: 'var(--font-weight-medium)',
@@ -282,8 +289,17 @@ export function resolveThemeValues(
     strictTokens = false,
     inheritedCharacter,
     standardBeneath,
+    generatedControlEdgeBeneath = false,
+    localTokens,
   }: {
     strictTokens?: boolean;
+    /** Theme-local tokens a border may read through. */
+    localTokens?: Partial<Record<string, TokenValue>>;
+    /**
+     * The layer beneath has a `--color-border-control` that its color seed
+     * generated, not one an author set.
+     */
+    generatedControlEdgeBeneath?: boolean;
     /**
      * The motion character in effect beneath this layer, from a base theme or
      * the theme an adaptation rule belongs to, for a layer that sets none.
@@ -299,6 +315,9 @@ export function resolveThemeValues(
   const typeScaleConfig = typo ? buildTypeScaleConfig(typo) : undefined;
 
   // 1. Color-generated tokens (lowest precedence for colors)
+  const controlBeneath = generatedControlEdgeBeneath
+    ? undefined
+    : tokens['--color-border-control'];
   if (input.color) {
     Object.assign(tokens, expandColorScale(input.color));
   }
@@ -366,6 +385,32 @@ export function resolveThemeValues(
     }
   }
 
+  // A seed's computed control edge yields to a border the author sets. The
+  // compiler then derives the control edge from that border. A border that
+  // reaches the control edge keeps the seed's edge, because deriving from it
+  // is a cycle.
+  const authored = input.tokens;
+  if (
+    (input.color || generatedControlEdgeBeneath) &&
+    authored?.['--color-border'] !== undefined &&
+    authored['--color-border-control'] === undefined &&
+    !borderReachesControlEdge({
+      ...Object.fromEntries(
+        Object.entries(localTokens ?? {}).map(([name, value]) => [
+          name,
+          resolveTokenValue(value as TokenValue),
+        ]),
+      ),
+      ...tokens,
+    })
+  ) {
+    if (controlBeneath === undefined) {
+      delete tokens['--color-border-control'];
+    } else {
+      tokens['--color-border-control'] = controlBeneath;
+    }
+  }
+
   // At 'standard', --ease-entrance and --ease-move equal the resolved
   // --ease-standard (spec:AST-108 FR2): the layer's own, else the one beneath
   // it. A layer that sets them itself, or whose character, its own or the one
@@ -394,7 +439,7 @@ export function resolveThemeValues(
 
   // Components: generated type-scale rules (lowest) → this input's own →
   // all of it over the seed's.
-  let components = input.components;
+  let components = withoutUnsetComponents(input.components);
   if (typeScaleConfig) {
     components = deepMergeComponents(
       generateTypeScaleComponents(typeScaleConfig),

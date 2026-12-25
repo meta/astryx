@@ -33,13 +33,26 @@ const CHANGESET_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/;
 // runs the Lab tests and the Storybook build (spec:AST-030 FR26).
 const LAB_ROOT = 'packages/lab/';
 
-// A new Lab component also adds its routes, its CLI discovery entry and its
-// Storybook story. These three files still count toward a Lab-only change when
-// their diff names only Lab components the change itself carries. The diff is
-// read as data (GitHub's patch text, never run); a missing patch, or any line
-// the checks do not recognize, keeps the change out of the Lab-only lane.
+// The React Native packages: a change only here (and its release notes) runs
+// the React Native lane alone: its JavaScript checks and, when their native
+// sources change, its iOS and Android compiles.
+const REACT_NATIVE_ROOTS = Object.freeze([
+  'packages/react-native/',
+  'packages/react-native-expo/',
+]);
+
+function isReactNativePath(filePath) {
+  return REACT_NATIVE_ROOTS.some(root => filePath.startsWith(root));
+}
+
+// A new Lab component also adds its routes and its Storybook story. These two
+// files still count toward a Lab-only change when their diff names only Lab
+// components the change itself carries. The CLI's official package list is
+// not one of them: it is derived when the CLI is packed, never committed. The
+// diff is read as data (GitHub's patch text, never run); a missing patch, or
+// any line the checks do not recognize, keeps the change out of the Lab-only
+// lane.
 const ROUTES_LOCK = 'internal/shadcn-registry/routes.lock.json';
-const OFFICIAL_PACKAGES = 'packages/cli/assets/discover/official-packages.json';
 const LAB_STORY =
   /^apps\/storybook\/stories\/([A-Z][A-Za-z0-9]*)\.stories\.tsx$/;
 const LAB_COMPONENT_DIR = /^packages\/lab\/src\/([A-Z][A-Za-z0-9]*)\//;
@@ -102,45 +115,6 @@ function routesLockNamesLabOnly(patch, slugs) {
   );
 }
 
-// The Lab package's line range in the base's official-packages.json.
-function labPackageLines(baseText) {
-  const lines = baseText.split('\n');
-  const start = lines.findIndex(line =>
-    line.includes('"package": "@astryxdesign/lab"'),
-  );
-  if (start === -1) return null;
-  const next = lines.findIndex(
-    (line, index) => index > start && line.includes('"package": "'),
-  );
-  return {first: start + 1, last: next === -1 ? lines.length : next};
-}
-
-function officialPackagesNamesLabOnly(patch, names, baseText) {
-  if (typeof baseText !== 'string') return false;
-  const range = labPackageLines(baseText);
-  if (range == null) return false;
-  const hunks = [
-    ...patch.matchAll(/^@@ -(\d+)(?:,(\d+))? \+\d+(?:,\d+)? @@/gm),
-  ];
-  if (hunks.length === 0) return false;
-  // Every hunk edits inside the Lab package's entry of the base file.
-  const inLab = hunks.every(([, start, count = '1']) => {
-    const first = Number(start);
-    const last = first + Math.max(Number(count), 1) - 1;
-    return first > range.first && last < range.last;
-  });
-  const lines = changedLines(patch);
-  return (
-    inLab &&
-    lines.length > 0 &&
-    lines.every(({text}) => {
-      if (['{', '}', '"kind": "component"'].includes(text)) return true;
-      const name = /^"name": "([^"]+)"$/.exec(text);
-      return name != null && names.has(name[1]);
-    })
-  );
-}
-
 function storyImportsLab(patch) {
   const added = patch
     .split('\n')
@@ -153,10 +127,9 @@ function storyImportsLab(patch) {
 /**
  * Whether a Lab entry file's change belongs to the Lab components this change
  * carries (spec:AST-030 FR26). `names` are the Lab component folders the change
- * touches; `patches` maps a path to GitHub's patch text; `officialPackagesBase`
- * is the base's official-packages.json.
+ * touches; `patches` maps a path to GitHub's patch text.
  */
-function isLabEntryChange(change, {names, patches, officialPackagesBase}) {
+function isLabEntryChange(change, {names, patches}) {
   const patch = patches?.[change.filename];
   if (
     typeof patch !== 'string' ||
@@ -167,8 +140,6 @@ function isLabEntryChange(change, {names, patches, officialPackagesBase}) {
   const slugs = new Set([...names].map(labRouteSlug));
   if (change.filename === ROUTES_LOCK)
     return routesLockNamesLabOnly(patch, slugs);
-  if (change.filename === OFFICIAL_PACKAGES)
-    return officialPackagesNamesLabOnly(patch, names, officialPackagesBase);
   const story = LAB_STORY.exec(change.filename);
   // Only a new story: its whole text is in the patch.
   return (
@@ -183,8 +154,34 @@ const SURFACES = Object.freeze({
   KNOWLEDGE: 'knowledge',
   DOCSITE: 'docsite',
   NODE_TOOLING: 'node-tooling',
+  NODE_TIMES: 'node-times',
+  DOCS: 'docs',
   SHARED_OR_UNKNOWN: 'shared-or-unknown',
 });
+
+// Documents no package or app builds from: Markdown at the repository root,
+// the license, documentation under docs/ (records included) and Changesets.
+// The knowledge schemas and templates under docs/ feed the knowledge
+// validator, and the component import-boundaries record feeds lint's
+// boundary check against the build, so they stay shared. A change only to
+// these documents and to spec records
+// builds and tests nothing: the tests that read a changed document still run
+// (spec:AST-030 FR2).
+const DOCS_PATTERNS = [
+  /^[^/]+\.md$/,
+  /^LICENSE$/,
+  /^docs\/(?!schemas\/|templates\/|architecture\/component-import-boundaries\.md$)/,
+  CHANGESET_PATTERN,
+];
+
+// The recorded test times: the Node legs', the UI legs' and the interaction
+// legs'. They
+// decide only how the legs are scheduled, never what a test checks, so a
+// change to them alone runs the Node leg plan's check and the tests that read
+// the times (spec:AST-030 FR13). Beside any other change they count as test
+// configuration and run the full suite.
+const RECORDED_TIMES =
+  /^(?:scripts\/vitest-node-durations(?:\.[\w-]+)?\.json|scripts\/vitest-ui-durations\.json|\.github\/playwright-leg-durations\.json)$/;
 
 const RUNTIME_PACKAGE_SURFACES = Object.freeze([
   ['packages/core/', 'runtime:core'],
@@ -194,6 +191,8 @@ const RUNTIME_PACKAGE_SURFACES = Object.freeze([
   ['packages/vega/', 'runtime:vega'],
   ['packages/cli/', 'runtime:cli'],
   ['packages/build/', 'runtime:build'],
+  ['packages/react-native/', 'runtime:react-native'],
+  ['packages/react-native-expo/', 'runtime:react-native-expo'],
 ]);
 
 const STORYBOOK_VISUAL_PATTERNS = [
@@ -254,6 +253,7 @@ function isVitestGraphInfraPath(filePath) {
 // its whole Node project (spec:AST-030 FR8).
 const SCOPABLE_SURFACES = new Set([
   SURFACES.KNOWLEDGE,
+  SURFACES.DOCS,
   SURFACES.DOCSITE,
   'storybook-visual',
   ...RUNTIME_PACKAGE_SURFACES.map(([, surface]) => surface),
@@ -311,8 +311,11 @@ function isNodeToolingPath(filePath) {
 
 function surfacesForPath(filePath) {
   if (isSpecRecordPath(filePath)) return [SURFACES.KNOWLEDGE];
+  if (RECORDED_TIMES.test(filePath)) return [SURFACES.NODE_TIMES];
   if (filePath.startsWith('apps/docsite/')) return [SURFACES.DOCSITE];
   if (isNodeToolingPath(filePath)) return [SURFACES.NODE_TOOLING];
+  if (DOCS_PATTERNS.some(pattern => pattern.test(filePath)))
+    return [SURFACES.DOCS];
 
   const surfaces = [];
   const runtimePackage = RUNTIME_PACKAGE_SURFACES.find(([root]) =>
@@ -339,10 +342,7 @@ function normalizeChange(change) {
   };
 }
 
-function classifyChanges(
-  changes,
-  {expectedCount, patches = null, officialPackagesBase = null} = {},
-) {
+function classifyChanges(changes, {expectedCount, patches = null} = {}) {
   const normalized = changes
     .map(normalizeChange)
     .filter(change => change.filename);
@@ -350,12 +350,16 @@ function classifyChanges(
     const complete = expectedCount == null || expectedCount === 0;
     return {
       specOnly: false,
+      timesOnly: false,
       toolingOnly: false,
       touchesKnowledgeRecords: !complete,
       touchesDesignAssets: false,
       specChangesetConflict: false,
       docsiteOnly: false,
+      docsOnly: false,
+      specLane: false,
       labOnly: false,
+      rnOnly: false,
       // No paths to scope from runs everything (spec:AST-030 FR4).
       fullSuite: true,
       vitestFullSuite: true,
@@ -403,8 +407,17 @@ function classifyChanges(
     !hasPackageReleaseChange;
   const exactSurface = surface =>
     complete && surfaces.length === 1 && surfaces[0] === surface;
-  const specOnly = exactSurface(SURFACES.KNOWLEDGE);
+  // A change only to the recorded Node test times takes the knowledge lane:
+  // the leg plan's check and the tests that read the times.
+  const timesOnly = exactSurface(SURFACES.NODE_TIMES);
+  const specOnly = exactSurface(SURFACES.KNOWLEDGE) || timesOnly;
   const docsiteOnly = exactSurface(SURFACES.DOCSITE);
+  const docsOnly =
+    complete &&
+    surfaces.includes(SURFACES.DOCS) &&
+    surfaces.every(surface =>
+      [SURFACES.DOCS, SURFACES.KNOWLEDGE].includes(surface),
+    );
   const toolingOnly = exactSurface(SURFACES.NODE_TOOLING);
   // Every changed path is in the Lab package, besides Changesets, which no
   // test or build reads, and the Lab entry files of the Lab components the
@@ -421,7 +434,6 @@ function classifyChanges(
         isLabEntryChange(change, {
           names: labNames,
           patches,
-          officialPackagesBase,
         }),
       )
       .map(change => change.filename),
@@ -435,26 +447,45 @@ function classifyChanges(
         CHANGESET_PATTERN.test(filePath) ||
         labEntries.has(filePath),
     );
+  // Every changed path is in the React Native packages, besides Changesets.
+  const rnOnly =
+    complete &&
+    allPaths.some(isReactNativePath) &&
+    allPaths.every(
+      filePath =>
+        isReactNativePath(filePath) || CHANGESET_PATTERN.test(filePath),
+    );
   // An incomplete list, or any shared infrastructure, runs everything. A Lab
-  // entry file of a Lab-only change is not shared infrastructure for it.
+  // entry file of a Lab-only change is not shared infrastructure for it, nor is
+  // a React Native package's manifest or configuration for a change only to
+  // those packages.
   const sharedInfra = allPaths.filter(
     filePath =>
-      isSharedInfraPath(filePath) && !(labOnly && labEntries.has(filePath)),
+      isSharedInfraPath(filePath) &&
+      !(labOnly && labEntries.has(filePath)) &&
+      !(rnOnly && isReactNativePath(filePath)),
   );
-  const fullSuite = !complete || sharedInfra.length > 0;
+  const fullSuite = !timesOnly && (!complete || sharedInfra.length > 0);
   // The Vitest lanes run every test unless every shared path is one the
   // module graph reaches.
   const vitestFullSuite =
-    !complete ||
-    sharedInfra.some(filePath => !isVitestGraphInfraPath(filePath));
+    !timesOnly &&
+    (!complete ||
+      sharedInfra.some(filePath => !isVitestGraphInfraPath(filePath)));
   return {
     specOnly,
+    timesOnly,
     toolingOnly,
     touchesKnowledgeRecords,
     touchesDesignAssets,
     specChangesetConflict,
     docsiteOnly,
+    docsOnly,
+    // CI's spec-only lane: spec records alone, or no package or docsite code.
+    // Every reader of the lane reads this one field.
+    specLane: specOnly || docsOnly,
     labOnly,
+    rnOnly,
     fullSuite,
     vitestFullSuite,
     surfaces,
@@ -463,13 +494,17 @@ function classifyChanges(
       ? 'changed-file list is incomplete'
       : specOnly
         ? 'only spec records changed'
-        : docsiteOnly
-          ? 'only docsite files changed'
-          : toolingOnly
-            ? 'only admitted Node tooling changed'
-            : labOnly
-              ? 'only the Lab package changed'
-              : 'changes include another surface',
+        : docsOnly
+          ? 'no package or docsite code changed'
+          : docsiteOnly
+            ? 'only docsite files changed'
+            : toolingOnly
+              ? 'only admitted Node tooling changed'
+              : labOnly
+                ? 'only the Lab package changed'
+                : rnOnly
+                  ? 'only the React Native packages changed'
+                  : 'changes include another surface',
   };
 }
 
@@ -524,20 +559,17 @@ if (require.main === module) {
     process.stdout.write(`${JSON.stringify(classifyPaths(paths))}\n`);
   } else {
     // `--patches <file>`: GitHub's patch text per path, as JSON, for the Lab
-    // entry files. `--official-packages-base <file>`: the base's copy.
+    // entry files. An older caller's `--official-packages-base` is ignored.
     const flag = name => {
       const index = process.argv.indexOf(name);
       return index === -1 ? null : process.argv[index + 1];
     };
     const readJson = file =>
       file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-    const readText = file =>
-      file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     const result = classifyChanges(
       parseNameStatus(fs.readFileSync(0, 'utf8')),
       {
         patches: readJson(flag('--patches')),
-        officialPackagesBase: readText(flag('--official-packages-base')),
       },
     );
     if (result.specChangesetConflict) {
@@ -551,7 +583,10 @@ if (require.main === module) {
         throw new Error('GITHUB_OUTPUT is required with --github-output.');
       fs.appendFileSync(
         outputPath,
-        `spec_only=${result.specOnly}\ndocsite_only=${result.docsiteOnly}\ntooling_only=${result.toolingOnly}\nlab_only=${result.labOnly}\nfull_suite=${result.fullSuite}\nvitest_full_suite=${result.vitestFullSuite}\n`,
+        // CI runs a docs-only change in the spec-only lane: it builds and
+        // tests nothing beyond the tests that read a changed document, and it
+        // is never deferred (spec:AST-030 FR20). docs_only names it.
+        `spec_only=${result.specLane}\ndocs_only=${result.docsOnly}\ntimes_only=${result.timesOnly}\ndocsite_only=${result.docsiteOnly}\ntooling_only=${result.toolingOnly}\nlab_only=${result.labOnly}\nrn_only=${result.rnOnly}\nfull_suite=${result.fullSuite}\nvitest_full_suite=${result.vitestFullSuite}\n`,
       );
     } else {
       process.stdout.write(`${JSON.stringify(result)}\n`);
@@ -561,7 +596,7 @@ if (require.main === module) {
 
 module.exports = {
   LAB_ROOT,
-  OFFICIAL_PACKAGES,
+  REACT_NATIVE_ROOTS,
   ROUTES_LOCK,
   NODE_TOOLING_PATHS,
   SURFACES,

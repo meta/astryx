@@ -31,6 +31,8 @@ import {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {cutText} from '../utils/textDirection';
 import {usePopover} from '../Popover/usePopover';
 import {isPressInsideOwnedLayer, useOutsidePress} from '../Layer/outsidePress';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -161,12 +163,14 @@ const styles = stylex.create({
     padding: spacingVars['--spacing-3'],
     textAlign: 'center' as const,
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
   },
   loadingState: {
     padding: spacingVars['--spacing-3'],
     textAlign: 'center' as const,
     fontSize: typeScaleVars['--text-supporting-size'],
+    lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
   },
   groupHeading: {
@@ -880,7 +884,7 @@ export function useTriggerMenu(
   );
 
   // Keep the highlighted option visible during keyboard navigation; hover
-  // highlights never scroll (#6077). Both sides live in useHighlightedOptionScroll.
+  // highlights never scroll. Both sides live in useHighlightedOptionScroll.
   const highlightOnHover = useHighlightedOptionScroll({
     isOpen: popover.isOpen,
     highlightedIndex: state.highlightedIndex,
@@ -897,7 +901,7 @@ export function useTriggerMenu(
   // stays a plain textbox. aria-multiline runs the other way — ARIA 1.2
   // supports it on textbox but not on combobox — so it rides the textbox
   // branch. Emitting it on the combobox branch is a critical
-  // aria-allowed-attr violation (#4681).
+  // aria-allowed-attr violation.
   const hasTriggers = (triggers?.length ?? 0) > 0;
   const ariaProps: UseTriggerMenuReturn['ariaProps'] = !hasTriggers
     ? {role: 'textbox', 'aria-multiline': 'true'}
@@ -928,7 +932,8 @@ export function useTriggerMenu(
       return null;
     }
 
-    const emptyText = activeTrigger.emptySearchText ?? 'No results';
+    const emptyText =
+      activeTrigger.emptySearchText ?? t('@astryx.chatTriggerMenu.noResults');
 
     let listContent: ReactNode;
     if (state.isLoading) {
@@ -959,11 +964,11 @@ export function useTriggerMenu(
                 styles.item,
                 idx === state.highlightedIndex && styles.itemHighlighted,
               )}>
-              {activeTrigger.renderItem ? (
-                activeTrigger.renderItem(item)
-              ) : (
-                <span {...stylex.props(styles.itemLabel)}>{item.label}</span>
-              )}
+              <InteractiveHostContext value={true}>
+                {activeTrigger.renderItem
+                  ? activeTrigger.renderItem(item)
+                  : cutText(item.label, styles.itemLabel)}
+              </InteractiveHostContext>
             </div>
           );
         });

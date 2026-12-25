@@ -18,10 +18,11 @@
  *      it directly. Defined in `@/constants`.
  *
  * The only other overrides are the cream body color, Figtree typography, a
- * +4px radius bump, semibold display headings, and pill buttons. The neutral
- * gray ramp (surfaces, borders, secondary/disabled text, skeleton/track,
- * categorical gray) is intentionally left at the Astryx defaults — Astryx is a
- * thin brand layer of primary + accent + body on top of the design system.
+ * +4px radius bump, semibold display headings, pill buttons, and control
+ * borders that match the default border. The rest of the neutral gray ramp
+ * (surfaces, borders, secondary/disabled text, skeleton/track, categorical
+ * gray) is intentionally left at the Astryx defaults — Astryx is a thin brand
+ * layer of primary + accent + body on top of the design system.
  */
 
 import {defineTheme, type TokenValue} from '@astryxdesign/core/theme';
@@ -93,6 +94,10 @@ export const astryxTheme = defineTheme({
     '--color-text-primary': PRIMARY,
     '--color-icon-primary': PRIMARY,
 
+    // Field, checkbox and radio borders use the default border color, so a
+    // control reads as quietly as a card edge on the cream page.
+    '--color-border-control': 'var(--color-border)',
+
     // Astryx display headings render semibold (Astryx default is normal weight).
     '--text-display-1-weight': 'var(--font-weight-semibold)',
     '--text-display-2-weight': 'var(--font-weight-semibold)',
@@ -104,6 +109,8 @@ export const astryxTheme = defineTheme({
     '--radius-element': '12px',
     '--radius-container': '16px',
     '--radius-page': '32px',
+    // Chat surfaces stay rounder than cards.
+    '--radius-chat': '28px',
 
     ...customTokens,
   },

@@ -21,6 +21,7 @@ import {
   type StackItemCrossAlignSelf,
   type StackItemSize,
 } from './stackItem.stylex';
+import type {SizeValue} from '../utils/types';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {StackItemScrollRegion} from '../hooks/StackItemScrollRegion';
@@ -29,6 +30,10 @@ const overflowStyles = stylex.create({
   scrollable: {
     overflow: 'auto',
   },
+});
+
+const sizingStyles = stylex.create({
+  minWidth: (value: SizeValue) => ({minWidth: value}),
 });
 
 export interface StackItemProps extends BaseProps<HTMLElement> {
@@ -50,6 +55,16 @@ export interface StackItemProps extends BaseProps<HTMLElement> {
   size?: StackItemSize;
 
   /**
+   * Minimum width of the item.
+   * Numbers are treated as pixels, strings are used as-is (e.g., '50%').
+   *
+   * Replaces the flex `min-width: 0` reset, so `size="fill"` with a
+   * `minWidth` grows into the free space but never shrinks below the floor;
+   * the parent stack overflows instead (and scrolls, if it is `isScrollable`).
+   */
+  minWidth?: SizeValue;
+
+  /**
    * Enables scrollable overflow (`overflow: auto`) for the item.
    *
    * StackItem already applies the flex `min-height: 0` / `min-width: 0`
@@ -57,8 +72,9 @@ export interface StackItemProps extends BaseProps<HTMLElement> {
    * region — it grows to fill the stack and scrolls its own overflow with
    * no extra style plumbing. Matches `isScrollable` on `LayoutContent`
    * and `LayoutPanel`. While its content overflows, a `div` or `span` item
-   * is a group named by the caller's `aria-label`, or by a translated
-   * "Content". Another element keeps its own role.
+   * with no `role` is a group named by the caller's `aria-label`, or by a
+   * translated "Content". A caller `role` is kept and takes only the caller's
+   * `aria-label`. Another element keeps its own role.
    * @default false
    */
   isScrollable?: boolean;
@@ -87,11 +103,18 @@ export interface StackItemProps extends BaseProps<HTMLElement> {
  *   <StackItem size="fill">Content</StackItem>
  *   <StackItem size="static">Actions</StackItem>
  * </HStack>
+ *
+ * // Detail pane that fills the rest of a scrolling strip, floored at 320px
+ * <HStack height="100%" isScrollable>
+ *   <StackItem size="static">Sidebar</StackItem>
+ *   <StackItem size="fill" minWidth={320}>Detail</StackItem>
+ * </HStack>
  * ```
  */
 export function StackItem({
   crossAlignSelf,
-  size,
+  size = 'static',
+  minWidth,
   isScrollable,
   as: element = 'div',
   xstyle,
@@ -104,6 +127,8 @@ export function StackItem({
   const stylexProps = stylex.props(
     ...stackItem({crossAlignSelf, size}),
     isScrollable && overflowStyles.scrollable,
+    // After stackItem(), so it replaces the zero min-width reset.
+    minWidth != null && sizingStyles.minWidth(minWidth),
     xstyle,
   );
 

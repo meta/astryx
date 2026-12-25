@@ -10,7 +10,7 @@
  *
  * Layout shell for a chat composer. Arranges slots (drawer, header,
  * input, footer actions, send button, status) in a vertical stack with
- * page-radius container, hover/focus shadows, and concentric inner radius.
+ * chat-radius container, hover/focus shadows, and concentric inner radius.
  *
  * Component CSS vars (themeable via defineTheme):
  * - `--_chat-composer-radius` (default: --radius-chat) — outer border radius
@@ -66,6 +66,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Chat/ChatComposer.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 registerEnglishFallback(english);
 
@@ -144,14 +145,14 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column',
     // Component CSS vars — themeable via defineTheme({ components: { 'chat-composer': { base: {...} } } })
-    // Uses the dedicated chat radius (28px) rather than --radius-page, so chat
-    // rounding is decoupled from page-level containers but unchanged today. #2072
+    // The drawer, the status bar and the buttons inside read this copy.
     '--_chat-composer-radius': radiusVars['--radius-chat'],
     '--_chat-composer-padding': spacingVars['--spacing-3'],
-    // Concentric radius: buttons follow the outer shell's curvature.
+    // Concentric radius: buttons follow the outer shell's curvature. The
+    // send button keeps its circle.
     // Sets --_button-radius (not --radius-element) so only buttons are
     // affected — other components in slots keep their own radius.
-    // Default: 28px - 12px = 16px (fully rounds a 32px button).
+    // A corner no larger than the padding leaves buttons at --radius-element.
     '--_button-radius': `max(${radiusVars['--radius-element']}, calc(var(--_chat-composer-radius) - var(--_chat-composer-padding)))`,
   },
 
@@ -223,15 +224,21 @@ const styles = stylex.create({
     // Footer buttons should use size="md" to match 32px send button height
     minHeight: '32px',
   },
+  // Caller actions wrap inside the footer, so the send action stays in the
+  // composer. An action wider than the footer still truncates.
   footerLeft: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
+    minWidth: 0,
   },
+  // The primary action never gives up width to the caller's actions.
   footerRight: {
     display: 'flex',
     alignItems: 'center',
     gap: spacingVars['--spacing-1'],
+    flexShrink: 0,
   },
   interruptibleFooter: {
     // The composer may disable editing while a response is streaming. Restore
@@ -291,6 +298,11 @@ const styles = stylex.create({
     },
     outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
+  // Keyboard focus in the editor shows the shared ring. The flat body drops
+  // its inset ring, so one ring shows.
+  flatKeyboardFocus: {
+    boxShadow: 'none',
+  },
   compact: {
     // Override the padding var (not the `padding` property) so both the base
     // body padding and the border-inset calc in elevationStyles.none pick up
@@ -301,6 +313,20 @@ const styles = stylex.create({
   },
 });
 
+// isComposerEditor and the flat ring read one list.
+const COMPOSER_EDITOR_SELECTOR =
+  'textarea, [contenteditable="true"], [role="textbox"], [role="combobox"][contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]';
+
+// An editable region matches :focus-visible on every focus, so a custom
+// editor that is not in the list never counts as a control.
+const EDITABLE_REGION_SELECTOR =
+  '[contenteditable]:not([contenteditable="false"])';
+
+// Focus is in the body, and no control other than an editor has keyboard
+// focus. :has() does not see focus inside a shadow root, so a control there
+// keeps the inset ring beside its own.
+const FOCUS_WITHOUT_CONTROL_RING = `:focus-within:not(:has(:focus-visible:not(${COMPOSER_EDITOR_SELECTOR}, ${EDITABLE_REGION_SELECTOR})))`;
+
 // Resting elevation for the composer body, narrowed to two steps.
 // - `low` (default) preserves today's look: low at rest, bumping to med on
 //   hover / focus-within. The WCAG focus indicator is a separate shared ring,
@@ -309,9 +335,11 @@ const styles = stylex.create({
 //   border is drawn *inside* the padding — its width is subtracted from every
 //   side (like Card) so total inset (border + padding) equals the elevated
 //   case and content geometry is unchanged. Border color, hover, and focus
-//   states mirror TextInput (shared `inputWrapperStyles.base` treatment):
-//   emphasized border at rest → accent on focus-within, with the same inset
-//   shadow rings on hover and focus.
+//   states mirror TextInput (shared `inputWrapperStyles.base` treatment).
+//   The control edge goes from its rest color to accent on focus-within,
+//   with the same inset shadow rings on hover and pointer focus. Keyboard
+//   focus in the editor shows the shared ring, and keyboard focus on a
+//   control outside a shadow root shows only that control's ring.
 const elevationStyles = stylex.create({
   low: {
     boxShadow: {
@@ -328,7 +356,7 @@ const elevationStyles = stylex.create({
     borderWidth: borderVars['--border-width'],
     borderStyle: 'solid',
     borderColor: {
-      default: colorVars['--color-border-emphasized'],
+      default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
     },
     // Draw the border *inside* the padding — subtract its width from the body
@@ -339,19 +367,16 @@ const elevationStyles = stylex.create({
       default: 'none',
       ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
         {
-          '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-emphasized']} 30%, transparent)`,
+          '@media (hover: hover)': `inset 0px 0px 0px 2px color-mix(in srgb, ${colorVars['--color-border-control']} 30%, transparent)`,
         },
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+      [FOCUS_WITHOUT_CONTROL_RING]: `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
 });
 
 function isComposerEditor(target: EventTarget | null): target is HTMLElement {
   return (
-    target instanceof HTMLElement &&
-    target.matches(
-      'textarea, [contenteditable="true"], [role="textbox"], [role="combobox"][contenteditable], input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="password"]',
-    )
+    target instanceof HTMLElement && target.matches(COMPOSER_EDITOR_SELECTOR)
   );
 }
 
@@ -495,8 +520,8 @@ export function ChatComposer(props: ChatComposerProps) {
   // holding its text is not reliably announced, so the shared own-content
   // module announces what the bar renders: errors assertively, warnings
   // politely, once per occasion, silent for a status already shown when the
-  // page loads (spec:AST-086 FR2, FR5, FR6, FR11; react-component-runtime
-  // INV10). Changing the status type is a new occasion; clearing it re-arms.
+  // page loads. Changing the status type is a new occasion; clearing it
+  // re-arms.
   const statusRef = useRef<HTMLDivElement>(null);
   useAnnounceRenderedText(
     statusRef,
@@ -568,6 +593,7 @@ export function ChatComposer(props: ChatComposerProps) {
 
         <div
           ref={bodyComposedRef}
+          {...fieldFrameProps}
           onClick={handleBodyClick}
           onPointerDownCapture={() => setHasKeyboardEditorFocus(false)}
           onFocusCapture={handleBodyFocusCapture}
@@ -577,6 +603,9 @@ export function ChatComposer(props: ChatComposerProps) {
             inputWrapperStyles.textField,
             elevationStyles[elevation],
             hasKeyboardEditorFocus && focusOutlineStyles.focusWithin,
+            hasKeyboardEditorFocus &&
+              elevation === 'none' &&
+              styles.flatKeyboardFocus,
             density === 'compact' && styles.compact,
             xstyle,
           )}>

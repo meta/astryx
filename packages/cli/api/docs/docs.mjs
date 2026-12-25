@@ -26,6 +26,7 @@
  * overlay loading, and resolution they share sit in _adapter.mjs.
  */
 
+import {SKILLS_ROUTE, isSkillsRoute, skill, skills} from './skills/skills.mjs';
 import {list as listRead} from './list/list.mjs';
 import {index as indexRead} from './index/index.mjs';
 import {detail as detailRead} from './detail/detail.mjs';
@@ -45,15 +46,17 @@ import {
 
 /**
  * Run a docs read with `{@pm}` steps rendered for the project in `cwd`, the
- * folder the read is about, not the process's working directory. A host that
- * already chose a package manager keeps its choice.
+ * folder the read is about, not the process's working directory: its package
+ * manager, and its Core release for the packages that move with Core. A host
+ * that already chose a package manager keeps its choice and its project.
  * @template T
  * @param {string | undefined} cwd
  * @param {() => T} fn
  * @returns {T}
  */
 function inProject(cwd, fn) {
-  return runWithDocPackageManager(docPackageManager(cwd ?? process.cwd()), fn);
+  const dir = cwd ?? process.cwd();
+  return runWithDocPackageManager(docPackageManager(dir), fn, dir);
 }
 
 /** @type {typeof listRead} */
@@ -79,7 +82,7 @@ const DETAILS = ['brief', 'compact', 'full'];
  * How far a docs-tree read goes, from the options: `depth` levels below the
  * node, or every level for `'all'`, and `detail` for each doc below it (brief
  * by default). `detail` alone reads one level down. Neither: the plain read.
- * @param {import('./docs.type.mjs').DocsOptions} options
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: boolean}} options
  * @returns {import('./node/node.mjs').DepthRead | undefined}
  */
 function depthRead(options) {
@@ -107,9 +110,45 @@ function depthRead(options) {
     depth: depth === 'all' ? Infinity : (depth ?? 1),
     detail: /** @type {'brief' | 'compact' | 'full'} */ (detail ?? 'brief'),
     lang: options.lang || (options.dense ? 'dense' : options.zh ? 'zh' : null),
+    images: options.images === true,
+    swatches: options.swatches === true,
   };
 }
 
+/**
+ * A read without `images`, or with `images: false`: every image reads as its
+ * text, so the response types are the released ones.
+ * @overload
+ * @param {string} [topic]
+ * @param {string} [section]
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: false}} [options]
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse>}
+ */
+/**
+ * A read with `images: true`: sections keep their images, with site paths.
+ * @overload
+ * @param {string | undefined} topic
+ * @param {string | undefined} section
+ * @param {import('./docs.type.mjs').DocsOptions & {images: true}} options
+ * @returns {Promise<import('./docs.type.mjs').DocsResponseWithImages>}
+ */
+/**
+ * A read whose `images` is known only when it runs.
+ * @overload
+ * @param {string | undefined} topic
+ * @param {string | undefined} section
+ * @param {import('./docs.type.mjs').DocsOptions & {images?: boolean}} options
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse | import('./docs.type.mjs').DocsResponseWithImages>}
+ */
+/**
+ * The released signature again, last: TypeScript reads the last overload for
+ * `typeof docs`, so `ReturnType` and `Parameters` keep the released types.
+ * @overload
+ * @param {string} [topic]
+ * @param {string} [section]
+ * @param {import('./docs.type.mjs').DocsOptions} [options]
+ * @returns {Promise<import('./docs.type.mjs').DocsResponse>}
+ */
 /**
  * @param {string} [topic]
  * @param {string} [section]
@@ -125,13 +164,15 @@ function depthRead(options) {
  *   namespace to read; a doc with nothing below it reads the same at any depth
  * @param {'brief' | 'compact' | 'full'} [options.detail] how much of each doc
  *   below the named one a depth read returns (brief by default)
+ * @param {boolean} [options.images] keep each image in a section, with site
+ *   paths, instead of reading it as its text
+ * @param {boolean} [options.swatches] keep each swatch tag in a section's
+ *   text as written, for a surface that draws it, instead of reading it as
+ *   the token's value
  * @param {string} [options.cwd]
  * @returns {Promise<
- *   import('./docs.type.mjs').DocsListResponse |
- *   import('./docs.type.mjs').DocsIndexResponse |
- *   import('./docs.type.mjs').DocsDetailResponse |
- *   import('./docs.type.mjs').DocsDetailSectionResponse |
- *   import('./docs.type.mjs').DocsNodeResponse
+ *   import('./docs.type.mjs').DocsResponse |
+ *   import('./docs.type.mjs').DocsResponseWithImages
  * >}
  */
 export async function docs(topic, section, options = {}) {
@@ -148,7 +189,9 @@ export async function docs(topic, section, options = {}) {
  *   import('./docs.type.mjs').DocsIndexResponse |
  *   import('./docs.type.mjs').DocsDetailResponse |
  *   import('./docs.type.mjs').DocsDetailSectionResponse |
- *   import('./docs.type.mjs').DocsNodeResponse
+ *   import('./docs.type.mjs').DocsNodeResponse |
+ *   import('./docs.type.mjs').DocsSkillsResponse |
+ *   import('./docs.type.mjs').DocsSkillResponse
  * >}
  */
 async function docsRead(topic, section, options = {}) {
@@ -162,6 +205,19 @@ async function docsRead(topic, section, options = {}) {
   }
   if (!topic) return list(options);
   const found = await resolveDocsArgument(topic, options);
+  // The skills route answers unless a doc holds that name itself.
+  if (found.kind === 'unknown' && isSkillsRoute(topic)) {
+    if (section) {
+      throw new AstryxError(
+        'A skill has no sections: read it whole.',
+        undefined,
+        ERROR_CODES.ERR_INVALID_ARGUMENT,
+      );
+    }
+    return topic === SKILLS_ROUTE
+      ? skills(options)
+      : skill(topic.slice(SKILLS_ROUTE.length + 1), options);
+  }
   if (found.kind === 'node') {
     if (section) {
       // A namespace answers a section read from the one guide below it that
@@ -185,7 +241,13 @@ async function docsRead(topic, section, options = {}) {
       type: 'docs.node',
       // The docs tree names each node's npm package as its provider.
       package: found.node.provider,
-      data: await nodeView(found.catalog, found.tree, found.node, read),
+      data: await nodeView(
+        found.catalog,
+        found.tree,
+        found.node,
+        read,
+        options.swatches === true,
+      ),
     };
   }
   if (section) return sectionLeaf(topic, section, options);

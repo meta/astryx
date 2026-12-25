@@ -55,6 +55,7 @@ export const docs = {
           type: 'ReactNode',
           description:
             'The trigger. Text children, a string or number or text written around an expression such as `Edited {when}`, are wrapped in a focusable inline span; holes such as `false` and `null` are ignored. With element children, HoverCard wires the first element, so that element does not need to accept a ref.',
+          required: true,
         },
         {
           name: 'content',
@@ -431,7 +432,7 @@ export const docsZh = {
 /** @type {import('@astryxdesign/cli/authoring').ComponentTranslationDoc} */
 export const docsDense = {
   description:
-    'Hover/focus triggered overlay for displaying rich, interactive content anchored to trigger element.',
+    'Hover/focus triggered overlay for rich supplementary content anchored to its trigger.',
   usage: {
     description:
       'HoverCard shows additional info on hover/focus. Use for profile cards, link summaries, inline definitions.',

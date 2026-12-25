@@ -119,6 +119,20 @@ describe('setConfigValues', () => {
     expect(text).not.toContain('iconVariant');
   });
 
+  it('removes an object a removal empties, and keeps one that still holds a key', () => {
+    writeConfig(
+      "export default {\n  integrations: [],\n  skills: {\n    to: 'skills',\n  },\n  experimental: {\n    iconSet: 'glyphs',\n    iconVariant: 'filled',\n  },\n};\n",
+    );
+    setConfigValues(dir, [
+      ['skills.to', null],
+      ['experimental.iconVariant', null],
+    ]);
+    const text = readConfig();
+    expect(text).not.toContain('skills');
+    expect(text).not.toContain('iconVariant');
+    expect(text).toMatch(/experimental: \{\s*iconSet: 'glyphs',?\s*\}/u);
+  });
+
   it('writes nothing when every field already has its value, or is already gone', () => {
     const before =
       "export default {\n  experimental: {iconSet: 'glyphs'},\n};\n";
@@ -145,6 +159,20 @@ describe('setConfigValues', () => {
       ]),
     ).toThrow(
       /a written "experimental\.iconSet" or "experimental\.iconVariant" could replace\. Set "experimental\.iconSet: 'glyphs'" and remove "experimental\.iconVariant" in it yourself\./u,
+    );
+    expect(readConfig()).toBe(before);
+  });
+});
+
+describe('protected config', () => {
+  it('refuses a config .gitignore excludes without "protected by excluded by", and leaves it unchanged', () => {
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'astryx.config.mjs\n');
+    const before = 'export default {};\n';
+    writeConfig(before);
+    expect(() =>
+      setConfigString(dir, 'experimental.iconSet', 'glyphs'),
+    ).toThrow(
+      /^Could not update astryx\.config\.mjs: it is protected \(excluded by \.gitignore\)\. Set the value at its source yourself\.$/u,
     );
     expect(readConfig()).toBe(before);
   });

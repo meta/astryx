@@ -39,6 +39,11 @@ Add the theme CSS to your stylesheet:
 @import '@astryxdesign/theme-y2k/theme.css';
 ```
 
+With `astryx theme add y2k`, the generated `astryx-themes` module already
+imports `theme.css`. Import it yourself only when you wire the theme by hand,
+or when your toolchain cannot import CSS from a JavaScript module; not in both
+places.
+
 ## Colors
 
 Y2K's approved palette is generated from `palette.config.json`. It contains
@@ -84,16 +89,17 @@ This theme uses custom typefaces:
 | Display         | Crimson Text   |
 | Code            | JetBrains Mono |
 
-**These fonts must be loaded separately.** The theme references them by name but does not bundle the font files.
+**Load them with the theme's font stylesheet.** It loads each font from font files shipped in this package (in `fonts/`, with their licenses), each with `font-display: fallback`, so a page never waits on a network; served from the same machine or a fast connection, the text first draws in the theme's fonts (a face that takes more than about 3 s leaves that page in the fallback font) (an offline machine, a sandbox, CI):
 
-Add this to your HTML `<head>`:
-
-```html
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link
-  rel="stylesheet"
-  href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" />
+```css
+@import '@astryxdesign/theme-y2k/fonts.css';
 ```
 
-Without this, the theme falls back to system fonts (Crimson Text falls back to a serif).
+With `astryx theme add y2k`, the generated `astryx-themes` module already
+imports this stylesheet. Import it yourself only when you wire the theme by
+hand, or when your toolchain cannot import CSS from a JavaScript module; not
+in both places: two imports register each font face twice.
+
+To use Google Fonts' CDN instead, add its stylesheet to your page in place of the import: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Text:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" />`.
+
+Without it, the theme falls back to system fonts (Crimson Text falls back to a serif).

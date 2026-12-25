@@ -5,18 +5,21 @@
  * @input A layer's placement and alignment
  * @output The `@position-try` rules for its slide options and their names, and
  *   the beside and fit options of a layer that must never settle over its
- *   anchor
+ *   anchor, and the Firefox overflow options
  * @position Layer runtime geometry; the slide of spec:AST-059 FR4
  *
- * The slide is a position option whose area spans the whole alignment axis,
+ * The rules use insets, not a position area.
+ * A position area grows to include an anchor that runs past the viewport, so
+ * an option can fit there while the layer leaves the screen. Insets resolve
+ * against the viewport itself.
+ *
+ * The slide is a position option whose insets span the whole alignment axis,
  * so a layer wider than the room beside its trigger on both sides still
- * reaches the side of the trigger that has room on the placement axis. A
- * plain `<position-area>` fallback would keep the base margins and insets,
- * which belong to an edge-aligned layer: the alignment-axis gutter on one
- * edge only, and the clearance/gutter pair of the base side on the placement
- * axis. Each slide option therefore carries its own declarations — the
- * gutter on both alignment-axis edges, and the clearance facing the anchor
- * with the gutter on the far edge of the side it lands on.
+ * reaches the side of the trigger that has room on the placement axis. Each
+ * slide option carries its own declarations: the gutter on both
+ * alignment-axis edges with the layer centred on its anchor, and the
+ * clearance facing the anchor with the gutter on the far edge of the side it
+ * lands on.
  *
  * An above or below layer that must never settle over its anchor
  * (spec:AST-059 FR4, Tooltip) uses one combined fallback list from the start,
@@ -31,9 +34,7 @@
  * room on both sides is sized to a room. No option is sized to whatever room
  * is left: a browser keeps a layer on the option it last used for as long as
  * that option still fits, so such an option would hold an open layer on a side
- * shrunk to a sliver after its anchor moved. Chromium applies a position
- * option's width and height properties but not their min/max forms, so the
- * sizes are `inline-size` and `block-size`. Inside a scrolling panel, Chromium
+ * shrunk to a sliver after its anchor moved. Inside a scrolling panel, Chromium
  * does not choose an option again while the panel scrolls, and it shifts a box
  * that runs out of room back into the room, onto the anchor. So the layer and
  * every option align `unsafe` toward the anchor on the placement axis: a box
@@ -48,23 +49,33 @@
  * inside a role-bearing layer would name it to assistive technology.
  */
 
-import type {LayerAlignment, LayerPlacement} from './useLayer';
+import type {LayerPlacement} from './useLayer';
 import {layerViewportInset} from './layerViewportInset.stylex';
+import {
+  layerFlipTactics,
+  viewportRuleNames,
+} from './layerViewportFallbacks.stylex';
 
 /** The custom property a layer writes its anchor clearance to. */
 export const LAYER_CLEARANCE_PROPERTY = '--_astryx-layer-clearance';
 
+/**
+ * The custom property a layer writes its software-keyboard lift to. Every
+ * block-start inset subtracts it and every block-end inset adds it, so the
+ * lift moves the layer toward the block-start in every declared option. useLayer.tsx
+ * names it in its own styles (`LIFT`), because StyleX resolves only constants
+ * defined in the same file.
+ */
+export const LAYER_LIFT_PROPERTY = '--_astryx-layer-lift';
+
 type Side = 'same' | 'opposite';
 
-export function slideRuleName(
-  placement: LayerPlacement,
-  alignment: LayerAlignment,
-  side: Side,
-): string {
-  return `--astryx-layer-slide-${placement}-${alignment}-${side}`;
+export function slideRuleName(placement: LayerPlacement, side: Side): string {
+  return `--astryx-layer-slide-${placement}-${side}`;
 }
 
 const CLEARANCE = `var(${LAYER_CLEARANCE_PROPERTY}, 0px)`;
+const LIFT = `var(${LAYER_LIFT_PROPERTY}, 0px)`;
 
 /** Two declarations: the `env()`-less fallback first, then the full value. */
 function pair(property: string, fallback: string, value: string): string {
@@ -94,47 +105,72 @@ const OPPOSITE: Record<LayerPlacement, LayerPlacement> = {
   end: 'start',
 };
 
-function areaFor(placement: LayerPlacement): string {
+/**
+ * The placement axis of a layer resting on `placement`'s side: the inset on
+ * the anchor side meets the anchor's far edge, the other inset meets the
+ * viewport edge, and the box aligns toward the anchor. The anchor clearance
+ * is the margin on the anchor side and the gutter the margin on the far side.
+ */
+function placementGeometry(placement: LayerPlacement): string {
   switch (placement) {
     case 'above':
-      return 'self-block-start span-all';
+      return `inset-block-end:calc(anchor(outside) + ${LIFT});inset-block-start:calc(0px - ${LIFT});align-self:self-end;margin-block-end:${CLEARANCE};${blockGutter('margin-block-start')}`;
     case 'below':
-      return 'self-block-end span-all';
+      return `inset-block-start:calc(anchor(outside) - ${LIFT});inset-block-end:${LIFT};align-self:self-start;margin-block-start:${CLEARANCE};${blockGutter('margin-block-end')}`;
     case 'start':
-      return 'self-inline-start span-all';
+      return `inset-inline-end:anchor(outside);inset-inline-start:0;justify-self:self-end;margin-inline-end:${CLEARANCE};${inlineGutter('margin-inline-start')}`;
     case 'end':
-      return 'self-inline-end span-all';
+      return `inset-inline-start:anchor(outside);inset-inline-end:0;justify-self:self-start;margin-inline-start:${CLEARANCE};${inlineGutter('margin-inline-end')}`;
   }
 }
 
-/** The placement-axis margins for a layer resting on `placement`'s side. */
-function placementMargins(placement: LayerPlacement): string {
-  switch (placement) {
-    case 'above':
-      return `margin-block-end:${CLEARANCE};${blockGutter('margin-block-start')}`;
-    case 'below':
-      return `margin-block-start:${CLEARANCE};${blockGutter('margin-block-end')}`;
-    case 'start':
-      return `margin-inline-end:${CLEARANCE};${inlineGutter('margin-inline-start')}`;
-    case 'end':
-      return `margin-inline-start:${CLEARANCE};${inlineGutter('margin-inline-end')}`;
-  }
-}
+/** See `spanEdge`: any px of the anchor in view gives a large positive length. */
+const IN_VIEW_STEP = 1000;
 
-/** The alignment-axis gutter on both edges, with the base inset reset. */
-function alignmentMargins(placement: LayerPlacement): string {
-  return placement === 'above' || placement === 'below'
-    ? `${inlineGutter('margin-inline-start')}${inlineGutter('margin-inline-end')}inset-inline-start:0;inset-inline-end:0;`
-    : `${blockGutter('margin-block-start')}${blockGutter('margin-block-end')}inset-block-start:0;inset-block-end:0;`;
-}
-
-function rule(
-  placement: LayerPlacement,
-  alignment: LayerAlignment,
-  side: Side,
+/**
+ * An alignment-axis inset of the span: the viewport edge while any part of
+ * the anchor is in view, and the anchor's far edge, less the gutter margin,
+ * once the anchor is fully out past that edge. So a sliding layer goes with
+ * an anchor that has left the viewport instead of staying at the edge. The
+ * anchor's far edge, scaled by `IN_VIEW_STEP`, keeps the inset at the viewport
+ * edge until the last px of the anchor leaves.
+ */
+function spanEdge(
+  property: string,
+  fallback: string,
+  value: string,
+  lift = '',
 ): string {
+  const edge = (gutter: string) =>
+    lift
+      ? `calc(min(0px, max(anchor(outside) * ${IN_VIEW_STEP}, anchor(outside) - ${gutter})) ${lift})`
+      : `min(0px, max(calc(anchor(outside) * ${IN_VIEW_STEP}), calc(anchor(outside) - ${gutter})))`;
+  return pair(property, edge(fallback), edge(value));
+}
+
+/**
+ * The alignment axis spanning the whole viewport: both insets meet the
+ * viewport edges (`spanEdge`), the gutter is the margin on both edges, and
+ * the box centres on the anchor. `anchor-center` shifts the box the least
+ * distance that keeps its margin box inside the viewport.
+ */
+function spanGeometry(placement: LayerPlacement): string {
+  const inline = [
+    layerViewportInset.gutterInlineFallback,
+    layerViewportInset.gutterInline,
+  ] as const;
+  const block = [
+    layerViewportInset.gutterBlockFallback,
+    layerViewportInset.gutterBlock,
+  ] as const;
+  return placement === 'above' || placement === 'below'
+    ? `${spanEdge('inset-inline-start', ...inline)}${spanEdge('inset-inline-end', ...inline)}justify-self:anchor-center;${inlineGutter('margin-inline-start')}${inlineGutter('margin-inline-end')}`
+    : `${spanEdge('inset-block-start', ...block, `- ${LIFT}`)}${spanEdge('inset-block-end', ...block, `+ ${LIFT}`)}align-self:anchor-center;${blockGutter('margin-block-start')}${blockGutter('margin-block-end')}`;
+}
+
+function rule(placement: LayerPlacement, side: Side): string {
   const landing = side === 'same' ? placement : OPPOSITE[placement];
-  return `@position-try ${slideRuleName(placement, alignment, side)}{position-area:${areaFor(landing)};${placementMargins(landing)}${alignmentMargins(landing)}}`;
+  return `@position-try ${slideRuleName(placement, side)}{${placementGeometry(landing)}${spanGeometry(landing)}}`;
 }
 
 const PLACEMENTS: ReadonlyArray<LayerPlacement> = [
@@ -143,7 +179,6 @@ const PLACEMENTS: ReadonlyArray<LayerPlacement> = [
   'start',
   'end',
 ];
-const ALIGNMENTS: ReadonlyArray<LayerAlignment> = ['start', 'center', 'end'];
 
 /**
  * The placement-axis alignment of a layer that keeps its anchor clear, on
@@ -174,17 +209,11 @@ export function fitRuleName(side: 'above' | 'below'): string {
 /**
  * `beside`: the slide's geometry on an inline side, at the content's own
  * inline size. A content-sized layer would otherwise wrap to whatever sliver
- * of room the trigger leaves and always fit. On the block axis it drops the
- * layer's own alignment toward its anchor, so it centres on the trigger and
- * slides into view.
+ * of room the trigger leaves and always fit. On the block axis it centres on
+ * the trigger and slides into view.
  */
 function besideRule(side: 'start' | 'end'): string {
-  return `@position-try ${besideRuleName(side)}{position-area:${areaFor(side)};${placementMargins(side)}${alignmentMargins(side)}inline-size:max-content;align-self:normal;justify-self:${anchorClearAlignment(side)};}`;
-}
-
-/** The block size of the room on one block side: the area minus its margins. */
-function roomCap(gutter: string): string {
-  return `calc(100% - ${CLEARANCE} - ${gutter})`;
+  return `@position-try ${besideRuleName(side)}{${placementGeometry(side)}${spanGeometry(side)}inline-size:max-content;justify-self:${anchorClearAlignment(side)};}`;
 }
 
 /**
@@ -198,20 +227,18 @@ function halfRoom(viewport: string, gutter: string): string {
 }
 
 /**
- * `fit`: the slide's geometry on a block side, sized to the room on that
- * side; the layer scrolls what does not fit (FR3). It is at least half of the
+ * `fit`: the slide's geometry on a block side, stretched to the room on that
+ * side; the layer scrolls what does not fit (FR3). Its minimum is half of the
  * room the trigger leaves, so it overflows, and does not fit, on the side
  * with less room.
  */
 function fitRule(side: 'above' | 'below'): string {
-  const size = (viewport: string, gutter: string) =>
-    `max(${roomCap(gutter)}, ${halfRoom(viewport, gutter)})`;
-  const blockSize = pair(
-    'block-size',
-    size('100vh', layerViewportInset.gutterBlockFallback),
-    size('100dvb', layerViewportInset.gutterBlock),
+  const minBlockSize = pair(
+    'min-block-size',
+    halfRoom('100vh', layerViewportInset.gutterBlockFallback),
+    halfRoom('100dvb', layerViewportInset.gutterBlock),
   );
-  return `@position-try ${fitRuleName(side)}{position-area:${areaFor(side)};${placementMargins(side)}${alignmentMargins(side)}${blockSize}align-self:${anchorClearAlignment(side)};}`;
+  return `@position-try ${fitRuleName(side)}{${placementGeometry(side)}${spanGeometry(side)}block-size:-webkit-fill-available;block-size:stretch;${minBlockSize}align-self:${anchorClearAlignment(side)};}`;
 }
 
 /**
@@ -232,25 +259,43 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
     return '';
   }
   const opposite = placement === 'above' ? 'below' : 'above';
-  return `flip-block, ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
+  return `${layerFlipTactics.clear} ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
 }
 
-/**
- * Every slide rule, for every placement and alignment, and the beside and fit
- * rules.
- */
+type BlockPlacement = 'above' | 'below';
+
+// Zero while any part of the anchor is in view on the block axis. Once the
+// anchor is fully past an edge, a large inset on that edge leaves no room, so
+// the option does not fit and the layer goes with its anchor.
+const outOfViewBlock = `max(0px, calc(anchor(outside) * -${IN_VIEW_STEP}))`;
+
+// A tall layer keeps its anchor alignment if it fits on the inline axis.
+// Otherwise its far edge meets the gutter, not the center of the anchor.
+// The end-aligned option uses flip-inline to mirror the inset and margins.
+function viewportRule(placement: BlockPlacement, shiftInline: boolean): string {
+  const block = `inset-block-start:calc(${outOfViewBlock} - ${LIFT});inset-block-end:calc(${outOfViewBlock} + ${LIFT});align-self:${placement === 'below' ? 'self-end' : 'self-start'};`;
+  const name = viewportRuleNames[placement][shiftInline ? 1 : 0];
+  const inline = shiftInline
+    ? `inset-inline-start:auto;inset-inline-end:0;justify-self:self-end;margin-inline-start:0;${inlineGutter('margin-inline-end')}`
+    : '';
+  return `@position-try ${name}{${block}${inline}}`;
+}
+
+/** The slide, beside, fit and viewport rules. */
 export function slideRulesCss(): string {
   return [
-    ...PLACEMENTS.flatMap(placement =>
-      ALIGNMENTS.flatMap(alignment => [
-        rule(placement, alignment, 'same'),
-        rule(placement, alignment, 'opposite'),
-      ]),
-    ),
+    ...PLACEMENTS.flatMap(placement => [
+      rule(placement, 'same'),
+      rule(placement, 'opposite'),
+    ]),
     besideRule('end'),
     besideRule('start'),
     fitRule('above'),
     fitRule('below'),
+    viewportRule('above', false),
+    viewportRule('above', true),
+    viewportRule('below', false),
+    viewportRule('below', true),
   ].join('');
 }
 

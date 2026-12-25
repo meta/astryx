@@ -28,7 +28,15 @@ export const doc = {
   importPath: '@astryxdesign/cli/api',
   signature:
     'themeTemplate(options?: {targetPath?: string, overwrite?: boolean, cwd?: string}): ThemeTemplateResponse',
-  keywords: ['theme', 'template', 'starter', 'defineTheme', 'scaffold', 'reference', 'tokens'],
+  keywords: [
+    'theme',
+    'template',
+    'starter',
+    'defineTheme',
+    'scaffold',
+    'reference',
+    'tokens',
+  ],
   params: [
     {
       name: 'options.targetPath',
@@ -40,7 +48,8 @@ export const doc = {
     {
       name: 'options.overwrite',
       type: 'boolean',
-      description: 'Replace an existing file instead of reporting it untouched.',
+      description:
+        'Replace an existing file instead of reporting it untouched.',
       default: 'false',
     },
     {
@@ -60,7 +69,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the target path escapes the project root (the nearest folder at or above cwd with a package.json)',
+      when: 'the target path escapes the project root (the nearest folder at or above cwd with a package.json) or its location cannot be checked',
     },
     {
       code: 'ERR_INVALID_ARGUMENT',
@@ -80,5 +89,11 @@ export const doc = {
     },
   ],
   command: 'theme template',
-  related: ['themeAdd', 'themeEject', 'themeBuild', 'themeListAvailable', 'themeTargets'],
+  related: [
+    'themeAdd',
+    'themeEject',
+    'themeBuild',
+    'themeListAvailable',
+    'themeTargets',
+  ],
 };

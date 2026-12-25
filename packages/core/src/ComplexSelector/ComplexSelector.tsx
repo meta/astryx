@@ -27,13 +27,13 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
   type FieldPartStyleProps,
 } from '../Field/fieldParts';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {mergeRefs} from '../utils/mergeRefs';
 import {isFocusLost} from '../utils/focusReturn';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -41,7 +41,7 @@ import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {Field, inputWrapperStyles} from '../Field';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
 import {Spinner} from '../Spinner';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import type {LayerAlignment, LayerPlacement} from '../Layer/useLayer';
 import {usePopover} from '../Popover/usePopover';
@@ -72,18 +72,18 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/ComplexSelector/ComplexSelector.generated';
+import {devPropError} from '../utils/devWarning';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 registerEnglishFallback(english);
 
 // The popup content's own block-size cap; the viewport cap is the layer
 // runtime's.
 const CONTENT_BLOCK_CAP = '480px';
-
-/**
- * The trigger's own list is open. A press does not scale the box then, so the
- * list anchors to the box at rest.
- */
-const LAYER_OPEN: string = ':has([aria-expanded="true"])';
 
 const styles = stylex.create({
   // The status glyph or info-tip keeps its size when the trigger text is long.
@@ -167,21 +167,7 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    transform: {
-      default: 'scale(1)',
-      // A mouse press; under a coarse pointer the touch press model writes
-      // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(0.98)',
-        '@media (pointer: coarse)': 'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: 'scale(0.98)',
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   // Keep the input-family width contract while reusing ghost's borderless paint
   // and the neutral resting fill used by secondary buttons.
@@ -197,27 +183,10 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    transform: {
-      default: 'scale(1)',
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(0.98)',
-        '@media (pointer: coarse)': 'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]: 'scale(0.98)',
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   triggerGhostDisabled: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
   // Only what Icon does not already provide: `sm` gives the 16px box and
   // `color="secondary"` the color, but the glyph still must not shrink inside
@@ -233,9 +202,9 @@ const styles = stylex.create({
   triggerIconRotation: {
     transitionProperty: 'transform',
     // Under reduced motion the chevron turns at once: an in-place state
-    // change moves nothing (design:reduced-motion DR1–DR3).
+    // change moves nothing.
     transitionDuration: {
-      default: durationVars['--duration-fast'],
+      default: `calc(${durationVars['--duration-fast']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -244,14 +213,20 @@ const styles = stylex.create({
   triggerIconOpen: {
     transform: 'rotate(180deg)',
   },
+  // Clamp the trigger width with the viewport cap. A CSS minimum otherwise
+  // wins over the layer's maximum.
   popover: {
-    minWidth: 'anchor-size(width)',
+    minWidth: stylex.firstThatWorks(
+      `min(anchor-size(width), ${layerViewportInset.maxInlineSize})`,
+      `min(anchor-size(width), ${layerViewportInset.maxInlineSizeFallback})`,
+      'anchor-size(width)',
+    ),
   },
   content: {
     boxSizing: 'border-box',
     // The content's own cap, under the layer runtime's viewport cap: the
     // viewport minus its gutters and any bar the app declares through
-    // LayerProvider's `inset` (spec:AST-059 FR2, FR6), so the last rows never
+    // LayerProvider's `inset`, so the last rows never
     // paint under that bar.
     maxHeight: stylex.firstThatWorks(
       `min(${CONTENT_BLOCK_CAP}, ${layerViewportInset.maxBlockSize})`,
@@ -277,10 +252,6 @@ const styles = stylex.create({
 export type ComplexSelectorVariant = 'input' | 'secondary' | 'ghost';
 
 export type ComplexSelectorSize = 'sm' | 'md' | 'lg';
-
-const RENDER_TRIGGER_PARTS_MESSAGE =
-  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-  'no Field box or control box renders. Style the control you render instead.';
 
 /**
  * Props the `renderTrigger` render prop hands to the control the caller
@@ -332,7 +303,7 @@ export interface ComplexSelectorRenderTriggerProps extends Omit<
   'aria-required': 'true' | undefined;
   /**
    * `'true'` when the selector is disabled. The control keeps its tab stop
-   * and the popup does not open (`spec:AST-085`).
+   * and the popup does not open.
    */
   'aria-disabled': 'true' | undefined;
 }
@@ -603,21 +574,28 @@ export function ComplexSelector<Value>({
   'aria-describedby': ariaDescribedByProp,
   ...restProps
 }: ComplexSelectorProps<Value>) {
-  const {rest, container} = useFieldInputStyling('ComplexSelector', restProps, {
-    containerXstyle,
-    containerClassName,
-    containerStyle,
-  });
-  useDevWarning(
+  if (process.env.NODE_ENV !== 'production' && typeof children !== 'function') {
+    throw devPropError(
+      'ComplexSelector',
+      'children',
+      'must be a function that renders the picker, for example {(value, onChange, close) => <MyPicker value={value} onChange={onChange} />}.',
+    );
+  }
+  const {rest, container} = useFieldInputStyling(
     'ComplexSelector',
-    RENDER_TRIGGER_PARTS_MESSAGE,
-    renderTrigger != null &&
-      (containerXstyle != null ||
-        containerClassName != null ||
-        containerStyle != null ||
-        controlXstyle != null ||
-        controlClassName != null ||
-        controlStyle != null),
+    restProps,
+    {
+      containerXstyle,
+      containerClassName,
+      containerStyle,
+      controlXstyle,
+      controlClassName,
+      controlStyle,
+    },
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: renderTrigger != null}
+      : undefined,
   );
   const t = useComponentTranslator();
   const pressable = usePressFeedback();
@@ -675,8 +653,7 @@ export function ComplexSelector<Value>({
   const [isPending, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || isPending;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
 
   const handlePopoverShow = useCallback(() => {
@@ -754,14 +731,13 @@ export function ComplexSelector<Value>({
     event: React.KeyboardEvent<HTMLElement>,
   ) => {
     handleTriggerKeyDown(event);
-    // A disabled trigger keeps its tab stop but invokes no callback
-    // (`spec:AST-085` FR2).
+    // A disabled trigger keeps its tab stop but invokes no callback.
     if (!isDisabled) {
       onKeyDownProp?.(event);
     }
   };
   // A press on a disabled control reaches no handler, the component's or an
-  // ancestor's, as with a natively disabled button (`spec:AST-085` FR2).
+  // ancestor's, as with a natively disabled button.
   const swallowDisabledPress = (event: React.MouseEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
@@ -887,8 +863,8 @@ export function ComplexSelector<Value>({
       id: triggerId,
       // This path never forwarded caller handlers before, so the newly
       // forwarded ones compose component first and cannot cancel opening.
-      // A disabled control keeps its tab stop but invokes no callback
-      // (`spec:AST-085` FR2), as on the built-in trigger.
+      // A disabled control keeps its tab stop but invokes no callback,
+      // as on the built-in trigger.
       onClick: isDisabled
         ? swallowDisabledPress
         : composeEventHandlers(handleTriggerClick, onClickProp),
@@ -945,8 +921,7 @@ export function ComplexSelector<Value>({
             // inside it), but it must still be a KEYBOARD ring: `:focus-within`
             // matched a mouse click on the trigger and drew the outline for
             // pointer users too. It keys off the trigger alone, so the status
-            // info-tip beside it rings itself and the box does not ring too
-            // (architecture:interaction-modality INV3).
+            // info-tip beside it rings itself and the box does not ring too.
             focusOutlineStyles.focusWithinCombobox,
             variant === 'secondary' && styles.triggerSecondary,
             variant === 'ghost' && styles.triggerGhost,
@@ -979,7 +954,7 @@ export function ComplexSelector<Value>({
           }
           // The field's label names the trigger unless the selector was
           // given a name: a caller's `aria-label` or `aria-labelledby`
-          // replaces it (family:input-fields FR10), as on `renderTrigger`.
+          // replaces it, as on `renderTrigger`.
           aria-labelledby={
             rest['aria-labelledby'] ??
             (rest['aria-label'] != null ? undefined : labelId)
@@ -988,14 +963,18 @@ export function ComplexSelector<Value>({
           aria-invalid={status?.type === 'error' ? 'true' : undefined}
           aria-busy={isBusy || undefined}
           // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1). Its press runs neither the
-          // caller's handler nor the toggle (FR2). Otherwise a caller's own
+          // aria-disabled. Its press runs neither the
+          // caller's handler nor the toggle. Otherwise a caller's own
           // aria-disabled reaches the trigger.
           {...(isDisabled ? {'aria-disabled': 'true' as const} : null)}
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>{triggerContent}</span>
+          <span {...stylex.props(styles.triggerText)}>
+            <InteractiveHostContext value={true}>
+              {triggerContent}
+            </InteractiveHostContext>
+          </span>
         </button>
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {isRenderable(statusTip) &&

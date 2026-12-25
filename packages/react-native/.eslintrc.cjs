@@ -1,0 +1,48 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+// Lint config for @astryxdesign/react-native (`npm run lint`, `npm run platform:lint`). Runtime sources import only
+// react, react-native and relative paths; the native platform (platform/) is part of the package and reached by
+// relative imports.
+const libraryRestrictedImports = {
+  paths: [{name: 'react-dom', message: 'The library is React Native only.'}],
+  patterns: [
+    {group: ['@astryxdesign/*'], message: 'Build-time only: no file under src/ imports @astryxdesign/*.'},
+    {group: ['**/apps/*', '**/apps/**', '**/demo-kit', '**/demo-kit.*'], message: 'The library never imports an app.'},
+    {group: ['**/upstream/*', '**/upstream/**'], message: 'Vendored upstream files are read by the contracts generator only.'},
+    {
+      group: ['*', '@*/*', '!react', '!react/**', '!react-native', '!react-native/**', '!.', '!..', '!./**', '!../**'],
+      message: 'Only react, react-native and relative imports are allowed in library sources.',
+    },
+  ],
+};
+
+module.exports = {
+  root: true,
+  extends: '@react-native',
+  settings: {react: {version: '19.3'}},
+  overrides: [
+    {
+      // Every if/else and loop body is a block: the open-source repository lints TypeScript with `curly: all`.
+      files: ['**/*.ts', '**/*.tsx'],
+      rules: {curly: ['error', 'all']},
+    },
+    {
+      files: ['src/**/*.{ts,tsx}'],
+      excludedFiles: ['**/*.test.ts', '**/*.test.tsx', '**/__tests__/**'],
+      rules: {'no-restricted-imports': ['error', libraryRestrictedImports]},
+    },
+    {
+      files: ['**/*.mjs'],
+      parser: 'espree',
+      parserOptions: {ecmaVersion: 2022, sourceType: 'module'},
+      env: {node: true, es2022: true},
+    },
+    {
+      // The package's Babel plugin and its config helpers: plain CommonJS a consumer's Babel loads under Node.
+      files: ['babel/*.js'],
+      parser: 'espree',
+      parserOptions: {ecmaVersion: 2022, sourceType: 'script'},
+      env: {node: true, es2022: true},
+    },
+  ],
+};

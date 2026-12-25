@@ -22,6 +22,7 @@ verified_by:
     packages/core/src/MultiSelector/MultiSelector.test.tsx,
     packages/core/src/Field/__tests__/SearchKeyboard.interaction.browser.spec.ts,
     packages/core/src/inputFontFloor.test.ts,
+    packages/core/src/__tests__/StatusFieldFocus.a11y.chromium.spec.ts,
     packages/core/src/Field/useEntryErrorReport.test.tsx,
     packages/core/src/Field/useValueReplacesEntry.test.tsx,
   ]
@@ -112,8 +113,8 @@ another implementation helper.
 - `FormLayout` owns outer arrangement, spacing, direction, form-level
   optionality, and the form-level entry error behavior default (FR14). It does
   not redefine a member's internal control geometry.
-- `InputGroup` owns the row height (fixed today; it grows with a set text size
-  under `spec:AST-102` FR4, and the fixed height is a gap), connected outer surface, edge alignment,
+- `InputGroup` owns the row height (it grows with a set text size under
+  `spec:AST-102` FR4), connected outer surface, edge alignment,
   and group-level focus presentation for admitted children. Admission follows the
   capability contract in FR3, not a permanent component allowlist; input-family
   membership alone does not imply support.
@@ -132,7 +133,11 @@ another implementation helper.
   message no shown status announces, and the `onEntryErrorChange` report
   (`spec:AST-118` FR5, FR7, FR8). Each member passes its rejection, its
   message, and whether a caller `error` status wins without the callback; when
-  an entry is rejected and what its message says stay with the member.
+  an entry is rejected and what its message says stay with the member. The
+  same file's `useGroupRejectionMessage` hands a grouped member's own message
+  to its InputGroup, whose status shows it (`component:InputGroup` FR7), and
+  keeps the member's alert silent once a status has announced the rejection
+  (`spec:AST-118` FR5).
 - The internal hook `useValueReplacesEntry`
   (`packages/core/src/Field/useValueReplacesEntry.ts`) decides, for the same
   members, when a new `value` replaces a kept entry: a `value` that arrives in
@@ -226,6 +231,16 @@ another implementation helper.
   `detached` or a component-owned placement. Direct FieldStatus continues to
   support only `attached` and `detached`; Field consumes `tooltip` before
   rendering it.
+- **FR8a — Only the editor draws a status field's focus.** In a field with
+  status (error, warning or success), the field draws its focus paint only
+  while its editor has focus: the input, text area or trigger that holds the
+  value. The status border stays, the inset focus ring shows, and in forced
+  colors the border turns Highlight. A clear, calendar, stepper, status or
+  other button inside the field shows only its own focus indicator. This holds
+  for every member that applies the shared status focus styles, in every
+  presentation, and every theme keeps this focus paint (DEC-11). A field
+  outside Core that applies the exported status styles and marks no editor
+  keeps the paint for any focus inside it.
 - **FR9 — The focus-zoom floor is iOS-specific.** A text-entry control that uses
   the family focus-zoom guard MUST resolve its editable text to at least 16 CSS
   px on the supported iOS touch path. Android, desktop touch, and other non-iOS
@@ -245,19 +260,24 @@ another implementation helper.
      (`role="radiogroup"` or `role="group"`); per-option props stay on the option
      API.
   2. The component's props type MUST NOT accept root `xstyle`, `className`, or
-     `style`; passing one is a type error. A development build warns when an
-     untyped caller passes one at runtime, and the value is not applied.
+     `style`; passing one is a type error, and a value an untyped caller passes at
+     runtime is not applied.
   3. `containerXstyle`, `containerClassName`, and `containerStyle` MUST reach the
-     Field box when one renders. Where none renders (inside InputGroup, and in
+     Field box when one renders. Where none renders (inside InputGroup, in
      horizontal-label FormLayout, where Field lays out its children directly in
-     the form's columns), they have no effect and a development build warns;
-     inside InputGroup the caller styles the group.
+     the form's columns, and inside a choice member's `labelField`
+     (`spec:AST-144` FR7)), they have no effect and a development build warns.
+     FR10 limit: Astryx renders no Field box there, so `container*` styles
+     nothing.
   4. `controlXstyle`, `controlClassName`, and `controlStyle` MUST reach the
      visual control box: the element that paints the field border and
      background and contains its icons and end controls. They never target the
      native input. Each set is one `spec:AST-071` part set.
   5. Styling never reroutes: no layout moves `container*` to the control box or
      `control*` to Field.
+  6. Where the caller renders the control (`renderTrigger`, `spec:AST-055`),
+     neither the Field box nor the control box renders: `container*` and
+     `control*` have no effect and a development build warns.
 
   Component-owned value callbacks (`onChange(value)`) are typed out of base
   props and keep their value signature. Retargeting a base prop changes the
@@ -311,13 +331,19 @@ another implementation helper.
 - **FR15 — Rejected entries are never flagged early or dropped silently.**
   DateInput, DateTimeInput, TimeInput, and NumberInput reveal a value rejection
   once the entry is complete and a text rejection at commit, show every
-  rejection in a standalone field as a visible message with the invalid state
-  and one announcement, and keep rejected typed text at commit; a native control
-  restores its committed value at blur and keeps the rejection's message. What a form posts does not change (`spec:AST-118` FR4). A `warning`
-  or `success` caller status, or an `error` status without a message, never
-  hides a rejection's message. A caller `error` status with a message shows in
-  place of it on NumberInput and TimeInput, and on DateInput only with
-  `onEntryErrorChange`; NumberInput and TimeInput report each rejection through
+  rejection as a visible message with the invalid state and one announcement, in
+  a standalone field as the field's error status and inside an InputGroup as the
+  group's status (`component:InputGroup` FR7), and keep rejected typed text at
+  commit. Inside an InputGroup, `spec:AST-118` AR2 states the one repeat of that
+  announcement, and the `spec:AST-118` AR3 gap that is outside the fix names the
+  one rejection that shows no message; a native control restores its committed
+  value at blur and keeps the rejection's message. What a form posts does not
+  change (`spec:AST-118` FR4). A `warning` or `success` caller status, or an
+  `error` status without a message, never hides a rejection's message. A caller
+  `error` status with a message shows in place of it on NumberInput and
+  TimeInput, and on DateInput only with `onEntryErrorChange`, and an
+  InputGroup's `error` status with a message shows in place of a grouped
+  member's message; NumberInput and TimeInput report each rejection through
   `onEntryErrorChange`. A typed number is complete only at commit, so
   NumberInput reveals its rejections at Enter or blur and nothing while the
   person types. `spec:AST-118` owns the rule, including when each kind of entry
@@ -380,12 +406,12 @@ another implementation helper.
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TextInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | TextArea        | Field, FormLayout, size, width, `isLoading`, `changeAction`, status, and disabled reason; block-axis growth                            | not InputGroup-compatible                                                                                                                          |
-| NumberInput     | Field, FormLayout, InputGroup, size, width, clear, status, and disabled reason                                                         | no shipped `isLoading` or `changeAction`                                                                                                           |
+| NumberInput     | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | DateInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | DateRangeInput  | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
 | DateTimeInput   | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
 | TimeInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | grouped sheet surface lacks the hidden label, description, and status, and a grouped tooltip status describes nothing (`component:TimeInput` FR10) |
-| FileInput       | Field, FormLayout, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                              | no public `size`; compact and dropzone modes are component-owned                                                                                   |
+| FileInput       | Field, FormLayout, width, size, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | `size` sets the input-mode row height and is reflected in both modes; dropzone geometry is component-owned                                         |
 | Selector        | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | DEC-1 permits standalone content-sized width                                                                                                       |
 | MultiSelector   | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | trigger-display modes remain component-owned                                                                                                       |
 | ComplexSelector | Field, FormLayout, size, width, `isLoading`, `changeAction`, and status                                                                | no InputGroup or disabled-reason API                                                                                                               |
@@ -404,17 +430,13 @@ DEC-6 does not require unrelated components to add a new floor.
   collapse the field onto the value. Its clear control is separately positioned,
   and current source-busy feedback is an in-flow static clock without
   `aria-busy`; selected, source-busy, and grouped combinations do not have the
-  focused geometry coverage required by FR1–FR3 and FR7. PRs
-  [#5555](https://github.com/meta/astryx/pull/5555) and
-  [#5682](https://github.com/meta/astryx/pull/5682) document attempted
-  implementations and are non-authoritative evidence. Any implementation keeps its
+  focused geometry coverage required by FR1–FR3 and FR7. Any implementation keeps its
   DOM/CSS mechanism component-owned and must be reviewed against this contract at
   its exact head.
 - **Tokenizer state geometry and grouped admission:** current main positions
   `endContent` and clear controls out of flow without reserving their rendered
   width, so narrow input content can pass underneath them. Token count can also
-  change intrinsic inline size. PR #5555 is non-authoritative evidence of an
-  attempted component-local reserve. Tokenizer is InputGroup-compatible:
+  change intrinsic inline size. Tokenizer is InputGroup-compatible:
   `component:Tokenizer` FR30 records its grouped mode under FR3, with a
   single-line overflow treatment and ungrouped behavior unchanged.
 - **Selector source-state semantics:** Selector and MultiSelector keep provided
@@ -438,33 +460,14 @@ DEC-6 does not require unrelated components to add a new floor.
   members whose direct control and owning root reliably expose resolved size.
   Eligible members preserve attached placement; unsupported wrapped, custom, tall,
   and translucent surfaces retain component-owned placement, normally detached.
-  [PR #5769](https://github.com/meta/astryx/pull/5769) is non-authoritative
-  evidence of an attempted implementation that derives overlap from a descendant
-  `data-size`; that mechanism does not by itself establish eligibility or root-size
-  ownership.
-- **Prop targets:** current components do not yet meet FR10. Every component
-  below accepts root `xstyle`/`className`/`style`, and none accepts `container*`
-  or `control*`. Today's targets:
-
-  | Component      | Root styling reaches | Base props reach                       | Primary semantic control | Root styling migrates to |
-  | -------------- | -------------------- | -------------------------------------- | ------------------------ | ------------------------ |
-  | FileInput      | control box          | native file input                      | native file input        | `control*`               |
-  | DateRangeInput | control box          | control box; `ref` on a trigger button | range trigger            | `control*`               |
-  | Selector       | control box          | trigger button                         | trigger button           | `control*`               |
-  | Typeahead      | Field                | Field                                  | combobox input           | `container*`             |
-  | Tokenizer      | Field                | Field                                  | combobox input           | `container*`             |
-  | Slider         | Field                | not forwarded; `ref` on the track      | slider control           | `container*`             |
-
-  Conformance is an approved removal of root
-  styling; an `astryx upgrade` codemod rewrites each component's root styling to
-  the part it reaches today, per the last column. A codemod cannot follow
-  styling passed through a product wrapper's own props or spread; FR10's type
-  error surfaces those callsites.
-
-- **On-screen keyboard (FR13):** no member meets FR13 on current main. No
-  member has keyboard handling, and the keyboard module does not exist
-  yet; `spec:AST-099` lists each gap.
-- **Rejected entries (FR15):** Inside an InputGroup, a member's own rejection
+  Overlap derived from a descendant `data-size` does not by itself establish
+  eligibility or root-size ownership.
+- **On-screen keyboard (FR13):** TextInput, TextArea, and NumberInput meet FR13
+  through `spec:AST-099` FR9, apart from the missing scroll range (its Gap 11),
+  a modal BottomSheet shorter than `tall` (its Gap 19), and Back in Firefox for
+  Android (its Gap 21). For the other members, `spec:AST-099` lists each gap.
+- **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
+  the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
@@ -486,15 +489,21 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR6      | Focused callback/order/optimistic/busy tests for every Action-capable mutation path                                                                                                                                                                                                                                      | typing, selection, calendar/preset, file selection, and clear where exposed                                                       | Callback/Action order changes, optimistic feedback disappears, or a clear path bypasses the Action contract                                                                                                                                                                                                                                |
 | FR7      | Typeahead/Tokenizer source-busy tests and real-browser geometry checks                                                                                                                                                                                                                                                   | direct BaseTypeahead, standalone wrappers, grouped Typeahead, selected/tokenized values                                           | Busy feedback is unnamed/duplicated, `aria-busy` is absent, or source loading changes row/inline geometry                                                                                                                                                                                                                                  |
 | FR8      | Representative member tests plus real-browser overlap/opacity/height checks                                                                                                                                                                                                                                              | eligible single-line direct controls; wrapped, custom, tall, and translucent controls; all three placements                       | Attached is missing where supported, appears where unsafe, or tooltip reaches direct FieldStatus                                                                                                                                                                                                                                           |
+| FR8a     | `__tests__/StatusFieldFocus.a11y.chromium.spec.ts` (real Chromium, with and without forced colors; each inner control keeps its own indicator)                                                                                                                                                                           | every member and presentation with an error status, a status tooltip button and a clear button                                    | The field paints focus while a clear, calendar or status button has focus, or paints none while its editor has focus                                                                                                                                                                                                                       |
 | FR9      | `inputFontFloor.test.ts`, focused computed-style checks, and real iOS Safari focus evidence                                                                                                                                                                                                                              | iOS touch, non-iOS coarse pointer, and desktop fine pointer                                                                       | iOS renders below 16 CSS px or focus zooms, or a non-iOS coarse pointer receives the iOS-only floor                                                                                                                                                                                                                                        |
-| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for both development warnings                                                                            | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or a warning is missing                                                                                                                   |
+| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for the development warnings when no Field box renders or the caller renders the control                 | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or the no-Field-box warning is missing                                                                                                    |
 | FR11     | `InputClearButton.test.tsx` tooltip and accessible-name assertions, plus real-Chromium hover captures                                                                                                                                                                                                                    | a long field label; a locale override; light and dark                                                                             | The tooltip repeats the field label, or the accessible name loses the field label                                                                                                                                                                                                                                                          |
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
-| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name                                                                                                                                | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part                                                                                                                                                                                                                            |
+| FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name; `InputGroup.memberRejection.test.tsx` for the grouped cases                                                                   | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part.                                                                                                                                                                                                                           |
 
 ## Decision links
+
+- `spec:AST-144` — TextInput and TextArea fill a choice card's or option's
+  `labelField`, an answer in the person's own words in the label's place;
+  inside it, the member, a RadioListItem or a card, supplies the input's name
+  from its own `label`.
 
 ### DEC-1 — Selector is the standalone inline-size exception
 
@@ -641,6 +650,18 @@ A member's search input already knows that Enter searches or commits a result,
 so it labels the key itself (`architecture:public-component-api` INV4), as
 NumberInput picks its number keyboard (`component:NumberInput` FR1). Search
 terms are names and identifiers that autocorrect rewrites, so correction is off.
+
+### DEC-11 — The editor owns a status field's focus, in the shared styles
+
+**Decider:** `cixzhang`, `2026-12-21`
+
+Focusing a button inside a status field lit the whole field as well, so one
+focus move had two indicators (`architecture:interaction-modality` INV3). The
+fix lives once, in the shared status focus styles every member applies,
+keyed on the focus-owner attribute that marks each member's editor. It adds no
+public theme variable and no prop, and every theme keeps its focus paint.
+Rejected: wiring three members one by one with a theme variable for the
+focused border, which left the other members with two indicators.
 
 ## Open questions
 

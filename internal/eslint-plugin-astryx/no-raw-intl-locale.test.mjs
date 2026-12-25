@@ -34,7 +34,8 @@ const COMPONENT_FILE = 'packages/core/src/Calendar/Calendar.tsx';
 const INFRA_FILE = 'packages/core/src/utils/plainDate.ts';
 const DATE_PARSER_INFRA_FILE = 'packages/core/src/utils/dateParser.ts';
 const COLLATOR_INFRA_FILE = 'packages/core/src/i18n/useCollator.ts';
-const LIST_FORMATTER_INFRA_FILE = 'packages/core/src/i18n/useListFormatter.ts';
+const LIST_FORMATTER_INFRA_FILE = 'packages/core/src/i18n/listFormat.ts';
+const MESSAGE_FORMAT_INFRA_FILE = 'packages/core/src/i18n/messageFormat.ts';
 const RELATIVE_TIME_INFRA_FILE =
   'packages/core/src/Timestamp/formatRelativeTime.ts';
 const NUMBER_PARSER_INFRA_FILE =
@@ -47,10 +48,19 @@ const NUMBER_PARSER_TEST_ORACLE_FILE =
 const NUMBER_PARSER_DOCBLOCK_ORACLE_FILE =
   'packages/core/src/NumberInput/numberParser.docblock.test.ts';
 const CHARTS_INFRA_FILE = 'packages/charts/src/formatters.ts';
+const CHARTS_WORD_SEGMENTS_INFRA_FILE =
+  'packages/charts/src/internal/wordSegments.ts';
 const TIMESTAMP_TEST_ORACLE_FILE =
   'packages/core/src/Timestamp/Timestamp.test.tsx';
 const CALENDAR_TEST_ORACLE_FILE =
   'packages/core/src/Calendar/Calendar.test.tsx';
+const CHART_AXIS_TEST_ORACLE_FILE = 'packages/charts/src/ChartAxis.test.tsx';
+// ChartAxis's own source is not an oracle: the exception is the test file.
+const CHART_AXIS_FILE = 'packages/charts/src/ChartAxis.tsx';
+const CHART_VALUE_FORMAT_TEST_ORACLE_FILE =
+  'packages/charts/src/valueFormat.test.tsx';
+// The value-text source the oracle checks is not an oracle itself.
+const CHART_VALUE_TEXT_FILE = 'packages/charts/src/valueText.ts';
 // A test file that is NOT one of the named oracle exceptions — proves the
 // allowlist is exact-file, not "any *.test.tsx".
 const OTHER_TEST_FILE = 'packages/core/src/DateInput/DateInput.test.tsx';
@@ -131,12 +141,20 @@ tester.run('no-raw-intl-locale', rule, {
       filename: CHARTS_INFRA_FILE,
     },
     {
+      code: `new Intl.Segmenter(locale, {granularity: 'word'});`,
+      filename: CHARTS_WORD_SEGMENTS_INFRA_FILE,
+    },
+    {
       code: `new Intl.Collator(locale, options);`,
       filename: COLLATOR_INFRA_FILE,
     },
     {
       code: `new Intl.ListFormat(locale, {type: 'unit', style: 'short'});`,
       filename: LIST_FORMATTER_INFRA_FILE,
+    },
+    {
+      code: `new Intl.PluralRules(locale, {type: 'ordinal'}).select(2);`,
+      filename: MESSAGE_FORMAT_INFRA_FILE,
     },
     {
       code: `new Intl.RelativeTimeFormat(locale, {style: 'narrow'});`,
@@ -191,6 +209,14 @@ tester.run('no-raw-intl-locale', rule, {
     {
       code: `new Intl.DateTimeFormat('en', {year: 'numeric', month: 'long'}).format(date);`,
       filename: CALENDAR_TEST_ORACLE_FILE,
+    },
+    {
+      code: `new Intl.NumberFormat('fr', {notation: 'compact'}).format(1200000);`,
+      filename: CHART_AXIS_TEST_ORACLE_FILE,
+    },
+    {
+      code: `new Intl.NumberFormat('fr', {style: 'percent'}).format(0.25);`,
+      filename: CHART_VALUE_FORMAT_TEST_ORACLE_FILE,
     },
 
     // -- Date helper calls resolve through real imports and pass locale. --
@@ -324,6 +350,17 @@ tester.run('no-raw-intl-locale', rule, {
       code: `value.toLocaleString();`,
       filename: CHARTS_INFRA_FILE,
       errors: [ambientIntlInImplementation],
+    },
+    {
+      code: `new Intl.Segmenter(undefined, {granularity: 'word'});`,
+      filename: CHARTS_WORD_SEGMENTS_INFRA_FILE,
+      errors: [ambientIntlInImplementation],
+    },
+    {
+      // Word segmentation is approved only at its own path.
+      code: `new Intl.Segmenter(locale, {granularity: 'word'});`,
+      filename: 'packages/charts/src/categoryLabelFit.ts',
+      errors: [rawIntlLocale],
     },
     {
       code: `function plainDateFormat() { return new Intl.DateTimeFormat(undefined, options); }`,
@@ -570,6 +607,16 @@ tester.run('no-raw-intl-locale', rule, {
     {
       code: `new Intl.DateTimeFormat('en', {year: 'numeric', month: 'long'});`,
       filename: OTHER_TEST_FILE,
+      errors: [rawIntlLocale],
+    },
+    {
+      code: `new Intl.NumberFormat('fr', {notation: 'compact'}).format(1200000);`,
+      filename: CHART_AXIS_FILE,
+      errors: [rawIntlLocale],
+    },
+    {
+      code: `new Intl.NumberFormat('fr', {style: 'percent'}).format(0.25);`,
+      filename: CHART_VALUE_TEXT_FILE,
       errors: [rawIntlLocale],
     },
 

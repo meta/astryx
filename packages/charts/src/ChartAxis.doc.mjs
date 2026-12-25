@@ -22,7 +22,17 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Use tickFormat for product-specific units or locale formatting, and maxTicks or truncate when dense category labels need a bounded presentation.',
+          'Use formatTick for product-specific units or locale formatting. Leave maxTicks unset: a date or number axis thins its labels to fit its width, and a category axis wraps, shortens and turns its labels to keep every category labelled. formatTick sets tick text only: set formatValue on each series and formatXValue on Chart for the tooltip and data table text.',
+      },
+      {
+        guidance: false,
+        description:
+          'Set maxTicks on a date or number axis to suit a desktop width. A set maxTicks wins over the fit to the axis width, so on a phone its labels overlap.',
+      },
+      {
+        guidance: false,
+        description:
+          'Rely on a shortened category label being read in full. A hover or a tap shows it, but a keyboard cannot, and a very small chart can leave a label with no text. Keep category names short, or give the full names elsewhere, such as in the data table, which Chart renders for small data sets.',
       },
       {
         guidance: false,
@@ -44,6 +54,15 @@ export const docs = {
         states: ['All'],
         description:
           'Chart owns the accessible image name and supported small-data table. Tick labels supplement that chart-level alternative rather than replacing it.',
+      },
+      {
+        name: 'Shortened category labels',
+        category: 'Content',
+        criterion: '1.4.13 Content on Hover or Focus',
+        requirement: 'Built in',
+        states: ['Shortened labels'],
+        description:
+          'A category label that ends in an ellipsis shows its full text in a tooltip on hover or tap; the tooltip stays while the pointer moves onto it and closes on Escape. A keyboard cannot open it, so the full text also needs another route, such as the data table.',
       },
       {
         name: 'Label text integrity',
@@ -72,7 +91,7 @@ export const docs = {
         name: 'Tick labels',
         required: true,
         description:
-          'Formatted scale values or categories positioned outside the selected plot edge.',
+          'Formatted scale values or categories positioned outside the selected plot edge. On a category axis a label wraps at word boundaries, shortens with an ellipsis, or turns to fit, and the plot gives up room on that edge for it.',
       },
     ],
   },
@@ -95,19 +114,26 @@ export const docs = {
       name: 'maxTicks',
       type: 'number',
       description:
-        'Maximum displayed label count. Labels are evenly skipped when the generated set is larger.',
+        'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay.',
     },
     {
-      name: 'tickFormat',
-      type: '(value: unknown) => string',
+      name: 'formatTick',
+      type: 'ChartValueFormat',
       description:
-        'Formats each retained tick. When omitted, continuous scales use d3 formatting and band scales use their category strings.',
+        'Formats each retained tick. It receives the tick value, the provider locale, and the calendar the provider resolves, so a built-in formatter such as compactNumber needs no wrapper. When omitted, or when it returns null or undefined, a continuous tick shows String(value), the same default text as the tooltip and the data table, and a band tick shows its category string. truncate applies to the returned text.',
     },
     {
       name: 'truncate',
       type: 'number',
       description:
-        'Maximum content characters retained before an ellipsis is appended. User-perceived characters remain intact.',
+        'Maximum content characters retained before an ellipsis is appended. User-perceived characters remain intact. On a category axis the label can then shorten further to fit, and a hover or a tap shows the text before truncation.',
+    },
+    {
+      name: 'maxLabelLines',
+      type: 'number',
+      description:
+        'The most lines a category label wraps to before it ends in an ellipsis. Labels wrap only at word boundaries, and the room the chart gives the labels can lower the limit. A value that is not a positive whole number uses the default. Date and number axes keep one-line labels.',
+      default: '2',
     },
     {
       name: 'animated',
@@ -134,7 +160,13 @@ export const docs = {
   examples: [
     {
       label: 'Bottom and left axes',
-      code: `import {Chart, ChartAxis, ChartGrid, bar} from '@astryxdesign/charts';
+      code: `import {
+  Chart,
+  ChartAxis,
+  ChartGrid,
+  bar,
+  compactNumber,
+} from '@astryxdesign/charts';
 
 <Chart
   data={monthlyRevenue}
@@ -144,17 +176,16 @@ export const docs = {
   axes={
     <>
       <ChartAxis position="bottom" />
-      <ChartAxis position="left" tickFormat={value => String(value)} />
+      <ChartAxis position="left" formatTick={compactNumber} />
     </>
   }
 />;`,
     },
     {
-      label: 'Dense category labels',
+      label: 'Long category labels on one line',
       code: `<ChartAxis
   position="bottom"
-  maxTicks={8}
-  truncate={12}
+  maxLabelLines={1}
   showTicks
 />;`,
     },

@@ -235,10 +235,16 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'CodeBlock/languages/toml',
   'Markdown/remark',
   // Internal entries for Astryx's own packages: undocumented, outside the
-  // public API, and allowed by lint only in Core and Lab
+  // public API, and allowed by lint only in Core and Lab, plus
+  // `internal/calendar-system`, `internal/shared-context`,
+  // `internal/committed-ref`, `internal/text-direction`,
+  // `internal/line-clamp`, `internal/characters` and
+  // `internal/component-translator` in Charts
   // (architecture:react-component-runtime INV13).
   'internal/indicatorPress.stylex',
   'internal/reorder',
+  'internal/reorderHandle.stylex',
+  'internal/scrollbarPresentation.stylex',
   'internal/touchHitArea.stylex',
   'internal/touch',
   'internal/selectable-card',
@@ -249,8 +255,15 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/page-scroller',
   'internal/line-clamp',
   'internal/virtualization',
+  'internal/module-loader',
   'internal/committed-ref',
+  'internal/text-direction',
+  'internal/characters',
+  'internal/outside-press',
+  'internal/clipboard-copy',
   'internal/shared-context',
+  'internal/tour',
+  'internal/component-translator',
 ];
 
 /**

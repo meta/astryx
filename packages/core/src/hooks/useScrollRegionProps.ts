@@ -7,18 +7,23 @@
  * @input Whether a region may scroll, and the caller's role and label
  * @output useScrollRegionProps: a ref for the region, and the role and
  *   accessible name that the region carries while its content overflows
- * @position Internal hook for LayoutContent, LayoutPanel and StackItem.
+ * @position Internal hook for LayoutContent, LayoutPanel, StackItem and Section
+ *   (through StackItemScrollRegion).
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/useScrollRegionProps.test.tsx
  * - /packages/core/src/AppShell/observeMainOverflow.ts
  */
 
-import {useCallback, useState, type AriaRole, type RefCallback} from 'react';
 import {
-  registerEnglishFallback,
-  useComponentTranslator,
-} from '../i18n/useComponentTranslator';
+  use,
+  useCallback,
+  useState,
+  type AriaRole,
+  type RefCallback,
+} from 'react';
+import {InternationalizationContext} from '../i18n/InternationalizationContext';
+import {registerEnglishFallback} from '../i18n/englishFallback';
 import english from '../i18n/generated-english/hooks/useScrollRegionProps.generated';
 import {observeMainOverflow} from '../AppShell/observeMainOverflow';
 
@@ -52,7 +57,10 @@ export function useScrollRegionProps({
   role,
   label,
 }: ScrollRegionOptions): ScrollRegionProps {
-  const t = useComponentTranslator();
+  // The label has no arguments, so it needs no message parser. A provider's
+  // translator, or the one another component loaded, translates it. Without
+  // either, the context returns the key, and the English is the label.
+  const {translate} = use(InternationalizationContext);
   const [overflows, setOverflows] = useState(false);
   // A caller's role takes no default name, so its region is not observed.
   const hasRole = role != null;
@@ -70,7 +78,15 @@ export function useScrollRegionProps({
   return {
     ref,
     role: role ?? (isGroup ? 'group' : undefined),
-    'aria-label':
-      label ?? (isGroup ? t('@astryx.scrollRegion.label') : undefined),
+    'aria-label': label ?? (isGroup ? defaultLabel(translate) : undefined),
   };
+}
+
+function defaultLabel(
+  translate: (key: string, values: undefined) => string,
+): string {
+  const translated = translate('@astryx.scrollRegion.label', undefined);
+  return translated === '@astryx.scrollRegion.label'
+    ? english['@astryx.scrollRegion.label']
+    : translated;
 }

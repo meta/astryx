@@ -25,7 +25,8 @@
  *   is a `TemplateCategory` value, for Core's own templates);
  * - docs root: the type the doc's `type` names (`ReferenceDoc` when it names
  *   none), and a `<topic>.doc.<lang>.mjs` overlay against
- *   `ReferenceTranslationDoc`;
+ *   `ReferenceTranslationDoc`; a doc the CLI ships checks against
+ *   `CliReferenceDoc` and `CliReferenceTranslationDoc`, which add images;
  * - themes root: `ThemeDoc`;
  * - iconSets root: `IconSetDoc`, and a set's own definition (stamped
  *   `type: 'icon-definition'`) `IconDefinitionDoc`.
@@ -43,10 +44,12 @@ import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {
   resolveProjectTypeScript,
-  TYPESCRIPT_FIX,
+  typescriptFix,
   unusableTypeScriptReason,
 } from './project-typescript.mjs';
 import {keepSourceFiles} from './source-file-cache.mjs';
+import {isCliDocFile} from './name-roots.mjs';
+import {compareText} from '../text/compare-text.mjs';
 
 /**
  * @typedef {'components' | 'hooks' | 'templates' | 'docs' | 'docs-overlay' | 'themes' | 'icon-sets'} DocRoot
@@ -94,8 +97,23 @@ import {keepSourceFiles} from './source-file-cache.mjs';
  *   or not fully checked
  */
 
-/** The line both surfaces print when the compiler is missing. */
-export const DOC_TYPES_TYPESCRIPT_MISSING_REASON = `TypeScript is not installed in this project, so docs were not checked against the authoring types. ${TYPESCRIPT_FIX}`;
+const NOT_CHECKED = 'so docs were not checked against the authoring types.';
+
+/**
+ * The line both surfaces print when the compiler is missing, naming the
+ * install step with the project's package manager.
+ * @param {string} [dir]
+ * @returns {string}
+ */
+export function docTypesTypeScriptMissingReason(dir) {
+  return `TypeScript is not installed in this project, ${NOT_CHECKED} ${typescriptFix(dir)}`;
+}
+
+/**
+ * The line in a folder outside any package, where no project install step
+ * applies.
+ */
+export const DOC_TYPES_TYPESCRIPT_MISSING_HERE = `TypeScript is not installed here, ${NOT_CHECKED}`;
 
 const AUTHORING = '@astryxdesign/cli/authoring';
 const AUTHORING_TYPES = path.resolve(
@@ -104,6 +122,21 @@ const AUTHORING_TYPES = path.resolve(
   '..',
   'authoring',
   'index.d.ts',
+);
+
+/**
+ * The CLI-internal doc types: the reference doc types with images, which only
+ * the docs the CLI ships author (authoring/doctypes/reference/cli-doc.ts).
+ */
+const CLI_DOC_TYPES_MODULE = '@astryx-cli-internal/cli-doc';
+const CLI_DOC_TYPES = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'authoring',
+  'doctypes',
+  'reference',
+  'cli-doc.ts',
 );
 
 const TRANSLATIONS = ['docsZh', 'docsDense'];
@@ -159,6 +192,11 @@ const RELEVANT = new Set([
  * @param {string} name
  */
 const authoring = name => `import('${AUTHORING}').${name}`;
+
+/**
+ * @param {string} name
+ */
+const cliDocType = name => `import('${CLI_DOC_TYPES_MODULE}').${name}`;
 
 /**
  * The top-level property names and `type` stamp of an object literal, or null
@@ -254,10 +292,21 @@ function componentType(shape) {
  * @param {string} exportName
  * @param {any} node
  * @param {boolean} [core] the docs are Core's own
+ * @param {boolean} [cli] the file is a doc the CLI ships, so a reference doc
+ *   and its translation are checked against the types with images
  * @returns {{typeExpr: string, typeName: string}}
  */
-function expectedType(ts, root, exportName, node, core = false) {
+function expectedType(ts, root, exportName, node, core = false, cli = false) {
   const shape = shapeOf(ts, node);
+  const referenceTranslation = cli
+    ? {
+        typeExpr: cliDocType('CliReferenceTranslationDoc'),
+        typeName: 'CliReferenceTranslationDoc',
+      }
+    : {
+        typeExpr: authoring('ReferenceTranslationDoc'),
+        typeName: 'ReferenceTranslationDoc',
+      };
   const translation = TRANSLATIONS.includes(exportName);
   if (root === 'components') {
     if (
@@ -303,12 +352,7 @@ function expectedType(ts, root, exportName, node, core = false) {
     const typeName = core ? 'TemplateDoc' : 'IntegrationTemplateDoc';
     return {typeExpr: authoring(typeName), typeName};
   }
-  if (root === 'docs-overlay') {
-    return {
-      typeExpr: authoring('ReferenceTranslationDoc'),
-      typeName: 'ReferenceTranslationDoc',
-    };
-  }
+  if (root === 'docs-overlay') return referenceTranslation;
   if (root === 'themes') {
     return {typeExpr: authoring('ThemeDoc'), typeName: 'ThemeDoc'};
   }
@@ -321,12 +365,7 @@ function expectedType(ts, root, exportName, node, core = false) {
         }
       : {typeExpr: authoring('IconSetDoc'), typeName: 'IconSetDoc'};
   }
-  if (translation) {
-    return {
-      typeExpr: authoring('ReferenceTranslationDoc'),
-      typeName: 'ReferenceTranslationDoc',
-    };
-  }
+  if (translation) return referenceTranslation;
   const named =
     shape?.stamp != null
       ? /** @type {Record<string, string>} */ (DOCS_ROOT_TYPES)[shape.stamp]
@@ -336,6 +375,12 @@ function expectedType(ts, root, exportName, node, core = false) {
     core && named === 'IntegrationTemplateDoc'
       ? 'TemplateDoc'
       : (named ?? 'ReferenceDoc');
+  if (cli && typeName === 'ReferenceDoc') {
+    return {
+      typeExpr: cliDocType('CliReferenceDoc'),
+      typeName: 'CliReferenceDoc',
+    };
+  }
   return {typeExpr: authoring(typeName), typeName};
 }
 
@@ -426,9 +471,10 @@ function unwrap(ts, expression) {
  * @param {any} sf
  * @param {DocRoot} root
  * @param {boolean} [core] the docs are Core's own
+ * @param {boolean} [cli] the file is a doc the CLI ships
  * @returns {Target[]}
  */
-function targetsOf(ts, sf, root, core = false) {
+function targetsOf(ts, sf, root, core = false, cli = false) {
   const exported = moduleExports(ts, sf);
   /** @type {string[]} */
   const names = [];
@@ -476,7 +522,7 @@ function targetsOf(ts, sf, root, core = false) {
     targets.push({
       exportName,
       node,
-      ...expectedType(ts, root, exportName, node, core),
+      ...expectedType(ts, root, exportName, node, core, cli),
       blank: [entry.statement, ...wrappers],
       blankRanges,
     });
@@ -920,23 +966,36 @@ function findingsFor(ts, diagnostic, astPath, where) {
 /**
  * Check each doc file's values against the published authoring types.
  * @param {DocFile[]} files
- * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>, core?: boolean}} options
- *   `core`: the docs are Core's own, so templates are held to TemplateDoc
+ * @param {{packageDir: string, resolveFrom: Array<string | null | undefined>, core?: boolean, outsideAnyPackage?: boolean}} options
+ *   `core`: the docs are Core's own, so templates are held to TemplateDoc;
+ *   `outsideAnyPackage`: the check runs outside any package, where no project
+ *   install step applies
  * @returns {Promise<DocTypesReport>}
  */
 export async function checkDocTypes(files, options) {
-  const {packageDir, resolveFrom, core = false} = options;
+  const {
+    packageDir,
+    resolveFrom,
+    core = false,
+    outsideAnyPackage = false,
+  } = options;
   // With no doc files there is nothing to check, TypeScript or not.
   if (files.length === 0) {
     return {status: 'checked', docs: 0, findings: [], unchecked: []};
   }
+  const projectDir = resolveFrom.find(Boolean) || packageDir;
   const compiler = resolveProjectTypeScript(resolveFrom);
   if (!compiler?.ts) {
     return {
       status: 'skipped',
       reason: compiler
-        ? unusableTypeScriptReason(compiler.version, 'docs were not checked')
-        : DOC_TYPES_TYPESCRIPT_MISSING_REASON,
+        ? unusableTypeScriptReason(compiler.version, 'docs were not checked', {
+            here: outsideAnyPackage,
+            dir: projectDir,
+          })
+        : outsideAnyPackage
+          ? DOC_TYPES_TYPESCRIPT_MISSING_HERE
+          : docTypesTypeScriptMissingReason(projectDir),
       docs: 0,
       findings: [],
       unchecked: [],
@@ -953,7 +1012,7 @@ export async function checkDocTypes(files, options) {
   if (major < needMajor || (major === needMajor && minor < needMinor)) {
     return {
       status: 'skipped',
-      reason: `TypeScript ${version} cannot check ${hasJs ? 'a JavaScript doc' : 'a doc'} against its type (that needs TypeScript ${needMajor}.${needMinor} or later), so docs were not checked. ${TYPESCRIPT_FIX}`,
+      reason: `TypeScript ${version} cannot check ${hasJs ? 'a JavaScript doc' : 'a doc'} against its type (that needs TypeScript ${needMajor}.${needMinor} or later), so docs were not checked.${outsideAnyPackage ? '' : ` ${typescriptFix(projectDir)}`}`,
       docs: 0,
       findings: [],
       unchecked: [],
@@ -997,7 +1056,14 @@ export async function checkDocTypes(files, options) {
       true,
       isTs ? ts.ScriptKind.TS : ts.ScriptKind.JS,
     );
-    const targets = targetsOf(ts, sf, file.root, core);
+    const targets = targetsOf(
+      ts,
+      sf,
+      file.root,
+      core,
+      (file.root === 'docs' || file.root === 'docs-overlay') &&
+        isCliDocFile(file.path),
+    );
     if (targets.length === 0) {
       const names = MAIN_EXPORTS[file.root];
       const from = reexportSource(ts, sf, [...names, ...TRANSLATIONS]);
@@ -1040,7 +1106,10 @@ export async function checkDocTypes(files, options) {
     esModuleInterop: true,
     allowImportingTsExtensions: true,
     types: [],
-    paths: {[AUTHORING]: [AUTHORING_TYPES]},
+    paths: {
+      [AUTHORING]: [AUTHORING_TYPES],
+      [CLI_DOC_TYPES_MODULE]: [CLI_DOC_TYPES],
+    },
   };
   const host = ts.createCompilerHost(options_);
   // Every other file is parsed once, so a later pass reuses it; and once per
@@ -1213,11 +1282,11 @@ export async function checkDocTypes(files, options) {
   }
   findings.sort(
     (a, b) =>
-      a.doc.localeCompare(b.doc) ||
+      compareText(a.doc, b.doc) ||
       a.line - b.line ||
-      a.field.localeCompare(b.field),
+      compareText(a.field, b.field),
   );
-  unchecked.sort((a, b) => a.doc.localeCompare(b.doc));
+  unchecked.sort((a, b) => compareText(a.doc, b.doc));
   return {
     status: 'checked',
     typescript: version,

@@ -918,20 +918,19 @@ describe('doc prop types surface their literal values (#1645)', () => {
     });
 
     /**
-     * The two props that must NOT be inlined. Everything else in this file
-     * pushes toward spelling unions out; these two push back, because the
-     * docsite playground reads `type` to choose a control. What each one is
-     * really protecting differs, and the specifics live next to the playground
-     * itself — see apps/docsite/src/__tests__/component-prop-controls.test.ts,
-     * which exercises the actual gate. These only pin the doc's shape, so the
-     * next person to "finish the job" trips here first.
+     * Two props whose docs name a type instead of spelling it out. Everything
+     * else in this file pushes toward spelling unions out. Lightbox.media stays
+     * named because the docsite playground reads `type` to choose a control.
+     * AppShell.mobileNav is hidden there through its slotElements. See
+     * apps/docsite/src/__tests__/component-prop-controls.test.ts, which exercises
+     * the actual gate. These only pin the doc's shape.
      */
-    it('AppShell.mobileNav stays a bare ReactNode (the editor hides on an exact string)', () => {
+    it('AppShell.mobileNav names MobileNavConfig instead of spelling out its fields', () => {
       const nav = realProp('AppShell', 'mobileNav');
-      // PropertyEditor's UNSUPPORTED_PROP_TYPES is a Set of exact type strings.
-      // Widening drops that match, and the prop would then be hidden only by
-      // the second, incidental gate (its slotElements). Keep the exact string.
-      expect(nav.type).toBe('ReactNode');
+      // The type is the prop's declared union. The playground editor hides
+      // the prop through its slotElements, not through this string; the
+      // docsite test named above pins that gate.
+      expect(nav.type).toBe('false | MobileNavConfig | ReactNode');
       // The values still have to be discoverable — they live in the prose.
       expect(nav.description).toContain('breakpoint');
       expect(nav.description).toContain("'md'");

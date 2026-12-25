@@ -32,7 +32,7 @@ export const docs = {
         {
           type: 'code',
           lang: 'text',
-          code: 'Checking integration docs: @acme/astryx-widgets@1.0.0\n\n[ok] The docs tree and every link in these docs check out.\n\n[ok] No doc topics overlap with Core.\n[ok] No topic copies a passage from another.\n[ok] No filler phrases or low-density topics.',
+          code: 'Checking integration docs: @acme/astryx-widgets@1.0.0\n\n[ok] The docs tree and every link in these docs check out.\n\n[ok] No doc topics overlap with Core.\n[ok] No topic copies a passage from another.\n[ok] No filler phrases or low-density topics.\n[ok] Every pointer to a doc is a link.',
         },
         {
           type: 'prose',
@@ -154,7 +154,7 @@ fix:      Remove \`summary\`: SingleComponentDoc has no field \`summary\`.`,
         {
           type: 'code',
           lang: 'text',
-          code: 'id:      docs-progressive-disclosure\nstatus:  [warn]\nlabel:   Documentation navigation and size\nmessage: acme/deploying build-before-you-ship: 46 KB, over the 32 KB one read may return',
+          code: '[warn]  docs-progressive-disclosure - Documentation navigation and size - acme/deploying build-before-you-ship: 46 KB,\n        over the 32 KB one read may return',
         },
         {
           type: 'prose',

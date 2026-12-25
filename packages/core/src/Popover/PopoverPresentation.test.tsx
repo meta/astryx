@@ -105,8 +105,10 @@ function Filters({
   hasLightDismiss,
   hasEscapeDismiss,
   hasCloseButton,
+  isModal,
 }: {
   presentation?: PopoverPresentation;
+  isModal?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   hasLightDismiss?: boolean;
   hasEscapeDismiss?: boolean;
@@ -120,6 +122,7 @@ function Filters({
       hasLightDismiss={hasLightDismiss}
       hasEscapeDismiss={hasEscapeDismiss}
       hasCloseButton={hasCloseButton}
+      isModal={isModal}
       content={<button type="button">Apply</button>}>
       <Button label="Filter">Filter</Button>
     </Popover>
@@ -137,6 +140,13 @@ const openLayer = () =>
   document.querySelector(
     '[popover]:has([role="dialog"][aria-label="Filters"])',
   );
+
+/** Focuses the trigger: the intent that starts the sheet's load. */
+function focusTrigger() {
+  act(() => {
+    trigger().focus();
+  });
+}
 
 async function tapTrigger() {
   await act(async () => {
@@ -194,7 +204,9 @@ describe('Popover presentation', () => {
     );
 
     render(<Filters presentation="adaptive" />);
-    // The closed sheet is mounted at rest, in place of the anchored layer.
+    // The trigger's first intent mounts the closed sheet, in place of the
+    // anchored layer.
+    focusTrigger();
     await vi.waitFor(() => {
       expect(sheetDialog()).not.toBeNull();
     });
@@ -209,14 +221,38 @@ describe('Popover presentation', () => {
     });
   });
 
-  it('reads the compact-touch query only for an adaptive popover', async () => {
+  it.each([[true], [false]])(
+    'presents the modal sheet when isModal is %s',
+    async isModal => {
+      render(<Filters presentation="bottom-sheet" isModal={isModal} />);
+      await tapTrigger();
+      await vi.waitFor(() => {
+        expect(sheetDialog()).toHaveAttribute('open');
+      });
+      expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+    },
+  );
+
+  it('subscribes to the compact-touch query only for an adaptive popover', async () => {
+    // A forced sheet reads the query once, as its trigger attaches, to
+    // schedule its idle load; it never subscribes.
+    const compactQuerySubscriptions = () => {
+      const media = vi.mocked(window.matchMedia).mock;
+      return media.results.filter(
+        (result, index) =>
+          media.calls[index][0] === COMPACT_TOUCH_QUERY &&
+          vi.mocked(result.value.addEventListener).mock.calls.length > 0,
+      ).length;
+    };
     const {unmount} = render(<Filters />);
     await tapTrigger();
-    render(<Filters presentation="bottom-sheet" />);
     expect(compactQueryReads()).toBe(0);
     unmount();
+    const sheet = render(<Filters presentation="bottom-sheet" />);
+    expect(compactQuerySubscriptions()).toBe(0);
+    sheet.unmount();
     render(<Filters presentation="adaptive" />);
-    expect(compactQueryReads()).toBeGreaterThan(0);
+    expect(compactQuerySubscriptions()).toBeGreaterThan(0);
   });
 
   it('takes compact from the compact definition: a short landscape phone gets the sheet', async () => {
@@ -295,6 +331,37 @@ describe('Popover presentation', () => {
       return element!;
     });
     expect(dialog).toHaveAttribute('aria-label', 'Sort by');
+  });
+
+  it('a sheet without a label follows its trigger\u2019s text when the text changes while open (DEC-8)', async () => {
+    isCompactTouch = true;
+    let setCount: (count: number) => void = () => {};
+    function Parent() {
+      const [count, setCountState] = useState(1);
+      setCount = setCountState;
+      return (
+        <Popover
+          presentation="adaptive"
+          content={<button type="button">Apply</button>}>
+          <Button label={`Filters ${count}`}>{`Filters ${count}`}</Button>
+        </Popover>
+      );
+    }
+    render(<Parent />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', {name: 'Filters 1'}));
+      await Promise.resolve();
+    });
+    const dialog = await vi.waitFor(() => {
+      const element = document.querySelector<HTMLDialogElement>('dialog');
+      expect(element).toHaveAttribute('open');
+      return element!;
+    });
+    expect(dialog).toHaveAttribute('aria-label', 'Filters 1');
+
+    act(() => setCount(2));
+
+    expect(dialog).toHaveAttribute('aria-label', 'Filters 2');
   });
 
   it('a render-prop trigger without a label names the sheet with its text (DEC-8)', async () => {
@@ -406,8 +473,10 @@ describe('Popover presentation', () => {
         <Button label="Filter">Filter</Button>
       </Popover>,
     );
-    // The closed sheet is mounted at rest. BottomSheet's scroll area becomes a
-    // tab stop when its content overflows: make it one before opening.
+    // The trigger's first intent mounts the closed sheet. BottomSheet's scroll
+    // area becomes a tab stop when its content overflows: make it one before
+    // opening.
+    focusTrigger();
     const panel = await vi.waitFor(() => {
       const element =
         sheetDialog()?.querySelector<HTMLElement>('[tabindex="-1"]');
@@ -455,6 +524,24 @@ describe('Popover presentation', () => {
     });
     await tapTrigger();
     await vi.waitFor(() => expect(document.activeElement).toBe(apply()));
+  });
+
+  it('a sheet trigger names the sheet in aria-controls only while it is open (AR6)', async () => {
+    isCompactTouch = true;
+    render(<Filters presentation="bottom-sheet" />);
+    expect(trigger()).not.toHaveAttribute('aria-controls');
+    await tapTrigger();
+    await vi.waitFor(() => expect(sheetDialog()).toHaveAttribute('open'));
+    expect(
+      sheetDialog()!.contains(
+        document.getElementById(trigger().getAttribute('aria-controls') ?? ''),
+      ),
+    ).toBe(true);
+    await tapTrigger();
+    await vi.waitFor(() =>
+      expect(trigger()).toHaveAttribute('aria-expanded', 'false'),
+    );
+    expect(trigger()).not.toHaveAttribute('aria-controls');
   });
 
   it('adaptive: a desktop keeps the anchored popover', async () => {
@@ -531,10 +618,17 @@ describe('Popover presentation', () => {
   it('holds one instance of the content: the sheet\u2019s, while the sheet is the surface', async () => {
     isCompactTouch = true;
     render(<Filters presentation="adaptive" />);
-    // Before it opens, the content sits where an open would show it.
+    // Before the trigger's first intent, nothing of the sheet is mounted.
     expect(
-      screen.getAllByRole('button', {name: 'Apply', hidden: true}),
-    ).toHaveLength(1);
+      screen.queryAllByRole('button', {name: 'Apply', hidden: true}),
+    ).toHaveLength(0);
+    // After it, before it opens, the content sits where an open would show it.
+    focusTrigger();
+    await vi.waitFor(() => {
+      expect(
+        screen.getAllByRole('button', {name: 'Apply', hidden: true}),
+      ).toHaveLength(1);
+    });
     await tapTrigger();
     await vi.waitFor(() => {
       expect(sheetDialog()).toHaveAttribute('open');
@@ -566,8 +660,10 @@ describe('Popover presentation', () => {
     });
     // Never an alertdialog: the sheet always has a way out.
     expect(dialog).not.toHaveAttribute('role', 'alertdialog');
-    // The scrim is the dialog element itself.
+    // The scrim is the dialog element itself; the press starts and ends there.
     act(() => {
+      fireEvent.pointerDown(dialog, {pointerType: 'touch'});
+      fireEvent.pointerUp(dialog, {pointerType: 'touch'});
       fireEvent.click(dialog);
     });
     expect(onOpenChange).toHaveBeenLastCalledWith(false);
@@ -761,6 +857,7 @@ describe('Popover presentation', () => {
     isCompactTouch = true;
     before = document.body.querySelectorAll('*').length;
     render(<Filters presentation="adaptive" />);
+    focusTrigger();
     const dialog = await vi.waitFor(() => {
       const element = sheetDialog();
       expect(element).not.toBeNull();

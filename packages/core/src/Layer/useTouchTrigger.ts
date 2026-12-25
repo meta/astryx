@@ -6,8 +6,7 @@
  * @file useTouchTrigger.ts
  * @input Touch trigger mode, layer open state, trigger ref, show/hide callbacks
  * @output Exports useTouchTrigger hook, isActionTrigger, LayerTouchTrigger type,
- *   tapLandsOnDisabledControl, TOUCH_POINTER_TYPES, useTapRecognizer and
- *   useTapStop (internal:
+ *   tapLandsOnDisabledControl and useTapStop (internal:
  *   not re-exported from index). Also useTouchTriggerInternal, with the
  *   outside dismissal's arm for useTooltip's hold (Core-internal).
  * @position Layer hook; shared touch behavior for useTooltip and useHoverCard
@@ -49,13 +48,12 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {currentGesture} from './gestureCounter';
+import {TOUCH_POINTER_TYPES, useTapRecognizer} from './gestureCounter';
 import {noteOutsideDismissal} from './outsidePress';
 import {
   innermostInteractive,
@@ -77,91 +75,6 @@ import {
  * - `none`: never open on touch
  */
 export type LayerTouchTrigger = 'auto' | 'tap' | 'none';
-
-/**
- * Pointer types whose *press* is a tap rather than a click.
- *
- * A pen belongs here but not in the arrival path: in detection range it hovers
- * — firing `pointerenter`/`pointermove` with no contact, exactly as a mouse
- * does, on a device where `(hover: hover)` matches — and only becomes a tap
- * once it lands. See `handlePointerEnter`.
- */
-export const TOUCH_POINTER_TYPES = new Set(['touch', 'pen']);
-
-/** Waits for the tap that a touch or pen press may become. Internal. */
-export interface TapRecognizer {
-  /**
-   * Call on every press. A touch or pen press on `trigger` waits for its tap:
-   * the press's own `click`. A touch the browser takes for a scroll or a
-   * pinch (`pointercancel`) is no tap, and a new press replaces one still
-   * waiting. Returns whether the press is touch or pen.
-   */
-  press(
-    event: PointerEvent,
-    trigger: Element | null,
-    onTap: (tapEvent: Event) => void,
-  ): boolean;
-  /** Stops waiting for a press still waiting for its tap. */
-  forget(): void;
-  /**
-   * Whether a touch or pen press still waits for its tap, with no key press
-   * or new press since. A focus at that time is the press's own focus.
-   */
-  isTouchPressCurrent(): boolean;
-}
-
-/** One tap recognizer for a trigger, released on unmount. Internal. */
-export function useTapRecognizer(): TapRecognizer {
-  const [recognizer] = useState(createTapRecognizer);
-  // Releases a pending tap on unmount.
-  useEffect(() => () => recognizer.forget(), [recognizer]);
-  return recognizer;
-}
-
-function createTapRecognizer(): TapRecognizer {
-  let stopWaiting: (() => void) | null = null;
-  let waitingGesture: number | null = null;
-  const forget = () => {
-    stopWaiting?.();
-    stopWaiting = null;
-  };
-  return {
-    press(event, trigger, onTap) {
-      forget();
-      if (!TOUCH_POINTER_TYPES.has(event.pointerType)) {
-        return false;
-      }
-      if (trigger == null) {
-        return true;
-      }
-      // The tap must belong to this press. A key press or a new pointer press
-      // advances the gesture, so a keyboard activation that later fires
-      // `click` on the trigger (Enter on a button) is not mistaken for it.
-      const gesture = currentGesture();
-      waitingGesture = gesture;
-      const stop = () => {
-        trigger.removeEventListener('click', handleTap);
-        trigger.removeEventListener('pointercancel', stop);
-        if (stopWaiting === stop) {
-          stopWaiting = null;
-        }
-      };
-      const handleTap = (tapEvent: Event) => {
-        stop();
-        if (currentGesture() === gesture) {
-          onTap(tapEvent);
-        }
-      };
-      trigger.addEventListener('click', handleTap);
-      trigger.addEventListener('pointercancel', stop);
-      stopWaiting = stop;
-      return true;
-    },
-    forget,
-    isTouchPressCurrent: () =>
-      stopWaiting != null && waitingGesture === currentGesture(),
-  };
-}
 
 export function useTapStop(event: 'click'): {
   onPointerDown: (event: ReactPointerEvent<Element>) => void;
@@ -386,6 +299,11 @@ export interface UseTouchTriggerInternalReturn extends UseTouchTriggerReturn {
    * rules as a tap it sees, and arms the outside dismissal when it opens.
    */
   answerTap: (tapEvent: Event | null) => void;
+  /**
+   * Records the pointer kind (`true` for a finger or a pen) that the trigger
+   * saw before the layer mounted, so the layer reads a later focus by it.
+   */
+  notePointerKind: (isTouch: boolean) => void;
 }
 
 /**
@@ -645,6 +563,11 @@ export function useTouchTriggerInternal(
     (tapEvent: Event | null) => answerTapRef.current(tapEvent),
     [answerTapRef],
   );
+  // Records the pointer kind that another listener saw before this hook had
+  // the trigger.
+  const notePointerKind = useCallback((isTouch: boolean) => {
+    isTouchPointerRef.current = isTouch;
+  }, []);
 
   return {
     isTouchPointerRef,
@@ -654,5 +577,6 @@ export function useTouchTriggerInternal(
     clearTapOpen: disarmOutsideDismiss,
     armOutsideDismiss,
     answerTap,
+    notePointerKind,
   };
 }

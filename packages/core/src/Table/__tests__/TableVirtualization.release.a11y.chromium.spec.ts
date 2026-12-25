@@ -3,69 +3,35 @@
 // @a11y-isolated
 /**
  * @file TableVirtualization.release.a11y.chromium.spec.ts
- * @input Production row fixture, isolated Chromium and synthetic 1k/10k/100k corpora
- * @output Raw samples, percentile/count/heap receipts and strict budget assertions
- * @position Release evidence on the actual public Table path, not unit timing
+ * @input Production row fixture, isolated Chromium, synthetic 1k/10k/100k row
+ *   corpora
+ * @output Raw samples, percentile/count/heap receipts and strict budget
+ *   assertions
+ * @position Release evidence on the actual public Table path, not unit timing.
+ *   The column proof is TableColumnVirtualization.release.a11y.chromium.spec.ts
  */
 import {
   expect,
   test,
   type CDPSession,
 } from '@astryxdesign/a11y-spec/playwright';
-import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 import {
   startRowFixture,
   scrollRows,
 } from './TableVirtualization.release.harness';
 import {frames} from '@astryxdesign/interaction-harness';
 import type {Combination} from './TableVirtualization.release.fixture';
-/** The checked-out commit, or `unknown` outside a Git checkout. */
-function readHeadCommit(): string {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      encoding: 'utf8',
-    }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-/** The installed version of `name` that the fixture build resolves. */
-function readPackageVersion(name: string): string {
-  for (const root of ['packages/core', '.']) {
-    const file = path.resolve(root, 'node_modules', name, 'package.json');
-    if (fs.existsSync(file)) {
-      const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-        version: string;
-      };
-      return manifest.version;
-    }
-  }
-  return 'unresolved';
-}
+import {
+  GATES_TIMING,
+  TIMING_BUDGETS,
+  distribution,
+  expectTiming,
+  readHeadCommit,
+  readPackageVersion,
+} from './TableVirtualization.release.receipt';
 const SAMPLES = 100;
-/**
- * Timing budgets for the release runner (4-core-ubuntu), with this proof alone
- * in its leg. They are the module record's PR5 targets: five isolated runs
- * there stay inside them, and worst-run-plus-25% is never looser.
- */
-const TIMING_BUDGETS = {
-  rangeCommitP95Ms: 4,
-  noopP95Ms: 2,
-  frameWorkP95Ms: 16.7,
-  missedFraction: 0.01,
-  supportedIncrementP95Ms: 2,
-  coldMountMaxMs: 250,
-};
-// Timing gates only on the release runner. Elsewhere the receipt reports it.
-const GATES_TIMING = process.env.ASTRYX_TABLE_TIMING_GATE === '1';
-function expectTiming(value: number, budget: number, label: string) {
-  if (GATES_TIMING) {
-    expect.soft(value, label).toBeLessThanOrEqual(budget);
-  }
-}
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
 const SIZES = [1000, 10000, 100000];
@@ -76,15 +42,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fixture?.close();
 });
-function distribution(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    samples: sorted.length,
-    p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
-    max: sorted[sorted.length - 1],
-  };
-}
 async function taskMilliseconds(cdp: CDPSession) {
   const {metrics} = await cdp.send('Performance.getMetrics');
   const task = metrics.find(
