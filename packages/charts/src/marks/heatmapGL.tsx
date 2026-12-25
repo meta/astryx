@@ -698,7 +698,8 @@ function HeatmapDataTable({
 }: HeatmapTableProps) {
   const t = useComponentTranslator();
   // Without a label, a chart's only heatmap is "Heatmap"; with several, each
-  // takes its place among all of them, labeled ones included.
+  // takes its place among all of them. Labeled heatmaps count toward the
+  // place, so a number stays fixed when a label changes.
   const name =
     seriesLabel ??
     (count === 1
