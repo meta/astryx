@@ -4030,7 +4030,7 @@ describe('SideNavHeading hover/click guard', () => {
     expect(container.querySelector('[popovertarget]')).toBeNull();
   });
 
-  it('stays closed when layout moves SideNavHeading under a stationary pointer (#13610)', () => {
+  it('stays closed when layout moves SideNavHeading under a stationary pointer', () => {
     vi.useFakeTimers();
     render(<SideNavHeading heading="My App" menu={menuItems} />);
     const trigger = screen.getByRole('button', {name: /Open menu/});
