@@ -204,7 +204,7 @@ Combobox, listbox, option, live-region, and dismissal semantics are
   on (FR8).
 - **AR4 — Busy and a withdrawn Token.** The combobox's `aria-busy` is true
   while either the value or a search is busy, and the Token's name is the
-  proposed item's while a save is pending. When the focused Token leaves while it shows a pending proposal, focus moves to the input (FR16); the two cases FR16 lists as `spec:AST-085` FR4 gaps have no defined destination. When a value save starts, the shared announcement channel says the busy label once, as it does when a search starts.
+  proposed item's while a save is pending. When the focused Token leaves while it shows a pending proposal, focus moves to the input (FR16); the two cases FR16 lists as `spec:AST-085` FR4 gaps have no defined destination. When the field becomes busy, whether a value save or a search starts it, the shared announcement channel says the busy label once; a second start while it is busy announces nothing more.
 
 ## Design relationships
 
