@@ -507,9 +507,37 @@
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
   },
+  "@astryx.chart.heatmapTableCaption": {
+    "defaultMessage": "{label}: {series}",
+    "description": "Screen-reader-only caption for the hidden table that lists one heatmap's values, with a row per column category and a column per row category. `{label}` is the Chart's resolved accessible name; `{series}` is the heatmap name."
+  },
+  "@astryx.chart.dataSummaryCaption": {
+    "defaultMessage": "{label} data summary",
+    "description": "Screen-reader-only heading for the summary a Chart reads in place of its hidden data table when the table would have more than 100 cells. `{label}` names what the replaced table holds: the Chart's accessible name, or, for a heatmap's table, the text of `heatmapTableCaption`."
+  },
+  "@astryx.chart.dataSummaryEntry": {
+    "defaultMessage": "{name}: {points, number} {points, plural, one {point} other {points}}, from {min} at {minPlace} to {max} at {maxPlace}, {missing, number} missing",
+    "description": "Screen-reader-only summary of one data column of a large Chart. `{name}` is the column's header or the heatmap name. `{points}` and `{missing}` are counts of data points and of points with no value. `{min}` and `{max}` are the lowest and highest values as the chart shows them, and `{minPlace}` and `{maxPlace}` say where each occurs: an x value such as a month, or a heatmap cell's column and row. Example: `Revenue: 120 points, from $1,200 at March to $9,800 at July, 2 missing`."
+  },
+  "@astryx.chart.dataSummaryEntryNoValues": {
+    "defaultMessage": "{name}: {points, number} {points, plural, one {point} other {points}}, {missing, number} missing",
+    "description": "Screen-reader-only summary of one data column of a large Chart in which no point has a value, so there is no lowest or highest value. `{name}` is the column's header or the heatmap name; `{points}` and `{missing}` are counts. Example: `Revenue: 120 points, 120 missing`. Match the wording of `dataSummaryEntry`."
+  },
+  "@astryx.chart.heatmapCellPlace": {
+    "defaultMessage": "{column}, {row}",
+    "description": "Screen-reader-only name of one heatmap cell inside a Chart's data summary, as `{minPlace}` or `{maxPlace}`. `{column}` is the cell's column category, such as an hour, and `{row}` its row category, such as a weekday. Example: `9 AM, Monday`."
+  },
   "@astryx.chart.noData": {
     "defaultMessage": "No data",
     "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
+  "@astryx.chart.heatmapName": {
+    "defaultMessage": "Heatmap",
+    "description": "Screen-reader name for a Chart's only heatmap when the heatmap has no label, read in the caption of its hidden table and in its data summary. Noun naming the kind of chart."
+  },
+  "@astryx.chart.heatmapNameNumbered": {
+    "defaultMessage": "Heatmap {position, number}",
+    "description": "Screen-reader name for a heatmap with no label on a Chart that holds several heatmaps, read in the caption of its hidden table and in its data summary. `{position}` is its 1-based place in series order among all of the chart's heatmaps, labeled ones included. Example: `Heatmap 2`. Match the noun of `heatmapName`."
   },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",

@@ -363,6 +363,12 @@ passes (INV6).
   MobileNav alone. It is an unused optional feature, and the owner,
   `cixzhang`, accepts its cost over the allowance.
 
+  Named entry: NumberInput's `isLoading` and `changeAction` cost under 1.1 KB
+  gzip on a page that renders only NumberInput, and under 0.2 KB on a page that
+  also renders TextInput. They are unused optional features, and the owner,
+  `cixzhang`, accepts their cost over the allowance (`component:NumberInput`
+  DEC-3).
+
   Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
   wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a
   page that renders only BottomSheet. It is a core BottomSheet capability that
