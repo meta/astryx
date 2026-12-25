@@ -13,12 +13,11 @@
  */
 
 import type {KeyboardEvent, RefObject} from 'react';
-import {
-  isFocusLost,
-  isRtlElement as isRtl,
-} from '@astryxdesign/core/internal/touch';
+import {isRtlElement as isRtl} from '@astryxdesign/core/internal/touch';
 import {
   focusForLastInputTemporarily,
+  ownsFocus,
+  prepareFocusRepairOnRemoval,
   movableRange,
   type ReorderMessages,
 } from '@astryxdesign/core/internal/reorder-mode';
@@ -239,10 +238,17 @@ export function createColumnReorder(
     });
   };
 
-  // React cleans up the handle ref before removing the focused button.
-  let detachedModeFocus = false;
+  const focusReplacement = (key: string) => {
+    const fallback =
+      headerOf(key) ??
+      Array.from(handles.values()).find(handle => handle.isConnected) ??
+      scrollArea?.current?.querySelector('table');
+    if (fallback?.isConnected) {
+      focusForLastInputTemporarily(fallback, {preventScroll: true});
+    }
+  };
+
   const startMode = (key: string) => {
-    detachedModeFocus = false;
     modeKey = key;
     modeStep = null;
     hideLine();
@@ -268,13 +274,15 @@ export function createColumnReorder(
       releases.get(key)?.();
       handles.set(key, element);
       labels = columnLabels;
+      const repairOnRemoval = prepareFocusRepairOnRemoval(element);
       const release = () => {
         if (handles.get(key) === element) {
-          if (
-            modeKey === key &&
-            element.ownerDocument.activeElement === element
-          ) {
-            detachedModeFocus = true;
+          if (modeKey === key && ownsFocus(element)) {
+            repairOnRemoval(() => {
+              if (!handles.has(key) && modeKey == null) {
+                focusReplacement(key);
+              }
+            });
           }
           handles.delete(key);
           releases.delete(key);
@@ -315,7 +323,6 @@ export function createColumnReorder(
       }
       modeKey = null;
       modeStep = null;
-      detachedModeFocus = false;
       hideLine();
       notify();
       const order = keys();
@@ -387,25 +394,19 @@ export function createColumnReorder(
         modeKey != null &&
         (!order.includes(modeKey) || !handles.has(modeKey))
       ) {
-        const header = headerOf(modeKey);
-        const fallback =
-          header ??
-          Array.from(handles.values()).find(handle => handle.isConnected) ??
-          scrollArea?.current?.querySelector('table');
+        const active = hintElement?.ownerDocument.activeElement;
         if (
-          fallback != null &&
-          (hintElement?.contains(fallback.ownerDocument.activeElement) ===
-            true ||
-            (detachedModeFocus && isFocusLost(null, fallback.ownerDocument)))
+          active != null &&
+          hintElement?.contains(active) &&
+          ownsFocus(active)
         ) {
-          focusForLastInputTemporarily(fallback, {preventScroll: true});
+          focusReplacement(modeKey);
         }
         reorder.endMode();
       } else if (readModeEnds() !== modeEnds) {
         // A landed move changes which end the column in the mode sits at.
         notify();
       }
-      detachedModeFocus = false;
       placeModeLine();
     },
     dispose: () => {

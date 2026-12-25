@@ -17,6 +17,8 @@ import {useMemo, useState, type Key, type ReactNode} from 'react';
 import {
   act,
   cleanup,
+  fireEvent,
+  within,
   render,
   renderHook,
   screen,
@@ -292,6 +294,44 @@ describe('useTableDragAndDropColumns', () => {
     await waitFor(() => expect(handleOf('Owner')).toHaveFocus());
   });
 
+  it('leaves focus on the host page when a frame loses its reorder handle', async () => {
+    const frame = document.createElement('iframe');
+    const outside = document.createElement('button');
+    document.body.append(frame, outside);
+    try {
+      const doc = frame.contentDocument;
+      if (doc == null) {
+        throw new Error('Expected the table frame to have a document.');
+      }
+      const container = doc.createElement('div');
+      doc.body.append(container);
+      const onReorder = vi.fn();
+      const view = render(<Tasks onReorder={onReorder} />, {container});
+      const owner = within(container).getByRole('button', {
+        name: 'Reorder Owner',
+      });
+      owner.focus();
+      fireEvent.click(owner);
+      expect(owner.getAttribute('aria-pressed')).toBe('true');
+      outside.focus();
+      expect(document.activeElement === outside).toBe(true);
+      expect(doc.activeElement?.getAttribute('aria-label')).toBe(
+        'Reorder Owner',
+      );
+      view.rerender(
+        <Tasks onReorder={onReorder} isReorderable={key => key !== 'owner'} />,
+      );
+      await act(async () => {});
+      expect(owner.isConnected).toBe(false);
+      expect(document.activeElement === outside).toBe(true);
+      expect(doc.activeElement?.tagName).toBe('BODY');
+      view.unmount();
+    } finally {
+      frame.remove();
+      outside.remove();
+    }
+  });
+
   it.each(['handle', 'hint', 'outside'])(
     'closes mode when its handle becomes ineligible (focus: %s)',
     async focus => {
@@ -315,6 +355,7 @@ describe('useTableDragAndDropColumns', () => {
       }
 
       rerender(view(key => key !== 'owner'));
+      await act(async () => {});
 
       expect(screen.queryByRole('button', {name: 'Reorder Owner'})).toBeNull();
       expect(
