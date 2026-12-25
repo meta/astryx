@@ -128,19 +128,6 @@ afterEach(() => {
   announce.mockClear();
 });
 
-// The loading plugin keeps hidden small spinners beside the controls; this
-// lists the ones that show.
-function shownSpinners() {
-  return screen.queryAllByRole('progressbar', {hidden: true}).filter(ring => {
-    for (let node: Element | null = ring; node; node = node.parentElement) {
-      if (getComputedStyle(node).visibility === 'hidden') {
-        return false;
-      }
-    }
-    return true;
-  });
-}
-
 describe('useTableCursorPagination', () => {
   it('loads the first page from a null cursor and marks the table busy', async () => {
     const {loadPage, requests} = createLoader();
