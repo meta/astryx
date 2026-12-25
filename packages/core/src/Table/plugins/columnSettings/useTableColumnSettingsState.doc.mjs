@@ -68,7 +68,7 @@ export const docs = {
       name: 'toggleColumn',
       type: '(key: TColumnKey) => void',
       description:
-        'Toggles column visibility: removes an active column or appends an inactive column. No-op for isAlwaysVisible columns.',
+        'Toggles column visibility: removes an active column or appends an inactive column, and writes any omitted always-visible column at its column-order place. No-op for isAlwaysVisible columns.',
     },
     {
       name: 'isColumnActive',
@@ -91,7 +91,7 @@ export const docs = {
       name: 'resetToDefault',
       type: '() => void',
       description:
-        'Resets active column keys to defaultColumnKeys (or all columns if defaultColumnKeys is omitted).',
+        'Resets active column keys to defaultColumnKeys, plus any always-visible column they leave out (or all columns if defaultColumnKeys is omitted).',
     },
     {
       name: 'setActiveColumnKeys',

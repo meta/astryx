@@ -82,7 +82,7 @@ export const docsDense = {
     'Headless column visibility/ordering. T = row type, not inferred from config (defaults to Record<string, unknown>, rejected by typed Table): pass it, e.g. `useTableColumnSettings<Walk>(…)`; narrower column-key type => pass both: `useTableColumnSettings<Walk, WalkColumnKey>(…)`. Returns a TablePlugin preserving activeColumnKeys order and inserting omitted always-visible columns by metadata order; toggle/show-all/reset helpers come from useTableColumnSettingsState; build picker options yourself.',
   propDescriptions: {
     columns:
-      'All available columns w/ metadata (key, label, isAlwaysVisible, group); read by useTableColumnSettingsState.',
+      'All available columns w/ metadata (key, label, isAlwaysVisible, group); read by useTableColumnSettingsState; the plugin reads key order and isAlwaysVisible to restore omitted always-visible columns.',
     activeColumnKeys: 'Active column keys in display order.',
     onChangeActiveColumnKeys:
       'Called on column toggle/reorder by useTableColumnSettingsState helpers (plugin never calls it); keys are ReadonlyArray.',

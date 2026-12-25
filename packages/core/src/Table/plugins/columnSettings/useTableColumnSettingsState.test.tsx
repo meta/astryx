@@ -66,7 +66,7 @@ describe('useTableColumnSettingsState', () => {
       expect(result.current.columnSettingsConfig).toBe(config);
     });
 
-    it('returns activeColumnKeys passthrough', () => {
+    it('returns the controlled keys when they already list every always-visible column', () => {
       const {result} = renderStateHook({
         activeColumnKeys: ['name', 'email'],
       });
@@ -98,6 +98,21 @@ describe('useTableColumnSettingsState', () => {
 
       act(() => result.current.toggleColumn('email'));
       expect(onChange).toHaveBeenCalledWith(['name', 'role']);
+    });
+
+    it('includes an omitted always-visible column when toggling another column on', () => {
+      const onChange = vi.fn();
+      const {result} = renderStateHook({
+        activeColumnKeys: ['email'],
+        onChangeActiveColumnKeys: onChange,
+      });
+
+      act(() => result.current.toggleColumn('role'));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([
+        'name',
+        'email',
+        'role',
+      ]);
     });
 
     it('adds inactive column at end', () => {
@@ -200,6 +215,18 @@ describe('useTableColumnSettingsState', () => {
 
       act(() => result.current.resetToDefault());
       expect(onChange).toHaveBeenCalledWith(['name', 'email']);
+    });
+
+    it('includes an always-visible column omitted from defaultColumnKeys', () => {
+      const onChange = vi.fn();
+      const {result} = renderStateHook({
+        activeColumnKeys: ['role'],
+        defaultColumnKeys: ['email'],
+        onChangeActiveColumnKeys: onChange,
+      });
+
+      act(() => result.current.resetToDefault());
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(['name', 'email']);
     });
 
     it('shows all columns when no defaultColumnKeys', () => {
