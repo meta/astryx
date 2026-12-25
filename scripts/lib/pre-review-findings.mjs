@@ -4,7 +4,7 @@
  * @file Concrete findings in one change, each at a file and line.
  * @input A unified diff, a reader for the head tree, and the Changeset
  *   coverage result.
- * @output Findings for checklist items i to l: the item, the file and line,
+ * @output Findings for checklist items f and i to l: the item, the file and line,
  *   the rule, and the fix. The churn for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
@@ -844,8 +844,7 @@ export function provenanceBaselineCheck({changed, baseline, runCheck}) {
   const result = runCheck();
   if (result == null) return {status: 'not-run', findings: []};
   if (result.ok) return {status: 'passed', findings: []};
-  // The check names what to do: remove a new citation, or rewrite the
-  // baseline after a listed comment changed or went away.
+  // The check's own message names the site to remove.
   const message = result.output
     .split('\n')
     .map(line => line.trim())
@@ -861,7 +860,8 @@ export function provenanceBaselineCheck({changed, baseline, runCheck}) {
         file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
         line: null,
         rule: 'The comment-provenance baseline check fails, as the lint job will',
-        fix: `${message ? `${message} ` : ''}When a comment the baseline lists changed or went away, run \`${PROVENANCE_BASELINE_FIX}\` and commit the baseline it writes.`,
+        fix:
+          message || 'Remove the new comment-provenance site the check names.',
       },
     ],
   };

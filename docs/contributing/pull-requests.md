@@ -151,8 +151,8 @@ The report reads only the local repository. It prints:
   job checks it when the change touches a file the baseline lists, the
   baseline, the rule or its tooling, the ESLint config, or an ignore file (in
   the working tree only, not with `--head`);
-- the findings for items f and i to l, each with its file and line, the rule,
-  and the fix;
+- the findings for items f and i to l, each with its file (and line, where it
+  has one), the rule, and the fix;
 - the checklist items that apply to this change, each with its reason.
 
 The report is a lookup. The records decide acceptance, not the report. A
@@ -218,7 +218,9 @@ CI's checks; it does not reproduce a reviewer's judgment.
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
 to every pull request. The report checks items i to l automatically (item j
-in part, as it says) and lists each finding at its file and line.
+in part, as it says), runs the comment-provenance baseline check for item f
+when the change can make it stale, and lists each finding at its file and
+line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its

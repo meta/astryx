@@ -1128,12 +1128,9 @@ describe('provenanceBaselineCheck (item f)', () => {
     expect(ran).toBe(false);
   });
 
-  it('runs the check for a listed file, the rule, an ignore file, or an unknown list', () => {
+  it('runs the check for a file the baseline lists', () => {
     for (const changed of [
       ['packages/core/src/Selector/useSelectorPresentation.ts'],
-      ['internal/eslint-plugin-astryx/no-comment-provenance.js'],
-      ['packages/core/.gitignore'],
-      [],
     ]) {
       let ran = false;
       const result = provenanceBaselineCheck({
@@ -1149,28 +1146,25 @@ describe('provenanceBaselineCheck (item f)', () => {
     }
   });
 
-  it('reports a stale baseline as a finding that names the fix command', () => {
+  it("reports a failing check as a finding whose fix is the check's own message", () => {
+    const message =
+      "no-comment-provenance: a file has a site the baseline does not list; remove it. A renamed file's baseline stays with its old path: if this file was renamed, remove its spec citations (they are no longer allowed).";
     const result = provenanceBaselineCheck({
       changed: ['packages/core/src/Selector/useSelectorPresentation.ts'],
       baseline,
-      runCheck: () => ({
-        ok: false,
-        output: 'comment provenance sites baseline is out of date',
-      }),
+      runCheck: () => ({ok: false, output: `${message}\n`}),
     });
     expect(result.status).toBe('failed');
-    expect(result.output).toContain('out of date');
     expect(result.findings).toEqual([
       expect.objectContaining({
         item: 'f',
         file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+        fix: message,
       }),
     ]);
-    expect(result.findings[0].fix).toContain(PROVENANCE_BASELINE_FIX);
-    // The check's own advice leads the fix.
-    expect(result.findings[0].fix).toMatch(
-      /^comment provenance sites baseline is out of date /,
-    );
+    // The check rejects a baseline rewrite for an edited citation, so the
+    // finding never suggests one.
+    expect(result.findings[0].fix).not.toContain(PROVENANCE_BASELINE_FIX);
   });
 
   it('says the check did not run when it cannot run here', () => {

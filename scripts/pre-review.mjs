@@ -399,7 +399,7 @@ function provenanceBaseline(changes, fork, head) {
     },
   });
   return result.status === 'not-run'
-    ? {...result, reason: 'the check could not start'}
+    ? {...result, reason: 'the check did not finish'}
     : result;
 }
 
