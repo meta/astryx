@@ -47,8 +47,7 @@ const quarterColumns: TableColumn<Sale>[] = [
   {key: 'apr', header: 'Apr', headerGroups: [Q2]},
 ];
 
-function headerRows(): HTMLTableRowElement[] {
-  const table = screen.getByRole('table');
+function headerRows(table = screen.getByRole('table')): HTMLTableRowElement[] {
   const thead = table.querySelector('thead');
   return Array.from(thead?.querySelectorAll(':scope > tr') ?? []);
 }
@@ -717,6 +716,22 @@ describe('Table column header groups', () => {
     }
   });
 
+  it('indexes the hidden pinned filler in a column-windowed grid', () => {
+    render(<Windowed isGrid />);
+    const grid = screen.getByRole('grid', {name: 'Sales'});
+    const [groups, columns] = headerRows(grid);
+    const filler = groups.cells[0];
+    expect(grid).toHaveAttribute('aria-colcount', '40');
+    expect(filler.tagName).toBe('TD');
+    expect(filler).toHaveAttribute('aria-hidden', 'true');
+    expect(filler).toHaveAttribute('aria-colindex', '1');
+    expect(columns.cells[0]).toHaveAttribute('aria-colindex', '1');
+    expect(
+      Array.from(groups.cells).map(cell => cell.getAttribute('aria-colindex')),
+    ).toEqual(['1', '2', '6', null, '40']);
+    expect(within(groups).queryByRole('gridcell')).not.toBeInTheDocument();
+  });
+
   it('keeps both spacers in a group header row scrolled to the middle', async () => {
     const restore = measureViewport({width: 500, scrollLeft: 2000});
     try {
@@ -792,7 +807,7 @@ const wideRows = Array.from({length: 3}, (_, row) => ({
   ...Object.fromEntries(wide.map(column => [column.key, `${row}`])),
 }));
 
-function Windowed() {
+function Windowed({isGrid = false}: {isGrid?: boolean}) {
   const columnsWindow = useTableColumnsVirtualization({
     initialViewportWidth: 500,
   });
@@ -809,6 +824,7 @@ function Windowed() {
       aria-label="Sales"
       virtualization={columnsWindow}
       plugins={{sticky, groups}}
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
     />
   );
 }

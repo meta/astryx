@@ -8,6 +8,7 @@ import {
   Table,
   VStack,
   pixel,
+  tableAccessibilityGrid,
   useTableColumnsVirtualization,
   useTableHeaderGroups,
   useTableInfiniteScroll,
@@ -225,7 +226,11 @@ const groupedColumns: TableColumn<WideRow>[] = wideColumns.map(
     index === 0 ? column : {...column, headerGroups: [metricBlock(index)]},
 );
 
-function ColumnWindowingHeaderGroupsExample() {
+function ColumnWindowingHeaderGroupsExample({
+  isGrid = false,
+}: {
+  isGrid?: boolean;
+}) {
   const virtualization = useTableColumnsVirtualization({
     initialViewportWidth: 900,
   });
@@ -242,6 +247,7 @@ function ColumnWindowingHeaderGroupsExample() {
         idKey="id"
         plugins={{sticky, groups}}
         virtualization={virtualization}
+        accessibility={isGrid ? tableAccessibilityGrid : undefined}
         dividers="grid"
       />
     </VStack>
@@ -249,6 +255,9 @@ function ColumnWindowingHeaderGroupsExample() {
 }
 export const ColumnWindowingHeaderGroups: StoryObj = {
   render: () => <ColumnWindowingHeaderGroupsExample />,
+};
+export const ColumnWindowingHeaderGroupsGrid: StoryObj = {
+  render: () => <ColumnWindowingHeaderGroupsExample isGrid />,
 };
 
 function ColumnWindowingFocusExample() {

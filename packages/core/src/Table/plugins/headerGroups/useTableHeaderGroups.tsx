@@ -81,9 +81,8 @@ const renderer: TableHeaderGroupRenderer = {
             colSpan: end - start,
             ...(isGrid && cell.kind === 'filler'
               ? {'aria-hidden': true}
-              : columnLayout != null
-                ? {'aria-colindex': start + 1}
-                : null),
+              : null),
+            ...(columnLayout != null ? {'aria-colindex': start + 1} : null),
           },
           xstyle: [],
         },

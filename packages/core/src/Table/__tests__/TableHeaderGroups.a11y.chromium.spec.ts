@@ -149,6 +149,30 @@ for (const dir of ['ltr', 'rtl']) {
       expect(await worstMisalignment(page)).toBeLessThan(1);
     });
 
+    test('windowed grid headers index the pinned filler without exposing it', async ({
+      page,
+    }) => {
+      await openStory(
+        page,
+        'core-table-virtualization--column-windowing-header-groups-grid',
+        dir,
+      );
+      const grid = page.getByRole('grid', {name: 'Account metrics'});
+      const header = grid.locator('thead');
+      const groups = header.locator('tr').first();
+      const filler = groups.locator('td').first();
+      await expect(grid).toHaveAttribute('aria-colcount', '300');
+      await expect(filler).toHaveAttribute('aria-hidden', 'true');
+      await expect(filler).toHaveAttribute('aria-colindex', '1');
+
+      await scrollTo(page, 6000);
+      await expect(header.locator('th[aria-colindex="2"]')).toHaveCount(0);
+      await expect(filler).toHaveAttribute('aria-hidden', 'true');
+      await expect(filler).toHaveAttribute('aria-colindex', '1');
+      await expect(header.getByRole('gridcell')).toHaveCount(0);
+      expect(await worstMisalignment(page)).toBeLessThan(1);
+    });
+
     test('a windowed group header row keeps the column header row spacers', async ({
       page,
     }) => {
