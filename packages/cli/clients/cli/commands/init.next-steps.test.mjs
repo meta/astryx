@@ -91,13 +91,8 @@ describe('init Next steps theme guidance', () => {
     expect(text).toContain('only to fork source');
   });
 
-  it('sends making or changing a theme to the theme editor', () => {
-    expect(text).toContain(
-      'To make or change a theme: the experimental theme editor',
-    );
-    expect(text).toContain(
-      'npx astryx experimental theme editor new <name> --like neutral',
-    );
+  it('names no experimental command', () => {
+    expect(text).not.toMatch(/experimental/);
   });
 
   it('does not teach a direct package theme import', () => {

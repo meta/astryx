@@ -14,6 +14,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {createPortal} from 'react-dom';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {useKeyboardHint, type KeyboardHintOrientation} from './useKeyboardHint';
@@ -63,11 +64,15 @@ describe('useKeyboardHint', () => {
     expect(getKeyText(container)).toEqual(['←', '→', '↑', '↓']);
   });
 
-  it('positions the hint farther from the anchor', () => {
+  it('places the hint below its anchor with no position-try fallbacks', () => {
     const {container} = render(<TestHint />);
     const hint = container.querySelector('[popover="manual"]') as HTMLElement;
 
-    expect(hint.style.marginBlockStart).toBe('var(--spacing-2)');
+    // Chrome 133 on Android crashes the renderer when it lays out the hint
+    // with the layer runtime's fallbacks, so the hint owns its geometry.
+    expect(hint.style.positionAnchor).not.toBe('');
+    expect(hint.style.positionTryFallbacks ?? '').toBeFalsy();
+    expect(hint.className).toContain('anchoredHint__styles.anchored');
   });
 
   it('keeps the hint surface padding after useLayer reset styles', () => {
@@ -287,6 +292,29 @@ describe('useKeyboardHint dismissal', () => {
       cleanup();
       frame.remove();
     }
+  });
+
+  it('shows one hint when nested groups use two copies of Core', async () => {
+    vi.resetModules();
+    const {useKeyboardHint: useOtherHint} = await import('./useKeyboardHint');
+    expect(useOtherHint).not.toBe(useKeyboardHint);
+
+    function NestedRows() {
+      const {onFocus, hintElement} = useOtherHint();
+      return (
+        <div onFocus={onFocus}>
+          <Row />
+          {hintElement}
+        </div>
+      );
+    }
+
+    const user = userEvent.setup();
+    const showPopover = vi.fn();
+    HTMLElement.prototype.showPopover = showPopover;
+    render(<NestedRows />);
+    await user.tab();
+    expect(showPopover).toHaveBeenCalledTimes(1);
   });
 
   it('leaves Escape alone once the hint is gone', () => {

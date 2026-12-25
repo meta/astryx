@@ -147,3 +147,60 @@ describe('Selector FR10 targets', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });
+
+describe('Selector FR10 renderTrigger', () => {
+  it('forwards base props and the ref to the caller-rendered control', () => {
+    const ref = {current: null as HTMLButtonElement | null};
+    const onClick = vi.fn();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        ref={ref}
+        data-testid="opener"
+        aria-details="details-id"
+        onClick={onClick}
+        renderTrigger={props => (
+          <button type="button" {...props}>
+            Open
+          </button>
+        )}
+      />,
+    );
+    const opener = screen.getByRole('combobox', {name: 'Fruit'});
+    expect(opener).toHaveTextContent('Open');
+    expect(opener).toHaveAttribute('data-testid', 'opener');
+    expect(opener).toHaveAttribute('aria-details', 'details-id');
+    expect(ref.current).toBe(opener);
+    fireEvent.click(opener);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(opener).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('warns that container* and control* have no effect', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const {container} = render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        onChange={() => {}}
+        containerClassName="fr10-container"
+        controlClassName="fr10-control"
+        renderTrigger={props => (
+          <button type="button" {...props}>
+            Open
+          </button>
+        )}
+      />,
+    );
+    expect(container.querySelector('.fr10-container')).toBeNull();
+    expect(container.querySelector('.fr10-control')).toBeNull();
+    expect(
+      warn.mock.calls.some(call =>
+        String(call[0]).startsWith('Selector: `container*` and `control*`'),
+      ),
+    ).toBe(true);
+    warn.mockRestore();
+  });
+});

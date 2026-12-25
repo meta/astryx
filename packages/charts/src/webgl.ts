@@ -11,7 +11,8 @@
  * - Shader compilation helpers
  * - Smoothstep circle fragment for crisp point sprites
  * - Hex-to-GL color conversion via the shared @astryxdesign/core/utils/color
- *   parsers (fallback instead of NaN)
+ *   parsers (fallback instead of NaN), and the static series color a GL mark
+ *   shows on the legend and tooltip
  * - Context-loss registration + eager context teardown helpers
  */
 
@@ -86,6 +87,18 @@ export function createProgram(
  */
 export function hexToGL(hex: string): [number, number, number] {
   return toGLFloats(parseHex(hex));
+}
+
+const CSS_OPAQUE_HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+/**
+ * The static series color of a WebGL mark: its `color` when that is `#RGB` or
+ * `#RRGGBB`, which the canvas and CSS both read as the same opaque color.
+ * Any other string returns undefined, so the series keeps a palette color and
+ * no swatch receives a value CSS cannot paint.
+ */
+export function glStaticColor(color: string): string | undefined {
+  return CSS_OPAQUE_HEX.test(color) ? color : undefined;
 }
 
 /** DPR with 2x supersampling for crisp circles. SSR-safe (falls back to 2). */

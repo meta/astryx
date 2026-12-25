@@ -35,8 +35,11 @@
 //   },
 //
 // One combined `@supports` never matches, because `pointer` is not a
-// property. The iOS gate is only for a style that iOS WebKit requires (the
-// 16px input floor). Core spells the keys literally, because an imported
+// property. The iOS gate nests under a coarse pointer for a style iOS WebKit
+// requires under touch (the 16px input floor). A platform-only gate, the
+// supports key alone, serves a style the platform requires under every
+// pointer (a system indicator's floor, such as the home indicator's). A
+// comment line `@ios-platform-gate: <reason>` sits right above that key. Core spells the keys literally, because an imported
 // `defineConsts` key gets a different StyleX priority. Tests pin the
 // literals to `touchKeys`. The hook answers the
 // server default until hydrated, unless the caller passes a hint.
@@ -80,6 +83,12 @@ export const IOS_TOUCH_STYLE_KEYS = [
   `@supports ${IOS_SUPPORTS_QUERY}`,
 ] as const;
 
+/**
+ * The platform-only iOS gate as a StyleX key, at the top level: for a style
+ * iOS and iPadOS require under every pointer.
+ */
+export const IOS_PLATFORM_STYLE_KEY = `@supports ${IOS_SUPPORTS_QUERY}`;
+
 export interface TouchPresentation {
   /** The primary pointer is coarse (a finger). */
   readonly isTouch: boolean;
@@ -89,10 +98,11 @@ export interface TouchPresentation {
 
 /**
  * The active theme's compact definition: width below the
- * theme's effective `md` point, or height below 500.
+ * theme's effective `md` point, or height below 500. With `enabled` false it
+ * reads no theme and gives the default definition.
  */
-export function useCompactDefinition(): CompactDefinition {
-  const points = useThemeDefinition()?.__adaptations?.widthBreakpoints;
+export function useCompactDefinition(enabled = true): CompactDefinition {
+  const points = useThemeDefinition(enabled)?.__adaptations?.widthBreakpoints;
   return useMemo(
     () =>
       points == null ? DEFAULT_COMPACT_DEFINITION : compactDefinition(points),

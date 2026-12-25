@@ -34,6 +34,7 @@ import {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
+import {menuRowIndicatorFit, menuRowSizeStyles} from './menuRowSize.stylex';
 import {renderIconSlot, type IconType} from '../Icon';
 import {useIndicator} from '../Indicator';
 import {Item} from '../Item';
@@ -42,7 +43,9 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {menuPressLitRowStyle} from '../privateAttributes/menuPressLit.stylex';
 import {focusMenuItemOnHover} from './menuItemHover';
 import {colorVars, focusVars} from '../theme/tokens.stylex';
-import {composeEventHandlers, mergeProps, themeProps} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {mergeProps} from '../utils/mergeProps';
+import {themeProps} from '../utils/themeProps';
 import type {BaseProps} from '../BaseProps';
 import {keepDisabledRowUnfocused} from './menuItemRoles';
 
@@ -83,15 +86,9 @@ const styles = stylex.create({
       default: 0,
       '@media (pointer: coarse)': 1,
     },
-    marginInlineStart: {
-      default: 0,
-      '@media (pointer: coarse)': 'auto',
-    },
   },
 });
 
-// Matches the control sizes CheckboxInput uses, so a checkbox reads the same in
-// a menu row as it does in a form.
 export interface DropdownMenuCheckboxItemProps extends Omit<
   BaseProps,
   'onChange' | 'role' | 'aria-checked' | 'tabIndex'
@@ -180,7 +177,6 @@ export function DropdownMenuCheckboxItem({
 }: DropdownMenuCheckboxItemProps) {
   const ctx = useDropdownMenuContext();
   const menuSize = ctx?.menuSize ?? 'md';
-  const controlSize = menuSize === 'sm' ? 'sm' : 'md';
   const CheckboxControl = useIndicator('checkbox');
 
   const handleClick = useCallback(
@@ -222,9 +218,9 @@ export function DropdownMenuCheckboxItem({
         // indicator's control size and moved nothing themeable.
         <CheckboxControl
           state={value ? 'checked' : 'unchecked'}
-          size={controlSize}
+          size="sm"
           isDisabled={isDisabled}
-          xstyle={styles.marker}
+          xstyle={[styles.marker, menuRowIndicatorFit.indicator]}
         />
       }
       startContent={
@@ -240,6 +236,7 @@ export function DropdownMenuCheckboxItem({
       xstyle={[
         focusOutlineStyles.focusVisible,
         styles.root,
+        menuRowSizeStyles[menuSize],
         menuRowCornerStyles.root,
         menuPressLitRowStyle,
         isDisabled && styles.disabled,

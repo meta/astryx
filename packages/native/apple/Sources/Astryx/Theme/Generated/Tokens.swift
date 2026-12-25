@@ -96,6 +96,8 @@ public struct ColorTokens: Equatable, Sendable {
   public var border: Color
   /// `--color-border-blue`
   public var borderBlue: Color
+  /// `--color-border-control`
+  public var borderControl: Color
   /// `--color-border-cyan`
   public var borderCyan: Color
   /// `--color-border-emphasized`
@@ -423,6 +425,7 @@ public struct ColorTokens: Equatable, Sendable {
     backgroundYellow: Color,
     border: Color,
     borderBlue: Color,
+    borderControl: Color,
     borderCyan: Color,
     borderEmphasized: Color,
     borderError: Color,
@@ -597,6 +600,7 @@ public struct ColorTokens: Equatable, Sendable {
     self.backgroundYellow = backgroundYellow
     self.border = border
     self.borderBlue = borderBlue
+    self.borderControl = borderControl
     self.borderCyan = borderCyan
     self.borderEmphasized = borderEmphasized
     self.borderError = borderError
@@ -776,6 +780,7 @@ public struct ColorTokens: Equatable, Sendable {
     case "color-background-yellow": backgroundYellow
     case "color-border": border
     case "color-border-blue": borderBlue
+    case "color-border-control": borderControl
     case "color-border-cyan": borderCyan
     case "color-border-emphasized": borderEmphasized
     case "color-border-error": borderError
@@ -1030,6 +1035,8 @@ public struct RadiusTokens: Equatable, Sendable {
   public var chat: CGFloat
   /// `--radius-container`
   public var container: CGFloat
+  /// `--radius-data-key`
+  public var dataKey: CGFloat
   /// `--radius-element`
   public var element: CGFloat
   /// `--radius-full`
@@ -1044,6 +1051,7 @@ public struct RadiusTokens: Equatable, Sendable {
   public init(
     chat: CGFloat,
     container: CGFloat,
+    dataKey: CGFloat,
     element: CGFloat,
     full: CGFloat,
     inner: CGFloat,
@@ -1052,6 +1060,7 @@ public struct RadiusTokens: Equatable, Sendable {
   ) {
     self.chat = chat
     self.container = container
+    self.dataKey = dataKey
     self.element = element
     self.full = full
     self.inner = inner
@@ -1065,6 +1074,7 @@ public struct RadiusTokens: Equatable, Sendable {
     switch token {
     case "radius-chat": chat
     case "radius-container": container
+    case "radius-data-key": dataKey
     case "radius-element": element
     case "radius-full": full
     case "radius-inner": inner

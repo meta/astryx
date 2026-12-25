@@ -1,0 +1,194 @@
+{
+  "schemaVersion": 1,
+  "note": "Byte-identical copies of React Native's app template, the shells `shell` generates from (platform/shell/). The generator edits them by anchored replacements at run time and writes the rest of a shell itself; `HelloWorld` and `com.helloworld` are the template's placeholders. The upstream MIT notice is LICENSE beside this file. `node record.mjs --check` holds this record to the files; adopting a new template: copy the new files over these, set `version`, run `node record.mjs --write` and regenerate both apps.",
+  "package": "@react-native-community/template",
+  "version": "0.88.0",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "ios/HelloWorld.xcodeproj/project.pbxproj",
+      "sha256": "3f42949dc9c164e513fe4b11ea8d3d8c5ab5156fb4fe2f10e04e19f103e7b13c",
+      "bytes": 18811
+    },
+    {
+      "path": "ios/HelloWorld.xcodeproj/xcshareddata/xcschemes/HelloWorld.xcscheme",
+      "sha256": "32cf0aa52926f6aa0fadd9490db1d124aafaf867cfebefa8f32680b5ce510731",
+      "bytes": 3306
+    },
+    {
+      "path": "ios/HelloWorld/AppDelegate.swift",
+      "sha256": "b9569eb82b73976c8f12453a3885f40000878daf824cf6020dd37d49e540d337",
+      "bytes": 253
+    },
+    {
+      "path": "ios/HelloWorld/SceneDelegate.swift",
+      "sha256": "dad3f2a367048df2f2ecb8da7abf02df856590203e6cbc27c8edf18c6d0d6e39",
+      "bytes": 1564
+    },
+    {
+      "path": "ios/HelloWorld/Info.plist",
+      "sha256": "a8da2c269ed23b5bf37d41a5970bb2fdd1dc267dab2d6fd73ca86858f080762b",
+      "bytes": 2357
+    },
+    {
+      "path": "ios/HelloWorld/LaunchScreen.storyboard",
+      "sha256": "9e1e8b4fbf6290b79f882dc026930a10e72899214df9a4cd84e37a24834013b8",
+      "bytes": 4234
+    },
+    {
+      "path": "ios/HelloWorld/PrivacyInfo.xcprivacy",
+      "sha256": "b9289ecfec677540a293fba948db7268c02b1d44943fa66b1e7a85ba0c31a252",
+      "bytes": 986
+    },
+    {
+      "path": "ios/HelloWorld/Images.xcassets/Contents.json",
+      "sha256": "991ae939fbd598450a066b66404e06c5ae9b7d37e9aa0026de9e318443ba46fb",
+      "bytes": 63
+    },
+    {
+      "path": "ios/HelloWorld/Images.xcassets/AppIcon.appiconset/Contents.json",
+      "sha256": "8a18bd4a58344d5fd5ac8f51f2e1a4e3409b0c3e503ea4d0940399900aa9ffd8",
+      "bytes": 849
+    },
+    {
+      "path": "ios/Podfile",
+      "sha256": "2f92d0007348b3a4146a4e162c5d9eeea6b272406c451b842898a1d28fbcafb6",
+      "bytes": 920
+    },
+    {
+      "path": "ios/_xcode.env",
+      "sha256": "3c02dca07775b31ce4e77dfb3bb660d7c6e577474d65a6216f1ea9bef54e1ca6",
+      "bytes": 482
+    },
+    {
+      "path": "android/build.gradle",
+      "sha256": "0e23d433bd6be8444f78dee6b1e789d3c45fa6377307de94b4dba85a08eea801",
+      "bytes": 546
+    },
+    {
+      "path": "android/settings.gradle",
+      "sha256": "b73514fb28a1502bba0464317d9bf028626c97e907f7474d1648d74009e0b942",
+      "bytes": 341
+    },
+    {
+      "path": "android/gradle.properties",
+      "sha256": "ad5676f42702d1a9f811655c5d041ce13b0936011ef294e69ec6d230b660a985",
+      "bytes": 2153
+    },
+    {
+      "path": "android/gradlew",
+      "sha256": "aed171fb114f82e6eaea4970a245a200e0582a7dcc8ec0891ca41b6e4a62b754",
+      "bytes": 8654
+    },
+    {
+      "path": "android/gradlew.bat",
+      "sha256": "982f1b2979dd2d13505c11e92192ab43eef338242ca61587f86f8d7fbc86f67b",
+      "bytes": 3093
+    },
+    {
+      "path": "android/gradle/wrapper/gradle-wrapper.jar",
+      "sha256": "55243ef57851f12b070ad14f7f5bb8302daceeebc5bce5ece5fa6edb23e1145c",
+      "bytes": 48966
+    },
+    {
+      "path": "android/gradle/wrapper/gradle-wrapper.properties",
+      "sha256": "70fa201501995e6f45c0c475def71093f8115849344c48322ca997cfddba8534",
+      "bytes": 252
+    },
+    {
+      "path": "android/app/build.gradle",
+      "sha256": "07b4c7d02c0ee45361205a4d94348a5ddd47731757b0a95b80d299c13adb5d0d",
+      "bytes": 4720
+    },
+    {
+      "path": "android/app/debug.keystore",
+      "sha256": "221e0a3106aa4c3ccc154e0a418b55020b3f9ea6e84f92e8749cd9e2f39f5e58",
+      "bytes": 2257
+    },
+    {
+      "path": "android/app/proguard-rules.pro",
+      "sha256": "426b908d7c5dac3db6648e2b21e3762ad9639e4976f7a2eb4e72d60d51b08ef2",
+      "bytes": 435
+    },
+    {
+      "path": "android/app/src/main/AndroidManifest.xml",
+      "sha256": "e3517aa998a5cbe6c10b54b6a9762e2ee5b381e3a04323ad7ccefba5a476dcb8",
+      "bytes": 1065
+    },
+    {
+      "path": "android/app/src/main/java/com/helloworld/MainActivity.kt",
+      "sha256": "7cf3c2b3e3768e324be21368f718331d62de114ea93b5808f619db8c33b15a73",
+      "bytes": 851
+    },
+    {
+      "path": "android/app/src/main/java/com/helloworld/MainApplication.kt",
+      "sha256": "f4574783ffca2335dbbcc0d799e5192daf9a6c5acc848aa3d272719a954d073d",
+      "bytes": 786
+    },
+    {
+      "path": "android/app/src/main/res/drawable/rn_edit_text_material.xml",
+      "sha256": "738e3aaad53180caba1419a6d5db8465a0742662fe59a4bbaf05f1061cbc3390",
+      "bytes": 1917
+    },
+    {
+      "path": "android/app/src/main/res/values/strings.xml",
+      "sha256": "a72b39698946855708e362c2a6254e13a667737d02086cf49d7265881603c713",
+      "bytes": 85
+    },
+    {
+      "path": "android/app/src/main/res/values/styles.xml",
+      "sha256": "0f421dd24b8de63f7b73b98be3d51d841d024f5452ac1f70e4c2b33a62b64f68",
+      "bytes": 282
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
+      "sha256": "ded7aabf6a56b694e486e096efd89e2f0c9067d292b634663898e352c9491f10",
+      "bytes": 3056
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
+      "sha256": "21304a0c9b00da6a72cfa31c7229c9528fc17b6e5eb4e68a969bce08c01a2fee",
+      "bytes": 5024
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
+      "sha256": "eef20f25fb1477d8c9df15757e764811cc503fb0777f18d0f7fb2d19178b5bf6",
+      "bytes": 2096
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
+      "sha256": "520d05f978a15ba0ccf23006a1a5691a054a02478c70cafc5ebafae76e600f0d",
+      "bytes": 2858
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
+      "sha256": "e77c5045bfdb6f4bbe955b3a793bfed3baa369ce4811ae2a9103d5480637cfff",
+      "bytes": 4569
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
+      "sha256": "2846e1a703e519791fe22f41bcb243b82f908d12e5ebcb43f020ddf9982780b0",
+      "bytes": 7098
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
+      "sha256": "eb3a34b13632e0cb3b1c0f4273035866cbe81b1b17b7178ce29d19c78d394a5e",
+      "bytes": 6464
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
+      "sha256": "363a569beb72e8b007bf046454612148d4c9f782b9391352059fe83179f18e30",
+      "bytes": 10676
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
+      "sha256": "9ff27328b6916b7f75b99ef36153f154bb4724946e5654635cba2e257352c69f",
+      "bytes": 9250
+    },
+    {
+      "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
+      "sha256": "5bacd97a1b41e4413c6092cdbd83f65112a9124e823cfaa3a219c65e2761647b",
+      "bytes": 15523
+    }
+  ]
+}

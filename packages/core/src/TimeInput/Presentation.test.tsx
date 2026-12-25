@@ -82,6 +82,21 @@ describe('TimeInput presentation', () => {
     }
   });
 
+  it('popover renders the typed field on both pointers', () => {
+    for (const isCoarse of [false, true]) {
+      stubPointer(isCoarse);
+      const {unmount} = render(
+        <TimeInput label="Start" presentation="popover" onChange={() => {}} />,
+      );
+      const input = screen.getByRole('textbox', {name: 'Start'});
+      expect(input).toHaveAttribute('type', 'text');
+      expect(input).not.toHaveAttribute('readonly');
+      expect(input).not.toHaveAttribute('aria-haspopup');
+      expect(document.querySelector('input[type="time"]')).toBeNull();
+      unmount();
+    }
+  });
+
   it("bottom-sheet follows the locale's hour cycle in its text and wheels", () => {
     stubPointer(false);
     render(

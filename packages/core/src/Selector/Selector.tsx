@@ -32,9 +32,9 @@ import React, {
   useTransition,
   type ReactNode,
 } from 'react';
-import {useCommittedRefInto} from '../hooks/useCommittedRef';
 import * as stylex from '@stylexjs/stylex';
 import {withTextDirection} from '../utils/textDirection';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
 import {Icon, renderIconSlot, type IconType} from '../Icon';
@@ -46,8 +46,13 @@ import {
   Field,
   inputStatusBorderStyles,
   inputStatusHoverShadowStyles,
+  inputStatusFocusWithinStyles,
   inputWrapperStyles,
 } from '../Field';
+import {
+  selectorTriggerLineBoxStyles,
+  selectorTriggerUncappedLineBoxStyles,
+} from '../Field/inputStyles.stylex';
 import {Divider} from '../Divider';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {
@@ -78,7 +83,8 @@ import {
 import type {SelectorOptionType, SelectorOptionData} from './types';
 import {isOptionData, isDivider, isSection, normalizeOption} from './utils';
 import {getSelectableOptionEntries} from './selectableOptionEntries';
-import {useComboboxInternal, useSelectedItemOverlayMargin} from './hooks';
+import {useComboboxInternal} from './hooks';
+import {alignItemWithAnchor} from '../Layer/alignItemWithAnchor';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTypeahead} from '../hooks/useTypeahead';
@@ -88,16 +94,19 @@ import {
 } from '../hooks/useResolvedRequired';
 import {SelectorOption} from './SelectorOption';
 import {SelectorRowLayoutContext} from './SelectorRowLayoutContext';
-import {getInputARIA, isImeKeyEvent, mergeProps} from '../utils';
-import {joinAriaIDs} from '../utils/inputAria';
+import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {devPropError, warnOnce} from '../utils/devWarning';
 import {useSize} from '../SizeContext/SizeContext';
 import {
   useFieldInputStyling,
   type FieldInputBaseProps,
+  type FieldPartStyleProps,
 } from '../Field/fieldParts';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {mergeRefs} from '../utils/mergeRefs';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -105,7 +114,8 @@ import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
-  focusOwnerProps,
+  fieldBoxProps,
+  fieldEditorProps,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -140,13 +150,9 @@ registerEnglishFallback(english);
 const MOST_ROWS_THAT_FIT = 12;
 
 // Private runtime state. No app or theme sets it.
-const OVERLAY_MARGIN_PROPERTY = '--_selector-overlay-margin';
-
-/**
- * The trigger's own list is open. A press does not scale the box then, so the
- * list anchors to the box at rest.
- */
-const LAYER_OPEN: string = ':has([aria-expanded="true"])';
+// The selected row renders one optical pixel below the closed trigger label at
+// the same mathematical center.
+const SELECTED_ITEM_OPTICAL_OFFSET = 1;
 
 const styles = stylex.create({
   // Trigger container — the enhanced click target wrapping the combobox button and clear button as siblings
@@ -223,12 +229,12 @@ const styles = stylex.create({
   // above its group (`<InputGroup size="md"><Selector size="lg">`) grows the
   // row it was supposed to sit in. The padding goes with it: the row is
   // already the size token, and the value box is centred in it. The line box
-  // likewise stops reading the control's own size token (sizeStyles caps it
-  // there), so grouped triggers keep one line box whatever their `size`.
+  // likewise stops reading the control's own size token (the shared line box
+  // caps it there), so grouped triggers keep one uncapped line box whatever
+  // their `size`.
   triggerInGroup: {
     minHeight: 0,
     paddingBlock: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
   },
   // Wrapper for `renderValue` output. Takes the free width and clips
   // horizontally so a long value ellipsizes rather than widening the trigger;
@@ -282,11 +288,10 @@ const styles = stylex.create({
     transform: 'rotate(180deg)',
   },
   // Ghost has no borders, so its spacing row never overshoots the token; it
-  // keeps the uncapped line box from before the sizeStyles cap.
+  // keeps the uncapped line box.
   triggerGhost: {
     width: 'auto',
     borderWidth: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
     backgroundColor: 'transparent',
     boxShadow: {
       default: 'none',
@@ -297,26 +302,7 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    // An open layer that names this trigger as an anchor apart from its
-    // own trigger sets the factor to 1 on the box (Popover/usePopover.tsx).
-    // `initial` here keeps the factor of a control around the box out.
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      // A mouse press; under a coarse pointer the touch press model writes
-      // `data-astryx-press` instead (see interactionOverlay.stylex.ts).
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (pointer: coarse)': 'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   // Secondary is ghost's chrome with the resting fill of a secondary
   // button (`--color-neutral`): no border, no shadow, content width, so a
@@ -327,7 +313,6 @@ const styles = stylex.create({
   triggerSecondary: {
     width: 'auto',
     borderWidth: 0,
-    lineHeight: `max(${spacingVars['--spacing-5']}, 20px, 1rem)`,
     backgroundColor: colorVars['--color-neutral'],
     boxShadow: {
       default: 'none',
@@ -338,40 +323,16 @@ const styles = stylex.create({
       ':focus-within': 'none',
     },
     fontWeight: fontWeightVars['--font-weight-medium'],
-    transitionProperty: {
-      default: 'background-image, background-color, color, opacity, transform',
-      // The press scale goes at once as the list opens.
-      [LAYER_OPEN]: 'background-image, background-color, color, opacity',
-    },
-    '--_astryx-press-scale': 'initial',
-    transform: {
-      default: 'scale(1)',
-      [`:active:not(${LAYER_OPEN})`]: {
-        default: 'scale(var(--_astryx-press-scale, 0.98))',
-        '@media (pointer: coarse)': 'scale(1)',
-      },
-      [`[data-astryx-press="on"]:not(${LAYER_OPEN})`]:
-        'scale(var(--_astryx-press-scale, 0.98))',
-    },
+    transitionProperty: 'background-image, background-color, color, opacity',
   },
   triggerGhostDisabled: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
   triggerReadOnly: {
     cursor: 'default',
   },
   triggerGhostReadOnly: {
     backgroundImage: 'none',
-    transform: {
-      default: 'none',
-      ':active': 'none',
-      '[data-astryx-press="on"]': 'none',
-    },
   },
 
   // Clear button
@@ -422,20 +383,17 @@ const styles = stylex.create({
     paddingBlock: spacingVars['--spacing-1'],
     paddingInline: spacingVars['--spacing-1'],
     opacity: 1,
-    // Under Reduce Motion the list appears at once on a fine pointer, and
-    // takes the shared cross-fade on a coarse one.
+    // Under Reduce Motion the list takes the shared cross-fade on every
+    // pointer.
     transitionProperty: 'opacity',
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
+      '@media (prefers-reduced-motion: reduce)':
         reducedMotionFadeConsts.duration,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
     },
     transitionTimingFunction: {
       default: 'ease',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-        reducedMotionFadeConsts.easing,
+      '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.easing,
     },
   },
   dropdownInput: {
@@ -459,11 +417,6 @@ const styles = stylex.create({
   // option rows share one left edge.
   searchRowInput: {
     paddingInline: `calc(${spacingVars['--spacing-1']} + ${borderVars['--border-width']})`,
-  },
-  dropdownHidden: {
-    opacity: 0,
-    // A longhand: the shorthand would lose to the list's longhands.
-    transitionProperty: 'none',
   },
 
   // Clamp the trigger width with the viewport cap. A CSS minimum otherwise
@@ -541,7 +494,7 @@ const styles = stylex.create({
   // replacement indicator grow beyond the default 1rem minimum. When the
   // resolved indicator draws nothing, `:empty` removes the wrapper from layout
   // instead of reserving blank space. Selected and unselected labels may
-  // therefore shift or have different available width by design (AST-004).
+  // therefore shift or have different available width by design.
   itemMarkColumn: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -577,38 +530,21 @@ const styles = stylex.create({
 // token plus one text line for each extra line the value uses: 28/32/36 for
 // one line, 48/52/56 for two with the default tokens, where the token and a
 // text line are both multiples of 4 and the trigger lines up with the Buttons
-// and inputs beside it. No prop picks the height — the content does.
-//
-// The line box is `--spacing-5`, floored at the 20px clear control and 1rem
-// icons. When that row would not fit inside the size token's borders, it is
-// capped at what the token holds, so a spacing scale taller than the token
-// cannot push a one-line trigger past it. The cap never goes below 1.5em of
-// the trigger's own font — the type scale's loosest target leading, a
-// conservative bound above a label's glyph extent — so label text too large
-// for the token keeps room rather than being clipped. Line box and padding
-// read the same value; nothing changes wherever the row already fit. Ghost and
-// grouped triggers keep the uncapped line box. `renderValue` content inherits
-// this row like the built-in label; content that sets a larger font should set
-// its own line height, as it must at any spacing scale.
-// Keep these calculations inline: a consumer's Babel preset can lower a
-// module-scope helper to a function expression before StyleX evaluates this
-// object, and StyleX cannot constant-evaluate that transformed helper.
+// and inputs beside it. No prop picks the height — the content does. The line
+// box and padding are `selectorTriggerLineBoxStyles` in Field/inputStyles,
+// shared with MultiSelector. `renderValue` content inherits this row like the
+// built-in label. Content that sets a larger font must set its own line
+// height, at any spacing scale.
 
 const sizeStyles = stylex.create({
   sm: {
     minHeight: sizeVars['--size-element-sm'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-sm']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-sm']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
   md: {
     minHeight: sizeVars['--size-element-md'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-md']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-md']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
   lg: {
     minHeight: sizeVars['--size-element-lg'],
-    lineHeight: `max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem)`,
-    paddingBlock: `calc((${sizeVars['--size-element-lg']} - max(min(${spacingVars['--spacing-5']}, max(${sizeVars['--size-element-lg']} - 2 * ${borderVars['--border-width']}, 1.5em)), 20px, 1rem) - 2 * ${borderVars['--border-width']}) / 2)`,
   },
 });
 
@@ -658,6 +594,80 @@ export type SelectorPresentation = AdaptivePresentation;
 
 export type SelectorStatusType = 'warning' | 'error' | 'success';
 
+/**
+ * Props the `renderTrigger` render prop hands to the control the caller
+ * renders.
+ * Spread them onto that control: it becomes the popup's anchor, the element
+ * focus returns to, and the control that announces the popup's state, with
+ * the same role, state and name the built-in trigger has.
+ */
+export interface SelectorRenderTriggerProps extends Omit<
+  FieldInputBaseProps,
+  | keyof FieldPartStyleProps
+  | 'id'
+  | 'onClick'
+  | 'onKeyDown'
+  | 'onFocus'
+  | 'onPointerDownCapture'
+  | 'role'
+  | 'aria-label'
+  | 'aria-labelledby'
+  | 'aria-describedby'
+  | 'aria-haspopup'
+  | 'aria-expanded'
+  | 'aria-controls'
+  | 'aria-activedescendant'
+  | 'aria-readonly'
+  | 'aria-disabled'
+  | 'aria-required'
+  | 'aria-invalid'
+  | 'aria-busy'
+> {
+  /**
+   * Attaches the control as the popup's anchor and focus-return target, and
+   * forwards it to the selector's own `ref`.
+   */
+  ref: (element: HTMLElement | null) => void;
+  /** The id the field would have given its own trigger. */
+  id: string;
+  onClick: (event: React.MouseEvent<HTMLElement>) => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
+  onFocus: (event: React.FocusEvent<HTMLElement>) => void;
+  /**
+   * Start loading the bottom sheet's code before it opens, then run your own
+   * handler of the same name.
+   */
+  onPointerDownCapture?: (event: React.PointerEvent<HTMLElement>) => void;
+  /**
+   * `combobox`, as on the built-in trigger. With `hasSearch` and an editable
+   * selector it is absent: the search input in the popup is the combobox.
+   */
+  role?: 'combobox';
+  /** Your own `aria-label`, passed through as the built-in trigger gets it. */
+  'aria-label'?: string;
+  /** Ids that give the control the accessible name the built-in trigger has. */
+  'aria-labelledby'?: string;
+  /**
+   * The disabled reason, the read-only text, the required text and a caller
+   * `aria-describedby`. The field's `description` and status message do not
+   * render, so they are not referenced.
+   */
+  'aria-describedby'?: string;
+  /**
+   * The popup's kind. A read-only selector has no popup, so this is absent.
+   */
+  'aria-haspopup'?: 'listbox' | 'dialog';
+  'aria-expanded': boolean;
+  /** The listbox, or in the bottom sheet the sheet's dialog. */
+  'aria-controls'?: string;
+  'aria-activedescendant'?: string;
+  'aria-readonly'?: boolean;
+  'aria-disabled'?: 'true';
+  'aria-required'?: 'true';
+  'aria-invalid'?: 'true';
+  'aria-busy'?: boolean;
+}
+
 export interface SelectorStatus {
   /**
    * The type of status to display.
@@ -681,9 +691,10 @@ interface SelectorPropsBase<
    * Ref to the trigger button: the element that shows the value and carries
    * the accessible name. It also carries the combobox role, except with
    * `hasSearch` on a selector that is not read-only, where the search input
-   * in the open list is the combobox.
+   * in the open list is the combobox. With `renderTrigger`, the ref receives
+   * the control you render.
    */
-  ref?: React.Ref<HTMLButtonElement>;
+  ref?: React.Ref<HTMLElement>;
 
   /**
    * Click handler on the trigger button. It runs before the selector toggles
@@ -782,7 +793,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text when no value is selected.
-   * @default 'Select...'
+   * @default 'Select…'
    */
   placeholder?: string;
 
@@ -886,7 +897,7 @@ interface SelectorPropsBase<
 
   /**
    * Placeholder text for the search input.
-   * @default 'Search...'
+   * @default 'Search…'
    */
   searchPlaceholder?: string;
 
@@ -942,6 +953,44 @@ interface SelectorPropsBase<
    * select serializes.
    */
   htmlName?: string;
+
+  /**
+   * Renders your own control as the selector's only opener, in place of the
+   * Field and the built-in trigger. Spread the given props onto one element:
+   * it gets the role, popup state and name the built-in trigger has in the
+   * same state, opens the list, anchors it, and gets focus back when the list closes on a pick, Escape or a press outside it,
+   * while it is in the document. Tab and Shift+Tab close the list and move
+   * focus on. Its accessible name is the one
+   * the built-in trigger has with the same props, for example the label with
+   * its Required or Optional marker. `description`, the status message, the clear action, the spinner and the
+   * chevron do not render, and `container*` and `control*` have no effect.
+   * `htmlName` still submits the selected value.
+   *
+   * Hover and pressed paint stay yours. The open state reaches your control
+   * as `aria-expanded` on the given props, so style it from the rendered
+   * attribute. A pressed look keyed to `:active` is not a substitute:
+   * `:active` does not behave the same under a coarse pointer.
+   *
+   * @example
+   * ```
+   * <Selector
+   *   label="Status"
+   *   options={statusOptions}
+   *   value={status}
+   *   onChange={setStatus}
+   *   renderTrigger={props => (
+   *     <FilterPill {...props}>Status: {status}</FilterPill>
+   *   )}
+   * />
+   * ```
+   *
+   * @example
+   * ```
+   * // Styling the open state from the rendered attribute:
+   * // .filter-pill[aria-expanded='true'] { background: var(--color-overlay-pressed); }
+   * ```
+   */
+  renderTrigger?: (props: SelectorRenderTriggerProps) => ReactNode;
 
   /**
    * Test ID for testing frameworks.
@@ -1052,9 +1101,12 @@ const SelectorOptionRow = memo(function SelectorOptionRow({
     </span>
   );
 
+  // An option is the control, so a dot in it takes no focus stop of its own.
   const optionContent = (
     <span {...stylex.props(styles.itemContent)}>
-      {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      <InteractiveHostContext value={true}>
+        {renderOption ? renderOption(item) : <DefaultOption option={item} />}
+      </InteractiveHostContext>
     </span>
   );
 
@@ -1251,6 +1303,7 @@ export function Selector<T extends SelectorOptionType>(
     'aria-labelledby': ariaLabelledByProp,
     hasClear: hasClearProp,
     id,
+    renderTrigger,
     ...restProps
   } = props as SelectorPropsClearable<T>;
   if (process.env.NODE_ENV !== 'production' && !Array.isArray(options)) {
@@ -1260,17 +1313,30 @@ export function Selector<T extends SelectorOptionType>(
       "must be an array of options, for example options={[{value: 'nyc', label: 'New York'}]}. Selector does not read <option> children.",
     );
   }
+  const hasCallerTrigger = renderTrigger != null;
   const inputGroup = useInputGroup();
   const inputGroupState = use(InputGroupInternalContext);
   const isDisabled = isDisabledProp || inputGroupState.isDisabled;
-  const {rest, container} = useFieldInputStyling('Selector', restProps, {
-    containerXstyle,
-    containerClassName,
-    containerStyle,
-  });
+  const {rest, container} = useFieldInputStyling(
+    'Selector',
+    restProps,
+    {
+      containerXstyle,
+      containerClassName,
+      containerStyle,
+      controlXstyle,
+      controlClassName,
+      controlStyle,
+    },
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: hasCallerTrigger}
+      : undefined,
+  );
   const {
     isRequired: isEffectivelyRequired,
     showsRequiredMarker: isLabelRequiredMarkerShown,
+    showsOptionalMarker: isLabelOptionalMarkerShown,
   } = useResolvedOptionality({isRequired, isOptional});
   const placeholder = placeholderFromProps ?? t('@astryx.selector.placeholder');
   const searchPlaceholder =
@@ -1305,6 +1371,7 @@ export function Selector<T extends SelectorOptionType>(
   const requiredDescriptionId = useId();
   const searchId = useId();
   const valueTextId = useId();
+  const sheetDialogId = useId();
   // Measure from the same outer control that usePopover anchors to; using the
   // shorter inner button makes every size's selected row land too low.
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -1313,7 +1380,7 @@ export function Selector<T extends SelectorOptionType>(
   const triggerButtonRef = useMergedRefs<HTMLButtonElement>(
     triggerRef as React.Ref<HTMLButtonElement>,
     triggerModality.ref,
-    ref,
+    ref as React.Ref<HTMLButtonElement> | undefined,
   );
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -1328,8 +1395,7 @@ export function Selector<T extends SelectorOptionType>(
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(normalizedValue);
   const isBusy = isLoading || optimisticValue !== normalizedValue;
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const announce = useAnnounce();
 
@@ -1352,11 +1418,16 @@ export function Selector<T extends SelectorOptionType>(
   const {ariaLabelledBy, ariaDescribedBy} = getInputARIA(
     inputLabelId,
     [
-      description ? descriptionId : null,
-      !inputGroup && effectiveStatusVariant !== 'tooltip' && status?.message
+      description && !hasCallerTrigger ? descriptionId : null,
+      !inputGroup &&
+      !hasCallerTrigger &&
+      effectiveStatusVariant !== 'tooltip' &&
+      status?.message
         ? statusMessageId
         : null,
-      effectiveStatusVariant === 'tooltip' && status?.message
+      effectiveStatusVariant === 'tooltip' &&
+      !hasCallerTrigger &&
+      status?.message
         ? statusTooltip.describedBy
         : null,
       showsDisabledMessage ? disabledMessageTooltip.describedBy : null,
@@ -1366,10 +1437,16 @@ export function Selector<T extends SelectorOptionType>(
   );
   // A caller aria-labelledby names the trigger together with the field's own
   // label (the Field label standalone, the group and input labels in a group).
+  // A caller-rendered control has no `<label for>`, so the label names it by
+  // reference unless a caller aria-label does.
+  const callerAriaLabel = (rest as {'aria-label'?: string})['aria-label'];
   const triggerLabelledBy =
     ariaLabelledByProp != null
       ? joinAriaIDs(ariaLabelledBy ?? fieldLabelId, ariaLabelledByProp)
-      : ariaLabelledBy;
+      : (ariaLabelledBy ??
+        (hasCallerTrigger && callerAriaLabel == null
+          ? fieldLabelId
+          : undefined));
 
   // Flatten options for keyboard navigation
   const selectableEntries = useMemo(
@@ -1386,10 +1463,9 @@ export function Selector<T extends SelectorOptionType>(
     [selectableEntries],
   );
 
-  // `action` is declared on the shared option type for `MultiSelector`;
-  // this listbox has not adopted it, so it renders the option without the
-  // control and says so (spec:AST-058 FR9) rather than nesting a control in
-  // an option.
+  // `action` is declared on the shared option type for `MultiSelector`; this
+  // listbox has not adopted it, so it renders the option without the control
+  // and says so rather than nesting a control in an option.
   useEffect(() => {
     if (selectableItems.some(item => item.action != null)) {
       warnOnce(
@@ -1453,10 +1529,24 @@ export function Selector<T extends SelectorOptionType>(
   // Explicit placement opts out of the selector-specific overlay behavior and
   // uses the standard layer positioning API instead.
   const shouldOverlaySelectedItem = placement == null && !hasSearch;
-  // Written below, once the overlay margin hook has run.
-  const remeasureOverlayRef = useRef<(() => void) | null>(null);
+  // The selected row lines up with the trigger; with no selection, the first
+  // row does.
+  const selectedItemAlignment = useMemo(
+    () =>
+      alignItemWithAnchor(
+        () =>
+          listboxRef.current?.ownerDocument.getElementById(
+            `${listboxId}-item-${Math.max(selectedItemIndex, 0)}`,
+          ) ?? null,
+        {opticalOffset: SELECTED_ITEM_OPTICAL_OFFSET},
+      ),
+    [listboxId, listboxRef, selectedItemIndex],
+  );
   const surface = useSelectorPresentation({
     presentation,
+    // A caller's control gets focus back when the list closes, even when a
+    // press already moved focus to another field.
+    isFocusReturnAlways: hasCallerTrigger,
     onHide: handleLayerHide,
     onShow: handleLayerShow,
     triggerRef,
@@ -1475,14 +1565,9 @@ export function Selector<T extends SelectorOptionType>(
       // The entrance runs on the surface: an anchored layer lays out again on
       // each frame its own style animates.
       xstyle: layerAnimations[placement ?? 'below'],
-      // The overlay margin moves the list after the show, so the overlay
-      // writes the entrance's side once it has moved.
-      writesEntranceSide: shouldOverlaySelectedItem,
-      // A scroll stop can flip the list, and the overlay margin depends on
-      // the side.
-      onPlacedAfresh: shouldOverlaySelectedItem
-        ? () => remeasureOverlayRef.current?.()
-        : undefined,
+      // The selected row sits on the trigger: the layer places the list by
+      // it, clamped to the viewport room.
+      postAdjust: shouldOverlaySelectedItem ? selectedItemAlignment : undefined,
     },
   });
   const {popover} = surface;
@@ -1498,9 +1583,12 @@ export function Selector<T extends SelectorOptionType>(
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- mount-only: isDefaultOpen is not reactive
   }, []);
 
-  // Read-only is controlled by caller policy, so an already-open surface must
-  // close when that policy changes. The presentation controller keeps a sheet
-  // mounted through its exit and lets BottomSheet return final focus.
+  // Syncs the layer runtime's logical open state and the browser top layer
+  // with the caller's read-only policy. A read-only render already removes the
+  // popover. This close also ends the open state, so a later editable render
+  // does not show the list again. The hide does nothing once the surface is
+  // closed. The presentation controller keeps a sheet mounted through its
+  // exit, and BottomSheet returns final focus.
   useEffect(() => {
     if (isEffectivelyReadOnly && isSurfaceOpen) {
       hideSurface();
@@ -1549,12 +1637,11 @@ export function Selector<T extends SelectorOptionType>(
     [announceSearchResults],
   );
 
-  // The panel shows its empty message as content, and this region announces
-  // it, so the region has to say what the panel says. Both
-  // `emptyText` and `emptySearchText` take a ReactNode, so the words are read
-  // off the rendered element rather than guessed from the prop: a caller who
-  // puts a link in the dead end is announced their link, not a default
-  // (`spec:AST-056` AR1).
+  // The panel shows its empty message as content, and this region announces it,
+  // so the region has to say what the panel says. Both `emptyText` and
+  // `emptySearchText` take a ReactNode, so the words are read off the rendered
+  // element rather than guessed from the prop: a caller who puts a link in the
+  // dead end is announced their link, not a default.
   //
   // Watching the rendered STATE rather than the keystroke also covers the
   // case the old keystroke-time announcement could not: a fetch that lands
@@ -1564,34 +1651,7 @@ export function Selector<T extends SelectorOptionType>(
   const isPanelEmpty = surface.isOpen && isListEmpty;
   useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
 
-  const {
-    marginBlockStart: rawMarginBlockStart,
-    isPositioned: rawIsPositioned,
-    remeasure: remeasureOverlay,
-  } = useSelectedItemOverlayMargin({
-    isOpen: popover.isOpen && shouldOverlaySelectedItem,
-    selectedItemIndex,
-    listboxId,
-    listboxRef,
-    anchorRef,
-  });
-  useCommittedRefInto(remeasureOverlayRef, remeasureOverlay);
-
-  const isPositioned = shouldOverlaySelectedItem ? rawIsPositioned : true;
   const popoverPlacement = placement ?? 'below';
-  const overlayMargin =
-    shouldOverlaySelectedItem && rawMarginBlockStart != null
-      ? rawMarginBlockStart
-      : null;
-  const overlayMarginProperty: Record<string, string> =
-    overlayMargin == null ? {} : {[OVERLAY_MARGIN_PROPERTY]: overlayMargin};
-  const popoverOffsetStyle: React.CSSProperties | undefined =
-    overlayMargin == null
-      ? undefined
-      : {
-          ...overlayMarginProperty,
-          marginBlockStart: `var(${OVERLAY_MARGIN_PROPERTY})`,
-        };
 
   // Clear the current value. Shared by the clear button and the keyboard
   // Delete/Backspace path so clearing is reachable without a mouse.
@@ -1677,36 +1737,28 @@ export function Selector<T extends SelectorOptionType>(
 
   // Only after keyboard input does the active option draw the focus ring; a
   // pointer highlight keeps the fill alone, as a focused menu row does.
-  // Modality changes only on a key or a press, so a hover alone still reads
-  // as keyboard. The option the mouse enters therefore draws no ring until a
-  // key moves the highlight again. Entering the option that is already
-  // active, as when a key scrolls it under a still mouse, changes nothing.
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const keyDownAfterHover = useCallback(
-    (e: React.KeyboardEvent) => {
-      setHoveredIndex(null);
-      comboboxKeyDown(e);
-    },
-    [comboboxKeyDown],
-  );
   const mouseEnterOption = useCallback(
-    (item: SelectorOptionData, index: number, isActive: boolean) => {
-      if (!isActive) {
-        setHoveredIndex(index);
-      }
-      comboboxItemMouseEnter(item, index);
-    },
+    (item: SelectorOptionData, index: number, _isActive: boolean) =>
+      comboboxItemMouseEnter(item, index),
     [comboboxItemMouseEnter],
+  );
+  const hoveredOptionOf = useCallback(
+    (_item: SelectorOptionData, index: number, isActive: boolean) =>
+      isActive ? null : index,
+    [],
   );
   const {
     isKeyboardHighlight: isHighlightFromKeyboard,
+    hoveredIndex,
+    setHoveredIndex,
     noteHighlightMove,
     onKeyDown,
     onItemMouseEnter,
   } = useKeyboardHighlight(
     triggerModality.readModality,
-    keyDownAfterHover,
+    comboboxKeyDown,
     mouseEnterOption,
+    hoveredOptionOf,
   );
   const onTriggerClick = useCallback(() => {
     comboboxTriggerClick();
@@ -1859,6 +1911,7 @@ export function Selector<T extends SelectorOptionType>(
       typeahead,
       onKeyDown,
       noteHighlightMove,
+      setHoveredIndex,
     ],
   );
 
@@ -2185,7 +2238,6 @@ export function Selector<T extends SelectorOptionType>(
   // needs an id for this reference. A caller aria-label stays the name's first
   // part: the trigger refers to itself. A caller aria-labelledby outranks it,
   // as it does on the combobox shape.
-  const callerAriaLabel = (rest as {'aria-label'?: string})['aria-label'];
   const triggerNameLabelId =
     callerAriaLabel != null && ariaLabelledByProp == null
       ? triggerId
@@ -2254,9 +2306,6 @@ export function Selector<T extends SelectorOptionType>(
         surface.activePresentation === 'popover' &&
           variant === 'input' &&
           styles.dropdownInput,
-        surface.activePresentation === 'popover' &&
-          !isPositioned &&
-          styles.dropdownHidden,
       )}>
       {renderOptions()}
     </div>
@@ -2274,6 +2323,7 @@ export function Selector<T extends SelectorOptionType>(
           onOpenChange={surface.onSheetOpenChange}
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
+          dialogId={hasCallerTrigger ? sheetDialogId : undefined}
           label={label}>
           {panelContent}
         </SelectorBottomSheet>
@@ -2290,13 +2340,12 @@ export function Selector<T extends SelectorOptionType>(
         ? undefined
         : spacingVars['--spacing-1'],
       xstyle: styles.popover,
-      style: popoverOffsetStyle,
     });
   }
 
   // A disabled trigger stays focusable but, like a natively disabled button,
   // runs no caller event handler other than focus and blur, and a press on it
-  // reaches no handler at all (`spec:AST-085` FR2).
+  // reaches no handler at all.
   const callerProps = withholdCallerHandlers(rest, isDisabled);
   const triggerSharedProps: React.HTMLAttributes<HTMLElement> = {
     ...callerProps,
@@ -2336,25 +2385,126 @@ export function Selector<T extends SelectorOptionType>(
         surface.preloadSheet();
       }
     },
-    tabIndex: 0,
-    ...stylex.props(
-      styles.trigger,
-      isEffectivelyReadOnly && styles.triggerReadOnly,
-      inputGroup && styles.triggerButtonInGroup,
-    ),
   };
+  // The tooltip's listeners check isEnabled, so attaching them always is safe.
+  const attachAnchor = (el: HTMLElement | null) => {
+    anchorRef.current = el as HTMLDivElement | null;
+    popover.triggerRef(el);
+    disabledMessageTooltip.ref(el);
+  };
+  // A disabled selector submits no value.
+  const submittedValue = htmlName != null && !isDisabled && (
+    <input type="hidden" name={htmlName} value={value ?? ''} />
+  );
+  const disabledReasonTooltip =
+    showsDisabledMessage &&
+    disabledMessageTooltip.renderTooltip(disabledMessage);
+  const inputLabelPart = inputGroup && (
+    <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
+  );
+  const descriptionParts = (
+    <>
+      {isEffectivelyReadOnly && (
+        <VisuallyHidden id={readOnlyDescriptionId}>
+          {t('@astryx.input.readOnly')}
+        </VisuallyHidden>
+      )}
+      {hasRequiredDescription && (
+        <VisuallyHidden id={requiredDescriptionId}>
+          {t('@astryx.field.required')}
+        </VisuallyHidden>
+      )}
+    </>
+  );
+  const triggerStateProps = {
+    // The read-only trigger stays a combobox even when hasSearch is set:
+    // no search input is rendered in that state, and preserving the role
+    // keeps the control's programmatic identity stable. Editable search
+    // mode still moves combobox semantics to the popup input.
+    role:
+      isEffectivelyReadOnly || !hasSearch ? ('combobox' as const) : undefined,
+    'aria-haspopup': isEffectivelyReadOnly
+      ? undefined
+      : surface.activePresentation === 'bottom-sheet'
+        ? ('dialog' as const)
+        : ('listbox' as const),
+    'aria-expanded': isExpanded,
+    // In the sheet, `aria-haspopup` announces the sheet's dialog, so a
+    // caller's control names that dialog rather than the listbox inside it.
+    'aria-controls': !isListboxReferable
+      ? undefined
+      : hasCallerTrigger && surface.activePresentation === 'bottom-sheet'
+        ? sheetDialogId
+        : listboxId,
+    'aria-readonly': isEffectivelyReadOnly || undefined,
+    'aria-activedescendant':
+      !isEffectivelyReadOnly &&
+      !hasSearch &&
+      surface.isOpen &&
+      surface.isListboxMounted &&
+      highlightedIndex >= 0
+        ? getItemId(highlightedIndex)
+        : undefined,
+    // A disabled trigger keeps its tab stop and says so through
+    // aria-disabled; the isDisabled guards in useCombobox block every way
+    // of opening it.
+    'aria-disabled': isDisabled ? ('true' as const) : undefined,
+  };
+
+  if (hasCallerTrigger) {
+    const triggerProps = {
+      ...triggerSharedProps,
+      ...triggerStateProps,
+      ref: mergeRefs<HTMLElement>(attachAnchor, triggerButtonRef),
+      // A press starts loading the touch sheet's code before the caller's own
+      // handler runs, as on the built-in trigger's box.
+      onPointerDownCapture: composeEventHandlers<
+        React.PointerEvent<HTMLElement>
+      >(
+        canOpenSurface ? surface.preloadSheet : undefined,
+        callerProps.onPointerDownCapture,
+      ),
+      // A caller `onClick` runs first, as on the built-in trigger, where the
+      // press reaches the toggle only by bubbling: stopping propagation keeps
+      // the list closed.
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        triggerSharedProps.onClick?.(event);
+        if (!event.isPropagationStopped()) {
+          onTriggerClick();
+        }
+      },
+    };
+    return (
+      <>
+        {/* The shared trigger props are typed as plain HTML attributes; their
+            values are the narrower ones SelectorRenderTriggerProps states. */}
+        {renderTrigger(triggerProps as SelectorRenderTriggerProps)}
+        {/* The parts the props name and describe the control with. The page
+            does not show them; a screen reader reads them through the
+            references. The label holds the marker the Field label shows. */}
+        {inputLabelPart}
+        <span hidden id={fieldLabelId}>
+          {label}
+          {isLabelOptionalMarkerShown
+            ? t('@astryx.field.optional')
+            : isLabelRequiredMarkerShown
+              ? t('@astryx.field.required')
+              : null}
+        </span>
+        {isValueInTriggerName && <span hidden>{valueContent}</span>}
+        {descriptionParts}
+        {submittedValue}
+        {selectionSurface}
+        {disabledReasonTooltip}
+      </>
+    );
+  }
 
   const selectorContent = (
     <>
       <div
-        ref={el => {
-          anchorRef.current = el;
-          popover.triggerRef(el);
-          // Anchor + hover/focus listeners for the disabled-message tooltip.
-          // Handlers are gated internally by isEnabled, and anchor names
-          // compose, so attaching unconditionally is safe.
-          disabledMessageTooltip.ref(el);
-        }}
+        {...fieldBoxProps}
+        ref={attachAnchor}
         onClick={onTriggerClick}
         onPointerDownCapture={canOpenSurface ? surface.preloadSheet : undefined}
         onPointerEnter={
@@ -2374,8 +2524,11 @@ export function Selector<T extends SelectorOptionType>(
             inputWrapperStyles.base,
             styles.triggerContainer,
             sizeStyles[size],
+            selectorTriggerLineBoxStyles[size],
             variant === 'ghost' && styles.triggerGhost,
             variant === 'secondary' && styles.triggerSecondary,
+            (variant === 'ghost' || variant === 'secondary') &&
+              selectorTriggerUncappedLineBoxStyles.base,
             variant !== 'input' && interactionOverlayStyles.backgroundImage,
             // Rings for the trigger button only. The clear and status
             // buttons ring themselves.
@@ -2402,10 +2555,14 @@ export function Selector<T extends SelectorOptionType>(
               status &&
               !isDisabled &&
               inputStatusHoverShadowStyles[status.type],
+            variant === 'input' &&
+              status &&
+              inputStatusFocusWithinStyles[status.type],
             // Grouped secondary triggers keep their neutral fill but take the
             // group's row height, connected edge radii, and focus stacking.
             variant !== 'ghost' && inputGroup && groupStyles.inGroup,
             inputGroup && styles.triggerInGroup,
+            inputGroup && selectorTriggerUncappedLineBoxStyles.base,
             controlXstyle,
           ),
           controlClassName,
@@ -2413,58 +2570,28 @@ export function Selector<T extends SelectorOptionType>(
         )}>
         {startIcon &&
           renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-        {inputGroup && (
-          <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>
-        )}
-        {isEffectivelyReadOnly && (
-          <VisuallyHidden id={readOnlyDescriptionId}>
-            {t('@astryx.input.readOnly')}
-          </VisuallyHidden>
-        )}
-        {hasRequiredDescription && (
-          <VisuallyHidden id={requiredDescriptionId}>
-            {t('@astryx.field.required')}
-          </VisuallyHidden>
-        )}
+        {inputLabelPart}
+        {descriptionParts}
         <button
           {...triggerSharedProps}
+          tabIndex={0}
+          {...stylex.props(
+            styles.trigger,
+            isEffectivelyReadOnly && styles.triggerReadOnly,
+            inputGroup && styles.triggerButtonInGroup,
+          )}
           ref={triggerButtonRef}
-          {...focusOwnerProps}
+          // The trigger holds the value: the status field's editor, and the
+          // wrapper's focus owner through the same attribute.
+          {...fieldEditorProps}
           type="button"
-          // The read-only trigger stays a combobox even when hasSearch is set:
-          // no search input is rendered in that state, and preserving the role
-          // keeps the control's programmatic identity stable. Editable search
-          // mode still moves combobox semantics to the popup input.
-          role={isEffectivelyReadOnly || !hasSearch ? 'combobox' : undefined}
-          aria-haspopup={
-            isEffectivelyReadOnly
-              ? undefined
-              : surface.activePresentation === 'bottom-sheet'
-                ? 'dialog'
-                : 'listbox'
-          }
-          aria-expanded={isExpanded}
-          aria-controls={isListboxReferable ? listboxId : undefined}
-          aria-readonly={isEffectivelyReadOnly || undefined}
-          aria-activedescendant={
-            !isEffectivelyReadOnly &&
-            !hasSearch &&
-            surface.isOpen &&
-            surface.isListboxMounted &&
-            highlightedIndex >= 0
-              ? getItemId(highlightedIndex)
-              : undefined
-          }
-          // A disabled trigger keeps its tab stop and says so through
-          // aria-disabled (`spec:AST-085` FR1); the isDisabled guards in
-          // useCombobox block every way of opening it.
-          aria-disabled={isDisabled ? 'true' : undefined}>
-          {valueContent}
+          {...triggerStateProps}>
+          <InteractiveHostContext value={true}>
+            {valueContent}
+          </InteractiveHostContext>
         </button>
-        {/* A disabled selector submits no value (`spec:AST-085` FR3). */}
-        {htmlName != null && !isDisabled && (
-          <input type="hidden" name={htmlName} value={value ?? ''} />
-        )}
+        {/* A disabled selector submits no value. */}
+        {submittedValue}
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {hasClear && value != null && !isDisabled && !isEffectivelyReadOnly && (
           <InternalInputClearButton
@@ -2537,8 +2664,7 @@ export function Selector<T extends SelectorOptionType>(
       {showStatusTooltip &&
         statusTooltip.renderTooltip(withTextDirection(status?.message ?? ''))}
 
-      {showsDisabledMessage &&
-        disabledMessageTooltip.renderTooltip(disabledMessage)}
+      {disabledReasonTooltip}
     </>
   );
 

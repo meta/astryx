@@ -21,14 +21,14 @@
  */
 
 import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeAll,
-  beforeEach,
   afterAll,
   afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
 } from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {useState} from 'react';
@@ -43,6 +43,10 @@ import {MobileNav} from '../MobileNav/MobileNav';
 import {InfoTip} from '../InfoTip/InfoTip';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {resetLayerStackForTests} from './layerStack';
+import {warmContextMenuSurface} from '../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 const originalMatches = HTMLElement.prototype.matches;
 const popoverOpenState = new WeakMap<HTMLElement, boolean>();

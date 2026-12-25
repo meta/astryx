@@ -17,5 +17,13 @@ export const doc = {
     'right click',
     'actions',
   ],
-  componentsUsed: ['Badge', 'Button', 'Card', 'Heading', 'Layout', 'Text'],
+  componentsUsed: [
+    'Badge',
+    'Button',
+    'Card',
+    'DropdownMenu',
+    'Heading',
+    'Layout',
+    'Text',
+  ],
 };

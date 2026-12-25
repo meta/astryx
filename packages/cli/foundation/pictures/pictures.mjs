@@ -9,8 +9,8 @@
  *   sizes it measures
  * @output each picture taken, with what the browser measured in it, or why
  *   none was, with the facts a caller words its own advice from
- * @position used by the theme editor's previews (api/theme-edit/_preview.mjs)
- *   and by `astryx experimental export --pictures` (api/render/_adapter.mjs);
+ * @position used by `astryx experimental export --pictures`
+ *   (api/render/_adapter.mjs);
  *   runs the picture scripts in foundation/render (picture-playwright.mjs,
  *   picture-chrome.mjs)
  */
@@ -91,7 +91,7 @@ const PAGE_BOUND_MS = 20_000;
  *   (`from`)
  * @param {Array<{html: string, png: string, mode: 'light' | 'dark', boxes?: string[], window?: {width: number, height: number, mobile?: boolean}}>} jobs
  *   absolute paths; `boxes`: parts whose drawn sizes the picture measures;
- *   a job's `window` replaces the editor's window (picture-window.mjs), such
+ *   a job's `window` replaces the default window (picture-window.mjs), such
  *   as a phone's
  * @param {PictureRun} [run] what earlier pictures of the same run learned:
  *   a browser that failed or hung there is not tried again

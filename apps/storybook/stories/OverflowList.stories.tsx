@@ -9,6 +9,14 @@ import {Button} from '@astryxdesign/core/Button';
 import {Badge} from '@astryxdesign/core/Badge';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {IconButton} from '@astryxdesign/core/IconButton';
+import {Tooltip} from '@astryxdesign/core/Tooltip';
+import {
+  ArrowUturnLeftIcon,
+  CheckIcon,
+  FaceSmileIcon,
+  LinkIcon,
+} from '@heroicons/react/24/outline';
 
 const meta: Meta<typeof OverflowList> = {
   title: 'Core/OverflowList',
@@ -700,6 +708,63 @@ export const WideRow: Story = {
             )}>
             {items.map(label => (
               <Button key={label} label={label} size="sm" />
+            ))}
+          </OverflowList>
+        </div>
+      </div>
+    );
+  },
+};
+
+const actionIcon = {width: 16, height: 16};
+
+/**
+ * Items that render more than one element: IconButtons with a tooltip, and
+ * Buttons wrapped in a Tooltip (a `display: contents` wrapper). In a narrow
+ * row each still counts as one item, so the row collapses.
+ */
+export const ItemsWithTooltips: Story = {
+  tags: ['no-visual'],
+  render: () => {
+    const overflow = (overflowItems: OverflowItem[]) => (
+      <Button label={`+${overflowItems.length}`} variant="ghost" size="sm" />
+    );
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+        <div data-testid="icon-tooltips" style={{width: 96}}>
+          <OverflowList gap={1} overflowRenderer={overflow}>
+            <IconButton
+              label="Mark as resolved"
+              tooltip="Mark as resolved"
+              icon={<CheckIcon style={actionIcon} />}
+              size="sm"
+            />
+            <IconButton
+              label="Add reaction"
+              tooltip="Add reaction"
+              icon={<FaceSmileIcon style={actionIcon} />}
+              size="sm"
+            />
+            <IconButton
+              label="Reply"
+              tooltip="Reply"
+              icon={<ArrowUturnLeftIcon style={actionIcon} />}
+              size="sm"
+            />
+            <IconButton
+              label="Copy link"
+              tooltip="Copy link"
+              icon={<LinkIcon style={actionIcon} />}
+              size="sm"
+            />
+          </OverflowList>
+        </div>
+        <div data-testid="wrapped-tooltips" style={{width: 160}}>
+          <OverflowList gap={1} overflowRenderer={overflow}>
+            {['Resolve', 'React', 'Reply', 'Copy'].map(label => (
+              <Tooltip key={label} content={label}>
+                <Button label={label} size="sm" />
+              </Tooltip>
             ))}
           </OverflowList>
         </div>
