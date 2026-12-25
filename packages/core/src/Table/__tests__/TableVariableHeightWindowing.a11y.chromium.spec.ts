@@ -183,3 +183,40 @@ test('End reaches the last row and Home the first, with full-table positions', a
   await expect.poll(async () => (await readRows(page)).rows[0].index).toBe(2);
   await expect(region).toBeFocused();
 });
+
+test('a scroll reads only the rows it mounts', async ({page}) => {
+  await scrollBy(page, 20_000);
+  const reads = await page.getByRole('table').evaluate(async table => {
+    const region = table.closest('[role="group"]') as HTMLElement;
+    const mounted = () =>
+      Array.from(table.querySelectorAll('tbody > tr[aria-rowindex]'));
+    const native = Element.prototype.getBoundingClientRect;
+    let rowReads = 0;
+    Element.prototype.getBoundingClientRect = function () {
+      rowReads += this.localName === 'tr' ? 1 : 0;
+      return native.call(this);
+    };
+    const results: {rowReads: number; added: number}[] = [];
+    try {
+      for (let step = 0; step < 40; step++) {
+        const before = new Set(mounted());
+        rowReads = 0;
+        region.scrollTop += 4;
+        for (let frame = 0; frame < 3; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        const added = mounted().filter(row => !before.has(row)).length;
+        results.push({rowReads, added});
+      }
+    } finally {
+      Element.prototype.getBoundingClientRect = native;
+    }
+    return results;
+  });
+  expect(reads.some(({added}) => added > 0)).toBe(true);
+  for (const {rowReads, added} of reads) {
+    if (added === 0) {
+      expect(rowReads).toBe(0);
+    }
+  }
+});

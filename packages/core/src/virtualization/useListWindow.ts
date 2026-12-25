@@ -32,6 +32,7 @@ import {
   type ListWindowPlan,
   type ListWindowSegment,
 } from './listWindow';
+import type {RowMeasureInputs, RowMeasurer} from './rowMeasurement';
 import {createRowOffsets, type RowOffsets} from './rowOffsets';
 
 export type {ListWindowKey} from './useListFocusIsland';
@@ -80,10 +81,10 @@ export interface UseListWindowOptions {
   /** Where item focus is noted when an item reports no focus target. */
   focusContainer: RefObject<HTMLElement | null>;
   /**
-   * Reads the height of each mounted row in `focusContainer`, by row index.
+   * Measures the mounted rows in `focusContainer` (`createRowMeasurer`).
    * Without it, every row keeps the minimum height.
    */
-  readRowHeights?: (container: HTMLElement) => [index: number, size: number][];
+  measureRows?: RowMeasurer;
 }
 
 export interface ListWindowResult {
@@ -111,10 +112,6 @@ interface WindowTracking {
   pending: PendingAnchor | undefined;
 }
 
-/** A measured mean this far from the estimate, as a fraction, replaces it. */
-const ESTIMATE_TOLERANCE = 0.1;
-/** A row that moves by less, in CSS pixels, keeps its stored height. */
-const HEIGHT_TOLERANCE = 0.05;
 /** A shorter scroll correction, in CSS pixels, is not worth a scroll write. */
 const SCROLL_TOLERANCE = 0.5;
 const EMPTY_GEOMETRY: ListWindowGeometry = Object.freeze({
@@ -175,82 +172,6 @@ function reanchor(
   };
 }
 
-/**
- * Stores the mounted rows' heights in `heights` and returns the scroll
- * position that keeps a visible row in place, or undefined when no height
- * changed. `lastStartOffset` is the start of the rows before the change,
- * because a header can change height together with them.
- */
-function measureRows(
-  rows: [index: number, size: number][],
-  offsets: RowOffsets,
-  rowCount: number,
-  rowHeight: number,
-  {scrollTop, startOffset, viewportHeight}: ListWindowGeometry,
-  lastStartOffset: number,
-): {offsets: RowOffsets; scrollTop: number} | undefined {
-  const changed = rows.filter(
-    ([index, size]) =>
-      size > 0 &&
-      index < rowCount &&
-      Math.abs((offsets.sizes.get(index) ?? -1) - size) > HEIGHT_TOLERANCE,
-  );
-  if (changed.length === 0) {
-    return undefined;
-  }
-  const top = scrollTop - lastStartOffset;
-  const bottom = top + viewportHeight;
-  const first = offsets.indexAt(Math.max(0, top));
-  // The first visible row that was already on screen keeps its place.
-  const known = rows.find(
-    ([index]) =>
-      index >= first &&
-      offsets.sizes.has(index) &&
-      offsets.offset(index) < bottom,
-  );
-  const anchor = known?.[0] ?? first;
-  // Unmeasured rows at the end of the list stay at the end.
-  const isAtEnd =
-    known === undefined && top > 0 && bottom >= offsets.offset(rowCount) - 1;
-  const before = offsets.offset(anchor);
-  const beforeSize = offsets.offset(anchor + 1) - before;
-  // When most measured rows change together, as after a text-size or column
-  // width change, the heights kept for unmounted rows are stale too.
-  const changedCount = changed.filter(([index]) =>
-    offsets.sizes.has(index),
-  ).length;
-  const isStale = changedCount > 2 && changedCount * 2 > rows.length;
-  const next = isStale ? createRowOffsets(rowCount, offsets.estimate) : offsets;
-  for (const [index, size] of isStale ? rows : changed) {
-    next.set(index, size);
-  }
-  const mean = Math.max(rowHeight, next.mean() ?? rowHeight);
-  if (Math.abs(mean - next.estimate) > next.estimate * ESTIMATE_TOLERANCE) {
-    next.estimate = mean;
-  }
-  if (isAtEnd) {
-    return {
-      offsets: next,
-      scrollTop: startOffset + next.offset(rowCount) - viewportHeight,
-    };
-  }
-  if (top <= 0) {
-    return {offsets: next, scrollTop};
-  }
-  // An anchor that starts above the viewport keeps the fraction scrolled past.
-  const after = next.offset(anchor);
-  const past = Math.min(beforeSize, Math.max(0, top - before));
-  const growth = next.offset(anchor + 1) - after - beforeSize;
-  return {
-    offsets: next,
-    scrollTop:
-      scrollTop +
-      (startOffset - lastStartOffset) +
-      (after - before) +
-      (past / beforeSize) * growth,
-  };
-}
-
 export function useListWindow({
   keys,
   rowCount,
@@ -260,7 +181,7 @@ export function useListWindow({
   geometry,
   viewport,
   focusContainer,
-  readRowHeights,
+  measureRows,
 }: UseListWindowOptions): ListWindowResult {
   const snapshot = useSyncExternalStore(
     canWindow ? geometry.subscribe : subscribeToNothing,
@@ -268,7 +189,7 @@ export function useListWindow({
     canWindow ? geometry.getServerSnapshot : getEmptyGeometry,
   );
   const [tracking, setTracking] = useState<WindowTracking | undefined>();
-  const lastStartOffsetRef = useRef<number | undefined>(undefined);
+  const lastMeasureRef = useRef<RowMeasureInputs | undefined>(undefined);
 
   // This is the only full-data pass owned here, and never runs on a scroll snapshot.
   const keyIndices = useMemo(() => {
@@ -403,22 +324,29 @@ export function useListWindow({
       scrollTop = area.scrollTop;
     }
     const container = focusContainer.current;
-    const {startOffset} = effectiveGeometry;
-    const lastStartOffset = lastStartOffsetRef.current ?? startOffset;
-    lastStartOffsetRef.current = hasCurrentMeasurement
-      ? startOffset
-      : undefined;
-    const measured =
-      hasCurrentMeasurement && container && readRowHeights
-        ? measureRows(
-            readRowHeights(container),
-            heights.offsets,
-            rowCount,
-            pitch.rowHeight,
-            {...effectiveGeometry, scrollTop},
-            lastStartOffset,
-          )
-        : undefined;
+    let measured: ReturnType<RowMeasurer>;
+    if (hasCurrentMeasurement && container && measureRows) {
+      const inputs = {
+        keys,
+        rowHeight: pitch.rowHeight,
+        start,
+        end,
+        focusIndex,
+        startOffset: effectiveGeometry.startOffset,
+        viewportHeight: effectiveGeometry.viewportHeight,
+        revision: snapshot.revision,
+      };
+      measured = measureRows(
+        container,
+        heights.offsets,
+        scrollTop,
+        inputs,
+        lastMeasureRef.current,
+      );
+      lastMeasureRef.current = inputs;
+    } else {
+      lastMeasureRef.current = undefined;
+    }
     const to = measured?.scrollTop ?? scrollTop;
     const isMoved = Math.abs(to - resolvedScroll) > SCROLL_TOLERANCE;
     if (measured === undefined && !isMoved) {

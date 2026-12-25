@@ -814,6 +814,7 @@ describe('private Table shared-geometry controller', () => {
   describe('measured row heights', () => {
     // Ten mounted rows whose heights the test sets, in a 100px viewport.
     function setup(heightOf: (index: number) => number, scale = 1) {
+      let rowReads = 0;
       const viewport = document.createElement('div');
       const table = document.createElement('table');
       const body = document.createElement('tbody');
@@ -822,7 +823,10 @@ describe('private Table shared-geometry controller', () => {
       for (let index = 0; index < 10; index++) {
         const row = document.createElement('tr');
         row.setAttribute('data-table-logical-index', String(index));
-        row.getBoundingClientRect = () => ({top: topOf(index)}) as DOMRect;
+        row.getBoundingClientRect = () => {
+          rowReads++;
+          return {top: topOf(index)} as DOMRect;
+        };
         body.append(row);
       }
       table.append(body);
@@ -831,10 +835,16 @@ describe('private Table shared-geometry controller', () => {
       body.getBoundingClientRect = () =>
         ({height: topOf(10), bottom: topOf(10)}) as DOMRect;
       Object.defineProperty(body, 'offsetHeight', {
+        configurable: true,
         get: () => Math.round(topOf(10) / scale),
       });
       const measured = {viewportHeight: 100, startOffset: 0, isMeasured: true};
-      const geometry = source({...measured, scrollTop: 0, revision: 1});
+      const geometry = source({
+        ...measured,
+        scrollTop: 0,
+        revision: 1,
+        layoutRevision: 1,
+      });
       const hook = renderHook(() =>
         useTableWindow({
           capability: useTableRowsVirtualization({
@@ -851,8 +861,17 @@ describe('private Table shared-geometry controller', () => {
       );
       return {
         ...hook,
-        relayout: (revision: number) =>
-          act(() => geometry.publish({...measured, scrollTop: 0, revision})),
+        relayout: (revision: number, scrollTop = 0, layoutRevision = 1) =>
+          act(() =>
+            geometry.publish({
+              ...measured,
+              scrollTop,
+              revision,
+              layoutRevision,
+            }),
+          ),
+        body,
+        rowReads: () => rowReads,
         cleanup: () => {
           hook.unmount();
           viewport.remove();
@@ -902,6 +921,25 @@ describe('private Table shared-geometry controller', () => {
       expect(warn).not.toHaveBeenCalled();
       cleanup();
       warn.mockRestore();
+    });
+
+    it('are read for a new row or a new list height, not for a scroll or an unrelated change', () => {
+      const {body, relayout, rowReads, cleanup} = setup(() => 20);
+      let height = data.length * 20;
+      Object.defineProperty(body, 'offsetHeight', {get: () => height});
+      body.getBoundingClientRect = () => ({height, bottom: 200}) as DOMRect;
+      expect(rowReads()).toBe(10);
+      // Row 9 enters the window.
+      relayout(1, 4);
+      expect(rowReads()).toBe(11);
+      relayout(1, 8);
+      relayout(2, 8);
+      relayout(3, 8, 2);
+      expect(rowReads()).toBe(11);
+      height += 30;
+      relayout(4, 8);
+      expect(rowReads()).toBe(21);
+      cleanup();
     });
 
     it('ignore the scale of an ancestor', () => {

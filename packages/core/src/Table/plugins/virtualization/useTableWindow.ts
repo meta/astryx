@@ -21,6 +21,7 @@ import {
   type ListWindowSegment,
 } from '../../../virtualization/listWindow';
 import {measureText, readPixels} from '../../../virtualization/measure';
+import {createRowMeasurer} from '../../../virtualization/rowMeasurement';
 import {
   useListWindow,
   type ListWindowGeometry,
@@ -161,36 +162,37 @@ function getLogicalPositionWidth(
 }
 
 /**
- * The height of each mounted row, by logical index. A row's height runs to
- * the next row's start, which includes collapsed borders. It removes an
+ * The height of each wanted row, by logical index. A row's height runs to the
+ * next row's start, which includes collapsed borders. It removes an
  * ancestor's scale, because scroll positions do not include it.
  */
-function readRowHeights(container: HTMLElement): [number, number][] {
-  const body = container as HTMLTableSectionElement;
+const measureRows = createRowMeasurer((container, isWanted) => {
   const heights: [number, number][] = [];
-  const rect = body.getBoundingClientRect();
-  const ratio = body.offsetHeight > 0 ? rect.height / body.offsetHeight : 1;
+  const rect = container.getBoundingClientRect();
+  const ratio =
+    container.offsetHeight > 0 ? rect.height / container.offsetHeight : 1;
   // offsetHeight is rounded, so a small difference is not a scale.
   const scale = Math.abs(ratio - 1) < 0.005 ? 1 : ratio;
-  let index: number | undefined;
-  let top = 0;
-  for (const row of Array.from(body.rows)) {
-    const position = row.getAttribute('data-table-logical-index');
-    if (position == null && row.getAttribute('aria-hidden') !== 'true') {
+  // A native row without an index or `aria-hidden` belongs to the row above.
+  const rows = Array.from((container as HTMLTableSectionElement).rows).filter(
+    row =>
+      row.hasAttribute('data-table-logical-index') ||
+      row.getAttribute('aria-hidden') === 'true',
+  );
+  let end: number | undefined = rect.bottom;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const position = rows[i].getAttribute('data-table-logical-index');
+    if (position == null || !isWanted(Number(position))) {
+      end = undefined;
       continue;
     }
-    const start = row.getBoundingClientRect().top;
-    if (index !== undefined) {
-      heights.push([index, (start - top) / scale]);
-    }
-    index = position == null ? undefined : Number(position);
-    top = start;
-  }
-  if (index !== undefined) {
-    heights.push([index, (rect.bottom - top) / scale]);
+    const start = rows[i].getBoundingClientRect().top;
+    end ??= rows[i + 1].getBoundingClientRect().top;
+    heights.push([Number(position), (end - start) / scale]);
+    end = start;
   }
   return heights;
-}
+});
 
 export function useTableWindow<T>({
   capability,
@@ -251,7 +253,7 @@ export function useTableWindow<T>({
     geometry,
     viewport,
     focusContainer: body,
-    readRowHeights,
+    measureRows,
   });
 
   // A parent with no height and a sized parent with room for every row both

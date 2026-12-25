@@ -9,6 +9,7 @@
  */
 import {describe, expect, it} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
+import {createRowMeasurer} from './rowMeasurement';
 import {
   useListWindow,
   type ListWindowGeometry,
@@ -203,17 +204,19 @@ describe('useListWindow', () => {
             geometry: geometry.source,
             viewport: {current: viewport},
             focusContainer: {current: container},
-            readRowHeights: () => {
+            measureRows: createRowMeasurer((_, isWanted) => {
               const rows: [number, number][] = [];
               for (const segment of segments) {
                 if (segment.type === 'rows') {
                   for (let i = segment.start; i < segment.end; i++) {
-                    rows.push([i, sizeOf(items[i])]);
+                    if (isWanted(i)) {
+                      rows.push([i, sizeOf(items[i])]);
+                    }
                   }
                 }
               }
               return rows;
-            },
+            }),
           });
           segments = result.segments;
           return result;
