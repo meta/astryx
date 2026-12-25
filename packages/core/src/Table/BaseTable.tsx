@@ -1152,6 +1152,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           plugins: elementPlugins,
           columnLayout,
           isWindowed: windowPlan.isWindowed,
+          isGrid: isModuleActive,
           Row: RowComponent,
           HeaderCell: HeaderCellComponent,
         })

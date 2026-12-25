@@ -18,6 +18,7 @@ import {
   useTableSelection,
   useTableStickyColumns,
   useTableHeaderGroups,
+  tableAccessibilityGrid,
 } from '@astryxdesign/core/Table';
 import type {TableSortState} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
@@ -1481,4 +1482,10 @@ export const ColumnHeaderGroups: Story = {
       </div>
     );
   },
+};
+
+/** The grid exposes group headings without announcing empty layout cells. */
+export const ColumnHeaderGroupsGrid: Story = {
+  ...ColumnHeaderGroups,
+  args: {...ColumnHeaderGroups.args, accessibility: tableAccessibilityGrid},
 };

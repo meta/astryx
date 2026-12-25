@@ -127,6 +127,25 @@ for (const dir of ['ltr', 'rtl']) {
       expect(await worstMisalignment(page)).toBeLessThan(1);
     });
 
+    test('grid headers expose only headings and keep their column positions', async ({
+      page,
+    }) => {
+      await openStory(page, 'core-table--column-header-groups-grid', dir);
+      const grid = page.getByRole('grid', {name: 'Sales by month'});
+      const header = grid.locator('thead');
+      await expect(header.getByRole('gridcell')).toHaveCount(0);
+      await expect(
+        header.getByRole('columnheader', {name: 'Q1'}),
+      ).toHaveAttribute('aria-colindex', '3');
+      await expect(
+        header.getByRole('columnheader', {name: 'Region'}),
+      ).toBeVisible();
+      await expect(
+        grid.locator('tbody').getByRole('gridcell').first(),
+      ).toBeVisible();
+      expect(await worstMisalignment(page)).toBeLessThan(1);
+    });
+
     test('a windowed group header row keeps the column header row spacers', async ({
       page,
     }) => {

@@ -27,6 +27,8 @@ export interface TableHeaderGroupRowsInput<T extends Record<string, unknown>> {
   readonly columnLayout: TableColumnLayout | undefined;
   /** Whether rows window, so header rows carry `aria-rowindex`. */
   readonly isWindowed: boolean;
+  /** An active grid exposes header cells, not empty layout cells. */
+  readonly isGrid: boolean;
   readonly Row: ComponentType<TableRowComponentProps>;
   readonly HeaderCell: ComponentType<TableHeaderCellComponentProps>;
 }

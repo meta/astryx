@@ -4,6 +4,7 @@ import {useState} from 'react';
 import {act, fireEvent, render, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {Table, type TableProps} from './Table';
+import {tableAccessibilityGrid} from './plugins/accessibility';
 import {useTableHeaderGroups} from './plugins/headerGroups/useTableHeaderGroups';
 import {pixel} from './columnUtils';
 import {useTableColumnResize} from './plugins/columnResize/useTableColumnResize';
@@ -124,6 +125,32 @@ describe('Table column header groups', () => {
     expect(filler.tagName).toBe('TD');
     expect(filler).toBeEmptyDOMElement();
     expect(filler).not.toHaveAttribute('tabindex');
+    expect(filler).not.toHaveAttribute('aria-hidden');
+  });
+
+  it('keeps empty group fillers out of the grid header while preserving column positions', () => {
+    render(
+      <GroupedTable
+        data={sales}
+        columns={quarterColumns}
+        idKey="id"
+        aria-label="Sales"
+        accessibility={tableAccessibilityGrid}
+      />,
+    );
+    const grid = screen.getByRole('grid', {name: 'Sales'});
+    const groups = within(grid).getAllByRole('row')[0];
+    expect(groups.querySelector('td')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(groups).queryAllByRole('gridcell')).toHaveLength(0);
+    const q1 = within(groups).getByRole('columnheader', {name: 'Q1'});
+    expect(q1).toHaveAttribute('aria-colindex', '2');
+    expect(q1).toHaveAttribute('colspan', '3');
+    expect(
+      within(groups).getByRole('columnheader', {name: 'Q2'}),
+    ).toHaveAttribute('aria-colindex', '5');
+    expect(
+      within(grid).getByRole('columnheader', {name: 'Region'}),
+    ).toBeVisible();
   });
 
   it('aligns shorter lists at the column header row', () => {

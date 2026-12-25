@@ -69,6 +69,7 @@ const renderer: TableHeaderGroupRenderer = {
     plugins,
     columnLayout,
     isWindowed,
+    isGrid,
     Row,
     HeaderCell,
   }) => {
@@ -78,7 +79,11 @@ const renderer: TableHeaderGroupRenderer = {
         {
           htmlProps: {
             colSpan: end - start,
-            ...(columnLayout == null ? null : {'aria-colindex': start + 1}),
+            ...(isGrid && cell.kind === 'filler'
+              ? {'aria-hidden': true}
+              : isGrid || columnLayout != null
+                ? {'aria-colindex': start + 1}
+                : null),
           },
           xstyle: [],
         },
