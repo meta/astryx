@@ -46,7 +46,7 @@ system_specs: []
 | Behavior                | An outer wrapper takes sizing and caller inputs and escapes a parent's inset; an inner container paints the variant and dividers and publishes its padding; with `isScrollable` the inner container scrolls its own overflow, padding included (FR6). |
 | End-user impact         | Readers see related content grouped in a region whose edges and spacing line up with the surrounding layout.                                                                                                                                          |
 | Builder impact          | Section gains `isScrollable` (DEC-1); without it nothing changes.                                                                                                                                                                                     |
-| Compatibility/readiness | Adds the optional `isScrollable` (minor `[feat]`); without it no default, DOM, or output changes.                                                                                                                                                     |
+| Compatibility/readiness | Adds the optional `isScrollable` (patch `[feat]` in 0.x); without it no default, DOM, or output changes.                                                                                                                                              |
 | Review checks           | Reject physical left/right dividers or padding, edge padding that does not move its matching container variable, or a nested Section that loses its escape.                                                                                           |
 | Governing rules         | `family:layout-regions/FR2,FR4,FR5,FR7–FR9`; `architecture:container-padding`; `architecture:public-component-api/INV5,INV6,INV8`.                                                                                                                    |
 
@@ -61,7 +61,7 @@ Section escapes its parent's inset.
 ## Compatibility and migration
 
 - Released default preserved: `yes` (without `isScrollable`, nothing changes)
-- Compatibility class: additive; one new optional prop, `isScrollable` (FR6,
+- Compatibility class: patch; one new optional prop, `isScrollable` (FR6,
   DEC-1). Without it, no prop default, DOM, styling, or target changes
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
@@ -70,7 +70,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Current-state impact
 
-None; `isScrollable` is new in FR6.
+None.
 
 ## Ownership boundary
 
@@ -225,7 +225,7 @@ Section renders a small client component, which names the region and keeps a
 text-only pane keyboard-scrollable, and its padding scrolls with the content.
 Section is split into an internal SectionFrame and the scroll region so that
 Toolbar and the Selector sheet, which render Section's frame, don't load the
-scroll region: a Toolbar page grows 115 B instead of 1.3 KB.
+scroll region.
 
 ## Open questions
 

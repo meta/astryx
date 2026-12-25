@@ -28,6 +28,7 @@ import {
 } from 'react';
 import {useMergedRefs} from './useMergedRefs';
 import {useScrollRegionProps} from './useScrollRegionProps';
+import {scrollStopTabIndex} from './scrollStopTabIndex';
 
 export interface StackItemScrollRegionProps {
   as: 'div' | 'span';
@@ -57,8 +58,7 @@ export function StackItemScrollRegion({
   const callerLabel = elementProps['aria-label'];
   const hasCallerName =
     callerLabel != null || elementProps['aria-labelledby'] != null;
-  // A Tab stop measures its overflow even under a caller role; the caller's
-  // role then still takes only the caller's name.
+  // A Tab stop measures its overflow even under a caller role.
   const region = useScrollRegionProps({
     isScrollable: true,
     role: isTabStop ? undefined : callerRole,
@@ -70,12 +70,12 @@ export function StackItemScrollRegion({
     ? {
         role: callerRole ?? region.role,
         // A Tab stop needs a name: a caller role with none takes the
-        // translated default, except a single `main`, which its role names.
+        // translated default, except `main`, which its role names.
         'aria-label':
           callerRole == null || (!hasCallerName && callerRole !== 'main')
             ? region['aria-label']
             : callerLabel,
-        tabIndex: region.role === 'group' ? 0 : isFocused ? -1 : undefined,
+        tabIndex: scrollStopTabIndex(region.role === 'group', isFocused),
         onFocus: (event: FocusEvent<HTMLElement>) =>
           setFocused(event.target === event.currentTarget),
         onBlur: (event: FocusEvent<HTMLElement>) => {

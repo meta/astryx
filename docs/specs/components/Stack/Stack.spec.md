@@ -50,7 +50,7 @@ system_specs: []
 | Behavior                | Alignment props resolve to the main or cross axis from the direction; padding resolves per logical edge; padding stays local and publishes no container inset.                                                                                          |
 | End-user impact         | Readers see consistent spacing and alignment that follows the writing direction.                                                                                                                                                                        |
 | Builder impact          | StackItem gains `minWidth` (DEC-1); a scrolling `div` or `span` StackItem gains a role and a name with no code change (AR2).                                                                                                                            |
-| Compatibility/readiness | Adds StackItem's optional `minWidth` (minor `[feat]`); no default changes; the role and name of a scrolling `div` or `span` StackItem (AR2) are a patch `[fix]`.                                                                                        |
+| Compatibility/readiness | Adds StackItem's optional `minWidth` (patch `[feat]` in 0.x); no default changes; the role and name of a scrolling `div` or `span` StackItem (AR2) are a patch `[fix]`.                                                                                 |
 | Review checks           | Reject physical left/right padding, an alias that wins over an explicit alignment, padding that publishes container inset, or a StackItem without the flex minimum reset where it sets no `minWidth`.                                                   |
 | Governing rules         | `family:layout-primitives/FR1–FR6,FR8`; `architecture:container-padding/INV8`; `architecture:public-component-api/INV5,INV6,INV8`.                                                                                                                      |
 
@@ -66,8 +66,8 @@ inside it.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: minor for StackItem's new optional `minWidth` (FR6,
-  DEC-1); otherwise patch. No default or styling output changes. While it
+- Compatibility class: patch. StackItem gains an optional `minWidth`
+  (`[feat]`; FR6, DEC-1); no default or styling output changes. While it
   scrolls, a scrollable `div` or `span` StackItem with no
   caller `role` gains `role="group"` and an `aria-label` (DOM; AR2, `[fix]`
   under `spec:AST-017` FR53)
