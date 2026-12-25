@@ -18,6 +18,8 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {afterEach, describe, expect, it} from 'vitest';
 import {
+  CHARTS_FALLBACK_PACKAGE,
+  CHARTS_SRC_DIR,
   collectCatalogKeys,
   collectEnglishFallbackSlices,
   findWiringProblems,
@@ -120,6 +122,15 @@ describe('module paths', () => {
     expect(output).toContain('"@astryx.button.loading": "Loading"');
     expect(output).not.toContain('@astryx.pagination.next');
     expect(output).toContain('@generated');
+    expect(output).toContain('named in packages/core/src/Button/Button.tsx');
+    expect(
+      renderEnglishFallbackModule(
+        CATALOG,
+        ['@astryx.button.loading'],
+        'Chart.tsx',
+        'packages/charts/src',
+      ),
+    ).toContain('named in packages/charts/src/Chart.tsx');
   });
 });
 
@@ -221,6 +232,80 @@ describe('findWiringProblems', () => {
   });
 });
 
+describe('findWiringProblems for Charts', () => {
+  const check = dir =>
+    findWiringProblems(
+      collectEnglishFallbackSlices(CATALOG, dir),
+      dir,
+      CHARTS_FALLBACK_PACKAGE,
+    );
+  const LEAN = [
+    `import {`,
+    `  registerEnglishFallback,`,
+    `  useComponentTranslator,`,
+    `} from '@astryxdesign/core/internal/component-translator';`,
+    `import english from './i18n/generated-english/Chart.generated';`,
+    '',
+    'registerEnglishFallback(english);',
+    `t('@astryx.button.loading');`,
+    '',
+  ].join('\n');
+
+  it('accepts a Charts module that registers its own map, with no public path required', () => {
+    const dir = fixture({'Chart.tsx': LEAN, 'marks/bar.tsx': 'export {};\n'});
+    expect(check(dir)).toEqual([]);
+  });
+
+  it('rejects a Charts module that imports the public useTranslator or context export from Core', () => {
+    const dir = fixture({
+      'Chart.tsx': [
+        `import {`,
+        `  Text,`,
+        `  useTranslator,`,
+        `} from '@astryxdesign/core';`,
+        `t('@astryx.button.loading');`,
+        '',
+      ].join('\n'),
+      'ChartLegend.tsx': `import {useTranslator} from '@astryxdesign/core/i18n';\n`,
+      'legend.ts': `import {InternationalizationContext} from '@astryxdesign/core';\n`,
+      'types.ts': `import type {TranslatorFn} from '@astryxdesign/core';\n`,
+      // Only Core's own i18n modules may import the public paths; a Charts
+      // module under i18n/ may not.
+      'i18n/translate.ts': `import {useTranslator} from '@astryxdesign/core';\n`,
+    });
+    expect(check(dir)).toEqual([
+      expect.stringMatching(
+        /^Chart\.tsx: imports the public useTranslator.*internal\/component-translator/,
+      ),
+      expect.stringMatching(/^Chart\.tsx: .*does not import its English/),
+      expect.stringMatching(
+        /^ChartLegend\.tsx: imports the public useTranslator/,
+      ),
+      expect.stringMatching(
+        /^i18n\/translate\.ts: imports the public useTranslator/,
+      ),
+      expect.stringMatching(
+        /^legend\.ts: imports the public InternationalizationContext/,
+      ),
+    ]);
+  });
+
+  it('rejects a Charts module that imports the whole catalog or registers it', () => {
+    const dir = fixture({
+      'Chart.tsx': LEAN,
+      'tooltip.ts': [
+        `import enCatalog from '@astryxdesign/core/locales/en.generated.js';`,
+        'registerFullEnglishFallback();',
+        '',
+      ].join('\n'),
+    });
+    expect(check(dir)).toEqual([
+      expect.stringMatching(/^tooltip\.ts: imports the whole English/),
+      expect.stringMatching(/^tooltip\.ts: registers the whole English/),
+    ]);
+  });
+});
+
 describe('import cost', () => {
   // What each component's import loads eagerly, from one build over all six.
   const {
@@ -304,5 +389,39 @@ describe('import cost', () => {
     }
     // A public export that resolves no keys carries none.
     expect(catalogKeysIn(bundlePackageExport('useLocale'), keys)).toEqual([]);
+  });
+
+  it('bundles a chart with the English Charts names, not the whole catalog', () => {
+    const keys = loadCatalogKeys();
+    const esbuild = require('esbuild');
+    const {
+      sizeBuildOptions,
+    } = require('../.github/scripts/lib/component-size.js');
+    const entry = JSON.stringify(path.join(CHARTS_SRC_DIR, 'index.ts'));
+    // The size report's build, with React and StyleX external, in one file so
+    // the text holds everything the import can load.
+    const result = esbuild.buildSync({
+      ...sizeBuildOptions(REPO_ROOT),
+      splitting: false,
+      external: ['react', 'react-dom', '@stylexjs/stylex'],
+      stdin: {
+        contents: `export {Chart, ChartLegend, bar, line} from ${entry};`,
+        resolveDir: path.join(REPO_ROOT, 'packages', 'charts'),
+        sourcefile: 'entry.mjs',
+        loader: 'js',
+      },
+    });
+    const bundled = catalogKeysIn(result.outputFiles[0].text, keys);
+    const named = collectEnglishFallbackSlices(
+      Object.fromEntries(keys.map(key => [key, key])),
+      CHARTS_SRC_DIR,
+    );
+    const chartKeys = [
+      ...named.get('Chart.tsx'),
+      ...named.get('ChartLegend.tsx'),
+    ];
+    expect(chartKeys.length).toBeGreaterThan(0);
+    expect(bundled).toEqual(expect.arrayContaining(chartKeys));
+    expect(bundled.length).toBeLessThan(keys.length / 4);
   });
 });

@@ -19,9 +19,16 @@
 
 'use client';
 
-import {HStack, Text, useTranslator, VStack} from '@astryxdesign/core';
+import {HStack, Text, VStack} from '@astryxdesign/core';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
+import english from './i18n/generated-english/ChartLegend.generated';
 import type {LegendItem} from './legend';
+
+registerEnglishFallback(english);
 
 export type {LegendItem};
 
@@ -42,7 +49,7 @@ export function ChartLegend({
   position = 'bottom',
   alignment = 'start',
 }: ChartLegendProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
 
   if (items.length === 0) {
     return null;
@@ -53,7 +60,7 @@ export function ChartLegend({
   // Rows are stateless, but labels aren't guaranteed unique (two series can
   // share a label), so disambiguate with the index to keep keys collision-free.
   const legendItems = items.map((item, i) => (
-    <HStack key={`${item.label}-${i}`} gap={2} vAlign="center" role="listitem">
+    <HStack key={`${item.label}-${i}`} gap={1} vAlign="center" role="listitem">
       <ChartSwatch
         color={item.color}
         variant={swatchVariantForType(item.type)}
@@ -65,7 +72,7 @@ export function ChartLegend({
   if (isVertical) {
     return (
       <VStack
-        gap={2}
+        gap={3}
         hAlign={alignment}
         role="list"
         aria-label={t('@astryx.chartLegend.label')}>
@@ -76,7 +83,7 @@ export function ChartLegend({
 
   return (
     <HStack
-      gap={4}
+      gap={3}
       justify={alignment}
       vAlign="center"
       wrap="wrap"

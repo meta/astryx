@@ -4,19 +4,32 @@
  * @file Concrete findings in one change, each at a file and line.
  * @input A unified diff, a reader for the head tree, and the Changeset
  *   coverage result.
- * @output Findings for checklist items i to l: the item, the file and line,
- *   the rule, and the fix. Size advice for item h, which is never a finding.
+ * @output Findings for checklist items f and i to l: the item, the file and line,
+ *   the rule, and the fix. The churn for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
+ *   Item j's Core and Lab Effect rule is CI's own, imported from
+ *   `.github/scripts/no-new-effects.mjs`: the same calls, component test and
+ *   reason sentence. Item j reads one changed line at a time; only CI pairs
+ *   calls with the merge base, so only CI judges a new governing hook, and an
+ *   Effect a change only edits can get an item j line that CI passes.
  */
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {parseFrontmatter} from '../check-changesets.mjs';
+import {canSkipBaselineCheck} from '../../.github/scripts/provenance-baseline-scope.mjs';
+import {
+  RULES as EFFECT_RULES,
+  analyze as analyzeEffects,
+  isCheckedFile as isEffectRecordFile,
+} from '../../.github/scripts/no-new-effects.mjs';
 
 const require = createRequire(import.meta.url);
 const {parseEntry} = require('../changeset-entry-format.cjs');
 
-export const SIZE_GUIDELINE = 2000;
+let typescriptModule;
+/** The TypeScript parser, loaded on first use. */
+const typescript = () => (typescriptModule ??= require('typescript'));
 
 const LOCKFILE =
   /(?:^|\/)(?:pnpm-lock\.yaml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock)$/;
@@ -26,26 +39,21 @@ const DIRECTIVE = /eslint-|@ts-|prettier-ignore|@pr-a11y/;
 const RUNTIME = '`architecture:react-component-runtime`';
 
 /**
- * Changed lines a person wrote: not lockfiles, snapshots, or generated files.
- * `changedCountByFile` comes from `readDiff`.
+ * Item h. The files, added lines and removed lines a person wrote: not
+ * lockfiles, snapshots, or generated files. It is an observation. No churn
+ * makes a finding. `churnByFile` comes from `readDiff`.
  */
-export function authoredLineCount(
-  changedCountByFile,
-  isGenerated = () => false,
-) {
-  let total = 0;
-  for (const [file, count] of Object.entries(changedCountByFile)) {
-    if (!LOCKFILE.test(file) && !SNAPSHOT.test(file) && !isGenerated(file)) {
-      total += count;
+export function authoredChurn(churnByFile, isGenerated = () => false) {
+  const churn = {files: 0, added: 0, removed: 0};
+  for (const [file, {added, removed}] of Object.entries(churnByFile)) {
+    if (LOCKFILE.test(file) || SNAPSHOT.test(file) || isGenerated(file)) {
+      continue;
     }
+    churn.files += 1;
+    churn.added += added;
+    churn.removed += removed;
   }
-  return total;
-}
-
-/** Item h. Advice for a change over the size guideline, or null. */
-export function sizeAdvice(authored) {
-  if (authored <= SIZE_GUIDELINE) return null;
-  return `Over ${SIZE_GUIDELINE.toLocaleString('en-US')} authored lines: consider splitting if a smaller change would review more easily.`;
+  return churn;
 }
 
 const DOCUMENT_RECEIVER =
@@ -162,18 +170,23 @@ const COMMITTED_REF_HOOKS = `\`useCommittedRef\` or \`useCommittedRefInto\` (\`$
 const DOM_STATE =
   /\buseState\s*<[^>]*(?<![\w$.])(?:(?:HTML|SVG)\w*Element|Element|Node|NodeList|HTMLCollection)\b/;
 
-// A keyword, not a property (`counts.new`) or an identifier part (`$in`).
+// A keyword, not a property (`counts.new`), identifier (`$in`, `Δnew`), or
+// hyphenated JSX attribute (`data-in`).
 const REGEX_PREFIX_KEYWORD =
-  /(?<![\w$.#])(?:return|typeof|void|delete|in|instanceof|new|throw|case|yield|await|else|do)$/;
+  /(?<![\p{ID_Continue}$.#}-])(?:return|typeof|void|delete|in|of|instanceof|new|throw|case|yield|await|else|do|default)$/u;
+const NON_NULL_OPERAND =
+  /(?:[\p{ID_Continue}$)\]]|\\u(?:\{[0-9a-fA-F]+\}|[0-9a-fA-F]{4}))$/u;
 
 /**
  * True when a `/` at `index` starts a regular expression literal rather than
  * division: at the start of a line, after an opening/operator punctuation
  * token, or after a keyword that precedes an expression. A `/` after `<`
  * closes a JSX tag, and so does a `/>` after `}` or at the start of a line.
- * After `}`, a `>` other than `=>`, or a `!` right after an identifier
- * character in the Basic Multilingual Plane, `$`, `)` or `]` (`size!`,
- * `list[0]!`, `get()!`), a `/` divides or is JSX text.
+ * After `}`, a `>` other than `=>`, or one or more `!` assertions after an
+ * operand (`size!`, `a!!`, `list[0]!`, `get()!`, `𠮷!`), a `/` divides or is
+ * JSX text. Known limits: `/>` after a bare attribute spelled like a keyword
+ * (`<Fade in />`) and `/` in JSX text at a line start, after punctuation, or
+ * after a keyword-like word still open a regex.
  */
 function canStartRegex(source, index, lineStart) {
   let j = index - 1;
@@ -192,9 +205,15 @@ function canStartRegex(source, index, lineStart) {
   const prev = source[j];
   // `</` closes a JSX tag; a regex never follows a bare `<` in practice.
   if (prev === '<') return false;
-  // `!` right after an identifier character, `$`, `)` or `]` is a non-null
-  // assertion, so a `/` after it divides.
-  if (prev === '!') return !/[\p{ID_Continue}$)\]]/u.test(source[j - 1] ?? '');
+  // One or more `!` assertions after an operand (`size!`, `a!!`, `𠮷!`) are
+  // non-null assertions, so a `/` after them divides.
+  if (prev === '!') {
+    let k = j;
+    while (k >= lineStart && source[k] === '!') k -= 1;
+    return (
+      k < lineStart || !NON_NULL_OPERAND.test(source.slice(lineStart, k + 1))
+    );
+  }
   // After `}` a `/` divides, or is JSX text after an expression.
   if (prev === '}') return false;
   // `>` precedes an expression only in `=>`; otherwise it ends a JSX tag.
@@ -583,6 +602,28 @@ export function effectFindings(addedLines, readHead) {
     }
     return renderUsesByFile.get(file);
   };
+  const analyses = new Map();
+  // The CI check's verdict for the Effect call on this line: 'component', 'no-hook',
+  // 'helper', 'no-reason' or 'ok'; null outside Core and Lab, or when no call
+  // starts on the line.
+  const effectRuleOf = (file, line) => {
+    if (!isEffectRecordFile(file)) return null;
+    if (!analyses.has(file)) {
+      const source = sources.get(file) ?? readHead(file);
+      sources.set(file, source);
+      analyses.set(
+        file,
+        source == null ? null : analyzeEffects(typescript(), file, source),
+      );
+    }
+    const analysis = analyses.get(file);
+    const call = analysis?.calls.find(item => item.line === line);
+    if (call == null) return null;
+    if (analysis.component) return 'component';
+    if (call.inComponent) return 'helper';
+    if (call.owner == null) return 'no-hook';
+    return call.reason ? 'ok' : 'no-reason';
+  };
   for (const {file, line, text} of addedLines) {
     if (!file.startsWith('packages/') || COMMENT.test(text)) continue;
     if (DOM_STATE.test(text)) {
@@ -613,11 +654,19 @@ export function effectFindings(addedLines, readHead) {
         );
       }
     }
-    if (!EFFECT.test(text)) continue;
+    // In Core and Lab source the check's own parse finds the calls (an alias
+    // or a local forwarder included); elsewhere the line pattern does.
+    const ruled = effectRuleOf(file, line);
+    if (ruled == null && !EFFECT.test(text)) continue;
     const lines = linesOf(file);
     if (lines == null) continue;
-    const body = effectBody(lines, line - 1);
+    // effectBody reads an Effect the line pattern names; an alias or a
+    // forwarder gets no body scan.
+    const body = EFFECT.test(text) ? effectBody(lines, line - 1) : null;
     const hasNote = hasEffectNote(lines, line - 1, body);
+    // A ref or state copy is named first, whatever file holds it; then, in
+    // Core and Lab source, the CI check's own rule (INV3a): no Effect in a
+    // component, and INV3a's reason sentence above a hook's.
     if (body != null && copiesIntoRef(body)) {
       if (file !== COMMITTED_REF_MODULE) {
         add(
@@ -634,7 +683,29 @@ export function effectFindings(addedLines, readHead) {
         'The Effect only copies a value into state',
         `Derive the value during render, or set the state in the handler that changes it (${RUNTIME} INV1 and INV2).`,
       );
-    } else if (!hasNote) {
+    } else if (
+      ruled === 'component' ||
+      ruled === 'helper' ||
+      ruled === 'no-hook'
+    ) {
+      add(
+        file,
+        line,
+        ruled === 'component'
+          ? 'The Effect is in a component file'
+          : ruled === 'helper'
+            ? "The Effect is in a hook file's helper component"
+            : 'The Effect is outside every hook',
+        `A component holds no Effects: use an event callback, a ref callback or CSS, or move the work into the hook that governs the behavior (${RUNTIME} INV3a). CI's no-new-effects check fails it when the change adds it.`,
+      );
+    } else if (ruled === 'no-reason') {
+      add(
+        file,
+        line,
+        'The new Effect has no reason comment directly above it',
+        `Write ${EFFECT_RULES.reasonFormat} directly above it, or remove the Effect when no external system is involved (${RUNTIME} INV3a). CI's no-new-effects check fails a hook's new Effect without it.`,
+      );
+    } else if (ruled == null && !hasNote) {
       add(
         file,
         line,
@@ -753,6 +824,47 @@ export function recordGapFindings({
     });
   }
   return findings;
+}
+
+/** The command that rewrites the comment-provenance baseline. */
+export const PROVENANCE_BASELINE_FIX =
+  'node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs';
+
+/**
+ * Item f. Runs the comment-provenance baseline check as the lint job runs it,
+ * unless the lint job's scope helper says the change cannot make the baseline
+ * stale. `changed` lists both paths of a rename. `runCheck` returns whether
+ * the check passed and its output, or null when it cannot run here.
+ * @param {{changed: string[], baseline: Record<string, unknown>, runCheck: () => ({ok: boolean, output: string} | null)}} options
+ */
+export function provenanceBaselineCheck({changed, baseline, runCheck}) {
+  if (canSkipBaselineCheck(changed, baseline)) {
+    return {status: 'skipped', findings: []};
+  }
+  const result = runCheck();
+  if (result == null) return {status: 'not-run', findings: []};
+  if (result.ok) return {status: 'passed', findings: []};
+  // The check's own message names the site to remove.
+  const message = result.output
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(-3)
+    .join(' ');
+  return {
+    status: 'failed',
+    output: result.output,
+    findings: [
+      {
+        item: 'f',
+        file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+        line: null,
+        rule: 'The comment-provenance baseline check fails, as the lint job will',
+        fix:
+          message || 'Remove the new comment-provenance site the check names.',
+      },
+    ],
+  };
 }
 
 const MAX_CONFLICTS = 10;

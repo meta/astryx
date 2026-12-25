@@ -17,7 +17,8 @@ const anatomy = [
   {
     name: 'Page-size selector',
     required: false,
-    description: 'Optional Selector for choosing how many items appear per page.',
+    description:
+      'Optional Selector for choosing how many items appear per page.',
   },
   {
     name: 'First/last buttons',
@@ -46,8 +47,7 @@ const anatomy = [
   {
     name: 'Count readout',
     required: false,
-    description:
-      'Text showing the current item range and total item count.',
+    description: 'Text showing the current item range and total item count.',
   },
   {
     name: 'Compact readout',
@@ -83,7 +83,16 @@ export const docs = {
   name: 'Pagination',
   displayName: 'Pagination',
   category: 'Navigation',
-  keywords: ["pagination","pager","paginator","pagenavigation","paging","paginate","pages","pagecontrol"],
+  keywords: [
+    'pagination',
+    'pager',
+    'paginator',
+    'pagenavigation',
+    'paging',
+    'paginate',
+    'pages',
+    'pagecontrol',
+  ],
   props: [
     {
       name: 'page',
@@ -137,7 +146,8 @@ export const docs = {
     {
       name: 'pageSize',
       type: 'number',
-      description: 'Number of items per page. Coerced to a positive integer; non-finite values fall back to the default.',
+      description:
+        'Number of items per page. Coerced to a positive integer; non-finite values fall back to the default.',
       default: '10',
     },
     {
@@ -156,7 +166,7 @@ export const docs = {
       name: 'variant',
       type: "'pages' | 'count' | 'compact' | 'dots' | 'input' | 'none'",
       description:
-        "Visual variant controlling what appears between prev/next buttons. 'pages' shows page number buttons with ellipsis, 'count' shows 'X-Y of Z' text, 'compact' shows 'Page X of Y' (add first/last buttons with hasFirstLast), 'dots' shows dot indicators, 'input' shows an editable page-number box with a leading label ('Page [ n ] / N') flanked by first/last buttons by default (the box needs a known total to clamp against, so it is disabled in cursor/hasMore mode), 'none' shows just prev/next buttons.",
+        "Visual variant controlling what appears between prev/next buttons. 'pages' shows page number buttons with ellipsis, 'count' shows 'X-Y of Z' text, 'compact' shows 'Page X of Y' (add first/last buttons with hasFirstLast), 'dots' shows dot indicators (the arrow keys choose the page they land on; in a Toolbar's row (not in a popover or dialog it opens) they only move focus and Space or Enter chooses), 'input' shows an editable page-number box with a leading label ('Page [ n ] / N') flanked by first/last buttons by default (the box needs a known total to clamp against, so it is disabled in cursor/hasMore mode), 'none' shows just prev/next buttons.",
       default: "'pages'",
     },
     {
@@ -176,7 +186,7 @@ export const docs = {
       name: 'step',
       type: 'number',
       description:
-        'Number of pages the previous/next buttons advance per click. Clamped to the valid page range, so a step that would overshoot lands on the first/last page. When greater than 1, the buttons\' accessible names reflect the stride. Non-integer or values < 1 fall back to 1.',
+        "Number of pages the previous/next buttons advance per click. Clamped to the valid page range, so a step that would overshoot lands on the first/last page. When greater than 1, the buttons' accessible names reflect the stride. Non-integer or values < 1 fall back to 1.",
       default: '1',
     },
     {
@@ -215,9 +225,16 @@ export const docs = {
     targets: [
       {className: 'astryx-pagination', visualProps: ['size', 'variant']},
       {className: 'astryx-pagination-list', visualProps: ['size', 'variant']},
-      {className: 'astryx-pagination-item', states: ['selected', 'first', 'last']},
+      {
+        className: 'astryx-pagination-item',
+        states: ['selected', 'first', 'last'],
+      },
       {className: 'astryx-pagination-ellipsis'},
-      {className: 'astryx-pagination-dot', visualProps: ['size'], states: ['active']},
+      {
+        className: 'astryx-pagination-dot',
+        visualProps: ['size'],
+        states: ['active'],
+      },
       {className: 'astryx-pagination-input-label', visualProps: ['size']},
       {className: 'astryx-pagination-input-total', visualProps: ['size']},
     ],
@@ -235,17 +252,61 @@ export const docs = {
     description:
       'Pagination lets users step through pages of content. Place it below a table, list, or card grid so users can move forward and backward through results. Pick a variant to match the context: numbered pages for data tables, a count for large lists, compact for tight spaces, or dots for carousels.',
     bestPractices: [
-      { guidance: true, description: 'Place pagination below the content it controls so users see results before navigating.' },
-      { guidance: true, description: 'Use the pages variant for data tables where users need to jump to a specific page.' },
-      { guidance: true, description: 'Use the count variant with a page size selector when users need to control how many items they see at once.' },
-      { guidance: true, description: 'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.' },
-      { guidance: true, description: 'Pass totalItems when the total is known so users can see how much content remains.' },
-      { guidance: true, description: 'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.' },
-      { guidance: true, description: 'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.' },
-      { guidance: false, description: 'Show pagination when all items fit on a single page; there is nothing to paginate.' },
-      { guidance: false, description: 'Use the dots variant for more than about 10 pages; the dots become too small to be useful.' },
-      { guidance: false, description: 'Place pagination above the content; users expect it at the bottom.' },
-      { guidance: false, description: 'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.' },
+      {
+        guidance: true,
+        description:
+          'Place pagination below the content it controls so users see results before navigating.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the pages variant for data tables where users need to jump to a specific page.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the count variant with a page size selector when users need to control how many items they see at once.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass totalItems when the total is known so users can see how much content remains.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.',
+      },
+      {
+        guidance: true,
+        description:
+          'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.',
+      },
+      {
+        guidance: false,
+        description:
+          'Show pagination when all items fit on a single page; there is nothing to paginate.',
+      },
+      {
+        guidance: false,
+        description:
+          'Use the dots variant for more than about 10 pages; the dots become too small to be useful.',
+      },
+      {
+        guidance: false,
+        description:
+          'Place pagination above the content; users expect it at the bottom.',
+      },
+      {
+        guidance: false,
+        description:
+          'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.',
+      },
     ],
   },
 };
@@ -289,8 +350,7 @@ export const docsZh = {
     {
       name: 'totalItems',
       type: 'number',
-      description:
-        '总项目数。未提供 totalPages 时用于计算页数。',
+      description: '总项目数。未提供 totalPages 时用于计算页数。',
     },
     {
       name: 'totalPages',
@@ -301,8 +361,7 @@ export const docsZh = {
     {
       name: 'hasMore',
       type: 'boolean',
-      description:
-        '当前页之后是否还有更多页。用于总数未知的游标分页。',
+      description: '当前页之后是否还有更多页。用于总数未知的游标分页。',
     },
     {
       name: 'pageSize',
@@ -313,14 +372,12 @@ export const docsZh = {
     {
       name: 'pageSizeOptions',
       type: 'number[]',
-      description:
-        '可用的每页大小选项。提供时显示每页大小选择器下拉菜单。',
+      description: '可用的每页大小选项。提供时显示每页大小选择器下拉菜单。',
     },
     {
       name: 'onPageSizeChange',
       type: '(pageSize: number) => void',
-      description:
-        '每页大小变化时调用。自动重置到第 1 页。',
+      description: '每页大小变化时调用。自动重置到第 1 页。',
     },
     {
       name: 'variant',
@@ -385,9 +442,16 @@ export const docsZh = {
     targets: [
       {className: 'astryx-pagination', visualProps: ['size', 'variant']},
       {className: 'astryx-pagination-list', visualProps: ['size', 'variant']},
-      {className: 'astryx-pagination-item', states: ['selected', 'first', 'last']},
+      {
+        className: 'astryx-pagination-item',
+        states: ['selected', 'first', 'last'],
+      },
       {className: 'astryx-pagination-ellipsis'},
-      {className: 'astryx-pagination-dot', visualProps: ['size'], states: ['active']},
+      {
+        className: 'astryx-pagination-dot',
+        visualProps: ['size'],
+        states: ['active'],
+      },
       {className: 'astryx-pagination-input-label', visualProps: ['size']},
       {className: 'astryx-pagination-input-total', visualProps: ['size']},
     ],
@@ -397,17 +461,61 @@ export const docsZh = {
     description:
       'Pagination lets users step through pages of content. Place it below a table, list, or card grid so users can move forward and backward through results. Pick a variant to match the context: numbered pages for data tables, a count for large lists, compact for tight spaces, or dots for carousels.',
     bestPractices: [
-      { guidance: true, description: 'Place pagination below the content it controls so users see results before navigating.' },
-      { guidance: true, description: 'Use the pages variant for data tables where users need to jump to a specific page.' },
-      { guidance: true, description: 'Use the count variant with a page size selector when users need to control how many items they see at once.' },
-      { guidance: true, description: 'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.' },
-      { guidance: true, description: 'Pass totalItems when the total is known so users can see how much content remains.' },
-      { guidance: true, description: 'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.' },
-      { guidance: true, description: 'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.' },
-      { guidance: false, description: 'Show pagination when all items fit on a single page; there is nothing to paginate.' },
-      { guidance: false, description: 'Use the dots variant for more than about 10 pages; the dots become too small to be useful.' },
-      { guidance: false, description: 'Place pagination above the content; users expect it at the bottom.' },
-      { guidance: false, description: 'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.' },
+      {
+        guidance: true,
+        description:
+          'Place pagination below the content it controls so users see results before navigating.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the pages variant for data tables where users need to jump to a specific page.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the count variant with a page size selector when users need to control how many items they see at once.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass totalItems when the total is known so users can see how much content remains.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.',
+      },
+      {
+        guidance: true,
+        description:
+          'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.',
+      },
+      {
+        guidance: false,
+        description:
+          'Show pagination when all items fit on a single page; there is nothing to paginate.',
+      },
+      {
+        guidance: false,
+        description:
+          'Use the dots variant for more than about 10 pages; the dots become too small to be useful.',
+      },
+      {
+        guidance: false,
+        description:
+          'Place pagination above the content; users expect it at the bottom.',
+      },
+      {
+        guidance: false,
+        description:
+          'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.',
+      },
     ],
   },
 };
@@ -421,17 +529,61 @@ export const docsDense = {
     description:
       'Pagination lets users step through pages of content. Place it below a table, list, or card grid so users can move forward and backward through results. Pick a variant to match the context: numbered pages for data tables, a count for large lists, compact for tight spaces, or dots for carousels.',
     bestPractices: [
-      { guidance: true, description: 'Place pagination below the content it controls so users see results before navigating.' },
-      { guidance: true, description: 'Use the pages variant for data tables where users need to jump to a specific page.' },
-      { guidance: true, description: 'Use the count variant with a page size selector when users need to control how many items they see at once.' },
-      { guidance: true, description: 'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.' },
-      { guidance: true, description: 'Pass totalItems when the total is known so users can see how much content remains.' },
-      { guidance: true, description: 'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.' },
-      { guidance: true, description: 'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.' },
-      { guidance: false, description: 'Show pagination when all items fit on a single page; there is nothing to paginate.' },
-      { guidance: false, description: 'Use the dots variant for more than about 10 pages; the dots become too small to be useful.' },
-      { guidance: false, description: 'Place pagination above the content; users expect it at the bottom.' },
-      { guidance: false, description: 'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.' },
+      {
+        guidance: true,
+        description:
+          'Place pagination below the content it controls so users see results before navigating.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the pages variant for data tables where users need to jump to a specific page.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the count variant with a page size selector when users need to control how many items they see at once.',
+      },
+      {
+        guidance: true,
+        description:
+          'Use the dots variant for carousels and walkthroughs where the total is small and position matters more than a number.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass totalItems when the total is known so users can see how much content remains.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass getPageHref when each page has its own URL, so a page opens in a new tab and its address can be copied.',
+      },
+      {
+        guidance: true,
+        description:
+          'Give each Pagination a distinct label when a page has more than one, so screen-reader users can tell the navigation landmarks apart.',
+      },
+      {
+        guidance: false,
+        description:
+          'Show pagination when all items fit on a single page; there is nothing to paginate.',
+      },
+      {
+        guidance: false,
+        description:
+          'Use the dots variant for more than about 10 pages; the dots become too small to be useful.',
+      },
+      {
+        guidance: false,
+        description:
+          'Place pagination above the content; users expect it at the bottom.',
+      },
+      {
+        guidance: false,
+        description:
+          'Navigate in onChange when getPageHref is set; the link navigates, so keep onChange for state or analytics.',
+      },
     ],
   },
   propDescriptions: {
@@ -444,14 +596,20 @@ export const docsDense = {
       'URL of a page. Page number/prev/next/first/last render as links; onChange still runs on activation. pageSize = current size when pageSize or pageSizeOptions set. Dots, page box + page-size selector are not links. Page-size choice: navigate in onPageSizeChange, not in the onChange(1) that follows. If onChange navigates for dots/page box, leave unset in dots + input variants (arrow links would navigate twice). Cursor pagination: map the page before/after current to the cursor URL.',
     as: 'Custom link component for getPageHref links (e.g. Next.js Link). Overrides LinkProvider.',
     totalItems: 'Total items. Calculates page count when totalPages is unset.',
-    totalPages: 'Total pages. Use when page count known but not item count. Wins over totalItems.',
+    totalPages:
+      'Total pages. Use when page count known but not item count. Wins over totalItems.',
     hasMore: 'More pages exist after current. For cursor-based pagination.',
-    pageSize: 'Items per page; coerced to positive integer, non-finite falls back to default',
-    pageSizeOptions: 'Page size options. Shows selector dropdown when provided.',
+    pageSize:
+      'Items per page; coerced to positive integer, non-finite falls back to default',
+    pageSizeOptions:
+      'Page size options. Shows selector dropdown when provided.',
     onPageSizeChange: 'Called on page size change. Auto resets to page 1.',
-    variant: "Display between prev/next. 'input' = 'Page [n] / N' + first/last.",
-    pageLabel: "Noun before the 'input' box (e.g. 'Page' or 'Row'). Navigation stays page-based. Default localized 'Page'.",
-    hasFirstLast: "Show first/last («/») buttons. 'input' default true; 'compact' default false (opt in). Other variants ignore. Omitted when total unknown.",
+    variant:
+      "Display between prev/next. 'input' = 'Page [n] / N' + first/last.",
+    pageLabel:
+      "Noun before the 'input' box (e.g. 'Page' or 'Row'). Navigation stays page-based. Default localized 'Page'.",
+    hasFirstLast:
+      "Show first/last («/») buttons. 'input' default true; 'compact' default false (opt in). Other variants ignore. Omitted when total unknown.",
     step: 'Pages the prev/next buttons advance per click. Clamped to range; < 1 or non-integer falls back to 1.',
     siblingCount: "Page buttons each side of current; only variant='pages'.",
     size: 'Control size.',

@@ -42,9 +42,15 @@ export const docs = {
       required: true,
     },
     {
+      name: 'changeAction',
+      type: '(value: number | null) => void | Promise<void>',
+      description:
+        'Async action fired after onChange, with the proposed number, or null when a clearable field clears. Triggers an optimistic update; while it is pending, the input shows a loading spinner only if the shown value differs from value, so not when onChange stores the value.',
+    },
+    {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Size variant.',
+      description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
       default: "'md'",
     },
     {
@@ -94,6 +100,13 @@ export const docs = {
         'Explains why the input is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the input focusable via aria-disabled (the field becomes read-only). Use this instead of wrapping a disabled NumberInput in Tooltip.',
     },
     {
+      name: 'isLoading',
+      type: 'boolean',
+      description:
+        'Puts the input in a loading state, showing a spinner and setting aria-busy.',
+      default: 'false',
+    },
+    {
       name: 'placeholder',
       type: 'string',
       description: 'Placeholder text.',
@@ -120,7 +133,7 @@ export const docs = {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
       description:
-        'Validation status with optional message. Typing never shows a rejection: a typed number is complete only at commit. When Enter or blur meets text that is not a number, a fraction in an integer-only field, or any number while min is above max, the text stays in the field and the field shows its own error message in place of status. An error status with a message shows instead of that message, and the rejection is still announced and marks the field invalid. A warning or success status, or an error status without a message, never replaces it. A number outside an ordinary range clamps instead.',
+        'Validation status with optional message. Typing never shows a rejection: a typed number is complete only at commit. When Enter or blur meets text that is not a number, a fraction in an integer-only field, or any number while min is above max, the text stays in the field and the field shows its own error message in place of status. An error status with a message shows instead of that message, and the rejection is still announced and marks the field invalid. A warning or success status, or an error status without a message, never replaces it. A number outside an ordinary range clamps instead. Inside an InputGroup, the field\'s own error message shows below the group, as the status of the group, unless the group has an error status with a message or an earlier field of the group already shows its rejection there.',
     },
     {
       name: 'onEntryErrorChange',
@@ -158,7 +171,8 @@ export const docs = {
     {
       name: 'step',
       type: 'number | null',
-      description: 'Step increment for the input.',
+      description:
+        'Step size. ArrowUp and ArrowDown, the wheel and the steppers move one point along a grid of multiples of step that starts at min (at 0 when min is not set, or when the field is integer-only and min is not an integer), so 5 with step 2 goes to 6, and the result stays within min and max. A step that is not a finite positive number, or a fractional step on an integer-only field, counts as 1. From an empty field, up goes to min and down to max, or to 0 when that bound is not set; an integer-only field rounds up from min and down from max, and a step that would leave a fraction there does nothing.',
       default: '1',
     },
     {
@@ -389,9 +403,15 @@ export const docsZh = {
       required: true,
     },
     {
+      name: 'changeAction',
+      type: '(value: number | null) => void | Promise<void>',
+      description:
+        '在 onChange 之后触发的异步操作，传入建议的数字；可清除的字段清除时传入 null。触发乐观更新；挂起期间，只有显示的值与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
+    },
+    {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: '尺寸变体。',
+      description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
       default: "'md'",
     },
     {
@@ -433,6 +453,12 @@ export const docsZh = {
         '说明输入框被禁用的原因。与 isDisabled 一起使用时，在悬停/键盘聚焦时显示工具提示，并通过 aria-disabled 保持输入框可聚焦（字段变为只读）。请使用此属性，而不是用 Tooltip 包裹已禁用的 NumberInput。',
     },
     {
+      name: 'isLoading',
+      type: 'boolean',
+      description: '使输入框处于加载状态，显示加载指示器并设置 aria-busy。',
+      default: 'false',
+    },
+    {
       name: 'placeholder',
       type: 'string',
       description: '占位符文本。',
@@ -456,7 +482,7 @@ export const docsZh = {
       name: 'status',
       type: "{type: 'error' | 'warning' | 'success', message?: string}",
       description:
-        '带可选消息的验证状态。输入过程中不会显示拒绝：输入的数字只有在提交时才算完整。按 Enter 或失焦时，若文本不是数字、在仅限整数的字段中带有小数，或 min 大于 max 时输入了任何数字，文本会保留在字段中，字段显示自身的错误消息以替代 status。带消息的 error 状态会替代该消息，拒绝仍会被播报并将字段标记为无效。warning 或 success 状态，以及不带消息的 error 状态，不会替代拒绝消息。超出普通范围的数字会被限制到边界值。',
+        '带可选消息的验证状态。输入过程中不会显示拒绝：输入的数字只有在提交时才算完整。按 Enter 或失焦时，若文本不是数字、在仅限整数的字段中带有小数，或 min 大于 max 时输入了任何数字，文本会保留在字段中，字段显示自身的错误消息以替代 status。带消息的 error 状态会替代该消息，拒绝仍会被播报并将字段标记为无效。warning 或 success 状态，以及不带消息的 error 状态，不会替代拒绝消息。超出普通范围的数字会被限制到边界值。在 InputGroup 内，字段自身的错误消息显示在组的下方，作为该组的状态；若该组已有带消息的 error 状态，或组内更靠前的字段已在此显示其拒绝消息，则不显示。',
     },
     {
       name: 'onEntryErrorChange',
@@ -492,7 +518,8 @@ export const docsZh = {
     {
       name: 'step',
       type: 'number | null',
-      description: '输入框的步进增量。',
+      description:
+        '步长。ArrowUp 和 ArrowDown、滚轮和步进按钮沿 step 的倍数网格移动一格，网格从 min 起算（未设置 min，或输入框只接受整数而 min 不是整数时，从 0 起算），因此 step 为 2 时 5 会变为 6，结果始终保持在 min 和 max 之间。不是有限正数的 step，以及只接受整数的输入框上的小数 step，都按 1 计算。输入框为空时，向上变为 min，向下变为 max，未设置该边界时变为 0；只接受整数的输入框从 min 向上取整、从 max 向下取整，会得到小数的步进不起作用。',
       default: '1',
     },
     {
@@ -595,6 +622,8 @@ export const docsZh = {
       type: 'CSSProperties',
       description: '可视控件框的内联样式。',
     },
+    {name: 'onKeyDown', type: '(e: KeyboardEvent<HTMLInputElement>) => void', description: '输入框 keydown 事件的回调。'},
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -772,7 +801,9 @@ export const docsDense = {
     value: 'Current input value.',
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
-    size: 'Size variant.',
+    changeAction:
+      'Async action after onChange w/ the proposed number (null on clear). Optimistic update; spinner while pending only if the shown value differs from value (none when onChange stores it).',
+    size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
     isOptional: 'Field optional (mutually exclusive w/ isRequired).',
@@ -782,12 +813,13 @@ export const docsDense = {
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
       'Explains why input is disabled. With isDisabled, shows tooltip on hover/focus + keeps input focusable via aria-disabled (field becomes read-only). Use instead of wrapping a disabled NumberInput in Tooltip.',
+    isLoading: 'Loading state w/ spinner+aria-busy.',
     placeholder: 'Placeholder text.',
     labelTooltip: 'Tooltip text in info icon at label end.',
     startIcon: 'Icon at input start; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     labelIcon: 'Icon before label text; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',
     status:
-      "Validation status w/ optional message; nothing shows while typing; at Enter/blur, unreadable text, a fraction when isIntegerOnly, or any number while min > max stays w/ the field's own error message in place of status, unless status is an error w/ message (still announced + aria-invalid); warning/success never hide it; out-of-range numbers clamp.",
+      "Validation status w/ optional message; nothing shows while typing; at Enter/blur, unreadable text, a fraction when isIntegerOnly, or any number while min > max stays w/ the field's own error message in place of status, unless status is an error w/ message (still announced + aria-invalid); warning/success never hide it; out-of-range numbers clamp. In InputGroup, the own error shows as the group status, unless the group has an error w/ message or an earlier field shows its rejection there.",
     onEntryErrorChange:
       "(error|null) on each typed-rejection change, starting only at Enter/blur: kind 'unreadable'|'fractional' (isIntegerOnly)|'outOfRange' (min > max), text, value (fractional/outOfRange); also on an edit to valid/empty, new value/min/max/isIntegerOnly, disable; never twice for one rejection; null on unmount mid-rejection; word it via an error status w/ message",
     entryErrorBehavior:
@@ -796,7 +828,7 @@ export const docsDense = {
       'How status message is placed: attached overlaps below input; detached floats below w/ spacing; tooltip hides the box and shows it on the status icon.',
     min: 'Minimum value allowed.',
     max: 'Maximum value allowed.',
-    step: 'Step increment.',
+    step: 'Step size: arrows, wheel and steppers move one point on the step grid from min (else 0; also 0 when integer-only with a fractional min): 5 with step 2 goes to 6; stays within min/max. Non-finite or non-positive step, or fractional when integer-only, = 1. Empty field: up to min, down to max, else 0; integer-only rounds up from min, down from max; an integer-only step that would leave a fraction does nothing.',
     formatValue:
       'Formats committed value at rest; plain number (locale decimal separator) is shown while editing.',
     isWheelEnabled:
@@ -814,5 +846,7 @@ export const docsDense = {
     onFocus: 'Callback on focus.',
     onBlur: 'Callback on blur.',
     onEnter: 'Callback on Enter key.',
+    onKeyDown: 'keydown callback on the input',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

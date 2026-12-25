@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {useCallback, useState} from 'react';
@@ -11,6 +11,10 @@ import {InternationalizationProvider} from '../../../i18n';
 import type {ComponentIconMap} from '../../../Icon/index';
 import {defineTheme} from '../../../theme/defineTheme';
 import {Theme} from '../../../theme/Theme';
+import {warmContextMenuSurface} from '../../../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // popover mock for context-menu tests
 beforeEach(() => {
@@ -824,6 +828,18 @@ describe('useTableRowExpansion (detail panel)', () => {
       expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
     });
 
+    it('expands a row on a click when the whole table sits inside an editable region', () => {
+      // The editable region is around the table, not a control in the row,
+      // so the row's own click still toggles it.
+      render(
+        <div contentEditable suppressContentEditableWarning>
+          <Harness hasRowClickExpansion />
+        </div>,
+      );
+      fireEvent.click(screen.getByText('Ada'));
+      expect(screen.getByTestId('panel')).toHaveTextContent('Ada: Ada bio');
+    });
+
     it('collapses an expanded row when its body is clicked', () => {
       render(<Harness hasRowClickExpansion initialExpanded={new Set(['a'])} />);
       fireEvent.click(screen.getByText('Ada'));
@@ -881,6 +897,42 @@ describe('useTableRowExpansion (detail panel)', () => {
         />,
       );
       fireEvent.click(screen.getByTestId('editable-a'));
+      expect(screen.queryByTestId('panel')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a disclosure summary', 'summary'],
+      ['a menu checkbox', 'menuitemcheckbox'],
+      ['a menu radio', 'menuitemradio'],
+    ] as const)('yields to %s in a cell', (_name, kind) => {
+      render(
+        <Harness
+          hasRowClickExpansion
+          columnsOverride={[
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: item =>
+                kind === 'summary' ? (
+                  <details>
+                    <summary data-testid={`control-${item.id}`}>
+                      {item.name}
+                    </summary>
+                  </details>
+                ) : (
+                  <span
+                    role={kind}
+                    aria-checked="false"
+                    tabIndex={0}
+                    data-testid={`control-${item.id}`}>
+                    {item.name}
+                  </span>
+                ),
+            },
+          ]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('control-a'));
       expect(screen.queryByTestId('panel')).not.toBeInTheDocument();
     });
 
