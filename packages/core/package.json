@@ -973,6 +973,11 @@
       "source": "./src/internal/tour.ts",
       "types": "./dist/internal/tour.d.ts",
       "default": "./dist/internal/tour.js"
+    },
+    "./internal/component-translator": {
+      "source": "./src/internal/component-translator.ts",
+      "types": "./dist/internal/component-translator.d.ts",
+      "default": "./dist/internal/component-translator.js"
     }
   },
   "files": [

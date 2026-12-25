@@ -25,6 +25,7 @@ applies_to:
     packages/core/src/Timestamp/tooltipEntries.ts,
     packages/core/src/utils/characters.ts,
     packages/core/src/internal/characters.ts,
+    packages/core/src/internal/component-translator.ts,
     packages/core/src/hooks/useStreamingText.ts,
     packages/core/src/utils/typeaheadMatch.ts,
     packages/core/src/utils/textDirection.ts,
@@ -512,7 +513,12 @@ inferred from an implementation pull request.
   registers its own map, and name the public paths that register the whole
   catalog: the public `useTranslator`, the public `InternationalizationContext`
   export, and PowerSearch operator labels. No other Core module imports the
-  public `useTranslator` or the public context export.
+  public `useTranslator` or the public context export. The internal entry
+  `@astryxdesign/core/internal/component-translator` gives Astryx's own
+  packages `useComponentTranslator` and `registerEnglishFallback`, the
+  translator and English registration Core modules use, so a package can
+  register the English of only the keys it names rather than the whole
+  catalog; it stays internal under `spec:AST-017` FR21.
 - `packages/core/package.json` `exports` — publishes both `./locales/*.json` and
   `./locales/*.generated.js`.
 - `packages/build/src/vite.ts` — resolves both catalog import forms in source
