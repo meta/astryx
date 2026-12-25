@@ -148,6 +148,14 @@ export const doc = {
         'It exits 0, so a script checks the JSON: the result carries `cliBehindCore` with `cliVersion` (the newest release ' +
         'this CLI has codemods for) and `command`.',
     },
+    {type: 'heading', level: 3, text: 'Skipped integration codemods'},
+    {
+      type: 'prose',
+      text:
+        'When an integration or one of its codemods does not load, upgrade skips all codemods of that integration, ' +
+        'runs the rest, and exits 0. It prints a warning with the reason, and the JSON result lists each skipped ' +
+        'integration in `issues`, with its `package`, `code`, `severity` and `message`. Fix or update the package, then run the same upgrade again.',
+    },
     {type: 'heading', level: 3, text: 'Protected files'},
     {
       type: 'prose',

@@ -263,7 +263,7 @@ export const docs = {
   },
   theming: {
     targets: [
-      {className: 'astryx-checkbox-list'},
+      {className: 'astryx-checkbox-list', states: ['disabled']},
       {
         className: 'astryx-checkbox-list-item',
         states: ['selected', 'disabled'],

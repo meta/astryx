@@ -95,9 +95,10 @@ export interface EmptyStateProps extends BaseProps<HTMLDivElement> {
    */
   title: string;
   /**
-   * Optional secondary text providing additional context.
+   * Optional secondary text providing additional context. It may include
+   * inline links or emphasis; buttons belong in `actions`.
    */
-  description?: string;
+  description?: ReactNode;
   /**
    * Optional icon or illustration displayed above the title.
    * Rendered as decorative (aria-hidden="true").
