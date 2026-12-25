@@ -23,7 +23,13 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
-import {heatmapHook, type HeatmapCells} from './heatmapHook';
+import {
+  heatmapHook,
+  type HeatmapCells,
+  type HeatmapTableProps,
+} from './heatmapHook';
+import {VisuallyHidden, useTranslator} from '@astryxdesign/core';
+import {formatValueText} from '../valueText';
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -40,15 +46,38 @@ export interface HeatmapPair {
   readonly index: number;
 }
 
+type ResolvedHeatmapPairs = {
+  readonly pairs: ReadonlyMap<string, ReadonlyMap<string, HeatmapPair>>;
+  readonly firstRow: ReadonlyMap<string, number>;
+};
+
+// The pairs of each data array, per key set, so the table and the tooltip
+// share one pass over the rows per data change.
+const resolvedPairs = new WeakMap<
+  readonly Record<string, unknown>[],
+  Map<string, ResolvedHeatmapPairs>
+>();
+
 /**
  * Each pair's value: the last finite value in data order among the rows that
  * name it, so a later missing row never erases it. Also the first row of each
- * x category, whose x value the row header formats. One pass over the rows.
+ * x category, whose x value the row header formats. One pass over the rows
+ * per data array and key set.
  */
 export function resolveHeatmapPairs(
   data: readonly Record<string, unknown>[],
   {xKey, yKey, valueKey}: HeatmapCells,
-) {
+): ResolvedHeatmapPairs {
+  const key = `${xKey}\u0000${yKey}\u0000${valueKey}`;
+  let byKeys = resolvedPairs.get(data);
+  const cached = byKeys?.get(key);
+  if (cached) {
+    return cached;
+  }
+  if (!byKeys) {
+    byKeys = new Map();
+    resolvedPairs.set(data, byKeys);
+  }
   const pairs = new Map<string, Map<string, HeatmapPair>>();
   const firstRow = new Map<string, number>();
   for (let i = 0; i < data.length; i++) {
@@ -67,7 +96,9 @@ export function resolveHeatmapPairs(
       row.set(String(d[yKey]), {value, index: i});
     }
   }
-  return {pairs, firstRow};
+  const resolved = {pairs, firstRow};
+  byKeys.set(key, resolved);
+  return resolved;
 }
 
 const VERT = `
@@ -435,5 +466,138 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
     },
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
+  heatmapHook.table = HeatmapDataTable;
   return def;
+}
+
+/**
+ * One heatmap's hidden text alternative. Within the chart's cell limit it is a
+ * table,
+ * a row per x category and a column per row category. Above that, a summary
+ * stands in. The summary reads only the resolved pairs and counts every other
+ * cell missing, so it never builds the grid.
+ */
+function HeatmapDataTable({
+  data,
+  formatXValue,
+  cells,
+  name,
+  xCategories,
+  rowCategories,
+  label,
+  textContext,
+  maxCells,
+}: HeatmapTableProps) {
+  const t = useTranslator();
+  const gridSize = xCategories.length * rowCategories.length;
+  if (gridSize === 0) {
+    return null;
+  }
+  const {pairs, firstRow} = resolveHeatmapPairs(data, cells);
+  const xText = (category: string) => {
+    const index = firstRow.get(category);
+    return index == null
+      ? category
+      : formatValueText(data[index][cells.xKey], formatXValue, textContext);
+  };
+  const caption = t('@astryx.chart.heatmapTableCaption', {
+    label,
+    series: name,
+  });
+
+  if (gridSize <= maxCells) {
+    return (
+      <VisuallyHidden as="div">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{cells.xKey}</th>
+              {rowCategories.map(row => (
+                <th key={row} scope="col">
+                  {row}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {xCategories.map(x => (
+              <tr key={x}>
+                <th scope="row">{xText(x)}</th>
+                {rowCategories.map(row => (
+                  <td key={row}>
+                    {formatValueText(
+                      pairs.get(x)?.get(row)?.value,
+                      undefined,
+                      textContext,
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
+    );
+  }
+
+  const xs = new Set(xCategories);
+  const rows = new Set(rowCategories);
+  let filled = 0;
+  let min: (HeatmapPair & {x: string; row: string}) | null = null;
+  let max: (HeatmapPair & {x: string; row: string}) | null = null;
+  for (const [x, byRow] of pairs) {
+    if (!xs.has(x)) {
+      continue;
+    }
+    for (const [row, pair] of byRow) {
+      if (!rows.has(row)) {
+        continue;
+      }
+      filled++;
+      // A tie names the value that comes first in data order.
+      if (
+        min == null ||
+        pair.value < min.value ||
+        (pair.value === min.value && pair.index < min.index)
+      ) {
+        min = {...pair, x, row};
+      }
+      if (
+        max == null ||
+        pair.value > max.value ||
+        (pair.value === max.value && pair.index < max.index)
+      ) {
+        max = {...pair, x, row};
+      }
+    }
+  }
+  const place = (cell: {x: string; row: string}) =>
+    t('@astryx.chart.heatmapCellPlace', {column: xText(cell.x), row: cell.row});
+  const valueText = (value: number) =>
+    formatValueText(value, undefined, textContext);
+  return (
+    <VisuallyHidden as="div">
+      <p>{t('@astryx.chart.dataSummaryCaption', {label: caption})}</p>
+      <ul>
+        <li>
+          {min == null || max == null
+            ? t('@astryx.chart.dataSummaryEntryNoValues', {
+                name,
+                points: gridSize,
+                missing: gridSize,
+              })
+            : t('@astryx.chart.dataSummaryEntry', {
+                name,
+                points: gridSize,
+                min: valueText(min.value),
+                minPlace: place(min),
+                max: valueText(max.value),
+                maxPlace: place(max),
+                missing: gridSize - filled,
+              })}
+        </li>
+      </ul>
+    </VisuallyHidden>
+  );
 }

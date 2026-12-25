@@ -81,8 +81,7 @@ import {
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle} from './utils';
-import {resolveHeatmapPairs, type HeatmapPair} from './marks/heatmapGL';
-import {readHeatmapCells, type HeatmapCells} from './marks/heatmapHook';
+import {heatmapHook, readHeatmapCells} from './marks/heatmapHook';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -678,8 +677,10 @@ export function Chart({
     key,
     format,
   }));
-  // A heatmap table follows the paint: rows are x categories, columns are row
-  // categories.
+  // The heatmapGL factory installs each heatmap's table, so a chart without a
+  // heatmap ships none of its code. The table follows the paint: rows are x
+  // categories, columns are row categories.
+  const HeatmapTable = heatmapHook.table;
   const heatmapTables =
     isBandScale(layout.xScale) && layout.yBandScale
       ? primarySeries.flatMap(def => {
@@ -871,19 +872,21 @@ export function Chart({
         label={accessibleLabel}
         textContext={textContext}
       />
-      {heatmapTables.map(({def, cells}) => (
-        <HeatmapDataTable
-          key={def._uid ?? def.key}
-          data={data}
-          formatXValue={formatXValue}
-          cells={cells}
-          name={def.label ?? def.key}
-          xCategories={layout.xScale.domain() as string[]}
-          rowCategories={layout.yBandScale?.domain() ?? []}
-          label={accessibleLabel}
-          textContext={textContext}
-        />
-      ))}
+      {HeatmapTable &&
+        heatmapTables.map(({def, cells}) => (
+          <HeatmapTable
+            key={def._uid ?? def.key}
+            data={data}
+            formatXValue={formatXValue}
+            cells={cells}
+            name={def.label ?? def.key}
+            xCategories={layout.xScale.domain() as string[]}
+            rowCategories={layout.yBandScale?.domain() ?? []}
+            label={accessibleLabel}
+            textContext={textContext}
+            maxCells={MAX_TABLE_CELLS}
+          />
+        ))}
     </div>
   );
 
@@ -1178,149 +1181,6 @@ function ChartDataTable({
             </li>
           );
         })}
-      </ul>
-    </VisuallyHidden>
-  );
-}
-
-interface HeatmapDataTableProps {
-  readonly data: readonly Record<string, unknown>[];
-  readonly formatXValue: ChartValueFormat | undefined;
-  readonly cells: HeatmapCells;
-  /** The series' label, or its key without one. */
-  readonly name: string;
-  readonly xCategories: readonly string[];
-  readonly rowCategories: readonly string[];
-  /** The chart's resolved accessible name. */
-  readonly label: string;
-  readonly textContext: ValueTextContext;
-}
-
-/**
- * One heatmap's hidden text alternative. Within 100 grid cells it is a table,
- * a row per x category and a column per row category. Above that, a summary
- * stands in. The summary reads only the resolved pairs and counts every other
- * cell missing, so it never builds the grid.
- */
-function HeatmapDataTable({
-  data,
-  formatXValue,
-  cells,
-  name,
-  xCategories,
-  rowCategories,
-  label,
-  textContext,
-}: HeatmapDataTableProps) {
-  const t = useTranslator();
-  const gridSize = xCategories.length * rowCategories.length;
-  if (gridSize === 0) {
-    return null;
-  }
-  const {pairs, firstRow} = resolveHeatmapPairs(data, cells);
-  const xText = (category: string) => {
-    const index = firstRow.get(category);
-    return index == null
-      ? category
-      : formatValueText(data[index][cells.xKey], formatXValue, textContext);
-  };
-  const caption = t('@astryx.chart.heatmapTableCaption', {
-    label,
-    series: name,
-  });
-
-  if (gridSize <= MAX_TABLE_CELLS) {
-    return (
-      <VisuallyHidden as="div">
-        <table>
-          <caption>{caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{cells.xKey}</th>
-              {rowCategories.map(row => (
-                <th key={row} scope="col">
-                  {row}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {xCategories.map(x => (
-              <tr key={x}>
-                <th scope="row">{xText(x)}</th>
-                {rowCategories.map(row => (
-                  <td key={row}>
-                    {formatValueText(
-                      pairs.get(x)?.get(row)?.value,
-                      undefined,
-                      textContext,
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </VisuallyHidden>
-    );
-  }
-
-  const xs = new Set(xCategories);
-  const rows = new Set(rowCategories);
-  let filled = 0;
-  let min: (HeatmapPair & {x: string; row: string}) | null = null;
-  let max: (HeatmapPair & {x: string; row: string}) | null = null;
-  for (const [x, byRow] of pairs) {
-    if (!xs.has(x)) {
-      continue;
-    }
-    for (const [row, pair] of byRow) {
-      if (!rows.has(row)) {
-        continue;
-      }
-      filled++;
-      // A tie names the value that comes first in data order.
-      if (
-        min == null ||
-        pair.value < min.value ||
-        (pair.value === min.value && pair.index < min.index)
-      ) {
-        min = {...pair, x, row};
-      }
-      if (
-        max == null ||
-        pair.value > max.value ||
-        (pair.value === max.value && pair.index < max.index)
-      ) {
-        max = {...pair, x, row};
-      }
-    }
-  }
-  const place = (cell: {x: string; row: string}) =>
-    t('@astryx.chart.heatmapCellPlace', {column: xText(cell.x), row: cell.row});
-  const valueText = (value: number) =>
-    formatValueText(value, undefined, textContext);
-  return (
-    <VisuallyHidden as="div">
-      <p>{t('@astryx.chart.dataSummaryCaption', {label: caption})}</p>
-      <ul>
-        <li>
-          {min == null || max == null
-            ? t('@astryx.chart.dataSummaryEntryNoValues', {
-                name,
-                points: gridSize,
-                missing: gridSize,
-              })
-            : t('@astryx.chart.dataSummaryEntry', {
-                name,
-                points: gridSize,
-                min: valueText(min.value),
-                minPlace: place(min),
-                max: valueText(max.value),
-                maxPlace: place(max),
-                missing: gridSize - filled,
-              })}
-        </li>
       </ul>
     </VisuallyHidden>
   );

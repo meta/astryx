@@ -28,7 +28,8 @@ import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, candlestick, dot, line} from './marks';
-import {heatmapGL} from './marks/heatmapGL';
+import {heatmapGL, resolveHeatmapPairs} from './marks/heatmapGL';
+import {heatmapHook} from './marks/heatmapHook';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
 import {InternationalizationProvider} from '@astryxdesign/core';
@@ -1020,6 +1021,32 @@ describe('Chart heatmap tables', () => {
       ['9:00', '1', '3'],
       ['10:00', '2', '4'],
     ]);
+  });
+
+  it('resolves the pairs once per data array and key set', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const first = resolveHeatmapPairs(small, cells);
+    expect(resolveHeatmapPairs(small, {...cells})).toBe(first);
+    expect(resolveHeatmapPairs(small, {...cells, valueKey: 'w'})).not.toBe(
+      first,
+    );
+    expect(resolveHeatmapPairs([...small], cells)).not.toBe(first);
+    expect(first.pairs.get('10')?.get('Tue')?.value).toBe(4);
+  });
+
+  it('renders without a heatmap table when the slot holds none', () => {
+    // A chart reads the table from the slot the heatmapGL factory fills, and
+    // does not import the heatmap mark itself.
+    const series = [heat()];
+    const installed = heatmapHook.table;
+    heatmapHook.table = undefined;
+    try {
+      render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+      reportWidth(600);
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      heatmapHook.table = installed;
+    }
   });
 
   it('gives each heatmap its own captioned table, after the per-row table', () => {

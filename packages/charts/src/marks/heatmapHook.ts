@@ -4,7 +4,8 @@
  * @file marks/heatmapHook.ts
  * @input Nothing; the heatmapGL factory records each series it builds
  * @output The realm-shared record of built-in heatmap series, which Chart and
- *   ChartTooltip read to find a chart's heatmaps
+ *   ChartTooltip read to find a chart's heatmaps, and the hidden table that
+ *   the factory installs for Chart
  * @position Package-internal; Chart and ChartTooltip read it, and
  *   marks/heatmapGL.tsx fills it
  *
@@ -13,7 +14,9 @@
  * are built before it renders, so the record is filled for the first render.
  */
 
-import type {SeriesDef} from '../types';
+import type {ReactNode} from 'react';
+import type {ChartValueFormat, SeriesDef} from '../types';
+import type {ValueTextContext} from '../valueText';
 import {chartsSlot} from '../sharedSlot';
 
 /** What a built-in heatmap series reads, for the chart's tooltip and table. */
@@ -24,8 +27,26 @@ export interface HeatmapCells {
   readonly cellGap: number;
 }
 
+/** What Chart gives a heatmap's hidden table or summary. */
+export interface HeatmapTableProps {
+  readonly data: readonly Record<string, unknown>[];
+  readonly formatXValue: ChartValueFormat | undefined;
+  readonly cells: HeatmapCells;
+  /** The heatmap name. */
+  readonly name: string;
+  readonly xCategories: readonly string[];
+  readonly rowCategories: readonly string[];
+  /** The chart's resolved accessible name. */
+  readonly label: string;
+  readonly textContext: ValueTextContext;
+  /** The most cells a hidden table holds; a summary stands in above it. */
+  readonly maxCells: number;
+}
+
 interface HeatmapHook {
   readonly records: WeakMap<object, HeatmapCells>;
+  /** A heatmap's hidden table or summary, which the factory installs. */
+  table?: (props: HeatmapTableProps) => ReactNode;
 }
 
 // Copies of Charts share one record per realm, so a series that a copy's
