@@ -1054,6 +1054,38 @@ describe('FileInput', () => {
       },
     );
 
+    it('presents the cleared value and aria-busy while a rejected pick runs changeAction', async () => {
+      let resolveAction: () => void = () => {};
+      const changeAction = vi.fn(
+        async () =>
+          new Promise<void>(resolve => {
+            resolveAction = resolve;
+          }),
+      );
+      const file = createFile('resume.pdf', 200, 'application/pdf');
+      render(
+        <FileInput
+          label="Upload"
+          accept=".pdf"
+          value={file}
+          onChange={() => {}}
+          changeAction={changeAction}
+        />,
+      );
+      const trigger = screen.getByRole('button', {name: 'Upload, resume.pdf'});
+      fireEvent.change(fileInputEl(), {
+        target: {files: [createFile('photo.png', 100, 'image/png')]},
+      });
+      expect(trigger).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByText('Choose file')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Clear Upload'}),
+      ).not.toBeInTheDocument();
+      await act(async () => {
+        resolveAction();
+      });
+    });
+
     it('presents optimistic file name and aria-busy while changeAction is pending', async () => {
       let resolveAction: () => void = () => {};
       const changeAction = vi.fn(
