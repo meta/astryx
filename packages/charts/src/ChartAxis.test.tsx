@@ -1665,7 +1665,7 @@ describe('ChartAxis on a time axis', () => {
         data={data}
         xKey="day"
         xScaleType="time"
-        xTimezoneID="UTC"
+        timezoneID="UTC"
         series={[line('v')]}
         axes={axes}
         {...props}
@@ -1799,7 +1799,7 @@ describe('ChartAxis on a time axis', () => {
     const {unmount} = renderTime(
       <ChartAxis position="bottom" tickCount={6} />,
       hours,
-      {width: 1200, xTimezoneID: undefined, margin: {left: 100, right: 60}},
+      {width: 1200, timezoneID: undefined, margin: {left: 100, right: 60}},
     );
     expect(bottomTicks().map(text => plain(text.textContent ?? ''))).toEqual([
       'Nov 3, 2024, 12:00 AM',
@@ -1834,7 +1834,7 @@ describe('ChartAxis on a time axis', () => {
     const {unmount} = renderTime(
       <ChartAxis position="bottom" tickCount={3} />,
       rows,
-      {xTimezoneID: 'local'},
+      {timezoneID: 'local'},
     );
     expect(bottomTicks().map(text => text.textContent)).toEqual([
       'Jan 1, 2024',

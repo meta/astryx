@@ -172,7 +172,7 @@ describe('ChartGrid on a time axis', () => {
         data={days}
         xKey="day"
         xScaleType="time"
-        xTimezoneID="UTC"
+        timezoneID="UTC"
         series={[bar('v')]}
         grid={<ChartGrid horizontal={false} vertical tickCount={4} />}
       />,
@@ -194,7 +194,7 @@ describe('ChartGrid on a time axis', () => {
         data={days}
         xKey="day"
         xScaleType="time"
-        xTimezoneID="UTC"
+        timezoneID="UTC"
         series={[bar('v')]}
         grid={<ChartGrid horizontal={false} vertical tickCount={4} />}
         axes={<ChartAxis position="bottom" tickCount={4} maxTicks={2} />}
