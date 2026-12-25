@@ -443,8 +443,10 @@ guidance owns the process used to propose and test APIs.
   tables; or it extends through a plugin system instead of per-need props, as
   RichTextEditor and Table do.
 
-- **INV34 — A component's record decides its props.** A component record has a
-  `Props` table under `Public concepts`. Each row gives a prop's name, type,
+- **INV34 — A component's record decides its props.** The `Props` table under
+  `Public concepts` decides every prop it lists. The table is not a required
+  section (`architecture:knowledge-contracts` INV6): a record without one is valid,
+  and the consumer docs stay the reference for its props. Each row gives a prop's name, type,
   default, what the caller decides with it, what it needs
   (`spec:AST-082` FR21), and one basis. A prop only one platform can honor has its
   row, with a basis, in that platform's section instead. The exported types and the consumer docs follow the table.
@@ -463,35 +465,36 @@ guidance owns the process used to propose and test APIs.
     `new pattern` row names the rule its name and type follow. A shipped prop that
     breaks a rule says so in its row, as `Gap: <rule and how>`. An added prop
     breaks none.
-  - A change that adds or changes a prop adds or updates its row in the same pull
-    request. Where a record lists only some props, a `Not listed:` line names the
+  - A change that adds or changes a prop adds or updates its row, and the table
+    when the record has none, in the same pull request. Where a record lists only some props, a `Not listed:` line names the
     rest, and the consumer docs stay the reference for those.
   - Review rejects a row with no basis, a precedent that does not exist or does a
     different job, a difference or a broken rule the row leaves out, and an added
     prop that breaks a family rule or a convention, or that calls itself a new
     pattern when an existing prop does the job.
-  - INV34 gap: some component records have no `Props` table.
 
 - **INV35 — A component's record describes its structure, behavior, and visuals.**
   All three use the part names of the component's anatomy.
   - **Structure:** a `Structure` table gives, for each part, the part it sits in,
     when it is present, and what layout it controls. A part that controls none says
-    so.
+    so. The table is not a required section.
   - **Behavior:** the requirements and the accessibility contract state it.
-  - **Visuals:** the record states no style values. `Theming anatomy` connects each
-    part to the class that styles it, as
-    `architecture:component-theming-surface` defines, and `Structure` says which
-    parts own layout.
+  - **Visuals:** `Theming anatomy` maps each part to its theme target, or to `none`
+    with a reason, as `architecture:component-theming-surface` defines, and
+    `Structure` says which parts own layout. Neither states a style value. A
+    requirement states a size or another style value only when the component
+    guarantees it; exact tuning stays in code and evidence
+    (`architecture:knowledge-contracts` INV21).
   - A change that adds, moves, or removes a part, or moves layout from one part to
     another, updates the table in the same pull request. A record with no table
     gains one when such a change edits it.
-  - INV35 gap: some component records have no `Structure` table.
 
 - **INV36 — A record states the shape of every public module.** A public module is
   a hook, function, class, or constant that a published package exports from an
   entry point other than `./internal/*`, and that is not a component. One record
   states its shape: its own module record, or the record of the component,
-  architecture, or system that owns it.
+  architecture, or system that owns it. The `Inputs` and `Returns` tables are not
+  required sections: a record that states the shape without them is valid.
   - `Inputs` gives each parameter and option the columns and basis INV34 gives a
     prop, under the same API rules.
   - `Returns` gives each returned member's name, type, and meaning. A constant or a
@@ -561,7 +564,8 @@ promotion.
 - Public package manifests and component barrels own reachable exports.
 - Component prop/type definitions and runtime behavior own the actual API.
 - `BaseProps` defines the shared DOM/styling surface for DOM-owning components.
-- `.doc.mjs` files own consumer-facing prop descriptions, defaults, and examples.
+- A component's record owns the name, type, and default of each prop it lists
+  (INV34). `.doc.mjs` files own consumer-facing prop descriptions and examples.
 - Astryx ESLint rules and API/doc tests check the shared contract.
 
 ## Deciding specs
@@ -868,10 +872,10 @@ API after its design is settled.
 | INV25                   | Public-API review routing against the pull request's API delta                                                                                          | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | INV29                   | Public-API review of the generated declaration inventory (INV24); a lint rule is a known gap                                                            | Outside Table's `scrollContainer`, INV29's one exception, which none of these signals covers: a public prop, hook option, or returned ref that holds a React ref and does not end in `Ref`, other than a bare `ref` that INV29 allows; a `…Ref` member whose type is not a ref; an element input that takes a bare element or a getter, alone or in a union with a ref; a ref input typed other than `RefObject<T \| null>` or `Ref<T>`; a returned ref for the caller to attach that is neither a callback ref nor `RefObject<T \| null>`; a new input for a role that an existing input already names, under a different name or wording |
 | INV30                   | The review bot's API delta notes and its findings on the pull request                                                                                   | A delta row with no search for existing members of the same role; a mismatch with an existing member, INV2, INV29, DEC-1, or the API conventions that review does not raise; a mismatch marked optional                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| INV34                   | Review of the record's `Props` table beside the API delta (INV24), the exported types, and each named precedent                                         | A prop changes with no row, a row has no basis, a named precedent does not exist or does a different job, or a new pattern's decision names no search. Cases to check: an added prop; a changed default; a precedent with a different type; a new pattern; a record that lists some props                                                                                                                                                                                                                                                                                                                                                  |
-| INV35                   | Review of the record's `Structure` table beside the anatomy, the theming map, and the rendered parts                                                    | A part changes with no row, a row names a part the anatomy lacks or another container than the one rendered, or the record states a style value as a visual rule. Cases to check: an optional part; a part that floats; a part that moves; layout that moves between parts                                                                                                                                                                                                                                                                                                                                                                 |
-| INV36                   | Review of the module's `Inputs` and `Returns` tables beside the API delta (INV24) and the exported types                                                | A public module is added, or its shape changes, with no matching row in one record; an option has no basis; or an effect has no stated cleanup. Cases to check: an added hook; an added option; a changed return; a module a component co-owns; an internal export                                                                                                                                                                                                                                                                                                                                                                         |
 | INV32                   | Public-API review of each style or branch keyed on pointer, hover, platform or a width query in component source; the touch-presentation resolver tests | A style that changes a static visual under one condition; an interaction reachable under one input and not another with no input reason recorded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| INV34                   | Review of the record's `Props` table beside the API delta (INV24), the exported types, and each named precedent                                         | A prop changes with no row, a row has no basis, a named precedent does not exist or does a different job, or a new pattern's decision names no search. Cases to check: an added prop; a changed default; a precedent with a different type; a new pattern; a record that lists some props                                                                                                                                                                                                                                                                                                                                                  |
+| INV35                   | Review of the record's `Structure` table beside the anatomy, the theming map, and the rendered parts                                                    | A part changes with no row, a row names a part the anatomy lacks or another container than the one rendered, or the `Structure` table states a style value. Cases to check: an optional part; a part that floats; a part that moves; layout that moves between parts                                                                                                                                                                                                                                                                                                                                                                       |
+| INV36                   | Review of the module's `Inputs` and `Returns` tables beside the API delta (INV24) and the exported types                                                | A public module is added, or its shape changes, with no matching row in one record; an option has no basis; or an effect has no stated cleanup. Cases to check: an added hook; an added option; a changed return; a module a component co-owns; an internal export                                                                                                                                                                                                                                                                                                                                                                         |
 | Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                                               | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Known verification gaps:

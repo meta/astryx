@@ -118,7 +118,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 <!--
 One row per anatomy part, in reading order (architecture:public-component-api
 INV35). Layout says what the part sizes, spaces, or places, never a style value.
-The class that styles each part is in Theming anatomy.
+Each part's theme target is in Theming anatomy.
 -->
 
 | Part             | Inside                       | Present when                     | Layout it controls                            |
@@ -130,7 +130,7 @@ The class that styles each part is in Theming anatomy.
 <!-- For a component offered or proposed on more than one platform (spec:AST-082 FR20); otherwise omit. PF1 states outcomes, never keys, elements, attributes, or platform APIs. Neither claim adds a rule. -->
 
 - **PF1 — Every platform.** Each delivers, in its own way:
-  - `<outcome a person or app gets>` (`<FR/AR reference>`).
+  - `<outcome a person or app gets>` (`<FR, AR, or ORD reference>`).
 - **PF2 — The web's own way.** `<The parts of the cited rules another platform need not copy.>`
 
 Unsorted: `<every FR, AR, and ORD neither claim cites, or none>`.
@@ -143,9 +143,9 @@ record that defines a base prop set; do not list the set. Another platform's
 section goes in its own record.
 -->
 
-| Props                                                                | Part they reach  | Basis or exception                        |
-| -------------------------------------------------------------------- | ---------------- | ----------------------------------------- |
-| `<base props, ref, a styling set, or a web-only prop with its type>` | `<anatomy part>` | `<convention, precedent, or new pattern>` |
+| Props                                                                | Part they reach  | Basis or exception                                                    |
+| -------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| `<base props, ref, a styling set, or a web-only prop with its type>` | `<anatomy part>` | `<convention, precedent, new pattern, or no precedent; then any Gap>` |
 
 ### Allowed variation
 
