@@ -100,6 +100,7 @@ rendered, when a summary stands in its place, and what the summary counts.
 
 - **AR1 — Data or its summary.** Each hidden table with rows and value columns is exposed as the table within the cap or as its summary above it.
 - AR1 gap: above the cap, individual values are not reachable as text.
+- FR3 gap: a heatmap summary entry for an unlabeled heatmap is named by its series key, not by the heatmap name.
 
 ## Design relationships
 

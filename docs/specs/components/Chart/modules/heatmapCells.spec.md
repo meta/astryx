@@ -115,6 +115,8 @@ color domain is found, and the structure of its hidden data table.
   table that a screen reader reads with its row and column headers.
 - **AR3 — A heatmap has a readable name.** A heatmap's table caption and summary entry name it by its label or, without one, by the generic name of the Concepts table, resolved through the message catalog for the provider locale, with its fallback to shipped English (`architecture:internationalization` INV1a, INV5). The default, unmodified `heatmapGL` factory output has no label, so it reads that generic name, never its series key.
 - AR2 gap: a heatmap above the limit has no table; the chart's summary gives its point count, range, extremes with their cells, and missing count (`module:Chart/dataTable` FR2, FR3).
+- FR4 gap: the caption of an unlabeled heatmap's table names the series key, not the generic heatmap name of the Concepts table.
+- AR3 gap: an unlabeled heatmap's table caption and summary entry read its series key, not the generic heatmap name.
 
 ## Design relationships
 
