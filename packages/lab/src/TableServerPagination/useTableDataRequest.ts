@@ -6,7 +6,7 @@
  * @file useTableDataRequest.ts
  * @input A page loader and a callback that commits its result
  * @output Latest-wins request state
- * @position Private helper of one Lab Table data adapter
+ * @position Shared by the server and cursor Table data adapters
  */
 import {useCallback, useRef, useState} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';

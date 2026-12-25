@@ -14,8 +14,8 @@ import {
   type TablePlugin,
   type UseTablePaginationConfig,
 } from '@astryxdesign/core/Table';
-import {useLoadingTablePlugin} from './useLoadingTablePlugin';
-import {useTableDataRequest} from './useTableDataRequest';
+import {useLoadingTablePlugin} from '../TableServerPagination/useLoadingTablePlugin';
+import {useTableDataRequest} from '../TableServerPagination/useTableDataRequest';
 
 /** One page that a cursor loader returns. */
 export interface TableCursorPage<T, C> {

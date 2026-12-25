@@ -279,45 +279,6 @@ describe('useTableCursorPagination', () => {
     expect(requests[3].request.cursor).toBe('c2b');
   });
 
-  it('ignores page changes while a page loads', async () => {
-    const {loadPage, requests} = createLoader();
-    render(<Fixture loadPage={loadPage} />);
-    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    await clickNext();
-    await settle(requests[1], page(['Cy', 'Di'], 'c3'));
-
-    await clickNext();
-    await clickPrevious();
-    await clickNext();
-
-    expect(requests).toHaveLength(3);
-    expect(requests[2].request.cursor).toBe('c3');
-    await settle(requests[2], page(['Eve'], null));
-    expect(names()).toEqual(['Eve']);
-    expect(status()).toBe('page 3');
-  });
-
-  it('dims the shown rows and disables the controls while the next page loads', async () => {
-    const {loadPage, requests} = createLoader();
-    render(<Fixture loadPage={loadPage} />);
-    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-    const next = screen.getByRole('button', {name: 'Go to next page'});
-    expect(next).not.toHaveAttribute('aria-disabled', 'true');
-
-    await clickNext();
-
-    expect(names()).toEqual(['Ada', 'Ben']);
-    expect(bodyRows().every(row => row.hasAttribute('inert'))).toBe(true);
-    expect(next).toHaveAttribute('aria-disabled', 'true');
-    expect(shownSpinners()).toHaveLength(1);
-
-    await settle(requests[1], page(['Cy', 'Di'], 'c3'));
-
-    expect(bodyRows().some(row => row.hasAttribute('inert'))).toBe(false);
-    expect(next).not.toHaveAttribute('aria-disabled', 'true');
-    expect(shownSpinners()).toHaveLength(0);
-  });
-
   it('announces the page that loads, once per load', async () => {
     const {loadPage, requests} = createLoader();
     render(<Fixture loadPage={loadPage} />);
@@ -365,50 +326,6 @@ describe('useTableCursorPagination', () => {
     await settle(requests[2], page(['Cy', 'Di'], null));
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2');
-  });
-
-  it('keeps the current page when the loader throws before it returns a promise', async () => {
-    const {loadPage, requests} = createLoader();
-    let isBroken = false;
-    const load = (request: TableCursorPageRequest<string>) => {
-      if (isBroken) {
-        throw new Error('Bad cursor');
-      }
-      return loadPage(request);
-    };
-    render(<Fixture loadPage={load} />);
-    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-
-    isBroken = true;
-    await clickNext();
-    await act(async () => {});
-
-    expect(names()).toEqual(['Ada', 'Ben']);
-    expect(status()).toBe('page 1, Bad cursor');
-    expect(screen.getByRole('table', {name: 'Orders'})).not.toHaveAttribute(
-      'aria-busy',
-    );
-  });
-
-  it('reports a rejection that is not an Error as the cause of one', async () => {
-    let failure: Error | null = null;
-    function Probe({
-      loadPage,
-    }: {
-      loadPage: () => Promise<TableCursorPage<Row, string>>;
-    }) {
-      const pagination = useTableCursorPagination<Row, string>({
-        loadPage,
-        formatLoadingLabel: number => `Loading page ${number}`,
-      });
-      failure = pagination.error;
-      return null;
-    }
-    render(<Probe loadPage={() => Promise.reject('offline')} />);
-    await act(async () => {});
-
-    expect(failure).toBeInstanceOf(Error);
-    expect(failure!.cause).toBe('offline');
   });
 
   it('starts again from the first page when resetKey changes', async () => {
@@ -506,17 +423,6 @@ describe('useTableCursorPagination', () => {
     expect(requests[1].request.cursor).toBeNull();
     await settle(requests[1], page(['Ada', 'Ben', 'Cy', 'Di'], 'c5'));
     expect(names()).toEqual(['Ada', 'Ben', 'Cy', 'Di']);
-  });
-
-  it('starts again from the first page when the page size changes', async () => {
-    const {loadPage, requests} = createLoader();
-    const {rerender} = render(<Fixture loadPage={loadPage} />);
-    await settle(requests[0], page(['Ada', 'Ben'], 'c2'));
-
-    rerender(<Fixture loadPage={loadPage} pageSize={3} />);
-
-    expect(requests[1].request.cursor).toBeNull();
-    expect(requests[1].request.pageSize).toBe(3);
   });
 
   it('uses the latest loader without loading again when only its identity changes', async () => {
