@@ -156,8 +156,7 @@ props:
   children: {type: content, doc: Sub-items for nesting.}
   collapsible:
     type: union[boolean,record{defaultIsCollapsed?:boolean,isCollapsed?:boolean,onCollapsedChange?:callback(boolean)}]
-    default: false
-    doc: Enables collapse behavior for items with children.
+    doc: Enables collapse behavior for items with children. On for an item with children, when unset.
   size:
     type: named(NavItemSize:enum[sm,md,lg])
     default: md

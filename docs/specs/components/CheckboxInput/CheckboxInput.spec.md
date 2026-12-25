@@ -149,7 +149,7 @@ outcome:
   described_by: visible-label
   announces: [loading]
   sequential: confirm
-  states: [checked, mixed, disabled, busy, required, invalid]
+  states: [checked, mixed, disabled, busy, required, invalid, readonly]
 parts:
   root: {target: checkbox-input}
   indicator: {target: checkbox-indicator}

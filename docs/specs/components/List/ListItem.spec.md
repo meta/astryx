@@ -152,6 +152,7 @@ props:
     doc: Secondary actions (row actions).
   swipeBehavior:
     type: enum[reveal,commit]
+    default: reveal
     doc: Rest open, or run the outermost at the confirm point.
 offers:
   activation: [direct-press, focus-activate, spoken-name]

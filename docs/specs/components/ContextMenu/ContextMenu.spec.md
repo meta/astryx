@@ -112,6 +112,7 @@ outcome:
   name: label-prop
   reachable: when-enabled
   sequential: choices
+  states: [disabled]
 parts:
   root: {}
   trigger area: {}

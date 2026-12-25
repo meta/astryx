@@ -166,7 +166,7 @@ outcome:
   described_by: visible-label
   reachable: never
   sequential: choices
-  states: [disabled, invalid]
+  states: [disabled, invalid, busy, readonly]
 parts:
   root: {}
   group: {}

@@ -214,7 +214,7 @@ props:
   hasAutoCorrect:
     type: boolean
     doc: Autocorrect on or off; unset leaves the platform's.
-  hasSpellCheck: {type: boolean, doc: Spell check on or off.}
+  hasSpellCheck: {type: boolean, default: true, doc: Spell check on or off.}
   rows: {type: integer, default: 3, doc: Visible lines.}
   maxLength:
     type: integer

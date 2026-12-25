@@ -239,7 +239,7 @@ props:
   snapPoints:
     type: list[length]
     doc: Resting heights; the shortest may be a peek.
-  hasScrim: {type: boolean, doc: 'false: a non-modal sheet (FR11).'}
+  hasScrim: {type: boolean, default: true, doc: 'false: a non-modal sheet (FR11).'}
 offers:
   presentation: [bottom-sheet, centered-modal, lens-card, full-screen-focus, spoken]
   dismissal: [back-input, drag-to-dismiss, outside-press, close-control]

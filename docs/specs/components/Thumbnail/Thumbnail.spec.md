@@ -141,6 +141,7 @@ outcome:
   name: label-prop
   reachable: never
   sequential: read-then-actions
+  states: [disabled]
 parts:
   root: {}
   image: {}

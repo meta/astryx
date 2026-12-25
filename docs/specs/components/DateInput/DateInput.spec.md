@@ -300,6 +300,7 @@ props:
     doc: First day of week in Astryx calendar surfaces. A number (0 = Sunday to 6 = Saturday) or a three-letter day name; native pickers remain browser/OS-owned.
   format:
     type: union[enum[date,date_long,date_weekday,system_date],function(string->string)]
+    default: date_long
     doc: 'How the committed date value is displayed. Named values are reused from Timestamp''s format vocabulary: ''date'' shows ''Mar 21, 2026'', ''date_long'' shows ''March 21, 2026'', ''date_weekday'' shows ''Sat, Mar 21, 2026'', ''system_date'' shows ''2026-03-21''. ''date'', ''date_long'', and ''date_weekday'' write the date in the field''s calendar; ''system_date'' stays the Gregorian ISO date. A function receives the ISO value and returns a custom string; the field cannot re-commit text it cannot read back. Applies only to the committed value, never to text being typed.'
   calendar:
     type: enum[gregory,iso8601,buddhist,roc,japanese,persian,indian,hebrew,chinese,dangi,coptic,ethiopic,ethioaa,islamic-civil,islamic-tbla,islamic-umalqura]
@@ -310,6 +311,7 @@ props:
     doc: Which surface draws the date picker. 'adaptive-native' (the default) uses Astryx's calendar popover on a fine pointer and the browser/OS picker (input type=date) on a coarse pointer; 'native' always uses the browser/OS picker with no fallback; 'adaptive-bottom-sheet' uses the popover on a fine pointer and Astryx's bottom-sheet picker on a coarse pointer; 'popover' and 'bottom-sheet' force that Astryx surface on every pointer. Every value opens a picker; a typed-only field is TimeInput's alone. Use a non-native presentation for a field that needs weekStartsOn, numberOfMonths or dateConstraints, none of which a native picker can express. With a calendar other than gregory or iso8601, 'native' and 'adaptive-native' use the popover on a fine pointer and the bottom sheet on a coarse pointer, and an explicit 'native' warns in development.
   nativePicker:
     type: enum[touch,always,never]
+    default: touch
     doc: 'Deprecated: presentation outranks it (FR3).'
   _use: field
 offers:

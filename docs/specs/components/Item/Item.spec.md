@@ -124,6 +124,7 @@ outcome:
   name: unnamed
   reachable: never
   sequential: read-then-actions
+  states: [disabled]
 parts:
   root: {}
   marker: {}

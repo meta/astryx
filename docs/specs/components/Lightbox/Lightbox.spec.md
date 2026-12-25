@@ -173,6 +173,7 @@ props:
   hasZoom: {type: boolean, default: false, doc: false turns off zoom (FR13).}
   hasAutoPlay:
     type: boolean
+    default: false
     doc: Automatically start video playback when a video media item is shown.
 offers:
   presentation: [full-screen-focus, spoken]

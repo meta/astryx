@@ -214,11 +214,15 @@ props:
   body: {type: content, required: true, doc: The notice's text.}
   type:
     type: enum[info,error]
-    default: info
-    doc: Errors interrupt and never auto-hide.
-  isAutoHide: {type: boolean, doc: 'Auto-hide; on for info, off for error.'}
+    required: true
+    doc: Errors interrupt and never auto-hide; useToast's show sets info when unset.
+  isAutoHide:
+    type: boolean
+    required: true
+    doc: Auto-hide; on for info, off for error.
   autoHideDuration:
     type: number
+    required: true
     doc: Milliseconds; a floor the person's timing may lengthen.
   isExiting:
     type: boolean
@@ -227,6 +231,7 @@ props:
   endContent: {type: content, doc: An action; reachable by the NoticeReach axis.}
   onDismiss:
     type: callback(enum[auto,manual])
+    required: true
     doc: Callback fired when the toast is dismissed.
   renderContent:
     type: function(named(ToastContentRenderProps:record{body:content,endContent?:content,type:enum[info,error],isAutoHide:boolean,autoHideDuration:number,dismiss:named(ToastDismissFn:callback())})->content)

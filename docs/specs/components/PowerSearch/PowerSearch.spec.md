@@ -354,7 +354,7 @@ outcome:
   name: visible-label
   reachable: when-enabled
   sequential: choices
-  states: [expanded, disabled, busy, invalid]
+  states: [expanded, disabled, busy, invalid, readonly]
 parts:
   root: {}
   label: {}
@@ -387,7 +387,7 @@ props:
     doc: Visually hides the label while keeping it accessible.
   placeholder:
     type: string
-    default: Search...
+    default: Search…
     doc: Placeholder text shown when no filters are selected.
   hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
   hasClear:

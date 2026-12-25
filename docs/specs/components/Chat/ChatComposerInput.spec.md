@@ -150,7 +150,7 @@ props:
   onChange: {type: callback(string), doc: Called when the input value changes.}
   placeholder:
     type: string
-    default: Type a message...
+    default: Type a message…
     doc: Placeholder text shown when the input is empty.
   maxRows:
     type: integer

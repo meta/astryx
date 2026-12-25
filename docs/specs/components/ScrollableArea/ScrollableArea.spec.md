@@ -99,7 +99,10 @@ props:
     type: text
     required: true
     doc: Names the viewport when it becomes keyboard scrollable.
-  role: {type: 'enum[group,region]', doc: region only for landmark areas.}
+  role:
+    type: enum[group,region]
+    default: group
+    doc: region only for landmark areas.
   overscroll:
     type: enum[allow,contain]
     default: allow
@@ -120,6 +123,7 @@ props:
     doc: Whether fitting content passes Sticky ownership to an outer container or deliberately keeps this viewport as the CSS Sticky boundary.
   padding:
     type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    default: 0
     doc: Content padding on every logical edge; publishes matching inset geometry.
   paddingInline:
     type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]

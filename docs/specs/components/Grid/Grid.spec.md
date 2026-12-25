@@ -124,6 +124,7 @@ parts:
 props:
   columns:
     type: named(GridColumns:union[number,host-data])
+    default: 1
     doc: Column configuration.
   width: {type: 'named(SizeValue:length)', class: web, doc: Container width.}
   height: {type: 'named(SizeValue:length)', class: web, doc: Container height.}

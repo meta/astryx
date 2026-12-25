@@ -183,7 +183,7 @@ props:
   changeAction: {type: 'callback(list[string] awaitable)', doc: Async action on change.}
   placeholder:
     type: string
-    default: Select...
+    default: Select…
     doc: Placeholder text shown when no value is selected.
   size:
     type: enum[sm,md,lg]
@@ -201,17 +201,21 @@ props:
     type: function(list[record{value:string,label:string}]->string)
     doc: Formats the trigger text when triggerDisplay="count" or "labels".
   maxBadges: {type: integer, default: 3, doc: Maximum badges to show before "+N".}
-  hasSelectAll: {type: boolean, doc: Whether to show a select-all checkbox.}
+  hasSelectAll:
+    type: boolean
+    default: false
+    doc: Whether to show a select-all checkbox.
   selectAllLabel:
     type: string
     default: Select all
     doc: Label for the select-all checkbox.
   hasSearch:
     type: boolean
+    default: false
     doc: Whether to show a search input for filtering options.
   searchPlaceholder:
     type: string
-    default: Search...
+    default: Search…
     doc: Placeholder text for the search input.
   emptyText:
     type: content
@@ -225,7 +229,7 @@ props:
     type: boolean
     default: false
     doc: With hasSearch, offers a `Create "<query>"` row first in the list when the typed text equals no option label under the search’s case-insensitive matching.
-  isDisabled: {type: boolean, doc: Disables the selector.}
+  isDisabled: {type: boolean, default: false, doc: Disables the selector.}
   isReadOnly:
     type: boolean
     default: false
@@ -233,7 +237,10 @@ props:
   labelTooltip:
     type: string
     doc: Tooltip text for an info icon at the end of the label; it has no effect inside an InputGroup (set the group's labelTooltip) or with renderTrigger, where MultiSelector renders no label of its own.
-  isLoading: {type: boolean, doc: Shows a loading spinner in the trigger.}
+  isLoading:
+    type: boolean
+    default: false
+    doc: Shows a loading spinner in the trigger.
   statusVariant:
     type: enum[attached,detached,tooltip]
     default: '''attached'' for input selectors; ''detached'' for secondary and ghost selectors'

@@ -241,8 +241,12 @@ props:
     doc: Content to display inside the popover.
   placement:
     type: enum[above,below,start,end]
+    default: below
     doc: Preferred side; the runtime flips and slides.
-  alignment: {type: 'enum[start,center,end]', doc: Alignment with the anchor.}
+  alignment:
+    type: enum[start,center,end]
+    default: start
+    doc: Alignment with the anchor.
   isEnabled:
     type: boolean
     default: true
@@ -250,6 +254,7 @@ props:
   width:
     type: length
     class: web
+    default: auto
     doc: Width of the popover container. The layer still caps to the viewport with alignment-aware safe-area gutters before scrolling long content.
   padding:
     type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]
@@ -258,6 +263,7 @@ props:
   label: {type: text, doc: Names the surface in dialog mode (AR2).}
   role:
     type: enum[dialog,none]
+    default: dialog
     doc: ARIA role for the popover wrapper. Use dialog for dialog-style popovers; use none when content provides its own role, like menu or listbox.
   isModal:
     type: boolean
@@ -267,7 +273,10 @@ props:
     type: boolean
     default: true
     doc: Whether to include a hidden close button for accessibility.
-  closeButtonLabel: {type: text, doc: Label for the hidden close button.}
+  closeButtonLabel:
+    type: text
+    default: Close popover
+    doc: Label for the hidden close button.
   hasAutoFocus:
     type: boolean
     default: true
@@ -282,6 +291,7 @@ props:
     doc: Whether pressing Escape dismisses the popover. Only takes full effect together with hasLightDismiss={false}, since native light dismiss also closes on Escape.
   presentation:
     type: open-enum[popover,bottom-sheet,adaptive]
+    default: popover
     doc: popover, bottom-sheet, or adaptive (sheet when compact under a coarse pointer).
 offers:
   presentation: [anchored-popover, bottom-sheet, lens-card, full-screen-focus, spoken]

@@ -158,7 +158,7 @@ outcome:
   announces: [loading]
   reachable: when-enabled
   sequential: confirm
-  states: [checked, mixed, disabled, busy]
+  states: [checked, mixed, disabled, busy, readonly]
 parts:
   root: {}
 props:

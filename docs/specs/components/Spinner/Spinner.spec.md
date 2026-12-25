@@ -133,6 +133,7 @@ props:
   aria-label:
     type: string
     class: web
+    default: Loading
     doc: Names the spinner when nothing visible does.
 axes: []
 ```

@@ -109,7 +109,7 @@ outcome:
   name: visible-label
   reachable: when-enabled
   sequential: choices
-  states: [expanded, disabled]
+  states: [expanded, disabled, busy, invalid]
 parts:
   root: {}
   field label and description: {}
@@ -167,7 +167,7 @@ props:
     doc: Accessible label for the shared search field.
   searchPlaceholder:
     type: string
-    default: Search...
+    default: Search…
     doc: Placeholder shown in the shared search field.
   reorderable:
     type: host-data

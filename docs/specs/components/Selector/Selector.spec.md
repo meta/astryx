@@ -189,13 +189,16 @@ props:
     doc: A search field filters the options (FR9).
   searchPlaceholder:
     type: text
-    default: Search...
+    default: Search…
     doc: Placeholder text for the search input.
-  emptyText: {type: content, doc: Shown with no options.}
-  emptySearchText: {type: content, doc: Shown when a search matches nothing.}
+  emptyText: {type: content, default: No options, doc: Shown with no options.}
+  emptySearchText:
+    type: content
+    default: No results found
+    doc: Shown when a search matches nothing.
   placeholder:
     type: text
-    default: Select...
+    default: Select…
     doc: Placeholder text shown when no value is selected.
   size:
     type: enum[sm,md,lg]
@@ -233,6 +236,7 @@ props:
     doc: Which logical edge of the option row carries a rendered selection mark. An empty mark consumes no space, so selected and unselected labels may shift or have different available width. end is the house convention shared with Typeahead and CommandPalette.
   presentation:
     type: open-enum[popover,bottom-sheet,adaptive]
+    default: popover
     doc: popover, bottom-sheet, or adaptive (sheet when compact under a coarse pointer).
   placement:
     type: enum[above,below,start,end]

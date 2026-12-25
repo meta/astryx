@@ -203,7 +203,7 @@ props:
     doc: 'Busy: the field''s busy state (FR18).'
   min: {type: number, doc: The lowest number.}
   max: {type: number, doc: The highest number.}
-  step: {type: number, doc: The step grid; one by default (FR4).}
+  step: {type: number, default: 1, doc: The step grid; one by default (FR4).}
   hasNumberSteppers:
     type: boolean
     default: false

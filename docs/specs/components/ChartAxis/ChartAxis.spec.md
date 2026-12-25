@@ -102,7 +102,7 @@ parts:
   tick label: {}
 props:
   position: {type: 'enum[top,right,bottom,left]', required: true, doc: position.}
-  tickCount: {type: number, doc: tickCount.}
+  tickCount: {type: number, default: 5, doc: tickCount.}
   maxTicks: {type: number, doc: maxTicks.}
   truncate: {type: number, doc: Characters a tick label keeps before an ellipsis.}
   showAxisLine:

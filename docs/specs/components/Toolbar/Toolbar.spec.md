@@ -153,9 +153,11 @@ props:
     doc: The arrow axis and the lane direction.
   gap:
     type: number-set[0,0.5,1,1.5,2,3,4,5,6,8,10]
+    default: 1
     doc: Space between controls.
   variant:
     type: named(SectionVariant:open-enum[section,transparent,muted])
+    default: transparent
     doc: Section chrome (FR3).
   dividers: {type: 'list[enum[top,bottom,start,end]]', doc: Divider edges (FR3).}
 uses:

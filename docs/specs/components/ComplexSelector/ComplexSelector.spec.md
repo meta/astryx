@@ -153,7 +153,7 @@ outcome:
   name: visible-label
   reachable: when-enabled
   sequential: choices
-  states: [expanded, disabled, required, invalid]
+  states: [expanded, disabled, required, invalid, busy]
 parts:
   root: {}
   field: {}
@@ -180,7 +180,7 @@ props:
   triggerLabel: {type: content, doc: Label/content shown in the closed trigger.}
   placeholder:
     type: content
-    default: Select...
+    default: Select…
     doc: Placeholder shown when triggerLabel is omitted.
   labelTooltip: {type: string, doc: Tooltip text displayed next to the label.}
   isDisabled: {type: boolean, doc: Disables the selector.}

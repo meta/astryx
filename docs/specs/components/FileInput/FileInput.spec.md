@@ -93,7 +93,7 @@ outcome:
   announces: [status]
   reachable: when-enabled
   sequential: confirm
-  states: [disabled, busy]
+  states: [disabled, busy, invalid]
 parts:
   root: {}
   label: {}

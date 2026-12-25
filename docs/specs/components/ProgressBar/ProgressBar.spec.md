@@ -158,6 +158,7 @@ outcome:
   name: visible-label
   reachable: never
   sequential: read-then-actions
+  states: [disabled]
 parts:
   root: {}
   label text: {filled_by: label}

@@ -166,7 +166,7 @@ props:
   onChange: {type: callback(string), doc: Change handler for controlled mode.}
   placeholder:
     type: text
-    default: Type a message...
+    default: Type a message…
     doc: Placeholder text shown when the input is empty. The default text is translated for the active locale.
   isDisabled: {type: boolean, default: false, doc: Disables the composer.}
   density:

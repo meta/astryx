@@ -182,7 +182,7 @@ props:
     class: web
     default: none
     doc: Row markers.
-  start: {type: number, doc: The first number of a decimal list.}
+  start: {type: number, default: 1, doc: The first number of a decimal list.}
   edge:
     type: enum[padded,flush,outset,bleed]
     default: padded

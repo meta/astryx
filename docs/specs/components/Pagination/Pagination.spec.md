@@ -181,7 +181,10 @@ props:
     type: integer
     required: true
     doc: The current page, from 1 (controlled).
-  onChange: {type: callback(number), required: true, doc: Runs with the page chosen (FR6).}
+  onChange:
+    type: callback(number)
+    required: true
+    doc: Runs with the page chosen (FR6).
   changeAction:
     type: callback(number awaitable)
     doc: Async change; the chosen page shows until it settles.
@@ -191,13 +194,15 @@ props:
     type: boolean
     default: false
     doc: More pages after this one, count unknown.
-  pageSize: {type: integer, doc: Items per page.}
+  pageSize: {type: integer, default: 10, doc: Items per page.}
   variant:
     type: enum[pages,count,compact,dots,input,none]
     default: pages
     doc: What shows between Previous and Next.
   pageLabel: {type: text, doc: The page box's label (input variant).}
-  hasFirstLast: {type: boolean, default: false, doc: First and Last buttons.}
+  hasFirstLast:
+    type: boolean
+    doc: First and Last buttons. On for the input form, off for the compact form, when unset.
   step:
     type: integer
     default: 1
@@ -211,7 +216,10 @@ props:
     type: boolean
     default: false
     doc: Blocks every change; controls stay focusable (FR13).
-  label: {type: text, doc: Names the landmark; else "Pagination".}
+  label:
+    type: text
+    default: Pagination
+    doc: Names the landmark; else "Pagination".
   getPageHref:
     type: function(number,number->string)
     doc: Page controls become links (FR16).

@@ -145,7 +145,10 @@ props:
   label: {type: text, required: true, doc: Accessible name of the combobox.}
   searchSource: {type: host-data, required: true, doc: Where results come from.}
   value: {type: host-data, required: true, doc: The selected item (controlled).}
-  onChange: {type: callback(host-data), required: true, doc: Called when the selection changes.}
+  onChange:
+    type: callback(host-data)
+    required: true
+    doc: Called when the selection changes.
   placeholder: {type: text, doc: Input placeholder text.}
   hasEntriesOnFocus:
     type: boolean
@@ -178,6 +181,7 @@ props:
   labelTooltip: {type: text, doc: Tooltip text shown on the label.}
   emptySearchText:
     type: content
+    default: No results found
     doc: Content shown when the query matched nothing. Takes a ReactNode, so the dead end can carry a link or a create row. Announced in a polite live region as the text it renders, read from the DOM; aria-hidden parts stay out of both, and content that renders no text announces nothing. null counts as not given, like undefined, and falls through to the default; pass an empty string to render nothing.
   hasAutoFocus: {type: boolean, default: false, doc: Auto-focus the input on mount.}
   size:

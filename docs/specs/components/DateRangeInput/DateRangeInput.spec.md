@@ -160,7 +160,7 @@ outcome:
   announces: [status]
   reachable: when-enabled
   sequential: choices
-  states: [expanded, disabled, busy]
+  states: [expanded, disabled, busy, invalid]
 parts:
   root: {}
   label: {}

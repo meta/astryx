@@ -162,9 +162,11 @@ props:
     doc: Per-item render function for non-interactive presentation content such as labels, icons, descriptions, and shortcut hints. Do not return buttons or links inside the option. Auto-grouping by auxiliaryData.group is preserved. When omitted, renders label text.
   emptySearchText:
     type: content
+    default: No results
     doc: Content shown when a search query returns no results.
   emptyBootstrapText:
     type: content
+    default: Type to search
     doc: Content shown when there is no search query and bootstrap() returns nothing.
   value: {type: string, doc: Controlled selected value for picker mode.}
   onValueChange:

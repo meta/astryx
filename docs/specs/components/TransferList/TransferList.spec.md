@@ -145,7 +145,7 @@ outcome:
   name: visible-label
   reachable: never
   sequential: read-then-actions
-  states: [disabled]
+  states: [disabled, busy]
 parts:
   root: {}
   search: {}
@@ -196,7 +196,7 @@ props:
   searchLabel: {type: string, doc: Accessible label for the shared search field.}
   searchPlaceholder:
     type: string
-    default: Search...
+    default: Search…
     doc: Placeholder shown in the shared search field.
   reorderable:
     type: host-data
