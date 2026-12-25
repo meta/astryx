@@ -279,6 +279,52 @@ describe('MultiSelector', () => {
     expect(onChange).toHaveBeenCalledWith(['Banana']);
   });
 
+  it("reaches an option's action with ArrowRight on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onEdit = vi.fn();
+    render(
+      <MultiSelector
+        label="Labels"
+        options={[
+          {
+            value: 'bug',
+            label: 'Bug',
+            action: (
+              <button type="button" onClick={onEdit}>
+                Edit Bug
+              </button>
+            ),
+          },
+          {value: 'feature', label: 'Feature'},
+        ]}
+        value={[]}
+        onChange={onChange}
+        hasSearch
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Labels/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const dialog = await screen.findByRole('dialog', {name: 'Labels'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.keyboard('{ArrowRight}{Enter}');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("moves focus to search with a character typed on a touch sheet's panel", async () => {
     vi.mocked(window.matchMedia).mockImplementation(query => ({
       matches: query === '(pointer: coarse)',

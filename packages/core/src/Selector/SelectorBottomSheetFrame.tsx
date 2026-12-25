@@ -29,6 +29,8 @@ import {isCoarsePointer} from '../utils/coarsePointer';
 const LIST_KEYS = new Set([
   'ArrowDown',
   'ArrowUp',
+  'ArrowLeft',
+  'ArrowRight',
   'Home',
   'End',
   'PageUp',
