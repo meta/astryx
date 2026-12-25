@@ -1458,8 +1458,6 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
       openFocusFrameRef.current = null;
     }
   }, []);
-  // Releases the browser's pending focus frame when this control unmounts.
-  useEffect(() => cancelOpenFocus, [cancelOpenFocus]);
 
   const handleLayerHide = useCallback(() => {
     cancelOpenFocus();

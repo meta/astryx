@@ -1510,8 +1510,6 @@ export function Selector<T extends SelectorOptionType>(
       openFocusFrameRef.current = null;
     }
   }, []);
-  // Releases the browser's pending focus frame when this control unmounts.
-  useEffect(() => cancelOpenFocus, [cancelOpenFocus]);
 
   // Layer for dropdown positioning
   const handleLayerHide = useCallback(() => {

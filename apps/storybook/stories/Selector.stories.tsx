@@ -208,6 +208,36 @@ export const BottomSheetPresentation: Story = {
 };
 
 /**
+ * A searchable bottom sheet. On a touch screen it opens on the panel, so no
+ * on-screen keyboard covers the list; the search field takes focus when the
+ * person taps it or types.
+ */
+export const SearchableBottomSheet: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | undefined>();
+    return (
+      <Selector
+        label="Fruit"
+        hasSearch
+        options={[
+          'Apple',
+          'Apricot',
+          'Banana',
+          'Blueberry',
+          'Cherry',
+          'Grapefruit',
+          'Mango',
+          'Orange',
+        ]}
+        value={value}
+        onChange={setValue}
+        presentation="bottom-sheet"
+      />
+    );
+  },
+};
+
+/**
  * A bottom sheet whose value is its last option. The sheet's list shows fewer
  * rows than it has, so that option starts below them. The sheet opens with the
  * option scrolled into view.
