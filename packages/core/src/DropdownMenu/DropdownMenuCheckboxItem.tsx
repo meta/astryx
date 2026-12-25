@@ -86,15 +86,9 @@ const styles = stylex.create({
       default: 0,
       '@media (pointer: coarse)': 1,
     },
-    marginInlineStart: {
-      default: 0,
-      '@media (pointer: coarse)': 'auto',
-    },
   },
 });
 
-// Matches the control sizes CheckboxInput uses, so a checkbox reads the same in
-// a menu row as it does in a form.
 export interface DropdownMenuCheckboxItemProps extends Omit<
   BaseProps,
   'onChange' | 'role' | 'aria-checked' | 'tabIndex'
@@ -183,7 +177,6 @@ export function DropdownMenuCheckboxItem({
 }: DropdownMenuCheckboxItemProps) {
   const ctx = useDropdownMenuContext();
   const menuSize = ctx?.menuSize ?? 'md';
-  const controlSize = menuSize === 'sm' ? 'sm' : 'md';
   const CheckboxControl = useIndicator('checkbox');
 
   const handleClick = useCallback(
@@ -225,9 +218,9 @@ export function DropdownMenuCheckboxItem({
         // indicator's control size and moved nothing themeable.
         <CheckboxControl
           state={value ? 'checked' : 'unchecked'}
-          size={controlSize}
+          size="sm"
           isDisabled={isDisabled}
-          xstyle={[styles.marker, menuRowIndicatorFit[controlSize]]}
+          xstyle={[styles.marker, menuRowIndicatorFit.indicator]}
         />
       }
       startContent={

@@ -4,7 +4,7 @@
  * @file BaseTypeahead.test.tsx
  * @input BaseTypeahead and composed public props with synchronous and deferred SearchSources
  * @output Combobox contracts, including source refresh, empty-to-pending red/green coverage,
- *   and pending work that settles after a dismissal
+ *   pending work after dismissal, and a show that waits for the press's release
  * @position Colocated verification for BaseTypeahead
  */
 
@@ -26,7 +26,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import {StrictMode, createRef} from 'react';
+import {StrictMode, createRef, useState} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
@@ -1083,6 +1083,81 @@ describe('BaseTypeahead', () => {
   });
 });
 
+describe('BaseTypeahead press on the field', () => {
+  const source: SearchSource<SearchableItem> = {
+    search: () => [resultItem],
+    bootstrap: () => [resultItem],
+  };
+  const nextFrame = async () =>
+    act(
+      async () =>
+        new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+    );
+
+  it('opens the list after the release, not while the press is held', async () => {
+    render(
+      <BaseTypeahead
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        hasEntriesOnFocus
+        aria-label="Framework"
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.pointerUp(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens after the release when the field re-renders during the press with an inline ref', async () => {
+    function Field() {
+      const [, setFocused] = useState(false);
+      return (
+        <BaseTypeahead
+          ref={() => {}}
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          onFocus={() => setFocused(true)}
+          hasEntriesOnFocus
+          aria-label="Framework"
+        />
+      );
+    }
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    fireEvent.pointerUp(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('drops the show when the press is cancelled', async () => {
+    render(
+      <BaseTypeahead
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        hasEntriesOnFocus
+        aria-label="Framework"
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    fireEvent.pointerCancel(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('BaseTypeahead pending work after a dismissal', () => {
   // A source that cannot abort: every search answers when the test says so.
   function pendingSource() {
@@ -1596,6 +1671,7 @@ describe('BaseTypeahead pending work after a dismissal', () => {
           dismiss: pressEscape,
           open: input => {
             fireEvent.pointerDown(input);
+            fireEvent.pointerUp(input);
             fireEvent.click(input);
           },
         },
