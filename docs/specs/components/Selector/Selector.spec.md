@@ -215,7 +215,7 @@ and examples remain in `Selector.doc.mjs`.
 - **AR2 — Focus follows the active interaction model.** The anchored presentation
   keeps the combobox relationship at the trigger/search control. With
   `hasSearch`, a bottom sheet on a coarse primary pointer initially focuses the
-  sheet panel without first focusing the search input. This applies to explicit
+  sheet panel without first focusing the search input, whether the sheet opens from a tap, Enter or ArrowDown. This applies to explicit
   `bottom-sheet` and to `adaptive` when it resolves to a bottom sheet. The person
   can focus search to enter a query. When typing on the closed trigger opens
   the sheet, search takes focus with the typed query so subsequent characters

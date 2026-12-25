@@ -228,7 +228,7 @@ accessible name, through the Field label's visible marker, or else in a hidden
 carries `aria-required`.
 
 With `hasSearch`, a bottom sheet on a coarse primary pointer initially focuses
-its panel without first focusing the search input. This applies to the built-in
+its panel without first focusing the search input, whether the sheet opens from a tap, Enter or ArrowDown. This applies to the built-in
 trigger and `renderTrigger`, with explicit `bottom-sheet` or `adaptive` resolved
 to a bottom sheet. The person can focus search to enter a query. Without
 `hasSearch`, a bottom sheet initially focuses the listbox; a `renderTrigger`
