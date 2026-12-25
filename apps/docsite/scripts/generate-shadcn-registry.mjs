@@ -67,7 +67,7 @@ class UnpublishedAstryxDependencyError extends Error {
   }
 }
 
-export function readImportSpecifiers(source, fileName) {
+function readImportSpecifiers(source, fileName) {
   const sourceFile = ts.createSourceFile(
     fileName,
     source,

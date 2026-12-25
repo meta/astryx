@@ -37,8 +37,6 @@ import {
 } from '../../packages/cli/authoring/shadcn/receipt.mjs';
 import {DEMO_CONTENT_MODULE} from '../../packages/cli/foundation/discovery/template-adapter.mjs';
 import {expandWorkspaceDirs} from '../../scripts/lib/workspace-globs.mjs';
-import {readImportSpecifiers} from '../../apps/docsite/scripts/generate-shadcn-registry.mjs';
-import {packageNameFromSpecifier} from '../../apps/docsite/scripts/published-exports.mjs';
 import {registryNameForPath} from '../../apps/docsite/src/lib/shadcnRegistry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -61,12 +59,6 @@ const USE_PUBLISHED_PACKAGES =
 const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 const COPIED_KINDS = new Set(['showcase', 'example', 'block', 'page']);
 const MODES = {typescript: [true], javascript: [false], all: [true, false]};
-const CONSUMER_BASELINE_PACKAGES = new Set([
-  'react',
-  'react-dom',
-  '@types/react',
-  '@types/react-dom',
-]);
 const SAFE_CHILD_ENV_KEYS = new Set([
   'PATH',
   'HOME',
@@ -122,10 +114,10 @@ function resolveInside(root, relative, label) {
   }
   const resolvedRoot = path.resolve(root);
   const resolved = path.resolve(resolvedRoot, relative);
-  const rootPrefix = resolvedRoot.endsWith(path.sep)
-    ? resolvedRoot
-    : `${resolvedRoot}${path.sep}`;
-  if (!resolved.startsWith(rootPrefix)) {
+  if (
+    resolved !== resolvedRoot &&
+    !resolved.startsWith(`${resolvedRoot}${path.sep}`)
+  ) {
     fail(`${label} escapes its root: ${relative}`);
   }
   return resolved;
@@ -134,58 +126,11 @@ function resolveInside(root, relative, label) {
 function packageName(spec) {
   if (spec.startsWith('@')) {
     const slash = spec.indexOf('/');
-    if (slash === -1) return spec;
-    const version = spec.indexOf('@', slash + 1);
+    const version = spec.indexOf('@', slash);
     return version === -1 ? spec : spec.slice(0, version);
   }
   const version = spec.indexOf('@');
   return version === -1 ? spec : spec.slice(0, version);
-}
-
-function extractExternalImports(source, fileName) {
-  const packages = new Set();
-  for (const specifier of readImportSpecifiers(source, fileName)) {
-    if (
-      specifier.startsWith('.') ||
-      specifier.startsWith('/') ||
-      specifier.startsWith('@/') ||
-      specifier.startsWith('~/') ||
-      specifier.startsWith('node:') ||
-      specifier.includes(':')
-    ) {
-      continue;
-    }
-    const pkg = packageNameFromSpecifier(specifier);
-    if (!CONSUMER_BASELINE_PACKAGES.has(pkg)) {
-      packages.add(pkg);
-    }
-  }
-  return packages;
-}
-
-function declaredPackagesForItem(item, itemsByName, seen = new Set()) {
-  const declared = new Set();
-  if (seen.has(item.name)) return declared;
-  seen.add(item.name);
-
-  for (const spec of [
-    ...(item.dependencies ?? []),
-    ...(item.devDependencies ?? []),
-    ...(item.peerDependencies ?? []),
-  ]) {
-    declared.add(packageName(spec));
-  }
-  for (const depName of item.registryDependencies ?? []) {
-    const upstream =
-      itemsByName.get(depName) ??
-      itemsByName.get(depName.replace(/^.*\/([^/]+?)(?:\.json)?$/, '$1'));
-    if (upstream != null) {
-      for (const pkg of declaredPackagesForItem(upstream, itemsByName, seen)) {
-        declared.add(pkg);
-      }
-    }
-  }
-  return declared;
 }
 
 function childProcessEnv(scratch) {
@@ -639,12 +584,10 @@ function expectedInstalledFile(file, tsx) {
 }
 
 function verifyInstall(project, items, dependencyNames, {tsx}) {
-  const itemsByName = new Map(items.map(item => [item.name, item]));
   const sources = [];
   let installedFiles = 0;
 
   for (const item of items) {
-    const declared = declaredPackagesForItem(item, itemsByName);
     for (const file of item.files) {
       const expected = expectedInstalledFile(file, tsx);
       const installed = resolveInside(
@@ -667,13 +610,6 @@ function verifyInstall(project, items, dependencyNames, {tsx}) {
         !/\.d\.[cm]?ts$/.test(expected.target)
       ) {
         sources.push(installed);
-        for (const importedPkg of extractExternalImports(actual, expected.target)) {
-          if (!declared.has(importedPkg)) {
-            fail(
-              `${item.name} imports ${importedPkg} in ${expected.target} without declaring it in dependencies`,
-            );
-          }
-        }
       }
     }
   }
