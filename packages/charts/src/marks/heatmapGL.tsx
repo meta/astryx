@@ -602,10 +602,9 @@ export function summarizePairs(
 
 /**
  * One heatmap's hidden text alternative. Within the chart's cell limit it is a
- * table,
- * a row per x category and a column per row category. Above that, a summary
- * stands in. The summary reads only the resolved pairs and counts every other
- * cell missing, so it never builds the grid.
+ * table, a row per x category and a column per row category. Above that, a
+ * summary stands in. The summary reads only the resolved pairs and counts
+ * every other cell missing, so it never builds the grid.
  */
 function HeatmapDataTable({
   data,
