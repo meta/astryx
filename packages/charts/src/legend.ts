@@ -9,6 +9,16 @@
 import {swatchVariantForType} from './ChartSwatch';
 import {DEFAULT_SERIES_COLOR, isUtilityMarkType, type SeriesDef} from './types';
 
+/**
+ * Whether pointing at or focusing a derived legend item inside Chart
+ * highlights its series: `'series'` highlights, `'none'` does not.
+ */
+export type LegendHighlightBehavior = 'series' | 'none';
+
+/** The highlight behavior a legend config that sets none takes. */
+export const DEFAULT_LEGEND_HIGHLIGHT_BEHAVIOR: LegendHighlightBehavior =
+  'series';
+
 export interface LegendItem {
   label: string;
   color: string;

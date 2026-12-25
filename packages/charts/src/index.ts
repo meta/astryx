@@ -9,7 +9,7 @@ export {
   type LegendPosition,
   type LegendAlignment,
 } from './ChartLegend';
-export {type LegendItem} from './legend';
+export {type LegendHighlightBehavior, type LegendItem} from './legend';
 export {
   ChartSwatch,
   swatchVariantForType,
