@@ -71,7 +71,7 @@ export type UseTableColumnSettingsConfig<TColumnKey extends string = string> =
 
 /**
  * Column settings table plugin — filters and reorders columns based on
- * the active column keys.
+ * the active keys and the always-visible columns in the settings metadata.
  *
  * Returns a `TablePlugin` directly (same pattern as `useTableSortable`,
  * `useTableSelection`, etc.).

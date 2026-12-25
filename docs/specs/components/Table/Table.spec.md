@@ -178,6 +178,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Table, Scroll region and observed content box, Header, Body, conditional Footer,
   Row, Column header cell and Cell, and their eight canonical targets.
 - Stable sort/selection/expansion placement and default empty-state composition.
+- Both column-settings hooks include `isAlwaysVisible` keys even when the
+  controlled keys omit them. They preserve the supplied order and insert a
+  missing key after the nearest earlier visible key in the settings list,
+  otherwise before the nearest later one, otherwise at the end. The internal
+  `@astryxdesign/core/internal/table-column-settings` entry shares this rule
+  with the Lab menu through `includeColumnKeys(keys, columns, shouldShow)`.
+  It inserts only missing keys whose metadata passes `shouldShow`.
 - Shared transforms, sequential phase order, named ordering, slot protocol,
   failure isolation and stable plugin-array identity.
 - Canonical key resolution and opt-in validity, row classification, declared

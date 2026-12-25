@@ -67,7 +67,7 @@ export const docs = {
   ],
   usage: {
     description:
-      'Use TableColumnSettingsMenu in the toolbar above a Table when people choose which columns to see. Keep the active keys in your own state, and persist them if people expect their choice to stay. The menu does not reorder columns: it keeps the order in the active keys.',
+      'Use TableColumnSettingsMenu in the toolbar above a Table when people choose which columns to see. Keep the active keys in your own state, and persist them if people expect their choice to stay. The menu preserves the order of shown columns. It inserts a restored column after its nearest earlier visible neighbor in the settings list, otherwise before the nearest later one or at the end.',
     bestPractices: [
       {
         guidance: true,
