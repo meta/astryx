@@ -416,7 +416,8 @@ function calendarDayBounds(
       ),
     };
   } catch {
-    // An unknown zone has no day bounds, so the filter matches no rows.
+    // A failed zone conversion has no day bounds, so the filter matches no
+    // rows instead of throwing from applyFilters during render.
     return null;
   }
 }
@@ -428,6 +429,8 @@ interface PreparedFilter {
   readonly range: CalendarDayBounds | null;
 }
 
+// The field or operator the config lacks matches no rows: callers read null
+// as fail-closed.
 function isDateOnlyFilter(
   fields: ReadonlyArray<PowerSearchField>,
   filter: PowerSearchFilter,
@@ -572,7 +575,7 @@ function matchesFilter(
         }
         return ts >= range.start && ts < range.endExclusive;
       }
-      return true;
+      return false;
     }
 
     case 'enum': {
