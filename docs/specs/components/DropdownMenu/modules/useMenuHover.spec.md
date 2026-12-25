@@ -158,7 +158,7 @@ Consumer migration instructions belong in consumer docs and release notes.
   and one close are ever pending; a newer intent replaces the pending one
   rather than queueing behind it, and nothing pending survives the surface
   unmounting. A trigger left behind by a removed surface cannot open it.
-- **PR2 — Nothing is observed outside the trigger and its surface.** Hover
+- **PR2 — No per-trigger cost outside the trigger and its surface.** Hover
   intent is read from the trigger and the surface, plus, while hover is
   enabled, the shared input stream of the trigger's window (FR13), which keeps
   one window listener however many triggers hold it. A page with many triggers
