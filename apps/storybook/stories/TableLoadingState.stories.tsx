@@ -5,6 +5,7 @@ import {
   Button,
   Table,
   VStack,
+  tableAccessibilityGrid,
   useTableCellPlaceholder,
   useTableErrorBoundary,
   useTableLoadingState,
@@ -85,7 +86,7 @@ function PendingPrices() {
 export const PendingCells: StoryObj = {
   render: () => <PendingPrices />,
 };
-function BadRow() {
+function BadRow({isGrid = false}: {isGrid?: boolean}) {
   const errors = useTableErrorBoundary();
   return (
     <Table
@@ -104,10 +105,15 @@ function BadRow() {
         {key: 'status', header: 'Status'},
       ]}
       idKey="id"
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
+      aria-label={isGrid ? 'Products' : undefined}
       plugins={{errors}}
     />
   );
 }
+export const FailedGridRow: StoryObj = {
+  render: () => <BadRow isGrid />,
+};
 export const FailedRow: StoryObj = {
   render: () => <BadRow />,
 };

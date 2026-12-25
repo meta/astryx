@@ -103,6 +103,26 @@ test('in right-to-left text the end-aligned placeholder line ends at the left', 
   expect(Math.abs(startGap)).toBeLessThanOrEqual(1);
 });
 
+test('a failed grid row keeps the focus ring on its spanning cell', async ({
+  page,
+}) => {
+  await page.goto(storyUrl('core-table-loading-state--failed-grid-row'));
+  const grid = page.getByRole('grid', {name: 'Products'});
+  const rows = grid.locator('tbody > tr');
+  const failed = rows.nth(1);
+  const cell = failed.getByRole('gridcell', {
+    name: "This row couldn't be shown",
+  });
+  await expect(cell).toHaveAttribute('colspan', '2');
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(failed).toBeFocused();
+  await expect(cell).toHaveCSS('box-shadow', /inset.*inset.*inset.*inset/);
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(2)).toBeFocused();
+  await expect(cell).toHaveCSS('box-shadow', 'none');
+});
+
 test('a failed row is as tall as a row of text', async ({page}) => {
   await page.goto(storyUrl('core-table-loading-state--failed-row'));
   const table = page.getByRole('table');

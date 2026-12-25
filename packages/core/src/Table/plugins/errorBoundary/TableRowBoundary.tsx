@@ -23,6 +23,7 @@ import type {
   TableRowBoundaryProps,
   TableRowFallback,
 } from '../../tableFallbacks';
+import {cellRingStyle} from '../accessibility/gridCellRing.stylex';
 import {tableRowErrorProps} from '../../../privateAttributes/tableRowError.stylex';
 
 registerEnglishFallback(english);
@@ -178,6 +179,7 @@ export class TableRowBoundary extends Component<
     return (
       <CellComponent
         colSpan={this.props.cellCount}
+        xstyle={cellRingStyle(0, 1)}
         aria-colindex={this.props.hasColumnPosition ? 1 : undefined}
         {...tableRowErrorProps}>
         <TableRowErrorContent
