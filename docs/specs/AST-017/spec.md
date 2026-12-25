@@ -1733,8 +1733,7 @@ Rejected: a public resolved-calendar hook, because no current Core contract
 defines one.
 
 The same entry gives Charts Core's cached date-time formatter
-(`dateTimeFormatFor`), so Charts' date labels share Core's cache instead of
-keeping their own.
+(`dateTimeFormatFor`) for its time-axis tick text.
 
 ### DEC-34 — A missed unpublished release recuts the same version from main
 

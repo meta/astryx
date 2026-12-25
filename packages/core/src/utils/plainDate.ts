@@ -625,7 +625,7 @@ const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
 
 /**
  * @internal plainDateFormat's formatter cache; not part of the public API.
- * Lab and Charts read it through the `internal/calendar-system` entry.
+ * Lab and Charts reach it only through the `internal/calendar-system` entry.
  */
 export function dateTimeFormatFor(
   locale: Locale,
