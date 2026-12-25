@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/theme-gothic",
-  "version": "0.7.36",
+  "version": "0.7.37",
   "displayName": "Gothic Theme",
   "private": false,
   "description": "Dark-only deep blue-grays with a blackletter display face. Dramatic and editorial, for surfaces that want to be remembered.",
@@ -82,11 +82,11 @@
     "lucide-react": "^1.91.0"
   },
   "peerDependencies": {
-    "@astryxdesign/core": "0.7.36",
+    "@astryxdesign/core": "0.7.37",
     "react": ">=19"
   },
   "devDependencies": {
-    "@astryxdesign/cli": "0.7.36"
+    "@astryxdesign/cli": "0.7.37"
   },
   "module": "./dist/source.mjs"
 }

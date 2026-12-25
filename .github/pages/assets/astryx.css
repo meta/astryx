@@ -830,7 +830,6 @@
   .xrei3je:not(#\#):not(#\#){margin-block:calc(var(--_drawer-header-end-offset) - min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px))}
   .xriqd3n:not(#\#):not(#\#){margin-block:calc(var(--_drawer-header-title-offset) - min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px))}
   .xwb6ti:not(#\#):not(#\#){margin-block:min(0px,calc((1lh - 20px) / 2))}
-  .x7j9i87:not(#\#):not(#\#){margin-block:min(0px,calc((1lh - 24px) / 2))}
   .x10qot8m:not(#\#):not(#\#){margin-block:min(var(--_dialog-header-title-offset),var(--_dialog-header-end-offset),0px)}
   .x76yscr:not(#\#):not(#\#){margin-block:min(var(--_drawer-header-title-offset),var(--_drawer-header-end-offset),0px)}
   .xsq74q5:not(#\#):not(#\#){margin-block:var(--spacing-1)}
@@ -1537,6 +1536,7 @@
   .x1ltkj2j:not(#\#):not(#\#):not(#\#){line-height:var(--text-supporting-leading)}
   .x3ct3a4:not(#\#):not(#\#):not(#\#){list-style-type:none}
   .xule2z1:not(#\#):not(#\#):not(#\#){margin-inline-end:-24px}
+  .x11lt19s:not(#\#):not(#\#):not(#\#){margin-inline-end:-2px}
   .x14z9mp:not(#\#):not(#\#):not(#\#){margin-inline-end:0}
   .x11t971q:not(#\#):not(#\#):not(#\#){margin-inline-end:auto}
   .x1hk914w:not(#\#):not(#\#):not(#\#){margin-inline-end:calc(-1 * (var(--_tab-strip-bleed,0px) + var(--_tab-reach-end)))}
@@ -1562,6 +1562,7 @@
   .xnur1sd:not(#\#):not(#\#):not(#\#){margin-inline-end:var(--spacing-1)}
   .x1pezmd8:not(#\#):not(#\#):not(#\#){margin-inline-end:var(--spacing-2)}
   .x1c9tiao:not(#\#):not(#\#):not(#\#){margin-inline-end:var(--x-marginInlineEnd)}
+  .xe9ewy2:not(#\#):not(#\#):not(#\#){margin-inline-start:-2px}
   .x1qfufaz:not(#\#):not(#\#):not(#\#){margin-inline-start:-8px}
   .x1lziwak:not(#\#):not(#\#):not(#\#){margin-inline-start:0}
   .xvc5jky:not(#\#):not(#\#):not(#\#){margin-inline-start:auto}
