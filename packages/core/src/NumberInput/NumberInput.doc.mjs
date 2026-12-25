@@ -42,6 +42,12 @@ export const docs = {
       required: true,
     },
     {
+      name: 'changeAction',
+      type: '(value: number | null) => void | Promise<void>',
+      description:
+        'Async action fired after onChange, with the proposed number, or null when a clearable field clears. Triggers an optimistic update; while it is pending, the input shows a loading spinner only if the shown value differs from value, so not when onChange stores the value.',
+    },
+    {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: 'Size variant. Without it, takes the surrounding size (from a SizeProvider, ButtonGroup, Toolbar, or InputGroup), else md.',
@@ -92,6 +98,13 @@ export const docs = {
       type: 'string',
       description:
         'Explains why the input is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the input focusable via aria-disabled (the field becomes read-only). Use this instead of wrapping a disabled NumberInput in Tooltip.',
+    },
+    {
+      name: 'isLoading',
+      type: 'boolean',
+      description:
+        'Puts the input in a loading state, showing a spinner and setting aria-busy.',
+      default: 'false',
     },
     {
       name: 'placeholder',
@@ -390,6 +403,12 @@ export const docsZh = {
       required: true,
     },
     {
+      name: 'changeAction',
+      type: '(value: number | null) => void | Promise<void>',
+      description:
+        '在 onChange 之后触发的异步操作，传入建议的数字；可清除的字段清除时传入 null。触发乐观更新；挂起期间，只有显示的值与 value 不同时才显示加载旋转器，因此 onChange 保存新值时不会显示。',
+    },
+    {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
       description: '尺寸变体。未设置时使用外层尺寸（来自 SizeProvider、ButtonGroup、Toolbar 或 InputGroup），否则为 md。',
@@ -432,6 +451,12 @@ export const docsZh = {
       type: 'string',
       description:
         '说明输入框被禁用的原因。与 isDisabled 一起使用时，在悬停/键盘聚焦时显示工具提示，并通过 aria-disabled 保持输入框可聚焦（字段变为只读）。请使用此属性，而不是用 Tooltip 包裹已禁用的 NumberInput。',
+    },
+    {
+      name: 'isLoading',
+      type: 'boolean',
+      description: '使输入框处于加载状态，显示加载指示器并设置 aria-busy。',
+      default: 'false',
     },
     {
       name: 'placeholder',
@@ -776,6 +801,8 @@ export const docsDense = {
     value: 'Current input value.',
     onChange:
       'Callback when a valid text edit commits on blur/Enter, or a step/clear control changes the value.',
+    changeAction:
+      'Async action after onChange w/ the proposed number (null on clear). Optimistic update; spinner while pending only if the shown value differs from value (none when onChange stores it).',
     size: 'Size variant; else surrounding size (SizeProvider/ButtonGroup/Toolbar/InputGroup), else md.',
     isLabelHidden: 'Visually hide label (still accessible to screen readers).',
     description: 'Text between label + input.',
@@ -786,6 +813,7 @@ export const docsDense = {
       'Read-only: value visible + still submits, but not editable. Unlike isDisabled: not dimmed.',
     disabledMessage:
       'Explains why input is disabled. With isDisabled, shows tooltip on hover/focus + keeps input focusable via aria-disabled (field becomes read-only). Use instead of wrapping a disabled NumberInput in Tooltip.',
+    isLoading: 'Loading state w/ spinner+aria-busy.',
     placeholder: 'Placeholder text.',
     labelTooltip: 'Tooltip text in info icon at label end.',
     startIcon: 'Icon at input start; built-in meaning OK, e.g. \'search\' (`astryx docs icons`), or icon component/element.',

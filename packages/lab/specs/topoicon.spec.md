@@ -155,11 +155,17 @@ invariant says otherwise.
     header line, shows only a part of its arc. The part that shows and the
     other edge of the stroke prove the corner, and it then follows the same
     rules as a corner that shows whole.
-  - Softer corners (`k` above 1): radii stay concentric. The two edges of a
-    stroke corner, and other corners with the same arc centre and direction,
-    form one group. Every radius in a group grows by `r·(k − 1)`, or by less
-    when one member has no room on its sides. A sharp inner edge starts from
-    the outer radius less `w`, and is round only above 0.
+  - Softer corners (`k` above 1): radii stay concentric outside the blend. The
+    two edges of a stroke corner, and other corners with the same arc centre
+    and direction, form one group. Every radius in a group grows by
+    `r·(k − 1)`, or by less when one member has no room on its sides. A sharp
+    inner edge starts from the outer radius less `w`, and is round only
+    above 0.
+  - Over a change of `cornerBlend` (0.1) in `k` from 1, a drawn corner becomes
+    its redrawn arc evenly, on both edges of the stroke together. Outside this
+    blend, a redrawn corner is a true arc. A corner that a gap in the ink cuts
+    through keeps its drawn curve down to `cutCornerScale` (0.75), and its
+    blend starts there.
   - Line ends have their own parameter, which does not change corners. A dot
     becomes a square only when line ends are fully square. Circles, domes,
     pill ends and scallops keep their curves.
@@ -252,9 +258,9 @@ Paths are under `packages/lab/src/topoicon/`.
   transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
   modulation, point deltas and the fill morph; `strokeGraph.ts`,
-  `cornerFeatures.ts`, `topology.ts` and `roundness.ts`: the stroke graph, the
-  corners and line ends of a contour, the count of parts and holes, and the
-  roundness morph; `iconSet.ts`, `axes.ts`,
+  `cornerFeatures.ts`, `topology.ts`, `pathBlend.ts` and `roundness.ts`: the
+  stroke graph, the corners and line ends of a contour, the count of parts and
+  holes, the blend of two curves, and the roundness morph; `iconSet.ts`, `axes.ts`,
   `glyphTypes.ts`, `iconCache.ts` and `themeEntries.ts`: icon sets, typed
   axes and the render cache; `colorRoles.ts`, `pixel.ts`, `modifiers.ts`,
   `modifierRaster.ts` and `masterLint.ts`: colour roles, the pixel grid,
@@ -278,14 +284,14 @@ Paths are under `packages/lab/src/topoicon/`.
 
 ## Verification
 
-| Invariant  | Evidence                                                              | Failure signal                                |
-| ---------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`            | A re-encoded exact path or a delta over 0.02u |
-| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                               | An undeclared axis type-checks                |
-| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`          | A closed hole or a clipped variant            |
-| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `roundness.test.ts`        | An unpaired stroke or arcs off one centre     |
-| INV15      | `modifiers.test.ts`                                                   | A sliver next to a knockout                   |
-| INV17      | `pixel.test.ts`                                                       | A lost part or a closed counter               |
-| INV18      | `colorRoles.test.ts`                                                  | An authored role overridden                   |
-| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts` | A part that fuses mid-tween                   |
-| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`        | A titled icon without a name                  |
+| Invariant  | Evidence                                                                            | Failure signal                                |
+| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------- |
+| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`                          | A re-encoded exact path or a delta over 0.02u |
+| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                                             | An undeclared axis type-checks                |
+| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`                        | A closed hole or a clipped variant            |
+| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `pathBlend.test.ts`, `roundness.test.ts` | An unpaired stroke or arcs off one centre     |
+| INV15      | `modifiers.test.ts`                                                                 | A sliver next to a knockout                   |
+| INV17      | `pixel.test.ts`                                                                     | A lost part or a closed counter               |
+| INV18      | `colorRoles.test.ts`                                                                | An authored role overridden                   |
+| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts`               | A part that fuses mid-tween                   |
+| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`                      | A titled icon without a name                  |

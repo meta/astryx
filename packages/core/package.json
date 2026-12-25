@@ -954,6 +954,11 @@
       "types": "./dist/internal/characters.d.ts",
       "default": "./dist/internal/characters.js"
     },
+    "./internal/outside-press": {
+      "source": "./src/internal/outside-press.ts",
+      "types": "./dist/internal/outside-press.d.ts",
+      "default": "./dist/internal/outside-press.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",
