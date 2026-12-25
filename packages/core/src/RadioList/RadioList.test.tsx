@@ -1767,6 +1767,22 @@ describe('RadioList record contract', () => {
     }
   });
 
+  it('reflects a disabled group on the radio-list target as data-disabled (FR9)', () => {
+    const {rerender} = render(
+      <RadioList label="Preference" value="" onChange={() => {}}>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    const group = screen.getByRole('radiogroup');
+    expect(group).not.toHaveAttribute('data-disabled');
+    rerender(
+      <RadioList label="Preference" value="" onChange={() => {}} isDisabled>
+        <RadioListItem label="Option A" value="a" />
+      </RadioList>,
+    );
+    expect(group).toHaveAttribute('data-disabled', 'disabled');
+  });
+
   it('puts the radio-list target with orientation and size on the radiogroup, and the size on every item (FR7, FR9)', () => {
     const {rerender} = render(
       <RadioList label="Preference" value="" onChange={() => {}}>

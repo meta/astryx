@@ -679,7 +679,7 @@
   },
   "EmptyState": {
    "title": "string",
-   "description": "string",
+   "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "actions": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "headingLevel": "1 | 2 | 3 | 4 | 5 | 6",
