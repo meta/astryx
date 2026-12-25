@@ -448,7 +448,7 @@ export const docs = {
             ],
             [
               'Filled keys',
-              "Match the series color and any non-color cue. Draw an 8 × 8 px square with small corners, so the key stays a rounded square in every theme, never a circle. Use the same key in the legend and the tooltip. Use `--radius-data-key` for these corners: it defaults to 2px in Core and doesn't scale with the theme's radius multiplier; `--radius-inner` doesn't fit: it is 4px in the default theme, half the key's width, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
+              "Match the series color and any non-color cue. Draw an 8 × 8 px square with small corners, so the key reads as a rounded square, not a circle. Use the same key in the legend and the tooltip. Use `--radius-data-key` for these corners: it is 2px in Core, which keeps the rounded square, and the theme's radius multiplier doesn't change it. A theme that sets `--radius-data-key` itself changes the keys too. At 4px or more (half the key's width), the keys become circles. `--radius-inner` doesn't fit: it is 4px in the default theme, which makes a circle, and `--radius-inner` through `--radius-page` scale with the theme's radius multiplier. Astryx Charts uses these dimensions for its filled bar keys in legends and tooltips.",
               'Series color',
             ],
             [
