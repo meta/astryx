@@ -13,7 +13,7 @@ import {useEffect, type ReactNode, type RefObject} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Heading} from '../Heading/Heading';
-import {Section} from '../Section/Section';
+import {SectionFrame} from '../Section/SectionFrame';
 import {spacingVars} from '../theme/tokens.stylex';
 
 const styles = stylex.create({
@@ -90,7 +90,7 @@ export function SelectorBottomSheetFrame({
       label={label}
       height="hug"
       purpose="info">
-      <Section paddingBlockStart={4} paddingBlockEnd={0} paddingInline={1}>
+      <SectionFrame paddingBlockStart={4} paddingBlockEnd={0} paddingInline={1}>
         <div {...stylex.props(styles.content)}>
           <Heading level={3} xstyle={styles.heading}>
             {label}
@@ -101,7 +101,7 @@ export function SelectorBottomSheetFrame({
             targetRef={initialFocusRef}
           />
         </div>
-      </Section>
+      </SectionFrame>
     </BottomSheet>
   );
 }
