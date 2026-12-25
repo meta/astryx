@@ -376,8 +376,10 @@ export default defineConfig(
   // (architecture:react-component-runtime INV3), gives a heading its own
   // direction through Core's text-direction rule
   // (architecture:internationalization INV11), shows a shortened axis title
-  // in full in the truncation tooltip that Core's Text uses, and fits an axis
-  // title at whole characters through Core's character splitter.
+  // in full in the truncation tooltip that Core's Text uses, fits an axis
+  // title at whole characters through Core's character splitter, and
+  // translates through Core's component translator, registering the English
+  // of only the keys it names.
   {
     files: ['packages/charts/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: ['**/dist/**'],
@@ -395,6 +397,7 @@ export default defineConfig(
             '@astryxdesign/core/internal/text-direction',
             '@astryxdesign/core/internal/line-clamp',
             '@astryxdesign/core/internal/characters',
+            '@astryxdesign/core/internal/component-translator',
           ],
         },
       ],
