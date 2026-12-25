@@ -79,12 +79,14 @@ Consumer usage lives in `NumberInput.doc.mjs`.
   and keyboard stepping remain unchanged under `spec:AST-017` FR3's numeric-stepper
   presentation rule; `entryErrorBehavior` is additive (FR14, `spec:AST-117`);
   an unfinished draft shows no rejection, a draft that does not parse stays on
-  blur while a form still posts the committed number (FR6), and a rejection
+  blur while a form still posts the committed number, or the proposed number
+  while a `changeAction` is pending (FR6), and a rejection
   shows a message (FR15, FR16): an accessibility behavior fix that ships in a
   patch (`spec:AST-017` FR53, `spec:AST-118`); `onEntryErrorChange` is additive
 - Controlled/uncontrolled behavior: controlled only; `value` (`number`, `null`,
   or `undefined`) is the committed value, and NumberInput keeps only an
-  uncommitted text draft of its own
+  uncommitted text draft of its own and, while a `changeAction` is pending, the
+  proposed number (FR6)
 - Migration decision: no caller source or configuration migration; numeric
   input functionality remains available through direct entry and keyboard
   stepping, and the stepper aids show under a fine pointer and hide under a
@@ -183,7 +185,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   range check (`min` rounded up and `max` rounded down when integer-only) →
   clamp → commit if changed.
 - **ORD2 — Step.** Current number (the draft if valid; an emptied draft steps
-  from empty, FR4; otherwise `value`) → next grid position → round to the finer
+  from empty, FR4; otherwise `value`, or the proposed number while a
+  `changeAction` is pending, FR6) → next grid position → round to the finer
   of the step's and the grid start's precision → clamp → integer check.
 - **ORD3 — Availability.** Disabled, then read-only, then editable.
 
