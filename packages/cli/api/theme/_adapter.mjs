@@ -49,7 +49,10 @@ import {
   resolveThemeImports,
   themePackageDir,
 } from '../../foundation/discovery/theme-imports.mjs';
-import {themeModuleFontStylesheets} from '../../foundation/discovery/theme-module-fonts.mjs';
+import {
+  fontFallbackWayOut,
+  themeModuleFontStylesheets,
+} from '../../foundation/discovery/theme-module-fonts.mjs';
 import {
   findThemeProject,
   editorThemeRecord,
@@ -1236,6 +1239,12 @@ async function writeThemeApp(
     configured: true,
   };
   const resolved = resolveRecordedThemes(finalState, available);
+  // Only an add of the slug that records the fallback checks it: `theme
+  // use`, `theme remove` and adding another theme stay open, so the way out
+  // is never blocked; doctor fails the fallback meanwhile.
+  if (action === 'add') {
+    refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state);
+  }
   let prepared;
   try {
     prepared = planThemeAppWrite(finalState, themes, defaultSlug, resolved);
@@ -1455,31 +1464,26 @@ function unknownThemeSuggestions(slug, available, cwd, pkg) {
 }
 
 /**
- * Refuse `--no-fonts` for a theme whose own module imports a stylesheet that
- * declares `@font-face`: leaving the font stylesheet out of the app module
- * would not stop those fonts loading, and doctor would report the fallback.
- * @param {string} slug
- * @param {string} owner
- * @param {ReturnType<typeof readAppThemeState>} state
- * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme[]} available
+ * Refuse a record that keeps a system-font fallback for a theme whose own
+ * module imports a stylesheet that loads a font: leaving the font stylesheet
+ * out of the app module would not stop those fonts loading, and doctor
+ * would report the fallback. Every add of that slug runs it, so a re-add
+ * from another package, or a re-add after the package was upgraded, is
+ * checked too.
+ * @param {ReturnType<typeof resolveRecordedThemes>} resolved
+ * @param {string[]} noFonts
+ * @param {string} slug the theme this add names
+ * @param {ReturnType<typeof readAppThemeState>} state the record before the write
  */
-function refuseNoFontsForSelfLoadingModule(slug, owner, state, available) {
-  const [resolved] = resolveRecordedThemes(
-    {...state, themes: {[slug]: owner}},
-    available,
-  );
-  const loaded = resolved?.moduleFile
-    ? themeModuleFontStylesheets(resolved.moduleFile)
-    : [];
+function refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state) {
+  const theme = resolved.find(entry => entry.slug === slug);
+  if (!theme || !noFonts.includes(slug) || !theme.moduleFile) return;
+  const loaded = themeModuleFontStylesheets(theme.moduleFile);
   if (loaded.length === 0) return;
+  const wayOut = fontFallbackWayOut(state, slug);
   throw new AstryxError(
-    `Theme "${slug}" from ${owner} loads its own fonts: its module ${resolved.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which declares @font-face. --no-fonts cannot leave those fonts out, so it is refused. Add the theme without --no-fonts, or ask the maintainers of ${owner} for a module that does not import its fonts.`,
-    [
-      {
-        name: formatCliCommand(`theme add ${slug}`, state.projectDir),
-        reason: 'add the theme with its fonts',
-      },
-    ],
+    `Theme "${slug}" from ${theme.owner} loads its own fonts: its module ${theme.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which loads ${[...new Set(loaded.flatMap(entry => entry.families))].join(', ')}. --no-fonts cannot leave those fonts out, so the system-font fallback is refused. Add the theme with its fonts (${wayOut.map(command => `\`${command}\``).join(', then ')}), or ask the maintainers of ${theme.owner} for a module that does not import its fonts.`,
+    [{name: wayOut[0], reason: 'start dropping the fallback'}],
     ERROR_CODES.ERR_THEME_INVALID,
   );
 }
@@ -1539,9 +1543,6 @@ async function addThemeToAppLocked(slug, cwd, options) {
     }
   }
   const themes = {...state.themes, [match.slug]: owner};
-  if (options.noFonts) {
-    refuseNoFontsForSelfLoadingModule(match.slug, owner, state, available);
-  }
   const noFonts = new Set(state.noFonts ?? []);
   const hadNoFonts = noFonts.has(match.slug);
   if (options.noFonts) noFonts.add(match.slug);

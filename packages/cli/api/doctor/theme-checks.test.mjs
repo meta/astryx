@@ -1990,6 +1990,58 @@ describe('app-theme doctor checks', () => {
     expect(checks.some(item => item.status === 'fail')).toBe(false);
   });
 
+  it('check 9 fails a recorded fallback whose module came to import its own fonts, naming the package and the way out', async () => {
+    const {dir} = await fixture(
+      [
+        {
+          slug: 'neutral',
+          fontFamily: 'Figtree',
+          fontCss:
+            '@import url("https://fonts.googleapis.com/css2?family=Figtree");\n',
+        },
+      ],
+      {noFonts: true},
+    );
+    // An upgrade of the package makes its module import the font stylesheet.
+    const built = path.join(dir, 'node_modules/@acme/themes/dist/neutral.js');
+    fs.writeFileSync(
+      built,
+      `import './neutral.fonts.css';\n${fs.readFileSync(built, 'utf-8')}`,
+    );
+
+    const result = check(await checkAppThemes(dir), 'theme-fonts');
+    expect(result.status).toBe('fail');
+    expect(result.message).toContain('neutral from @acme/themes');
+    expect(result.fix).toContain('theme remove neutral');
+    expect(result.fix).toContain('theme add neutral');
+  });
+
+  it('check 9 names the way out for a default theme beside another: another default first, then back', async () => {
+    const {dir} = await fixture(
+      [
+        {
+          slug: 'neutral',
+          fontFamily: 'Figtree',
+          fontCss:
+            '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+        },
+        {slug: 'ocean'},
+      ],
+      {noFonts: true},
+    );
+    const built = path.join(dir, 'node_modules/@acme/themes/dist/neutral.js');
+    fs.writeFileSync(
+      built,
+      `import './neutral.fonts.css';\n${fs.readFileSync(built, 'utf-8')}`,
+    );
+
+    const result = check(await checkAppThemes(dir), 'theme-fonts');
+    expect(result.status).toBe('fail');
+    expect(result.fix).toMatch(
+      /theme use ocean.*theme remove neutral.*theme add neutral.*theme use neutral/s,
+    );
+  });
+
   it('check 9 reports an intentional system-font fallback as passing', async () => {
     const {dir} = await fixture(
       [

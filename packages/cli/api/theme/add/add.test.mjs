@@ -256,6 +256,97 @@ describe('themeAdd', () => {
     );
   });
 
+  it.each([
+    [
+      'a font service through @import',
+      '@import url("https://fonts.googleapis.com/css2?family=Figtree");\n',
+    ],
+    [
+      '@font-face reached through a CSS @import',
+      '@import "./neutral.faces.css";\n',
+    ],
+  ])(
+    'refuses --no-fonts when the stylesheet the module imports loads %s',
+    async (_, fontCss) => {
+      installTheme('neutral', '@acme/themes', {
+        fontCss,
+        moduleImports: "import './neutral.fonts.css';\n",
+      });
+      fs.writeFileSync(
+        path.join(tmpDir, 'node_modules/@acme/themes/dist/neutral.faces.css'),
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+      );
+
+      await expect(
+        themeAdd('neutral', {
+          cwd: tmpDir,
+          package: '@acme/themes',
+          noFonts: true,
+        }),
+      ).rejects.toMatchObject({
+        code: 'ERR_THEME_INVALID',
+        message: expect.stringContaining('@acme/themes'),
+      });
+    },
+  );
+
+  it('re-checks a kept fallback when the slug is added again from another package', async () => {
+    installTheme('neutral', '@acme/themes', {
+      fontCss:
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+    });
+    await themeAdd('neutral', {
+      cwd: tmpDir,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    installTheme('neutral', '@other/themes', {
+      fontCss:
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+      moduleImports: "import './neutral.fonts.css';\n",
+    });
+    const moduleFile = path.join(tmpDir, 'src/astryx-themes.ts');
+    const before = fs.readFileSync(moduleFile, 'utf-8');
+
+    await expect(
+      themeAdd('neutral', {cwd: tmpDir, package: '@other/themes'}),
+    ).rejects.toMatchObject({
+      code: 'ERR_THEME_INVALID',
+      message: expect.stringContaining('@other/themes'),
+    });
+    expect(fs.readFileSync(moduleFile, 'utf-8')).toBe(before);
+  });
+
+  it('keeps adding another theme open while a recorded fallback loads its fonts after an upgrade', async () => {
+    installTheme('neutral', '@acme/themes', {
+      fontCss:
+        '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+    });
+    await themeAdd('neutral', {
+      cwd: tmpDir,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    const built = path.join(
+      tmpDir,
+      'node_modules/@acme/themes/dist/neutral.js',
+    );
+    fs.writeFileSync(
+      built,
+      `import './neutral.fonts.css';\n${fs.readFileSync(built, 'utf-8')}`,
+    );
+    installTheme('stone', '@stone/themes');
+
+    const result = await themeAdd('stone', {
+      cwd: tmpDir,
+      package: '@stone/themes',
+    });
+    expect(result.data.themes.map(theme => theme.slug)).toEqual([
+      'neutral',
+      'stone',
+    ]);
+  });
+
   it('accepts --no-fonts when the theme module imports only stylesheets without @font-face', async () => {
     installTheme('neutral', '@acme/themes', {
       fontCss:

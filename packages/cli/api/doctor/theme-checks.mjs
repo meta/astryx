@@ -67,6 +67,10 @@ import {
 } from '../../foundation/env/package-manager.mjs';
 import {logger} from '../logger.mjs';
 import {stylesheetLinkHrefs} from './built-checks.mjs';
+import {
+  fontFallbackWayOut,
+  themeModuleFontStylesheets,
+} from '../../foundation/discovery/theme-module-fonts.mjs';
 
 /** @typedef {import('./doctor.mjs').DoctorCheck} DoctorCheck */
 /** @typedef {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme} DiscoveredTheme */
@@ -2216,6 +2220,8 @@ export async function checkAppThemes(cwd) {
   const unreadFontWarnings = [];
   const missingFontWarnings = [];
   const intentionalFontFallbacks = [];
+  /** Recorded fallbacks whose module loads its own fonts (AST-050 FR11 item 9). */
+  const selfLoadingFallbacks = [];
   const noFonts = new Set(state.noFonts ?? []);
   let generatedImports = null;
   try {
@@ -2271,6 +2277,13 @@ export async function checkAppThemes(cwd) {
     const files = [theme.moduleFile];
     if (availableTheme) {
       files.push(path.join(availableTheme.sourceDir, availableTheme.entry));
+    }
+    if (noFonts.has(theme.slug)) {
+      const loaded = themeModuleFontStylesheets(theme.moduleFile);
+      if (loaded.length > 0) {
+        selfLoadingFallbacks.push({theme, loaded});
+        continue;
+      }
     }
     const named = namedThemeFonts(files);
     if (named.size === 0) continue;
@@ -2401,51 +2414,70 @@ export async function checkAppThemes(cwd) {
           message:
             'Could not prove font loading until every added theme resolves.',
         }
-      : fontFailures.length > 0
+      : selfLoadingFallbacks.length > 0
         ? {
             id: 'theme-fonts',
             label: 'Theme font loading',
             status: 'fail',
-            message: `Named font families have no proven loader (${fontFailures
-              .map(problem => `${problem.theme.slug}: ${problem.message}`)
-              .join('; ')}).`,
-            fix: `${nextFontRecipe && fontFailures.some(problem => problem.theme.source === 'local') ? `${nextFontRecipe}. Otherwise: ` : ''}${
-              fontInstall.line &&
-              fontInstall.coversAll &&
-              fontFailures.every(f => f.missing)
-                ? `Install the packages that load them (${fontInstall.line})`
-                : `Add the missing font stylesheet export or local <slug>.fonts.css${fontInstall.line ? ` (${fontInstall.line} installs the packages that load the open fonts among them)` : ''}`
-            }, then ${fontFailures
-              .map(problem =>
-                refreshThemeCommand(
-                  state.projectDir,
-                  run,
-                  available,
-                  problem.theme.slug,
-                  problem.theme.owner,
-                ),
+            message: `A recorded system-font fallback still loads fonts, because the theme's own module imports them (${selfLoadingFallbacks
+              .map(
+                ({theme, loaded}) =>
+                  `${theme.slug} from ${theme.owner}: ${loaded.map(entry => entry.specifier).join(', ')}`,
               )
-              .join(' ')}`,
+              .join('; ')}).`,
+            fix: `Drop the fallback and add the theme with its fonts: ${selfLoadingFallbacks
+              .map(({theme}) =>
+                fontFallbackWayOut(state, theme.slug)
+                  .map(command => `\`${command}\``)
+                  .join(', then '),
+              )
+              .join('; ')}.`,
           }
-        : fontWarningMessages.length > 0
+        : fontFailures.length > 0
           ? {
               id: 'theme-fonts',
               label: 'Theme font loading',
-              status: 'warn',
-              message: [
-                ...fontWarningMessages,
-                ...(fontFallbackMessage ? [fontFallbackMessage] : []),
-              ].join(' '),
-              fix: fontWarningFixes.join(' '),
+              status: 'fail',
+              message: `Named font families have no proven loader (${fontFailures
+                .map(problem => `${problem.theme.slug}: ${problem.message}`)
+                .join('; ')}).`,
+              fix: `${nextFontRecipe && fontFailures.some(problem => problem.theme.source === 'local') ? `${nextFontRecipe}. Otherwise: ` : ''}${
+                fontInstall.line &&
+                fontInstall.coversAll &&
+                fontFailures.every(f => f.missing)
+                  ? `Install the packages that load them (${fontInstall.line})`
+                  : `Add the missing font stylesheet export or local <slug>.fonts.css${fontInstall.line ? ` (${fontInstall.line} installs the packages that load the open fonts among them)` : ''}`
+              }, then ${fontFailures
+                .map(problem =>
+                  refreshThemeCommand(
+                    state.projectDir,
+                    run,
+                    available,
+                    problem.theme.slug,
+                    problem.theme.owner,
+                  ),
+                )
+                .join(' ')}`,
             }
-          : {
-              id: 'theme-fonts',
-              label: 'Theme font loading',
-              status: 'pass',
-              message:
-                fontFallbackMessage ??
-                'Every named non-system font is loaded by an @font-face rule or a font service URL that names it.',
-            },
+          : fontWarningMessages.length > 0
+            ? {
+                id: 'theme-fonts',
+                label: 'Theme font loading',
+                status: 'warn',
+                message: [
+                  ...fontWarningMessages,
+                  ...(fontFallbackMessage ? [fontFallbackMessage] : []),
+                ].join(' '),
+                fix: fontWarningFixes.join(' '),
+              }
+            : {
+                id: 'theme-fonts',
+                label: 'Theme font loading',
+                status: 'pass',
+                message:
+                  fontFallbackMessage ??
+                  'Every named non-system font is loaded by an @font-face rule or a font service URL that names it.',
+              },
   );
 
   const globalBySelector = new Map();

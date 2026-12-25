@@ -4,13 +4,16 @@
  * @file Fonts a built theme module loads itself.
  *
  * A theme module can import stylesheets for their side effects. When one of
- * those stylesheets declares an `@font-face` rule, the module loads fonts on
- * its own, whatever the generated app module imports. The module is read,
- * never run: only its static imports count, so a dynamic import, a script, or
- * an import through another JavaScript module is not seen.
+ * those stylesheets loads a font family (an `@font-face` rule or a font
+ * service, also through its own `@import`s, read as the theme build's font
+ * reader reads them), the module loads fonts on its own, whatever the
+ * generated app module imports. The module is read, never run: only its
+ * static imports count, so a dynamic import, a script, or an import through
+ * another JavaScript module is not seen.
  *
  * @input A built theme module file
- * @output The stylesheets it statically imports that declare `@font-face`
+ * @output The stylesheets it statically imports that load a font family, and
+ *   the commands that drop a recorded system-font fallback for it
  * @position packages/cli/foundation/discovery — shared theme inspection
  */
 
@@ -18,9 +21,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {babelParse} from '../runtime/lazy-dependencies.mjs';
 import {resolvePackageModule} from './module-exports.mjs';
-
-const FONT_FACE = /@font-face\b/iu;
-const CSS_COMMENT = /\/\*[\s\S]*?\*\//gu;
+import {stylesheetFontFamilies} from '../fonts/font-stylesheet.mjs';
+import {formatCliCommand} from '../env/package-manager.mjs';
 
 /**
  * The file a stylesheet import names from the module that writes it.
@@ -41,11 +43,11 @@ function resolveStylesheet(specifier, moduleFile) {
 }
 
 /**
- * The stylesheets a theme module statically imports that declare an
- * `@font-face` rule, in import order. An unreadable or unparsable module
- * gives none: it loads nothing this reader can show.
+ * The stylesheets a theme module statically imports that load a font
+ * family, in import order, each with the families it loads. An unreadable
+ * or unparsable module gives none: it loads nothing this reader can show.
  * @param {string} moduleFile
- * @returns {Array<{specifier: string, file: string}>}
+ * @returns {Array<{specifier: string, file: string, families: string[]}>}
  */
 export function themeModuleFontStylesheets(moduleFile) {
   /** @type {any} */
@@ -58,7 +60,7 @@ export function themeModuleFontStylesheets(moduleFile) {
   } catch {
     return [];
   }
-  /** @type {Array<{specifier: string, file: string}>} */
+  /** @type {Array<{specifier: string, file: string, families: string[]}>} */
   const found = [];
   for (const node of ast.program.body) {
     if (node.type !== 'ImportDeclaration' || node.importKind === 'type') {
@@ -72,15 +74,35 @@ export function themeModuleFontStylesheets(moduleFile) {
     }
     const file = resolveStylesheet(specifier, moduleFile);
     if (!file) continue;
-    let css;
-    try {
-      css = fs.readFileSync(file, 'utf-8');
-    } catch {
-      continue;
-    }
-    if (FONT_FACE.test(css.replace(CSS_COMMENT, ''))) {
-      found.push({specifier, file});
-    }
+    const families = [...stylesheetFontFamilies(file)];
+    if (families.length > 0) found.push({specifier, file, families});
   }
   return found;
+}
+
+/**
+ * The commands that drop a theme's recorded system-font fallback and add it
+ * again with its fonts, in order. A default theme beside others is not
+ * removed while it is the default, so another theme becomes the default
+ * first and the theme is made the default again at the end; the only theme
+ * is removed and added as it is, and a theme not added yet is just added.
+ * @param {{themes: Record<string, string>, defaultSlug: string | null, projectDir: string}} state
+ * @param {string} slug
+ * @returns {string[]}
+ */
+export function fontFallbackWayOut(state, slug) {
+  const run = (/** @type {string} */ command) =>
+    formatCliCommand(command, state.projectDir);
+  // A theme not added yet needs only an add without the flag.
+  if (!Object.hasOwn(state.themes, slug)) return [run(`theme add ${slug}`)];
+  const other = Object.keys(state.themes).find(name => name !== slug);
+  if (state.defaultSlug === slug && other) {
+    return [
+      run(`theme use ${other}`),
+      run(`theme remove ${slug}`),
+      run(`theme add ${slug}`),
+      run(`theme use ${slug}`),
+    ];
+  }
+  return [run(`theme remove ${slug}`), run(`theme add ${slug}`)];
 }
