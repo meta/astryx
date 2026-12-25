@@ -62,6 +62,7 @@ import {
 } from '../../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
+import {DUPLICATE_PROVIDER} from '../../../foundation/integrations/validate-contributions.mjs';
 import {AstryxError} from '../../error.mjs';
 import {logger} from '../../logger.mjs';
 import {
@@ -470,7 +471,7 @@ function regenerationErrors(outcomes, protection, cwd) {
  * report nothing changed while the files it lists remain modified
  * (spec:AST-040 FR7).
  *
- * @param {{from: string, to: string, agentDocsVersion: string, codemods: number, integrations: string[], sourcePathFound: boolean, cwd: string, changedFiles: string[], transformsApplied: number, protectedRows: Array<{file: string, codemod: string, reason: string, declaration: string, generated: boolean, command?: string}>, outcomes?: import('../_adapter.mjs').CodemodOutcomeRecord[], errors: Array<{file: string, codemod: string, error: string}>, declinedRows?: Array<{file: string, codemod: string, location?: string, reason: string}>, errorCode: string, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null, registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary}} facts
+ * @param {{from: string, to: string, agentDocsVersion: string, codemods: number, integrations: string[], sourcePathFound: boolean, cwd: string, changedFiles: string[], transformsApplied: number, protectedRows: Array<{file: string, codemod: string, reason: string, declaration: string, generated: boolean, command?: string}>, outcomes?: import('../_adapter.mjs').CodemodOutcomeRecord[], errors: Array<{file: string, codemod: string, error: string}>, declinedRows?: Array<{file: string, codemod: string, location?: string, reason: string}>, errorCode: string, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null, issues?: import('../upgrade.type.mjs').SkippedIntegrationIssue[], registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary}} facts
  * @returns {import('../upgrade.type.mjs').UpgradeRunResponse['data']}
  */
 function stoppedReceipt({
@@ -489,6 +490,7 @@ function stoppedReceipt({
   declinedRows = [],
   errorCode,
   cliBehindCore,
+  issues = [],
   registryCompositions,
 }) {
   const protectedFiles = summarizeProtectedFiles(protectedRows);
@@ -530,6 +532,7 @@ function stoppedReceipt({
     errors,
     ...(registryCompositions ? {registryCompositions} : {}),
     ...(cliBehindCore ? {cliBehindCore} : {}),
+    ...(issues.length > 0 ? {issues} : {}),
   });
 }
 
@@ -918,11 +921,21 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   // programmatic/--json callers, i.e. the silent logger).
   await warnIntegrationIssues(integrations, {iconSets});
 
+  /** @type {import('../upgrade.type.mjs').SkippedIntegrationIssue[]} */
+  const issues = [];
   const integrationVersionGroups = await selectIntegrationCodemodsFor(
     integrations,
     currentVersion,
     targetVersion,
+    issues,
   );
+  for (const issue of issues) {
+    // The nudge above already prints a provider conflict in full.
+    if (issue.code === DUPLICATE_PROVIDER) continue;
+    logger.warn(
+      `Warning: skipped the codemods of ${issue.package}: ${issue.message}`,
+    );
+  }
   const hasIntegrationCodemods = integrationVersionGroups.some(
     g => g.codemods.length > 0,
   );
@@ -954,6 +967,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       agentDocs,
       ...(registryResult ? {registryCompositions: registryResult.summary} : {}),
       cliBehindCore,
+      issues,
     });
   }
 
@@ -1009,6 +1023,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     // machine consumer can tell "nothing needed changing" from "nothing was
     // ever read" — the human text says so via the runner's own error line.
     sourcePathFound,
+    ...(issues.length > 0 ? {issues} : {}),
   };
 
   let integrationResult = null;
@@ -1147,6 +1162,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
             ],
             errorCode: ERROR_CODES.ERR_CODEMOD_FAILED,
             cliBehindCore,
+            issues,
             ...(registryResult
               ? {registryCompositions: registryResult.summary}
               : {}),
@@ -1220,6 +1236,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
         ],
         errorCode: err.code,
         cliBehindCore,
+        issues,
         ...(registryResult
           ? {registryCompositions: registryResult.summary}
           : {}),
@@ -1389,6 +1406,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     protectedFiles.length === 0 &&
     declinedCandidates.length === 0 &&
     finalOutcomes.length === 0 &&
+    issues.length === 0 &&
     !cliBehindCore
   ) {
     logUpToDate({silent: logger.silent});
