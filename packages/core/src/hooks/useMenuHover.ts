@@ -501,6 +501,11 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
           }
           stationaryCleanupRef.current?.();
           stationaryCleanupRef.current = null;
+          // A surface opened another way while the mouse was still keeps its
+          // own provenance: the move does not make it hover-opened.
+          if (prevIsOpenRef.current) {
+            return;
+          }
           startHoverOpen();
         };
         hoverRoot.addEventListener('pointermove', onMove);
