@@ -11,6 +11,7 @@
  *   active keys through the state shared with the Table plugin
  */
 
+import type {ReactElement} from 'react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -21,10 +22,7 @@ import {
 } from '@astryxdesign/core/DropdownMenu';
 import {useAnnounce} from '@astryxdesign/core/hooks';
 import {useTranslator} from '@astryxdesign/core/i18n';
-import type {
-  ColumnSettingsOption,
-  UseTableColumnSettingsStateReturn,
-} from '@astryxdesign/core/Table';
+import type {UseTableColumnSettingsStateReturn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {includeColumnKeys} from '@astryxdesign/core/internal/table-column-settings';
 
@@ -118,11 +116,12 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
   const canShowAll = shownCount < totalCount;
   const canHideAll = countShown(hideAllKeys) < shownCount;
 
-  const renderColumn = (column: ColumnSettingsOption<TColumnKey>) => {
+  const sections = new Map<string | undefined, ReactElement[]>();
+  for (const column of columns) {
     const isActive = activeSet.has(column.key);
     const isAlwaysVisible = !state.isColumnToggleable(column.key);
     const isLastShown = isActive && shownCount === 1;
-    return (
+    const item = (
       <DropdownMenuCheckboxItem
         key={column.key}
         label={column.label}
@@ -148,18 +147,11 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
         }}
       />
     );
-  };
-
-  const sections = new Map<
-    string | undefined,
-    ColumnSettingsOption<TColumnKey>[]
-  >();
-  for (const column of columns) {
     const section = sections.get(column.group);
     if (section == null) {
-      sections.set(column.group, [column]);
+      sections.set(column.group, [item]);
     } else {
-      section.push(column);
+      section.push(item);
     }
   }
 
@@ -176,10 +168,10 @@ export function TableColumnSettingsMenu<TColumnKey extends string = string>({
       }>
       {Array.from(sections, ([group, sectionColumns]) =>
         group == null ? (
-          sectionColumns.map(renderColumn)
+          sectionColumns
         ) : (
           <DropdownMenuGroup key={group} title={group}>
-            {sectionColumns.map(renderColumn)}
+            {sectionColumns}
           </DropdownMenuGroup>
         ),
       )}

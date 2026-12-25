@@ -19,8 +19,8 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useCallback, useMemo, useRef} from 'react';
-import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
+import {useCallback, useMemo} from 'react';
+import {useCommittedRef} from '../../../hooks/useCommittedRef';
 import {includeRequiredColumnKeys} from './includeRequiredColumnKeys';
 import type {ColumnSettingsOption} from './useTableColumnSettings';
 
@@ -179,13 +179,7 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     [config.activeColumnKeys, columns],
   );
 
-  // Keep config in a ref so callbacks always read the latest version.
-  const configRef = useRef(config);
-  // Syncs configRef with the committed render. A render that React discards,
-  // as a suspended transition does, must not leave its config behind.
-  useIsomorphicLayoutEffect(() => {
-    configRef.current = config;
-  });
+  const configRef = useCommittedRef(config);
 
   const activeSet = useMemo(
     () => new Set(activeColumnKeys),
