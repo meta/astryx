@@ -207,3 +207,15 @@ export const ChartSeriesHighlightContext =
     null,
   );
 ChartSeriesHighlightContext.displayName = 'ChartSeriesHighlightContext';
+
+/**
+ * True only around the legend Chart renders from its `legend` prop, so that
+ * legend alone reports input; a ChartLegend a caller renders inside Chart
+ * stays a plain list. Package-private.
+ */
+export const ChartBuiltInLegendContext = createSharedContext<boolean>(
+  'ChartBuiltInLegendContext',
+  1,
+  false,
+);
+ChartBuiltInLegendContext.displayName = 'ChartBuiltInLegendContext';

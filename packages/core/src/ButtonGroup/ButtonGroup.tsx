@@ -140,6 +140,7 @@ const MEMBER_SELECTOR = 'button, a[href], [tabindex]';
 const keepDisabledGroupStop = oneTabStopAmong(
   MEMBER_SELECTOR,
   '[role="group"], [popover]',
+  {keepsDisabledStop: true},
 );
 
 /**

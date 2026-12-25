@@ -46,6 +46,15 @@ export const docs = {
           'Entries render as items in a localized Chart legend list. Each visible label supplies the series name while its swatch stays hidden from assistive technology.',
       },
       {
+        name: 'Series highlight input',
+        category: 'Keyboard',
+        criterion: '2.1.1 Keyboard; 2.4.7 Focus Visible',
+        requirement: 'Built in',
+        states: ['Inside Chart, derived items'],
+        description:
+          'Inside Chart, a derived legend with two or more items, on a chart with no heatmap, highlights a series while its item is hovered or has keyboard focus. The items form one tab stop: arrow keys move between them, Home and End jump to the ends, and Escape clears the highlight. Each item keeps its list item role and is named by its label. A click, Enter, Space or a tap does nothing.',
+      },
+      {
         name: 'Chart alternative',
         category: 'Content',
         criterion: '1.1.1 Non-text Content',
@@ -104,6 +113,13 @@ export const docs = {
       description:
         'Logical placement used by Chart and the legend orientation: top and bottom are horizontal; start and end are vertical.',
       default: "'bottom'",
+    },
+    {
+      name: 'highlightBehavior',
+      type: "'series' | 'none'",
+      description:
+        "Inside Chart, whether hovering or keyboard-focusing a derived legend item highlights its series: 'series' dims the other series, 'none' turns that off. It applies to a derived legend with two or more items on a chart with no heatmap; caller-supplied items never highlight. A ChartLegend outside Chart ignores it.",
+      default: "'series'",
     },
     {
       name: 'alignment',

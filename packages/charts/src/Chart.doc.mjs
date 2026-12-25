@@ -225,7 +225,7 @@ export const docs = {
       name: 'legend',
       type: 'boolean | ChartLegendProps',
       description:
-        'Set true for a derived bottom legend, or pass items, position, and alignment. The derived legend shows primary series that share a label, a color and a key shape as one item.',
+        'Set true for a derived bottom legend, or pass items, position, alignment, and highlightBehavior. The derived legend shows primary series that share a label, a color and a key shape as one item. With two or more derived items on a chart with no heatmap, hovering or keyboard-focusing an item highlights its series and dims the others; set highlightBehavior to none to turn that off.',
       default: 'false',
     },
     {

@@ -57,9 +57,10 @@ import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {ChartLegend, type ChartLegendProps} from './ChartLegend';
-import {deriveLegendEntries} from './legend';
+import {DEFAULT_LEGEND_HIGHLIGHT_BEHAVIOR, deriveLegendEntries} from './legend';
 import {swatchVariantForType} from './ChartSwatch';
 import {
+  ChartBuiltInLegendContext,
   ChartSeriesHighlightContext,
   createSeriesHighlightStore,
   type HighlightItem,
@@ -767,18 +768,24 @@ export function Chart({
   const legendEntries =
     legendConfig && !legendConfig.items ? deriveLegendEntries(series) : null;
   const legendElement = legendConfig ? (
-    <ChartLegend
-      items={legendConfig.items ?? legendEntries?.map(entry => entry.item)}
-      position={legendConfig.position}
-      alignment={legendConfig.alignment}
-    />
+    <ChartBuiltInLegendContext.Provider value>
+      <ChartLegend
+        items={legendConfig.items ?? legendEntries?.map(entry => entry.item)}
+        position={legendConfig.position}
+        alignment={legendConfig.alignment}
+      />
+    </ChartBuiltInLegendContext.Provider>
   ) : null;
 
   // ─── Series highlight ─────────────────────────────────────────────────
   // The built-in derived legend sets it, from two items up, on a chart with
-  // no heatmap. An item's key is what it shows: its label, color and key
-  // shape, which no other item shares. JSON keeps any label text apart.
+  // no heatmap, unless the legend turns it off. An item's key is what it
+  // shows: its label, color and key shape, which no other item shares. JSON
+  // keeps any label text apart.
+  const highlightBehavior =
+    legendConfig?.highlightBehavior ?? DEFAULT_LEGEND_HIGHLIGHT_BEHAVIOR;
   const highlightItems: HighlightItem[] | null =
+    highlightBehavior === 'series' &&
     legendEntries &&
     legendEntries.length >= 2 &&
     !series.some(s => s.type === 'heatmapGL')
