@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 import {describe, it, expect} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {AvatarGroup} from './AvatarGroup';
 import {AvatarGroupOverflow} from './AvatarGroupOverflow';
@@ -92,6 +92,24 @@ describe('AvatarGroup', () => {
 });
 
 describe('AvatarGroup — roving focus + keyboard hint', () => {
+  it('keeps the tab stop on the first avatar when script focuses another', () => {
+    render(
+      <AvatarGroup>
+        <Avatar name="Alice" href="/alice" />
+        <Avatar name="Bob" href="/bob" />
+      </AvatarGroup>,
+    );
+    act(() => screen.getByRole('link', {name: 'Bob'}).focus());
+    expect(screen.getByRole('link', {name: 'Alice'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    expect(screen.getByRole('link', {name: 'Bob'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
   it('is a single tab stop over interactive avatars (one tabindex=0, rest -1)', () => {
     render(
       <AvatarGroup>
