@@ -8,13 +8,11 @@
  * @output `useReorderModeHintLayer`: reorder mode's hint layer. It shows
  *   anchored to the handle while an item is in the mode. An Escape that
  *   reaches the shared dismissal stack ends the mode
- * @position Used by ReorderModeHint.tsx, so the hint component holds no
- *   Effect
+ * @position Used by ReorderModeHint.tsx, whose content ref anchors the hint
  */
 
 import {useCallback, useRef} from 'react';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useLayer, type ContextLayerReturn} from '../Layer/useLayer';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 
@@ -34,27 +32,28 @@ export interface ReorderModeHintLayer {
 export function useReorderModeHintLayer(
   target: HTMLElement | null,
   onDone: () => void,
+  onHintElement?: (element: HTMLElement | null) => void,
 ): ReorderModeHintLayer {
   const layer = useLayer({mode: 'context'});
-  // The latest layer handle, for the Effect below, which re-runs only when
-  // the mode's item changes.
-  const layerRef = useCommittedRef(layer);
   const hintRef = useRef<HTMLElement | null>(null);
-  // Effect: synchronizes the hint's popover in the top layer with the item
-  // in reorder mode. Not a callback, ref callback or CSS because the session
-  // changes the mode outside React, and the popover attaches after its content.
-  useIsomorphicLayoutEffect(() => {
-    if (target == null) {
-      return undefined;
-    }
-    const shown = layerRef.current;
-    shown.ref(target);
-    shown.show();
-    return () => {
-      shown.hide();
-      shown.ref(null);
-    };
-  }, [target]);
+  const onHint = useCommittedRef(onHintElement);
+  const {ref, show, hide} = layer;
+  // The content mounts with the mode. useLayer also accepts a show before
+  // the popover's own ref attaches and replays it at that attachment.
+  const setHintElement = useCallback(
+    (element: HTMLElement | null) => {
+      hintRef.current = element;
+      onHint.current?.(element);
+      if (element != null && target != null) {
+        ref(target);
+        show();
+      } else {
+        hide();
+        ref(null);
+      }
+    },
+    [target, ref, show, hide, onHint],
+  );
   // The shared dismissal stack. While the hint is up, an Escape that reaches
   // the stack, with the focus in the hint, ends reorder mode. A layer below
   // it, such as a Dialog, stays open. The handle claims its own Escape first.
@@ -63,8 +62,5 @@ export function useReorderModeHintLayer(
     onDismiss: onDone,
     getContainer: () => hintRef.current,
   });
-  const setHintElement = useCallback((element: HTMLElement | null) => {
-    hintRef.current = element;
-  }, []);
   return {layer, setHintElement};
 }

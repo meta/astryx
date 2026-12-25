@@ -46,5 +46,6 @@ export {
   markReordering,
   reorderingHandleStyles,
 } from '../privateAttributes/reordering.stylex';
+export {focusForLastInputTemporarily} from '../utils/focusReturn';
 export {getNodeText} from '../utils/getNodeText';
 export type {EdgeAutoscroll} from '../utils/edgeAutoscroll';

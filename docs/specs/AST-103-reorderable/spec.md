@@ -307,7 +307,7 @@ const {detach} = reorderable.attach(listElement, {
   not supported; `attach` warns in development and leaves its handles unwired
   while it is there, whether it was there at `attach` or moved there later.
   `attach` drives List's reorder engine: it reuses the
-  engine's session registry (`mountSession`), its strings (`messagesFrom` and
+  engine's session registry (`mountSession`), its strings (`reorderMessagesFrom` and
   `ReorderMessages`), and its hint (`ListReorderModeHint`), so plain elements
   and List share one engine. A move
   commits when `items()` reports the new order after `onReorder`: `attach`

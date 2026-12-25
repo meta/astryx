@@ -8,8 +8,7 @@
  *   (utils/edgeAutoscroll.ts)
  * @position Read by List's reorder session (List/listReorderEngine.tsx), and
  *   by Lab collections through `@astryxdesign/core/internal/reorder-mode`,
- *   with
- *   `autoscrollStep` (List/reorderModel.ts) for each tick's distance
+ *   with `autoscrollStep` (List/reorderModel.ts) for each tick's distance
  */
 
 import {motionNow} from '../utils/rowMotion';

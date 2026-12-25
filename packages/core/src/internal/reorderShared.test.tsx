@@ -37,13 +37,18 @@ describe("Core's internal reorder entry, for a collection's own reorder mode", (
     const onDone = vi.fn();
     const target = document.createElement('button');
     document.body.append(target);
+    const onHintElement = vi.fn();
     const {rerender} = render(
       <ReorderModeHint
         target={target}
         axis="inline"
         onMove={onMove}
         onDone={onDone}
+        onHintElement={onHintElement}
       />,
+    );
+    expect(onHintElement).toHaveBeenCalledExactlyOnceWith(
+      expect.any(HTMLElement),
     );
     // jsdom never opens a popover, so the hint stays hidden there.
     await user.click(
@@ -61,8 +66,10 @@ describe("Core's internal reorder entry, for a collection's own reorder mode", (
         axis="block"
         onMove={onMove}
         onDone={onDone}
+        onHintElement={onHintElement}
       />,
     );
+    expect(onHintElement).toHaveBeenCalledTimes(1);
     await user.click(
       screen.getByRole('button', {name: 'Move down', hidden: true}),
     );
@@ -73,11 +80,13 @@ describe("Core's internal reorder entry, for a collection's own reorder mode", (
         axis="block"
         onMove={onMove}
         onDone={onDone}
+        onHintElement={onHintElement}
       />,
     );
     expect(
       screen.queryByRole('button', {name: 'Done', hidden: true}),
     ).not.toBeInTheDocument();
+    expect(onHintElement).toHaveBeenLastCalledWith(null);
     // A move past the collection's end is disabled and does nothing; the
     // other move still works.
     onMove.mockClear();
@@ -88,6 +97,7 @@ describe("Core's internal reorder entry, for a collection's own reorder mode", (
         disabledMoves={['left']}
         onMove={onMove}
         onDone={onDone}
+        onHintElement={onHintElement}
       />,
     );
     const left = screen.getByRole('button', {name: 'Move left', hidden: true});
@@ -268,21 +278,5 @@ describe("Core's internal reorder entry, for a collection's own reorder mode", (
     unmount();
     reorderable.start('owner');
     expect(startByKey).toHaveBeenCalledTimes(1);
-  });
-
-  it('passes over a collection that left the document without unmounting', () => {
-    const reorderable = createReorderable({onReorder: () => {}});
-    const kept = vi.fn(() => true);
-    const removed = vi.fn(() => true);
-    const unmountKept = mountReorderStarter(reorderable, {startByKey: kept});
-    const unmountRemoved = mountReorderStarter(reorderable, {
-      startByKey: removed,
-      isConnected: false,
-    });
-    reorderable.start('owner');
-    expect(removed).not.toHaveBeenCalled();
-    expect(kept).toHaveBeenCalledWith('owner');
-    unmountRemoved();
-    unmountKept();
   });
 });

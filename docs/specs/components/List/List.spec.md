@@ -139,7 +139,9 @@ Consumer migration instructions belong in consumer docs and release notes.
     `paintedBackground`;
   - its drag mark, `markReordering` and `clearReordering`, under which a
     handle styled with `reorderingHandleStyles` shows the grabbing cursor;
-  - the text it names an item's handle by, `getNodeText`.
+  - the text it names an item's handle by, `getNodeText`;
+  - `focusForLastInputTemporarily`, which restores focus when a handle goes
+    and removes a temporary Tab index once focus leaves its replacement.
 
   `mountReorderStarter`, in `@astryxdesign/core/internal/reorder`, lets the
   object's `start(key)` reach that collection (`spec:AST-103` FR4a).

@@ -151,7 +151,11 @@ export function ReorderModeHint({
   onHintElement,
 }: ReorderModeHintProps): ReactNode {
   const t = useComponentTranslator();
-  const {layer, setHintElement} = useReorderModeHintLayer(target, onDone);
+  const {layer, setHintElement} = useReorderModeHintLayer(
+    target,
+    onDone,
+    onHintElement,
+  );
   const [back, forward]: ReadonlyArray<ReorderHintMove> =
     axis === 'block' ? ['up', 'down'] : ['left', 'right'];
   const moves = (
@@ -182,10 +186,7 @@ export function ReorderModeHint({
     layer,
     target == null ? null : (
       <span
-        ref={element => {
-          setHintElement(element);
-          onHintElement?.(element);
-        }}
+        ref={setHintElement}
         {...stylex.props(
           anchoredHintStyles.keys,
           // Half the keys' gap is each button's touch room toward the next.
