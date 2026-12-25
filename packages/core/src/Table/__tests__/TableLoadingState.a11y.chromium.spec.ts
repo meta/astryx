@@ -6,8 +6,8 @@
  * @input The built Table loading-state stories, in Chromium
  * @output Evidence that placeholder rows are hidden from the accessibility
  *   tree, that the table is busy, that a placeholder row is as tall as a row
- *   of text, and that the line follows its column's alignment in both
- *   reading directions
+ *   of text, that the line follows its column's alignment in both reading
+ *   directions, and that a failed row is as tall as a row of text
  * @position Real-engine proof for the placeholder rows; jsdom has no layout
  */
 
@@ -101,4 +101,37 @@ test('in right-to-left text the end-aligned placeholder line ends at the left', 
   expect(direction).toBe('rtl');
   expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   expect(Math.abs(startGap)).toBeLessThanOrEqual(1);
+});
+
+test('a failed grid row keeps the focus ring on its spanning cell', async ({
+  page,
+}) => {
+  await page.goto(storyUrl('core-table-loading-state--failed-grid-row'));
+  const grid = page.getByRole('grid', {name: 'Products'});
+  const rows = grid.locator('tbody > tr');
+  const failed = rows.nth(1);
+  const cell = failed.getByRole('gridcell', {
+    name: "This row couldn't be shown",
+  });
+  await expect(cell).toHaveAttribute('colspan', '2');
+  await rows.first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(failed).toBeFocused();
+  await expect(cell).toHaveCSS('box-shadow', /inset.*inset.*inset.*inset/);
+  await page.keyboard.press('ArrowDown');
+  await expect(rows.nth(2)).toBeFocused();
+  await expect(cell).toHaveCSS('box-shadow', 'none');
+});
+
+test('a failed row is as tall as a row of text', async ({page}) => {
+  await page.goto(storyUrl('core-table-loading-state--failed-row'));
+  const table = page.getByRole('table');
+  await expect(table.getByText("This row couldn't be shown")).toBeVisible();
+  const heights = await table
+    .locator('tbody > tr')
+    .evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
+  expect(heights.length).toBeGreaterThan(1);
+  for (const height of heights) {
+    expect(Math.abs(height - heights[0])).toBeLessThanOrEqual(0.5);
+  }
 });

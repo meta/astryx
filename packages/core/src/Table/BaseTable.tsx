@@ -93,6 +93,7 @@ import {internByIdentity} from './internByIdentity';
 import {
   resolveTableFallbacks,
   type TableCellFallbackInTable,
+  type TableRowFallback,
 } from './tableFallbacks';
 import {
   readsRowCount,
@@ -429,6 +430,7 @@ interface TableRowProps<T extends Record<string, unknown>> {
   onRowFocus?: (key: string | number, focusTarget?: HTMLElement) => void;
   onRowBlur?: () => void;
   cellFallback?: TableCellFallbackInTable;
+  rowFallback?: TableRowFallback;
 }
 
 /**
@@ -453,6 +455,7 @@ function TableRowInner<T extends Record<string, unknown>>({
   onRowFocus,
   onRowBlur,
   cellFallback,
+  rowFallback,
 }: TableRowProps<T>): ReactElement {
   // Only mounted rows build a row context.
   const context = useMemo<TableRowContext>(
@@ -487,10 +490,26 @@ function TableRowInner<T extends Record<string, unknown>>({
       cellFallback={cellFallback}
     />
   );
-  const cells =
+  const mountedCells =
     columnLayout == null
       ? columns.map(renderCell)
       : columnLayout.mapColumns(columns, renderCell);
+  // The error boundary sits inside the row element, so a failed row keeps its
+  // key, attributes and the row state other plugins add.
+  const cells =
+    rowFallback == null ? (
+      mountedCells
+    ) : (
+      <rowFallback.Boundary
+        fallback={rowFallback}
+        item={item}
+        columns={columns}
+        cellCount={columnLayout?.cellCount ?? columns.length}
+        hasColumnPosition={columnLayout != null}
+        CellComponent={CellComponent}>
+        {mountedCells}
+      </rowFallback.Boundary>
+    );
 
   // Apply plugin transforms for row (with pre-rendered children).
   // Seed `aria-rowindex` (when the table opts into ARIA row indexing) as a
@@ -600,7 +619,8 @@ function areRowPropsEqual<T extends Record<string, unknown>>(
     prevProps.columnLayout !== nextProps.columnLayout ||
     prevProps.onRowFocus !== nextProps.onRowFocus ||
     prevProps.onRowBlur !== nextProps.onRowBlur ||
-    prevProps.cellFallback !== nextProps.cellFallback
+    prevProps.cellFallback !== nextProps.cellFallback ||
+    prevProps.rowFallback !== nextProps.rowFallback
   ) {
     return false;
   }
@@ -1013,6 +1033,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           },
     [cellFallbackDeclared, dataColumnKeys],
   );
+  const rowFallback = dataFallbacks?.row;
   // While any admitted source may load more rows, the total is unknown.
   const hasMoreRows = isLoadingAdmitted && (loadingSnapshot & 2) === 2;
 
@@ -1398,6 +1419,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
                                   : undefined
                             }
                             cellFallback={cellFallback}
+                            rowFallback={rowFallback}
                           />
                         </TableRowPlacementContext>,
                       );
