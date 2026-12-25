@@ -31,12 +31,19 @@ export interface TooltipSeriesValue {
    * result, or the chart's default text.
    */
   formattedValue: string;
+  /**
+   * The series' stack name, as written, on a row of a bar series in a grouped
+   * stack: a bar `group` whose shown bar series use two or more `stack` names.
+   * Absent on every other row.
+   */
+  stack?: string;
 }
 
 /**
  * Build the ordered list of tooltip rows for a given hovered datum.
  * Skips utility marks, series that read no data key, and any series the
- * layout couldn't resolve. Each row's text uses its own series' format.
+ * layout couldn't resolve. Each row's text uses its own series' format, and a
+ * row of a series in `stacks` carries that series' stack name.
  *
  * Pure / synchronous — safe to memoize on the caller.
  */
@@ -45,6 +52,7 @@ export function deriveTooltipSeriesValues(
   datum: Record<string, unknown> | undefined,
   resolvedKeys: ReadonlySet<string>,
   textContext: ValueTextContext,
+  stacks?: ReadonlyMap<SeriesDef, string>,
 ): TooltipSeriesValue[] {
   if (!datum) {
     return [];
@@ -59,6 +67,7 @@ export function deriveTooltipSeriesValues(
       continue;
     }
     const value = datum[s.dataKeys[0]];
+    const stack = stacks?.get(s);
     out.push({
       key: s.key,
       label: s.label ?? s.key,
@@ -68,6 +77,7 @@ export function deriveTooltipSeriesValues(
       type: s.type,
       value,
       formattedValue: formatValueText(value, s.formatValue, textContext),
+      ...(stack != null && {stack}),
     });
   }
   return out;
