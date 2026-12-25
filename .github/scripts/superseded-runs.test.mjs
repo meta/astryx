@@ -27,6 +27,7 @@ import {describe, expect, it, vi} from 'vitest';
 import yaml from 'yaml';
 
 import {ungated} from './ci-pr-gate.mjs';
+import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const read = file => yaml.parse(fs.readFileSync(path.join(root, file), 'utf8'));
@@ -422,7 +423,7 @@ describe('the superseded-runs action', () => {
  */
 function evaluate(
   condition,
-  {github, needs, steps = {}, jobNeeds = [], cancelled},
+  {github, needs, steps = {}, jobNeeds = [], cancelled, env = {WITHHELD: ''}},
 ) {
   const expression = String(condition)
     .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
@@ -441,6 +442,7 @@ function evaluate(
       'needs',
       'steps',
       'inputs',
+      'env',
       'always',
       'cancelled',
       'success',
@@ -454,6 +456,7 @@ function evaluate(
       all,
       new Proxy(steps, {get: (target, key) => target[key] ?? {outputs: {}}}),
       {},
+      env,
       () => true,
       () => cancelled,
       () => succeeded && !cancelled,
@@ -482,6 +485,24 @@ const github = ({fork = false} = {}) => ({
   },
 });
 
+/** An expression's value (not its truth) for the same context as `evaluate`. */
+function value(expression, {github, needs}) {
+  const source = String(expression)
+    .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+    .replace(/\.labels\.\*\.name/g, '.labels.map(l => l.name)')
+    .replace(/needs\.([a-z][a-z0-9-]*)/g, 'needs["$1"]')
+    .replace(/(?<=\w)''(?=\w)/g, "\\'");
+  const all = new Proxy(needs, {
+    get: (target, key) => target[key] ?? {result: 'success', outputs: {}},
+  });
+  return Function(
+    'github',
+    'needs',
+    'contains',
+    `return (${source});`,
+  )(github, all, (list, item) => list.includes(item));
+}
+
 /**
  * The conclusion a required context reaches in a superseded run: room failed
  * at its superseded stop, so every job behind it without its own status rule
@@ -507,8 +528,19 @@ function conclusion(id, {fork, cancelled, rerunFailed, headNow = 'old'}) {
   const context = {github: github({fork}), needs, steps, cancelled};
   if (!evaluate(job.if, {...context, jobNeeds: job.needs ?? []}))
     return cancelled ? 'cancelled' : 'skipped';
+  // A run that does not run its suites reports the job under another name,
+  // so the required context gets no result at all from it.
+  const withheld = value(job.env?.WITHHELD ?? "''", context);
+  if (withheld !== '') return 'waiting';
+  context.env = {WITHHELD: ''};
   for (const step of job.steps) {
     if (step.if != null && !evaluate(step.if, context)) continue;
+    // A checkout succeeds on its first try.
+    if (
+      step.id != null &&
+      String(step.uses ?? '').startsWith('actions/checkout@')
+    )
+      steps[step.id] = {outcome: 'success', outputs: {}};
     // The head check reads the pull request's head as it is now.
     if (step.uses?.endsWith('/.github/actions/superseded-runs'))
       steps[step.id] = {
@@ -522,16 +554,17 @@ function conclusion(id, {fork, cancelled, rerunFailed, headNow = 'old'}) {
 describe('a superseded run in ci.yml', () => {
   it('room reads the head first and stops before it takes room', () => {
     const {room} = ci.jobs;
-    const names = room.steps.map(step => step.name);
+    const steps = withoutCheckoutRetries(room.steps);
+    const names = steps.map(step => step.name);
     expect(names.indexOf("Check the pull request's head")).toBe(1);
     expect(names.indexOf('Stop for a superseded head')).toBe(2);
     expect(names.indexOf('Stop for a superseded head')).toBeLessThan(
       names.indexOf('Wait for room under the CI ceiling'),
     );
-    const check = room.steps[1];
+    const check = steps[1];
     expect(check.uses).toBe('./.ci-admission/.github/actions/superseded-runs');
     expect(check.with).toEqual({rule: 'newest-run'});
-    expect(room.steps[2].if).toBe("steps.head.outputs.superseded == 'true'");
+    expect(steps[2].if).toBe("steps.head.outputs.superseded == 'true'");
     expect(room.outputs.superseded).toBe(
       '${{ steps.head.outputs.superseded }}',
     );
@@ -552,7 +585,9 @@ describe('a superseded run in ci.yml', () => {
       'pull-requests': 'read',
     });
     expect(job.steps.at(-1).with).toEqual({cancel: true});
-    expect(job['runs-on']).toBe('ubuntu-slim');
+    expect(job['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(job['timeout-minutes']).toBeLessThanOrEqual(5);
     // Its own failure fails no other job: it is not required, no job needs
     // it, and a skip (a fork's run) blocks nothing.
@@ -588,8 +623,9 @@ describe('a superseded run in ci.yml', () => {
         const verdict = conclusion(id, state);
         expect(verdict, id).not.toBe('success');
         expect(verdict, id).not.toBe('skipped');
-        if (!state.cancelled)
-          expect(verdict, id).toBe('failure: Stop for a superseded head');
+        // The job reports under its waiting name, never as the required
+        // context, so that head stays expected.
+        if (!state.cancelled) expect(verdict, id).toBe('waiting');
       }
     },
   );

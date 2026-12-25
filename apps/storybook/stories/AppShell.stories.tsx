@@ -24,6 +24,7 @@ import {
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {StackItem} from '@astryxdesign/core/Stack';
 import * as stylex from '@stylexjs/stylex';
 import {
   HomeIcon,
@@ -64,6 +65,9 @@ const styles = stylex.create({
     display: 'flex',
     flexDirection: 'column' as const,
     gap: 32,
+  },
+  barSearch: {
+    width: 240,
   },
 });
 
@@ -330,6 +334,55 @@ export const TopNavWithSideNav: Story = {
   ),
 };
 
+function FocusModeDemo() {
+  const [isFocusMode, setIsFocusMode] = useState(false);
+  return (
+    <AppShell
+      contentPadding={6}
+      topNav={<AppTopNav />}
+      sideNav={<SideNavWithoutHeader />}
+      hiddenRegions={isFocusMode ? ['topNav', 'sideNav'] : undefined}>
+      <Button
+        label={isFocusMode ? 'Exit focus mode' : 'Focus mode'}
+        onClick={() => setIsFocusMode(!isFocusMode)}
+      />
+      <MockContent />
+    </AppShell>
+  );
+}
+
+/**
+ * Focus mode: `hiddenRegions` hides the top nav and the side nav. They slide
+ * out by their edges as the content takes their space, in one motion, and
+ * keep their state. The exit control lives in the content.
+ */
+export const FocusMode: Story = {
+  render: () => <FocusModeDemo />,
+};
+
+function SectionFocusModeDemo() {
+  const [isHidden, setIsHidden] = useState(false);
+  return (
+    <AppShell
+      variant="section"
+      contentPadding={6}
+      topNav={<AppTopNav />}
+      sideNav={<SideNavWithoutHeader />}
+      hiddenRegions={isHidden ? ['sideNav'] : undefined}>
+      <Button
+        label={isHidden ? 'Show side nav' : 'Hide side nav'}
+        onClick={() => setIsHidden(!isHidden)}
+      />
+      <MockContent />
+    </AppShell>
+  );
+}
+
+/** The section variant's side nav divider goes with the hidden side nav. */
+export const HiddenSideNavSection: Story = {
+  render: () => <SectionFocusModeDemo />,
+};
+
 /** The end controls of a product header: report a bug, notifications, profile. */
 function ProductHeaderControls() {
   return (
@@ -395,6 +448,44 @@ export const LongTextHeadingOnMobile: Story = {
           label="Main navigation"
           heading="Northwind Internal Usage Analytics"
           endContent={<ProductHeaderControls />}
+        />
+      }
+      sideNav={<SideNavWithoutHeader />}>
+      <MockContent />
+    </AppShell>
+  ),
+};
+
+/**
+ * A search field and three end controls on a phone. The field asks for 240px
+ * but may narrow. The heading yields first, then the field narrows, so the end
+ * controls and the menu toggle keep their size and stay inside the bar.
+ */
+export const SearchInEndContentOnMobile: Story = {
+  globals: {viewport: {value: 'mobile1', isRotated: false}},
+  render: () => (
+    <AppShell
+      contentPadding={6}
+      topNav={
+        <TopNav
+          label="Main navigation"
+          heading="Northwind"
+          endContent={
+            <>
+              <StackItem size="fill" xstyle={styles.barSearch}>
+                <TextInput
+                  label="Search"
+                  isLabelHidden
+                  size="sm"
+                  width="100%"
+                  placeholder="Search files and commands"
+                  value=""
+                  onChange={() => {}}
+                />
+              </StackItem>
+              <ProductHeaderControls />
+            </>
+          }
         />
       }
       sideNav={<SideNavWithoutHeader />}>

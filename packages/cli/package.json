@@ -1,6 +1,6 @@
 {
   "name": "@astryxdesign/cli",
-  "version": "0.7.17",
+  "version": "0.7.36",
   "displayName": "CLI",
   "description": "The Astryx CLI: scaffold projects, browse templates, generate themes, and get agent-ready docs from the command line.",
   "author": "Meta Open Source",
@@ -90,7 +90,6 @@
     "authoring",
     "foundation",
     "host",
-    "scripts/postinstall.mjs",
     "CHANGELOG.md",
     "!**/*.test.*",
     "!**/*.spec.js",
@@ -108,7 +107,6 @@
   ],
   "scripts": {
     "astryx": "node clients/cli/bin/astryx.mjs",
-    "postinstall": "node scripts/postinstall.mjs",
     "test": "cd ../.. && vitest run packages/cli",
     "test:watch": "cd ../.. && vitest packages/cli",
     "typecheck": "pnpm typecheck:template-docs && pnpm typecheck:strict",
@@ -120,28 +118,29 @@
     "generate:build-id": "node scripts/generate-build-id.mjs",
     "readme": "node scripts/generate-cli-readme.mjs",
     "readme:check": "node scripts/generate-cli-readme.mjs --check",
-    "postpack": "node scripts/generate-template-components.mjs --clean && node scripts/generate-component-list.mjs --clean && node scripts/generate-stored-docs.mjs --clean && node scripts/generate-command-list.mjs --clean && node scripts/generate-self-audit.mjs --clean && node scripts/generate-docs-routes.mjs --clean && node scripts/generate-manifest.mjs --clean && node scripts/generate-search-catalog.mjs --clean && node scripts/generate-build-id.mjs --clean",
-    "prepack": "pnpm sync:api-types && node scripts/generate-template-components.mjs && node scripts/generate-component-list.mjs && node scripts/generate-stored-docs.mjs && node scripts/generate-command-list.mjs && node scripts/generate-self-audit.mjs && node scripts/generate-docs-routes.mjs && node scripts/generate-manifest.mjs && node scripts/generate-search-catalog.mjs && node scripts/generate-build-id.mjs"
+    "postpack": "node scripts/generate-template-components.mjs --clean && node scripts/generate-component-list.mjs --clean && node scripts/generate-stored-docs.mjs --clean && node scripts/generate-command-list.mjs --clean && node scripts/generate-self-audit.mjs --clean && node scripts/generate-docs-routes.mjs --clean && node scripts/generate-manifest.mjs --clean && node scripts/generate-search-catalog.mjs --clean && node scripts/generate-official-packages.mjs --clean && node scripts/generate-build-id.mjs --clean",
+    "prepack": "node ../../scripts/generate-cli-palette-engine.mjs && node ../../scripts/generate-swatch-colors.mjs && pnpm sync:api-types && node scripts/generate-official-packages.mjs && node scripts/generate-template-components.mjs && node scripts/generate-component-list.mjs && node scripts/generate-stored-docs.mjs && node scripts/generate-command-list.mjs && node scripts/generate-self-audit.mjs && node scripts/generate-docs-routes.mjs && node scripts/generate-manifest.mjs && node scripts/generate-search-catalog.mjs && node scripts/generate-build-id.mjs"
   },
   "dependencies": {
     "@babel/core": "7.29.7",
-    "@babel/parser": "7.29.8",
+    "@babel/parser": "7.29.17",
     "@babel/plugin-transform-react-jsx": "7.29.7",
     "@babel/plugin-transform-typescript": "7.29.7",
-    "@babel/types": "7.29.8",
-    "@csstools/css-syntax-patches-for-csstree": "1.1.6",
+    "@babel/types": "7.29.17",
+    "@csstools/css-syntax-patches-for-csstree": "1.1.17",
     "@stylexjs/babel-plugin": "catalog:",
     "ast-types": "0.16.3",
     "commander": "^12.1.0",
     "css-tree": "3.2.1",
-    "globals": "17.14.0",
-    "ignore": "^7.0.14",
+    "esbuild-wasm": "catalog:",
+    "globals": "17.15.0",
+    "ignore": "^7.0.17",
     "jiti": "^2.7.0",
-    "jscodeshift": "^17.4.0",
+    "jscodeshift": "^17.4.1",
     "linkedom": "^0.18.15",
     "node-diff3": "3.2.1",
-    "postcss": "^8.5.23",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss": "^8.5.35",
+    "postcss-selector-parser": "^7.2.1",
     "recast": "0.23.21",
     "zod": "^4.6.7"
   },
@@ -158,10 +157,11 @@
     "@astryxdesign/core": "*",
     "@astryxdesign/lab": "*",
     "@astryxdesign/theme-neutral": "*",
+    "@astryxdesign/template-icons": "*",
     "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "catalog:",
     "@types/babel__core": "^7.20.5",
-    "lucide-react": "^1.66.0",
-    "recharts": "^3.10.1"
+    "lucide-react": "^1.91.0",
+    "recharts": "^3.11.3"
   }
 }

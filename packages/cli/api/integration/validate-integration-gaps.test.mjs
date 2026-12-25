@@ -36,6 +36,22 @@ import {REPO_ROOT} from '../../test-utils/repo-root.mjs';
 // here, while the file is collected, so no test carries it.
 await warmIntegrationChecks();
 
+// Whether the disk the fixtures sit on finds a file under another letter
+// case, as macOS and Windows disks do by default. The cases about a doc and
+// its source that differ only in case expect Linux's disk, where the two do
+// not pair; validate-integration-case-disk.test.mjs covers the other disk.
+const CASE_INSENSITIVE_DISK = (() => {
+  const probe = fs.mkdtempSync(path.join(REPO_ROOT, '.astryx-case-probe-'));
+  try {
+    fs.writeFileSync(path.join(probe, 'a'), '');
+    return fs.existsSync(path.join(probe, 'A'));
+  } finally {
+    fs.rmSync(probe, {recursive: true, force: true});
+  }
+})();
+const PAIRS_ON_THIS_DISK =
+  'the disk pairs them here; validate-integration-case-disk.test.mjs covers it';
+
 let tmpDir;
 let copies = 0;
 
@@ -122,6 +138,15 @@ function follow(dir, {move = [], write = {}, remove = []}) {
 /** @param {string} dir */
 async function issuesOf(dir) {
   return (await validateLocalIntegration(dir)).issues;
+}
+
+/**
+ * The notes validate prints beside its issues for a package.
+ * @param {string} dir
+ * @returns {Promise<Array<{code: string, message: string, next?: boolean}>>}
+ */
+async function notesOf(dir) {
+  return (await validateLocalIntegration(dir)).notes ?? [];
 }
 
 /**
@@ -1042,7 +1067,8 @@ describe('component doc files', () => {
     expect(await allOf(fixed)).toEqual([]);
   });
 
-  it('gives one finding for a doc whose name differs from its source only in case', async () => {
+  it('gives one finding for a doc whose name differs from its source only in case', async context => {
+    context.skip(CASE_INSENSITIVE_DISK, PAIRS_ON_THIS_DISK);
     const dir = writePackage({
       [MANIFEST]: manifest({components: './components'}),
       'components/Acmewidget.doc.mjs': componentDoc('AcmeWidget'),
@@ -1283,7 +1309,8 @@ describe('a theme folder with a helper', () => {
 });
 
 describe('a hidden doc beside a source whose name differs only in case', () => {
-  it('keeps the source warning 0.7.2 gives where the hidden doc does not pair, as on Linux', async () => {
+  it('keeps the source warning 0.7.2 gives where the hidden doc does not pair, as on Linux', async context => {
+    context.skip(CASE_INSENSITIVE_DISK, PAIRS_ON_THIS_DISK);
     const dir = writePackage({
       [MANIFEST]: manifest({components: './components'}),
       'components/Acmewidget.doc.mjs': componentDoc('AcmeWidget').replace(
@@ -1668,10 +1695,19 @@ describe('the manifest', () => {
       [MANIFEST]: manifest({component: './components'}),
     });
 
-    const message = only(await issuesOf(dir), 'unknown_manifest_key');
+    const message = only(await notesOf(dir), 'unknown_manifest_key');
     expect(message).toBe(
       'This CLI does not know the manifest key "component", so it is ignored. Did you mean `components`? Fix: rename "component" to "components" in astryx.integration.mjs. If it is a key from a newer Astryx CLI instead, upgrading @astryxdesign/cli picks it up.',
-    );
+    ); // A near miss is a `next` note; a key from a newer CLI is a plain one.
+    expect(
+      (await notesOf(dir)).find(note => note.code === 'unknown_manifest_key')
+        ?.next,
+    ).toBe(true);
+    expect(
+      (await issuesOf(dir)).some(
+        issue => issue.code === 'unknown_manifest_key',
+      ),
+    ).toBe(false);
   });
 
   it('says to remove a near-miss key when the manifest already sets the key it suggests', async () => {
@@ -1681,7 +1717,7 @@ describe('the manifest', () => {
       'components/AcmeWidget.tsx': componentSource('AcmeWidget'),
     });
 
-    expect(only(await issuesOf(dir), 'unknown_manifest_key')).toBe(
+    expect(only(await notesOf(dir), 'unknown_manifest_key')).toBe(
       'This CLI does not know the manifest key "component", so it is ignored. Did you mean `components`? Fix: remove "component" from astryx.integration.mjs; it already sets "components". If it is a key from a newer Astryx CLI instead, upgrading @astryxdesign/cli picks it up.',
     );
     const fixed = follow(dir, {
@@ -1709,14 +1745,26 @@ describe('the manifest', () => {
         'docs/a.doc.mjs': topic('a'),
       });
 
-      expect(only(await issuesOf(dir), 'unknown_manifest_key')).toContain(fix);
+      expect(only(await notesOf(dir), 'unknown_manifest_key')).toContain(fix);
+    },
+  );
+
+  it.each([['componant'], ['COMPONENTS']])(
+    'still suggests %s → components, but only one edit away is a next note',
+    async key => {
+      const dir = writePackage({[MANIFEST]: manifest({[key]: './components'})});
+      const note = (await notesOf(dir)).find(
+        n => n.code === 'unknown_manifest_key',
+      );
+      expect(note?.message).toContain('Did you mean `components`?');
+      expect(note?.next).toBeUndefined();
     },
   );
 
   it('keeps the newer-CLI explanation for a key that is no near miss', async () => {
     const dir = writePackage({[MANIFEST]: manifest({playgrounds: './x'})});
 
-    expect(only(await issuesOf(dir), 'unknown_manifest_key')).toContain(
+    expect(only(await notesOf(dir), 'unknown_manifest_key')).toContain(
       'published against a newer Astryx CLI',
     );
   });

@@ -6,8 +6,13 @@
  *   scales; candles missing any OHLC field are skipped rather than drawn to 0.
  */
 
-import type {SeriesDef, ResolvedPoint, SeriesContext} from '../types';
-import {xPixel, isBandScale} from '../utils';
+import type {
+  SeriesDef,
+  ResolvedPoint,
+  SeriesContext,
+  ChartValueFormat,
+} from '../types';
+import {xPixel, isBandScale, smallestPositiveGap} from '../utils';
 
 export interface CandlestickOptions {
   open: string;
@@ -16,6 +21,13 @@ export interface CandlestickOptions {
   close: string;
   upColor?: string;
   downColor?: string;
+  /**
+   * How the open, high, low, and close values read in the tooltip and the
+   * hidden data table. It receives each value, empty values included, with
+   * the provider locale and calendar. A `null` or `undefined` result reads
+   * "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 /** Read a datum field as a finite number, or NaN when missing/non-numeric. */
@@ -38,14 +50,7 @@ function candleSlot(resolved: ResolvedPoint[], ctx: SeriesContext): number {
     .map(p => p.px)
     .filter(x => Number.isFinite(x))
     .sort((a, b) => a - b);
-  let minGap = Infinity;
-  for (let i = 1; i < xs.length; i++) {
-    const gap = xs[i] - xs[i - 1];
-    if (gap > 0 && gap < minGap) {
-      minGap = gap;
-    }
-  }
-  return Number.isFinite(minGap) ? minGap : Math.min(width, 40);
+  return smallestPositiveGap(xs) ?? Math.min(width, 40);
 }
 
 export function candlestick(options: CandlestickOptions): SeriesDef {
@@ -59,6 +64,7 @@ export function candlestick(options: CandlestickOptions): SeriesDef {
     type: 'candlestick',
     key: `ohlc-${options.close}`,
     dataKeys: [options.open, options.high, options.low, options.close],
+    formatValue: options.formatValue,
     layout: {},
 
     resolve(ctx) {

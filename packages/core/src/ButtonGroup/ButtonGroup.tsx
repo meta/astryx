@@ -12,7 +12,7 @@
  * Children (Button, IconButton) consume the ButtonGroup context to apply
  * position-aware styles in pure CSS — no cloneElement or wrapper divs needed.
  * The end-cap radius rules live in Button.tsx; see IS_LAST_ITEM there for why
- * the trailing edge cannot use :last-child (#2508).
+ * the trailing edge cannot use :last-child.
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/ButtonGroup/ButtonGroup.doc.mjs (props table, features)
@@ -105,11 +105,6 @@ const styles = stylex.create({
   },
   vertical: {
     flexDirection: 'column',
-  },
-  // While the group tracks presses, its hit layer is the root's `::before`,
-  // below its buttons, so the root is the layer's containing block.
-  tracking: {
-    position: 'relative',
   },
 });
 
@@ -226,21 +221,23 @@ export function ButtonGroup({
   const {isTouch} = useTouchPresentation();
   const tracksPress = !isDisabled && isTouch;
   const groupRef = useRef<HTMLDivElement>(null);
-  const {hitAreaRef} = useGroupPressTracking(groupRef, tracksPress);
+  useGroupPressTracking(groupRef, tracksPress);
 
   return (
     <ButtonGroupContext value={contextValue}>
       <SizeProvider value={size}>
         <div
-          ref={useMergedRefs(ref, listRef, groupRef, hitAreaRef)}
+          ref={useMergedRefs(ref, listRef, groupRef)}
           {...props}
           {...mergeProps(
             themeProps('button-group', {size, orientation, elevation}),
             stylex.props(
               styles.group,
-              tracksPress && styles.tracking,
-              tracksPress && touchHitAreaStyles.layerBelowChildren,
               orientation === 'vertical' && styles.vertical,
+              // The buttons touch: no room between their touch bands.
+              orientation === 'vertical'
+                ? touchHitAreaStyles.blockGroup0
+                : touchHitAreaStyles.inlineGroup0,
               elevationStyles[elevation],
               xstyle,
             ),

@@ -23,8 +23,12 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {getGestureHost} from '../gestures/GestureHost';
 import {
   getDownPresses,
+  getTouches,
   getLastMousePoint,
   getLastPointerType,
+  holdMouseMoves,
+  isContextRequestKey,
+  isMouseMove,
   subscribeInput,
 } from './inputStream';
 import {installPressFeedback} from './pressFeedback';
@@ -73,6 +77,23 @@ function pointerDown(target: EventTarget): Event {
 }
 
 describe('inputStream', () => {
+  it('holds one pointermove subscription per window for many hover targets, and ends it with the last release', () => {
+    const {added, removed} = spyRegistrations();
+    const releases = Array.from({length: 3}, () => holdMouseMoves(window));
+    unsubscribers.push(...releases);
+    expect(added.map(r => r.type)).toEqual(['pointermove']);
+    // An untrusted move counts as a move.
+    expect(isMouseMove(new MouseEvent('pointermove'))).toBe(true);
+    // So does an untrusted event that carries no point, as a plain `Event`.
+    expect(isMouseMove(new Event('pointermove') as MouseEvent)).toBe(true);
+    releases[0]();
+    releases[1]();
+    expect(removed).toEqual([]);
+    releases[2]();
+    expect(removed.map(r => r.type)).toEqual(['pointermove']);
+    unsubscribers.splice(0);
+  });
+
   it('registers one capture listener per event type, however many subscribe, and removes it with the last', () => {
     const {added, removed} = spyRegistrations();
     const first = subscribe(window, 'pointerdown', () => {});
@@ -303,6 +324,77 @@ describe('inputStream', () => {
     expect([...getDownPresses(view)]).toEqual([]);
   });
 
+  it('counts the fingers on the screen while touch starts and ends are heard, through a native pan that cancels the press', () => {
+    const view = document.defaultView as Window;
+    const touch = (type: string, fingers: number) =>
+      document.body.dispatchEvent(
+        Object.assign(new Event(type, {bubbles: true}), {
+          touches: Array.from({length: fingers}, () => ({})),
+        }),
+      );
+    // With only the start heard, an end could be missed: nothing is counted.
+    const stopStart = subscribeInput(view, 'touchstart', () => {});
+    touch('touchstart', 1);
+    expect(getTouches(view).fingers).toBe(0);
+    const stopEnd = subscribeInput(view, 'touchend', () => {});
+    const stopCancel = subscribeInput(view, 'touchcancel', () => {});
+    const stopPointer = subscribeInput(view, 'pointercancel', () => {});
+    touch('touchstart', 1);
+    expect(getTouches(view).fingers).toBeGreaterThan(0);
+    // A native pan cancels the finger's pointer, not its touch.
+    document.body.dispatchEvent(
+      new PointerEvent('pointercancel', {
+        bubbles: true,
+        pointerType: 'touch',
+        pointerId: 41,
+      }),
+    );
+    expect(getTouches(view).fingers).toBeGreaterThan(0);
+    touch('touchstart', 2);
+    touch('touchend', 1);
+    expect(getTouches(view).fingers).toBeGreaterThan(0);
+    touch('touchcancel', 0);
+    expect(getTouches(view).fingers).toBe(0);
+    touch('touchstart', 1);
+    expect(getTouches(view).fingers).toBeGreaterThan(0);
+    // Once no subscriber hears a touch end, a finger may have lifted unheard.
+    stopEnd();
+    expect(getTouches(view).fingers).toBe(0);
+    stopStart();
+    stopCancel();
+    stopPointer();
+  });
+
+  it('counts the touch starts it hears while it counts fingers, and keeps that count once it stops', () => {
+    const view = document.defaultView as Window;
+    const touch = (type: string, fingers: number) =>
+      document.body.dispatchEvent(
+        Object.assign(new Event(type, {bubbles: true}), {
+          touches: Array.from({length: fingers}, () => ({})),
+        }),
+      );
+    const stopStart = subscribeInput(view, 'touchstart', () => {});
+    const before = getTouches(view).starts;
+    touch('touchstart', 1);
+    expect(getTouches(view).starts).toBe(before);
+    const stopEnd = subscribeInput(view, 'touchend', () => {});
+    const stopCancel = subscribeInput(view, 'touchcancel', () => {});
+    touch('touchstart', 1);
+    expect(getTouches(view).starts).toBe(before + 1);
+    // A second finger is a new touch; an end or a cancel starts none.
+    touch('touchstart', 2);
+    touch('touchend', 1);
+    touch('touchcancel', 0);
+    expect(getTouches(view).starts).toBe(before + 2);
+    // With no touch end heard, it counts no finger and no start.
+    stopEnd();
+    touch('touchstart', 1);
+    expect(getTouches(view).fingers).toBe(0);
+    expect(getTouches(view).starts).toBe(before + 2);
+    stopStart();
+    stopCancel();
+  });
+
   it("records where the latest delivered mouse pointer event was, and keeps it through a finger's events", () => {
     const view = document.defaultView as Window;
     const stop = subscribeInput(view, 'pointermove', () => {});
@@ -325,6 +417,34 @@ describe('inputStream', () => {
     );
     expect(getLastMousePoint(view)).toEqual({x: 40, y: 60});
     stop();
+  });
+
+  it('records nothing from a click: WebKit\'s click after a finger\'s tap says "mouse", and a click after the lift adds no press', () => {
+    const view = document.defaultView as Window;
+    const stops = (['pointerdown', 'pointerup', 'click'] as const).map(type =>
+      subscribeInput(view, type, () => {}),
+    );
+    const send = (type: string, pointerType: string) =>
+      document.body.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerType,
+          pointerId: 41,
+          clientX: 90,
+          clientY: 70,
+        }),
+      );
+    const mouseBefore = getLastMousePoint(view);
+    send('pointerdown', 'touch');
+    send('pointerup', 'touch');
+    send('click', 'mouse');
+    expect(getLastPointerType(view)).toBe('touch');
+    expect(getLastMousePoint(view)).toEqual(mouseBefore);
+    send('click', 'touch');
+    expect([...getDownPresses(view)]).toEqual([]);
+    for (const stop of stops) {
+      stop();
+    }
   });
 
   it('keeps the press feedback controller free of the gesture system', () => {
@@ -363,5 +483,16 @@ describe('inputStream', () => {
     expect(
       modules.filter(module => module.startsWith(`gestures${path.sep}`)),
     ).toEqual([]);
+  });
+});
+
+describe('isContextRequestKey', () => {
+  it('reads Shift+F10 and the context-menu key as a request, and nothing else', () => {
+    expect(isContextRequestKey({key: 'F10', shiftKey: true})).toBe(true);
+    expect(isContextRequestKey({key: 'ContextMenu', shiftKey: false})).toBe(
+      true,
+    );
+    expect(isContextRequestKey({key: 'F10', shiftKey: false})).toBe(false);
+    expect(isContextRequestKey({key: 'Enter', shiftKey: true})).toBe(false);
   });
 });

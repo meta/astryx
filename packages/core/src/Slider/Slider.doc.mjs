@@ -114,12 +114,14 @@ export const docs = {
     {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: 'Callback fired on value change during drag.',
+      description:
+        'Callback fired on each value step: through a pointer drag and a finger’s coast, at once on a mouse press on the track, from the lift of a finger’s or a pen’s tap on the track, and on each keyboard step.',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: 'Callback fired when drag ends.',
+      description:
+        'Callback fired at most once when an interaction ends, usually at a pointer release (after a finger’s coast or a track tap’s spring settles) or a completed keyboard step. An interaction that ends without setting a value, or that a prop change interrupts, may report nothing.',
     },
     {
       name: 'min',
@@ -186,7 +188,7 @@ export const docs = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover and keyboard focus and describes the thumb with it. A disabled thumb stays focusable with aria-disabled either way, and value changes stay blocked. Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
     },
     {
       name: 'isOptional',
@@ -349,12 +351,14 @@ export const docsZh = {
     {
       name: 'onChange',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: '拖拽过程中值变更时触发的回调。',
+      description:
+        '值变化时触发的回调：在指针拖拽和手指惯性滑动过程中，鼠标按下轨道时立即触发，手指或触控笔轻点轨道时在抬起后触发，以及每次键盘步进时触发。',
     },
     {
       name: 'onChangeEnd',
       type: '(value: number) => void | (value: [number, number]) => void',
-      description: '拖拽结束时触发的回调。',
+      description:
+        '交互结束时最多触发一次的回调，通常在指针释放时（手指的惯性滑动或轻点轨道后的弹簧动画停止之后）或一次键盘步进完成时触发。未设置值就结束的交互，或被属性变化打断的交互，可能不会触发它。',
     },
     {
       name: 'min',
@@ -419,7 +423,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the slider is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the thumb focusable via aria-disabled (value changes stay blocked). Use this instead of wrapping a disabled Slider in Tooltip. Disabled controls swallow the hover events an external Tooltip needs.',
+        '说明滑块被禁用的原因。与 isDisabled 一起使用时，在悬停和键盘聚焦时以提示显示该文本，并用它描述滑块。无论是否设置 disabledMessage，禁用的滑块都通过 aria-disabled 保持可聚焦，值的更改仍被阻止。请使用此属性，而不要用 Tooltip 包裹禁用的 Slider：禁用的控件会吞掉外部 Tooltip 所需的悬停事件。',
     },
     {
       name: 'isOptional',
@@ -453,6 +457,12 @@ export const docsZh = {
       name: 'labelTooltip',
       type: 'string',
       description: '标签旁信息图标的提示文本。',
+    },
+    {
+      name: 'width',
+      type: 'SizeValue',
+      description:
+        '字段宽度（数字表示像素，字符串按原样使用，例如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使它们保持对齐。',
     },
     {
       name: 'containerXstyle',
@@ -587,8 +597,10 @@ export const docsDense = {
     label: 'Label text (always rendered for a11y).',
     value:
       'Current value; number for single thumb, [number, number] for range.',
-    onChange: 'Fired on value change during drag.',
-    onChangeEnd: 'Fired when drag ends.',
+    onChange:
+      'Fired on each value step: drag and finger coast, mouse track press at once, finger or pen track tap on lift, key step.',
+    onChangeEnd:
+      'Fired at most once when an interaction ends, usually at a release (after any coast or tap spring) or a key step; an interaction that sets no value or that a prop change interrupts may report nothing.',
     min: 'Minimum value.',
     max: 'Maximum value.',
     step: 'Step increment.',
@@ -608,5 +620,9 @@ export const docsDense = {
     description: 'Description text below label.',
     status: 'Status indicator ({type, message}) for validation feedback.',
     labelTooltip: 'Tooltip text for info icon next to label.',
+    width:
+      'Field width (number = px, string as-is); sizes label, control and status.',
+    disabledMessage:
+      'A disabled thumb stays focusable with or without this message; the message shows on hover and keyboard focus and describes the thumb.',
   },
 };

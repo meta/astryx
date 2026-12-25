@@ -10,7 +10,7 @@
  *   the policy itself is described in its header (design:reduced-motion
  *   DR1–DR4).
  *
- * With `fade` (a coarse primary pointer, or a touch drag's release), a call
+ * With `fade` (the animator passes it on every call), a call
  * becomes an opacity-only cross-fade whose travel lands while the element is
  * transparent: an entrance from 0 lands at once and fades in, an exit to 0
  * fades out in place and then lands, and any other call that moves dips
@@ -50,11 +50,14 @@ export interface PlannedLanding {
   /**
    * The fade back in that follows the landing (a dip); `isBorrowed` when it
    * returns to the stylesheet's opacity, which owns it again once it ends.
+   * `named` when it returns to a call's own opacity target (the call's, or
+   * one it takes over), which a shift keeps, as it keeps a spring's target.
    */
   fadeIn: {
     readonly to: number;
     readonly ms: number;
     readonly isBorrowed?: boolean;
+    readonly named?: boolean;
   } | null;
   /** The opacity written with the landing (an exit by role). */
   restore: number | null;
@@ -266,10 +269,13 @@ export function planReducedMotion(
       },
       {at: ms / 2, value: 0},
     ];
+    // SYNC: a List drop committed after this landing lands at once
+    // (List/listReorderEngine.tsx).
     const landing = landsLater(ms / 2, {
       to: borrowed ?? opacityTo,
       ms: ms / 2,
       isBorrowed: borrowed != null,
+      named,
     });
     return {atOnce, opacityFade, holds, landing, borrowed};
   }
