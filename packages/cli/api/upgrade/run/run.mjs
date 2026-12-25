@@ -33,6 +33,7 @@ import {
   uniqueFiles,
   runPostCodemodHooks,
   getCoreVersionManifests,
+  collectAllCodemods,
   ensureCodemodDeps,
   runCoreCodemods,
   loadProjectContext,
@@ -699,37 +700,35 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     }
   }
 
-  // A --skip-codemod name that matches no codemod in the range stops the run
-  // before any write: otherwise the codemod it meant to hold back runs.
-  const coreNames = versionManifests.flatMap(({transforms}) =>
+  // A --skip-codemod name that names no codemod of any version, in Core or an
+  // installed integration, stops the run before any write: otherwise the
+  // codemod it meant to hold back runs. While the config loads only after a
+  // Core config codemod repairs it, the names are checked after that load. A
+  // CLI behind Core cannot know the newer releases' codemods, so it checks none.
+  const coreNames = new Set((await collectAllCodemods()).map(c => c.name));
+  const rangeNames = versionManifests.flatMap(({transforms}) =>
     transforms.map(t => t.name),
   );
-  if ([...skipCodemods].some(name => !coreNames.includes(name))) {
-    /** @type {string[]} */
-    let integrationNames = [];
+  let skipsChecked =
+    cliBehindCore != null ||
+    [...skipCodemods].every(name => coreNames.has(name));
+  if (!skipsChecked) {
     try {
       const context = await loadProjectContext(cwd, options.integration ?? []);
-      const groups = await selectIntegrationCodemodsFor(
+      const integration = await integrationCodemodIds(
         context.integrations,
         currentVersion,
         targetVersion,
       );
-      integrationNames = groups.flatMap(g => g.codemods.map(c => c.id));
-    } catch {
-      // A config that only a Core codemod can repair names no integration
-      // codemod yet; the later load reports it.
-    }
-    const known = new Set([...coreNames, ...integrationNames]);
-    const unknown = [...skipCodemods].filter(name => !known.has(name));
-    if (known.size > 0 && unknown.length > 0) {
-      const msg = `--skip-codemod names no codemod in this upgrade: ${unknown.join(', ')}. Its codemods: ${[...known].join(', ')}.`;
-      logger.error(msg);
-      logger.log('Aborted\n');
-      throw new AstryxError(
-        msg,
-        [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
-        ERROR_CODES.ERR_UNKNOWN_CODEMOD,
-      );
+      refuseUnknownSkips(skipCodemods, coreNames, integration, rangeNames);
+      skipsChecked = true;
+    } catch (err) {
+      if (
+        err instanceof AstryxError &&
+        err.code === ERROR_CODES.ERR_UNKNOWN_CODEMOD
+      ) {
+        throw err;
+      }
     }
   }
 
@@ -960,6 +959,21 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   const hasIntegrationCodemods = integrationVersionGroups.some(
     g => g.codemods.length > 0,
   );
+  const integrationIds = await integrationCodemodIds(
+    integrations,
+    currentVersion,
+    targetVersion,
+  );
+  if (!skipsChecked) {
+    refuseUnknownSkips(skipCodemods, coreNames, integrationIds, rangeNames);
+  }
+  for (const name of cliBehindCore ? [] : skipCodemods) {
+    if (!rangeNames.includes(name) && !integrationIds.range.has(name)) {
+      logger.log(
+        `--skip-codemod ${name}: that codemod is not part of this upgrade, so it has nothing to skip.`,
+      );
+    }
+  }
 
   for (const {codemods} of integrationVersionGroups) {
     for (const c of codemods) {
@@ -1455,4 +1469,48 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       /** @type {unknown} */ (receipt)
     ),
   };
+}
+
+/**
+ * The ids of the integrations' codemods: every version's, and this range's.
+ * @param {Parameters<typeof selectIntegrationCodemodsFor>[0]} integrations
+ * @param {string} from
+ * @param {string} to
+ */
+async function integrationCodemodIds(integrations, from, to) {
+  const ids = async (/** @type {string} */ a, /** @type {string} */ b) =>
+    new Set(
+      (await selectIntegrationCodemodsFor(integrations, a, b)).flatMap(g =>
+        g.codemods.map(c => c.id),
+      ),
+    );
+  return {all: await ids('0.0.0', '99999.0.0'), range: await ids(from, to)};
+}
+
+/**
+ * Stops the run on a --skip-codemod name that no codemod of any version has.
+ * @param {Set<string>} skips
+ * @param {Set<string>} coreNames every Core codemod name
+ * @param {{all: Set<string>, range: Set<string>}} integration
+ * @param {string[]} rangeNames this range's Core codemod names
+ */
+function refuseUnknownSkips(skips, coreNames, integration, rangeNames) {
+  const unknown = [...skips].filter(
+    name => !coreNames.has(name) && !integration.all.has(name),
+  );
+  if (unknown.length === 0) return;
+  const inRange = [...new Set([...rangeNames, ...integration.range])];
+  const msg =
+    `--skip-codemod names no codemod: ${unknown.join(', ')}.` +
+    (inRange.length > 0
+      ? ` This upgrade's codemods: ${inRange.join(', ')}.`
+      : '') +
+    ' Use --list to see every codemod.';
+  logger.error(msg);
+  logger.log('Aborted\n');
+  throw new AstryxError(
+    msg,
+    [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+    ERROR_CODES.ERR_UNKNOWN_CODEMOD,
+  );
 }

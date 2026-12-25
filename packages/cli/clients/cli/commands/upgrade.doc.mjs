@@ -62,7 +62,8 @@ export const doc = {
       param: 'options.skipCodemod',
       description:
         'Exclude named codemods (repeatable). Re-run past a failed codemod by skipping it. ' +
-        "A name that matches no codemod in the version range exits 1 with ERR_UNKNOWN_CODEMOD before any file changes, naming the range's codemods. " +
+        'A name that no codemod of any version has, in Core or an installed integration, exits 1 with ERR_UNKNOWN_CODEMOD before any file changes. ' +
+        'A codemod from another version is skipped with a note that it is not part of this upgrade. ' +
         'An empty name exits 1 with ERR_INVALID_ARGUMENT',
     },
     {
