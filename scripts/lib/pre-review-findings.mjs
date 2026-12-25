@@ -17,6 +17,7 @@
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {parseFrontmatter} from '../check-changesets.mjs';
+import {canSkipBaselineCheck} from '../../.github/scripts/provenance-baseline-scope.mjs';
 import {
   RULES as EFFECT_RULES,
   analyze as analyzeEffects,
@@ -823,6 +824,47 @@ export function recordGapFindings({
     });
   }
   return findings;
+}
+
+/** The command that rewrites the comment-provenance baseline. */
+export const PROVENANCE_BASELINE_FIX =
+  'node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs';
+
+/**
+ * Item f. Runs the comment-provenance baseline check as the lint job runs it,
+ * unless the lint job's scope helper says the change cannot make the baseline
+ * stale. `changed` lists both paths of a rename. `runCheck` returns whether
+ * the check passed and its output, or null when it cannot run here.
+ * @param {{changed: string[], baseline: Record<string, unknown>, runCheck: () => ({ok: boolean, output: string} | null)}} options
+ */
+export function provenanceBaselineCheck({changed, baseline, runCheck}) {
+  if (canSkipBaselineCheck(changed, baseline)) {
+    return {status: 'skipped', findings: []};
+  }
+  const result = runCheck();
+  if (result == null) return {status: 'not-run', findings: []};
+  if (result.ok) return {status: 'passed', findings: []};
+  // The check names what to do: remove a new citation, or rewrite the
+  // baseline after a listed comment changed or went away.
+  const message = result.output
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(-3)
+    .join(' ');
+  return {
+    status: 'failed',
+    output: result.output,
+    findings: [
+      {
+        item: 'f',
+        file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+        line: null,
+        rule: 'The comment-provenance baseline check fails, as the lint job will',
+        fix: `${message ? `${message} ` : ''}When a comment the baseline lists changed or went away, run \`${PROVENANCE_BASELINE_FIX}\` and commit the baseline it writes.`,
+      },
+    ],
+  };
 }
 
 const MAX_CONFLICTS = 10;

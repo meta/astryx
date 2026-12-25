@@ -12,6 +12,8 @@ import {
   effectBody,
   effectFindings,
   mergeFindings,
+  PROVENANCE_BASELINE_FIX,
+  provenanceBaselineCheck,
   recordGapFindings,
   sharedOwnerFindings,
 } from './pre-review-findings.mjs';
@@ -1103,5 +1105,81 @@ describe('mergeFindings', () => {
       },
     ]);
     expect(mergeFindings([], 'origin/main')).toEqual([]);
+  });
+});
+
+describe('provenanceBaselineCheck (item f)', () => {
+  const baseline = {
+    'packages/core/src/Selector/useSelectorPresentation.ts': ['AST-042'],
+  };
+  const passing = () => ({ok: true, output: ''});
+
+  it('skips the check when the change touches nothing the baseline depends on', () => {
+    let ran = false;
+    const result = provenanceBaselineCheck({
+      changed: ['packages/core/src/Button/Button.tsx'],
+      baseline,
+      runCheck: () => {
+        ran = true;
+        return passing();
+      },
+    });
+    expect(result).toEqual({status: 'skipped', findings: []});
+    expect(ran).toBe(false);
+  });
+
+  it('runs the check for a listed file, the rule, an ignore file, or an unknown list', () => {
+    for (const changed of [
+      ['packages/core/src/Selector/useSelectorPresentation.ts'],
+      ['internal/eslint-plugin-astryx/no-comment-provenance.js'],
+      ['packages/core/.gitignore'],
+      [],
+    ]) {
+      let ran = false;
+      const result = provenanceBaselineCheck({
+        changed,
+        baseline,
+        runCheck: () => {
+          ran = true;
+          return passing();
+        },
+      });
+      expect(ran, changed.join(',')).toBe(true);
+      expect(result).toEqual({status: 'passed', findings: []});
+    }
+  });
+
+  it('reports a stale baseline as a finding that names the fix command', () => {
+    const result = provenanceBaselineCheck({
+      changed: ['packages/core/src/Selector/useSelectorPresentation.ts'],
+      baseline,
+      runCheck: () => ({
+        ok: false,
+        output: 'comment provenance sites baseline is out of date',
+      }),
+    });
+    expect(result.status).toBe('failed');
+    expect(result.output).toContain('out of date');
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        item: 'f',
+        file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+      }),
+    ]);
+    expect(result.findings[0].fix).toContain(PROVENANCE_BASELINE_FIX);
+    // The check's own advice leads the fix.
+    expect(result.findings[0].fix).toMatch(
+      /^comment provenance sites baseline is out of date /,
+    );
+  });
+
+  it('says the check did not run when it cannot run here', () => {
+    expect(
+      provenanceBaselineCheck({
+        changed: ['internal/eslint-plugin-astryx/no-comment-provenance.js'],
+        baseline,
+        runCheck: () => null,
+      }),
+    ).toEqual({status: 'not-run', findings: []});
   });
 });
