@@ -1025,7 +1025,11 @@ describe('swizzle.copy — ChartAxis from the installed Charts package (spec:AST
         /import \{[^}]*\buseChart\b[^}]*\} from '@astryxdesign\/charts';/,
       );
       expect(axis).not.toMatch(/ChartContext/);
+      // A module the copy carries makes no context of its own. Core's
+      // shared-context helper, which a carried Charts module reaches, keys each
+      // context by name, so the copy and the package share it.
       for (const rel of r.data.files) {
+        if (rel.endsWith('core/utils/sharedContext.ts')) continue;
         expect(
           fs.readFileSync(path.join(outDir, 'ChartAxis', rel), 'utf-8'),
           rel,
