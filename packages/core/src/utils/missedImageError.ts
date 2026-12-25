@@ -15,8 +15,9 @@
  * ref callback, beside `onError`.
  *
  * A failed image is complete and has no width. Some browsers also give no
- * width for an SVG that sets no size, so `decode()` decides. It rejects only
- * for an image that the browser cannot show.
+ * width for an SVG that sets no size, so `decode()` decides. It rejects when
+ * the browser cannot show the image, or when `src` changes before decoding
+ * ends; a changed `src` renders a new image, which this check reads again.
  */
 export function reportMissedImageError(
   image: HTMLImageElement | null,
