@@ -4,8 +4,9 @@
  * @file marks/heatmapHook.ts
  * @input Nothing; the heatmapGL factory records each series it builds
  * @output The realm-shared record of built-in heatmap series, which
- *   ChartTooltip and the heatmap tables read to find a chart's heatmaps, and
- *   the hidden tables that the factory installs for Chart, kept per React copy
+ *   ChartTooltip and the heatmap tables read to find a chart's heatmaps,
+ *   the hidden tables that the factory installs for Chart, kept per React
+ *   copy, and the tooltip's cell model
  * @position Package-internal; Chart and ChartTooltip read it, and
  *   marks/heatmapGL.tsx fills it
  *
@@ -46,8 +47,52 @@ export interface HeatmapTablesProps {
   readonly textContext: ValueTextContext;
 }
 
+/** One pair's value and the data index of the row that supplies it. */
+export interface HeatmapPair {
+  readonly value: number;
+  readonly index: number;
+}
+
+/** The hovered heatmap cell: its column and row categories. */
+export interface CellPick {
+  readonly column: string;
+  readonly row: string;
+}
+
+/** A box in plot px. */
+export interface CellBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** A one-heatmap chart's cells, for the tooltip, per layout and data. */
+export interface CellModel {
+  readonly def: SeriesDef;
+  readonly cells: HeatmapCells;
+  readonly columnIndex: ReadonlyMap<string, number>;
+  readonly rowIndex: ReadonlyMap<string, number>;
+  /** Each pair's last finite value, by column and then row category. */
+  readonly pairs: {valueAt(x: string, row: string): number | undefined};
+  /** The first data index of each column category. */
+  readonly firstRow: ReadonlyMap<string, number>;
+  /** The cell whose steps hold a plot position, or null outside every cell. */
+  pick(x: number, y: number): CellPick | null;
+  /** The box the mark paints a cell in, by column and row index. */
+  paintBox(column: number, row: number): CellBox;
+}
+
 interface HeatmapHook {
   readonly records: WeakMap<object, HeatmapCells>;
+  /** The tooltip's cell model, which the factory installs. */
+  cellModel?: (
+    def: SeriesDef,
+    cells: HeatmapCells,
+    xScale: ScaleBand<string>,
+    yScale: ScaleBand<string>,
+    data: readonly Record<string, unknown>[],
+  ) => CellModel;
 }
 
 interface HeatmapTables {

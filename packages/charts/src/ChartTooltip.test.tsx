@@ -39,6 +39,7 @@ import {
 } from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
+import {heatmapHook} from './marks/heatmapHook';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
@@ -930,6 +931,25 @@ describe('ChartTooltip cell mode', () => {
       });
       expect(card().textContent).not.toContain('Mon');
       expect(tints()).toEqual([]);
+    });
+
+    it('keeps the x-group card when the slot holds no cell model', () => {
+      // The tooltip reads the cell model from the slot the heatmapGL factory
+      // fills, and does not import the heatmap mark itself.
+      const series = [heat()];
+      const installed = heatmapHook.cellModel;
+      heatmapHook.cellModel = undefined;
+      try {
+        const {harness} = renderCells({}, series);
+        harness.dispatch({
+          ...at(150, 50),
+          nearest: {...at(150, 50).nearest!, dataIndex: 1},
+        });
+        expect(card().textContent).toBe('10');
+        expect(tints()).toEqual([]);
+      } finally {
+        heatmapHook.cellModel = installed;
+      }
     });
 
     it('keeps the x-group card without the row band scale', () => {

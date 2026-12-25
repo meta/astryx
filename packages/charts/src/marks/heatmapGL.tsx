@@ -27,7 +27,10 @@ import {
   heatmapHook,
   installHeatmapTables,
   readHeatmapCells,
+  type CellBox,
+  type CellModel,
   type HeatmapCells,
+  type HeatmapPair,
   type HeatmapTablesProps,
 } from './heatmapHook';
 import {VisuallyHidden} from '@astryxdesign/core';
@@ -53,12 +56,6 @@ export interface HeatmapGLOptions {
   colorRange: string[];
   domain?: [number, number];
   cellGap?: number;
-}
-
-export interface HeatmapPair {
-  readonly value: number;
-  /** The data index of the row that supplies the value. */
-  readonly index: number;
 }
 
 type ResolvedHeatmapPairs = {
@@ -200,14 +197,14 @@ export function resolveHeatmapPairs(
  * A band axis's steps. Each category's step is centered on its band and as
  * wide as the scale's step, so the steps tile the axis, cell gaps included.
  */
-export interface BandSteps {
+interface BandSteps {
   /** Where the first step starts, in plot px. */
   readonly origin: number;
   readonly step: number;
   readonly categories: readonly string[];
 }
 
-export function bandSteps(scale: ScaleBand<string>): BandSteps {
+function bandSteps(scale: ScaleBand<string>): BandSteps {
   const categories = scale.domain();
   const step = scale.step();
   const first = categories.length > 0 ? scale(categories[0]) : undefined;
@@ -222,7 +219,7 @@ export function bandSteps(scale: ScaleBand<string>): BandSteps {
  * The index of the category whose step holds `position`, or null outside
  * every step. A position on a boundary shared by two steps is in the later.
  */
-export function stepAt(steps: BandSteps, position: number): number | null {
+function stepAt(steps: BandSteps, position: number): number | null {
   if (!(steps.step > 0) || !Number.isFinite(position)) {
     return null;
   }
@@ -231,18 +228,50 @@ export function stepAt(steps: BandSteps, position: number): number | null {
 }
 
 /** The box the mark paints a filled cell in: both steps less the cell gap. */
-export function cellPaintBox(
+function cellPaintBox(
   columns: BandSteps,
   rows: BandSteps,
   column: number,
   row: number,
   cellGap: number,
-): {x: number; y: number; width: number; height: number} {
+): CellBox {
   return {
     x: columns.origin + column * columns.step + cellGap / 2,
     y: rows.origin + row * rows.step + cellGap / 2,
     width: Math.max(0, columns.step - cellGap),
     height: Math.max(0, rows.step - cellGap),
+  };
+}
+
+/**
+ * A one-heatmap chart's cells for the tooltip. The steps, the category
+ * indexes and each pair's value are built once per layout and data, so a move
+ * costs one step lookup per axis.
+ */
+function cellModel(
+  def: SeriesDef,
+  cells: HeatmapCells,
+  xScale: ScaleBand<string>,
+  yScale: ScaleBand<string>,
+  data: readonly Record<string, unknown>[],
+): CellModel {
+  const columns = bandSteps(xScale);
+  const rows = bandSteps(yScale);
+  return {
+    def,
+    cells,
+    columnIndex: new Map(columns.categories.map((c, i) => [c, i])),
+    rowIndex: new Map(rows.categories.map((r, i) => [r, i])),
+    ...resolveHeatmapPairs(data, cells, xScale),
+    pick(x, y) {
+      const column = stepAt(columns, x);
+      const row = stepAt(rows, y);
+      return column == null || row == null
+        ? null
+        : {column: columns.categories[column], row: rows.categories[row]};
+    },
+    paintBox: (column, row) =>
+      cellPaintBox(columns, rows, column, row, cells.cellGap),
   };
 }
 
@@ -612,6 +641,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
   installHeatmapTables(HeatmapTables);
+  heatmapHook.cellModel = cellModel;
   return def;
 }
 

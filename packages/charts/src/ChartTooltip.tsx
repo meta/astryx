@@ -70,13 +70,11 @@ import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
 import {DEFAULT_SERIES_COLOR, isUtilityMarkType} from './types';
 import {formatValueText} from './valueText';
-import {readHeatmapCells} from './marks/heatmapHook';
 import {
-  bandSteps,
-  cellPaintBox,
-  resolveHeatmapPairs,
-  stepAt,
-} from './marks/heatmapGL';
+  heatmapHook,
+  readHeatmapCells,
+  type CellPick,
+} from './marks/heatmapHook';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -203,12 +201,6 @@ const CARD_GAP = 8;
 interface PointIndexInputs extends EligibilityContext {
   readonly series: readonly SeriesDef[];
   readonly resolved: ReadonlyMap<string, ResolvedPoint[]>;
-}
-
-/** The hovered heatmap cell: its column and row categories. */
-interface CellPick {
-  readonly column: string;
-  readonly row: string;
 }
 
 /** Where a picked dot sits, for placing its card and highlight. */
@@ -474,27 +466,18 @@ export function ChartTooltip({
   );
   // Cell mode applies when the only primary series is one built-in heatmap
   // with both band scales. The tooltip then describes the cell under the
-  // pointer. The steps and each pair's value are cached per layout, so a move
-  // costs one step lookup per axis.
+  // pointer. The heatmapGL factory installs the cell model, so a chart without
+  // a heatmap ships none of its code.
+  const buildCellModel = heatmapHook.cellModel;
   const cellModel = useMemo(() => {
     const primary = chartSeries.filter(s => !isUtilityMarkType(s.type));
     const cells =
       primary.length === 1 ? readHeatmapCells(primary[0]) : undefined;
-    if (!cells || !isBandScale(xScale) || !yBandScale) {
+    if (!cells || !buildCellModel || !isBandScale(xScale) || !yBandScale) {
       return null;
     }
-    const columns = bandSteps(xScale);
-    const rows = bandSteps(yBandScale);
-    return {
-      def: primary[0],
-      cells,
-      columns,
-      rows,
-      columnIndex: new Map(columns.categories.map((c, i) => [c, i])),
-      rowIndex: new Map(rows.categories.map((r, i) => [r, i])),
-      ...resolveHeatmapPairs(data, cells, xScale),
-    };
-  }, [chartSeries, xScale, yBandScale, data]);
+    return buildCellModel(primary[0], cells, xScale, yBandScale, data);
+  }, [chartSeries, buildCellModel, xScale, yBandScale, data]);
   const isCellChart = cellModel != null;
   const [cellPick, setCellPick] = useState<CellPick | null>(null);
   const cellPickRef = useRef<CellPick | null>(null);
@@ -823,13 +806,7 @@ export function ChartTooltip({
           return;
         }
         const svgRect = svg.getBoundingClientRect();
-        const box = cellPaintBox(
-          cellModel.columns,
-          cellModel.rows,
-          column,
-          row,
-          cellModel.cells.cellGap,
-        );
+        const box = cellModel.paintBox(column, row);
         const left = svgRect.left + margin.left + box.x;
         const top = svgRect.top + margin.top + box.y;
         const {x, y} = placeCellCard(
@@ -918,16 +895,7 @@ export function ChartTooltip({
     const unsub = onPointer((e: ChartPointerEvent) => {
       lastPointerEventRef.current = e;
       if (cellModel) {
-        const column =
-          e.nearest == null ? null : stepAt(cellModel.columns, e.x);
-        const row = e.nearest == null ? null : stepAt(cellModel.rows, e.y);
-        const next =
-          column == null || row == null
-            ? null
-            : {
-                column: cellModel.columns.categories[column],
-                row: cellModel.rows.categories[row],
-              };
+        const next = e.nearest == null ? null : cellModel.pick(e.x, e.y);
         const previous = cellPickRef.current;
         if (previous?.column === next?.column && previous?.row === next?.row) {
           // A move within the hovered cell's steps changes nothing, unless a
@@ -1515,15 +1483,7 @@ export function ChartTooltip({
       : null;
 
   const cellBox =
-    cell && cellModel
-      ? cellPaintBox(
-          cellModel.columns,
-          cellModel.rows,
-          cell.column,
-          cell.row,
-          cellModel.cells.cellGap,
-        )
-      : null;
+    cell && cellModel ? cellModel.paintBox(cell.column, cell.row) : null;
   const cellTint =
     cellBox && hoverIndicator && cellOverlay && portalTarget
       ? createPortal(
