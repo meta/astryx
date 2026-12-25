@@ -323,6 +323,28 @@ const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
  * />
  * ```
  */
+/**
+ * Holds the bars' theme corner for the hover band. The state lives here, not
+ * in Chart, so a bar series' report re-renders only the band that reads it:
+ * this scope's children are Chart's elements, which React keeps as they are.
+ */
+function ChartThemeCornerScope({children}: {children: ReactNode}) {
+  // The state is the context value: `report` keeps its identity, and the
+  // value changes only when a bar series reads another radius.
+  const [value, setValue] = useState<ChartThemeCornerValue>(() => ({
+    corner: undefined,
+    report: (radius, corner) =>
+      setValue(current =>
+        current.radius === radius ? current : {...current, radius, corner},
+      ),
+  }));
+  return (
+    <ChartThemeCornerContext.Provider value={value}>
+      {children}
+    </ChartThemeCornerContext.Provider>
+  );
+}
+
 export function Chart({
   data,
   xKey,
@@ -564,16 +586,6 @@ export function Chart({
     () => ({series, inputRef: pointerInputRef}),
     [series],
   );
-
-  // The state is the context value: `report` keeps its identity, and the
-  // value changes only when a bar series reads another radius.
-  const [themeCorner, setThemeCorner] = useState<ChartThemeCornerValue>(() => ({
-    corner: undefined,
-    report: (radius, corner) =>
-      setThemeCorner(current =>
-        current.radius === radius ? current : {...current, radius, corner},
-      ),
-  }));
 
   const handlePointerMove = useCallback(
     (e: React.PointerEvent<SVGRectElement>) => {
@@ -840,7 +852,7 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              <ChartThemeCornerContext.Provider value={themeCorner}>
+              <ChartThemeCornerScope>
                 {legendConfig == null ? (
                   renderPlot()
                 ) : isLegendHorizontal ? (
@@ -864,7 +876,7 @@ export function Chart({
                     {legendPosition === 'bottom' && legendElement}
                   </VStack>
                 )}
-              </ChartThemeCornerContext.Provider>
+              </ChartThemeCornerScope>
             </ChartPointModeContext.Provider>
           </ChartValueTextContext.Provider>
         </ChartLabelRoomContext.Provider>
