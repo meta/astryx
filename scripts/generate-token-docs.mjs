@@ -190,7 +190,7 @@ const groups = [
     file: DATA_TOKENS_SRC,
     title: 'Data Visualization Tokens',
     description:
-      'Colors for charts and graphs: one categorical accent per series, a neutral for labels and reference lines, and sequential ramps from 5 (darkest) to 1 (lightest) for ordered scales and heatmaps. Import dataVars from @astryxdesign/core/theme/dataTokens.stylex for CSS-capable code. Source compilation emits the complete 56-variable group when any member is retained and none for an unused graph. Prebuilt CSS consumers load @astryxdesign/core/astryx.css, which defines the complete group for the already-compiled dataVars entry.',
+      'Colors for charts and graphs: one categorical accent per series, a neutral for labels and reference lines, and sequential ramps from 5 (darkest) to 1 (lightest) for ordered scales and heatmaps. One opacity, --opacity-data-dimmed, is the emphasis of a series that recedes while a reader highlights another series. Import dataVars from @astryxdesign/core/theme/dataTokens.stylex for CSS-capable code. Source compilation emits the complete 57-variable group when any member is retained and none for an unused graph. Prebuilt CSS consumers load @astryxdesign/core/astryx.css, which defines the complete group for the already-compiled dataVars entry.',
     headers: LIGHT_DARK_HEADERS,
     formatRow: lightDarkRow,
   },
@@ -456,7 +456,7 @@ const CORE_TOKEN_LINES = [
   ],
   [
     'Charts',
-    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex; --color-data-neutral for labels and reference lines`,
+    `--color-data-categorical-<color> for each series, where <color> is ${listed(FAMILIES.color)}, from dataVars in @astryxdesign/core/theme/dataTokens.stylex; --color-data-neutral for labels and reference lines; --opacity-data-dimmed for a series that recedes while another is highlighted`,
   ],
   [
     'Ordered scales and heatmaps',
