@@ -745,7 +745,7 @@ describe('error bar linked to a bar: paint only', () => {
     const centers = barCenters(groups[2]);
     const target = centers[0];
     const layer = utils.container.querySelector(
-      'svg > g > rect[fill="transparent"]',
+      'svg > g > foreignObject rect[fill="transparent"]',
     )!;
     act(() => {
       layer.dispatchEvent(

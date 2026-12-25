@@ -45,6 +45,7 @@ import {
   ChartPointModeContext,
   ChartProvider,
   ChartValueTextContext,
+  isContactInput,
   type ChartGestureHandler,
   type ChartGesturePhase,
   type ChartPointerInput,
@@ -249,9 +250,16 @@ const styles = stylex.create({
     visibility: 'hidden',
     pointerEvents: 'none',
   },
-  // While a tooltip takes touch gestures, a sideways drag on the chart scrubs
-  // it; vertical panning and pinch zoom stay with the page. Chromium honors
-  // touch-action on the SVG root, not on the shapes inside it.
+  // The plot's event layer: an HTML box over the plot that holds the event
+  // rect. Chromium honors touch-action on HTML elements and the SVG root, not
+  // on SVG shapes, so the box carries the plot's touch-action.
+  plotLayer: {
+    display: 'block',
+    width: '100%',
+    height: '100%',
+  },
+  // While a tooltip takes touch gestures, a sideways drag on the plot scrubs
+  // it; vertical panning and pinch zoom stay with the page.
   touchGestures: {
     touchAction: 'pan-y pinch-zoom',
   },
@@ -622,6 +630,9 @@ export function Chart({
   const nearestIndexRef = useRef<NearestX | null>(null);
   const gestureHandlers = useRef<Set<ChartGestureHandler>>(new Set());
   const plotRef = useRef<SVGRectElement>(null);
+  // The pointers whose press started a gesture, so that each lift or cancel
+  // ends only a gesture that started.
+  const gesturePointers = useRef(new Set<number>());
   // Whether any tooltip takes touch gestures: only then does the chart keep
   // sideways drags from the page.
   const [takesGestures, setTakesGestures] = useState(false);
@@ -688,10 +699,20 @@ export function Chart({
   );
 
   // A touch or pen-contact press starts a tooltip selection with no move;
-  // its lift keeps it. A mouse presses nothing here.
+  // its lift keeps it. A mouse, or a pen pressing only its barrel button,
+  // starts nothing here.
   const sendGesture = useCallback(
     (e: React.PointerEvent<SVGRectElement>, phase: ChartGesturePhase) => {
-      if (e.pointerType === 'mouse' || gestureHandlers.current.size === 0) {
+      if (gestureHandlers.current.size === 0) {
+        return;
+      }
+      const pointers = gesturePointers.current;
+      if (phase === 'down') {
+        if (!isContactInput(e)) {
+          return;
+        }
+        pointers.add(e.pointerId);
+      } else if (!pointers.delete(e.pointerId)) {
         return;
       }
       const event = toChartEvent(e);
@@ -1043,7 +1064,6 @@ export function Chart({
         {...stylex.props(
           (hasAxisTitle || hasCategoryScale) &&
             styles.plotAnchor(plotAnchorName),
-          takesGestures && styles.touchGestures,
         )}>
         {title && <title>{title}</title>}
         {subtitle && <desc id={descId}>{subtitle}</desc>}
@@ -1086,19 +1106,32 @@ export function Chart({
           />
 
           {/* 4. Event capture + interactions */}
-          <rect
-            ref={plotLayerRef}
-            x={0}
-            y={0}
-            width={innerWidth}
-            height={innerHeight}
-            fill="transparent"
-            onPointerMove={handlePointerMove}
-            onPointerLeave={handlePointerLeave}
-            onPointerDown={e => sendGesture(e, 'down')}
-            onPointerUp={e => sendGesture(e, 'up')}
-            onPointerCancel={e => sendGesture(e, 'cancel')}
-          />
+          <foreignObject x={0} y={0} width={innerWidth} height={innerHeight}>
+            <div
+              {...stylex.props(
+                styles.plotLayer,
+                takesGestures && styles.touchGestures,
+              )}>
+              <svg
+                width={innerWidth}
+                height={innerHeight}
+                {...stylex.props(styles.plotLayer)}>
+                <rect
+                  ref={plotLayerRef}
+                  x={0}
+                  y={0}
+                  width={innerWidth}
+                  height={innerHeight}
+                  fill="transparent"
+                  onPointerMove={handlePointerMove}
+                  onPointerLeave={handlePointerLeave}
+                  onPointerDown={e => sendGesture(e, 'down')}
+                  onPointerUp={e => sendGesture(e, 'up')}
+                  onPointerCancel={e => sendGesture(e, 'cancel')}
+                />
+              </svg>
+            </div>
+          </foreignObject>
           {interactions}
 
           {/* 5. Tooltip — declarative shortcut. For full control, render

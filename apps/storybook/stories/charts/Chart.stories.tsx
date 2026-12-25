@@ -717,7 +717,7 @@ export const NarrowSideLegend: Story = {
       const legend = root?.querySelector<HTMLElement>('[role="list"]');
       const legendRow = legend?.parentElement;
       const plot = svg?.querySelector<SVGRectElement>(
-        ':scope > g > rect[fill="transparent"]',
+        ':scope > g > foreignObject rect[fill="transparent"]',
       );
       if (!root || !svg || !legend || !legendRow || !plot) {
         throw new Error(`Legend: ${position} is not rendered yet`);

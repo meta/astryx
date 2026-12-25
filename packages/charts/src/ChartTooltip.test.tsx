@@ -2029,17 +2029,23 @@ describe('ChartTooltip touch input', () => {
       r => r.getAttribute('fill') !== 'transparent' && !r.closest('defs'),
     ).length;
 
-  it('styles the chart for touch gestures only while a tooltip takes them', () => {
-    // jsdom computes no touch-action, so compare the chart's classes: the
-    // touch style is the only one a tooltip adds to the chart's SVG.
-    const classes = (svg: SVGSVGElement) =>
-      new Set((svg.getAttribute('class') ?? '').split(/\s+/).filter(Boolean));
-    const plain = classes(renderChart({tooltip: undefined}).svg);
+  it('styles only the plot layer for touch gestures, and only while a tooltip takes them', () => {
+    // jsdom computes no touch-action, so compare classes: the touch style is
+    // the only class a tooltip adds, and it goes on the plot layer's box.
+    const classes = (el: Element | null) =>
+      new Set((el?.getAttribute('class') ?? '').split(/\s+/).filter(Boolean));
+    const layerBox = (svg: SVGSVGElement) =>
+      svg.querySelector('rect[fill="transparent"]')?.closest('div') ?? null;
+    const plain = renderChart({tooltip: undefined}).svg;
+    const plainRoot = classes(plain);
+    const plainBox = classes(layerBox(plain));
     cleanup();
-    const withTooltip = classes(renderChart().svg);
-    const added = [...withTooltip].filter(name => !plain.has(name));
+    const withTooltip = renderChart().svg;
+    expect(classes(withTooltip)).toEqual(plainRoot);
+    const box = classes(layerBox(withTooltip));
+    const added = [...box].filter(name => !plainBox.has(name));
     expect(added.length).toBeGreaterThan(0);
-    expect([...plain].every(name => withTooltip.has(name))).toBe(true);
+    expect([...plainBox].every(name => box.has(name))).toBe(true);
   });
 
   describe('start', () => {
@@ -2263,6 +2269,28 @@ describe('ChartTooltip touch input', () => {
       expect(shown(b.container)).toBeNull();
     });
 
+    it('keeps a chart active, not kept, while its new contact is down', () => {
+      const {a, b} = twoCharts();
+      tap(a.plot, X.Feb);
+      press(a.plot, X.Jan);
+      expect(shown(a.container)).toBe('Jan3');
+      // While active, the card is not the kept card that takes presses.
+      const host = cardFor(a.container)!.parentElement!;
+      expect(getComputedStyle(host).getPropertyValue('pointer-events')).toBe(
+        'none',
+      );
+      press(b.plot, X.Mar, {pointerId: 2});
+      expect(shown(a.container)).toBe('Jan3');
+      expect(shown(b.container)).toBe('Mar5');
+      lift(b.plot, X.Mar, {pointerId: 2});
+      lift(a.plot, X.Jan);
+      expect(shown(a.container)).toBe('Jan3');
+      expect(shown(b.container)).toBeNull();
+      expect(getComputedStyle(host).getPropertyValue('pointer-events')).toBe(
+        'auto',
+      );
+    });
+
     it('releases its dismissal when a chart unmounts with a kept selection', async () => {
       const added = vi.spyOn(document, 'addEventListener');
       const removed = vi.spyOn(document, 'removeEventListener');
@@ -2344,6 +2372,57 @@ describe('ChartTooltip touch input', () => {
     expect(
       document.querySelectorAll('svg[aria-hidden="true"] rect'),
     ).toHaveLength(0);
+  });
+
+  describe('pen buttons', () => {
+    const HOVER = {pointerType: 'pen', buttons: 0, pressure: 0};
+
+    it('lets a hovering pen replace a kept touch selection, and clears on leave', () => {
+      const {plot} = renderChart();
+      tap(plot, X.Feb);
+      fireEvent.pointerMove(plot, {clientX: X.Jan, clientY: 50, ...HOVER});
+      expect(shown()).toBe('Jan3');
+      fireEvent.pointerLeave(plot, {pointerType: 'pen'});
+      expect(shown()).toBeNull();
+    });
+
+    it('keeps a kept selection while a pen in contact moves', () => {
+      const {plot} = renderChart();
+      tap(plot, X.Feb);
+      fireEvent.pointerMove(plot, {
+        clientX: X.Jan,
+        clientY: 50,
+        pointerType: 'pen',
+        buttons: 1,
+        pressure: 0.4,
+      });
+      expect(shown()).toBe('Feb7');
+    });
+
+    it('starts no selection from a press of the barrel button alone', () => {
+      const {plot} = renderChart();
+      fireEvent.pointerMove(plot, {clientX: X.Feb, clientY: 50, ...HOVER});
+      expect(shown()).toBe('Feb7');
+      press(plot, X.Feb, {pointerType: 'pen', buttons: 2, pressure: 0.5});
+      lift(plot, X.Feb, {pointerType: 'pen', buttons: 0, pressure: 0});
+      expect(shown()).toBeNull();
+    });
+
+    it('keeps a pen tip selection after the lift, whose buttons read 0', () => {
+      const {plot} = renderChart();
+      press(plot, X.Mar, {pointerType: 'pen', buttons: 1, pressure: 0.6});
+      lift(plot, X.Mar, {pointerType: 'pen', buttons: 0, pressure: 0});
+      expect(shown()).toBe('Mar5');
+    });
+
+    it('ends on the cancel of the pen that started it, not of another pointer', () => {
+      const {plot} = renderChart();
+      press(plot, X.Feb, {pointerType: 'pen', buttons: 1, pressure: 0.6});
+      fireEvent.pointerCancel(plot, {pointerType: 'pen', pointerId: 7});
+      expect(shown()).toBe('Feb7');
+      fireEvent.pointerCancel(plot, {pointerType: 'pen'});
+      expect(shown()).toBeNull();
+    });
   });
 
   describe('mouse and hovering pen', () => {

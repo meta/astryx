@@ -59,6 +59,8 @@ import {
   ChartPointModeContext,
   ChartValueTextContext,
   useChart,
+  isContactInput,
+  type ChartPointerInput,
 } from './ChartContext';
 import {cornerRadius} from './marks/bar';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
@@ -326,6 +328,14 @@ function watchContainingScroll(plot: Element, onScroll: () => void) {
       target.removeEventListener('scroll', handle, {capture: true});
     }
   };
+}
+
+/** A mouse, or a pen that hovers without touching the surface. */
+function isHoverInput(input: ChartPointerInput): boolean {
+  return (
+    input.pointerType === 'mouse' ||
+    (input.pointerType === 'pen' && !isContactInput(input))
+  );
 }
 
 interface TintBox {
@@ -927,18 +937,7 @@ export function ChartTooltip({
         return;
       }
       const input = pointerInputRef?.current ?? null;
-      // The tip and eraser bits (1 and 32) decide whether a pen touches the
-      // surface. With no button pressed, a pressure above 0 also means
-      // contact. With a barrel button pressed, hardware without pressure
-      // support reports 0.5, so pressure does not count.
-      const penContact =
-        input != null &&
-        ((input.buttons & 33) !== 0 ||
-          (input.buttons === 0 && input.pressure > 0));
-      const hovering =
-        input != null &&
-        (input.pointerType === 'mouse' ||
-          (input.pointerType === 'pen' && !penContact));
+      const hovering = input != null && isHoverInput(input);
       if (pointIndexInputs && (hovering || e.nearest == null)) {
         if (groupIndexRef.current != null) {
           groupIndexRef.current = null;
@@ -974,12 +973,7 @@ export function ChartTooltip({
     const unsub = onPointer((e: ChartPointerEvent) => {
       const touch = touchRef.current;
       const input = pointerInputRef?.current ?? null;
-      const contact =
-        input != null &&
-        (input.pointerType === 'touch' ||
-          (input.pointerType === 'pen' &&
-            ((input.buttons & 33) !== 0 ||
-              (input.buttons === 0 && input.pressure > 0))));
+      const contact = input != null && isContactInput(input);
       // A contact selects only from its press, which the chart reports as a
       // gesture; a move from a contact with no press, such as after a
       // cancel, selects nothing.
@@ -991,8 +985,9 @@ export function ChartTooltip({
         if (e.nearest == null) {
           return;
         }
-        // A mouse move replaces a kept touch selection with the hovered one.
-        if (input?.pointerType === 'mouse') {
+        // A mouse or hovering pen move replaces a touch selection with the
+        // hovered one.
+        if (input != null && isHoverInput(input)) {
           endTouchSelection();
         } else if (touch.phase === 'kept') {
           return;
@@ -1029,6 +1024,12 @@ export function ChartTooltip({
           }
           return;
         }
+        // An active selection is not kept: release the page's kept slot and
+        // its dismissal watchers, so a press on another chart does not end
+        // this one while its contact is down. The lift takes them again.
+        keptCleanupRef.current?.();
+        keptCleanupRef.current = null;
+        setTouchKept(false);
         touchRef.current = {
           phase: 'active',
           pressKey: key,

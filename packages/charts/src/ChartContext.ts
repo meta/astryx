@@ -45,6 +45,22 @@ export interface ChartPointerInput {
   readonly pressure: number;
 }
 
+/**
+ * Whether a pointer touches the surface: a touch, or a pen whose tip or
+ * eraser is down (buttons 1 and 32). With no button pressed, a pen's
+ * pressure above 0 also means contact. With a barrel button pressed,
+ * hardware without pressure support reports 0.5, so pressure does not count.
+ */
+export function isContactInput(input: ChartPointerInput): boolean {
+  if (input.pointerType === 'touch') {
+    return true;
+  }
+  return (
+    input.pointerType === 'pen' &&
+    ((input.buttons & 33) !== 0 || (input.buttons === 0 && input.pressure > 0))
+  );
+}
+
 /** A touch or pen-contact press, its lift, or its cancel, on the plot. */
 export type ChartGesturePhase = 'down' | 'up' | 'cancel';
 

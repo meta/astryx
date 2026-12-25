@@ -1546,7 +1546,7 @@ describe('Chart render delegation', () => {
 
     // 600 - 48 (left) - 24 (right) = 528; 300 - 24 (top) - 32 (bottom) = 244.
     const eventRect = container.querySelector(
-      'svg > g > rect[fill="transparent"]',
+      'svg > g > foreignObject rect[fill="transparent"]',
     );
     expect(eventRect).not.toBeNull();
     expect(eventRect).toHaveAttribute('width', '528');
@@ -1598,7 +1598,7 @@ describe('Chart plot measurement', () => {
   const sideSeries = [bar('revenue', {label: 'Revenue'})];
   const plotWidth = (container: HTMLElement) =>
     container
-      .querySelector('svg > g > rect[fill="transparent"]')
+      .querySelector('svg > g > foreignObject rect[fill="transparent"]')
       ?.getAttribute('width');
   // The observers that measure the plot. Core's shared observer also watches
   // the theme-radius probe, which measures no width.
@@ -2488,9 +2488,10 @@ describe('Chart axis titles', () => {
         });
         reportWidth(320);
         const anchored = targets(container).map(boxOf);
+        // Leave out the plot's event layer, which is a foreignObject too.
         const inSvg = Array.from(
           container.querySelectorAll('svg foreignObject'),
-        );
+        ).filter(frame => !frame.querySelector('rect[fill="transparent"]'));
         expect(inSvg).toHaveLength(anchored.length);
         // The svg target sits in the plot group, at the plot inset (72, 24).
         inSvg.forEach((frame, i) => {

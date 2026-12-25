@@ -5,8 +5,9 @@
  * @file ChartTooltipTouch.a11y.chromium.spec.ts
  * @input The built Tooltip touch story and real Chromium touch input (CDP)
  * @output Browser evidence that a touch press selects a column and keeps it
- *   after the lift, that the plot lets the page pan vertically, and that a
- *   press on the card, a second tap and a page scroll end the selection
+ *   after the lift, that the plot lets the page pan vertically but not
+ *   sideways while the axes pan both ways, and that a press on the card, a
+ *   second tap and a page scroll end the selection
  * @position Chromium proof for the chart's touch selection: touch-action,
  *   pointer cancel and the card's hit testing, which jsdom does not model
  */
@@ -172,4 +173,40 @@ test('a page scroll ends a kept selection', async ({page}) => {
   await expect(card).toBeVisible();
   await page.evaluate(() => window.scrollBy(0, 40));
   await expect(card).toBeHidden();
+});
+
+test('a sideways swipe on an axis pans the page; on the plot it scrubs', async ({
+  page,
+}) => {
+  const {cdp, card, at} = await openStory(page);
+  // A page wider than the viewport, so a sideways swipe can pan it.
+  await page.evaluate(() => {
+    document.body.style.minWidth = '300vw';
+  });
+  const plot = at('Mar');
+  await touch(cdp, 'touchStart', plot);
+  for (let i = 1; i <= 10; i += 1) {
+    await touch(cdp, 'touchMove', {x: plot.x - i * 12, y: plot.y});
+  }
+  await touch(cdp, 'touchEnd', {x: plot.x - 120, y: plot.y});
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await expect(card).toBeVisible();
+
+  const box = await page
+    .locator('svg rect[fill="transparent"]')
+    .first()
+    .boundingBox();
+  if (box == null) {
+    throw new Error('no plot box');
+  }
+  // The bottom axis's labels, below the plot.
+  const axis = {x: box.x + box.width - 20, y: box.y + box.height + 12};
+  await touch(cdp, 'touchStart', axis);
+  for (let i = 1; i <= 10; i += 1) {
+    await touch(cdp, 'touchMove', {x: axis.x - i * 20, y: axis.y});
+  }
+  await touch(cdp, 'touchEnd', {x: axis.x - 200, y: axis.y});
+  await expect
+    .poll(() => page.evaluate(() => window.scrollX))
+    .toBeGreaterThan(50);
 });
