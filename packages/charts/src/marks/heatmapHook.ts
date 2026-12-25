@@ -19,6 +19,8 @@ import {useState, type ComponentType} from 'react';
 import type {ScaleBand} from 'd3-scale';
 import type {ChartScale, ChartValueFormat, SeriesDef} from '../types';
 import type {ValueTextContext} from '../valueText';
+import type {TooltipSeriesValue} from '../tooltip';
+import type {ViewportBox} from '../cardPlacement';
 import {chartsSlot} from '../sharedSlot';
 
 /** What a built-in heatmap series reads, for the chart's tooltip and table. */
@@ -67,6 +69,14 @@ export interface CellBox {
   readonly height: number;
 }
 
+/** The hovered cell: its indexes, its x value and its tooltip row. */
+export interface HoveredCell {
+  readonly column: number;
+  readonly row: number;
+  readonly xValue: unknown;
+  readonly seriesValue: TooltipSeriesValue;
+}
+
 /** A one-heatmap chart's cells, for the tooltip, per layout and data. */
 export interface CellModel {
   readonly def: SeriesDef;
@@ -81,6 +91,17 @@ export interface CellModel {
   pick(x: number, y: number): CellPick | null;
   /** The box the mark paints a cell in, by column and row index. */
   paintBox(column: number, row: number): CellBox;
+  /**
+   * The picked cell while its column and row are still in the chart. Its row
+   * carries the pair's last finite value, or null for a missing cell.
+   */
+  hovered(
+    pick: CellPick,
+    data: readonly Record<string, unknown>[],
+    textContext: ValueTextContext,
+  ): HoveredCell | null;
+  /** A cell's paint box in viewport px, from the plot's viewport origin. */
+  anchor(column: number, row: number, left: number, top: number): ViewportBox;
 }
 
 interface HeatmapHook {
