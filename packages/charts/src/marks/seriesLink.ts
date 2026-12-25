@@ -35,6 +35,8 @@ export interface LinkEffects {
   colors?: Map<SeriesDef, string>;
   /** Linked marks to the points their own render paints. */
   points?: Map<SeriesDef, ResolvedPoint[]>;
+  /** Linked marks to the series they follow in this render. */
+  owners?: Map<SeriesDef, SeriesDef>;
   /** The development warning for this kind's broken links, if any. */
   warning?: string;
 }
@@ -145,6 +147,7 @@ function resolveMarkLinks(
   const members = new Set(series);
   const colors = new Map<SeriesDef, string>();
   const points = new Map<SeriesDef, ResolvedPoint[]>();
+  const owners = new Map<SeriesDef, SeriesDef>();
   const warnings = new Map<string, string>();
   for (const [kind, linked] of byKind) {
     const resolver = kindResolvers.get(kind);
@@ -157,6 +160,7 @@ function resolveMarkLinks(
     const effects = resolver(linked, members, resolved);
     effects.colors?.forEach((color, def) => colors.set(def, color));
     effects.points?.forEach((pts, def) => points.set(def, pts));
+    effects.owners?.forEach((owner, def) => owners.set(def, owner));
     if (effects.warning) {
       warnings.set(kind, effects.warning);
     }
@@ -167,6 +171,7 @@ function resolveMarkLinks(
       return color === undefined ? undefined : withLinkedColor(ctx, color);
     },
     points: def => points.get(def),
+    owner: def => owners.get(def),
     warnings,
   };
 }

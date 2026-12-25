@@ -152,12 +152,13 @@ const styles = stylex.create({
     strokeWidth: 1,
   },
   // The point highlight above WebGL overlay canvases, which paint over the
-  // chart's SVG. Positive z-index orders it within the chart only.
+  // chart's SVG, a highlighted series' canvas included. Positive z-index
+  // orders it within the chart only.
   ringOverlay: {
     position: 'absolute',
     overflow: 'visible',
     pointerEvents: 'none',
-    zIndex: 1,
+    zIndex: 2,
   },
   ringOverlayAt: (
     left: number,

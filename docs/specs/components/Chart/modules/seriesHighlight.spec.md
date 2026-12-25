@@ -137,6 +137,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 FR10 limit: the chart's generated accessible name (`component:Chart` ORD3) still lists each primary series' label, so merged series repeat there.
 
+FR6 gap: the emphasis fade does not key on the theme reduced-motion mark (`spec:AST-108` FR6, accepted but unshipped).
+
 FR5 limit: a `dotGL` or `streamGL` series draws on its own overlay canvas laid
 over the chart's whole SVG, as it does without a highlight: over every SVG
 series and over the SVG axes, interactions, SVG tooltip indicators and
@@ -298,8 +300,6 @@ theme sets through `tokens`. One value applies to every mark. The Decider
 chose 0.4 "for now": it is the starting value, and design tunes it through the
 token. At 0.4 the other series stay readable as context; text that dims with
 a series falls below text contrast (OQ4).
-
-DEC-4 gap: the charts package has no themeable dimmed emphasis.
 
 Rejected: a value private to the charts package, because a theme could not tune it.
 

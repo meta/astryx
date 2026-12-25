@@ -11,6 +11,7 @@
  *   1. Runs the layout engine (scales + stacking + grouping)
  *   2. Calls each series' resolve() and render() methods
  *   3. Provides a single event layer for interaction children
+ *   4. Holds the series highlight its legend sets; the series layer paints it
  *
  * Accessibility: the svg is exposed as a named image (role="img"; `title` or a
  * derived default as aria-label). Its description is the subtitle, then each
@@ -56,7 +57,15 @@ import {mergeProps, observeResize} from '@astryxdesign/core/utils';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {ChartLegend, type ChartLegendProps} from './ChartLegend';
-import {deriveLegendItems} from './legend';
+import {deriveLegendEntries} from './legend';
+import {swatchVariantForType} from './ChartSwatch';
+import {
+  ChartSeriesHighlightContext,
+  createSeriesHighlightStore,
+  type HighlightItem,
+  type SeriesPaintRole,
+} from './seriesHighlight';
+import {SeriesLayer, type SeriesLayerEntry} from './seriesLayer';
 import {ChartTooltip, type ChartTooltipProps} from './ChartTooltip';
 import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
@@ -159,6 +168,23 @@ export interface ChartProps extends BaseProps<HTMLDivElement> {
 }
 
 const DEFAULT_MARGIN: ChartMargin = {top: 24, right: 24, bottom: 32, left: 48};
+
+/** Marks that draw on their own canvas over the chart's SVG. */
+const OVERLAY_MARK_TYPES: ReadonlySet<string> = new Set([
+  'dotGL',
+  'streamGL',
+  'heatmapGL',
+]);
+
+function seriesPaintRole(
+  def: SeriesDef,
+  owner: SeriesDef | undefined,
+): SeriesPaintRole {
+  if (isUtilityMarkType(def.type)) {
+    return owner ? 'linked' : 'free';
+  }
+  return OVERLAY_MARK_TYPES.has(def.type) ? 'overlay' : 'primary';
+}
 
 type TitleLabelInset = {edge: 'left' | 'right'; value: number};
 
@@ -416,6 +442,7 @@ export function Chart({
   // edge's inset is that room, between its base inset and its cap; the title
   // allowance adds outside it.
   const [labelStore] = useState(createLabelRoomStore);
+  const [highlightStore] = useState(createSeriesHighlightStore);
   const labelRooms = useSyncExternalStore(
     labelStore.subscribe,
     labelStore.getRooms,
@@ -737,13 +764,51 @@ export function Chart({
     ].join(' ') || undefined;
 
   // ─── Legend ────────────────────────────────────────────────────────────
+  const legendEntries =
+    legendConfig && !legendConfig.items ? deriveLegendEntries(series) : null;
   const legendElement = legendConfig ? (
     <ChartLegend
-      items={legendConfig.items ?? deriveLegendItems(series)}
+      items={legendConfig.items ?? legendEntries?.map(entry => entry.item)}
       position={legendConfig.position}
       alignment={legendConfig.alignment}
     />
   ) : null;
+
+  // ─── Series highlight ─────────────────────────────────────────────────
+  // The built-in derived legend sets it, from two items up, on a chart with
+  // no heatmap. An item's key is what it shows: its label, color and key
+  // shape, which no other item shares. JSON keeps any label text apart.
+  const highlightItems: HighlightItem[] | null =
+    legendEntries &&
+    legendEntries.length >= 2 &&
+    !series.some(s => s.type === 'heatmapGL')
+      ? legendEntries.map(({item, series: itemSeries}) => ({
+          key: JSON.stringify([
+            item.label,
+            item.color,
+            swatchVariantForType(item.type),
+          ]),
+          series: itemSeries.map(s => s._uid ?? ''),
+        }))
+      : null;
+  const highlightValue = {store: highlightStore, items: highlightItems};
+  // The commit that removes an item, or ends the highlight, ends the sources
+  // that item started: a new callback for each item list makes React call it.
+  const highlightKeys = highlightItems
+    ? JSON.stringify(highlightItems.map(item => item.key))
+    : null;
+  const retireHighlightSources = useCallback(
+    (layer: SVGGElement | null) => {
+      if (layer) {
+        highlightStore.retain(
+          highlightKeys == null
+            ? null
+            : new Set(JSON.parse(highlightKeys) as string[]),
+        );
+      }
+    },
+    [highlightStore, highlightKeys],
+  );
 
   // ─── Render ───────────────────────────────────────────────────────────
   if (plotAreaWidth === 0 && !hasSideLegend) {
@@ -787,29 +852,31 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              {legendConfig == null ? (
-                renderPlot()
-              ) : isLegendHorizontal ? (
-                <HStack gap={4}>
-                  {legendPosition === 'start' && legendElement}
-                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                    {plotAreaWidth > 0 ? (
-                      renderPlot()
-                    ) : (
-                      <div
-                        {...stylex.props(styles.reservedHeight(safeHeight))}
-                      />
-                    )}
-                  </div>
-                  {legendPosition === 'end' && legendElement}
-                </HStack>
-              ) : (
-                <VStack gap={4}>
-                  {legendPosition === 'top' && legendElement}
-                  {renderPlot()}
-                  {legendPosition === 'bottom' && legendElement}
-                </VStack>
-              )}
+              <ChartSeriesHighlightContext.Provider value={highlightValue}>
+                {legendConfig == null ? (
+                  renderPlot()
+                ) : isLegendHorizontal ? (
+                  <HStack gap={4}>
+                    {legendPosition === 'start' && legendElement}
+                    <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                      {plotAreaWidth > 0 ? (
+                        renderPlot()
+                      ) : (
+                        <div
+                          {...stylex.props(styles.reservedHeight(safeHeight))}
+                        />
+                      )}
+                    </div>
+                    {legendPosition === 'end' && legendElement}
+                  </HStack>
+                ) : (
+                  <VStack gap={4}>
+                    {legendPosition === 'top' && legendElement}
+                    {renderPlot()}
+                    {legendPosition === 'bottom' && legendElement}
+                  </VStack>
+                )}
+              </ChartSeriesHighlightContext.Provider>
             </ChartPointModeContext.Provider>
           </ChartValueTextContext.Provider>
         </ChartLabelRoomContext.Provider>
@@ -886,21 +953,12 @@ export function Chart({
 
           {/* 2. Marks — each series renders itself. Clipped to the plot area so
               curve overshoot (monotone/natural) can't escape into the margins. */}
-          <g clipPath={`url(#${clipId})`}>
-            {series.map(s => {
-              const resolved = s._uid ? layout.resolved.get(s._uid) : undefined;
-              if (!resolved) {
-                return null;
-              }
-              return (
-                <g key={s._uid}>
-                  {s.render(
-                    markLinks?.points(s) ?? resolved,
-                    markLinks?.context(s, seriesCtx) ?? seriesCtx,
-                  )}
-                </g>
-              );
-            })}
+          <g clipPath={`url(#${clipId})`} ref={retireHighlightSources}>
+            <SeriesLayer
+              entries={seriesLayerEntries()}
+              store={highlightStore}
+              items={highlightItems}
+            />
           </g>
 
           {/* 3. Axes, then the axis titles in their room outside the inset */}
@@ -939,6 +997,27 @@ export function Chart({
         </g>
       </svg>
     );
+  }
+
+  function seriesLayerEntries(): SeriesLayerEntry[] {
+    const entries: SeriesLayerEntry[] = [];
+    for (const s of series) {
+      const resolved = s._uid ? layout.resolved.get(s._uid) : undefined;
+      if (!s._uid || !resolved) {
+        continue;
+      }
+      const owner = markLinks?.owner(s);
+      entries.push({
+        uid: s._uid,
+        role: seriesPaintRole(s, owner),
+        owner: owner?._uid,
+        element: s.render(
+          markLinks?.points(s) ?? resolved,
+          markLinks?.context(s, seriesCtx) ?? seriesCtx,
+        ),
+      });
+    }
+    return entries;
   }
 }
 

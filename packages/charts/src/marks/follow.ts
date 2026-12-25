@@ -38,16 +38,19 @@ export interface FollowedSeries {
 
 /**
  * Gives each linked band its line's color, when the band's line is in this
- * render's `series`. It runs after palette assignment, so a line without a
- * static color has its palette color.
+ * render's `series`, and records that line as the band's owner. It runs
+ * after palette assignment, so a line without a static color has its palette
+ * color.
  */
 const resolveBandLinks: KindResolver = (linked, members) => {
   const colors = new Map<SeriesDef, string>();
+  const owners = new Map<SeriesDef, SeriesDef>();
   let hasUnlinked = false;
   for (const def of linked) {
     const link = resolveLinkedOwner(def, members, 'line');
     if (link.kind === 'linked') {
       colors.set(def, seriesFill(link.owner, link.owner.color));
+      owners.set(def, link.owner);
     } else if (link.kind === 'broken') {
       hasUnlinked = true;
     }
@@ -57,16 +60,18 @@ const resolveBandLinks: KindResolver = (linked, members) => {
     process.env.NODE_ENV !== 'production' && hasUnlinked
       ? 'A band follows a series that is not a line in this chart, so it paints with the fallback color. Pass follow() a line() definition that is in series.'
       : undefined;
-  return {colors, warning};
+  return {colors, owners, warning};
 };
 
 /**
  * Moves each linked error bar to the x of its bar's point for the same row,
- * for paint only. It finds the bar by identity in this render's `series` and
- * reads only this render's resolved points.
+ * for paint only, and records that bar as the error bar's owner. It finds the
+ * bar by identity in this render's `series` and reads only this render's
+ * resolved points.
  */
 const resolveErrorBarLinks: KindResolver = (linked, members, resolved) => {
   const points = new Map<SeriesDef, ResolvedPoint[]>();
+  const owners = new Map<SeriesDef, SeriesDef>();
   let hasUnlinked = false;
   for (const def of linked) {
     const link = resolveLinkedOwner(def, members, 'bar');
@@ -76,6 +81,7 @@ const resolveErrorBarLinks: KindResolver = (linked, members, resolved) => {
     if (link.kind !== 'linked') {
       continue;
     }
+    owners.set(def, link.owner);
     const own = def._uid ? resolved.get(def._uid) : undefined;
     const ownerPoints = link.owner._uid
       ? resolved.get(link.owner._uid)
@@ -97,7 +103,7 @@ const resolveErrorBarLinks: KindResolver = (linked, members, resolved) => {
     process.env.NODE_ENV !== 'production' && hasUnlinked
       ? 'An error bar follows a series that is not a bar in this chart, so it draws at its own x. Pass follow() a bar() definition that is in series.'
       : undefined;
-  return {points, warning};
+  return {points, owners, warning};
 };
 
 const RESOLVERS: Record<LinkKind, KindResolver> = {

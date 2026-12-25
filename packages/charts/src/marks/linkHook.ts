@@ -28,6 +28,8 @@ export interface MarkLinks {
    * only: the pointer stream and the chart context keep the laid-out points.
    */
   points(def: SeriesDef): ResolvedPoint[] | undefined;
+  /** The series a linked mark follows in this render, or undefined. */
+  owner(def: SeriesDef): SeriesDef | undefined;
   /** The development warning for each kind of mark with a broken link. */
   warnings: ReadonlyMap<string, string>;
 }

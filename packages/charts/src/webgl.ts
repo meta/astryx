@@ -14,9 +14,12 @@
  *   parsers (fallback instead of NaN), and the static series color a GL mark
  *   shows on the legend and tooltip
  * - Context-loss registration + eager context teardown helpers
+ * - The series highlight emphasis of each overlay canvas
  */
 
 import {parseHex, toGLFloats} from '@astryxdesign/core/utils';
+import {overlayCanvasHook} from './seriesHighlight';
+import {chartsSlot} from './sharedSlot';
 
 /** Compile a WebGL shader, returns null on failure */
 export function compileShader(
@@ -157,6 +160,8 @@ export function sizeCanvas(
  * Automatically aligns with the SVG marker's position — no manual margin
  * offset needed. This is a Tier 1 guarantee: the canvas lands exactly
  * where the SVG content area is, regardless of chart margins or transforms.
+ * The canvas takes the series highlight emphasis of the chart series group
+ * that holds the marker.
  *
  * Call from a useEffect. Returns a cleanup function.
  */
@@ -199,11 +204,64 @@ export function mountCanvasOverSVG(
   canvas.style.height = `${height}px`;
 
   parent.appendChild(canvas);
+  const detachEmphasis = attachToSeriesGroup(svgMarker, canvas);
 
   return () => {
+    detachEmphasis();
     if (canvas.parentElement === parent) {
       parent.removeChild(canvas);
     }
+  };
+}
+
+// Each chart series group to the overlay canvases its marks drew. Shared by
+// every copy of the package, so a copied Chart's groups and the package's
+// marks find each other.
+const groupCanvases = chartsSlot(
+  'overlay-canvases',
+  1,
+  () => new WeakMap<Element, Set<HTMLCanvasElement>>(),
+  (value): value is WeakMap<Element, Set<HTMLCanvasElement>> =>
+    value instanceof WeakMap,
+);
+
+/** Gives a group's overlay canvases the group's classes: its emphasis. */
+function syncGroupCanvases(group: Element): readonly Element[] {
+  const className = group.getAttribute('class') ?? '';
+  const canvases = [...(groupCanvases.get(group) ?? [])];
+  for (const canvas of canvases) {
+    canvas.className = className;
+  }
+  return canvases;
+}
+
+/**
+ * Joins a canvas to the chart series group that holds its marker. The canvas
+ * then takes the group's emphasis. A marker outside a series group joins
+ * nothing.
+ */
+function attachToSeriesGroup(
+  marker: Element,
+  canvas: HTMLCanvasElement,
+): () => void {
+  let group: Element | null = marker.parentElement;
+  while (group && !overlayCanvasHook.groups.has(group)) {
+    group = group.parentElement;
+  }
+  if (!group) {
+    return () => {};
+  }
+  overlayCanvasHook.sync = syncGroupCanvases;
+  let canvases = groupCanvases.get(group);
+  if (!canvases) {
+    canvases = new Set();
+    groupCanvases.set(group, canvases);
+  }
+  canvases.add(canvas);
+  canvas.className = group.getAttribute('class') ?? '';
+  const joined = canvases;
+  return () => {
+    joined.delete(canvas);
   };
 }
 
