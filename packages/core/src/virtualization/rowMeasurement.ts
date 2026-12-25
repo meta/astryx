@@ -24,17 +24,19 @@ export interface RowMeasureInputs {
   readonly revision: number | undefined;
 }
 
-/**
- * Stores heights in `offsets` and returns the new layout, or undefined when no
- * row moved.
- */
-export type RowMeasurer = (
-  container: HTMLElement,
-  offsets: RowOffsets,
-  scrollTop: number,
-  inputs: RowMeasureInputs,
-  last: RowMeasureInputs | undefined,
-) => {offsets: RowOffsets; scrollTop: number} | undefined;
+export interface RowMeasurer {
+  /**
+   * Stores heights in `offsets` and returns the new layout, or undefined when
+   * no row moved.
+   */
+  measure: (
+    container: HTMLElement,
+    offsets: RowOffsets,
+    scrollTop: number,
+    inputs: RowMeasureInputs,
+    last: RowMeasureInputs | undefined,
+  ) => {offsets: RowOffsets; scrollTop: number} | undefined;
+}
 
 /** Reads the height of each mounted row that `isWanted` accepts, by index. */
 export type RowHeightReader = (
@@ -55,7 +57,13 @@ const isMounted = (inputs: RowMeasureInputs, index: number) =>
   (index >= inputs.start && index < inputs.end) || index === inputs.focusIndex;
 
 export function createRowMeasurer(readHeights: RowHeightReader): RowMeasurer {
-  return (container, offsets, scrollTop, inputs, last) => {
+  const measure: RowMeasurer['measure'] = (
+    container,
+    offsets,
+    scrollTop,
+    inputs,
+    last,
+  ) => {
     const {keys, rowHeight, startOffset, viewportHeight} = inputs;
     const rowCount = keys.length;
     const isSameList =
@@ -158,4 +166,5 @@ export function createRowMeasurer(readHeights: RowHeightReader): RowMeasurer {
         (past / beforeSize) * growth,
     };
   };
+  return {measure};
 }

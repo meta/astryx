@@ -204,7 +204,7 @@ describe('useListWindow', () => {
             geometry: geometry.source,
             viewport: {current: viewport},
             focusContainer: {current: container},
-            measureRows: createRowMeasurer((_, isWanted) => {
+            rowMeasurer: createRowMeasurer((_, isWanted) => {
               const rows: [number, number][] = [];
               for (const segment of segments) {
                 if (segment.type === 'rows') {

@@ -166,7 +166,7 @@ function getLogicalPositionWidth(
  * next row's start, which includes collapsed borders. It removes an
  * ancestor's scale, because scroll positions do not include it.
  */
-const measureRows = createRowMeasurer((container, isWanted) => {
+const rowMeasurer = createRowMeasurer((container, isWanted) => {
   const heights: [number, number][] = [];
   const rect = container.getBoundingClientRect();
   const ratio =
@@ -253,7 +253,7 @@ export function useTableWindow<T>({
     geometry,
     viewport,
     focusContainer: body,
-    measureRows,
+    rowMeasurer,
   });
 
   // A parent with no height and a sized parent with room for every row both
@@ -312,8 +312,9 @@ export function useTableWindow<T>({
   }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
 
   const layoutRevision = snapshot.layoutRevision;
-  // Sizes logical-position columns for the last position before its row
-  // mounts, from the mounted cells' committed styles.
+  // Effect: synchronizes the logical-position column widths with the mounted
+  // cells' fonts and padding. Not a callback, ref callback or CSS because the
+  // width must fit the last position before its row mounts.
   useIsomorphicLayoutEffect(() => {
     const row = Array.from(body.current?.rows ?? []).find(
       candidate => candidate.getAttribute('aria-hidden') !== 'true',
@@ -354,6 +355,7 @@ export function useTableWindow<T>({
       }
     }
     if (!areWidthsEqual(positionWidths, next)) {
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- a cell has computed styles only after its commit
       setPositionWidths(next);
     }
   }, [

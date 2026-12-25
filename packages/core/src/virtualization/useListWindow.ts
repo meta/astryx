@@ -84,7 +84,7 @@ export interface UseListWindowOptions {
    * Measures the mounted rows in `focusContainer` (`createRowMeasurer`).
    * Without it, every row keeps the minimum height.
    */
-  measureRows?: RowMeasurer;
+  rowMeasurer?: RowMeasurer;
 }
 
 export interface ListWindowResult {
@@ -181,7 +181,7 @@ export function useListWindow({
   geometry,
   viewport,
   focusContainer,
-  measureRows,
+  rowMeasurer,
 }: UseListWindowOptions): ListWindowResult {
   const snapshot = useSyncExternalStore(
     canWindow ? geometry.subscribe : subscribeToNothing,
@@ -308,8 +308,9 @@ export function useListWindow({
     );
   }, [isWindowed, start, end, rowCount, heights, focusIndex]);
 
-  // Syncs the viewport scroll position and the stored row heights with the
-  // committed rows. It runs before paint, so a wrong estimate never shows.
+  // Effect: synchronizes the viewport's scroll position and the stored row
+  // heights with the committed rows. Not a callback, ref callback or CSS because
+  // a row has a height only after its commit, and it is needed before paint.
   useIsomorphicLayoutEffect(() => {
     if (!isWindowed || !pitch || !heights) {
       return;
@@ -324,8 +325,8 @@ export function useListWindow({
       scrollTop = area.scrollTop;
     }
     const container = focusContainer.current;
-    let measured: ReturnType<RowMeasurer>;
-    if (hasCurrentMeasurement && container && measureRows) {
+    let measured: ReturnType<RowMeasurer['measure']>;
+    if (hasCurrentMeasurement && container && rowMeasurer) {
       const inputs = {
         keys,
         rowHeight: pitch.rowHeight,
@@ -336,7 +337,7 @@ export function useListWindow({
         viewportHeight: effectiveGeometry.viewportHeight,
         revision: snapshot.revision,
       };
-      measured = measureRows(
+      measured = rowMeasurer.measure(
         container,
         heights.offsets,
         scrollTop,
@@ -352,6 +353,7 @@ export function useListWindow({
     if (measured === undefined && !isMoved) {
       return;
     }
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- a row has a height only after its commit
     setTracking({
       source: geometry,
       snapshot,
