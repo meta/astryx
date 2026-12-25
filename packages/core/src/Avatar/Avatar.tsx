@@ -48,6 +48,7 @@ import {mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
+import {reportMissedImageError} from '../utils/missedImageError';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {useDevWarning} from '../hooks/useDevWarning';
@@ -805,6 +806,9 @@ export function Avatar({
       <div {...stylex.props(styles.content)}>
         {showImage && (
           <img
+            ref={image =>
+              reportMissedImageError(image, () => setErroredSrc(src))
+            }
             src={src}
             alt=""
             onError={() => setErroredSrc(src)}
@@ -813,6 +817,11 @@ export function Avatar({
         )}
         {showFallbackImage && (
           <img
+            ref={image =>
+              reportMissedImageError(image, () =>
+                setErroredFallbackSrc(fallbackSrc),
+              )
+            }
             src={fallbackSrc}
             alt=""
             onError={() => setErroredFallbackSrc(fallbackSrc)}
