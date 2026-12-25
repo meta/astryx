@@ -260,7 +260,7 @@ export const docs = {
       description:
         "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set, cells truncate in a table with a columns virtualization capability, and in a windowed table whose columns have no renderCell apart from the row-number and selection columns. Every other table wraps, including a windowed table with a useTableRowStatus column.",
       default:
-        "'wrap'; 'truncate' when windowed with no custom renderCell column, or with a columns capability",
+        "'wrap'; 'truncate' when windowed with no renderCell column apart from the row-number and selection columns, or with a columns capability",
     },
     {
       name: 'virtualization',

@@ -778,8 +778,9 @@ export interface BaseTableProps<
    * Only affects cells using the default renderer (no `renderCell`).
    * Cells with `renderCell` control their own overflow behavior.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed with no custom
-   *   `renderCell` column, or has a columns virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed and no column
+   *   has a `renderCell` other than the row-number and selection columns, or
+   *   when it has a columns virtualization capability
    */
   textOverflow?: 'wrap' | 'truncate';
   /**
