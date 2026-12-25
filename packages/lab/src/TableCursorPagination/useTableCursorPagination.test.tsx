@@ -117,12 +117,6 @@ async function clickPrevious() {
   });
 }
 
-function bodyRows() {
-  return within(screen.getByRole('table', {name: 'Orders'}))
-    .getAllByRole('row')
-    .filter(row => row.closest('tbody') != null);
-}
-
 // The placeholder rows render right after the table, in its scroll wrapper.
 function placeholderRows() {
   const after = screen.getByRole('table', {name: 'Orders'}).nextElementSibling;
