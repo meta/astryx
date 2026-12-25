@@ -416,7 +416,7 @@ function calendarDayBounds(
       ),
     };
   } catch {
-    // Invalid zone data cannot be matched safely.
+    // An unknown zone has no day bounds, so the filter matches no rows.
     return null;
   }
 }
