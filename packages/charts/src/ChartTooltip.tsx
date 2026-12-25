@@ -68,11 +68,11 @@ import {
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
-import {isUtilityMarkType} from './types';
 import {formatValueText} from './valueText';
 import {
   heatmapHook,
   readHeatmapCells,
+  type CellCardView,
   type CellMode,
   type CellOverlay,
   type CellPick,
@@ -395,15 +395,10 @@ export function ChartTooltip({
   // heatmap ships none of its code. Every hook here runs whether or not it is
   // installed, so hook order holds when a heatmap first appears.
   const cellMode = heatmapHook.cellMode;
-  const cellModel = useMemo(() => {
-    const primary = chartSeries.filter(s => !isUtilityMarkType(s.type));
-    const cells =
-      primary.length === 1 ? readHeatmapCells(primary[0]) : undefined;
-    if (!cells || !cellMode || !isBandScale(xScale) || !yBandScale) {
-      return null;
-    }
-    return cellMode.model(primary[0], cells, xScale, yBandScale, data);
-  }, [chartSeries, cellMode, xScale, yBandScale, data]);
+  const cellModel = useMemo(
+    () => cellMode?.select(chartSeries, xScale, yBandScale, data) ?? null,
+    [chartSeries, cellMode, xScale, yBandScale, data],
+  );
   const isCellChart = cellModel != null;
   const [cellPick, setCellPick] = useState<CellPick | null>(null);
   // Where the cell tint goes: above the heatmap's canvas, which paints over
@@ -688,6 +683,22 @@ export function ChartTooltip({
   // Layer owns top-layer promotion. Pointer moves update coordinates only when
   // the hovered point or browser geometry changes, so moves within one point do
   // not force a React commit.
+  // What the cell-mode session reads from this tooltip to open, close and
+  // place the cell card.
+  const cellView = useCallback(
+    (card: HTMLDivElement, hidden: boolean): CellCardView => ({
+      card,
+      svg: svgRef.current,
+      margin,
+      placement,
+      hidden,
+      hideLayer,
+      showLayer,
+      setCardPosition,
+    }),
+    [svgRef, margin, placement, hideLayer, showLayer],
+  );
+
   const positionCard = useCallback(
     (e: ChartPointerEvent) => {
       const card = cardRef.current;
@@ -696,16 +707,7 @@ export function ChartTooltip({
         return;
       }
       if (cellModel) {
-        cellSession().place(cellModel, {
-          card,
-          svg,
-          margin,
-          placement,
-          hidden: cardHiddenRef.current,
-          hideLayer,
-          showLayer,
-          setCardPosition,
-        });
+        cellSession().place(cellModel, cellView(card, cardHiddenRef.current));
         return;
       }
       if (!svg || !e.nearest || cardHiddenRef.current) {
@@ -1224,16 +1226,7 @@ export function ChartTooltip({
       cardHiddenRef.current = isCardHidden;
       const pointerEvent = lastPointerEventRef.current;
       cellSession().attach(
-        {
-          card,
-          svg: svgRef.current,
-          margin,
-          placement,
-          hidden: isCardHidden,
-          hideLayer,
-          showLayer,
-          setCardPosition,
-        },
+        cellView(card, isCardHidden),
         cellPick != null,
         setCellOverlay,
         pointerEvent ? () => positionCard(pointerEvent) : null,
@@ -1249,11 +1242,7 @@ export function ChartTooltip({
       xText,
       seriesValues,
       render,
-      svgRef,
-      margin,
-      placement,
-      hideLayer,
-      showLayer,
+      cellView,
       positionCard,
       cellSession,
     ],
@@ -1270,56 +1259,46 @@ export function ChartTooltip({
     );
   }
 
+  // An SVG over the chart's canvases, at `at` inside the chart's parent, the
+  // size of the plot.
+  const overlay = (at: CellOverlay, children: ReactNode) =>
+    portalTarget &&
+    createPortal(
+      <svg
+        aria-hidden
+        {...stylex.props(
+          styles.ringOverlay,
+          styles.ringOverlayAt(at.left, at.top, width, height),
+        )}>
+        {children}
+      </svg>,
+      portalTarget,
+    );
+
   const overlayRing =
-    pointSeries && ringOverlay && showHoverDots && portalTarget
-      ? createPortal(
-          <svg
-            aria-hidden
-            {...stylex.props(
-              styles.ringOverlay,
-              styles.ringOverlayAt(
-                ringOverlay.left,
-                ringOverlay.top,
-                width,
-                height,
-              ),
-            )}>
-            <circle
-              cx={pointSeries.point.px}
-              cy={pointSeries.point.py}
-              r={HOVER_DOT_RADIUS}
-              fill="var(--color-background-surface)"
-              stroke={
-                pointSeries.def.color ??
-                pointSeries.def._resolvedColor ??
-                'var(--color-border-emphasized)'
-              }
-              strokeWidth={HOVER_DOT_STROKE}
-            />
-          </svg>,
-          portalTarget,
+    pointSeries && ringOverlay && showHoverDots
+      ? overlay(
+          ringOverlay,
+          <circle
+            cx={pointSeries.point.px}
+            cy={pointSeries.point.py}
+            r={HOVER_DOT_RADIUS}
+            fill="var(--color-background-surface)"
+            stroke={
+              pointSeries.def.color ??
+              pointSeries.def._resolvedColor ??
+              'var(--color-border-emphasized)'
+            }
+            strokeWidth={HOVER_DOT_STROKE}
+          />,
         )
       : null;
 
-  const cellBox =
-    cell && cellModel ? cellModel.paintBox(cell.column, cell.row) : null;
   const cellTint =
-    cellBox && hoverIndicator && cellOverlay && portalTarget
-      ? createPortal(
-          <svg
-            aria-hidden
-            {...stylex.props(
-              styles.ringOverlay,
-              styles.ringOverlayAt(
-                cellOverlay.left,
-                cellOverlay.top,
-                width,
-                height,
-              ),
-            )}>
-            <HoverTint {...cellBox} />
-          </svg>,
-          portalTarget,
+    cell && cellModel && hoverIndicator && cellOverlay
+      ? overlay(
+          cellOverlay,
+          <HoverTint {...cellModel.paintBox(cell.column, cell.row)} />,
         )
       : null;
 

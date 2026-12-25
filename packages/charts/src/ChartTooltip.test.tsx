@@ -40,11 +40,12 @@ import {
 } from './ChartContext';
 import {bar} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
-import {heatmapHook, readHeatmapCells} from './marks/heatmapHook';
+import {heatmapHook} from './marks/heatmapHook';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
 import type {
+  ChartScale,
   ChartContext,
   ChartPointerEvent,
   ResolvedPoint,
@@ -953,6 +954,22 @@ describe('ChartTooltip cell mode', () => {
       }
     });
 
+    it('selects cell mode for one built-in heatmap with both band scales only', () => {
+      const mode = heatmapHook.cellMode!;
+      const x = scaleBand<string>().domain(HOURS).range([0, 300]).padding(0);
+      const y = scaleBand<string>().domain(DAYS).range([0, 200]).padding(0);
+      const select = (series: SeriesDef[], xs: ChartScale = x, ys = y) =>
+        mode.select(series, xs, ys, CELLS);
+      expect(select([heat()])).not.toBeNull();
+      // A utility mark beside the heatmap is not a primary series.
+      expect(select([heat(), referenceLine({y: 3})])).not.toBeNull();
+      expect(select([heat(), heat()])).toBeNull();
+      expect(select([heat(), bar('v')])).toBeNull();
+      expect(select([{...heat()}])).toBeNull();
+      expect(select([heat()], scaleLinear().domain([0, 1]))).toBeNull();
+      expect(mode.select([heat()], x, undefined, CELLS)).toBeNull();
+    });
+
     it('describes cells once cell mode is installed after the tooltip mounted', () => {
       // The tooltip calls the same hooks with and without cell mode, so a
       // late install keeps hook order.
@@ -1202,7 +1219,11 @@ describe('ChartTooltip cell mode', () => {
       });
       harness.dispatch(at(50, 50));
       expect(card().textContent).toBe('9');
+      // The empty card's Layer closes, not only its box.
+      const hideSpy = vi.spyOn(HTMLElement.prototype, 'hidePopover');
       harness.dispatch(at(150, 50));
+      expect(hideSpy).toHaveBeenCalled();
+      hideSpy.mockRestore();
       expect(layerHost().style.display).toBe('none');
       expect(tints()).toEqual([[100.5, 0.5, 99, 99]]);
       harness.dispatch(at(250, 50));

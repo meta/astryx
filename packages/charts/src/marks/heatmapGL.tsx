@@ -13,9 +13,11 @@
 import {useRef, useEffect, useMemo, useState} from 'react';
 import {
   DEFAULT_SERIES_COLOR,
+  isUtilityMarkType,
   type SeriesDef,
   type ResolvedPoint,
 } from '../types';
+import {isBandScale} from '../utils';
 import type {ScaleBand} from 'd3-scale';
 import {
   hexToGL,
@@ -51,7 +53,6 @@ import {
   MAX_TABLE_CELLS,
   type ValueTextContext,
 } from '../valueText';
-import {isBandScale} from '../utils';
 import {chartsSlot} from '../sharedSlot';
 import english from '../i18n/generated-english/marks/heatmapGL.generated';
 
@@ -414,7 +415,17 @@ function cellSession(): CellSession {
   };
 }
 
-const cellMode: CellMode = {model: cellModel, session: cellSession};
+const cellMode: CellMode = {
+  select(series, xScale, yScale, data) {
+    const primary = series.filter(s => !isUtilityMarkType(s.type));
+    const cells =
+      primary.length === 1 ? heatmapHook.records.get(primary[0]) : undefined;
+    return cells && yScale && isBandScale(xScale)
+      ? cellModel(primary[0], cells, xScale, yScale, data)
+      : null;
+  },
+  session: cellSession,
+};
 
 const VERT = `
   attribute vec2 a_position;
