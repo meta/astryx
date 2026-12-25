@@ -580,26 +580,33 @@ describe('SideNavHeading', () => {
       }
     });
 
-    it('opens and focuses the first item on ArrowDown from the menu button', () => {
-      render(
-        <SideNavHeading
-          heading="My App"
-          menu={
-            <NavHeadingMenu>
-              <NavHeadingMenuItem label="One" onClick={() => {}} />
-              <NavHeadingMenuItem label="Two" onClick={() => {}} />
-            </NavHeadingMenu>
-          }
-        />,
-      );
-      const trigger = screen.getByRole('button', {name: /Open menu/});
-      trigger.focus();
-      fireEvent.keyDown(trigger, {key: 'ArrowDown'});
-      expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(
-        screen.getByRole('menuitem', {name: 'One', hidden: true}),
-      ).toHaveFocus();
-    });
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <SideNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
 
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
@@ -897,6 +904,39 @@ describe('SideNavHeading collapsed', () => {
     for (const button of Array.from(document.querySelectorAll('button'))) {
       expect(menu!.contains(button)).toBe(false);
     }
+  });
+
+  it('opens on the first enabled item on ArrowDown from the collapsed menu button, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <CollapsedWrapper>
+        <SideNavHeading
+          heading="My App"
+          icon={<span data-testid="app-icon">🏠</span>}
+          onKeyDown={handleKeyDown}
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Zero" isDisabled />
+              <NavHeadingMenuItem label="One" onClick={() => {}} />
+              <NavHeadingMenuItem label="Two" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      </CollapsedWrapper>,
+    );
+    const trigger = screen.getByRole('button', {name: 'My App'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: 'One', hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
   });
 
   it('anchors the collapsed icon-only trigger so the popover positions against it', () => {

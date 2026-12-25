@@ -665,7 +665,11 @@ export function SideNavHeading({
             {...pressable}
             data-testid={testId}
             {...ownHandlersFirst(
-              {...popover.triggerProps, ...triggerProps},
+              {
+                ...popover.triggerProps,
+                ...triggerProps,
+                onKeyDown: onTriggerKeyDown,
+              },
               props,
             )}
             {...mergeProps(

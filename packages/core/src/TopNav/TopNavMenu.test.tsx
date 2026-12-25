@@ -307,6 +307,30 @@ describe('keyboard navigation (APG menu pattern)', () => {
     }
   });
 
+  it('opens on the first item on ArrowDown from the trigger, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <TopNavMenu
+        label="Products"
+        items={mockItems}
+        onKeyDown={handleKeyDown}
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: 'Products'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: /Analytics/, hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
   it('closes the menu with Escape', async () => {
     const user = userEvent.setup();
     render(<TopNavMenu label="Products" items={mockItems} />);

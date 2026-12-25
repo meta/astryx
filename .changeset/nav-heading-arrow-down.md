@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Expanded SideNavHeading and TopNavHeading menu buttons now open their menu and focus the first item when ArrowDown is pressed.
+[fix] ArrowDown on a navigation menu's button now opens the menu and moves focus to its first enabled item, as Enter does: SideNavHeading (expanded and collapsed), TopNavHeading and TopNavMenu. Escape closes it and returns focus to the button. A caller's own `onKeyDown` still runs. TabMenu is unchanged, because ArrowDown already moves between its tabs.
 
 @bezabyte
