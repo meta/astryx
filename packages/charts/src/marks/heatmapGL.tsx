@@ -73,7 +73,7 @@ type ResolvedHeatmapPairs = {
 
 interface HeatmapPairCaches {
   /**
-   * The pairs of each data array per layout and key set, so a table resolves
+   * The pairs of each data array, per layout and key set. A table resolves
    * the rows once per layout, also when two charts draw the same array. A new
    * layout resolves again, as Chart's layout reads the rows again, so rows
    * changed in place show once the chart lays out again.

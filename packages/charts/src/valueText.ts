@@ -25,10 +25,10 @@ export function resolveValueText(value: unknown, noDataText: string): string {
   return value == null ? noDataText : defaultValueText(value);
 }
 
-/** What a format call needs beside the value. */
 /** The most body cells a hidden table renders. Above it, a summary stands in. */
 export const MAX_TABLE_CELLS = 100;
 
+/** What a format call needs beside the value. */
 export interface ValueTextContext {
   /** The translated text for an empty value or a nullish format result. */
   readonly noDataText: string;
