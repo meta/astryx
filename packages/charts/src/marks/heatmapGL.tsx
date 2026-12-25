@@ -11,7 +11,13 @@
  */
 
 import {useRef, useEffect, useMemo, useState} from 'react';
-import type {SeriesDef, ResolvedPoint} from '../types';
+import {
+  DEFAULT_SERIES_COLOR,
+  isUtilityMarkType,
+  type SeriesDef,
+  type ResolvedPoint,
+} from '../types';
+import {isBandScale} from '../utils';
 import type {ScaleBand} from 'd3-scale';
 import {
   hexToGL,
@@ -27,7 +33,13 @@ import {
   heatmapHook,
   installHeatmapTables,
   readHeatmapCells,
+  type CellBox,
+  type CellMode,
+  type CellModel,
+  type CellPick,
+  type CellSession,
   type HeatmapCells,
+  type HeatmapPair,
   type HeatmapTablesProps,
 } from './heatmapHook';
 import {VisuallyHidden} from '@astryxdesign/core';
@@ -35,12 +47,12 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '@astryxdesign/core/internal/component-translator';
+import {placeCard} from '../cardPlacement';
 import {
   formatValueText,
   MAX_TABLE_CELLS,
   type ValueTextContext,
 } from '../valueText';
-import {isBandScale} from '../utils';
 import {chartsSlot} from '../sharedSlot';
 import english from '../i18n/generated-english/marks/heatmapGL.generated';
 
@@ -53,12 +65,6 @@ export interface HeatmapGLOptions {
   colorRange: string[];
   domain?: [number, number];
   cellGap?: number;
-}
-
-export interface HeatmapPair {
-  readonly value: number;
-  /** The data index of the row that supplies the value. */
-  readonly index: number;
 }
 
 type ResolvedHeatmapPairs = {
@@ -195,6 +201,231 @@ export function resolveHeatmapPairs(
   byKeys.set(key, resolved);
   return resolved;
 }
+
+/**
+ * A band axis's steps. Each category's step is centered on its band and as
+ * wide as the scale's step, so the steps tile the axis, cell gaps included.
+ */
+interface BandSteps {
+  /** Where the first step starts, in plot px. */
+  readonly origin: number;
+  readonly step: number;
+  readonly categories: readonly string[];
+}
+
+function bandSteps(scale: ScaleBand<string>): BandSteps {
+  const categories = scale.domain();
+  const step = scale.step();
+  const first = categories.length > 0 ? scale(categories[0]) : undefined;
+  return {
+    origin: first == null ? 0 : first + scale.bandwidth() / 2 - step / 2,
+    step,
+    categories,
+  };
+}
+
+/**
+ * The index of the category whose step holds `position`, or null outside
+ * every step. A position on a boundary shared by two steps is in the later.
+ */
+function stepAt(steps: BandSteps, position: number): number | null {
+  if (!(steps.step > 0) || !Number.isFinite(position)) {
+    return null;
+  }
+  const index = Math.floor((position - steps.origin) / steps.step);
+  return index >= 0 && index < steps.categories.length ? index : null;
+}
+
+/** The box the mark paints a filled cell in: both steps less the cell gap. */
+function cellPaintBox(
+  columns: BandSteps,
+  rows: BandSteps,
+  column: number,
+  row: number,
+  cellGap: number,
+): CellBox {
+  return {
+    x: columns.origin + column * columns.step + cellGap / 2,
+    y: rows.origin + row * rows.step + cellGap / 2,
+    width: Math.max(0, columns.step - cellGap),
+    height: Math.max(0, rows.step - cellGap),
+  };
+}
+
+/**
+ * A one-heatmap chart's cells for the tooltip. The steps, the category
+ * indexes and each pair's value are built once per layout and data, so a move
+ * costs one step lookup per axis.
+ */
+function cellModel(
+  def: SeriesDef,
+  cells: HeatmapCells,
+  xScale: ScaleBand<string>,
+  yScale: ScaleBand<string>,
+  data: readonly Record<string, unknown>[],
+): CellModel {
+  const columns = bandSteps(xScale);
+  const rows = bandSteps(yScale);
+  const columnIndex = new Map(columns.categories.map((c, i) => [c, i]));
+  const rowIndex = new Map(rows.categories.map((r, i) => [r, i]));
+  const pairs = resolveHeatmapPairs(data, cells, xScale);
+  const {firstRow} = pairs;
+  const paintBox = (column: number, row: number) =>
+    cellPaintBox(columns, rows, column, row, cells.cellGap);
+  return {
+    def,
+    cells,
+    columnIndex,
+    rowIndex,
+    pairs,
+    firstRow,
+    pick(x, y) {
+      const column = stepAt(columns, x);
+      const row = stepAt(rows, y);
+      return column == null || row == null
+        ? null
+        : {column: columns.categories[column], row: rows.categories[row]};
+    },
+    paintBox,
+    hovered(pick, rowData, textContext) {
+      const column = columnIndex.get(pick.column);
+      const row = rowIndex.get(pick.row);
+      if (column == null || row == null) {
+        return null;
+      }
+      const value = pairs.valueAt(pick.column, pick.row) ?? null;
+      const xIndex = firstRow.get(pick.column);
+      return {
+        column,
+        row,
+        xValue: xIndex == null ? pick.column : rowData[xIndex][cells.xKey],
+        seriesValue: {
+          key: def.key,
+          label: pick.row,
+          color: def.color ?? def._resolvedColor ?? DEFAULT_SERIES_COLOR,
+          type: def.type,
+          value,
+          formattedValue: formatValueText(value, undefined, textContext),
+        },
+      };
+    },
+    anchor(column, row, left, top) {
+      const box = paintBox(column, row);
+      return {
+        left: left + box.x,
+        top: top + box.y,
+        right: left + box.x + box.width,
+        bottom: top + box.y + box.height,
+      };
+    },
+  };
+}
+
+/**
+ * The cell-mode state of one mounted ChartTooltip. A move within the picked
+ * cell's steps changes nothing, unless a scroll or resize moved the cell on
+ * screen.
+ */
+function cellSession(): CellSession {
+  let pick: CellPick | null = null;
+  let stale = true;
+  return {
+    markStale() {
+      stale = true;
+    },
+    move(e, model, place) {
+      const next = e.nearest == null ? null : model.pick(e.x, e.y);
+      if (pick?.column === next?.column && pick?.row === next?.row) {
+        if (next != null && stale) {
+          place();
+        }
+        return undefined;
+      }
+      pick = next;
+      return next;
+    },
+    place(model, view) {
+      const column = pick ? model.columnIndex.get(pick.column) : undefined;
+      const row = pick ? model.rowIndex.get(pick.row) : undefined;
+      const {svg} = view;
+      if (!svg || column == null || row == null || view.hidden) {
+        view.hideLayer();
+        return;
+      }
+      view.showLayer();
+      const layerHost = view.card.parentElement;
+      if (!layerHost) {
+        return;
+      }
+      const svgRect = svg.getBoundingClientRect();
+      // A cell card mirrors in a right-to-left region; the x-group and point
+      // cards do not.
+      const {x, y} = placeCard(
+        model.anchor(
+          column,
+          row,
+          svgRect.left + view.margin.left,
+          svgRect.top + view.margin.top,
+        ),
+        {width: layerHost.offsetWidth, height: layerHost.offsetHeight},
+        {width: window.innerWidth, height: window.innerHeight},
+        view.placement,
+        {
+          flipBelow: true,
+          mirror:
+            getComputedStyle(svg.parentElement ?? svg).direction === 'rtl',
+        },
+      );
+      stale = false;
+      view.setCardPosition(current =>
+        current.x === x && current.y === y ? current : {x, y},
+      );
+    },
+    attach(view, picked, setOverlay, place) {
+      if (!picked) {
+        view.hideLayer();
+        return;
+      }
+      // Open the Layer before the first read, so the open and its placement
+      // cost one layout.
+      if (view.hidden) {
+        view.hideLayer();
+      } else {
+        view.showLayer();
+      }
+      const {svg} = view;
+      const parent = svg?.parentElement;
+      if (svg && parent) {
+        const svgRect = svg.getBoundingClientRect();
+        const parentRect = parent.getBoundingClientRect();
+        const overlay = {
+          left: svgRect.left + view.margin.left - parentRect.left,
+          top: svgRect.top + view.margin.top - parentRect.top,
+        };
+        setOverlay(current =>
+          current?.left === overlay.left && current.top === overlay.top
+            ? current
+            : overlay,
+        );
+      }
+      if (!view.hidden && place) {
+        place();
+      }
+    },
+  };
+}
+
+const cellMode: CellMode = {
+  select(series, xScale, yScale, data) {
+    const primary = series.filter(s => !isUtilityMarkType(s.type));
+    const cells =
+      primary.length === 1 ? heatmapHook.records.get(primary[0]) : undefined;
+    return cells && yScale && isBandScale(xScale)
+      ? cellModel(primary[0], cells, xScale, yScale, data)
+      : null;
+  },
+  session: cellSession,
+};
 
 const VERT = `
   attribute vec2 a_position;
@@ -562,6 +793,7 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
   installHeatmapTables(HeatmapTables);
+  heatmapHook.cellMode = cellMode;
   return def;
 }
 

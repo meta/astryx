@@ -63,3 +63,18 @@ export const ChartPointModeContext =
     null,
   );
 ChartPointModeContext.displayName = 'ChartPointModeContext';
+
+export interface ChartBarShapeValue {
+  /**
+   * The theme's `--radius-inner` as the chart resolves it, in CSS pixels.
+   * Bars cap it and round it down to a whole pixel.
+   */
+  readonly innerRadius: number;
+}
+
+export const ChartBarShapeContext = createSharedContext<ChartBarShapeValue>(
+  'ChartBarShapeContext',
+  1,
+  {innerRadius: 0},
+);
+ChartBarShapeContext.displayName = 'ChartBarShapeContext';

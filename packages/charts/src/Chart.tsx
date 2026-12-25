@@ -41,6 +41,7 @@ import {
   type NearestX,
 } from './nearestX';
 import {
+  ChartBarShapeContext,
   ChartPointModeContext,
   ChartProvider,
   ChartValueTextContext,
@@ -62,7 +63,7 @@ import {
 } from '@astryxdesign/core/internal/component-translator';
 import {cutTextDirection} from '@astryxdesign/core/internal/text-direction';
 import {mergeProps, observeResize} from '@astryxdesign/core/utils';
-import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {radiusVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {ChartLegend, type ChartLegendProps} from './ChartLegend';
 import {deriveLegendItems} from './legend';
@@ -236,7 +237,23 @@ const styles = stylex.create({
   plotAnchor: (anchorName: string) => ({
     anchorName,
   }),
+  // Its width is the theme's inner radius as the browser resolves it for the
+  // chart, so a theme's radius multiplier and any override apply.
+  radiusProbe: {
+    position: 'absolute',
+    width: radiusVars['--radius-inner'],
+    height: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
 });
+
+/** The probe's width in CSS pixels, or 0 when it does not resolve to a length. */
+function readProbeWidth(probe: Element): number {
+  const width = Number.parseFloat(getComputedStyle(probe).width);
+  return Number.isFinite(width) && width > 0 ? width : 0;
+}
 
 type MeasureTarget = 'root' | 'chartArea';
 
@@ -392,14 +409,51 @@ export function Chart({
   }
   const plotAreaWidth = measured.target === measureTarget ? measured.width : 0;
 
-  const recordWidth = useCallback(
-    (target: MeasureTarget, width: number) =>
-      setMeasured(previous =>
-        previous.target === target && previous.width === width
-          ? previous
-          : {target, width},
-      ),
-    [],
+  // Bars take their corners from the theme's inner radius.
+  // The first width read also reads the radius probe, in the same update, so
+  // the first frame with bars already has the theme's corners. Later, only a
+  // change of the probe's own size, which is a change of the token, reads it.
+  const [innerRadius, setInnerRadius] = useState(0);
+  const radiusProbe = useRef<HTMLSpanElement | null>(null);
+  const hasReadRadius = useRef(false);
+
+  const recordWidth = useCallback((target: MeasureTarget, width: number) => {
+    setMeasured(previous =>
+      previous.target === target && previous.width === width
+        ? previous
+        : {target, width},
+    );
+    const probe = radiusProbe.current;
+    if (width > 0 && probe && !hasReadRadius.current) {
+      hasReadRadius.current = true;
+      setInnerRadius(readProbeWidth(probe));
+    }
+  }, []);
+
+  const radiusProbeRef = useCallback((probe: HTMLSpanElement | null) => {
+    radiusProbe.current = probe;
+    if (!probe) {
+      return;
+    }
+    const stop = observeResize(probe, entry => {
+      const width = entry.contentRect?.width;
+      if (width != null && Number.isFinite(width)) {
+        setInnerRadius(previous => (previous === width ? previous : width));
+      }
+    });
+    return () => {
+      stop();
+      radiusProbe.current = null;
+      hasReadRadius.current = false;
+    };
+  }, []);
+  const barShapeValue = useMemo(() => ({innerRadius}), [innerRadius]);
+  const radiusProbeElement = (
+    <span
+      ref={radiusProbeRef}
+      aria-hidden
+      {...stylex.props(styles.radiusProbe)}
+    />
   );
 
   useLayoutEffect(() => {
@@ -797,8 +851,9 @@ export function Chart({
           className,
           style,
         )}
-        {...rest}
-      />
+        {...rest}>
+        {radiusProbeElement}
+      </div>
     );
   }
 
@@ -807,6 +862,7 @@ export function Chart({
       ref={mergedContainerRef}
       {...mergeProps(stylex.props(styles.container, xstyle), className, style)}
       {...rest}>
+      {radiusProbeElement}
       {(title || subtitle) && (
         <div ref={titleRef} {...stylex.props(styles.title)}>
           {/* Text in one script reads in its own direction, so punctuation
@@ -828,29 +884,31 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              {legendConfig == null ? (
-                renderPlot()
-              ) : isLegendHorizontal ? (
-                <HStack gap={4}>
-                  {legendPosition === 'start' && legendElement}
-                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                    {plotAreaWidth > 0 ? (
-                      renderPlot()
-                    ) : (
-                      <div
-                        {...stylex.props(styles.reservedHeight(safeHeight))}
-                      />
-                    )}
-                  </div>
-                  {legendPosition === 'end' && legendElement}
-                </HStack>
-              ) : (
-                <VStack gap={4}>
-                  {legendPosition === 'top' && legendElement}
-                  {renderPlot()}
-                  {legendPosition === 'bottom' && legendElement}
-                </VStack>
-              )}
+              <ChartBarShapeContext.Provider value={barShapeValue}>
+                {legendConfig == null ? (
+                  renderPlot()
+                ) : isLegendHorizontal ? (
+                  <HStack gap={4}>
+                    {legendPosition === 'start' && legendElement}
+                    <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                      {plotAreaWidth > 0 ? (
+                        renderPlot()
+                      ) : (
+                        <div
+                          {...stylex.props(styles.reservedHeight(safeHeight))}
+                        />
+                      )}
+                    </div>
+                    {legendPosition === 'end' && legendElement}
+                  </HStack>
+                ) : (
+                  <VStack gap={4}>
+                    {legendPosition === 'top' && legendElement}
+                    {renderPlot()}
+                    {legendPosition === 'bottom' && legendElement}
+                  </VStack>
+                )}
+              </ChartBarShapeContext.Provider>
             </ChartPointModeContext.Provider>
           </ChartValueTextContext.Provider>
         </ChartLabelRoomContext.Provider>

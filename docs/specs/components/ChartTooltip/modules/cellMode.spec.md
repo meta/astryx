@@ -52,7 +52,8 @@ references:
     "packages/charts/src/tooltip.ts",
     "packages/charts/src/pointPick.ts",
     "packages/charts/src/marks/heatmapGL.tsx",
-    "packages/charts/src/marks/heatmapHook.ts"
+    "packages/charts/src/marks/heatmapHook.ts",
+    "packages/charts/src/cardPlacement.ts"
   ]
 }
 ```
@@ -187,6 +188,10 @@ missing cell's box. Keyboard access to cells is uncontracted.
   `heatmapGL()` factory fills. ChartTooltip finds a chart's built-in heatmaps,
   and runs cell mode, only through it, so a chart without a heatmap ships no
   cell-mode code.
+- `packages/charts/src/cardPlacement.ts` holds the card placement that the
+  x-group, point and cell cards share. Cell mode, which the `heatmapGL()`
+  factory installs, places the cell card with it (FR7); the gap, margin, fit
+  and clamp it applies are `module:ChartTooltip/groupedPlacement`'s.
 - `spec:AST-115` FR14 excepts cell mode: the card shows the row FR5 states, and
   the heatmap table shows its values as text. DEC-7 there names these.
 
