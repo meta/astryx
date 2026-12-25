@@ -590,6 +590,18 @@ describe('generateThemeCSS', () => {
     expect(theme.tokens['--color-data-categorical-orange']).toBeUndefined();
   });
 
+  it('serializes an authored dimmed emphasis, and only when the theme sets it', () => {
+    const {component: none} = generateThemeCSS(defineTheme({name: 'plain'}));
+    expect(none).not.toContain('--opacity-data-dimmed');
+    const theme = defineTheme({
+      name: 'soft-dim',
+      tokens: {'--opacity-data-dimmed': '0.25'},
+    });
+    expect(generateThemeCSS(theme).component).toContain(
+      '--opacity-data-dimmed: 0.25;',
+    );
+  });
+
   it('splits prose into reset layer and components into astryx-theme', () => {
     const theme = defineTheme({
       name: 'split-test',

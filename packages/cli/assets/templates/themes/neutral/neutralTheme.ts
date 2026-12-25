@@ -92,7 +92,10 @@ const chartColors = {
   '--color-data-gray-3': [neutral.light[60], neutral.dark[60]],
   '--color-data-gray-4': [neutral.light[45], neutral.dark[45]],
   '--color-data-gray-5': [neutral.light[30], neutral.dark[30]],
-} satisfies Record<DataTokenName, TokenValue>;
+} satisfies Record<
+  Extract<DataTokenName, `--color-data-${string}`>,
+  TokenValue
+>;
 
 const neutralSyntax = defineSyntaxTheme({
   name: 'astryx-neutral',

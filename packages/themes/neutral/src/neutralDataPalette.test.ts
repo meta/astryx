@@ -10,7 +10,10 @@ import {neutralPalettes} from './neutralPalettes';
 import {neutralTheme} from './neutralTheme';
 
 const modes = ['light', 'dark'] as const;
-const dataNames = Object.keys(dataTokenDefaults).sort();
+// The chart colors; the data group's emphasis opacity is not a color.
+const dataNames = Object.keys(dataTokenDefaults)
+  .filter(name => name.startsWith('--color-data-'))
+  .sort();
 const coreColorNames = Object.keys(
   resolveThemeTokens(undefined, {mode: 'light'}),
 )
