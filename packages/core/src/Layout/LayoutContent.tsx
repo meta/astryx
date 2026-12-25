@@ -199,7 +199,12 @@ export function LayoutContent({
   const {hasHeader, hasFooter, hasStart, hasEnd} = use(LayoutSlotsContext);
 
   const isZeroPadding = padding === 0;
-  const region = useScrollRegionProps({isScrollable, role, label});
+  const region = useScrollRegionProps({
+    isScrollable,
+    role,
+    label,
+    tabIndex: props.tabIndex,
+  });
   const container = use(LayoutContainerContext);
   const mergedRef = useMergedRefs(ref, region.ref);
 
@@ -208,6 +213,7 @@ export function LayoutContent({
       ref={mergedRef}
       role={region.role}
       aria-label={region['aria-label']}
+      tabIndex={region.tabIndex}
       {...mergeProps(
         themeProps('layout-content', {container}),
         stylex.props(

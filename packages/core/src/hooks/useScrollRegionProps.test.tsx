@@ -120,11 +120,34 @@ describe('a scrolling LayoutContent', () => {
     expect(region).not.toHaveAttribute('aria-label');
   });
 
-  it('leaves the tab index to the browser', () => {
+  it('is a Tab stop only while it overflows', () => {
     render(<LayoutContent data-testid="region">Body</LayoutContent>);
     const region = screen.getByTestId('region');
-    setOverflow(region, true);
     expect(region).not.toHaveAttribute('tabindex');
+    setOverflow(region, true);
+    expect(region).toHaveAttribute('tabindex', '0');
+    setOverflow(region, false);
+    expect(region).not.toHaveAttribute('tabindex');
+  });
+
+  it("keeps a caller's tabIndex while it overflows", () => {
+    render(
+      <LayoutContent data-testid="region" tabIndex={-1}>
+        Body
+      </LayoutContent>,
+    );
+    const region = screen.getByTestId('region');
+    setOverflow(region, true);
+    expect(region).toHaveAttribute('tabindex', '-1');
+  });
+
+  it("is no Tab stop with a caller's role", () => {
+    render(
+      <LayoutContent data-testid="region" role="main">
+        Body
+      </LayoutContent>,
+    );
+    expect(screen.getByTestId('region')).not.toHaveAttribute('tabindex');
   });
 
   it("still gives the caller's ref the root, and stops observing on unmount", () => {

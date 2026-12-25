@@ -31,12 +31,15 @@ export interface ScrollRegionOptions {
   role?: AriaRole;
   /** The caller's accessible name. It always wins. */
   label?: string;
+  /** The caller's `tabIndex`. It always wins. */
+  tabIndex?: number;
 }
 
 export interface ScrollRegionProps {
   ref: RefCallback<HTMLElement>;
   role: AriaRole | undefined;
   'aria-label': string | undefined;
+  tabIndex: number | undefined;
 }
 
 /**
@@ -51,6 +54,7 @@ export function useScrollRegionProps({
   isScrollable,
   role,
   label,
+  tabIndex,
 }: ScrollRegionOptions): ScrollRegionProps {
   const t = useComponentTranslator();
   const [overflows, setOverflows] = useState(false);
@@ -72,5 +76,6 @@ export function useScrollRegionProps({
     role: role ?? (isGroup ? 'group' : undefined),
     'aria-label':
       label ?? (isGroup ? t('@astryx.scrollRegion.label') : undefined),
+    tabIndex: tabIndex ?? (isGroup ? 0 : undefined),
   };
 }

@@ -167,11 +167,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   scrolling element has `role="group"` (unless the caller sets a `role`) and
   an accessible name (the caller's `label`, or a translated "Content"), so a
   screen reader that reaches it, including as a browser-made Tab stop,
-  announces it; Tab behavior is the browser's (owner decision, 2026-11-04).
-  A caller's `role` takes only the caller's `label` (AR1). Where the browser makes no Tab stop of it, a
-  scrolling region whose content holds nothing focusable can't be scrolled
-  from the keyboard. The caller then adds a focusable child or uses
-  ScrollableArea.
+  announces it.
+  A caller's `role` takes only the caller's `label` (AR1). While the region's content overflows it, the region is a Tab stop, as `component:ScrollableArea`'s scroll area is, so a keyboard reaches and scrolls it in every engine; a region that also holds controls is one more Tab stop before them. When it does not overflow, Tab behavior is the browser's. A caller's `role` or `tabIndex` keeps its own behavior.
 
 ## Design relationships
 
