@@ -105,6 +105,7 @@ props:
     doc: Toast viewport configuration.
   inset:
     type: named(LayerInset:record{blockStart?:union[number,string],blockEnd?:union[number,string],inlineStart?:union[number,string],inlineEnd?:union[number,string]})
+    class: web
     doc: 'A persistent bar floating over a viewport edge, declared once: blockStart, blockEnd, inlineStart, inlineEnd as pixel numbers or CSS lengths.'
 uses:
   layer-provider:

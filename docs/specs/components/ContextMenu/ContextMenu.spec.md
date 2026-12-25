@@ -130,7 +130,7 @@ props:
     type: list[named(DropdownMenuOption:host-data)]
     doc: Data-driven menu entries.
   menuContent: {type: content, doc: Custom JSX menu content for compound mode.}
-  menuWidth: {type: length, default: 160px, doc: Custom menu width.}
+  menuWidth: {type: length, class: web, default: 160px, doc: Custom menu width.}
   size:
     type: enum[sm,md,lg]
     default: md

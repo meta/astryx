@@ -249,6 +249,7 @@ props:
     doc: When false, trigger interactions are ignored.
   width:
     type: length
+    class: web
     doc: Width of the popover container. The layer still caps to the viewport with alignment-aware safe-area gutters before scrolling long content.
   padding:
     type: enum[0,0.5,1,1.5,2,3,4,5,6,8,10]

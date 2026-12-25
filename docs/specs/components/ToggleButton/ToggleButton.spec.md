@@ -142,7 +142,7 @@ props:
   label: {type: string, required: true, doc: Accessible label for the button.}
   isPressed: {type: boolean, doc: Whether the button is currently pressed.}
   onPressedChange:
-    type: callback(tuple[boolean,host-data])
+    type: callback(boolean)
     doc: Called synchronously when pressed state should change.
   pressedChangeAction:
     type: callback(boolean awaitable)

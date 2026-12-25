@@ -165,7 +165,7 @@ props:
     default: destructive
     doc: Action button variant.
   isActionLoading: {type: boolean, doc: Shows loading spinner on the action button.}
-  width: {type: length, default: 400, doc: Requested dialog width.}
+  width: {type: length, class: web, default: 400, doc: Requested dialog width.}
   isInline:
     type: boolean
     default: false

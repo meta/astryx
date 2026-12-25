@@ -120,14 +120,17 @@ props:
   children: {type: content, required: true, doc: Dialog content.}
   width:
     type: length
+    class: web
     default: 400
     doc: Preferred width of the dialog in pixels or any CSS value. Standard dialogs clamp to their container and the dynamic viewport with spacing-token gutters so narrow viewports keep content on screen.
   maxHeight:
     type: length
+    class: web
     default: 75dvh
     doc: Maximum height of the dialog. Defaults to a dynamic viewport value so browser UI changes are reflected where supported.
   position:
     type: named(DialogPosition:record{start?:length,end?:length,top?:length,bottom?:length})
+    class: web
     doc: Static position; centered when omitted.
   variant:
     type: enum[standard,fullscreen]

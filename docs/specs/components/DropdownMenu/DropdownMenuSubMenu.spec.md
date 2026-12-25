@@ -164,7 +164,7 @@ props:
     type: boolean
     default: false
     doc: Show a spinner in place of the caret, e.g.
-  menuWidth: {type: length, doc: Minimum flyout width.}
+  menuWidth: {type: length, class: web, doc: Minimum flyout width.}
   onOpenChange: {type: callback(boolean), doc: Called when the flyout opens or closes.}
   presentation:
     type: named(DropdownMenuSubMenuPresentation:enum[flyout,drill-in,adaptive])

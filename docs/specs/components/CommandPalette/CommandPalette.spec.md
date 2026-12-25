@@ -174,8 +174,12 @@ props:
     type: text
     default: Command palette
     doc: Accessible label for the command palette dialog.
-  width: {type: length, default: 640, doc: Width of the dialog.}
-  maxHeight: {type: length, default: 480, doc: Maximum height of the dialog.}
+  width: {type: length, class: web, default: 640, doc: Width of the dialog.}
+  maxHeight:
+    type: length
+    class: web
+    default: 480
+    doc: Maximum height of the dialog.
   isInline:
     type: boolean
     default: false

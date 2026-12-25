@@ -205,6 +205,7 @@ props:
   size: {type: 'enum[sm,md,lg]', default: md, doc: Trigger and field size.}
   width:
     type: named(SizeValue:length)
+    class: web
     default: min(41rem, calc(100vw - 32px))
     doc: Width of the field and its popup; both track this one value.
   placement:

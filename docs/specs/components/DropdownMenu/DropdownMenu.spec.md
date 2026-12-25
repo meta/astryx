@@ -197,6 +197,7 @@ props:
     doc: The layer asks to open or close; the owner decides (overlay-dismissal FR7).
   menuWidth:
     type: length
+    class: web
     doc: Minimum width for the popover presentation. Length values may grow for content; intrinsic and CSS-wide keywords select the preferred inline size. Every form is capped to the available viewport space. Defaults to matching the trigger width up to that cap.
   menuMaxHeight:
     type: number

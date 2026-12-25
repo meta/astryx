@@ -241,7 +241,7 @@ props:
     type: enum[start,end]
     default: end
     doc: 'Edge the drawer slides from: ''end'' is right in LTR (the inspector convention), ''start'' is left.'
-  width: {type: length, default: 400, doc: Desktop width budget.}
+  width: {type: length, class: web, default: 400, doc: Desktop width budget.}
   experimental:
     type: record{isFullWidthOnMobile?:boolean}
     doc: 'Experimental options: anything in this object may change or be removed in a patch release, and omitting it keeps the stable behavior.'
