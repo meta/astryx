@@ -170,7 +170,7 @@ outcome:
   described_by: visible-label
   actions: [increment, decrement]
   sequential: adjust
-  states: [disabled, invalid]
+  states: [disabled, invalid, busy]
 parts:
   root: {}
   label text: {filled_by: label}
