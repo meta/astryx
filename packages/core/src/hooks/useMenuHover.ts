@@ -313,14 +313,15 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
     return () => clearTimeouts();
   }, [clearTimeouts]);
 
-  // A trigger disabled while a hover is in flight must stay closed. Returning
-  // inert handlers below is not enough on its own: the open this hover already
-  // scheduled would still fire, and it would open a surface whose handlers can
-  // no longer close it.
-  // While hover is enabled, the Effect also syncs with the input stream of the
-  // trigger's window: the stream hears mouse moves, so isMouseMove can tell a
-  // move from a still mouse's repeated point. Refs attach before this Effect
-  // runs; a consumer with no trigger ref holds the page's window.
+  // Effect: synchronizes the input stream of the trigger's window with whether
+  // hover is enabled. Not a callback, ref callback or CSS because `isEnabled`
+  // changes as a prop with no event here. While hover is enabled, the stream
+  // hears mouse moves, so isMouseMove can tell a move from a still mouse's
+  // repeated point. Refs attach before this Effect runs; a consumer with no
+  // trigger ref holds the page's window. A trigger disabled while a hover is
+  // in flight must stay closed: returning inert handlers below is not enough
+  // on its own, because the open this hover already scheduled would still
+  // fire and open a surface whose handlers can no longer close it.
   useEffect(() => {
     if (!isEnabled) {
       clearTimeouts();
