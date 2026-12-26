@@ -75,6 +75,26 @@ describe('useHighlightedOptionScroll', () => {
     expect(onHighlight).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['move', fireEvent.pointerMove],
+    ['press', fireEvent.pointerDown],
+  ])('a waiting hover does not apply on a %s after unmount', (_, fire) => {
+    addOptions(3);
+    const setHighlightedIndex = vi.fn();
+    const {result, unmount} = renderHook(() =>
+      useHighlightedOptionScroll({
+        isOpen: true,
+        highlightedIndex: 0,
+        setHighlightedIndex,
+        getOptionId,
+      }),
+    );
+    result.current(2);
+    unmount();
+    fire(document.body, {screenX: 9, screenY: 9});
+    expect(setHighlightedIndex).not.toHaveBeenCalled();
+  });
+
   it('a cleared highlight ends the hold, so the next hover applies at once', () => {
     addOptions(3);
     const setHighlightedIndex = vi.fn();
