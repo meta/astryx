@@ -262,6 +262,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/outside-press',
   'internal/clipboard-copy',
   'internal/shared-context',
+  'internal/table',
   'internal/tour',
   'internal/component-translator',
 ];
