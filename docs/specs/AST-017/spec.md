@@ -112,6 +112,7 @@ affects_consumer_docs: [release-process, templates]
       "DEC-28",
       "DEC-30",
       "FR61",
+      "FR62",
       "DEC-32",
       "DEC-33",
       "DEC-34",
@@ -972,6 +973,15 @@ one removal merged ahead of the decision to allow it.
   exact-head release gate runs again and must pass before tagging or publication. A
   retry, skipped check, admin merge, or manual override cannot substitute for any proof
   in this rule.
+- **FR62 — Only the release identity starts a stable publish.** A stable publish
+  that is not a dry run runs only when both the account that dispatched the release
+  workflow and the account that triggered the run are listed in
+  `.github/RELEASE_OWNERS` on `main`. The publish job reads that list from `main`,
+  never from the release tag, so a release branch cannot add itself to it; a change
+  to the list is a reviewed pull request to `main`. A dry run publishes nothing and
+  needs no listed account, and canaries keep DEC-31's rules. The check runs from the
+  tag's own release workflow, so a release whose tag was cut before the check has
+  none.
 
 ### Platform support
 
@@ -1139,6 +1149,7 @@ lands, maintainers apply its requirement in review and release approval.
 | FR59      | Pull request review of fine-pointer before-and-after evidence                                                                                                                                                                                                                                                                                                   | a touch change that also fixes a defect fine-pointer users hit; a deliberate cross-device consistency change; a touch-only change; a new fine-pointer look proposed with touch work                                                                                                                                                                                                                     | A touch change alters fine-pointer behavior or appearance with neither reason, shows no fine-pointer before-and-after evidence, or ships a new fine-pointer look without its own owner decision                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | FR60      | Element counts per story at rest and open, fine and coarse pointer, against architecture INV7                                                                                                                                                                                                                                                                   | a surface component at rest; an open layer; a DOM reduction; a recorded exception; an open layer under touch with extra elements                                                                                                                                                                                                                                                                        | An element beyond INV7's budgets with no recorded owner exception, a hidden twin or second presentation, or a DOM reduction that removes a theme target or documented anatomy, or that is classified as breaking; an open layer more than 5 elements over its fine-pointer count, an added element that is themeable, a new anatomy part, or without a job in its record, or a closed layer, trigger, or repeated component above its fine-pointer count                                                                                                                                                                                       |
 | FR61      | Release-validator, initial and corrective policy-carry, and scope-routing fixtures; one exact test port; exact-head CodeBunny/CI; then the full release gate                                                                                                                                                                                                    | one non-merge test commit still present on main; stable patch id equal but changed-line digest different; reverted source; product, package, Changeset, snapshot, assertion, test-control, timeout or retry edits; multiple commits; unauthorized policy-carry path; undecidable file list                                                                                                              | A broader change enters the release branch, the carried policy differs from its reviewed main commit, the repair runs a narrow lane, a repeated or waived gate substitutes for proof, or tagging starts before the new exact head passes the full release gate                                                                                                                                                                                                                                                                                                                                                                                 |
+| FR62      | `release-publish-workflow.test.mjs` "the release identity" runs the publish job's own step in scratch repositories whose `main` and release tag list different accounts                                                                                                                                                                                         | both accounts listed; an unlisted dispatcher; an unlisted account re-running the job; a tag that lists the dispatcher while `main` does not; an empty or missing list; a dry run by an unlisted account                                                                                                                                                                                                 | An unlisted account publishes, the list is read from the tag, an empty or missing list publishes, or a dry run is refused                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR3       | Current component contract, latest-stable inspection, and coarse/non-coarse browser evidence                                                                                                                                                                                                                                                                    | Auxiliary numeric steppers hidden with accessible direct entry and keyboard stepping retained; lost entry path; removed public prop or essential action                                                                                                                                                                                                                                                 | A qualifying numeric-stepper adaptation is labeled breaking, or the narrow rule is used to excuse a lost API, essential action, value/validation/callback contract, or accessible entry path                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Decision log
@@ -1788,6 +1799,22 @@ with review under FR8, because whether a rewrite is mechanical cannot be checked
 a machine. Members of an experimental item are exempt as the item is. Not checked
 mechanically, and left to review under FR1: a narrowed type or union edit, an item
 that loses more overloads than it gains, and a required experimental prop.
+
+### DEC-37 — The release identity starts stable publication
+
+**Reference:** `spec:AST-017/DEC-37`
+**Decider:** pending engineering-owner approval
+
+The active release marker binds which release publishes, not who starts it, so
+anyone with dispatch rights can publish `latest`. One listed identity, read from
+`main`, makes who publishes a reviewed choice. The daily release runs as that
+identity, so no person waits on it, and adding an account is a reviewed pull
+request to `main`.
+
+Rejected: a protected environment with required reviewers, because it puts a
+person back into the daily automatic release; a list read from the release tag,
+because a release branch could then name its own publisher; and a check of the
+dispatching account only, because a re-run by another account would publish.
 
 ## Open questions
 
