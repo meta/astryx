@@ -5,7 +5,9 @@
 /**
  * @file useTableSelection.tsx
  * @input React, types, CheckboxInput, theme tokens
- * @output Exports useTableSelection hook and UseTableSelectionConfig type
+ * @output Exports useTableSelection, its config type, and the internal
+ *   config key through which useTableSingleSelection passes its radio
+ *   controls
  * @position Selection plugin; consumed by Table via plugins prop
  *
  * ## Architecture (v2 — transformColumns + ref-based row styling)
@@ -48,6 +50,7 @@ import {
   useRef,
   useMemo,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -72,12 +75,26 @@ registerEnglishFallback(english);
 import {registerFixedHeightColumn} from '../../tableColumnAdmission';
 import {publishRowState} from '../../rowPaint';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
+import {useDevWarning} from '../../../hooks/useDevWarning';
 
 // =============================================================================
 // Config Type
 // =============================================================================
 
+/**
+ * How many rows the selection holds: `multiple` (any number) or `single`
+ * (at most one).
+ */
+export type TableSelectionMode = 'multiple' | 'single';
+
 export interface UseTableSelectionConfig<T extends Record<string, unknown>> {
+  /**
+   * The mode useTableSelectionState was given. useTableSelection draws
+   * checkboxes and warns in development for `'single'`: pass a single-mode
+   * config to useTableSingleSelection, which draws one radio per selectable row.
+   * @default 'multiple'
+   */
+  selectionMode?: TableSelectionMode;
   /** Is this item currently selected? */
   getIsItemSelected: (item: T) => boolean;
   /** Called when a row checkbox is toggled. isSelected = new desired state. */
@@ -136,14 +153,53 @@ interface SelectionStore<T extends Record<string, unknown>> {
   subscribe: (listener: () => void) => () => void;
   notify: () => void;
   getConfig: () => UseTableSelectionConfig<T>;
+  controls: SelectionControls;
 }
+
+/** What a selection control in a body cell needs. Internal. */
+export interface SelectionCellControlProps {
+  label: string;
+  isSelected: boolean;
+  isDisabled: boolean;
+  /** Asks the caller to select or unselect the row. */
+  select: (isSelected: boolean) => void;
+}
+
+/**
+ * The controls a selection plugin draws. Internal: the checkbox controls
+ * live here, and useTableSingleSelection brings the radio controls, so a
+ * table with checkboxes loads no radio code.
+ */
+export interface SelectionControls {
+  header: ReactNode;
+  Cell: ComponentType<SelectionCellControlProps>;
+  Scope?: ComponentType<{children: ReactNode}>;
+}
+
+/**
+ * The config key through which useTableSingleSelection gives
+ * useTableSelection its radio controls. Internal: a table with checkboxes
+ * passes none, so it loads no radio code.
+ */
+export const SELECTION_CONTROLS: unique symbol = Symbol.for(
+  'astryx.table.selectionControls',
+);
+
+/** A selection config that brings its own controls. Internal. */
+export type UseTableSelectionConfigWithControls<
+  T extends Record<string, unknown>,
+> = UseTableSelectionConfig<T> & {
+  readonly [SELECTION_CONTROLS]?: SelectionControls;
+};
 
 function createSelectionStore<T extends Record<string, unknown>>(
   configRef: React.RefObject<UseTableSelectionConfig<T>>,
+  controls: SelectionControls,
 ): SelectionStore<T> {
   const listeners = new Set<() => void>();
 
   return {
+    controls,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -323,19 +379,37 @@ function SelectionCellContentInner<T extends Record<string, unknown>>({
     return null;
   }
 
+  const label =
+    rowLabel != null
+      ? t('@astryx.table.selection.selectRowNamed', {label: rowLabel})
+      : t('@astryx.table.selection.selectRow');
+
+  const {Cell} = store.controls;
+  return (
+    <Cell
+      label={label}
+      isSelected={isSelected}
+      isDisabled={!enabled}
+      select={nextIsSelected =>
+        store.getConfig().onSelectItem({item, isSelected: nextIsSelected})
+      }
+    />
+  );
+}
+
+function CheckboxCell({
+  label,
+  isSelected,
+  isDisabled,
+  select,
+}: SelectionCellControlProps) {
   return (
     <CheckboxInput
-      label={
-        rowLabel != null
-          ? t('@astryx.table.selection.selectRowNamed', {label: rowLabel})
-          : t('@astryx.table.selection.selectRow')
-      }
+      label={label}
       isLabelHidden
       value={isSelected}
-      onChange={() =>
-        store.getConfig().onSelectItem({item, isSelected: !isSelected})
-      }
-      isDisabled={!enabled}
+      onChange={() => select(!isSelected)}
+      isDisabled={isDisabled}
       size="sm"
     />
   );
@@ -363,15 +437,35 @@ const SELECTION_COLUMN_WIDTH = pixel(36);
 // Hook
 // =============================================================================
 
+const CHECKBOX_CONTROLS: SelectionControls = {
+  header: (
+    <div {...stylex.props(selectionColumnStyles.center)}>
+      <SelectAllCheckbox />
+    </div>
+  ),
+  Cell: CheckboxCell,
+};
+
 export function useTableSelection<T extends Record<string, unknown>>(
   config: UseTableSelectionConfig<T>,
 ): TablePlugin<T> {
+  const controls = (config as UseTableSelectionConfigWithControls<T>)[
+    SELECTION_CONTROLS
+  ];
+  useDevWarning(
+    'useTableSelection',
+    "useTableSelection draws checkboxes. For a config with selectionMode: 'single', use useTableSingleSelection, which draws one radio per selectable row.",
+    controls == null && config.selectionMode === 'single',
+  );
   const configRef = useRef(config);
   configRef.current = config;
 
   const storeRef = useRef<SelectionStore<T> | null>(null);
   if (storeRef.current == null) {
-    storeRef.current = createSelectionStore(configRef);
+    storeRef.current = createSelectionStore(
+      configRef,
+      controls ?? CHECKBOX_CONTROLS,
+    );
   }
   const store = storeRef.current;
 
@@ -387,11 +481,7 @@ export function useTableSelection<T extends Record<string, unknown>>(
   const selectionColumn = useMemo(
     (): TableColumn<T> => ({
       key: SELECTION_COLUMN_KEY,
-      header: (
-        <div {...stylex.props(selectionColumnStyles.center)}>
-          <SelectAllCheckbox />
-        </div>
-      ),
+      header: store.controls.header,
       width: SELECTION_COLUMN_WIDTH,
       resizable: false,
       renderCell: (item: T) => (
@@ -400,17 +490,21 @@ export function useTableSelection<T extends Record<string, unknown>>(
         </div>
       ),
     }),
-    [],
+    [store],
   );
 
   const plugin = useMemo(
     (): TablePlugin<T> => ({
       rowModel: 'flat',
-      accessibility: SELECTION_ACCESSIBILITY,
+      accessibility:
+        store.controls === CHECKBOX_CONTROLS
+          ? SELECTION_ACCESSIBILITY
+          : undefined,
       transformTableContext(children: ReactNode) {
+        const {Scope} = store.controls;
         return (
           <SelectionStoreContext value={store}>
-            {children}
+            {Scope == null ? children : <Scope>{children}</Scope>}
           </SelectionStoreContext>
         );
       },
