@@ -1489,3 +1489,97 @@ describe('the truncation tooltip mounts on the first interaction', () => {
     }
   });
 });
+
+describe('Text cut by maxLines keeps the start of a one-script label', () => {
+  it.each([
+    {label: 'Monthly revenue report', dir: 'ltr'},
+    {label: 'דוח הכנסות חודשי', dir: 'rtl'},
+    {label: 'דוח Revenue', dir: null},
+  ])('"$label" takes dir $dir', ({label, dir}) => {
+    render(
+      <div dir="rtl">
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          {label}
+        </Text>
+      </div>,
+    );
+    const text = screen.getByText(label);
+    if (dir == null) {
+      expect(text).not.toHaveAttribute('dir');
+    } else {
+      expect(text).toHaveAttribute('dir', dir);
+    }
+  });
+
+  it('keeps the page direction without maxLines, for a multi-line clamp, for end-aligned text and for a rich node', () => {
+    render(
+      <div dir="rtl">
+        <Text>Uncut label</Text>
+        <Text maxLines={2} hasTruncateTooltip={false}>
+          Two-line label
+        </Text>
+        <Text maxLines={1} justify="end" hasTruncateTooltip={false}>
+          End label
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          <em>Rich label</em>
+        </Text>
+      </div>,
+    );
+    expect(screen.getByText('Uncut label')).not.toHaveAttribute('dir');
+    expect(screen.getByText('Two-line label')).not.toHaveAttribute('dir');
+    expect(screen.getByText('End label')).not.toHaveAttribute('dir');
+    expect(screen.getByText('Rich label').parentElement).not.toHaveAttribute(
+      'dir',
+    );
+  });
+
+  it('gives a cut label with no letter no direction, so a number follows the page', () => {
+    render(
+      <div dir="rtl">
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          {'\u07C1\u07C2\u07C3'}
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          ١٬٢٣٤
+        </Text>
+      </div>,
+    );
+    expect(screen.getByText('\u07C1\u07C2\u07C3')).not.toHaveAttribute('dir');
+    expect(screen.getByText('١٬٢٣٤')).not.toHaveAttribute('dir');
+  });
+
+  it('keeps the cut direction when a wrapper forwards an unset dir', () => {
+    render(
+      <div dir="rtl">
+        <Text maxLines={1} dir={undefined} hasTruncateTooltip={false}>
+          Forwarded label
+        </Text>
+      </div>,
+    );
+    expect(screen.getByText('Forwarded label')).toHaveAttribute('dir', 'ltr');
+  });
+
+  it("lets the caller's dir win, with the caller's alignment", () => {
+    render(
+      <>
+        <Text maxLines={1} dir="rtl" hasTruncateTooltip={false}>
+          Caller label
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          Cut label
+        </Text>
+        <Text maxLines={1} hasTruncateTooltip={false}>
+          <span>Rich label</span>
+        </Text>
+      </>,
+    );
+    const caller = screen.getByText('Caller label');
+    expect(caller).toHaveAttribute('dir', 'rtl');
+    // The caller's text takes no page alignment: its classes are those of a
+    // text that takes no cut direction, not those of one that does.
+    const rich = screen.getByText('Rich label').parentElement!;
+    expect(caller.className).toBe(rich.className);
+    expect(caller.className).not.toBe(screen.getByText('Cut label').className);
+  });
+});

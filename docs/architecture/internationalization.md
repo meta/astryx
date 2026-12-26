@@ -44,6 +44,7 @@ verified_by:
     packages/core/src/i18n/__tests__/calendarSystem.test.tsx,
     packages/core/src/utils/calendarSystem.test.ts,
     packages/core/src/utils/textDirection.test.ts,
+    packages/core/src/Text/cutLabelDirection.test.ts,
     packages/core/src/utils/characters.test.ts,
     packages/core/src/i18n/useTranslator.test.tsx,
     packages/core/src/i18n/__tests__/englishFallback.test.ts,
@@ -382,8 +383,17 @@ for all 31 shipped locales plus `pseudo`.
   module gives a label that cuts its own text its direction: `ltr` for text
   with no right-to-left letter, `rtl` for text whose letters are all
   right-to-left, so the label keeps its start on either page. Text that mixes
-  both scripts takes no direction and follows the page. A known limit: a
-  mixed label led by the other script than the page's is cut at its start.
+  both scripts takes no direction and follows the page. A one-line Text or
+  Heading takes `cutLabelDirection` (`Text/Text.tsx`) instead,
+  which reads only letters with a short range test: letters of one direction
+  give that direction, and a label with no letter takes none and follows the
+  page. Known limits: a mixed label led by the other script than the page's
+  is cut at its start; Text or Heading with `justify="end"` keeps the page's
+  direction, so on a right-to-left page a cut Latin label there is cut at its
+  start; and in Text or Heading, strongly right-to-left characters that are
+  not letters (NKo, Adlam and Siyaq digits, the right-to-left mark, Hebrew
+  and Arabic punctuation) beside left-to-right letters do not make the label
+  mixed.
 - **INV12 — Locale and direction are related but distinct.** The provider derives
   a default direction from locale and accepts an explicit override. It does not
   mutate DOM `dir`. Applications own the page or region `dir`, and must keep it
