@@ -1595,6 +1595,27 @@ describe('Lightbox', () => {
       expect(target).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it.each(['Enter', ' '])(
+      'toggles zoom once for a held %j, whose auto-repeat changes nothing',
+      key => {
+        render(
+          <Lightbox
+            isOpen={true}
+            onOpenChange={() => {}}
+            media={{src: '/photo.jpg', alt: 'Photo'}}
+            hasZoom
+          />,
+        );
+        const target = zoomTarget();
+        fireEvent.keyDown(target, {key});
+        const repeat = fireEvent.keyDown(target, {key, repeat: true});
+        expect(target).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.keyDown(target, {key, repeat: true});
+        expect(target).toHaveAttribute('aria-pressed', 'true');
+        expect(repeat).toBe(false);
+      },
+    );
+
     it('toggles zoom with Space on the image', () => {
       render(
         <Lightbox
