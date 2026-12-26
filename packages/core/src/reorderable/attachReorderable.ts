@@ -32,9 +32,9 @@ import english from '../i18n/generated-english/reorderable/attachReorderable.gen
 import {
   ListReorderController,
   ListReorderModeHint,
-  messagesFrom,
   mountSession,
 } from '../List/listReorderEngine';
+import {reorderMessagesFrom} from '../List/reorderMessages';
 import type {ListReorderOptions, ReorderRows} from '../List/listReorderContext';
 import {markReorderHandle} from '../privateAttributes/listReorder.stylex';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
@@ -664,7 +664,7 @@ export function attachReorderable(
     },
     announce,
     messages: {
-      ...messagesFrom(t),
+      ...reorderMessagesFrom(t),
       notMoved: label => t('@astryx.list.reorderNotMoved', {label}),
     },
     presentation: 'theme',
