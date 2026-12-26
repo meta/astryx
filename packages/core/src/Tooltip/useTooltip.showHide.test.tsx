@@ -324,6 +324,27 @@ describe('useTooltip show() and hide() (component:Tooltip FR12)', () => {
     }
   });
 
+  it.each([
+    ['is canceled', 'pointerCancel', trigger],
+    ['ends off the trigger', 'pointerUp', () => document.body],
+  ] as const)(
+    'after a press on the trigger %s, a keyboard show() keeps its hold through a press on the tooltip',
+    (_, end, target) => {
+      render(<ToggleTip />);
+      fireEvent.pointerDown(trigger(), {pointerType: 'mouse', button: 0});
+      fireEvent[end](target(), {pointerType: 'mouse', button: 0});
+      fireEvent.click(trigger(), {detail: 0});
+      const layer = screen.getByRole('tooltip', {hidden: true});
+      fireEvent.pointerDown(layer, {pointerType: 'mouse', button: 0});
+      fireEvent.pointerUp(layer, {pointerType: 'mouse', button: 0});
+      fireEvent.mouseLeave(layer);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(shows()).toBe(true);
+    },
+  );
+
   it('show() does nothing while isEnabled is false', () => {
     const onShow = vi.fn();
     render(<ToggleTip isEnabled={false} onShow={onShow} />);
