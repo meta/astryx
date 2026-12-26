@@ -114,7 +114,8 @@ describe('tokenize', () => {
   );
 
   it('starts no YAML string at a quote inside a plain scalar', () => {
-    const code = "a: don't\nb: 'it''s'\nc: it's\nd: 'C:\\\\'\ne: ['x',\"y\"]";
+    const code =
+      "a: don't\nb: 'it''s'\nc: it's\nd: 'C:\\' # dir\ne: say\"hi\"\nf: ['x',\"y\"]";
     const lines = code.split('\n');
     const strings = tokenize(code, 'yaml').map((tokens, i) =>
       tokens
@@ -125,7 +126,8 @@ describe('tokenize', () => {
       [],
       ["'it''s'"],
       [],
-      ["'C:\\\\'"],
+      ["'C:\\'"],
+      [],
       ["'x'", '"y"'],
     ]);
   });
