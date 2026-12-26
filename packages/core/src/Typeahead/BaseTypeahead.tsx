@@ -38,11 +38,7 @@ import * as stylex from '@stylexjs/stylex';
 import {InteractiveHostContext} from '../internal/interactiveHost';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
 import {OpeningQueryContext} from './OpeningQueryContext';
-import {
-  InputBusyProvider,
-  useBusyIndicatorLane,
-  useIsInputBusy,
-} from './busyIndicatorLane';
+import {InputBusyContext, useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
   CommittedChoicesKeyContext,
@@ -898,7 +894,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // (`isLoading`, or a `changeAction` proposal `value` has not accepted). It
   // reaches only the combobox's `aria-busy` below; the search lifecycle never
   // reads it.
-  const isInputBusy = useIsInputBusy();
+  const isInputBusy = use(InputBusyContext);
   // Without a wrapper that took the indicator over, this input announces each
   // search's busy start; its Spinner stays named but is not a live region.
   const settleBusyAnnouncement = useBusyAnnouncement(
@@ -2681,7 +2677,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // it does not read them.
         <CommittedChoicesKeyContext value={undefined}>
           <OpeningQueryContext value={null}>
-            <InputBusyProvider value={false}>{menuContent}</InputBusyProvider>
+            <InputBusyContext value={false}>{menuContent}</InputBusyContext>
           </OpeningQueryContext>
         </CommittedChoicesKeyContext>,
         {

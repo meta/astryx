@@ -128,15 +128,8 @@ export function useBusyIndicatorLane(): BusyIndicatorLane | null {
  * other component re-renders. The value is false when the base is used
  * directly.
  */
-const InputBusyContext = createSharedContext<boolean>(
+export const InputBusyContext = createSharedContext<boolean>(
   'InputBusyContext',
   1,
   false,
 );
-InputBusyContext.displayName = 'InputBusyContext';
-
-export const InputBusyProvider = InputBusyContext.Provider;
-
-export function useIsInputBusy(): boolean {
-  return use(InputBusyContext);
-}

@@ -38,7 +38,7 @@ import {
   BusyIndicatorLaneProvider,
   createBusyIndicatorLane,
   useIsBusy,
-  InputBusyProvider,
+  InputBusyContext,
   type BusyIndicatorLane,
 } from './busyIndicatorLane';
 import {
@@ -432,10 +432,9 @@ function EndLane({
   clear: ReactNode;
   statusIcon: ReactNode;
 }) {
-  const isSourceBusy = useIsBusy(lane);
   // One indicator for both meanings: a search in flight and a value being
   // resolved or saved share the Spinner rather than each painting one.
-  const isBusy = isInputBusy || isSourceBusy;
+  const isBusy = useIsBusy(lane) || isInputBusy;
   // The search Spinner stays named but is not a live region; the field
   // announces each search's busy start instead.
   useBusyAnnouncement(isBusy, loadingLabel, anchorRef);
@@ -469,7 +468,7 @@ type ValueProposal<T> = {item: T | null; base: T | null};
  * re-rendering the same item as a fresh object has not replaced it.
  */
 function isSameItem<T extends SearchableItem>(a: T | null, b: T | null) {
-  return a === b || (a != null && b != null && a.id === b.id);
+  return a === b || (!!a && !!b && a.id === b.id);
 }
 
 /** The token's internal button, the part keyboard users operate. */
@@ -575,9 +574,7 @@ export function Typeahead<T extends SearchableItem>({
   const [, startTransition] = useTransition();
   const [proposal, proposeValue] = useOptimistic<ValueProposal<T> | null>(null);
   const optimisticValue =
-    proposal !== null && isSameItem(proposal.base, value)
-      ? proposal.item
-      : value;
+    proposal && isSameItem(proposal.base, value) ? proposal.item : value;
   // Value busy is separate from search busy. The base owns search busy and
   // reports it through the lane. Both show the one Spinner in the end lane
   // and set the combobox's aria-busy.
@@ -905,7 +902,7 @@ export function Typeahead<T extends SearchableItem>({
             {/* The field's half of busy travels the other way, so the
                 combobox's aria-busy covers a value being saved as well as a
                 search in flight. */}
-            <InputBusyProvider value={isInputBusy}>
+            <InputBusyContext value={isInputBusy}>
               <TrailingKeyDownContext value={onKeyDown}>
                 <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
                   <BaseTypeahead
@@ -962,7 +959,7 @@ export function Typeahead<T extends SearchableItem>({
                   />
                 </BaseTypeaheadFocusContext>
               </TrailingKeyDownContext>
-            </InputBusyProvider>
+            </InputBusyContext>
           </div>
         </BusyIndicatorLaneProvider>
         <EndLane
