@@ -82,6 +82,7 @@ import type {SearchContext, SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {deepActiveElement} from '../utils/flatTree';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -600,11 +601,6 @@ function startsWithRows<T extends SearchableItem>(
 }
 
 /**
- * A query that has been typed but is still shorter than the caller's
- * threshold. An empty query is not "below the minimum" — it is the
- * untouched state, and `hasEntriesOnFocus` owns what happens there.
- */
-/**
  * Runs `onChange` for a pick. Returns the text a `setQuery` call in it set,
  * or null when it set none.
  */
@@ -622,6 +618,11 @@ function runPick<T>(
   }
 }
 
+/**
+ * A query that has been typed but is still shorter than the caller's
+ * threshold. An empty query is not "below the minimum" — it is the
+ * untouched state, and `hasEntriesOnFocus` owns what happens there.
+ */
 function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
   const length = characterCount(query);
   return length > 0 && length < minQueryLength;
@@ -2318,7 +2319,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         ) {
           handleQueryChange(
             text,
-            isDisabled || input?.ownerDocument.activeElement !== input,
+            isDisabled || deepActiveElement(input?.ownerDocument) !== input,
           );
         }
       },

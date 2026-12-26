@@ -2312,6 +2312,36 @@ describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
     vi.restoreAllMocks();
   });
 
+  it('searches text from setQuery at once in a focused field inside a shadow root', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const container = document.createElement('div');
+    host.attachShadow({mode: 'open'}).appendChild(container);
+    try {
+      render(
+        <BaseTypeahead
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          handleRef={handleRef}
+          debounceMs={0}
+        />,
+        {container},
+      );
+      const input = container.querySelector('input')!;
+      act(() => input.focus());
+      act(() => handleRef.current?.setQuery('Ban'));
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything());
+    } finally {
+      host.remove();
+    }
+  });
+
   it('keeps text set from onChange after a pick; the list stays closed and the next open searches it', async () => {
     const {search, source} = makeSource();
     const handleRef = createRef<BaseTypeaheadHandle>();

@@ -1096,7 +1096,7 @@ function SetQueryField({
  * searches it on its next focus. In the bottom sheet, the closed field shows
  * the text after its tokens, in place of the placeholder, and the next open
  * searches it; an open sheet searches it at once. `handleRef.open()` opens the
- * sheet too, in either order with `setQuery`, and a close clears the text.
+ * sheet too, in either order with `setQuery`, and a close the person makes clears the text.
  */
 export const AppSetsQuery: Story = {
   render: args => {
