@@ -2342,6 +2342,13 @@ export function Selector<T extends SelectorOptionType>(
           dialogId={hasCallerTrigger ? sheetDialogId : undefined}
           isSearchRequested={isSearchRequested}
           onPanelKeyDown={handleTriggerKeyDown}
+          panelActiveDescendant={
+            hasSearch
+              ? surface.isOpen && highlightedIndex >= 0
+                ? getItemId(highlightedIndex)
+                : null
+              : undefined
+          }
           label={label}>
           {panelContent}
         </SelectorBottomSheet>

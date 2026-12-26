@@ -320,7 +320,17 @@ describe('MultiSelector', () => {
     const dialog = await screen.findByRole('dialog', {name: 'Labels'});
     const panel = dialog.querySelector('.astryx-bottom-sheet');
     await waitFor(() => expect(panel).toHaveFocus());
-    await user.keyboard('{ArrowRight}{Enter}');
+    const activeOf = (element: Element | null) =>
+      document.getElementById(
+        element?.getAttribute('aria-activedescendant') ?? '',
+      );
+    expect(panel).toHaveAttribute('role', 'group');
+    expect(activeOf(panel)).toHaveTextContent('Bug');
+    await user.keyboard('{ArrowRight}');
+    const activeAction = activeOf(document.activeElement);
+    expect(activeAction).toHaveTextContent('Edit Bug');
+    expect(activeAction).not.toHaveAttribute('role', 'row');
+    await user.keyboard('{Enter}');
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
   });

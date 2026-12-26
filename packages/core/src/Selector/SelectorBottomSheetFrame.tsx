@@ -62,6 +62,13 @@ export interface SelectorBottomSheetProps {
    * which go to search.
    */
   onPanelKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
+  /**
+   * The active option or action while the panel can hold focus, for
+   * `aria-activedescendant`, as the list carries it in a sheet without
+   * search: `null` with nothing active, `undefined` when the panel never
+   * holds focus.
+   */
+  panelActiveDescendant?: string | null;
   onOpenChange: (isOpen: boolean) => void;
   /**
    * An id for the sheet's dialog, so a caller-rendered trigger's
@@ -79,6 +86,7 @@ export function SelectorBottomSheetFrame({
   label,
   onOpenChange,
   onPanelKeyDown,
+  panelActiveDescendant,
   dialogId,
 }: SelectorBottomSheetProps) {
   // Only a key pressed on the panel itself: search and the list handle their
@@ -151,6 +159,11 @@ export function SelectorBottomSheetFrame({
     <BottomSheet
       ref={setPanelRef}
       onKeyDown={handlePanelKeyDown}
+      {...(panelActiveDescendant !== undefined && {
+        role: 'group',
+        'aria-label': label,
+        'aria-activedescendant': panelActiveDescendant ?? undefined,
+      })}
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       finalFocusRef={finalFocusRef}

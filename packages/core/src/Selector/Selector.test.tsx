@@ -387,7 +387,15 @@ describe('Selector', () => {
     const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
     const panel = dialog.querySelector('.astryx-bottom-sheet');
     await waitFor(() => expect(panel).toHaveFocus());
-    await user.keyboard('{ArrowDown}{Enter}');
+    const activeOf = (element: Element | null) =>
+      document.getElementById(
+        element?.getAttribute('aria-activedescendant') ?? '',
+      );
+    expect(panel).toHaveAttribute('role', 'group');
+    expect(activeOf(panel)).toHaveTextContent('Apple');
+    await user.keyboard('{ArrowDown}');
+    expect(activeOf(document.activeElement)).toHaveTextContent('Banana');
+    await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('Banana');
   });
 

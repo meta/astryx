@@ -2618,7 +2618,10 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
           label={label}
-          onPanelKeyDown={handlePanelKeyDown}>
+          onPanelKeyDown={handlePanelKeyDown}
+          panelActiveDescendant={
+            hasSearch ? (activeDescendantId ?? null) : undefined
+          }>
           {panelContent}
         </SelectorBottomSheet>
       );
