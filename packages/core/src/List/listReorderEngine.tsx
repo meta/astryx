@@ -2719,6 +2719,7 @@ function HintButton({
         isText && hintStyles.done,
         isDisabled && hintStyles.disabled,
         touchHitAreaStyles.layer,
+        touchHitAreaStyles.contained,
         touchHitAreaStyles.member,
       ])}>
       {children}

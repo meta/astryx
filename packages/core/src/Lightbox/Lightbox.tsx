@@ -2762,6 +2762,7 @@ export function Lightbox({
                                           [
                                             styles.captionToggle,
                                             touchHitAreaStyles.layer,
+                                            touchHitAreaStyles.contained,
                                             !hasCaptionToggle &&
                                               styles.captionToggleHidden,
                                           ] as StyleXStyles
