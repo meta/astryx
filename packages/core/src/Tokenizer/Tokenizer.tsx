@@ -1232,13 +1232,8 @@ export function Tokenizer<T extends SearchableItem>({
     }
   }, [isSheetPresentation]);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // The sheet presentation's typed text, the one source for it while the
-  // sheet is closed and for the next open. The sheet is in the DOM only from a
-  // press until its exit completes. Every report from the sheet and every
-  // `setQuery` on the closed sheet writes it, so an open in the same event or
-  // during the exit starts with it. The closed field shows it. A close the
-  // field forces keeps it (FR18); a close the person makes clears it. The ref
-  // holds the same text for a comparison in the same event.
+  // One source for the sheet's text, so an open in the same event or during
+  // the exit starts with the text a `setQuery` set; the ref compares in-event.
   const [sheetQuery, setSheetQuery] = useState(openingQuery ?? '');
   const sheetQueryRef = useRef(sheetQuery);
   // An inline input holds the opening query until the sheet first opens.

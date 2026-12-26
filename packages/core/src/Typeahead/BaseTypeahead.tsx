@@ -604,6 +604,24 @@ function startsWithRows<T extends SearchableItem>(
  * threshold. An empty query is not "below the minimum" — it is the
  * untouched state, and `hasEntriesOnFocus` owns what happens there.
  */
+/**
+ * Runs `onChange` for a pick. Returns the text a `setQuery` call in it set,
+ * or null when it set none.
+ */
+function runPick<T>(
+  onChange: (item: T) => void,
+  item: T,
+  pickQueryRef: {current: string | null | undefined},
+): string | null | undefined {
+  pickQueryRef.current = null;
+  try {
+    onChange(item);
+    return pickQueryRef.current;
+  } finally {
+    pickQueryRef.current = undefined;
+  }
+}
+
 function isBelowMinQueryLength(query: string, minQueryLength: number): boolean {
   const length = characterCount(query);
   return length > 0 && length < minQueryLength;
@@ -955,8 +973,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   const droppedQueryRef = useRef<string | null>(openingQuery || null);
   // True while a pick runs the caller's `onChange`. A `setQuery` call in that
   // window sets the text the pick leaves, instead of the empty text.
-  const isPickingRef = useRef(false);
-  const pickQueryRef = useRef<string | null>(null);
+  // `undefined` outside a pick; `null` during one until `setQuery` sets text.
+  const pickQueryRef = useRef<string | null | undefined>(undefined);
 
   // The previous source is remembered in state, not a ref, so a render React
   // discards cannot consume the comparison without its state updates.
@@ -1783,22 +1801,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [listQuery],
   );
 
-  const runPickOnChange = useCallback(
-    (item: T) => {
-      isPickingRef.current = true;
-      pickQueryRef.current = null;
-      try {
-        onChange(item);
-      } finally {
-        isPickingRef.current = false;
-      }
-      const keptQuery = pickQueryRef.current;
-      pickQueryRef.current = null;
-      return keptQuery;
-    },
-    [onChange],
-  );
-
   // Handle item selection
   const handleSelect = useCallback(
     (item: T, option?: HTMLDivElement) => {
@@ -1843,7 +1845,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         ]);
         isFocusListKeptRef.current = true;
         openRequestedRef.current = false;
-        const keptQuery = runPickOnChange(item);
+        const keptQuery = runPick(onChange, item, pickQueryRef);
         openRequestedRef.current = false;
         setHighlightedIndex(nextIndex);
         inputRef.current?.focus();
@@ -1865,7 +1867,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // A caller that opens the menu from `onChange` (to switch it to a
       // dialog, say) keeps it open through the pick, so it does not flicker.
       openRequestedRef.current = false;
-      const keptQuery = runPickOnChange(item) ?? '';
+      const keptQuery = runPick(onChange, item, pickQueryRef) ?? '';
       const keepsMenuOpen = openRequestedRef.current;
       openRequestedRef.current = false;
       setQuery(keptQuery);
@@ -1901,7 +1903,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       hasEntriesOnFocus,
       isLoading,
       isDialogMenu,
-      runPickOnChange,
+      onChange,
       handleQueryChange,
       onChangeQuery,
       query,
@@ -1910,29 +1912,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       setLoading,
       replaceResults,
     ],
-  );
-
-  // `handleRef.setQuery`. A focused, enabled field takes the text as typed
-  // text and searches it. Any other field shows the text, drops rows for the
-  // old text and abandons its search, and its next open searches the new text.
-  const setQueryFromApp = useCallback(
-    (text: string) => {
-      if (isPickingRef.current) {
-        pickQueryRef.current = text;
-      } else if (
-        text !== queryRef.current &&
-        // A field that hides the input behind a value's Token has no typed
-        // text.
-        focusWiring?.inputReturnTarget?.() == null
-      ) {
-        const input = inputRef.current;
-        handleQueryChange(
-          text,
-          isDisabled || input?.ownerDocument.activeElement !== input,
-        );
-      }
-    },
-    [isDisabled, handleQueryChange, focusWiring],
   );
 
   // A pick from a list that can stay open keeps DOM focus on the input. A
@@ -2326,9 +2305,25 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       close() {
         popover.hide();
       },
-      setQuery: setQueryFromApp,
+      // A focused, enabled field takes the text as typed text.
+      setQuery: (text: string) => {
+        const input = inputRef.current;
+        if (pickQueryRef.current !== undefined) {
+          pickQueryRef.current = text;
+        } else if (
+          text !== queryRef.current &&
+          // A field that hides the input behind a value's Token has no
+          // typed text.
+          focusWiring?.inputReturnTarget?.() == null
+        ) {
+          handleQueryChange(
+            text,
+            isDisabled || input?.ownerDocument.activeElement !== input,
+          );
+        }
+      },
     }),
-    [popover, pressedOpenerRef, setQueryFromApp],
+    [popover, pressedOpenerRef, isDisabled, handleQueryChange, focusWiring],
   );
 
   const handledOpenRequestRef = useRef(openRequest);

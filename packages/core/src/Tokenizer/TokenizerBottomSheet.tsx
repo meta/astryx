@@ -243,7 +243,8 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
   /**
    * Set by the content while the sheet is open: shows text the field's
    * `handleRef.setQuery` sets in the search field and searches it, as typed
-   * text. It does not change the draft or move focus.
+   * text. It does not change the draft. Focus moves to the search field only
+   * when the search removes the focused row.
    */
   setQueryRef?: RefObject<((query: string) => void) | null>;
 }

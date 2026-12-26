@@ -117,8 +117,17 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 No component-local concept beyond the props documented in `Typeahead.doc.mjs`;
 BaseTypeahead and TypeaheadItem keep their own records. `menu`, `handleRef`
-(`open()` and `close()`) and `onOpenChange` are BaseTypeahead's
-(`component:BaseTypeahead` FR13–FR16), forwarded unchanged.
+(`open()`, `close()` and `setQuery(text)`) and `onOpenChange` are BaseTypeahead's
+(`component:BaseTypeahead` FR13–FR16, FR20), forwarded unchanged.
+
+### Props
+
+| Prop           | Type                       | Default | The caller decides                                                                        | Needs | Basis                                                                        |
+| -------------- | -------------------------- | ------- | ----------------------------------------------------------------------------------------- | ----- | ---------------------------------------------------------------------------- |
+| `defaultQuery` | `string`                   | none    | The typed text the input starts with when no value is selected; read once at mount (FR17) | none  | convention: `component:BaseTypeahead` FR19, FR20; forwarded to BaseTypeahead |
+| `handleRef`    | `Ref<BaseTypeaheadHandle>` | none    | When to open or close the list, and what typed text to set from code (FR17)               | none  | convention: `component:BaseTypeahead` FR19, FR20; forwarded to BaseTypeahead |
+
+Not listed: the other props; the consumer docs stay the reference for them.
 
 ## Behavioral and layout contract
 
