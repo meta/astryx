@@ -122,9 +122,9 @@ export const docs = {
       returns: [
         {
           name: 'push',
-          type: '(entry: T, options?: {source?: Element | null}) => void',
+          type: '(entry: T, options?: {sourceRef?: RefObject<Element | null>}) => void',
           description:
-            'Pushes a screen for the entry. The control that started the push (the click or key press being handled, or options.source) gets focus back when that screen pops.',
+            'Pushes a screen for the entry. When a pop removes only that screen, focus goes back to the element options.sourceRef holds when push runs. Without sourceRef, it goes back to the last click or key press in the stack, if that came less than a second before push. The element is the nearest button, link, form field or element with a tabindex other than -1 around the target, but not the screen’s own scroller. A <summary> or a contenteditable region without its own tabindex is not one. With none, it is the target itself. That element gets focus if it is an HTML element outside a shadow root, is still in the document and can take focus. Else the revealed screen’s title gets focus. A pop that removes several screens at once, such as popToRoot(), uses only the top screen’s element. The pop moves focus only while focus is in the stack or nowhere, and not when it is already in the revealed screen.',
         },
         {
           name: 'pop',
