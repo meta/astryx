@@ -225,7 +225,7 @@ export const docs = {
       name: 'legend',
       type: 'boolean | ChartLegendProps',
       description:
-        'Set true for a derived bottom legend, or pass items, position, and alignment.',
+        'Set true for a derived bottom legend, or pass items, position, and alignment. The derived legend shows primary series that share a label, a color and a key shape as one item.',
       default: 'false',
     },
     {
