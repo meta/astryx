@@ -398,8 +398,10 @@ describe('the dependent-audits jobs', () => {
   const legs = ci.jobs['pr-a11y-dependent-audits'];
   const step = (job, name) => job.steps.find(s => s.name === name);
 
-  it('plan once on a slim runner, from the changed files at the merge commit', () => {
-    expect(planJob['runs-on']).toBe('ubuntu-slim');
+  it('plan once on a standard runner, from the changed files at the merge commit', () => {
+    expect(planJob['runs-on']).toBe(
+      "${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}",
+    );
     expect(planJob.needs).toContain('build-storybook');
     const run = step(planJob, 'Plan the dependent audits');
     expect(run.run).toContain(
@@ -514,9 +516,7 @@ describe('the dependent-audits jobs', () => {
     expect(legsFor(3)).toEqual([1, 2, 3]);
     expect(legsFor(LATER_MAX_LEGS)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(legs.strategy['fail-fast']).toBe(false);
-    expect(legs['runs-on']).toBe(
-      "${{ needs.a11y-dependent-audits-plan.outputs.count >= matrix.leg && 'ubuntu-latest' || 'ubuntu-slim' }}",
-    );
+    expect(legs['runs-on']).toBe('ubuntu-latest');
     expect(step(legs, 'Require the dependent-audit plan').if).toBe(
       "needs.a11y-dependent-audits-plan.result != 'success'",
     );

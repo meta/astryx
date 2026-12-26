@@ -429,13 +429,37 @@ export type PowerSearchItem = SearchableItem<PowerSearchAuxData>;
  * Renders the full token pill for a filter of a given type.
  */
 export interface PowerSearchTokenProps {
+  /** The config of the PowerSearch the token belongs to. */
   readonly config: PowerSearchConfig;
+  /** The filter the token shows. */
   readonly filter: PowerSearchFilter;
+  /** The filter's field, read from `config`. */
   readonly field: PowerSearchField;
+  /** The filter's operator, read from `config`. */
   readonly operator: PowerSearchOperator;
+  /**
+   * The token's text budget: PowerSearch passes its `maxTokenLength`.
+   * PowerSearchToken gives the value what is left after the field and
+   * operator labels, and at least 10 characters. A longer text, choice,
+   * absolute date, date range or one-item list ends in "…". A list whose text
+   * is longer, or a choice list of two or more items under an operator that
+   * is not a choice list, reads as its count.
+   */
   readonly maxLength: number;
+  /**
+   * Called when the token is activated. PowerSearch passes its edit handler,
+   * which opens the editor, or applies a filter whose operator takes no
+   * value. It passes it only while the PowerSearch is not read-only or
+   * disabled and the filter is not read-only. The bottom-sheet presentation's
+   * tokens get none.
+   */
   readonly onClick?: () => void;
+  /** Removes the filter. PowerSearch passes it when it passes `onClick`. */
   readonly onRemove?: () => void;
+  /**
+   * Whether the PowerSearch is disabled. PowerSearch then passes no
+   * `onClick` or `onRemove`.
+   */
   readonly isDisabled?: boolean;
   /** The zone the field reads date values in; see PowerSearch `timezoneID`. */
   readonly timezoneID?: string;
@@ -446,13 +470,31 @@ export interface PowerSearchTokenProps {
  * Renders the full editor popover content for a filter of a given type.
  */
 export interface PowerSearchEditorProps {
+  /** The same config as the PowerSearch the editor edits. */
   readonly config: PowerSearchConfig;
+  /** The filter being created or edited. The editor keeps its own draft of it. */
   readonly filter: PartialFilter;
+  /**
+   * `edit` for an existing filter, `create` for a new one. The default editor
+   * offers Delete only in `edit` mode, and not when `isReadOnly` is set.
+   */
   readonly mode: 'create' | 'edit';
+  /** Called with the saved filter, or with `null` when the filter is deleted. */
   readonly onSave: (filter: PowerSearchFilter | null) => void;
+  /** Called when Cancel, or Escape pressed inside the editor, leaves it without saving. */
   readonly onCancel: () => void;
+  /**
+   * Label of the save button.
+   * @default the localized "Apply"
+   */
   readonly saveButtonLabel?: string;
+  /**
+   * Whether the filter is read-only. The default editor disables its field,
+   * operator and value controls and shows no Delete.
+   * @default false
+   */
   readonly isReadOnly?: boolean;
+  /** The zone the field reads date values in; see PowerSearch `timezoneID`. */
   readonly timezoneID?: string;
 }
 

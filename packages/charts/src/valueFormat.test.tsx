@@ -26,7 +26,13 @@ import {Chart} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {ChartProvider, useChart} from './ChartContext';
 import {ChartTooltip} from './ChartTooltip';
-import {compactNumber, currency, monthYear, percent} from './formatters';
+import {
+  compactNumber,
+  currency,
+  fullNumber,
+  monthYear,
+  percent,
+} from './formatters';
 import {bar} from './marks/bar';
 import {candlestick} from './marks/candlestick';
 import {line} from './marks/line';
@@ -401,16 +407,12 @@ describe('value formats in the tooltip', () => {
   });
 
   it('formats no heading for a custom render, which still gets row text', () => {
-    const formatX = vi.fn<ChartValueFormat>(() => {
-      throw new Error('x format failed');
-    });
+    const formatX = vi.fn<ChartValueFormat>(value => `x ${String(value)}`);
     const renderRows = vi.fn((xValue: unknown, rows: TooltipSeriesValue[]) => (
       <span>
         {String(xValue)}: {rows.map(row => row.formattedValue).join(', ')}
       </span>
     ));
-    // 101 cells: Chart omits the data table, so only the tooltip could call
-    // the x format.
     const rows = Array.from({length: 101}, (_, i) => ({month: `m${i}`, v: i}));
     render(
       <Chart
@@ -423,7 +425,9 @@ describe('value formats in the tooltip', () => {
       </Chart>,
     );
     reportWidth(600);
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    // The data summary formats its places when it renders; the hover alone
+    // must call the x format no more.
+    formatX.mockClear();
     hover(3);
     expect(formatX).not.toHaveBeenCalled();
     expect(card().textContent).toBe('m3: #3');
@@ -500,7 +504,7 @@ describe('value formats in the hidden data table', () => {
     ]);
   });
 
-  it('keeps the 100-cell limit and calls no format without a table', () => {
+  it('keeps the 100-cell limit, and above it formats only the extremes', () => {
     const format = vi.fn<ChartValueFormat>(value => `#${String(value)}`);
     const rows = (count: number) =>
       Array.from({length: count}, (_, i) => ({month: `m${i}`, a: i, b: i}));
@@ -521,7 +525,9 @@ describe('value formats in the hidden data table', () => {
     render(<Chart data={rows(51)} xKey="month" series={series()} />);
     reportWidth(600);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(format).not.toHaveBeenCalled();
+    // The summary reads each column's lowest and highest value, 0 and 50, and
+    // formats nothing else.
+    expect(format.mock.calls.map(([value]) => value)).toEqual([0, 50, 0, 50]);
   });
 });
 
@@ -805,6 +811,248 @@ describe('value formats with the provider locale and calendar', () => {
       expect(persian).not.toEqual(expectedRows('en', 'gregory'));
       expect(cardLeaves()).toEqual(openCard(persian, 1));
       expect(tableBody()).toEqual(persian);
+    });
+  });
+
+  describe('one fullNumber() format on every surface', () => {
+    const ROWS = [
+      {orderSize: 1500, revenue: 1234567.5},
+      {orderSize: 2500, revenue: 2345678.25},
+      {orderSize: 3500, revenue: 3456789},
+    ];
+    const fullIn = (locale: string) => new Intl.NumberFormat(locale);
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+    const tree =
+      (axisFormat: ChartValueFormat, format: ChartValueFormat) =>
+      (locale: string) => (
+        <InternationalizationProvider
+          locale={locale}
+          messages={{en: {}, fr: {}}}>
+          <Chart
+            data={ROWS}
+            xKey="orderSize"
+            series={[line('revenue', {label: 'Revenue', formatValue: format})]}
+            formatXValue={format}
+            axes={<ChartAxis position="left" formatTick={axisFormat} />}
+            tooltip>
+            <CaptureContext />
+          </Chart>
+        </InternationalizationProvider>
+      );
+
+    it('rewrites the card, the table and the ticks when the provider locale changes', () => {
+      const ticks: unknown[] = [];
+      const recordTick: ChartValueFormat = value => {
+        ticks.push(value);
+        return null;
+      };
+      const probe = render(tree(recordTick, fullNumber())('en'));
+      reportWidth(600);
+      probe.unmount();
+      const tickValues = [...new Set(ticks)].map(Number);
+      expect(tickValues.length).toBeGreaterThan(1);
+
+      const format = fullNumber();
+      const chartIn = tree(format, format);
+      const {rerender} = render(chartIn('en'));
+      reportWidth(600);
+      const expected = (locale: string) =>
+        ROWS.map(row => [
+          fullIn(locale).format(row.orderSize),
+          fullIn(locale).format(row.revenue),
+        ]);
+      hover(1);
+      expect(tableBody()).toEqual(expected('en'));
+      expect(tableBody()[0]).toEqual(['1,500', '1,234,567.5']);
+      expect(cardLeaves()).toEqual(expected('en')[1]);
+      expect(axisLabels()).toEqual(tickValues.map(v => fullIn('en').format(v)));
+
+      rerender(chartIn('fr'));
+      expect(expected('fr')).not.toEqual(expected('en'));
+      expect(tableBody()).toEqual(expected('fr'));
+      expect(cardLeaves()).toEqual(expected('fr')[1]);
+      expect(axisLabels()).toEqual(tickValues.map(v => fullIn('fr').format(v)));
+    });
+  });
+
+  describe('a full currency amount beside compact ticks', () => {
+    const ROWS = [
+      {quarter: 'Q1', revenue: 1234567},
+      {quarter: 'Q2', revenue: -2345678.5},
+    ];
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+
+    it('shows the full amount in the card and the table and compact ticks', () => {
+      render(
+        <InternationalizationProvider locale="de-DE" messages={{'de-DE': {}}}>
+          <Chart
+            data={ROWS}
+            xKey="quarter"
+            series={[
+              bar('revenue', {
+                label: 'Revenue',
+                formatValue: currency('€', {compact: false}),
+              }),
+            ]}
+            axes={<ChartAxis position="left" formatTick={currency('€')} />}
+            tooltip>
+            <CaptureContext />
+          </Chart>
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      const full = new Intl.NumberFormat('de-DE');
+      expect(tableBody()).toEqual([
+        ['Q1', `€${full.format(1234567)}`],
+        ['Q2', `-€${full.format(2345678.5)}`],
+      ]);
+      expect(tableBody()[0][1]).toBe('€1.234.567');
+      hover(1);
+      expect(cardLeaves()).toEqual(['Q2', `-€${full.format(2345678.5)}`]);
+      const labels = axisLabels();
+      expect(labels.length).toBeGreaterThan(1);
+      expect(labels.some(label => label.includes('Mio.'))).toBe(true);
+    });
+  });
+
+  describe('a blank or boolean value under a number built-in', () => {
+    const ROWS = [
+      {month: 'Jan', revenue: 1200, active: 0.5},
+      {month: 'Feb', revenue: '', active: true},
+      {month: 'Mar', revenue: ' ', active: false},
+    ];
+
+    it('reads the catalog phrase in the card and the table', () => {
+      render(
+        <Chart
+          data={ROWS}
+          xKey="month"
+          series={[
+            bar('revenue', {label: 'Revenue', formatValue: currency('$')}),
+            line('active', {label: 'Active', formatValue: percent}),
+          ]}
+          tooltip>
+          <CaptureContext />
+        </Chart>,
+      );
+      reportWidth(600);
+      expect(tableBody()).toEqual([
+        ['Jan', '$1.2K', '50%'],
+        ['Feb', NO_DATA, NO_DATA],
+        ['Mar', NO_DATA, NO_DATA],
+      ]);
+      const drawnY = Array.from(chartContext!.resolved.values(), points =>
+        points.map(p => Number.isFinite(p.py)),
+      );
+      expect(drawnY).toEqual([
+        [true, false, false],
+        [true, false, false],
+      ]);
+      hover(1);
+      expect(cardLeaves()).toEqual([
+        'Feb',
+        'Revenue',
+        NO_DATA,
+        'Active',
+        NO_DATA,
+      ]);
+      hover(2);
+      expect(cardLeaves()).toEqual([
+        'Mar',
+        'Revenue',
+        NO_DATA,
+        'Active',
+        NO_DATA,
+      ]);
+    });
+
+    it('shows a blank band category as its category on the axis', () => {
+      render(
+        <Chart
+          data={[
+            {bucket: '', v: 1},
+            {bucket: '1000', v: 2},
+          ]}
+          xKey="bucket"
+          series={[bar('v')]}
+          axes={<ChartAxis position="bottom" formatTick={compactNumber} />}
+        />,
+      );
+      reportWidth(600);
+      const labels = Array.from(
+        screen
+          .getByRole('group', {name: 'bottom axis'})
+          .querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+      expect(labels).toEqual(['', '1K']);
+    });
+  });
+
+  describe('a value that reads as zero on every surface', () => {
+    const ROWS = [
+      {step: 1, change: -0.0004},
+      {step: 2, change: -0.0001},
+      {step: 3, change: 0.0003},
+    ];
+    // The ES2022 lib types lack `signDisplay: 'negative'` (ES2023).
+    const negativeSignOnly = {
+      signDisplay: 'negative',
+    } as unknown as Intl.NumberFormatOptions;
+    const withoutNegativeZero = (options?: Intl.NumberFormatOptions) =>
+      new Intl.NumberFormat('en', {...options, ...negativeSignOnly});
+    const axisLabels = () =>
+      Array.from(
+        screen.getByRole('group', {name: 'left axis'}).querySelectorAll('text'),
+        t => t.textContent ?? '',
+      );
+    const tree = (axisFormat: ChartValueFormat) => (
+      <InternationalizationProvider locale="en" messages={{en: {}}}>
+        <Chart
+          data={ROWS}
+          xKey="step"
+          series={[
+            line('change', {label: 'Change', formatValue: fullNumber()}),
+          ]}
+          axes={<ChartAxis position="left" formatTick={axisFormat} />}
+          tooltip>
+          <CaptureContext />
+        </Chart>
+      </InternationalizationProvider>
+    );
+
+    it('writes no minus sign in the card, the table or the ticks', () => {
+      const ticks: unknown[] = [];
+      const probe = render(
+        tree(value => {
+          ticks.push(value);
+          return null;
+        }),
+      );
+      reportWidth(600);
+      probe.unmount();
+      const tickValues = [...new Set(ticks)].map(Number);
+      expect(tickValues.some(v => v < 0)).toBe(true);
+
+      render(tree(compactNumber));
+      reportWidth(600);
+      expect(tableBody().map(row => row[1])).toEqual(['0', '0', '0']);
+      hover(0);
+      expect(cardLeaves()).toEqual(['1', '0']);
+      const compact = withoutNegativeZero({
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      });
+      expect(axisLabels()).toEqual(tickValues.map(v => compact.format(v)));
+      expect(axisLabels().join(' ')).not.toContain('-');
     });
   });
 });

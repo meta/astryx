@@ -41,6 +41,7 @@ deciding_specs:
     spec:AST-012/DEC-6,
     spec:AST-107/DEC-2,
     spec:AST-107/DEC-3,
+    component:Table/DEC-14,
   ]
 ---
 
@@ -66,6 +67,9 @@ deciding_specs:
       "INV16",
       "INV24",
       "INV25",
+      "INV34",
+      "INV35",
+      "INV36",
       "DEC-14"
     ]
   }
@@ -91,8 +95,9 @@ The installable package is the public contract. It includes:
 - documented defaults; and
 - behavior consumers can observe.
 
-Consumer `.doc.mjs` files explain that contract. They do not create props or
-policy that the exported code does not have.
+A component's record decides its props (INV34). Consumer `.doc.mjs` files explain
+them. They do not create props or policy that the record and the exported code do
+not have.
 
 Once this record is `current`, every current component contract lists
 `architecture:public-component-api` in its `architecture` links. Draft component
@@ -145,8 +150,11 @@ guidance owns the process used to propose and test APIs.
   the correct result from state, content, layout, context, or platform behavior.
 - **INV5 — Accepted consumer props are preserved.** For a DOM-owning component,
   supported DOM, data, ARIA, style, class, and event inputs reach the element that
-  owns the contract. Component-owned accessibility and behavior cannot be
-  accidentally overwritten.
+  owns the contract. When a component's role element is not its root, a caller's
+  `aria-label`, `aria-labelledby`, `aria-describedby` and other ARIA inputs reach
+  the role element; the component's own state attributes, such as a native
+  checkbox's checked state, stay its own. A component's own record, or its family's, says where a caller's `aria-hidden` goes; TabList keeps it on the root, so it hides the whole TabList. Component-owned accessibility and
+  behavior cannot be accidentally overwritten. INV5 gap: caller ARIA inputs still reach the root instead of the role element in ProgressBar (the `progressbar` inside it), ClickableCard (every ARIA input except `aria-current`, `aria-describedby`, `aria-expanded` and `aria-pressed`, which reach the hidden control), SelectableCard (the hidden input), ChatDictationButton (its Button), TreeList and Lab's TabBar (inputs other than `aria-label` and `aria-labelledby`, which reach the tree or the tab strip), Token (the link of a link-and-remove token, and inputs other than its named ones on a clickable token's button), CheckboxListItem and RadioListItem (inputs other than `aria-label`, which reaches the row's checkbox or radio), MetadataList (ARIA other than its naming inputs, which reach the `dl`), Collapsible (its trigger button), Calendar (its day grid), CodeDiff (its table), Chart, and Lab's CircularProgress, CodeEditor and LogStream.
 - **INV6 — Styling inputs combine.** `xstyle`, `className`, and `style` compose in
   their documented order instead of replacing one another. A family record may
   declare an exception to root styling inputs for its members, stating the
@@ -236,7 +244,10 @@ guidance owns the process used to propose and test APIs.
   `architecture:component-theming-surface`. A prop that rewords a catalog
   message for a part the component renders in its own anatomy, such as
   Popover's `closeButtonLabel`, follows `architecture:internationalization`
-  INV3b, not this invariant. See
+  INV3b, not this invariant. A field that takes only `data-*` keys and puts
+  them on a part the component renders, for tests and tools, follows INV5, not
+  this invariant, when that part keeps its own name, description, behavior and
+  the attributes the component reflects on it (`component:Table` DEC-14). See
   [Slots and composition](../contributing/api-conventions.md#slots-and-composition).
 - **INV19 — Resource cost is weighed against the feature.** Balance resource load against feature
   functionality and cross-platform concerns. If a feature has a large resource
@@ -338,7 +349,10 @@ guidance owns the process used to propose and test APIs.
   review bot's review of each pull request starts its summary notes with the
   delta, each row with a usage example, or says "New public API: none";
   public-API review reads that delta. The delta's rows are evidence and decide
-  no acceptance (INV13).
+  no acceptance (INV13), with one exception: a released row that this delta
+  removes, an optional member it makes required, or a required component prop it
+  adds needs a `[breaking]` Changeset naming its package (`spec:AST-017` FR7,
+  DEC-36), unless the row is experimental (`spec:AST-017` FR22).
 - **INV25 — Undeclared public API goes to a human.** Public-API review
   compares each added or changed row of the pull request's API delta (INV24)
   with current records. A row
@@ -372,7 +386,9 @@ guidance owns the process used to propose and test APIs.
   (`spec:AST-082` FR4). A `create…` equivalent (INV22) keeps the option's
   name and takes any object with a `current` element, so code outside React
   can pass one. A shipped input that breaks this rule changes only under INV9
-  and INV21a.
+  and INV21a. Exception: Table's `scrollContainer` accepts `'table' | 'page'`
+  or a ref, by the owner's decision (`component:Table` DEC-16, 2026-12-10). The exception
+  covers that prop only; every other ref input follows this rule.
 - **INV30 — Public-API review holds each new name to the system.** For each
   added or changed row of a pull request's API delta (INV24), public-API
   review finds the components and hooks that already have a prop, option, or
@@ -427,6 +443,68 @@ guidance owns the process used to propose and test APIs.
   tables; or it extends through a plugin system instead of per-need props, as
   RichTextEditor and Table do.
 
+- **INV34 — A component's record decides its props.** The `Props` table under
+  `Public concepts` decides every prop it lists. The table is not a required
+  section (`architecture:knowledge-contracts` INV6): a record without one is valid,
+  and the consumer docs stay the reference for its props. Each row gives a prop's name, type,
+  default, what the caller decides with it, what it needs
+  (`spec:AST-082` FR21), and one basis. A prop only one platform can honor has its
+  row, with a basis, in that platform's section instead. The exported types and the consumer docs follow the table.
+  - `convention: <rule>` names the family rule, claim, or API conventions section
+    that decides the prop's name and type.
+  - `precedent: <component>.<prop>` names a shipped prop that does the same job,
+    and states each difference from it in type, default, or meaning.
+  - `new pattern: <DEC>` links the decision that admits an added prop. That
+    decision names the closest existing props INV30's search found, why each does
+    not fit, and the case `spec:AST-002` FR5 asks for.
+  - `no precedent: <closest prop, or none>` records a shipped prop as it is, with
+    no decision. An added prop cannot use it.
+  - Every prop follows the API rules that govern it, whatever its basis, the
+    narrowest first: the rules of the component's families, then INV2 and
+    [API conventions](../contributing/api-conventions.md). A `no precedent` or
+    `new pattern` row names the rule its name and type follow. A shipped prop that
+    breaks a rule says so in its row, as `Gap: <rule and how>`. An added prop
+    breaks none.
+  - A change that adds or changes a prop adds or updates its row, and the table
+    when the record has none, in the same pull request. Where a record lists only some props, a `Not listed:` line names the
+    rest, and the consumer docs stay the reference for those.
+  - Review rejects a row with no basis, a precedent that does not exist or does a
+    different job, a difference or a broken rule the row leaves out, and an added
+    prop that breaks a family rule or a convention, or that calls itself a new
+    pattern when an existing prop does the job.
+
+- **INV35 — A component's record describes its structure, behavior, and visuals.**
+  All three use the part names of the component's anatomy.
+  - **Structure:** a `Structure` table gives, for each part, the part it sits in,
+    when it is present, and what layout it controls. A part that controls none says
+    so. The table is not a required section.
+  - **Behavior:** the requirements and the accessibility contract state it.
+  - **Visuals:** `Theming anatomy` maps each part to its theme target, or to `none`
+    with a reason, as `architecture:component-theming-surface` defines, and
+    `Structure` says which parts own layout. Neither states a style value. A
+    requirement states a size or another style value only when the component
+    guarantees it; exact tuning stays in code and evidence
+    (`architecture:knowledge-contracts` INV21).
+  - A change that adds, moves, or removes a part, or moves layout from one part to
+    another, updates the table in the same pull request. A record with no table
+    gains one when such a change edits it.
+
+- **INV36 — A record states the shape of every public module.** A public module is
+  a hook, function, class, or constant that a published package exports from an
+  entry point other than `./internal/*`, and that is not a component. One record
+  states its shape: its own module record, or the record of the component,
+  architecture, or system that owns it. The `Inputs` and `Returns` tables are not
+  required sections: a record that states the shape without them is valid.
+  - `Inputs` gives each parameter and option the columns and basis INV34 gives a
+    prop, under the same API rules.
+  - `Returns` gives each returned member's name, type, and meaning. A constant or a
+    function that returns one value has one row.
+  - Effects outside the return value, such as listeners, shared state, or
+    storage, are stated with their cleanup, or as none.
+  - A shipped module is recorded as it is. A change that adds a public module, or
+    changes its shape, adds or updates the tables in the same pull request.
+  - INV36 gap: some shipped modules have no record that states their shape.
+
 This record applies to stable public packages, and INV23 and INV33 also apply
 to Lab source. INV8's handle-ref rule (DEC-10) applies in every package, Lab, Charts
 and Vega included. Lab components are not stable public promises until
@@ -441,8 +519,11 @@ promotion.
 - Each review compares declarations and reachable exports from merge-base to head
   and from current main to the synthetic merge. The pull request's API delta
   (INV24) inventories that evidence and maps each row to its canonical
-  component, family, architecture, or system owner; it does not decide
-  acceptance.
+  component, family, architecture, or system owner. It decides acceptance in
+  one case only: a released row this change removes, an optional member it
+  makes required, or a required component prop it adds needs a `[breaking]`
+  Changeset naming its package, judged on the merge-base-to-head and the
+  release-to-head compares (`spec:AST-017` FR7, DEC-36).
 - A pull request that changes a published package's public surface shows the
   change in its API delta (INV24) and commits no generated report.
 - After the generated surface inventory identifies the exact API and behavior
@@ -483,7 +564,8 @@ promotion.
 - Public package manifests and component barrels own reachable exports.
 - Component prop/type definitions and runtime behavior own the actual API.
 - `BaseProps` defines the shared DOM/styling surface for DOM-owning components.
-- `.doc.mjs` files own consumer-facing prop descriptions, defaults, and examples.
+- A component's record owns the name, type, and default of each prop it lists
+  (INV34). `.doc.mjs` files own consumer-facing prop descriptions and examples.
 - Astryx ESLint rules and API/doc tests check the shared contract.
 
 ## Deciding specs
@@ -621,8 +703,6 @@ author `aria-*`, and each family moves it into Core:
 
 - `component:ComplexSelector` AR4: caller-rendered content supplies its own role,
   name, keyboard model and selected state.
-- `component:BaseTypeahead` AR2: a direct caller names it through `aria-label`
-  or `aria-labelledby`, not a named prop.
 - `component:Tooltip` FR10: a button that pins the tooltip through `show()` and
   `hide()` carries FR2's `aria-describedby` and `aria-expanded` itself; the
   `useTooltip` example writes `aria-describedby` by hand.
@@ -630,14 +710,14 @@ author `aria-*`, and each family moves it into Core:
   `aria-label`.
 - `component:TreeList` AR1: without a Header, the tree is named by a caller
   `aria-label` or `aria-labelledby`.
-- `component:Spinner` ORD1 and AR1: a caller with a rich-node `label` names the
-  Spinner through `aria-label`; a caller `aria-labelledby` reaches it only
-  without a `label`; and a composer silences a Spinner with `aria-hidden`.
+- `component:Spinner` ORD1 and AR1: a caller `aria-labelledby` names the
+  Spinner, with or without a `label`; a caller with a rich-node `label` names
+  it through `aria-label`; and a composer silences a Spinner with
+  `aria-hidden`.
 - The `useInputStatusIcon` example writes the returned id into
   `aria-describedby` by hand, and sets `aria-invalid`.
-- The `useCombobox` doc has a caller name the listbox through `aria-label`,
-  and a caller with a button control write `role`, `aria-expanded`,
-  `aria-controls` and `aria-activedescendant` on it.
+- The `useCombobox` doc has a caller with a button control write `role`,
+  `aria-expanded`, `aria-controls` and `aria-activedescendant` on it.
 - The `useMultiCombobox`, `useTreeFocus`, `useGridFocus`, `useListFocus`,
   `useKeyboardHint`, `useFocusTrap`, `usePressFeedback`, `useOverflow` and
   `useCalendarConstraints` examples: the hook returns no ARIA props, so the
@@ -728,35 +808,75 @@ their coordinated behavior; RichTextEditor and Table extend through plugins.
 Rejected: the rule with no exceptions; no rule, with each pass-through prop
 judged on its own.
 
+- `component:Table/DEC-14` — a field that takes only `data-*` keys for a part
+  the component renders follows INV5, not INV18 (the INV18 carve-out).
+
+### DEC-17 — The Chart legend highlight is on by default
+
+**Reference:** `architecture:public-component-api/DEC-17`
+**Decider:** `marie-lucas`, `2026-12-23`
+
+Chart's legend config takes a new behavior prop, `highlightBehavior: 'series' |
+'none'`, and it defaults to `'series'`, not to the shipped behavior
+(`module:Chart/seriesHighlight` DEC-5). On a derived legend where the highlight
+applies, with two or more items and no heatmap (`module:Chart/seriesHighlight`
+FR3), the default adds the highlight interaction and `'none'` keeps the shipped
+interaction. The Decider chose this default on the legend highlight's spec
+decision card, so readers of those charts get the highlight without a code
+change. It is an exception to INV3's rule that a new behavior prop defaults to
+the shipped behavior, and it covers this prop only.
+
+Rejected: `'none'` as the default with the docs setting `'series'`, because few charts would gain the highlight.
+
+### DEC-18 — A record decides the shape of what it owns
+
+**Reference:** `architecture:public-component-api/DEC-18`
+**Decider:** `cixzhang`, `2026-12-25`
+
+A component's record decides its props and describes its structure, behavior, and
+visuals by anatomy part (INV34, INV35), and every public module has a record of its
+shape (INV36). The names in a record shape the language of the system, so each prop
+names the convention or precedent it follows, or the decision that admits a new
+pattern. That makes the search for an existing prop part of adding one. Consumer
+docs explain what the record decides. A shipped shape is recorded as it is, with
+its gaps, because a gap that is written down can be seen and closed.
+
+Rejected: consumer docs as the source of a prop's shape, because they describe an
+API after its design is settled.
+
 ## Verification
 
-| Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV8              | Export, public-subpath, prop, and ref checks                                                                                                            | A promised component/type cannot be imported or its ref cannot reach the contract element; a `handleRef` that exposes a handle rejects a callback ref                                                                                                                                                                                                                                                                                                                                                                                        |
-| INV2                    | Naming and logical-direction lint/tests                                                                                                                 | Equivalent concepts use conflicting names or physical direction leaks into public API                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| INV2, DEC-1             | Public-API review against the system vocabulary                                                                                                         | A public prop names a concept the system already names, such as a distance, depth, or press motion, with a new term, or uses `lift` for a layout distance                                                                                                                                                                                                                                                                                                                                                                                    |
-| INV3, INV4              | Historical API review benchmark and `spec:AST-002` evidence                                                                                             | A prop combines unrelated axes or exposes a derivable implementation choice; a new interaction-behavior prop that is not a `<thing>Behavior` closed union, carries an input word where its values can name the behavior, splits one behavior across per-input props, or, as a new prop, defaults to anything but the shipped behavior                                                                                                                                                                                                        |
-| INV5, INV6, INV7        | BaseProps/passthrough lint and representative runtime tests                                                                                             | Consumer ARIA/data/style/events are dropped, clobber component semantics, or fail to compose                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| INV9                    | Published-surface, Changeset, migration, and public-type checks                                                                                         | A released API changes without explicit compatibility evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| INV11                   | Public-API admission review plus owning theming/component tests                                                                                         | A public semantic custom property exposes derivable or unsupported implementation detail                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| INV12, INV13            | Generated declaration/export/behavior inventory plus canonical-owner mapping                                                                            | A reachable supporting type or behavior outside `./internal/*` is called internal, or mechanical evidence is treated as permission to accept it                                                                                                                                                                                                                                                                                                                                                                                              |
-| INV14                   | `AppShell.test.tsx`                                                                                                                                     | A component hardcodes a divergent point or treats equality as below                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| INV15                   | Public-API review of the generated declaration inventory                                                                                                | A part or StyleX-typed styling prop ships without class-name and inline-style counterparts on the same element                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| INV16                   | Public-API review of touch presentations plus coarse- and fine-pointer runtime tests                                                                    | A stable component that presents a different surface or switches an open surface's input mode under a coarse pointer and has no `presentation` value that keeps its fine-pointer surface and mode; such a touch mode callers cannot reach; a default that overrides an explicit caller choice, other than the `spec:AST-111` FR15 calendar exception                                                                                                                                                                                         |
-| INV17                   | Resolver tests at the compact edges plus public-API review                                                                                              | A component that chooses a presentation by screen size with its own numbers, or disagrees with the theme compact definition at width 768 or height 500                                                                                                                                                                                                                                                                                                                                                                                       |
-| INV18                   | Public-API review against the component's anatomy table                                                                                                 | A prop that selects or configures a subcomponent's prop or label (a reword of a catalog message for a part the component renders itself follows `architecture:internationalization` INV3b instead), a composition that renders a slot the anatomy does not describe, or a rendered content slot that is not a part named in the anatomy                                                                                                                                                                                                      |
-| INV19                   | Public-API review with a bundle and runtime cost note for a costly feature                                                                              | A feature with a large resource cost that every caller pays with no plug-in path or named feature prop                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| INV20                   | Public-API review of new boolean props                                                                                                                  | A boolean whose only effect is a visual swap where a variant fits                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| INV21                   | Public-API review against existing props, components, hooks, and factories                                                                              | A new API that shares a job with an existing one that is not being deprecated in its favor; a hook fed to one component slot prop counted as a second API                                                                                                                                                                                                                                                                                                                                                                                    |
-| INV21a                  | Public-API review of each breaking or deprecating change to a shipped API                                                                               | A breaking or deprecating change to a shipped public API justified only by conformance to a system rule                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| INV22                   | Public-API review of each public interaction utility hook against its `create…` equivalent                                                              | An interaction utility hook with no `create…` equivalent, outside hooks whose result only an Astryx component or StyleX can use and `useMenuPress` (by owner decision), or an equivalent whose option names and meanings, events, or return concepts differ from its hook                                                                                                                                                                                                                                                                    |
-| INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list                                | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence                                                      |
-| INV24                   | Generator tests, CI's merge-base-to-head surface compare, and the review bot's per-PR API delta                                                         | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance                                                                   |
-| INV25                   | Public-API review routing against the pull request's API delta                                                                                          | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                                                                                    |
-| INV29                   | Public-API review of the generated declaration inventory (INV24); a lint rule is a known gap                                                            | A public prop, hook option, or returned ref that holds a React ref and does not end in `Ref`, other than a bare `ref` that INV29 allows; a `…Ref` member whose type is not a ref; an element input that takes a bare element or a getter, alone or in a union with a ref; a ref input typed other than `RefObject<T \| null>` or `Ref<T>`; a returned ref for the caller to attach that is neither a callback ref nor `RefObject<T \| null>`; a new input for a role that an existing input already names, under a different name or wording |
-| INV30                   | The review bot's API delta notes and its findings on the pull request                                                                                   | A delta row with no search for existing members of the same role; a mismatch with an existing member, INV2, INV29, DEC-1, or the API conventions that review does not raise; a mismatch marked optional                                                                                                                                                                                                                                                                                                                                      |
-| INV32                   | Public-API review of each style or branch keyed on pointer, hover, platform or a width query in component source; the touch-presentation resolver tests | A style that changes a static visual under one condition; an interaction reachable under one input and not another with no input reason recorded                                                                                                                                                                                                                                                                                                                                                                                             |
-| Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                                               | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Invariant               | Evidence                                                                                                                                                | Failure signal                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| INV1, INV8              | Export, public-subpath, prop, and ref checks                                                                                                            | A promised component/type cannot be imported or its ref cannot reach the contract element; a `handleRef` that exposes a handle rejects a callback ref                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| INV2                    | Naming and logical-direction lint/tests                                                                                                                 | Equivalent concepts use conflicting names or physical direction leaks into public API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| INV2, DEC-1             | Public-API review against the system vocabulary                                                                                                         | A public prop names a concept the system already names, such as a distance, depth, or press motion, with a new term, or uses `lift` for a layout distance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV3, INV4              | Historical API review benchmark and `spec:AST-002` evidence                                                                                             | A prop combines unrelated axes or exposes a derivable implementation choice; a new interaction-behavior prop that is not a `<thing>Behavior` closed union, carries an input word where its values can name the behavior, splits one behavior across per-input props, or, as a new prop, defaults to anything but the shipped behavior                                                                                                                                                                                                                                                                                                      |
+| INV5, INV6, INV7        | BaseProps/passthrough lint and representative runtime tests                                                                                             | Consumer ARIA/data/style/events are dropped, clobber component semantics, or fail to compose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| INV9                    | Published-surface, Changeset, migration, and public-type checks                                                                                         | A released API changes without explicit compatibility evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| INV11                   | Public-API admission review plus owning theming/component tests                                                                                         | A public semantic custom property exposes derivable or unsupported implementation detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| INV12, INV13            | Generated declaration/export/behavior inventory plus canonical-owner mapping                                                                            | A reachable supporting type or behavior outside `./internal/*` is called internal, or mechanical evidence is treated as permission to accept it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| INV14                   | `AppShell.test.tsx`                                                                                                                                     | A component hardcodes a divergent point or treats equality as below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| INV15                   | Public-API review of the generated declaration inventory                                                                                                | A part or StyleX-typed styling prop ships without class-name and inline-style counterparts on the same element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| INV16                   | Public-API review of touch presentations plus coarse- and fine-pointer runtime tests                                                                    | A stable component that presents a different surface or switches an open surface's input mode under a coarse pointer and has no `presentation` value that keeps its fine-pointer surface and mode; such a touch mode callers cannot reach; a default that overrides an explicit caller choice, other than the `spec:AST-111` FR15 calendar exception                                                                                                                                                                                                                                                                                       |
+| INV17                   | Resolver tests at the compact edges plus public-API review                                                                                              | A component that chooses a presentation by screen size with its own numbers, or disagrees with the theme compact definition at width 768 or height 500                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| INV18                   | Public-API review against the component's anatomy table                                                                                                 | A prop that selects or configures a subcomponent's prop or label (a reword of a catalog message for a part the component renders itself follows `architecture:internationalization` INV3b instead, and a `data-*`-only field for a rendered part that keeps its own name, description, behavior and reflected attributes follows INV5), a composition that renders a slot the anatomy does not describe, or a rendered content slot that is not a part named in the anatomy                                                                                                                                                                |
+| INV19                   | Public-API review with a bundle and runtime cost note for a costly feature                                                                              | A feature with a large resource cost that every caller pays with no plug-in path or named feature prop                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| INV20                   | Public-API review of new boolean props                                                                                                                  | A boolean whose only effect is a visual swap where a variant fits                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| INV21                   | Public-API review against existing props, components, hooks, and factories                                                                              | A new API that shares a job with an existing one that is not being deprecated in its favor; a hook fed to one component slot prop counted as a second API                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV21a                  | Public-API review of each breaking or deprecating change to a shipped API                                                                               | A breaking or deprecating change to a shipped public API justified only by conformance to a system rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| INV22                   | Public-API review of each public interaction utility hook against its `create…` equivalent                                                              | An interaction utility hook with no `create…` equivalent, outside hooks whose result only an Astryx component or StyleX can use and `useMenuPress` (by owner decision), or an equivalent whose option names and meanings, events, or return concepts differ from its hook                                                                                                                                                                                                                                                                                                                                                                  |
+| INV23                   | `@astryx/no-raw-private-attribute` lint with its baseline (test files exempt), plus public-API review of the public list                                | A `data-astryx-*` name or selector written outside its owner module, a test, or the public list; a `dataAttr()` call that names a private attribute; an owner module that exports its raw name or a selector; a package that imports another package's owner module; a caller that sets a property an owner style it spreads also sets; a private attribute in a public export, `.doc.mjs`, or Changeset; a baseline entry added; a public data attribute changed without INV9 evidence                                                                                                                                                    |
+| INV24                   | Generator tests, CI's merge-base-to-head and release-to-head surface compares, and the review bot's per-PR API delta                                    | A promised export, prop, hook, type, custom property, theme target, public attribute, or event is missing from the delta; a reachable internal-tagged member is missing; an `./internal/*` or Lab member appears; the merge gate passes a pull request that changes a published package when the compare artifact is missing or the generator errors; the review bot's summary notes do not start with the delta or "New public API: none"; a delta row decides acceptance outside INV24's exception                                                                                                                                       |
+| INV24 exception         | Changeset-coverage rule 4 tests and CI's breaking-changeset job on the two compares                                                                     | A released row this change removes, an optional member it makes required, or a required component prop it adds merges with no `[breaking]` Changeset naming its package                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| INV25                   | Public-API review routing against the pull request's API delta                                                                                          | A row that no current record decides does not reach human review; a row a current record decides is held for a human; an undeclared row alone draws a request for changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| INV29                   | Public-API review of the generated declaration inventory (INV24); a lint rule is a known gap                                                            | Outside Table's `scrollContainer`, INV29's one exception, which none of these signals covers: a public prop, hook option, or returned ref that holds a React ref and does not end in `Ref`, other than a bare `ref` that INV29 allows; a `…Ref` member whose type is not a ref; an element input that takes a bare element or a getter, alone or in a union with a ref; a ref input typed other than `RefObject<T \| null>` or `Ref<T>`; a returned ref for the caller to attach that is neither a callback ref nor `RefObject<T \| null>`; a new input for a role that an existing input already names, under a different name or wording |
+| INV30                   | The review bot's API delta notes and its findings on the pull request                                                                                   | A delta row with no search for existing members of the same role; a mismatch with an existing member, INV2, INV29, DEC-1, or the API conventions that review does not raise; a mismatch marked optional                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| INV32                   | Public-API review of each style or branch keyed on pointer, hover, platform or a width query in component source; the touch-presentation resolver tests | A style that changes a static visual under one condition; an interaction reachable under one input and not another with no input reason recorded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| INV34                   | Review of the record's `Props` table beside the API delta (INV24), the exported types, and each named precedent                                         | A prop changes with no row, a row has no basis, a named precedent does not exist or does a different job, or a new pattern's decision names no search. Cases to check: an added prop; a changed default; a precedent with a different type; a new pattern; a record that lists some props                                                                                                                                                                                                                                                                                                                                                  |
+| INV35                   | Review of the record's `Structure` table beside the anatomy, the theming map, and the rendered parts                                                    | A part changes with no row, a row names a part the anatomy lacks or another container than the one rendered, or the `Structure` table states a style value. Cases to check: an optional part; a part that floats; a part that moves; layout that moves between parts                                                                                                                                                                                                                                                                                                                                                                       |
+| INV36                   | Review of the module's `Inputs` and `Returns` tables beside the API delta (INV24) and the exported types                                                | A public module is added, or its shape changes, with no matching row in one record; an option has no basis; or an effect has no stated cleanup. Cases to check: an added hook; an added option; a changed return; a module a component co-owns; an internal export                                                                                                                                                                                                                                                                                                                                                                         |
+| Consumer-doc projection | `docPropReferences.test.ts` and `docPropLiterals.test.ts`                                                                                               | Docs name a nonexistent prop or omit public literal choices                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 Known verification gaps:
 
@@ -781,6 +901,10 @@ Known verification gaps:
   and `useResizable` `collapsible` and CodeBlock `isCollapsible`; Calendar
   `mode` and FileInput `isMultiple`; FileInput `mode`; Tokenizer and
   PowerSearch `tokenOverflowBehavior`; OverflowList `behavior`.
+- INV2, INV3: `useTooltip`'s `clickTrigger` is a new option that keeps the
+  input word of its siblings `focusTrigger` and `touchTrigger`
+  (`component:Tooltip` DEC-3), an exception to INV21a's rule that a new API
+  follows the current rules.
 - INV2: a shipped prop that names a concept with a word the system uses for
   another keeps its name until a minor renames it under INV9. Outline's
   `offset` is the distance below the top of its scroll root
@@ -789,6 +913,8 @@ Known verification gaps:
   `adaptive-bottom-sheet`, not the shipped Popover, and its one adaptive value
   keeps the `spec:AST-043` family name, not `'adaptive'`
   (`component:DateRangeInput` DEC-2).
+- INV3: Chart's legend `highlightBehavior` defaults to `'series'`, not the
+  shipped behavior (DEC-17, `module:Chart/seriesHighlight` DEC-5).
 - INV3: Carousel `hasSnap` takes `boolean | SnapPaging`. Omitted or `false` does
   not snap, `true` is native scroll snap, and a value from `useSnapPaging` is
   snap paging. It is a known deviation from three rules: an `is…` or `has…`

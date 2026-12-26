@@ -97,6 +97,14 @@ export {
   type TourMissingAnchorBehavior,
 } from './Tour';
 
+// RubyAnnotation — pinyin, zhuyin, or furigana readings above their characters
+export {
+  RubyAnnotation,
+  segmentsToText,
+  type RubyAnnotationProps,
+  type RubySegment,
+} from './RubyAnnotation';
+
 // Stat — experimental KPI/metric display
 export {
   Stat,
@@ -270,8 +278,8 @@ export {
 // It is no longer re-exported from @astryxdesign/lab.
 export * from './CircularProgress';
 
-// ListInput — compact editor for short collections of simple records
-export * from './ListInput';
+// ListInput moved to @astryxdesign/core. It is no longer exported from
+// @astryxdesign/lab.
 
 export {
   useTableInfinityVirtualization,
@@ -289,25 +297,6 @@ export {
   type LogEntry,
   type LogStreamLevel,
 } from './LogStream';
-
-// DiffViewer — read-only file diff (unified/split) for code review surfaces
-export {
-  DiffViewer,
-  parseUnifiedDiff,
-  createDiffFile,
-  type DiffViewerProps,
-  type DiffViewerViewMode,
-  type CreateDiffFileOptions,
-  type DiffViewerChangeIndicator,
-  type DiffViewerInlineHighlight,
-  type DiffViewerFile,
-  type DiffViewerFileStatus,
-  type DiffViewerHunk,
-  type DiffViewerLine,
-  type DiffViewerLineKind,
-  type DiffViewerLineRef,
-  type DiffViewerSide,
-} from './DiffViewer';
 
 // Table tree data source: load the children of a tree row when it expands
 export {
@@ -410,3 +399,6 @@ export {
   type TablePrefetchTrigger,
   type UseTablePrefetchOptions,
 } from './TablePrefetch/useTablePrefetch';
+
+// Rating - a star rating: a radio group to pick one, or an image to show one
+export {Rating, type RatingProps, type RatingSize} from './Rating';

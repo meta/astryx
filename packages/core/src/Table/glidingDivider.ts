@@ -72,8 +72,9 @@ export const glidingDividerStyles = stylex.create({
       content: {default: null, [CELL_LINE]: '""'},
       position: {default: null, [CELL_LINE]: 'absolute'},
       insetInline: {default: null, [CELL_LINE]: 0},
-      // Where the collapsed edge rests below the row's padding box (a wide
-      // border, or the row's own): measured when the row is marked.
+      // A moving row's line part starts at its cell's padding-box bottom, as
+      // a pinned cell's line does. Both lines then snap to the same pixel. A
+      // panel playing in hangs its line from its row (`dividerOffset`).
       bottom: {
         default: null,
         [CELL_LINE]: 'calc(-1 * var(--_table-row-glide-offset, 0px))',
@@ -201,20 +202,6 @@ export function dividerOffset(row: Element, edge: BottomEdge): number | null {
   return paintedEdge(cell, edge) - rowPaddingEdge;
 }
 
-/**
- * How far `row`'s divider hangs below a cell's padding box. A moving row's
- * line part hangs from that box. It is read on the row's first scrolling cell.
- */
-function cellDividerOffset(row: Element, edge: BottomEdge): number | null {
-  const cell =
-    [...row.children].find(child => !child.hasAttribute(PINNED_ATTRIBUTE)) ??
-    row.lastElementChild;
-  if (!(cell instanceof HTMLElement)) {
-    return null;
-  }
-  return paintedEdge(cell, edge) - cellPaddingEdge(cell);
-}
-
 /** Where the table paints the bottom of `cell`'s collapsed edge. */
 function paintedEdge(cell: HTMLElement, edge: BottomEdge): number {
   return Math.floor(cellPaddingEdge(cell)) + edge.width;
@@ -288,7 +275,7 @@ export async function markGlidingRows(
         ? entering.offset
         : row === entering?.row
           ? dividerOffset(row, edge)
-          : cellDividerOffset(row, edge);
+          : edge.width;
     if (offset != null) {
       offsets.set(row, offset);
     }

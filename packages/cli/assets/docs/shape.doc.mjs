@@ -17,7 +17,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'The radius scale uses a semantic naming system: inner → element → container → page. Each level fits a specific context. Themes can multiply the entire scale via a radius multiplier, with --radius-none and --radius-full as fixed anchors.',
+          text: 'The radius scale uses a semantic naming system: inner → element → container → page. Each level fits a specific context. Themes can multiply the entire scale via a radius multiplier, with --radius-none, --radius-full and --radius-data-key as fixed anchors. --radius-data-key is the small corner of the legend and tooltip keys in a chart.',
         },
       ],
     },
@@ -27,7 +27,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Seven radius tokens, from 0px to 9999px.',
+          text: 'Eight radius tokens, from 0px to 9999px.',
         },
         {
           type: 'token-ref',

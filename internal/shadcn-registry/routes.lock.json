@@ -257,6 +257,11 @@
       "aliases": []
     },
     {
+      "name": "component-code-diff",
+      "path": "components/code-diff",
+      "aliases": []
+    },
+    {
       "name": "component-collapsible",
       "path": "components/collapsible",
       "aliases": []
@@ -630,11 +635,6 @@
       "aliases": []
     },
     {
-      "name": "component-lab-diff-viewer",
-      "path": "components/lab/diff-viewer",
-      "aliases": []
-    },
-    {
       "name": "component-lab-emoji-picker",
       "path": "components/lab/emoji-picker",
       "aliases": []
@@ -647,11 +647,6 @@
     {
       "name": "component-lab-line-clamp",
       "path": "components/lab/line-clamp",
-      "aliases": []
-    },
-    {
-      "name": "component-lab-list-input",
-      "path": "components/lab/list-input",
       "aliases": []
     },
     {
@@ -752,6 +747,16 @@
     {
       "name": "component-lab-radial-tooltip",
       "path": "components/lab/radial-tooltip",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-rating",
+      "path": "components/lab/rating",
+      "aliases": []
+    },
+    {
+      "name": "component-lab-ruby-annotation",
+      "path": "components/lab/ruby-annotation",
       "aliases": []
     },
     {
@@ -907,6 +912,11 @@
       "aliases": []
     },
     {
+      "name": "component-list-input",
+      "path": "components/list-input",
+      "aliases": []
+    },
+    {
       "name": "component-list-item",
       "path": "components/list-item",
       "aliases": []
@@ -1049,6 +1059,21 @@
     {
       "name": "component-richtext-rich-text-editor-auto-link-plugin",
       "path": "components/richtext/rich-text-editor-auto-link-plugin",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-link-popover-plugin",
+      "path": "components/richtext/rich-text-editor-link-popover-plugin",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-selection-toolbar",
+      "path": "components/richtext/rich-text-editor-selection-toolbar",
+      "aliases": []
+    },
+    {
+      "name": "component-richtext-rich-text-editor-table-plugin",
+      "path": "components/richtext/rich-text-editor-table-plugin",
       "aliases": []
     },
     {
@@ -1196,6 +1221,11 @@
     {
       "name": "component-table",
       "path": "components/table",
+      "aliases": []
+    },
+    {
+      "name": "component-table-accessibility-grid",
+      "path": "components/table-accessibility-grid",
       "aliases": []
     },
     {
@@ -2031,6 +2061,11 @@
     {
       "name": "example-code-block-code-terminal",
       "path": "examples/code-block/code-terminal",
+      "aliases": []
+    },
+    {
+      "name": "example-code-diff-viewed-files",
+      "path": "examples/code-diff/viewed-files",
       "aliases": []
     },
     {
@@ -3110,6 +3145,11 @@
       "aliases": []
     },
     {
+      "name": "example-selectable-card-checkbox-indicator-through-render-indicator",
+      "path": "examples/selectable-card/checkbox-indicator-through-render-indicator",
+      "aliases": []
+    },
+    {
       "name": "example-selectable-card-elevated",
       "path": "examples/selectable-card/elevated",
       "aliases": []
@@ -3117,6 +3157,11 @@
     {
       "name": "example-selectable-card-multi",
       "path": "examples/selectable-card/multi",
+      "aliases": []
+    },
+    {
+      "name": "example-selectable-card-radio-indicator-through-render-indicator",
+      "path": "examples/selectable-card/radio-indicator-through-render-indicator",
       "aliases": []
     },
     {
@@ -3382,6 +3427,11 @@
     {
       "name": "example-tab-selected-icon",
       "path": "examples/tab/selected-icon",
+      "aliases": []
+    },
+    {
+      "name": "example-table-accessibility-grid-keyboard-row-navigation",
+      "path": "examples/table-accessibility-grid/keyboard-row-navigation",
       "aliases": []
     },
     {
@@ -4006,6 +4056,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-entry-animation-mount-validation-notice",
+      "path": "examples/use-entry-animation/mount-validation-notice",
+      "aliases": []
+    },
+    {
       "name": "example-use-focus-trap-quick-edit-panel",
       "path": "examples/use-focus-trap/quick-edit-panel",
       "aliases": []
@@ -4228,9 +4283,11 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-rows-virtualization-fixed-height-rows",
-      "path": "examples/use-table-rows-virtualization/fixed-height-rows",
-      "aliases": []
+      "name": "example-use-table-rows-virtualization-windowed-rows",
+      "path": "examples/use-table-rows-virtualization/windowed-rows",
+      "aliases": [
+        "examples/use-table-rows-virtualization/fixed-height-rows"
+      ]
     },
     {
       "name": "example-use-table-selection-state-table-selection-in-the-leading-mark",
@@ -5148,6 +5205,11 @@
       "aliases": []
     },
     {
+      "name": "showcase-code-diff-unified-and-split-view",
+      "path": "showcases/code-diff/unified-and-split-view",
+      "aliases": []
+    },
+    {
       "name": "showcase-code-default",
       "path": "showcases/code/default",
       "aliases": []
@@ -5260,11 +5322,6 @@
     {
       "name": "showcase-dialog-default",
       "path": "showcases/dialog/default",
-      "aliases": []
-    },
-    {
-      "name": "showcase-diff-viewer-unified-diff-from-a-patch",
-      "path": "showcases/diff-viewer/unified-diff-from-a-patch",
       "aliases": []
     },
     {
@@ -5555,6 +5612,11 @@
     {
       "name": "showcase-rich-text-editor-default",
       "path": "showcases/rich-text-editor/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-ruby-annotation-pinyin-and-furigana",
+      "path": "showcases/ruby-annotation/pinyin-and-furigana",
       "aliases": []
     },
     {

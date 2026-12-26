@@ -757,12 +757,13 @@ function printThemeApp(result) {
       emit(text(`[!] Not uninstalled: ${undo.uninstallError}.`));
   }
   // A command that chooses the default says what it did, before the state
-  // it shares with every other receipt.
+  // it shares with every other receipt. A use that only leaves out a gone
+  // theme also reports a change, so the line does not say the default moved.
   if (change.action === 'use')
     emit(
       text(
         change.changed
-          ? `[ok] ${change.slug} is now the app's default theme: themes[defaultThemeSlug] is ${change.slug}.`
+          ? `[ok] ${change.slug} is the app's default theme: themes[defaultThemeSlug] is ${change.slug}.`
           : `[ok] ${change.slug} was already the app's default theme; nothing changed.`,
       ),
     );

@@ -9,7 +9,13 @@
 
 import {describe, it, expect} from 'vitest';
 import {scaleBand, scaleLinear} from 'd3-scale';
-import {continuousXValue, isMissingX, xPixel} from './utils';
+import {
+  continuousXValue,
+  isMissingValue,
+  barSlot,
+  smallestPositiveGap,
+  xPixel,
+} from './utils';
 
 const MISSING: ReadonlyArray<[string, unknown]> = [
   ['null', null],
@@ -22,16 +28,32 @@ const MISSING: ReadonlyArray<[string, unknown]> = [
   ['a non-breaking space', '\u00a0'],
 ];
 
-describe('isMissingX', () => {
+describe('barSlot', () => {
+  it('gives no bar a negative width when gutters fill the group', () => {
+    expect(barSlot(10, 0, 30).width).toBe(0);
+  });
+});
+
+describe('smallestPositiveGap', () => {
+  it('gives the smallest positive neighbour difference and skips equal neighbours', () => {
+    expect(smallestPositiveGap([0, 5, 7, 20])).toBe(2);
+    expect(smallestPositiveGap([0, 0, 4, 4, 9])).toBe(4);
+    expect(smallestPositiveGap([3])).toBeNull();
+    expect(smallestPositiveGap([2, 2])).toBeNull();
+    expect(smallestPositiveGap([])).toBeNull();
+  });
+});
+
+describe('isMissingValue', () => {
   it.each(MISSING)('treats %s as missing', (_, raw) => {
-    expect(isMissingX(raw)).toBe(true);
+    expect(isMissingValue(raw)).toBe(true);
   });
 
   it.each([
     ['NaN', Number.NaN],
     ['a category string', 'Mon'],
   ] as const)('does not treat %s as missing', (_, raw) => {
-    expect(isMissingX(raw)).toBe(false);
+    expect(isMissingValue(raw)).toBe(false);
   });
 });
 

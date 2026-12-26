@@ -6,9 +6,11 @@ import {
   Card,
   HStack,
   Table,
+  Text,
   VStack,
   pixel,
   useTableColumnsVirtualization,
+  useTableInfiniteScroll,
   useTableRowIndex,
   useTableRowsVirtualization,
   useTableSelection,
@@ -100,6 +102,74 @@ function InCard() {
 }
 export const InSizedCard: StoryObj = {
   render: () => <InCard />,
+};
+
+function FallbackInCard() {
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 400,
+  });
+  // A caller's row offset turns windowing off, so the Table renders every
+  // row, in a scroll area inside the Card's 400px.
+  return (
+    <Card height={400}>
+      <Table
+        data={rows}
+        columns={[
+          {key: 'name', header: 'Product'},
+          {key: 'status', header: 'Status'},
+        ]}
+        idKey="id"
+        virtualization={virtualization}
+        rowIndexStart={1}
+      />
+    </Card>
+  );
+}
+export const FallbackInSizedCard: StoryObj = {
+  render: () => <FallbackInCard />,
+};
+
+function FallbackLoading({isInCard}: {isInCard: boolean}) {
+  const [count, setCount] = useState(20);
+  const [isLoading, setIsLoading] = useState(false);
+  const loading = useTableInfiniteScroll({
+    hasMore: count < 200,
+    isLoading,
+    onLoadMore: async () => {
+      setIsLoading(true);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      setCount(previous => previous + 20);
+      setIsLoading(false);
+    },
+  });
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 400,
+  });
+  // A row offset falls back to full rendering. The next page loads when the
+  // Load more row reaches the browser viewport, inside the Card's scroll area
+  // when there is one.
+  const table = (
+    <Table
+      data={rows.slice(0, count)}
+      columns={[
+        {key: 'name', header: 'Product'},
+        {key: 'status', header: 'Status'},
+      ]}
+      idKey="id"
+      virtualization={virtualization}
+      rowIndexStart={1}
+      plugins={{loading}}
+    />
+  );
+  return isInCard ? <Card height={400}>{table}</Card> : table;
+}
+export const FallbackLoadingInUnsizedParent: StoryObj = {
+  render: () => <FallbackLoading isInCard={false} />,
+};
+export const FallbackLoadingInSizedCard: StoryObj = {
+  render: () => <FallbackLoading isInCard />,
 };
 
 type WideRow = Record<string, string> & {id: string};
@@ -259,4 +329,52 @@ function RowsAndColumnsExample() {
 }
 export const RowsAndColumnsWindowing: StoryObj = {
   render: () => <RowsAndColumnsExample />,
+};
+
+type TicketRow = {id: string; name: string; notes: string};
+const NOTE =
+  'The customer asked for a new delivery date and a copy of the invoice.';
+const tickets: TicketRow[] = Array.from({length: 2000}, (_, index) => ({
+  id: String(index),
+  name: `Ticket ${index + 1}`,
+  notes: Array.from({length: index % 5}, () => NOTE).join(' '),
+}));
+const ticketColumns: TableColumn<TicketRow>[] = [
+  {
+    key: 'name',
+    header: 'Ticket',
+    renderCell: row => (
+      <VStack>
+        <Text weight="bold">{row.name}</Text>
+        {Number(row.id) % 3 === 0 && <Text color="secondary">Waiting</Text>}
+      </VStack>
+    ),
+  },
+  {key: 'notes', header: 'Notes'},
+];
+function VariableHeightExample() {
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 400,
+  });
+  const rowIndex = useTableRowIndex<TicketRow>();
+  // Each row is at least 56px tall and grows with its content.
+  return (
+    <VStack width={640} height={400}>
+      <Table
+        aria-label="Tickets"
+        data={tickets}
+        columns={ticketColumns}
+        idKey="id"
+        virtualization={virtualization}
+        textOverflow="wrap"
+        plugins={{rowIndex}}
+        dividers="grid"
+      />
+    </VStack>
+  );
+}
+/** Rows with custom cells and wrapped notes, each at its own height. */
+export const VariableHeightWindowing: StoryObj = {
+  render: () => <VariableHeightExample />,
 };

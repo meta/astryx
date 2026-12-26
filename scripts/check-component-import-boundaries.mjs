@@ -26,7 +26,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 const REPO = path.resolve(import.meta.dirname, '..');
 const require = createRequire(path.join(REPO, 'package.json'));
@@ -123,9 +123,18 @@ export const CORE_BOUNDARIES = {
   // Trigger contract and context plumbing that live in a surface folder. A
   // truncated Text hands its held intent to the tooltip through
   // `tooltipPresentInterest`; every scoped context uses `layerScopedContext`.
+  // A tooltip's trigger part (`tooltipTrigger`, `tooltipDescription`,
+  // `tooltipIntentRecorder`) holds its ids, hidden description and intent
+  // listeners, and loads its layer module (`useTooltip`) on intent. It
+  // renders the layer's position marker (`layerPositionMarker`) until the
+  // layer loads.
   baseModulesInSurfaceFolders: [
     'Tooltip/tooltipPresentInterest',
+    'Tooltip/tooltipTrigger',
+    'Tooltip/tooltipIntentRecorder',
+    'Tooltip/tooltipDescription',
     'Layer/layerScopedContext',
+    'Layer/layerPositionMarker',
   ],
   // The shared internal touch modules, the layer's touch trigger, and the
   // gesture counter, which holds the touch tap recognizer.
@@ -531,6 +540,7 @@ export async function measureEntry(
  * record's INV9 gap), as does a new call to an existing loader function.
  */
 export const DEFERRED_LOADS = [
+  ['ContextMenu/lazyContextMenuSurface.ts', './ContextMenuSurface'],
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
   ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],
@@ -545,7 +555,9 @@ export const DEFERRED_LOADS = [
   ['Text/TruncationTooltip.tsx', '../Tooltip/Tooltip'],
   ['Text/cutTextOnKeyboardFocus.tsx', './cutText'],
   ['Timestamp/Timestamp.tsx', './TimestampHoverCard'],
+  ['Toast/useToast.tsx', './ToastViewport'],
   ['Tokenizer/Tokenizer.tsx', './TokenizerBottomSheet'],
+  ['Tooltip/tooltipTrigger.tsx', './useTooltip'],
 ];
 
 const ts = require('typescript');
@@ -1313,7 +1325,8 @@ async function main(argv) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main(process.argv.slice(2)).then(
     code => {

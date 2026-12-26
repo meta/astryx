@@ -19,9 +19,14 @@ export const docs = {
       description: 'Alt text for the image. When omitted, the image is explicitly decorative (alt="", role="presentation", aria-hidden) and hidden from screen readers; a dev warning fires when src is set with no alt, label, aria-label or aria-labelledby.',
     },
     {
+      name: 'htmlLoading',
+      type: "'eager' | 'lazy'",
+      description: "The image's native loading attribute. Use 'lazy' for thumbnails outside the first viewport, such as in a long list. Left out, the image has no loading attribute.",
+    },
+    {
       name: 'label',
       type: 'string',
-      description: 'Accessible label (e.g. file name). Shown as tooltip on hover.',
+      description: 'Accessible label (e.g. file name). Shown as a tooltip on hover and when the open or remove button has keyboard focus. While the open button can act, a tap on it opens the thumbnail and does not show it.',
     },
     {
       name: 'onRemove',
@@ -75,10 +80,9 @@ export const docs = {
   ],
   theming: {
     targets: [
-      {className: 'astryx-thumbnail'},
+      {className: 'astryx-thumbnail', states: ['disabled']},
     ],
     vars: [
-      {name: '--_thumbnail-hit-inset', description: 'Outset of the remove button\'s invisible hit area, applied to a ::after overlay. 0 on a fine pointer; negative on a coarse one, which grows the 20px button to the 24px touch target without changing what is drawn.', default: '0px', private: true},
       {name: '--_press-overlay', description: 'Colour of the ::after interaction overlay for the hover and mouse states: transparent at rest, the hover overlay token on hover (hover-capable pointers), the pressed overlay token while a mouse holds `:active`. A press the touch press controller paints (`data-astryx-press`) is the overlay\'s image instead, at the press\'s strength, and the colour yields to it. Set on the card element by its own interaction arms.', default: 'transparent', private: true},
     ],
   },
@@ -86,7 +90,7 @@ export const docs = {
     description:
       'Thumbnail displays a compact, square preview of an image attachment. It shows a pulsing skeleton while uploading, the image on success, and a placeholder icon when no source is set. Use it in chat composers, file upload lists, or anywhere you need a small image preview with optional remove and click actions.',
     bestPractices: [
-      {guidance: true, description: 'Always provide a label prop with the file name so the thumbnail and its remove button are accessible to screen readers and show a tooltip on hover.'},
+      {guidance: true, description: 'Always provide a label prop with the file name so the thumbnail and its buttons are accessible to screen readers, and the file name shows in a tooltip on hover and on keyboard focus.'},
       {guidance: true, description: 'Use isLoading without a src to show a skeleton during initial upload, and isLoading with a src to show a spinner overlay once a preview URL is available.'},
       {guidance: true, description: 'Pair onClick with a lightbox or detail view so users can inspect the full image; the thumbnail adds button semantics and a hover overlay automatically.'},
       {guidance: false, description: "Don't use Thumbnail for non-image file types like PDFs or spreadsheets; use a file attachment component with an appropriate icon instead."},
@@ -95,7 +99,7 @@ export const docs = {
     anatomy: [
       {name: 'Image', required: false, description: 'The preview image, displayed as a square with cover fit.'},
       {name: 'Placeholder', required: false, description: 'An image silhouette icon shown when no src is provided.'},
-      {name: 'Remove button', required: false, description: 'An overlaid close button in the top-right corner. Appears when onRemove is set. Sits on a fixed --color-overlay scrim with an --color-on-dark icon to stay visible on any image.'},
+      {name: 'Remove button', required: false, description: 'An overlaid close button in the top inline-end corner (top right in left-to-right text, top left in right-to-left). Appears when onRemove is set. Sits on a fixed --color-overlay scrim with an --color-on-dark icon to stay visible on any image.'},
       {name: 'Upload overlay', required: false, description: 'A semi-transparent overlay with a spinner, shown when isLoading is true and a src preview is available.'},
       {name: 'Skeleton', required: false, description: 'A pulsing skeleton shown when isLoading is true and no src is set.'},
     ],
@@ -107,6 +111,7 @@ export const docsZh = {
   propDescriptions: {
     src: '\u56FE\u7247\u6E90 URL\u3002',
     alt: '\u56FE\u7247\u7684\u66FF\u4EE3\u6587\u672C\u3002\u7701\u7565\u65F6\u56FE\u7247\u4F1A\u88AB\u663E\u5F0F\u6807\u8BB0\u4E3A\u88C5\u9970\u6027\uFF08alt=""\u3001role="presentation"\u3001aria-hidden\uFF09\u5E76\u5BF9\u5C4F\u5E55\u9605\u8BFB\u5668\u9690\u85CF\uFF1B\u8BBE\u7F6E\u4E86 src \u4F46\u672A\u8BBE\u7F6E alt\u3001label\u3001aria-label \u6216 aria-labelledby \u65F6\uFF0C\u5F00\u53D1\u73AF\u5883\u4F1A\u53D1\u51FA\u8B66\u544A\u3002',
+    htmlLoading: '\u56FE\u7247\u539F\u751F loading \u5C5E\u6027\u3002\u5BF9\u4E0D\u5728\u9996\u5C4F\u7684\u7F29\u7565\u56FE\uFF08\u5982\u957F\u5217\u8868\u4E2D\uFF09\u4F7F\u7528 \'lazy\'\u3002\u7701\u7565\u65F6\u56FE\u7247\u4E0D\u5E26 loading \u5C5E\u6027\u3002',
     label: '\u65E0\u969C\u788D\u6807\u7B7E\uFF08\u5982\u6587\u4EF6\u540D\uFF09\u3002\u60AC\u505C\u65F6\u4EE5\u63D0\u793A\u5DE5\u5177\u663E\u793A\u3002',
     onRemove: '\u8986\u76D6\u5C42\u79FB\u9664\u6309\u94AE\u7684\u56DE\u8C03\u3002',
     onClick: '\u70B9\u51FB\u5904\u7406\u5668\u3002\u6DFB\u52A0\u6309\u94AE\u8BED\u4E49\u548C\u60AC\u505C\u8986\u76D6\u5C42\u3002',
@@ -148,6 +153,7 @@ export const docsDense = {
   propDescriptions: {
     src: 'Image source URL.',
     alt: 'Alt text for image. Omitted → explicitly decorative (alt="" + role="presentation" + aria-hidden); dev warn when src set with no alt and no label.',
+    htmlLoading: "Image's native loading attribute; 'lazy' for thumbnails outside the first viewport. Omitted → no loading attribute.",
     label: 'Accessible label (file name). Tooltip on hover, aria-label.',
     onRemove: '(e) => void. Overlaid remove button callback.',
     onClick: '(e) => void. Adds button semantics + hover overlay.',

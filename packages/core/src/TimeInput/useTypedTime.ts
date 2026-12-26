@@ -236,14 +236,15 @@ export function useTypedTime({
 
   // A caller error with a message always shows in place of the field's own
   // message.
-  const {fieldStatus, alertMessage, reportEntryError} = useEntryErrorReport({
-    entryError,
-    rejectionMessage: isRejected ? errorMessage : null,
-    status,
-    isStatusAnnounced,
-    callerErrorPrecedence: 'always',
-    onEntryErrorChange,
-  });
+  const {fieldStatus, alertMessage, alertRef, reportEntryError} =
+    useEntryErrorReport({
+      entryError,
+      rejectionMessage: isRejected ? errorMessage : null,
+      status,
+      isStatusAnnounced,
+      callerErrorPrecedence: 'always',
+      onEntryErrorChange,
+    });
 
   // A locked field reports once it is editable.
   const reportIfEditable = useCallback(
@@ -331,6 +332,8 @@ export function useTypedTime({
     fieldStatus,
     /** The rejection message that no shown status announces. */
     alertMessage,
+    /** The ref of the alert element that shows `alertMessage`. */
+    alertRef,
     /** Blur kept a rejected draft: a hidden input posts the committed time. */
     isNameOnHiddenInput: committedBy === 'blur' && pendingInput !== null,
     handleChange,

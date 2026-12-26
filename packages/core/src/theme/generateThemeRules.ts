@@ -68,6 +68,8 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
+  controlEdgeRuleWrites,
+  hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
 import {splitTopLevelWhitespace} from './tokenReferences';
@@ -233,13 +235,32 @@ function appendPseudoToSelectorList(selector: string, pseudo: string): string {
  */
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 const ACTIVE_PSEUDO = /:active(?![-\w])/g;
+/**
+ * A themed `:hover` applies only where the primary input can hover. A touch
+ * screen keeps `:hover` on the last element a finger tapped, so without the
+ * query a theme's hover style stays behind after a tap.
+ */
+const HOVER_QUERY = '(hover: hover)';
+const ANY_HOVER_PSEUDO = /:hover(?![-\w])/;
 
 /**
  * The rules for one themed pseudo-class override. A themed `:active` follows
  * the press model: the `:active` rule applies only off a coarse pointer, and
- * under one the press attribute takes `:active`'s place.
+ * under one the press attribute takes `:active`'s place. A key that contains
+ * `:hover` applies only under the hover query.
  */
 function pseudoRules(
+  baseSelector: string,
+  pseudo: string,
+  declarations: string,
+): string[] {
+  const rules = pressRules(baseSelector, pseudo, declarations);
+  return ANY_HOVER_PSEUDO.test(pseudo)
+    ? rules.map(rule => `  @media ${HOVER_QUERY} {\n${rule}\n  }`)
+    : rules;
+}
+
+function pressRules(
   baseSelector: string,
   pseudo: string,
   declarations: string,
@@ -416,14 +437,19 @@ export function radiusCorners(value: string): string[] | null {
  * The inline sides that a padding declaration gives, for a component whose
  * parts read each side on its own (`inlineSideVars`). A `paddingInline` of one value
  * gives both sides, and one of two values gives each. `paddingInlineStart`
- * and `paddingInlineEnd` give their own side. Any other declaration gives
- * none, and so does a `paddingInline` of more than two values. A side
- * reaches a length calculation, where a unitless zero is a number and not
- * a length, so a zero side is written as `0px`.
+ * and `paddingInlineEnd` give their own side. A `padding` shorthand gives
+ * both sides when its left and right are the same, because then they are
+ * the same in either direction. Any other declaration gives none: a
+ * `paddingInline` of more than two values, and a physical left or right
+ * that differs from the other side, which is the start side in one
+ * direction and the end side in the other. A side reaches a length
+ * calculation, where a unitless zero is a number and not a length, so a
+ * zero side is written as `0px`.
  *
  * @example inlinePaddingSides('paddingInline', '8px 16px') -> {start: '8px', end: '16px'}
  * @example inlinePaddingSides('paddingInline', '0 16px') -> {start: '0px', end: '16px'}
  * @example inlinePaddingSides('paddingInlineEnd', '4px') -> {end: '4px'}
+ * @example inlinePaddingSides('padding', '4px 20px') -> {start: '20px', end: '20px'}
  */
 export function inlinePaddingSides(
   prop: string,
@@ -437,6 +463,15 @@ export function inlinePaddingSides(
   if (prop === 'paddingInlineEnd') {
     return {end: length(value)};
   }
+  if (prop === 'padding') {
+    const box = splitTopLevelWhitespace(value.trim()).map(length);
+    if (box.length < 1 || box.length > 4) {
+      return null;
+    }
+    const right = box[1] ?? box[0];
+    const left = box[3] ?? right;
+    return left === right ? {start: left, end: left} : null;
+  }
   if (prop !== 'paddingInline') {
     return null;
   }
@@ -448,6 +483,21 @@ export function inlinePaddingSides(
     return {start: parts[0], end: parts[1]};
   }
   return null;
+}
+
+/**
+ * Whether a padding declaration sets a physical inline side that
+ * `inlinePaddingSides` cannot read: a `paddingLeft` or `paddingRight`, or a
+ * `padding` shorthand whose left and right differ. The side variables then
+ * no longer match the padding, so the declaration clears what an earlier
+ * one in the block gave them.
+ */
+export function setsPhysicalInlineSide(prop: string, value: string): boolean {
+  return (
+    prop === 'paddingLeft' ||
+    prop === 'paddingRight' ||
+    (prop === 'padding' && inlinePaddingSides(prop, value) == null)
+  );
 }
 
 interface ParsedPadding {
@@ -731,11 +781,19 @@ function mediaRoleRestorationValue(role: string, value: string): string {
     : 'inherit';
 }
 
+/** Scoped-alias roles whose root value the theme's color seed generated. */
+function generatedScopedRoles(theme: ThemeRuleSource): ReadonlySet<string> {
+  return hasGeneratedControlEdge(theme)
+    ? new Set(['--color-border-control'])
+    : new Set();
+}
+
 function generatedAdaptationStatusRoleDefaults(
   rootTokens: Record<string, string>,
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][][] {
   const aliases = rules.map((): [string, string][] => []);
   const rootValues = createTokenCascade(
@@ -755,6 +813,12 @@ function generatedAdaptationStatusRoleDefaults(
     ),
   }));
 
+  const controlEdgeWrites = controlEdgeRuleWrites(
+    rootTokens,
+    rootLocalTokens,
+    rules,
+    generatedRoles.has('--color-border-control'),
+  );
   for (const [index, rule] of rules.entries()) {
     const authoredRule = createTokenCascade(
       rule.tokens,
@@ -775,6 +839,11 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
+    // Each rule writes its own control edge (controlEdgeRuleWrites).
+    const controlEdge = controlEdgeWrites.get(index);
+    if (controlEdge !== undefined) {
+      aliases[index].push(['--color-border-control', controlEdge]);
+    }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.
     const ruleRoles = new Map(aliases[index]);
@@ -783,6 +852,7 @@ function generatedAdaptationStatusRoleDefaults(
       const alias = `var(${source})`;
       const rootRole = rootValues[role];
       if (
+        role === '--color-border-control' ||
         ruleRoles.has(role) ||
         authoredRule[role] !== undefined ||
         (ruleSources[source] === undefined &&
@@ -819,6 +889,7 @@ function generatedMediaStatusRoleDefaults(
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][] {
   const aliases: [string, string][] = [];
   const rootValues = createTokenCascade(
@@ -866,7 +937,8 @@ function generatedMediaStatusRoleDefaults(
         !aliases.some(([emitted]) => emitted === source)) ||
       (rootRole !== undefined &&
         !tokenValueIsAliasOf(rootRole, source) &&
-        !rootDerived.has(role))
+        !rootDerived.has(role) &&
+        !generatedRoles.has(role))
     ) {
       continue;
     }
@@ -1069,6 +1141,7 @@ function adaptationStatusRoleDefaults(
     context.theme.localTokens,
     context.rules,
     context.rootAliases,
+    generatedScopedRoles(context.theme),
   );
   return context.adaptationAliases;
 }
@@ -1262,7 +1335,8 @@ interface ComponentRuleOptions {
 
 /**
  * The declarations that a base block's inline padding gives the root target
- * of its component's `inlineSideVars`, such as TabList's root for a tab.
+ * of its component's `inlineSideVars`, such as TabList's root for a tab. A
+ * color-mode block of the base block gives them too.
  */
 function rootSideDeclarations(
   component: string,
@@ -1275,6 +1349,10 @@ function rootSideDeclarations(
   const [startVar, endVar] = root.vars;
   const sides = new Map<string, string>();
   for (const [prop, value] of props) {
+    if (setsPhysicalInlineSide(prop, value)) {
+      sides.clear();
+      continue;
+    }
     const side = inlinePaddingSides(prop, value);
     if (side?.start !== undefined) {
       sides.set(startVar, side.start);
@@ -1317,6 +1395,7 @@ function generateComponentRules(
         location: string,
         wrap: (rule: string) => string,
         withModes: boolean,
+        rootSelector?: string,
       ): void => {
         const props: [string, string][] = [];
         const nested: [string, StyleBlock][] = [];
@@ -1355,24 +1434,20 @@ function generateComponentRules(
           );
           parts.push(wrap(`  ${selector} {\n${declarations}\n  }`));
         }
-        // The base block's inline padding also reaches the root target whose
-        // edge math reads it.
+        // The base block's inline padding, and that of its color-mode blocks,
+        // also reaches the root target whose edge math reads it.
         const root =
-          withModes && key === 'base'
+          rootSelector !== undefined && key === 'base'
             ? rootSideDeclarations(component, props)
             : null;
-        if (root) {
+        if (root && rootSelector !== undefined) {
           const declarations = joinDeclarations(
             root.declarations,
             location,
             sink,
             toKebabCase,
           );
-          parts.push(
-            wrap(
-              `  ${componentSelector(root.target, '', surface)} {\n${declarations}\n  }`,
-            ),
-          );
+          parts.push(wrap(`  ${rootSelector} {\n${declarations}\n  }`));
         }
         for (const [pseudo, pseudoStyles] of nested) {
           // A pseudo-class block expands like its resting rule. A hovered
@@ -1435,29 +1510,36 @@ function generateComponentRules(
           if (!modeStyles) {
             continue;
           }
-          const modeEmit = (at: string, modeWrap: (rule: string) => string) =>
+          // `at` builds the mode's selector from a resting one, so the root
+          // target's rule takes the same mode condition as the component's.
+          const modeEmit = (
+            at: (resting: string) => string,
+            modeWrap: (rule: string) => string,
+          ) =>
             emit(
               modeStyles,
-              at,
+              at(selector),
               `${location}[${JSON.stringify(`@${name}`)}]`,
               modeWrap,
               false,
+              rootSelector === undefined ? undefined : at(rootSelector),
             );
           if (surface) {
             // A media surface fixes the mode: only its own block applies.
             if (sideOf(surface) === name) {
-              modeEmit(selector, wrap);
+              modeEmit(resting => resting, wrap);
             }
             continue;
           }
           // The theme root decides outside media surfaces. Inside them, the
           // nearest surface decides, by ancestor conditions at the root's
           // weight (no scope proximity).
-          const inside = (ancestor: string) =>
-            `:is(${selector}):where(${ancestor} *)`;
+          const inside = (resting: string, ancestor: string) =>
+            `:is(${resting}):where(${ancestor} *)`;
           const outsideSurfaces = `:where(:not(:scope [data-${dataAttrNamespace}-media] *))`;
           modeEmit(
-            `${inside(`:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `:scope[${THEME_MODE_ATTR}="${name}"]`)}${outsideSurfaces}`,
             wrap,
           );
           // A system root under no forced mode draws in the page's scheme.
@@ -1468,17 +1550,25 @@ function generateComponentRules(
           const forcedAround = `:is([${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"])`;
           const preference = (rule: string) =>
             wrap(`  @media (prefers-color-scheme: ${name}) {\n${rule}\n  }`);
-          const unforcedSystem = `${inside(`${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
-          modeEmit(`${unforcedSystem}:where(${rootSchemeIs(name)} *)`, wrap);
+          const unforcedSystem = (resting: string) =>
+            `${inside(resting, `${system}:not(${forcedAround} *)`)}${outsideSurfaces}`;
           modeEmit(
-            `${unforcedSystem}:where(${ROOT_SCHEME_UNNAMED} *)`,
+            resting =>
+              `${unforcedSystem(resting)}:where(${rootSchemeIs(name)} *)`,
+            wrap,
+          );
+          modeEmit(
+            resting =>
+              `${unforcedSystem(resting)}:where(${ROOT_SCHEME_UNNAMED} *)`,
             preference,
           );
           modeEmit(
-            `${inside(`${forcedAround} ${system}`)}${outsideSurfaces}`,
+            resting =>
+              `${inside(resting, `${forcedAround} ${system}`)}${outsideSurfaces}`,
             preference,
           );
-          const nearest = `:is(${selector}):where(${nearestSurfaceIs(name).join(', ')})`;
+          const nearest = (resting: string) =>
+            `:is(${resting}):where(${nearestSurfaceIs(name).join(', ')})`;
           // A surface that takes another side on a dark page draws
           // that side's block inside it there, and not this one, before any
           // script names its side in `data-astryx-media`. A surface nested
@@ -1495,34 +1585,43 @@ function generateComponentRules(
           } else {
             const plain = others.flatMap(side => onDarkPage(side, false));
             const preferred = others.flatMap(side => onDarkPage(side, true));
-            modeEmit(`${nearest}:where(:not(${plain.join(', ')}))`, rule =>
-              wrap(
-                `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
-              ),
+            modeEmit(
+              resting => `${nearest(resting)}:where(:not(${plain.join(', ')}))`,
+              rule =>
+                wrap(
+                  `  @media not all and (prefers-color-scheme: dark) {\n${rule}\n  }`,
+                ),
             );
             modeEmit(
-              `${nearest}:where(:not(${[...plain, ...preferred].join(', ')}))`,
+              resting =>
+                `${nearest(resting)}:where(:not(${[...plain, ...preferred].join(', ')}))`,
               byPreference,
             );
           }
           if (darkPageSides.has(name)) {
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, false).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, false).join(', ')})`,
               wrap,
             );
             modeEmit(
-              `:is(${selector}):where(${onDarkPage(name, true).join(', ')})`,
+              resting =>
+                `:is(${resting}):where(${onDarkPage(name, true).join(', ')})`,
               byPreference,
             );
           }
         }
       };
+      const rootTarget = inlineSideVars[component]?.root?.target;
       emit(
         styles,
         componentSelector(component, parseStyleKey(key), surface),
         componentLocation(locationPrefix, component, key),
         rule => rule,
         true,
+        rootTarget === undefined
+          ? undefined
+          : componentSelector(rootTarget, '', surface),
       );
     }
   }
@@ -1654,6 +1753,13 @@ function expandComponentDeclarations(
         const name = `${CONTAINER_RADIUS_VAR}-${RADIUS_CORNER_PROPS[prop]}`;
         cornerProps.delete(name);
         cornerProps.set(name, value);
+      }
+    }
+    if (sideVarPairs.length > 0 && setsPhysicalInlineSide(prop, value)) {
+      for (const pair of sideVarPairs) {
+        for (const sideVar of pair) {
+          sideProps.delete(sideVar);
+        }
       }
     }
     const sides =
@@ -2582,6 +2688,7 @@ export function generateOnMediaCSS(
       theme.localTokens,
       rules,
       rootAliases,
+      generatedScopedRoles(theme),
     );
     mediaStatusRoleDefaults.set(side, statusRoleDefaults);
     const ownNames = new Set([

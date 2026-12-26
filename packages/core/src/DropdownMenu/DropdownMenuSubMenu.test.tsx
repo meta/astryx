@@ -143,7 +143,7 @@ describe('DropdownMenuSubMenu', () => {
     expect(popover).toHaveStyle({minWidth: 'var(--x-minWidth)'});
     expect(popover?.getAttribute('style')).toContain('min(640px, calc(100vw');
     expect(flyout).toHaveStyle(
-      'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
+      'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
     );
     expect(flyout).not.toHaveStyle({overflowY: 'auto'});
     expect(flyout).toHaveAttribute('tabindex', '-1');
@@ -1248,6 +1248,83 @@ describe('DropdownMenuSubMenu hover timing', () => {
       vi.advanceTimersByTime(100);
     });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    vi.useRealTimers();
+  });
+
+  it('keeps the flyout closed when layout moves the row under a still mouse, and opens it on a move', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    fireEvent.pointerMove(window, {
+      clientX: 60,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    // The layout change places the row under the still mouse.
+    fireEvent.mouseEnter(trigger, {clientX: 60, clientY: 90});
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.pointerMove(trigger, {
+      clientX: 61,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
+  });
+
+  it('keeps a flyout opened by a click after the row moved under a still mouse open when the mouse then moves and leaves', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
+    render(<TimedMoveMenu />);
+
+    await user.click(screen.getByRole('button', {name: /Actions/}));
+    const trigger = screen.getByRole('menuitem', {
+      name: /Move to/,
+      hidden: true,
+    });
+    fireEvent.pointerMove(window, {
+      clientX: 60,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    // The layout change places the row under the still mouse.
+    fireEvent.mouseEnter(trigger, {clientX: 60, clientY: 90});
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    // The next move does not turn the clicked flyout into a hover-opened one,
+    // so a leave does not close it.
+    fireEvent.pointerMove(trigger, {
+      clientX: 61,
+      clientY: 90,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    fireEvent.mouseLeave(trigger);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
     vi.useRealTimers();
   });

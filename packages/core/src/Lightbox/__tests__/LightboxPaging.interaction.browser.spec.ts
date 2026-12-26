@@ -792,6 +792,96 @@ test("a drag that starts on a video's controls stays the video's; a drag on its 
   expect(await counter()).toBe('3 / 3');
 });
 
+test("a drag that starts on custom content stays the content's; a drag beside it pages", async ({
+  page,
+}) => {
+  await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
+    route.fulfill({contentType: 'image/svg+xml', body: photoSvg('#888')}),
+  );
+  await openStory(page, storybook(), 'core-lightbox--mixed-gallery');
+  const driver = await touchDriver(page);
+  const trigger = await page
+    .getByRole('button', {name: 'Open mixed gallery'})
+    .boundingBox();
+  if (trigger == null) {
+    throw new Error('no trigger');
+  }
+  await driver.tap({
+    x: trigger.x + trigger.width / 2,
+    y: trigger.y + trigger.height / 2,
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const track = dialog.locator('[data-lightbox-page]').first().locator('..');
+  const counter = async () =>
+    (await dialog.getByText(/^\d+ \/ \d+$/).textContent()) ?? '';
+  const next = await dialog.getByRole('button', {name: 'Next'}).boundingBox();
+  if (next == null) {
+    throw new Error('no Next button');
+  }
+  await driver.tap({x: next.x + next.width / 2, y: next.y + next.height / 2});
+  await waitForRest(track);
+  expect(await counter()).toBe('2 / 3');
+  const card = await dialog
+    .locator('[data-current] [data-lightbox-page-media] > div')
+    .boundingBox();
+  const heading = await dialog
+    .getByRole('heading', {name: 'Custom slide'})
+    .boundingBox();
+  if (card == null || heading == null) {
+    throw new Error('no custom content');
+  }
+  const width = page.viewportSize()?.width ?? 0;
+  // What a drag starts on, and the boxes around it, for a failure message.
+  const startsOn = async (point: {x: number; y: number}) =>
+    page.evaluate(({x, y}) => {
+      const box = (element: Element | null | undefined) => {
+        const r = element?.getBoundingClientRect();
+        return r == null
+          ? null
+          : [r.x, r.y, r.width, r.height].map(n => Math.round(n));
+      };
+      const target = document.elementFromPoint(x, y);
+      const first = document.querySelector('[data-lightbox-page]');
+      return JSON.stringify({
+        point: [Math.round(x), Math.round(y)],
+        target:
+          target == null
+            ? null
+            : `${target.tagName.toLowerCase()}[role=${target.getAttribute('role') ?? ''}]`,
+        page: target
+          ?.closest('[data-lightbox-page]')
+          ?.getAttribute('data-lightbox-page'),
+        card: box(
+          document.querySelector(
+            '[data-current] [data-lightbox-page-media] > div',
+          ),
+        ),
+        track: box(first?.parentElement),
+        viewport: [innerWidth, innerHeight],
+        maxTouchPoints: navigator.maxTouchPoints,
+      });
+    }, point);
+  // On the content, the drag is the content's: here it starts on its heading.
+  const onContent = {
+    x: heading.x + heading.width / 2,
+    y: heading.y + heading.height / 2,
+  };
+  const onContentStart = await startsOn(onContent);
+  await driver.play(slowDrag(onContent, -width * 0.6));
+  await waitForRest(track);
+  expect(await counter(), onContentStart).toBe('2 / 3');
+  // Beside the content, on the stage, the drag pages.
+  const beside = {
+    x: card.x + card.width + (width - card.x - card.width) / 2,
+    y: onContent.y,
+  };
+  const besideStart = await startsOn(beside);
+  await driver.play(slowDrag(beside, -width * 0.6));
+  await waitForRest(track);
+  expect(await counter(), besideStart).toBe('3 / 3');
+});
+
 test('a video that ends during a drag on its frame leaves the drag to page', async ({
   page,
 }) => {

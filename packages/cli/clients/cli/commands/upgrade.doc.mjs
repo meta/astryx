@@ -54,7 +54,8 @@ export const doc = {
       param: 'options.codemod',
       description:
         'Run only the named codemod. Optional codemods run only when named here; a normal run skips them. ' +
-        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods',
+        'Also skips the check of ShadCN-copied compositions. An unknown name exits 1 with ERR_UNKNOWN_CODEMOD when the version range has codemods. ' +
+        'An empty name exits 1 with ERR_INVALID_ARGUMENT',
     },
     {
       flag: '--skip-codemod <name...>',
@@ -117,7 +118,7 @@ export const doc = {
     {
       code: 1,
       when:
-        'missing or invalid --from, --registry with --list or a migration flag, a --path escape, ' +
+        'missing or invalid --from, an empty --codemod, --registry with --list or a migration flag, a --path escape, ' +
         'no installed @astryxdesign/core (or legacy @xds/core) in a run on Core, or no installed active base in a run on another base, jscodeshift missing and not installed by --install-deps, ' +
         'an astryx.config that fails validation and that no pending config codemod repairs, ' +
         'an unreadable or invalid protection declaration, a protected file that still requires a codemod change, a generated file that must be regenerated, ' +
@@ -143,6 +144,14 @@ export const doc = {
         'with each argument quoted for that shell; cmd.exe is not a target. The codemods this CLI has still run. ' +
         'It exits 0, so a script checks the JSON: the result carries `cliBehindCore` with `cliVersion` (the newest release ' +
         'this CLI has codemods for) and `command`.',
+    },
+    {type: 'heading', level: 3, text: 'Skipped integration codemods'},
+    {
+      type: 'prose',
+      text:
+        'When an integration or one of its codemods does not load, upgrade skips all codemods of that integration, ' +
+        'runs the rest, and exits 0. It prints a warning with the reason, and the JSON result lists each skipped ' +
+        'integration in `issues`, with its `package`, `code`, `severity` and `message`. Fix or update the package, then run the same upgrade again.',
     },
     {type: 'heading', level: 3, text: 'Protected files'},
     {

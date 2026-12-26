@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$createLinkNode} from '@lexical/link';
 import {
   $createParagraphNode,
@@ -105,7 +105,7 @@ describe('an edited block with escaped syntax (spec:AST-062 FR3)', () => {
   ] as const)(
     'exports %j edited so it reads back as the same text',
     (markdown, find, replace, expected) => {
-      const editor = createHeadlessEditor({
+      const editor = createEditor({
         nodes: [...DEFAULT_NODES],
         onError(error) {
           throw error;
@@ -158,7 +158,7 @@ function linksOf(markdown: string): Array<[string, string]> {
 
 /** Imports `markdown`, appends `!` to its last text, and exports it. */
 function editedExport(markdown: string): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;
@@ -206,7 +206,7 @@ describe('parentheses in link destinations (spec:AST-062 FR3)', () => {
   });
 
   it('writes a link made in the editor so it reads back as the same link', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

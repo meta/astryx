@@ -1,5 +1,329 @@
 # @astryxdesign/cli
 
+# 0.7.36
+
+#### Fixes
+
+- Swizzling a component whose file sits directly in its integration's components folder, such as `ChartAxis` from `@astryxdesign/charts`, now copies only that file and the private modules it reaches. Those modules go into a folder named after the package, such as `charts/` beside the component's folder, so they never take the path of a module that a Core copy in the same folder carries. Names the package exports, such as `useChart`, are imported from the package, so the copy reads the context of the installed `Chart` instead of a copied one, and the package's index and its other components are no longer copied. A component in a folder of its own or in a family folder, as in Core and Lab, still copies that whole folder.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @LekhNayak
+
+---
+
+# 0.7.35
+
+#### New Features
+
+- BaseTypeahead: a new optional `label` prop names the input for a direct caller that shows no visible label, so the bare combobox no longer needs a hand-written `aria-label`. A composed owner's visible label, passed through `aria-labelledby`, still names the input instead; Typeahead and Tokenizer are unchanged.
+- In Neutral, selected Item, ListItem, TreeList, and Command Palette labels change from regular (400) to semibold (600). Item and ListItem descriptions inherit the same weight. Checked CheckboxListItem and RadioListItem labels stay regular, including checkbox items used on their own in a List. The checkmark or radio dot shows the checked state. Selected task rows and rows with a separate checkbox still use semibold. The soft selected fill, Table, and other shipped themes are unchanged.
+  Core exposes the `checkbox-list-item` theme target on built-in checkbox choice rows, including standalone rows. They keep the existing `item` and `list-item` targets.
+
+  To keep the previous regular weight, extend `neutralTheme`. Set `fontWeight: 'var(--font-weight-normal)'` in `components.item.selected[':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))']`, `components['tree-list-item-label'].selected`, and `components['command-palette-item'].selected`.
+
+- Use semibold for the current page in Neutral Pagination
+  In Neutral and its CLI template, numbered Pagination uses semibold instead of medium for the current page. The existing tint, other variants, and other themes are unchanged. To keep the previous weight in a theme that extends Neutral, set `components['pagination-item'].selected.fontWeight` to `var(--font-weight-medium)`.
+- Adds `--radius-data-key`, the corner radius of a filled chart data key: the 8 × 8 px square that names a series in a chart legend or tooltip. Its Core value is `2px`, and the theme's radius multiplier does not scale it, so the multiplier never turns the key into a circle. A theme can set it through `tokens`, and `astryx docs tokens` and the theme template list it. Swift code that builds `RadiusTokens` by hand passes the new `dataKey:` argument.
+- `useCombobox` takes an optional `label` option that names the listbox: `getListboxProps` returns it as the listbox's `aria-label`, so a caller writes no ARIA to name the list. Without `label`, a caller's own `aria-label` beside the spread stays as before.
+
+#### Fixes
+
+- BottomSheet's named heights (`hug`, `capped`, `tall`) and a touch sheet's detents now follow the small viewport (`svh`), so an open sheet no longer changes height while a mobile browser's toolbar collapses or expands. A real resize, such as a rotation or a split screen, still resizes it.
+- `astryx hook <name>` and the `hook()` API answer only a hook, as `spec:AST-083` FR7 requires. A name that matches no hook (case and the `use` prefix aside) is refused with `ERR_UNKNOWN_HOOK` and nearby hook names as suggestions, as `astryx component` refuses a name that is not a component. Before, a name within three edits of a hook was answered with that hook's docs (`useModal` printed `useLocale`), and a component's name was answered with the component's doc (`astryx hook Button`). A component name that is also a hook's bare name now reads the hook: `astryx hook Layer` prints `useLayer`. Use the hook's exact name, with or without `use`; the refusal lists the nearby hook names.
+- When `astryx template` or `astryx docs` misses a name that `astryx component` opens only through its own doc file (such as `ContextMenuItem` or `ChatComposerTokenElement`), the suggestions now include `astryx component <Name>`, as they already do for other components.
+- pnpm users no longer see an "Ignored build scripts" warning for @astryxdesign/core and @astryxdesign/cli: neither package runs a script at install any more, so nothing prints at install with any package manager. Installing the CLI still lists esbuild, which the CLI depends on. The setup reminder the CLI already shows, at most once a day per project, is unchanged. Projects that install only `@astryxdesign/core` no longer get an install-time setup line; the CLI's setup reminder and Core's README point to `astryx init`.
+- The settings dialog template's section tabs at phone width now use `TabList`: they show their labels, scroll sideways with arrows, and keep the selected tab in view, instead of shrinking to bare icons in a strip squashed into its own vertical scroll.
+- `astryx upgrade --codemod ""` now exits 1 with `ERR_INVALID_ARGUMENT` before it writes anything. Before, it ran the default codemods as if `--codemod` were not given. To run the defaults, leave `--codemod` out; to run one codemod, name it.
+
+#### Documentation
+
+- `useEntryAnimation` has a live example block: pick one of the four presets and show or dismiss a notice to watch it animate in when it mounts; with reduced motion on, it appears without animating. The preset buttons wrap on a narrow screen, so the example fits a phone-width page.
+- `astryx template GridAccessibilityUsage` shows `accessibility={tableAccessibilityGrid}` in a flat table of people, with one button in each row: Tab reaches one row, the arrow keys move between rows, and the right arrow moves into the row's button.
+- The theme template's note on the generated control edge says that a `--color-border` you set replaces it, unless you also set `--color-border-control` or your border refers to it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @humbertovirtudes
+- @marie-lucas
+- @rubyycheung
+- @utkarshpatwa393-sys
+- @vjeux
+- @Zakkaus
+
+---
+
+# 0.7.34
+
+#### New Features
+
+- In Neutral, enabled Calendar dates in a selected range, and a single selected date in a single-date Calendar or DateInput, use semibold instead of regular text. Enabled dates outside the selection use secondary instead of primary text at rest. With a hover-capable primary pointer, enabled non-endpoint dates use semibold primary text on hover. Enabled date presets gain text emphasis when selected or hovered without changing label width; hovered presets use primary text. Disabled controls, the Calendar band, and the endpoint circles keep their previous treatment.
+  To retain the old look, use a custom theme based on the previous Neutral styles for Calendar days and date presets.
+
+#### Fixes
+
+- A theme's `:hover` styles now apply only where the primary input can hover, the same way a theme's `:active` styles already follow the press model. Where the primary input cannot hover, such as on phones and most tablets, a theme's hover style no longer stays on the last control a finger tapped, and a mouse, trackpad or pen attached to such a device no longer shows theme hover. Where the primary input can hover, theme hover is unchanged. Every theme rule whose key contains `:hover`, such as `:focus-visible:hover`, compiles inside `@media (hover: hover)`. `astryx theme build --family` shares a rule inside the hover query between family members, as it shares other rules. To keep a style on touch screens, put it on the resting style or another state instead of `:hover`.
+- Theme CSS sets the page's color scheme again, to the modes the theme supports: `light dark` for a two-mode theme, as through 0.7.16, and the one mode for a light-only or dark-only theme such as Gothic. Apps that load a theme without `reset.css` get their menus, tooltips and cards back where their bundler lowers `light-dark()`. Who changes on upgrade: apps that load `reset.css` with a two-mode theme see no change. A page that draws light around Astryx and sets no scheme of its own now follows the reader's device; add `:where(html:not([data-theme])) { color-scheme: light; }` to keep it light. Hosts that set their scheme only with `<meta name="color-scheme" content="light">` follow the device too; the same line keeps them light. To follow the device on purpose, add `html { color-scheme: light dark }` or load `reset.css`. Gothic pages are now dark. A server-rendered page with a one-mode theme sets `data-astryx-theme` on `<html>` to start in its mode.
+
+#### Documentation
+
+- The motion guide (`astryx docs motion`) says that with the Reduce Motion setting on, Astryx components cross-fade instead of moving under every pointer, and its CSS example fades the panel in its final place both ways under Reduce Motion on any pointer, instead of changing at once with a mouse or trackpad.
+
+#### Other Changes
+
+- Internal: The CLI's swatch table and its copy of the palette engine are built at install and pack instead of committed; the packed files are unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+
+---
+
+# 0.7.33
+
+#### New Features
+
+- SelectableCard draws an indicator at its start: the theme's radio in a single-choice card group, its checkbox otherwise, hidden from assistive technology (the card's input keeps the role, name and state). `renderIndicator` draws another one. Its first argument is `state` and `isDisabled`, the props Core's `RadioIndicator` and `CheckboxIndicator` take, so `renderIndicator={props => <RadioIndicator {...props} />}` works as is; its second is `inputType` and `defaultIndicator`. The new `SelectableCardIndicatorState`, rendered inside it, adds the card's `isHovered`, `isFocused` and `index`, such as for a number badge that becomes the radio on hover; a page that does not import it pays nothing for that tracking. The CLI adds two template blocks, `SelectableCardRadioIndicator` and `SelectableCardCheckboxIndicator`, that pass `renderIndicator`'s first argument to Core's `RadioIndicator` and `CheckboxIndicator`.
+  Old look: a card showed its selection only through its ring. New look: every card also draws the theme's radio or checkbox at its start, before its content. To keep the old look, pass `renderIndicator={() => null}`.
+
+#### Fixes
+
+- On a Node without module hooks (before 22.15, or 23.0 to 23.4), `theme build` on a theme that imports the stylesheet its own build writes (`import './p.css'`, or with `?inline`), from a fresh checkout, now names that stylesheet and the Node version it needs, as it does for a stylesheet that is there. Before, it said "Cannot find module './p.css'" and asked to make every import resolvable, which sent people to fix an import that is correct.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- The CLI depends on `jscodeshift` `^17.4.1`, the release its codemods are tested with.
+- `astryx experimental export` keeps room for a recharts legend with recharts 3.11.3, which reads the legend's size in a way the export's chart document did not answer. `astryx experimental export` is tested with recharts 3.11.3. The dashboard-cohort-funnel and dashboard-progress templates' chart tooltips no longer outline the hovered bar.
+- The CLI depends on `@stylexjs/babel-plugin` `^0.19.2`, the StyleX release Astryx is tested with.
+- Dependency floors move to newer patch and minor releases:
+  - `@astryxdesign/build`: `autoprefixer` `^10.7.1` and `browserslist` `^4.29.6`. Its `vite` peer stays `^8.1.3`.
+  - `@astryxdesign/cli`: `postcss` `^8.5.35`, `postcss-selector-parser` `^7.2.1`, `ignore` `^7.0.17`, `globals` `17.15.0` and `@csstools/css-syntax-patches-for-csstree` `1.1.17`.
+  - The butter, chocolate, gothic, matcha, neutral, stone and y2k themes: `lucide-react` `^1.91.0`.
+
+#### Other Changes
+
+- Internal: the command that lists each `astryx search --type` domain now lives in one table, `LISTING_COMMANDS` in `api/search/_query.mjs`, which search's no-match browse line reads. Search output does not change.
+- The CLI's exact `@babel/parser` and `@babel/types` pins move from 7.29.8 to 7.29.17. The JavaScript it writes for a ShadCN registry is unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @dante01yoon
+
+---
+
+# 0.7.31
+
+#### Fixes
+
+- `doctor integration components` compares an integration linked into node_modules from a workspace or `npm link` folder outside node_modules from that real folder. Before, it read the package through the link, so a relative `extends` in its `tsconfig.json` could fail (every component listed as not compared because the config "has an error") or pick up another config, such as the app's own, and read the package's types with the wrong options.
+- When `theme use` or `theme add` leaves out an added theme whose folder or package is gone, the receipt now reports `changed: true`, so `theme use` no longer prints "nothing changed" after rewriting the app theme module without that theme. The `theme use` line for a change now reads "<slug> is the app's default theme" instead of "is now", since the default may not have moved.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
+# 0.7.30
+
+#### New Components
+
+- Core adds `CodeDiff`, imported from `@astryxdesign/core/CodeDiff` or the package root together with `splitUnifiedDiff` and the `CodeDiffSource`, `CodeDiffLineRef` and value types. CodeDiff shows a read-only, syntax-highlighted diff of one file in unified or split view, from one `source`: two versions of the file (`{before, after}`, `null` for an added or deleted side) or one file's unified diff (`{patch}`, the text `git diff` prints, read as written). CodeDiff diffs again only when a source field changes. `splitUnifiedDiff(text)` splits a whole `git diff` into one entry per file, with its kind of change and added and removed line counts, and each entry is a source as it stands: `<CodeDiff source={file} />`. CodeDiff has review annotation rows under any line, optional line-number buttons, and folds for a change too large to show line by line. Every changed line reads as added or removed without colour, also under forced colours. Every code and diff-marking colour in the hunk area comes from CodeBlock's syntax-theme slots, so each syntax theme styles CodeDiff and a CodeBlock diff alike. When the file has a path, a file header above the hunks shows the path, a status token for an added, deleted, or renamed file, and the line counts when lines changed, and is a disclosure that starts open; `collapsible` takes the same `CollapsibleConfig` as Banner and Collapsible. `astryx template` lists its "Unified and split view" showcase and its "CodeDiff — Viewed files" example.
+  Upgrade: Lab's `DiffViewer`, `parseUnifiedDiff` and `createDiffFile` were removed. Use Core's `CodeDiff` in place of `DiffViewer`: pass `createDiffFile`'s two texts to CodeDiff as `source={{before, after}}`, and in place of `parseUnifiedDiff`, pass one file's diff as `source={{patch}}`, or split a whole diff with `splitUnifiedDiff` and pass each entry as `source`. A line ref now carries `kind` and `text` in place of `line` and `hunkIndex`.
+
+#### Fixes
+
+- Refuse paths in `assertWithin()` when symlink canonicalization fails (such as a symlink loop), returning `ERR_PATH_TRAVERSAL` instead of falling back to the uncanonicalized path.
+- When a theme command drops an added package theme whose package is gone, the "Restore it, then run `theme add <slug>`" note now adds `--package <package>` if another theme, such as a local one, has the same slug, so the command re-adds the theme that was removed.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+- @SajanGhimire1
+
+---
+
+# 0.7.29
+
+#### New Features
+
+- `astryx doctor` has a heuristic warning, `page-color-scheme`, for an app that loads Core's `reset.css` while its own `.css` paints fixed light colors or switches colors on a dark class, and nothing sets the page's `color-scheme`. In OS dark mode such an app can show light text on light surfaces. The warning names the lines to add. It is a heuristic: some setups get no warning or a false one, such as colors set in Tailwind classes or Sass, or Core's CSS compiled into a build folder like `public/`.
+- Neutral uses softer control outlines and selection fills. The shared control border changes from `#848484` to `#D4D4D4` in light mode and from `#777777` to `#525252` in dark mode. The muted accent changes from `#D4D4D4` to translucent black (`#0000000E`) in light mode and from `#474747` to translucent white (`#FFFFFF0C`) in dark mode. The tint blends with the background: it looks like `#F1F1F1` on white and `#262626` on the dark page background (`#1B1B1B`). To keep the earlier look in a custom theme, extend `neutralTheme` and set `--color-border-control` to `#848484` in light mode and `#777777` in dark mode, and `--color-accent-muted` to `#D4D4D4` in light mode and `#474747` in dark mode.
+
+#### Fixes
+
+- `astryx upgrade` now checks which component a JSX tag refers to before migrating Banner's `defaultIsExpanded` prop. It follows Core aliases and namespace imports and preserves the prop on unrelated components named `Banner`.
+- `astryx doctor`'s `theme-fonts` check ignores `__localTokenOwners` metadata so custom `--font-family-*` tokens in `localTokens` no longer report the owning theme ID as an unloaded font family.
+- When `astryx discover <search>` finds nothing, it no longer suggests installed components as similar names if `--type` names another kind or `--available` is set. When the search does match, but `--type`, `--installed` or `--available` rules out every match, the error names the filter whose removal brings a match back, or both when only removing both does (`"Chart" is ruled out by --available`), and suggests the search without it, keeping any other filter. Before, `discover Chart --available` answered `"Chart" not found` with the installed Chart as a similar name, and a query with no installed near name said it was not found in any package.
+- `astryx hook` opens a `create…` factory whose doc names its own `use…` hook (`createAnimator`, `createDragToSnapPoints`, `createPanGesture`), though `hook --list` leaves it out. When `astryx template` or `astryx docs` misses such a name, the suggestions now include `astryx hook <name>`, as they already do for other hooks and factories, and an unknown command with that name (`astryx createAnimator`) points to `astryx hook <name>` instead of only `astryx help`.
+
+#### Documentation
+
+- The theme template's comment and Core's color-scale generator comment no longer list a 3:1 control edge among their contrast guarantees. Both say the generator tone-bumps `--color-border-control` toward 3:1 today, and that whether a rendered control needs a 3:1 edge is decided per control.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @dante01yoon
+- @jonxsong
+- @m3tinbekar
+- @nynexman4464
+- @rubyycheung
+
+---
+
+# 0.7.28
+
+#### Fixes
+
+- The doc type check, the prop-drift check (including its note for a TypeScript older than 4.8) and the `experimental icon new-set` receipt now name the TypeScript install with the project's package manager, as doctor's core-props check already does, and name no command when lockfiles of several package managers sit together and nothing in the project picks one. The icon set docs write that step as a package-manager step, so they show it with the reader's package manager like other docs.
+
+#### Documentation
+
+- The Tailwind recipe for an existing app shows the two `color-scheme` lines it needs, because `reset.css` makes the page follow the OS light or dark setting. The `AGENTS.md` block and the Core README point to them.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @nynexman4464
+
+---
+
+# 0.7.27
+
+#### New Features
+
+- Neutral uses its own palette for chart colors, inverted backgrounds, and tracks instead of inheriting Core's values. The existing token names stay the same. `neutralPalettes` includes brown and indigo, and palette generation uses Neutral's seeds for both. To keep Core's earlier colors in a Neutral-based theme, extend `neutralTheme` and set the affected tokens to Core's values.
+
+#### Fixes
+
+- Butter's field targets no longer override the border, so its fields show the same focus and status edges as Core. Before, a Butter text field kept the plain control edge when it had keyboard focus and when it had an error, warning or success status, so only a faint inner ring marked most focused fields. Fields with no status look the same at rest.
+- `astryx experimental export` names a native esbuild once when pnpm links the same copy into your project and into its hidden hoist: the `build:` reason and the missing-esbuild error no longer repeat it.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @rubyycheung
+- @vjeux
+
+---
+
+# 0.7.26
+
+#### Fixes
+
+- `astryx init --features` now skips empty items from a stray comma (such as `agents,`) instead of failing with an unknown feature that has an empty name. A list of only commas and spaces (such as `,`) is refused with ERR_INVALID_ARGUMENT instead of ERR_UNKNOWN_FEATURE.
+- When `theme add`, `theme remove` or `theme use` refuses an added theme whose package is not installed, or doctor's theme-owners check reports one, and a local theme or another package has the same name, the `theme add` command in that hint now includes `--package <package>`, so following it adds the package theme instead of the shadowing local theme (or, when two packages share the name, being refused as ambiguous).
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+
+---
+
+# 0.7.25
+
+#### Fixes
+
+- `astryx doctor`'s `core-props` check and `astryx experimental export`'s Core prop-name warning name the TypeScript and React types install commands with the project's package manager, such as `pnpm add -D typescript@6`, instead of always npm. When lockfiles of several package managers tie and nothing in the project picks one, they print no command and name the lockfiles instead.
+
+#### Documentation
+
+- `astryx template` lists ListInput's blocks among Core's component blocks: the "Tag options" showcase and the "Mailing list", "Budget allocation", and "Family member declaration" examples, which import ListInput from `@astryxdesign/core/ListInput`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+
+---
+
+# 0.7.24
+
+#### New Features
+
+- Docs the CLI ships can show pictures: an `image` block in a section, and a picture on a do or don't item (`{text, image}`). `astryx docs`, `--json` and `docs()` print each picture as its text alternative (an `Image: <alt>` line, or an item's text then `(Image: <alt>)`), so their response types and the `ReferenceContentBlock` union are unchanged. `docs(topic, section, {images: true})` returns the pictures themselves, with docsite paths, through its own `…WithImages` response types. An integration's own docs author no images: `astryx doctor integration docs` and `astryx integration check` report `image_in_integration_doc`.
+- Docs can write a swatch tag, `{@swatch <token> <mode>}`, for a color token's value in light or dark mode. `astryx docs`, `docs()` in text and `--json`, and search show the tag as the color in the neutral theme, such as `#000000`, or `#00000014` when it is translucent. `docs()` with `{swatches: true}` keeps each tag as written, for a surface that draws a swatch. Doctor warns on a tag that names no color token or mode, and `integration verify` warns when an integration that writes tags admits a CLI that shows them as written.
+- Three new `CommandPalette` blocks: Filter Chips turns typed `key:value` filters into removable chips, Drill In opens a result's actions or preview inside the palette, and Ask answers a question in the palette with a streamed reply (#14779)
+
+#### Fixes
+
+- `astryx template <name> --skeleton` reads the page's layout from its parsed JSX instead of text lines, so it no longer finds the page by the first `return (`, ends a tag at the first `>`, puts a slot element's props on its parent, or skips a stack for setting no spacing. (#14726)
+- `astryx build` with no query now refuses an unknown `--type` or a `--limit` that is not a positive integer, as it does with a query and as its exit codes say. Before, `astryx build --type componet` or `astryx build --limit 0` printed the playbook and exited 0, so the typo went unnoticed. The `build()` function does the same: with no query it now throws `ERR_INVALID_ARGUMENT` for those options instead of returning the playbook. A known `--type` and a positive integer `--limit` still give the playbook, which they do not filter.
+- Config errors from `astryx init` and `astryx experimental icon use`, and upgrade codemod warnings, now show an ignored file as `protected (excluded by .gitignore)` instead of `protected by excluded by .gitignore`. Other protection reasons, such as a symbolic link or a path outside the operation root, read the same way.
+- The default `astryx component <Name>` answer (`--detail compact`) for a component documented inside another component's doc takes its Usage section from that component's own examples. Before, the scoped doc it read held no examples, so that answer built a line from required props, or printed no Usage section when the component has none. `--detail brief`, `--detail full` and `--json` are unchanged.
+- The `CodeBlock` tokenizer migration generates calls to a value import of `createCodeLanguage` that is visible at the rewritten blocks, even when the file has a type-only import or a shadowed alias.
+- `astryx component --list --detail compact` names the commands in a component's description with the project's command, as a read of that component already does. Before, the list printed a bare `astryx …` command, for example `` `astryx hook useCollapsible` `` in `Collapsible`'s description, which does not run in a project without a global `astryx`. Under `--json` the `description` field keeps the bare command, as before.
+- A component read with `--zh`, `--dense` or `--lang zh|dense` now keeps the requested language or format in the follow-up commands it prints, when it prints them: the `--props` and `--detail full` commands, and the commands that read the component's pieces, in the default short answer and at `--detail full`. The short answer of a hook documented with props (`hook <name> --zh --detail compact`) does the same. Before, those commands left the option out, so running one as printed gave the default doc.
+- When run from a subdirectory, `astryx discover` omits catalog packages declared by name in the nearest `package.json` from its available list.
+- `astryx docs` text names the commands in a doc's description with the project's command, as it already did in the doc's body and in namespace summaries: in a topic read, its `--index`, the rows of `astryx docs`, and the suggestions after an unknown topic. Before, these printed a bare `astryx …` command, for example `` `astryx init --to` `` in `docs cli/skill-places`, which does not run in a project without a global `astryx`. Under `--json`, `description` fields and an error's `suggestions` keep the bare command, as before. A skill's text, in `astryx docs skills/<name>` and in the body of each `SKILL.md` that `astryx` writes, now names a command in its doc's description with the project's command, as the body already did. The skill's own `description` keeps the bare command in the `SKILL.md` front matter, the `astryx docs skills` rows and `--json`; in text, the suggestions after an unknown skill name its commands with the project's command.
+- `astryx integration add` names the flag you passed, such as `--type`, when it refuses an option another contribution kind takes, instead of its internal name `templateType`.
+- `astryx search <query> --type hook`, `--type template`, `--type doc` or `--type theme` that finds nothing now points to that domain's listing (`astryx hook --list`, `astryx template`, `astryx docs` or `astryx theme list`). Before, a no-match search with any `--type` said `Try a broader term, or browse: astryx component --list`. An open search and `--type component` still point to `astryx component --list`, and an open search without `@astryxdesign/core` still points to `astryx docs`.
+- `astryx template <name>` with `--type page`, `--type block` or `--package` now says when the filter, not the name, left out a template that name selects. Before, `astryx template dashboard --type block` failed with `Unknown template "dashboard"` and suggested `dashboard` itself. It now says `No block template "dashboard"` and lists the templates of that name the filters left out, with their kind and package: `dashboard (page template in @astryxdesign/core)`. When an integration template replaces that Core id, the list can name the replacement the bare id selects, for example `acme-dashboard (page template in @acme/widgets that replaces dashboard)`. The list follows the shared not-found rule. A component or hook hint (`astryx component …` or `astryx hook …`) goes after the last template suggestion that matches the typed name at least as well under that rule, or first if none does. If the hint would come last, the list stays unchanged; otherwise the last template suggestion drops. So with `acme-table` replacing `table`, `astryx template table --type block` suggests `astryx component Table` instead of `acme-table`. A template whose own id is the typed name keeps its place. A name that no template has, filtered or not, keeps the `Unknown template` message and its suggestions. The error code stays `ERR_UNKNOWN_TEMPLATE`.
+- `astryx template <name>` with a `--type` other than `page` or `block` now refuses the type, as `--list` does, instead of calling an existing template unknown. An empty `--type` is now refused too, where main ignored it: `astryx template dashboard --type ""` printed the template and `astryx template --list --type ""` listed every template, both with exit 0.
+- The `classic-gallery`, `library`, `dashboard-comparison` and `dashboard-progress` page templates build their frames from `AspectRatio` and `VStack` instead of raw `<div>`s, so they follow the agent docs’ “No `<div>`” rule; each renders pixel-identically. (#14756)
+- `astryx theme list --package <package>` and `astryx theme add --list --package <package>` no longer say "No themes are available in this project." when the filter matches no theme. The text says no themes match the `--package` value and names the list command to run without the filter. The JSON stays `data: []` and the exit code stays 0.
+- `upgrade --list --from` names a migration command that runs as given: it keeps `--path`, `--force`, `--codemod`, `--skip-codemod` and `--integration`, and is left out when `--from` is not a version.
+
+#### Documentation
+
+- In the English docs topics, the prose, lists and tables write the component and hook names they refer to as code, such as `Heading` and `useMediaQuery`, so `astryx docs` shows them as code and the docsite links each one to its page. Section titles, headings and code labels, and the `--dense` and `--zh` versions of a topic, are unchanged.
+
+#### Other Changes
+
+- Internal: the prop-drift comparison takes a `callbacks` option that Astryx's own repository test sets. `astryx doctor integration components` and `astryx integration check` do not set it, and the `PropDriftFinding` and `PropDriftReport` types `@astryxdesign/cli/api` exports are unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @dante01yoon
+- @ernestt
+- @imdreamrunner
+- @jonxsong
+- @marie-lucas
+- @nynexman4464
+
+---
+
 # 0.7.23
 
 #### New Features
