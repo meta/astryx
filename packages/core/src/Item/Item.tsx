@@ -689,7 +689,7 @@ export function Item({
   const LinkComponent = useLinkComponent();
   // A disabled row's anchor has no destination, so no activation path (a
   // screen reader's click, Enter, a link context menu) can navigate
-  //. Like a disabled Link, it keeps the link role and skips
+  // (spec:AST-085 FR2). Like a disabled Link, it keeps the link role and skips
   // the router link component, which may require a live href. The element type
   // then changes with `isDisabled`, so focus follows the swap (FR4).
   const RowAnchor = isDisabled ? 'a' : LinkComponent;
