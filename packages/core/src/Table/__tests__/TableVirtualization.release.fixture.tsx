@@ -36,8 +36,11 @@ export interface RowReleaseAPI {
   prepareColumns(columns: number, rows: number): void;
   /** Mounts the column-windowed Table and returns the synchronous mount time. */
   mountColumns(): number;
-  /** Starts recording scroll-to-commit spans on the mounted viewport. */
-  startRangeProbe(): void;
+  /**
+   * Starts recording scroll-to-commit spans on the mounted viewport. With
+   * `includesLayout`, a span also covers the commit's style and layout.
+   */
+  startRangeProbe(options?: {includesLayout?: boolean}): void;
   /** Stops recording and returns the spans in milliseconds. */
   stopRangeProbe(): number[];
   counts: {identity: number; cells: number; rows: number};
@@ -253,7 +256,7 @@ window.__rowRelease = {
     flushSync(() => update?.());
     return performance.now() - start;
   },
-  startRangeProbe() {
+  startRangeProbe({includesLayout = false} = {}) {
     const scrollRegion = document.querySelector<HTMLElement>(
       '.astryx-table-scroll-wrapper',
     );
@@ -276,7 +279,12 @@ window.__rowRelease = {
       const start = scrollStart;
       scrollStart = undefined;
       if (start !== undefined) {
-        queueMicrotask(() => rangeSamples.push(performance.now() - start));
+        queueMicrotask(() => {
+          if (includesLayout) {
+            scrollRegion.getBoundingClientRect();
+          }
+          rangeSamples.push(performance.now() - start);
+        });
       }
     };
     window.addEventListener('scroll', onScrollStart, {
