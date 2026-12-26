@@ -73,7 +73,10 @@ and scroll chaining without inserting structure.
 Effects: listeners on the viewport and content; size observers on both; attribute
 observers on the viewport, the content, and each ancestor of the viewport; a
 content observer on the content; resize listeners on the window and its visual
-viewport; and a font-loading listener on the document. All are removed when the
+viewport; a font-loading listener on the document; the viewport's entry in the
+shared scroll-owner registry; and scrollbar sizes written on the viewport's style.
+With `contentOrViewport`, while an axis scrolls, it also listens for keys, presses
+and focus on the document and for blur on the window. All are removed when the
 elements detach or the component unmounts.
 
 ### Concepts
