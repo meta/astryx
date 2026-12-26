@@ -48,7 +48,13 @@ export type TokenLine = SyntaxToken[];
 // ---------------------------------------------------------------------------
 
 type LangDef = {
-  patterns: {type: string; regex: RegExp; anchored: RegExp}[];
+  patterns: {
+    type: string;
+    regex: RegExp;
+    anchored: RegExp;
+    /** Whether a match may continue on the lines after it. */
+    spansLines: boolean;
+  }[];
   /** SyntaxToken type that matches the element's default text color (skipped in output). */
   defaultType: string;
 };
@@ -143,7 +149,13 @@ function compile(raw: Grammar): LangDef {
     defaultType: raw.defaultType,
     patterns: raw.patterns.map(p => {
       const flags = p.regex.flags.replace(/[gy]/g, '') + 'y';
-      return {...p, anchored: new RegExp(p.regex.source, flags)};
+      return {
+        ...p,
+        anchored: new RegExp(p.regex.source, flags),
+        // A rule for a multi-line comment or string says [\s\S]. A plain
+        // quoted string stays on its line, so a stray quote paints no more.
+        spansLines: p.regex.source.includes('[\\s\\S]'),
+      };
     }),
   };
 }
@@ -161,7 +173,7 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
-          {type: 'string', regex: /`(?:[^`\\]|\\.)*`/},
+          {type: 'string', regex: /`(?:[^`\\]|\\[\s\S])*`/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
           {type: 'constant', regex: /@[\w]+/},
@@ -451,7 +463,7 @@ function buildLanguagePatterns(lang: string): Grammar | null {
     case 'golang':
       return cLike(
         'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil iota',
-        [{type: 'string', regex: /`[^`]*`/}],
+        [{type: 'string', regex: /`[\s\S]*?`/}],
       );
 
     default:
@@ -590,47 +602,60 @@ async function yieldToMain(): Promise<void> {
 }
 
 /**
- * Tokenize a single line. Tokens whose type matches `defaultType`
- * are omitted — the element's base color handles them.
- * Returns tokens with line-relative offsets (0 = start of line).
+ * Make a function that tokenizes `code` one line at a time, in order. Tokens
+ * whose type matches `defaultType` are omitted — the element's base color
+ * handles them. Offsets are line-relative (0 = start of line). A comment or
+ * string that spans lines gives each line a token; an end past the line means
+ * the token is still open there.
  */
-function tokenizeLine(
+function createLineTokenizer(
   code: string,
   langDef: LangDef,
-  lineStart: number,
-  lineEnd: number,
-): SyntaxToken[] {
-  const tokens: SyntaxToken[] = [];
-  let pos = lineStart;
-  const limit = Math.min(lineEnd, code.length);
+): (lineStart: number, lineEnd: number) => SyntaxToken[] {
+  // The multi-line token still open where the last line ended.
+  let openType = '';
+  let openEnd = 0;
 
-  while (pos < limit) {
-    let matched = false;
+  return (lineStart, lineEnd) => {
+    const tokens: SyntaxToken[] = [];
+    let pos = lineStart;
 
-    for (const pattern of langDef.patterns) {
-      pattern.anchored.lastIndex = pos;
-      const match = pattern.anchored.exec(code);
+    const push = (type: string, end: number) => {
+      if (type !== langDef.defaultType) {
+        tokens.push({type, start: pos - lineStart, end: end - lineStart});
+      }
+      pos = end;
+    };
 
-      if (match && match.index === pos && match[0].length > 0) {
-        if (pattern.type !== langDef.defaultType) {
-          tokens.push({
-            type: pattern.type,
-            start: pos - lineStart,
-            end: pos - lineStart + match[0].length,
-          });
+    if (openEnd > pos && lineEnd > pos) {
+      push(openType, openEnd);
+    }
+
+    while (pos < lineEnd) {
+      let matched = false;
+
+      for (const pattern of langDef.patterns) {
+        pattern.anchored.lastIndex = pos;
+        const match = pattern.anchored.exec(code);
+
+        if (match && match[0].length > 0) {
+          push(pattern.type, pos + match[0].length);
+          if (pattern.spansLines) {
+            openType = pattern.type;
+            openEnd = pos;
+          }
+          matched = true;
+          break;
         }
-        pos += match[0].length;
-        matched = true;
-        break;
+      }
+
+      if (!matched) {
+        pos++;
       }
     }
 
-    if (!matched) {
-      pos++;
-    }
-  }
-
-  return tokens;
+    return tokens;
+  };
 }
 
 /**
@@ -656,12 +681,13 @@ export function tokenize(
     return [];
   }
 
+  const tokenizeLine = createLineTokenizer(code, langDef);
   const result: TokenLine[] = [];
   let lineStart = 0;
 
   for (let i = 0; i <= code.length; i++) {
     if (i === code.length || code[i] === '\n') {
-      result.push(tokenizeLine(code, langDef, lineStart, i));
+      result.push(tokenizeLine(lineStart, i));
       lineStart = i + 1;
     }
   }
@@ -688,13 +714,14 @@ export async function tokenizeAsync(
     return [];
   }
 
+  const tokenizeLine = createLineTokenizer(code, langDef);
   const result: TokenLine[] = [];
   let lineStart = 0;
   let charsInChunk = 0;
 
   for (let i = 0; i <= code.length; i++) {
     if (i === code.length || code[i] === '\n') {
-      result.push(tokenizeLine(code, langDef, lineStart, i));
+      result.push(tokenizeLine(lineStart, i));
       charsInChunk += i - lineStart + 1;
       lineStart = i + 1;
 
@@ -732,6 +759,7 @@ export async function tokenizeStreaming(
     return;
   }
 
+  const tokenizeLine = createLineTokenizer(code, langDef);
   let lineStart = 0;
   let lineIndex = 0;
   let charsInChunk = 0;
@@ -740,7 +768,7 @@ export async function tokenizeStreaming(
 
   for (let i = 0; i <= code.length; i++) {
     if (i === code.length || code[i] === '\n') {
-      batch.push(tokenizeLine(code, langDef, lineStart, i));
+      batch.push(tokenizeLine(lineStart, i));
       charsInChunk += i - lineStart + 1;
       lineIndex++;
       lineStart = i + 1;

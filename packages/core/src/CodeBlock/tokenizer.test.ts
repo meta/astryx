@@ -75,12 +75,46 @@ describe('tokenize', () => {
     expect(result[1]).toEqual([]); // empty line
   });
 
-  it('handles multi-line strings in Python', () => {
-    const code = 'x = """hello\nworld"""';
-    const result = tokenize(code, 'python');
-    // The multi-line string spans lines, but our line tokenizer works per-line
-    // so the first line gets the start of the string
-    expect(result.length).toBeGreaterThanOrEqual(1);
+  it.each([
+    ['ts', 'comment', '/**\n * Return "id" for this\n\n */\nlet a = 1;', 4],
+    ['ts', 'string', '`a\n  for ${b}\n`\nlet a = 1;', 3],
+    ['python', 'string', '"""Doc\n  for the class\n"""\na = 1', 3],
+    ['css', 'comment', '/* a\n color: red */\na { b: c; }', 2],
+    ['html', 'comment', '<!-- a\n <b> -->\n<i>x</i>', 2],
+    ['go', 'string', '`a\n for\n`\nvar a = 1', 3],
+  ])(
+    'paints every line of a multi-line %s %s',
+    async (language, type, code, painted) => {
+      const lines = code.split('\n');
+      const result = tokenize(code, language);
+      // An end past the line means the token goes on; paint stops at the line.
+      expect(
+        result
+          .slice(0, painted)
+          .map((tokens, i) =>
+            tokens.map(t => ({...t, end: Math.min(t.end, lines[i].length)})),
+          ),
+      ).toEqual(
+        lines
+          .slice(0, painted)
+          .map(line =>
+            line === '' ? [] : [{type, start: 0, end: line.length}],
+          ),
+      );
+      expect(result[painted].length).toBeGreaterThan(0);
+      expect(result[painted].some(t => t.type === type)).toBe(false);
+
+      expect(await tokenizeAsync(code, language)).toEqual(result);
+      const streamed: unknown[] = [];
+      await tokenizeStreaming(code, language, batch => streamed.push(...batch));
+      expect(streamed).toEqual(result);
+    },
+  );
+
+  it('keeps a plain quoted string on its line', () => {
+    expect(tokenize('x = "a\nfor\nb"', 'python')[1]).toEqual([
+      {type: 'keyword', start: 0, end: 3},
+    ]);
   });
 
   it('tokenizes CSS properties', () => {
