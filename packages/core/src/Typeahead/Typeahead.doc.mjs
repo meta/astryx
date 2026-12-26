@@ -161,7 +161,8 @@ export const docs = {
     {
       name: 'hasClear',
       type: 'boolean',
-      description: 'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.',
+      description:
+        'Show clear button to deselect the current value. It also sets what Backspace or Delete does on the selected token: clear the value when true, start editing when false.',
       default: 'true',
     },
     {
@@ -264,9 +265,16 @@ export const docs = {
       default: '150',
     },
     {
+      name: 'defaultQuery',
+      type: 'string',
+      description:
+        'The typed text the input starts with when no value is selected. Read once, when the input mounts; the first focus searches it. Change the text later with handleRef.setQuery().',
+    },
+    {
       name: 'onChangeQuery',
       type: '(query: string) => void',
-      description: 'Callback fired when the search query text changes.',
+      description:
+        'Callback fired when the typed text changes: typing, a pick that empties it, entering edit mode, and handleRef.setQuery().',
     },
     {
       name: 'onOpenChange',
@@ -289,7 +297,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes.',
+        "Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused, enabled field searches the text at once; otherwise the next focus searches it, and an open list closes. setQuery always sets and reports the text: while the Token shows a selected value, the text waits behind it and shows when the app clears the value, so clearing the value and calling setQuery in one handler shows that text; a clear by the person (the clear button, or Backspace or Delete on the Token) empties it. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once. If your app shows the picked value, text set from onChange waits behind its Token until the app clears the value, and edit mode replaces it with the value's label.",
     },
     {
       name: 'width',
@@ -300,7 +308,8 @@ export const docs = {
     {
       name: 'startIcon',
       type: 'ReactNode | IconType',
-      description: 'Icon displayed at the start of the input; pass a built-in meaning such as \'search\' (see `astryx docs icons`), an icon component, or an icon element.',
+      description:
+        "Icon displayed at the start of the input; pass a built-in meaning such as 'search' (see `astryx docs icons`), an icon component, or an icon element.",
     },
     {
       name: 'containerXstyle',

@@ -38,6 +38,7 @@ import * as stylex from '@stylexjs/stylex';
 import {
   Tokenizer,
   type TokenizerChange,
+  type TokenizerHandle,
   type TokenizerProps,
 } from './Tokenizer';
 import {Token} from '../Token/Token';
@@ -3823,5 +3824,252 @@ describe('Tokenizer sheet opening query (FR31)', () => {
       swap(false);
       expect(screen.getByRole('combobox')).toHaveValue('');
     });
+  });
+});
+
+describe('Tokenizer sheet and handleRef: setQuery, open and close', () => {
+  function makeSource() {
+    const search = vi.fn((query: string) =>
+      ITEMS.filter(item =>
+        item.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    const bootstrap = vi.fn(() => ITEMS);
+    const spySource: SearchSource<SearchableItem> = {search, bootstrap};
+    return {search, bootstrap, spySource};
+  }
+
+  it('starts the next open with text set while the sheet is closed; the closed field shows it', async () => {
+    const {search, spySource} = makeSource();
+    const handleRef = createRef<TokenizerHandle>();
+    const onChangeQuery = vi.fn();
+    render(
+      <Tokenizer
+        label="Tags"
+        searchSource={spySource}
+        value={[]}
+        onChange={() => {}}
+        onChangeQuery={onChangeQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+        presentation="bottom-sheet"
+      />,
+    );
+    act(() => handleRef.current?.setQuery('Ener'));
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ener');
+    expect(sheetField()).toHaveTextContent('Ener');
+    expect(screen.queryByLabelText('Search Tags')).not.toBeInTheDocument();
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.click(openTrigger());
+    const searchField = await screen.findByLabelText('Search Tags');
+    expect(searchField).toHaveValue('Ener');
+    await screen.findByRole('checkbox', {name: 'Energizer'});
+    expect(search).toHaveBeenLastCalledWith('Ener');
+  });
+
+  it('shows and searches text set while the sheet is open, without moving focus or changing the draft', async () => {
+    const {search, spySource} = makeSource();
+    const handleRef = createRef<TokenizerHandle>();
+    const onChangeQuery = vi.fn();
+    render(
+      <Tokenizer
+        label="Tags"
+        searchSource={spySource}
+        value={[ITEMS[0]]}
+        onChange={() => {}}
+        onChangeQuery={onChangeQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+        presentation="bottom-sheet"
+      />,
+    );
+    fireEvent.click(openTrigger());
+    const searchField = await screen.findByLabelText('Search Tags');
+    await screen.findByRole('checkbox', {name: 'Engineer'});
+    const focused = document.activeElement;
+    act(() => handleRef.current?.setQuery('Ener'));
+    expect(searchField).toHaveValue('Ener');
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ener');
+    expect(search).toHaveBeenLastCalledWith('Ener');
+    await screen.findByRole('checkbox', {name: 'Energizer'});
+    expect(
+      screen.queryByRole('checkbox', {name: 'Engineer'}),
+    ).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(focused);
+    // The draft keeps the selected item it opened with.
+    act(() => handleRef.current?.setQuery(''));
+    expect(await screen.findByRole('checkbox', {name: 'Design'})).toBeChecked();
+  });
+
+  const endSheetExit = () =>
+    fireEvent.transitionEnd(document.querySelector('.astryx-bottom-sheet')!, {
+      propertyName: 'transform',
+    });
+  const NO_ITEMS: SearchableItem[] = [];
+  function SheetField({
+    handleRef,
+    onChangeQuery,
+    defaultQuery,
+    initial = NO_ITEMS,
+  }: {
+    handleRef: React.RefObject<TokenizerHandle | null>;
+    onChangeQuery?: (query: string) => void;
+    defaultQuery?: string;
+    initial?: SearchableItem[];
+  }) {
+    const [value, setValue] = useState<SearchableItem[]>(initial);
+    return (
+      <Tokenizer
+        label="Tags"
+        placeholder="Add tags"
+        searchSource={source}
+        value={value}
+        onChange={items => setValue(items)}
+        onChangeQuery={onChangeQuery}
+        defaultQuery={defaultQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+        presentation="bottom-sheet"
+      />
+    );
+  }
+
+  it.each([
+    ['open() then setQuery()', ['open', 'setQuery']],
+    ['setQuery() then open()', ['setQuery', 'open']],
+  ] as const)(
+    'opens the sheet searching the text when one handler calls %s',
+    async (_name, order) => {
+      const handleRef = createRef<TokenizerHandle>();
+      render(<SheetField handleRef={handleRef} />);
+      act(() => {
+        for (const step of order) {
+          if (step === 'open') {
+            handleRef.current?.open();
+          } else {
+            handleRef.current?.setQuery('Ener');
+          }
+        }
+      });
+      const searchField = await screen.findByRole('textbox', {
+        name: 'Search Tags',
+      });
+      expect(searchField).toHaveValue('Ener');
+      await screen.findByRole('checkbox', {name: 'Energizer'});
+      expect(
+        screen.queryByRole('checkbox', {name: 'Design'}),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('reopens searching the text set while the sheet was still closing', async () => {
+    const handleRef = createRef<TokenizerHandle>();
+    render(<SheetField handleRef={handleRef} />);
+    fireEvent.click(openTrigger());
+    await screen.findByRole('textbox', {name: 'Search Tags'});
+    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    // The sheet is closing: its exit has not completed, so it is still mounted.
+    expect(document.querySelector('.astryx-bottom-sheet')).not.toBeNull();
+    act(() => handleRef.current?.setQuery('Ener'));
+    act(() => handleRef.current?.open());
+    const searchField = screen.getByRole('textbox', {name: 'Search Tags'});
+    expect(searchField).toHaveValue('Ener');
+    await screen.findByRole('checkbox', {name: 'Energizer'});
+    expect(
+      screen.queryByRole('checkbox', {name: 'Design'}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the typed text in the closed field after the tokens, in place of the placeholder, and in its description; a close clears it', async () => {
+    const handleRef = createRef<TokenizerHandle>();
+    const onChangeQuery = vi.fn();
+    render(
+      <SheetField
+        handleRef={handleRef}
+        onChangeQuery={onChangeQuery}
+        initial={[ITEMS[0]]}
+      />,
+    );
+    const field = sheetField();
+    const description = () =>
+      (openTrigger().getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .map(id => document.getElementById(id)?.textContent)
+        .join(' | ');
+    act(() => handleRef.current?.setQuery('Ener'));
+    const text = within(field).getByText('Ener');
+    // After the selected token.
+    const token = within(field).getByText('Design');
+    expect(
+      token.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(description()).toContain('Ener');
+    // A press opens the sheet searching the text.
+    fireEvent.click(openTrigger());
+    expect(
+      await screen.findByRole('textbox', {name: 'Search Tags'}),
+    ).toHaveValue('Ener');
+    // Save is the person's close: it clears the text from the field.
+    fireEvent.click(screen.getByRole('button', {name: 'Save'}));
+    endSheetExit();
+    expect(onChangeQuery).toHaveBeenLastCalledWith('');
+    expect(within(field).queryByText('Ener')).not.toBeInTheDocument();
+    expect(description()).not.toContain('Ener');
+  });
+
+  it('shows defaultQuery in the closed field in place of the placeholder', () => {
+    const handleRef = createRef<TokenizerHandle>();
+    render(<SheetField handleRef={handleRef} defaultQuery="Ener" />);
+    const field = sheetField();
+    expect(within(field).getByText('Ener')).toBeInTheDocument();
+    expect(within(field).queryByText('Add tags')).not.toBeInTheDocument();
+    act(() => handleRef.current?.setQuery(''));
+    expect(within(field).getByText('Add tags')).toBeInTheDocument();
+  });
+
+  it('shows the typed text on a disabled field, which still does not open', () => {
+    const handleRef = createRef<TokenizerHandle>();
+    render(
+      <Tokenizer
+        label="Tags"
+        placeholder="Add tags"
+        searchSource={source}
+        value={[ITEMS[0]]}
+        onChange={() => {}}
+        defaultQuery="Ener"
+        handleRef={handleRef}
+        isDisabled
+        presentation="bottom-sheet"
+      />,
+    );
+    expect(within(sheetField()).getByText('Ener')).toBeInTheDocument();
+    fireEvent.click(openTrigger());
+    act(() => handleRef.current?.open());
+    expect(
+      screen.queryByRole('dialog', {name: 'Tags'}),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the sheet from handleRef.open(); handleRef.close() leaves it open', async () => {
+    const handleRef = createRef<TokenizerHandle>();
+    render(
+      <Tokenizer
+        label="Tags"
+        searchSource={source}
+        value={[]}
+        onChange={() => {}}
+        handleRef={handleRef}
+        debounceMs={0}
+        presentation="bottom-sheet"
+      />,
+    );
+    expect(
+      screen.queryByRole('dialog', {name: 'Tags'}),
+    ).not.toBeInTheDocument();
+    act(() => handleRef.current?.open());
+    await screen.findByRole('dialog', {name: 'Tags'});
+    expect(screen.getByLabelText('Search Tags')).toBeInTheDocument();
+    act(() => handleRef.current?.close());
+    expect(screen.getByRole('dialog', {name: 'Tags'})).toBeInTheDocument();
   });
 });
