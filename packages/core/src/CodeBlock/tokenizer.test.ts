@@ -67,6 +67,17 @@ describe('tokenize', () => {
     expect(code.slice(num!.start, num!.end)).toBe('42');
   });
 
+  it('starts no PHP comment at an attribute', () => {
+    const code = '#[Route("/x")]\nf(); # c';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'php').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'comment')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['# c']]);
+  });
+
   it('handles empty lines', () => {
     const code = 'const a = 1;\n\nconst b = 2;';
     const result = tokenize(code, 'typescript');
