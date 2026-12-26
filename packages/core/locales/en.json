@@ -2890,5 +2890,17 @@
   "@astryx.searchField.cancel": {
     "defaultMessage": "Cancel",
     "description": "Accessible name of a lab SearchField's close button, which ends the search: it clears the query, ends editing and deactivates the field."
+  },
+  "@astryx.copyToClipboard.copy": {
+    "defaultMessage": "Copy to clipboard",
+    "description": "Tooltip shown on a CopyToClipboard control in its resting state; the button's accessible name is the caller's `label`. Pairs with `copyToClipboard.copied` (post-click state)."
+  },
+  "@astryx.copyToClipboard.copied": {
+    "defaultMessage": "Copied",
+    "description": "Screen-reader-only announcement and label on a CopyToClipboard control for ~2s after a successful copy. Past-participle (\"has been copied\"); pairs with `copyToClipboard.copy`."
+  },
+  "@astryx.copyToClipboard.copyFailed": {
+    "defaultMessage": "Failed to copy value to clipboard.",
+    "description": "Aria label, tooltip and screen-reader announcement on a CopyToClipboard control for ~2s after the clipboard write fails. Pairs with `copyToClipboard.copy` and `copyToClipboard.copied`."
   }
 }
