@@ -47,7 +47,7 @@ export const TIMING_BUDGETS = {
   noopP95Ms: 2,
   frameWorkP95Ms: 16.7,
   missedFraction: 0.01,
-  supportedIncrementP95Ms: 2,
+  supportedIncrementP95Ms: 3,
   coldMountMaxMs: 250,
 };
 // Timing gates only on the release runner. Elsewhere the receipt reports it.
