@@ -53,6 +53,7 @@ import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {getInteractionModality} from '../utils/interactionModality';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
 import {LayerContentBoundary} from '../Layer/layerScopedContext';
@@ -332,6 +333,13 @@ const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
+  // The ring sits inside the panel, so the screen edges never cut it off.
+  sheetRingInset: {
+    outlineOffset: {
+      default: '0',
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
+    },
+  },
   // Sized to the small viewport and placed wholly above the sheet's box, so it
   // adds no layout and no scroll range; hidden from sight, pointers and
   // assistive technology.
@@ -855,6 +863,13 @@ export function BottomSheetPanel({
   const startedMotionRef = useRef<BottomSheetPanelMotion | null>(null);
   const pendingMotionCompleteRef = useRef<BottomSheetPanelMotion | null>(null);
 
+  // Focus on the panel itself shows the shared ring only after keyboard
+  // input: WebKit matches `:focus-visible` after script focus that a tap
+  // began. An active descendant's own ring stands in for the panel's.
+  const [isPanelRingShown, setIsPanelRingShown] = useState(false);
+  const isPanelRingDrawn =
+    isPanelRingShown && props['aria-activedescendant'] == null;
+
   const isEntering = state.kind === 'open' && state.entering;
   // This is state, not a ref: a ref written during render keeps the values
   // of a render React discards.
@@ -1350,6 +1365,14 @@ export function BottomSheetPanel({
       {...props}
       ref={setElement}
       tabIndex={tabIndex ?? -1}
+      onFocus={event => {
+        props.onFocus?.(event);
+        if (event.target === event.currentTarget) {
+          setIsPanelRingShown(
+            getInteractionModality(event.currentTarget) === 'keyboard',
+          );
+        }
+      }}
       onTransitionEnd={event => {
         onTransitionEnd?.(event);
         if (isEntrySettled && event.target === event.currentTarget) {
@@ -1369,6 +1392,8 @@ export function BottomSheetPanel({
           isFading && styles.sheetFading,
           isInactive && styles.sheetInactive,
           isEntrySettled && styles.sheetSettled,
+          isPanelRingDrawn && focusOutlineStyles.focusVisible,
+          isPanelRingDrawn && styles.sheetRingInset,
           xstyle,
         ),
         className,
