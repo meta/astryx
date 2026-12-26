@@ -30,15 +30,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| Public contract         | `children`, root `BaseProps`, and a `ref`.                                                   |
-| Behavior                | Renders the table's header section as a native `thead` carrying the `table-header` target.   |
-| End-user impact         | Assistive technology reads the header section as part of the table's structure.              |
-| Builder impact          | None; the record describes shipped behavior.                                                 |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes.                   |
-| Review checks           | Reject a non-`thead` element, a lost target, or caller props or `ref` that miss the element. |
-| Governing rules         | `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.     |
+| Area                    | Contract                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `children`, root `BaseProps`, and a `ref`.                                                                                                            |
+| Behavior                | Renders the table's header section as a native `thead` carrying the `table-header` target.                                                            |
+| End-user impact         | Assistive technology reads the header section as part of the table's structure.                                                                       |
+| Builder impact          | None; the record describes shipped behavior.                                                                                                          |
+| Compatibility/readiness | Released behavior recorded as current; no API or default changes. Inside a Table with `scrollContainer`, the section sticks (`component:Table` FR38). |
+| Review checks           | Reject a non-`thead` element, a lost target, or caller props or `ref` that miss the element.                                                          |
+| Governing rules         | `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.                                                              |
 
 This table is a review projection; the body below is authoritative.
 
@@ -52,8 +52,9 @@ Consumer syntax and examples belong in `TableHeader.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public prop, default, DOM,
-  target, or styling output changes.
+- Compatibility class: records shipped behavior; no public prop, default, DOM
+  or target changes. Styling output changes only inside a Table with
+  `scrollContainer` (`component:Table` FR38).
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -80,10 +81,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                          | Basis                                                                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| FR1 | TableHeader renders one `thead` carrying the `table-header` target and holding its children, and adds no styles of its own.                                        | Current source and tests                                                |
-| FR2 | `ref` reaches the `thead`; supported DOM, data, ARIA, and event props reach it after the component's attributes; `xstyle`, `className`, and `style` compose on it. | Current source and tests; `architecture:public-component-api` INV5–INV8 |
+| ID  | Invariant                                                                                                                                                                                                               | Basis                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| FR1 | TableHeader renders one `thead` carrying the `table-header` target and holding its children, and adds no styles of its own, except that inside a Table with `scrollContainer` it sticks as `component:Table` FR38 says. | Current source and tests                                                |
+| FR2 | `ref` reaches the `thead`; supported DOM, data, ARIA, and event props reach it after the component's attributes; `xstyle`, `className`, and `style` compose on it.                                                      | Current source and tests; `architecture:public-component-api` INV5–INV8 |
 
 ### Allowed variation
 

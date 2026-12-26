@@ -269,6 +269,12 @@ export const docs = {
         "Geometry-only capability from useTableRowsVirtualization or useTableColumnsVirtualization, or a list with at most one of each; any other list renders without windowing. useTableColumnsVirtualization({initialViewportWidth}) mounts only the unpinned columns near the viewport. useTableRowsVirtualization({rowHeight, initialViewportHeight}) takes sizes that are both positive finite CSS pixels; the Table scrolls inside the height its parent gives it, and initialViewportHeight only sizes the first window. Give the Table's parent a height, fixed or relative, or a flex child, so windowing can bound the rows; with no height every row renders. Pass complete flat data and an explicit idKey. rowHeight is each row's minimum height and the estimate for unmounted rows: rows are measured and grow to fit custom cells and wrapped text. Structural plugins, incompatible offsets or invalid identity use full rendering. Logical row positions include the header.",
     },
     {
+      name: 'scrollContainer',
+      type: "'table' | 'page'",
+      description:
+        "Where the rows scroll on the block axis, and where the header and a footer stick. Omit it and the Table scrolls as before, with its header in flow. 'table': the Table scrolls its rows inside the height its parent's layout gives it (a flex or grid child, or a parent with a definite height), so a toolbar or pager beside it stays in view. 'page': the page scrolls the rows; a Table with a rows capability then renders every row. With either, the header sticks to the top of that container while it scrolls and leaves with the Table's last row, and a composed Table's TableFooter sticks to its bottom. Focus that lands under the stuck header scrolls clear of it. With 'page', while the columns are wider than the Table and scroll sideways, the header stays in flow.",
+    },
+    {
       name: 'plugins',
       type: 'Record<string, TablePlugin<T>>',
       description:

@@ -346,16 +346,14 @@ Consumer data, columns, props, module signatures and usage remain documented in
   columns and leave the span stale. The current full-span test covers only the case
   where expansion captures the final column set. This contract records both gaps
   and does not correct them.
-- FR39 gap: Table has no `scrollContainer`; row windowing measures only the
-  Table's own Scroll region, so a Table that the page or an outer pane scrolls
-  renders every row.
+- FR39 gap: `scrollContainer` takes `'table'` or `'page'`, not a ref. Row
+  windowing measures only the Table's own Scroll region, so under `'page'` a
+  Table given a rows capability renders every row.
 - FR39 gap: only a `useScrollableArea` viewport publishes the scroll geometry
   row windowing reads, so no code measures the page, or a referenced element
   that is not a ScrollableArea viewport, for the window.
-- FR38 gap: Table has no sticky header or footer: shipped `TableHeader` and
-  `TableFooter` render a plain `<thead>` and `<tfoot>`, and every sticky
-  position under `Table/` is on the inline axis, so the column headings scroll
-  out of view with the rows in every configured container.
+- FR38 gap: Table takes no ref, so a header or footer cannot stick to a
+  caller's scrolling element.
 - FR39 limit: a columns capability renders every column under a ref whose
   element also takes the inline axis; column windowing measured in that element
   is outside this record.
