@@ -12,11 +12,11 @@
  *   holds a row of key glyphs and a label
  * @position Internal to Core, not exported from the package. The keyboard
  *   hint (hooks/useKeyboardHint.tsx) renders its passive hint with it. A
- *   reorderable List (List/listReorderEngine.tsx) renders the hint of its
+ *   reorderable List (List/ReorderModeHint.tsx) renders the hint of its
  *   reorder mode with it, whose glyphs are buttons
  *
  * SYNC: When modified, update hooks/useKeyboardHint.tsx and
- * List/listReorderEngine.tsx.
+ * List/ReorderModeHint.tsx.
  */
 
 import type {ReactNode} from 'react';
