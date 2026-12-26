@@ -131,7 +131,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | The track's axis | none | precedent: `Divider.orientation`, same values and default |
 | `valueDisplay` | `'tooltip' \| 'text' \| 'none'` | `'tooltip'` | Where the current value shows | none | no precedent: `ProgressBar.hasValueLabel` is a boolean. Follows INV3, one closed set of string values |
 | `formatValue` | `(value: number) => string` | none | The words for a value | returning callback | precedent: `NumberInput.formatValue` |
-| `marks` | `Array<{value: number; label?: string}>` | none | Which points on the track are marked | none | precedent: `ProgressBar.marks`, but a label is optional here |
+| `marks` | `Array<{value: number; label?: string}>` | none | Which points on the track are marked | none | precedent: `ProgressBar.marks`, but a mutable array, and a label is optional here |
 | `isDisabled` | `boolean` | `false` | Whether the value can change | none | convention: API conventions, `is<Name>` |
 | `disabledMessage` | `string` | none | Why it is disabled | none | precedent: `TextInput.disabledMessage` |
 | `isRequired` | `boolean` | `false` | Whether a value is required | none | precedent: `TextInput.isRequired` |

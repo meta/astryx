@@ -131,9 +131,9 @@ connection between the closed trigger and its selection surface.
 | --- | --- | --- | --- | --- | --- |
 | `label` | `string` | required | The control's name | none | precedent: `TextInput.label` |
 | `options` | `SelectorOptionType[]` | required | What a person can choose from, with dividers and sections | none | precedent: `MultiSelector.options`, with its own option type |
-| `value` | `string \| null` | none | The selected option | none | precedent: `MultiSelector.value`, but one value, and `null` for none |
-| `onChange` | `(value: string \| null) => void` | none | How to answer a choice | none | convention: API conventions, `on<Verb>` |
-| `changeAction` | `(value: string \| null) => void \| Promise<void>` | none | Work to run in a transition after a choice | returning callback | convention: `family:input-fields` FR6 |
+| `value` | `string`; with `hasClear`, `string \| null` | none; required with `hasClear` | The selected option | none | precedent: `MultiSelector.value`, but one value; `hasClear` adds `null` for none |
+| `onChange` | `(value: string) => void`; with `hasClear`, the value is `string \| null` | none | How to answer a choice | none | convention: API conventions, `on<Verb>` |
+| `changeAction` | `(value: string) => void \| Promise<void>`; with `hasClear`, the value is `string \| null` | none | Work to run in a transition after a choice | returning callback | convention: `family:input-fields` FR6 |
 | `hasClear` | `boolean` | `false` | Whether a person can remove the choice | none | precedent: `TextInput.hasClear`, same default |
 | `hasSearch` | `boolean` | `false` | Whether the list can be searched | text entry | precedent: `MultiSelector.hasSearch`, same default |
 | `searchPlaceholder` | `string` | `'Search…'` | The hint in the search field | text entry | precedent: `MultiSelector.searchPlaceholder`, same default |

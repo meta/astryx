@@ -248,9 +248,10 @@ string or number child sits in an inline span, and any other child keeps its own
 
 - **PF1 — Every platform.** Each delivers, in its own way:
   - assistive technology gets the words as the trigger's description, without opening anything (AR1);
-  - where the device has hover or keyboard focus, each opens it (FR3, FR4);
+  - where the device has hover, hover opens it, and where it has keyboard focus, focus opens it as `focusTrigger` allows (FR3, FR4);
   - under the default `touchTrigger`, a tap on a trigger with an action of its own performs only that action (FR5);
-  - when the trigger has no action of its own, a person can open it with whatever input the device has, touch included, unless `touchTrigger` is `none` (FR3, FR4, FR5);
+  - when the trigger has no action of its own, a person can open it with whatever input the device has, touch included, unless `touchTrigger` is `none` for touch or `focusTrigger` is `never` for keyboard focus (FR3, FR4, FR5);
+  - while `isEnabled` is false, nothing opens it; while `isOpen` is false, nothing shows, and keyboard focus that would open it reports the request (FR7);
   - a person can dismiss an open tooltip without activating what is beneath it (FR6), and can move a hovering pointer onto it (AR2);
   - `isOpen` decides whether it shows, and `onOpenChange` reports the change (FR7, FR8).
 - **PF2 — The web's own way.** A tap as the touch input that opens it by default (FR5), the `tooltip` role and `aria-describedby` (AR1, AR5), `:focus-visible` (FR4), Escape as the way to dismiss (FR6), and `useTooltip`'s returned props (FR12, FR14).
@@ -262,7 +263,7 @@ Unsorted: FR1, FR2, FR9, FR10, FR11, FR13, FR15, FR16, ORD1, AR3, AR4, AR6.
 <!-- prettier-ignore -->
 | Props | Part they reach | Basis or exception |
 | --- | --- | --- |
-| `anchorRef` (`RefObject<HTMLElement \| null>`) | the caller's own element, used as the trigger | precedent: `Popover.anchorRef`; follows INV29 |
+| `anchorRef` (`RefObject<HTMLElement \| null>`) | the caller's own element, used as the trigger | precedent: `Popover.anchorRef`, whose type leaves out `\| null`; follows INV29 |
 | Base props, `ref`, and styling sets | none; Tooltip takes none, because the trigger is the caller's | the `tooltip` class is the only way to style the surface |
 
 ### Allowed variation
