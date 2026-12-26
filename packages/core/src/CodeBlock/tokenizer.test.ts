@@ -48,6 +48,17 @@ describe('tokenize', () => {
     expect(tokenize('hello', 'unknown')).toEqual([]);
   });
 
+  it('reads a triple-quoted Python f-string as one string', () => {
+    const code = 'q = f"""a "b" # c"""\nn = 1';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'python').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([['f"""a "b" # c"""'], []]);
+  });
+
   it('tokenizes JSON correctly', () => {
     const code = '{"key": "value", "num": 42}';
     const result = tokenize(code, 'json');

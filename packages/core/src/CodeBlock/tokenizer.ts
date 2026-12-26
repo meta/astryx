@@ -244,8 +244,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          {type: 'string', regex: /"""[\s\S]*?"""/},
-          {type: 'string', regex: /'''[\s\S]*?'''/},
+          {type: 'string', regex: /f?"""[\s\S]*?"""/},
+          {type: 'string', regex: /f?'''[\s\S]*?'''/},
           {type: 'string', regex: /f"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /f'(?:[^'\\]|\\.)*'/},
           {type: 'comment', regex: /#[^\n]*/},
