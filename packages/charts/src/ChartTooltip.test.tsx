@@ -16,7 +16,7 @@
 
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {describe, it, expect, vi, type Mock} from 'vitest';
+import {describe, it, expect, expectTypeOf, vi, type Mock} from 'vitest';
 import {render, act, within} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
@@ -37,6 +37,15 @@ import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
+import {groupedStacks} from './stackSections';
+import type * as StackSectionsModule from './stackSections';
+import type {TooltipSeriesValue} from './tooltip';
+
+// Wraps the real planner so a test can count how often the tooltip runs it.
+vi.mock('./stackSections', async importOriginal => {
+  const actual = await importOriginal<typeof StackSectionsModule>();
+  return {...actual, groupedStacks: vi.fn(actual.groupedStacks)};
+});
 import type {
   ChartContext,
   ChartPointerEvent,
@@ -1172,5 +1181,222 @@ describe('ChartTooltip empty values', () => {
     );
     harness.dispatch(hoverAt(1));
     expect(leafTexts()).toEqual(['Aucune donnée', 'Aucune donnée']);
+  });
+});
+
+describe('ChartTooltip grouped-stack rows', () => {
+  const CATS = ['Jan', 'Feb', 'Mar'];
+  const point = (i: number): ResolvedPoint => ({
+    px: 50 + 200 * i,
+    py: 80,
+    py0: 200,
+    dataIndex: i,
+  });
+
+  /** Lays the series out as computeLayout would and renders a custom card. */
+  function renderRows(series: SeriesDef[]) {
+    const data = CATS.map((month, i) => {
+      const datum: Record<string, unknown> = {month};
+      series.forEach((s, j) => {
+        datum[s.dataKeys[0]] = 10 * j + i;
+      });
+      return datum;
+    });
+    const resolved = new Map<string, ResolvedPoint[]>();
+    series.forEach((s, j) => {
+      s._uid = `${j}:${s.key}`;
+      resolved.set(
+        s._uid,
+        CATS.map((_, i) => point(i)),
+      );
+    });
+    const harness = makeHarness({data, resolved});
+    const renderFn = vi.fn((_x: unknown, _rows: TooltipSeriesValue[]) => (
+      <span>custom body</span>
+    ));
+    const {unmount} = renderTooltip(harness, {series, render: renderFn});
+    harness.dispatch(hoverAt(1));
+    const rows = renderFn.mock.calls.at(-1)?.[1] ?? [];
+    return {harness, rows, unmount};
+  }
+
+  const fields = (rows: TooltipSeriesValue[]) =>
+    rows.map(row => [row.key, Object.hasOwn(row, 'stack') ? row.stack : '-']);
+
+  it('gives each bar of a grouped stack its stack name and keeps the series order', () => {
+    const {rows} = renderRows([
+      bar('a1', {group: 'years', stack: '2025'}),
+      bar('b1', {group: 'years', stack: '2026'}),
+      bar('a2', {group: 'years', stack: '2025'}),
+      bar('b2', {group: 'years', stack: '2026'}),
+    ]);
+    expect(fields(rows)).toEqual([
+      ['a1', '2025'],
+      ['b1', '2026'],
+      ['a2', '2025'],
+      ['b2', '2026'],
+    ]);
+  });
+
+  it('passes a stack name as written, code ids and spacing included', () => {
+    const {rows} = renderRows([
+      bar('a', {group: 'g', stack: 'lastYear'}),
+      bar('b', {group: 'g', stack: ' This Year '}),
+    ]);
+    expect(fields(rows)).toEqual([
+      ['a', 'lastYear'],
+      ['b', ' This Year '],
+    ]);
+  });
+
+  it('gives no stack to an unstacked bar in the group or to a line', () => {
+    const {rows} = renderRows([
+      line('target'),
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('solo', {group: 'g'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(fields(rows)).toEqual([
+      ['target', '-'],
+      ['a', 's1'],
+      ['solo', '-'],
+      ['b', 's2'],
+    ]);
+  });
+
+  it.each([
+    ['a single stack', [bar('a', {stack: 's'}), bar('b', {stack: 's'})]],
+    [
+      'stacks without a group',
+      [bar('a', {stack: 's1'}), bar('b', {stack: 's2'})],
+    ],
+    [
+      'grouped bars without stacks',
+      [bar('a', {group: 'g'}), bar('b', {group: 'g'})],
+    ],
+    [
+      'a group whose bars use one stack name',
+      [bar('a', {group: 'g', stack: 's'}), bar('b', {group: 'g', stack: 's'})],
+    ],
+  ])('gives no row a stack on %s', (_name, series) => {
+    const {rows} = renderRows(series);
+    expect(rows).toHaveLength(2);
+    expect(rows.some(row => Object.hasOwn(row, 'stack'))).toBe(false);
+  });
+
+  it('decides grouped stacks from the shown series only', () => {
+    const shown = [
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's1'}),
+    ];
+    // The chart's other stack is not shown, so the shown bars form one stack.
+    bar('c', {group: 'g', stack: 's2'});
+    const {rows} = renderRows(shown);
+    expect(rows.some(row => Object.hasOwn(row, 'stack'))).toBe(false);
+  });
+
+  it('plans the stacks once, not on every pointer move', () => {
+    const series = [
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ];
+    const plan = vi.mocked(groupedStacks);
+    plan.mockClear();
+    const {harness} = renderRows(series);
+    const calls = plan.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    harness.dispatch(hoverAt(2));
+    harness.dispatch(hoverAt(0));
+    harness.dispatch(hoverAt(0));
+    expect(plan.mock.calls.length).toBe(calls);
+  });
+
+  /** A valid bar series built by hand, without bar(). */
+  const handBar = (key: string, layout: SeriesDef['layout']) =>
+    makeSeries({type: 'bar', key, dataKeys: [key], label: key, layout});
+
+  it('gives hand-built bars of a grouped stack their stack name', () => {
+    const {rows} = renderRows([
+      handBar('a', {group: 'g', stack: 's1'}),
+      handBar('b', {group: 'g', stack: 's2'}),
+      handBar('solo', {group: 'g'}),
+    ]);
+    expect(fields(rows)).toEqual([
+      ['a', 's1'],
+      ['b', 's2'],
+      ['solo', '-'],
+    ]);
+  });
+
+  it('treats hand-built bars and bar() bars of one group alike', () => {
+    const {rows} = renderRows([
+      bar('a', {group: 'g', stack: 's1'}),
+      handBar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(fields(rows)).toEqual([
+      ['a', 's1'],
+      ['b', 's2'],
+    ]);
+  });
+
+  it('types the row stack as an optional string', () => {
+    expectTypeOf<TooltipSeriesValue['stack']>().toEqualTypeOf<
+      string | undefined
+    >();
+  });
+
+  /** Deterministic PRNG, so a failing seed reproduces. */
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  it('matches generated charts whose stacks are known by construction', () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const rnd = seededRandom(seed);
+      const pick = (n: number) => Math.floor(rnd() * n);
+      // Each generated series records the stack its row must carry, decided
+      // when the chart is built: a bar of a group with two or more stacks.
+      const built: Array<{series: SeriesDef; stack: string | undefined}> = [];
+      const groups = 1 + pick(2);
+      for (let g = 0; g < groups; g++) {
+        const stackCount = 1 + pick(4);
+        for (let k = 0; k < stackCount; k++) {
+          const segments = 1 + pick(3);
+          for (let j = 0; j < segments; j++) {
+            const name = `g${g}s${k}`;
+            built.push({
+              series: bar(`${name}x${j}`, {group: `g${g}`, stack: name}),
+              stack: stackCount > 1 ? name : undefined,
+            });
+          }
+        }
+        for (let u = pick(2); u > 0; u--) {
+          built.push({
+            series: bar(`g${g}u${u}`, {group: `g${g}`}),
+            stack: undefined,
+          });
+        }
+      }
+      for (let l = pick(3); l > 0; l--) {
+        built.push({series: line(`line${l}`), stack: undefined});
+      }
+      // Shuffle into a random series order.
+      for (let i = built.length - 1; i > 0; i--) {
+        const j = pick(i + 1);
+        [built[i], built[j]] = [built[j], built[i]];
+      }
+      const {rows, unmount} = renderRows(built.map(b => b.series));
+      expect(fields(rows), `seed ${seed}`).toEqual(
+        built.map(b => [b.series.key, b.stack ?? '-']),
+      );
+      unmount();
+    }
   });
 });
