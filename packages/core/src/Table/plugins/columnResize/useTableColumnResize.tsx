@@ -172,14 +172,14 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * Given a drag delta, compute pixel widths for ALL columns.
  * Only the target column (or neighbor in proportional mode) changes;
  * all others stay at their snapshot values. The last column gets the
- * remainder (tableWidth - sum of others).
+ * remainder (availableWidth - sum of others).
  *
  * Every width is clamped to its column's min. This is the single source
  * of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
 function computeColumnWidths(drag: DragState, delta: number): number[] {
-  const {snapshots, resizeIndex, neighborIndex, tableWidth} = drag;
+  const {snapshots, resizeIndex, neighborIndex, availableWidth} = drag;
   const widths = snapshots.map(s => s.initialWidth);
   const lastIndex = snapshots.length - 1;
 
@@ -204,14 +204,14 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
   }
 
   // Last column = remainder (table can grow horizontally if needed)
-  if (lastIndex >= 0 && tableWidth > 0) {
+  if (lastIndex >= 0 && availableWidth > 0) {
     const sumOthers = widths.reduce(
       (sum, w, i) => (i === lastIndex ? sum : sum + w),
       0,
     );
     widths[lastIndex] = Math.max(
       snapshots[lastIndex].minWidth,
-      tableWidth - sumOthers,
+      availableWidth - sumOthers,
     );
   }
 
@@ -377,6 +377,168 @@ interface HeldCell {
   restore: InlineSizes;
   /** The drag's last write, or `null` before its first write. */
   written: InlineSizes | null;
+  /** A locked column keeps its own floor, so the drag writes only its width. */
+  isLocked: boolean;
+}
+
+/**
+ * A `resizable: false` pixel column and its rendered width. A table stretched
+ * past its pixel columns renders this column wider than declared. A resize
+ * holds that width, or the extra space moves into the other columns.
+ */
+interface LockedColumn {
+  key: string;
+  th: HTMLTableCellElement;
+  width: number;
+  /** The width the column declares, which a held width replaces. */
+  declaredWidth: number;
+}
+
+type LockedWidths = ReadonlyMap<
+  string,
+  Pick<LockedColumn, 'width' | 'declaredWidth'>
+>;
+
+/** The width a resize gave a column. */
+interface ResizedColumn {
+  key: string;
+  width: number;
+  /** The last column flexes, so `onColumnResizeEnd` leaves it out. */
+  isReported: boolean;
+}
+
+/** What resizes hold the locked columns at, and how to tell that it is stale. */
+interface LockedHold {
+  widths: LockedWidths;
+  /** The app's saved widths in the latest render. */
+  savedWidths: Readonly<Record<string, number | undefined>>;
+  /** Per column, the resize widths the app can still save. */
+  resized: ReadonlyMap<string, {unsaved: UnsavedWidths; isReported: boolean}>;
+}
+
+/**
+ * How many resizes gave a column each width, less the times the app saved it. It grows with the number of different widths, not with the
+ * number of resizes, so an app that never saves cannot fill it by repetition.
+ */
+type UnsavedWidths = ReadonlyMap<number, number>;
+
+function withResizedWidth(
+  unsaved: UnsavedWidths | undefined,
+  width: number,
+): UnsavedWidths {
+  return new Map(unsaved).set(width, (unsaved?.get(width) ?? 0) + 1);
+}
+
+/** The tally after the app saves a width, or `null` when no resize gave it. */
+function withoutSavedWidth(
+  unsaved: UnsavedWidths,
+  saved: number,
+): UnsavedWidths | null {
+  // An app that rounds a fraction up or down lands less than a pixel away.
+  const matches = unsaved.has(saved)
+    ? [saved]
+    : [...unsaved.keys()].filter(width => Math.abs(width - saved) < 1);
+  if (matches.length === 0) {
+    return null;
+  }
+  // The save can be of any of these widths. A wrong guess would use up a width
+  // that the app still has to save, and that save would then end the hold.
+  if (matches.length > 1) {
+    return unsaved;
+  }
+  const [match] = matches;
+  const next = new Map(unsaved);
+  const count = (unsaved.get(match) ?? 0) - 1;
+  if (count > 0) {
+    next.set(match, count);
+  } else {
+    next.delete(match);
+  }
+  return next;
+}
+
+/** A locked column that a drag let go of, and the inline width it has now. */
+interface ReleasedLockedColumn {
+  key: string;
+  inlineWidth: number;
+}
+
+/**
+ * The widths without those of columns that no longer declare the width the
+ * resize started from. A column absent from `columns`, such as a hidden one,
+ * keeps its width. With nothing to drop, returns the same map.
+ */
+function withoutRedeclaredColumns(
+  lockedWidths: LockedWidths,
+  columns: UseTableColumnResizeConfig['columns'],
+): LockedWidths {
+  const kept = [...lockedWidths].filter(([key, {declaredWidth}]) => {
+    const column = columns?.find(c => c.key === key);
+    return (
+      column == null ||
+      (column.resizable === false &&
+        column.width?.type === 'pixel' &&
+        column.width.value === declaredWidth)
+    );
+  });
+  return kept.length === lockedWidths.size ? lockedWidths : new Map(kept);
+}
+
+/**
+ * The hold after a render, or `null` when the saved widths no longer come from
+ * the resizes it belongs to. An app can save resizes late, out of order, in
+ * several updates or rounded, so each saved width may change to an unsaved one
+ * that a resize gave its column. Any other change is the app's own, such as
+ * another saved view, also when no resize gave that column a width. With no
+ * change, returns the same hold.
+ */
+function resolveLockedHold(
+  hold: LockedHold,
+  columns: UseTableColumnResizeConfig['columns'],
+  columnWidths: LockedHold['savedWidths'],
+): LockedHold | null {
+  const widths = withoutRedeclaredColumns(hold.widths, columns);
+  const hasWidth = (saved: LockedHold['savedWidths']) =>
+    Object.values(saved).some(width => width != null);
+  if (
+    widths.size === 0 ||
+    (hasWidth(hold.savedWidths) && !hasWidth(columnWidths))
+  ) {
+    return null;
+  }
+
+  const resized = new Map(hold.resized);
+  let isSavedChanged = false;
+  for (const key of new Set([
+    ...Object.keys(hold.savedWidths),
+    ...Object.keys(columnWidths),
+  ])) {
+    const saved = columnWidths[key];
+    if (Object.is(saved, hold.savedWidths[key])) {
+      continue;
+    }
+    isSavedChanged = true;
+    const column = resized.get(key);
+    if (column == null) {
+      return null;
+    }
+    if (saved == null) {
+      if (column.isReported) {
+        return null;
+      }
+      continue;
+    }
+    const unsaved = withoutSavedWidth(column.unsaved, saved);
+    if (unsaved == null) {
+      return null;
+    }
+    resized.set(key, {...column, unsaved});
+  }
+
+  if (!isSavedChanged) {
+    return widths === hold.widths ? hold : {...hold, widths};
+  }
+  return {widths, savedWidths: {...columnWidths}, resized};
 }
 
 /**
@@ -399,7 +561,11 @@ function restoredSizes(cell: HeldCell): InlineSizes {
 function holdCellWidth(cell: HeldCell, px: string) {
   cell.restore = restoredSizes(cell);
   const marked = `calc(${px})`;
-  setInlineSizes(cell.th, [marked, marked, marked]);
+  const [, minWidth, maxWidth] = readInlineSizes(cell.th);
+  setInlineSizes(
+    cell.th,
+    cell.isLocked ? [marked, minWidth, maxWidth] : [marked, marked, marked],
+  );
   cell.written = readInlineSizes(cell.th);
 }
 
@@ -435,8 +601,12 @@ interface DragState {
   neighborIndex: number | null;
   /** Snapshot of ALL columns at drag start */
   snapshots: ColumnSnapshot[];
-  /** Table width at drag start — last column fills remainder */
-  tableWidth: number;
+  /**
+   * Rendered width of the snapshot columns together at drag start; the last
+   * one fills the remainder. The table's own width also holds locked columns
+   * and the spacers of unmounted ones, which a resize must not hand out.
+   */
+  availableWidth: number;
 }
 
 // =============================================================================
@@ -469,6 +639,12 @@ interface ResizeHandleProps {
   dragStateRef: React.RefObject<DragState | null>;
   isDraggingRef: React.RefObject<boolean>;
   tableRef: React.RefObject<HTMLTableElement | null>;
+  /** Records the widths a finished resize leaves on the locked columns. */
+  onLockedColumnsHeld: (
+    held: ReadonlyArray<LockedColumn>,
+    released: ReadonlyArray<ReleasedLockedColumn>,
+    resized: ReadonlyArray<ResizedColumn>,
+  ) => void;
 }
 
 function ResizeHandle({
@@ -482,6 +658,7 @@ function ResizeHandle({
   dragStateRef,
   isDraggingRef,
   tableRef,
+  onLockedColumnsHeld,
 }: ResizeHandleProps) {
   const t = useComponentTranslator();
   // The column's rendered width, which the handle announces. The shared
@@ -544,23 +721,33 @@ function ResizeHandle({
       const allThs = Array.from(
         headerRow.querySelectorAll<HTMLTableCellElement>(':scope > th'),
       );
-      const tableWidth = tableRef.current?.getBoundingClientRect().width ?? 0;
 
       // Snapshot only resizable columns — skip non-resizable synthetic
       // columns (e.g. selection checkbox) so they don't shift indices
       // or participate in width redistribution during drag.
       const currentWidths = configRef.current.columnWidths ?? {};
       const snapshots: ColumnSnapshot[] = [];
+      const locked: LockedColumn[] = [];
+      let availableWidth = 0;
       for (const cell of allThs) {
         const key = cell.getAttribute('data-column-key');
         if (!key) {
           continue;
         }
         const col = colsByKey.get(key);
+        const rendered = cell.getBoundingClientRect().width;
         if (col?.resizable === false) {
+          if (col.width?.type === 'pixel' && rendered > 0) {
+            locked.push({
+              key,
+              th: cell,
+              width: rendered,
+              declaredWidth: col.width.value,
+            });
+          }
           continue;
         }
-        const rendered = cell.getBoundingClientRect().width;
+        availableWidth += rendered;
         const override = currentWidths[key];
         snapshots.push({
           key,
@@ -588,7 +775,7 @@ function ResizeHandle({
         resizeIndex,
         neighborIndex: neighborIdx,
         snapshots,
-        tableWidth,
+        availableWidth,
       };
       dragStateRef.current = drag;
       isDraggingRef.current = true;
@@ -601,10 +788,20 @@ function ResizeHandle({
         th: s.th,
         restore: readInlineSizes(s.th),
         written: null,
+        isLocked: false,
+      }));
+      const heldLocked: HeldCell[] = locked.map(({th: cell}) => ({
+        th: cell,
+        restore: readInlineSizes(cell),
+        written: null,
+        isLocked: true,
       }));
       const initialWidths = computeColumnWidths(drag, 0);
       held.forEach((cell, i) => {
         holdCellWidth(cell, `${initialWidths[i]}px`);
+      });
+      heldLocked.forEach((cell, i) => {
+        holdCellWidth(cell, `${locked[i].width}px`);
       });
       setTableDragging(true);
 
@@ -657,9 +854,33 @@ function ResizeHandle({
         // between clearing and React re-rendering with the new columnWidths.
         // The plugin's transformHeaderCell will set the same pixel values on
         // the next render, seamlessly replacing these inline styles.
-        for (const cell of held) {
+        // A locked column that another writer sized during the drag is no
+        // longer held.
+        const stillHeld: LockedColumn[] = [];
+        const released: ReleasedLockedColumn[] = [];
+        locked.forEach((column, i) => {
+          const inlineWidth = column.th.style.width;
+          if (inlineWidth === heldLocked[i].written?.[0]) {
+            stillHeld.push(column);
+          } else {
+            released.push({
+              key: column.key,
+              inlineWidth: Number.parseFloat(inlineWidth),
+            });
+          }
+        });
+        for (const cell of [...held, ...heldLocked]) {
           releaseCell(cell);
         }
+        onLockedColumnsHeld(
+          stillHeld,
+          released,
+          d.snapshots.map((column, i) => ({
+            key: column.key,
+            width: widths[i],
+            isReported: i !== lastIndex,
+          })),
+        );
 
         if (Object.keys(updates).length > 0) {
           configRef.current.onColumnResizeEnd?.(updates);
@@ -682,7 +903,7 @@ function ResizeHandle({
 
         // Clearing the sizes would also drop the declared widths and floors
         // that Table wrote, so each cell gets back the sizes it had.
-        for (const cell of held) {
+        for (const cell of [...held, ...heldLocked]) {
           setInlineSizes(cell.th, restoredSizes(cell));
         }
       }
@@ -707,6 +928,7 @@ function ResizeHandle({
       tableRef,
       configRef,
       setTableDragging,
+      onLockedColumnsHeld,
     ],
   );
 
@@ -729,20 +951,30 @@ function ResizeHandle({
       const allThs = Array.from(
         headerRow.querySelectorAll<HTMLTableCellElement>(':scope > th'),
       );
-      const tableWidth = tableRef.current?.getBoundingClientRect().width ?? 0;
       const currentWidths = configRef.current.columnWidths ?? {};
 
       const snapshots: ColumnSnapshot[] = [];
+      const locked: LockedColumn[] = [];
+      let availableWidth = 0;
       for (const cell of allThs) {
         const key = cell.getAttribute('data-column-key');
         if (!key) {
           continue;
         }
         const col = colsByKey.get(key);
+        const rendered = cell.getBoundingClientRect().width;
         if (col?.resizable === false) {
+          if (col.width?.type === 'pixel' && rendered > 0) {
+            locked.push({
+              key,
+              th: cell,
+              width: rendered,
+              declaredWidth: col.width.value,
+            });
+          }
           continue;
         }
-        const rendered = cell.getBoundingClientRect().width;
+        availableWidth += rendered;
         const override = currentWidths[key];
         snapshots.push({
           key,
@@ -770,7 +1002,7 @@ function ResizeHandle({
         resizeIndex,
         neighborIndex: neighborIdx,
         snapshots,
-        tableWidth,
+        availableWidth,
       };
 
       const widths = computeColumnWidths(drag, delta);
@@ -781,10 +1013,22 @@ function ResizeHandle({
         s.th.style.minWidth = px;
         s.th.style.maxWidth = px;
       });
+      for (const {th: cell, width} of locked) {
+        cell.style.width = `${width}px`;
+      }
 
       // Build updates — all columns except the last (which flexes)
       const updates: Record<string, number> = {};
       const lastIndex = snapshots.length - 1;
+      onLockedColumnsHeld(
+        locked,
+        [],
+        snapshots.map((column, i) => ({
+          key: column.key,
+          width: widths[i],
+          isReported: i !== lastIndex,
+        })),
+      );
       snapshots.forEach((s, i) => {
         if (i === lastIndex) {
           return;
@@ -796,7 +1040,7 @@ function ResizeHandle({
         configRef.current.onColumnResizeEnd?.(updates);
       }
     },
-    [columnKey, neighborKey, minWidth, configRef, tableRef],
+    [columnKey, neighborKey, minWidth, configRef, onLockedColumnsHeld],
   );
 
   /**
@@ -934,6 +1178,74 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
   const maxWidth = config.maxWidth ?? Infinity;
   const columnWidths = config.columnWidths;
   const columns = config.columns;
+
+  // The widths a resize holds the locked columns at. React renders them, so it
+  // also writes the declared widths back when the hold ends.
+  const [lockedHold, setLockedHold] = useState<LockedHold | null>(null);
+  const handleLockedColumnsHeld = useCallback(
+    (
+      held: ReadonlyArray<LockedColumn>,
+      released: ReadonlyArray<ReleasedLockedColumn>,
+      resizedColumns: ReadonlyArray<ResizedColumn>,
+    ) => {
+      if (held.length === 0 && released.length === 0) {
+        return;
+      }
+      const savedWidths = {...configRef.current.columnWidths};
+      setLockedHold(prev => {
+        const widths = new Map(prev?.widths);
+        let isChanged = prev == null;
+        for (const {key, width, declaredWidth} of held) {
+          const current = widths.get(key);
+          if (
+            current?.width !== width ||
+            current.declaredWidth !== declaredWidth
+          ) {
+            widths.set(key, {width, declaredWidth});
+            isChanged = true;
+          }
+        }
+        for (const {key, inlineWidth} of released) {
+          const current = widths.get(key);
+          // A resize key pressed during the drag also takes the column over,
+          // and the width it recorded stays. The browser rounds the inline
+          // width it gives back, so the two can differ by a fraction.
+          if (
+            current != null &&
+            !(Math.abs(current.width - inlineWidth) < 0.01)
+          ) {
+            widths.delete(key);
+            isChanged = true;
+          }
+        }
+        if (widths.size === 0) {
+          return null;
+        }
+
+        const resized = new Map(prev?.resized);
+        for (const {key, width, isReported} of resizedColumns) {
+          resized.set(key, {
+            unsaved: withResizedWidth(resized.get(key)?.unsaved, width),
+            isReported,
+          });
+        }
+        return {
+          widths: prev == null || isChanged ? widths : prev.widths,
+          savedWidths: prev?.savedWidths ?? savedWidths,
+          resized,
+        };
+      });
+    },
+    [],
+  );
+  // Ends a stale hold in the same render that makes it stale, so a later
+  // render cannot bring it back.
+  const currentHold =
+    lockedHold && resolveLockedHold(lockedHold, columns, columnWidths ?? {});
+  if (currentHold !== lockedHold) {
+    setLockedHold(currentHold);
+  }
+  const lockedWidths = currentHold?.widths;
 
   // Central list of resizable columns — filters out non-resizable columns
   // (e.g. selection checkbox) once so that all index-based logic (neighbor
@@ -1116,7 +1428,22 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
         column: TableColumn<T>,
       ): HeaderCellRenderProps {
         if (column.resizable === false) {
-          return props;
+          const held = lockedWidths?.get(column.key);
+          // A width the app declares after the resize replaces the held one.
+          if (
+            held == null ||
+            column.width?.type !== 'pixel' ||
+            column.width.value !== held.declaredWidth
+          ) {
+            return props;
+          }
+          return {
+            ...props,
+            htmlProps: {
+              ...props.htmlProps,
+              style: {...props.htmlProps.style, width: `${held.width}px`},
+            },
+          };
         }
 
         const overrideWidth = columnWidths?.[column.key];
@@ -1186,6 +1513,7 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
             dragStateRef={dragStateRef}
             isDraggingRef={isDraggingRef}
             tableRef={tableRef}
+            onLockedColumnsHeld={handleLockedColumnsHeld}
           />
         );
 
@@ -1212,6 +1540,8 @@ export function useTableColumnResize<T extends Record<string, unknown>>(
       resizableColumns,
       measureRef,
       attachScrollGate,
+      lockedWidths,
+      handleLockedColumnsHeld,
     ],
   );
 }
