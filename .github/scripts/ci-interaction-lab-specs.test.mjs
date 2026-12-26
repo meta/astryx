@@ -143,7 +143,10 @@ describe('a Lab-only change that edits an interaction spec', () => {
         CHANGED_FILES: '',
       });
       expect(result.status, result.stderr).toBe(0);
-      const nodes = calls.filter(call => call[0] === 'node');
+      // The planner also writes its selection out with `node -e`.
+      const nodes = calls.filter(
+        call => call[0] === 'node' && call[1] !== '-e',
+      );
       expect(nodes.map(call => call[2])).toEqual(['legs']);
       expect(nodes[0].slice(-2)).toEqual(['--', SPEC]);
       expect(
@@ -155,7 +158,9 @@ describe('a Lab-only change that edits an interaction spec', () => {
       // Without the list, it selects as before.
       const plain = runScript(counted.run, {LAB_SPECS: '', CHANGED_FILES: ''});
       expect(
-        plain.calls.filter(call => call[0] === 'node').map(call => call[2]),
+        plain.calls
+          .filter(call => call[0] === 'node' && call[1] !== '-e')
+          .map(call => call[2]),
       ).toEqual(['select']);
     }
   });

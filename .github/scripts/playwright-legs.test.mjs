@@ -26,6 +26,7 @@ import {
   RECORDED_SPECS,
   recordLog,
   selectProofs,
+  motionSpecs,
   testsReader,
   storyScopeFor,
 } from './playwright-legs.mjs';
@@ -723,6 +724,7 @@ describe('the interaction leg count job in ci.yml', () => {
       chromium: '${{ steps.matrix.outputs.chromium }}',
       webkit: '${{ steps.matrix.outputs.webkit }}',
       chromium_specs: '${{ steps.select-chromium.outputs.specs }}',
+      webkit_specs: '${{ steps.count-webkit.outputs.specs }}',
     });
   });
 
@@ -757,10 +759,18 @@ describe('the interaction leg count job in ci.yml', () => {
       expect(mine.if).toBe(`steps.scope-${lane.key}.outputs.applies == 'true'`);
       // A failed count falls back to ten legs that each decide for themselves.
       expect(mine['continue-on-error']).toBe(true);
-      // Each leg reads the Chromium selection from this job's output.
+      // Each leg reads the Chromium selection from this job's output, and
+      // the WebKit selection this step makes.
+      const theirEnv = {...(theirs.env ?? {})};
+      if (lane.key === 'webkit') {
+        expect(theirEnv.WEBKIT_SPECS).toBe(
+          '${{ needs.interaction-legs.outputs.webkit_specs }}',
+        );
+        delete theirEnv.WEBKIT_SPECS;
+      }
       expect(mine.env ?? {}).toEqual(
         JSON.parse(
-          JSON.stringify(theirs.env ?? {})
+          JSON.stringify(theirEnv)
             .replaceAll('steps.scope.', `steps.scope-${lane.key}.`)
             .replaceAll(
               'needs.interaction-legs.outputs.chromium_specs',
@@ -768,7 +778,15 @@ describe('the interaction leg count job in ci.yml', () => {
             ),
         ),
       );
-      expect(mine.run).toBe(theirs.run.replaceAll('${{ matrix.leg }}', '1'));
+      const leg1 = theirs.run.replaceAll('${{ matrix.leg }}', '1');
+      if (lane.key === 'webkit') {
+        // The WebKit legs count from the list this step selects, with the
+        // same count command.
+        const counting = run => run.slice(run.indexOf('mapfile -t SELECTED'));
+        expect(counting(mine.run)).toBe(counting(leg1));
+      } else {
+        expect(mine.run).toBe(leg1);
+      }
       expect(theirs.run).toContain('--max-legs 10');
     });
   }
@@ -1003,7 +1021,7 @@ describe('the interaction proof legs in ci.yml', () => {
       webkitTimes,
       changed = gestureChange,
       unrecorded = [],
-      {deleted = [], sources = {}, perTest, env = {}} = {},
+      {deleted = [], sources = {}, perTest, env = {}, run = count.run} = {},
     ) {
       // The real path: the planner runs only when invoked as its own file.
       const dir = fs.realpathSync(
@@ -1062,18 +1080,19 @@ describe('the interaction proof legs in ci.yml', () => {
         if (list)
           fs.writeFileSync(list, changed.map(file => `${file}\n`).join(''));
         const output = path.join(dir, 'output.txt');
-        execFileSync(
+        const log = execFileSync(
           'bash',
           [
             '-e',
             '-c',
-            count.run
+            run
               .replaceAll('${{ matrix.leg }}', String(leg))
               .replaceAll('${{ strategy.job-total }}', '6'),
           ],
           {
             cwd: dir,
             encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
             env: {
               ...process.env,
               RUNNER_TEMP: dir,
@@ -1092,6 +1111,14 @@ describe('the interaction proof legs in ci.yml', () => {
             .split('\n')
             .map(line => line.split('=')),
         );
+        // The selection the plan step reads, and what the step printed.
+        const selectedFile = path.join(dir, 'interaction-legs/selected.txt');
+        Object.defineProperty(result, 'selected', {
+          value: fs.existsSync(selectedFile)
+            ? fs.readFileSync(selectedFile, 'utf8').split('\n').filter(Boolean)
+            : [],
+        });
+        Object.defineProperty(result, 'log', {value: log});
         // The counts the plan step reads after the head checkout.
         const testsFile = path.join(dir, 'interaction-legs/tests.json');
         if (fs.existsSync(testsFile))
@@ -1103,6 +1130,76 @@ describe('the interaction proof legs in ci.yml', () => {
         fs.rmSync(dir, {recursive: true, force: true});
       }
     }
+
+    // Three specs that need three legs, and a motion change.
+    const planTimes = {
+      'internal/interaction-harness/src/harness.interaction.browser.spec.ts': 500,
+      'packages/core/src/gestures/__tests__/browser/gestures.interaction.browser.spec.ts': 500,
+      'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts': 500,
+    };
+    const motionChange = ['packages/core/src/motion/animator.ts'];
+
+    it('every leg plans the one selection interaction-legs made, so each spec lands in exactly one leg', () => {
+      // With the motion graph: the planner's selection holds Switch's proof,
+      // which the lane's own paths do not.
+      const graphPlan = Object.keys(planTimes);
+      // Under the fallback: the lane's own paths only.
+      const fallbackPlan = job.env.WEBKIT_SPEC_PATHS.split(' ');
+      for (const plan of [graphPlan, fallbackPlan]) {
+        const env = {WEBKIT_SPECS: JSON.stringify(plan)};
+        // The spec files the plan names: a path filter names every file under it.
+        const files = Object.keys(planTimes).filter(file =>
+          plan.some(entry => file.includes(entry)),
+        );
+        const first = countFor(1, planTimes, motionChange, [], {env});
+        const legs = Number(first.count);
+        expect(legs, plan.join(' ')).toBeGreaterThanOrEqual(1);
+        const shares = [];
+        for (let leg = 1; leg <= legs; leg++) {
+          const result = countFor(leg, planTimes, motionChange, [], {env});
+          // Each leg reads the same list and counts the same legs.
+          expect(result.selected).toEqual(plan);
+          expect(result.count).toBe(String(legs));
+          // A leg fetches nothing and selects nothing of its own.
+          expect(result.log).not.toContain('Motion specs not planned');
+          shares.push(planLegs(files, planTimes, legs)[leg - 1].files);
+        }
+        const all = shares.flat();
+        expect(new Set(all).size).toBe(all.length);
+        expect(new Set(all)).toEqual(new Set(files));
+      }
+      expect(
+        Number(
+          countFor(1, planTimes, motionChange, [], {
+            env: {WEBKIT_SPECS: JSON.stringify(graphPlan)},
+          }).count,
+        ),
+      ).toBe(3);
+    });
+
+    it("the planner falls back to the lane's own paths, with a warning, when it cannot fetch the sources", () => {
+      const planner = step(
+        ci.jobs['interaction-legs'],
+        'Count the WebKit legs',
+      );
+      // This scope checkout is not sparse and holds no package sources, so
+      // the fetch fails, as a network failure would.
+      const result = countFor(1, planTimes, motionChange, [], {
+        run: planner.run,
+      });
+      expect(result.log).toContain(
+        '::warning title=Motion specs not planned::',
+      );
+      expect(JSON.parse(result.specs)).toEqual(
+        job.env.WEBKIT_SPEC_PATHS.split(' '),
+      );
+      // Every leg then plans that same fallback list.
+      expect(
+        countFor(2, planTimes, motionChange, [], {
+          env: {WEBKIT_SPECS: result.specs},
+        }).selected,
+      ).toEqual(JSON.parse(result.specs));
+    });
 
     it("decides the WebKit scope only for the release tooling's interaction-check/ pull request", () => {
       expect(job.env.WEBKIT_RELEASE_CHECK).toBe(
@@ -1829,6 +1926,124 @@ describe('what a WebKit run covers for a change', () => {
     expect(
       folderSpecs(listed, ['packages/core/src/DateInput/DateInput.tsx']),
     ).not.toContain('packages/core/src/DateInput/DateInput.tsx');
+  });
+});
+
+describe('what a WebKit run covers for a motion change', () => {
+  const listed = [
+    'packages/core/src/motion/animator.ts',
+    'packages/core/src/hooks/useLateLift.ts',
+    'packages/core/src/Switch/Switch.tsx',
+    'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    'packages/core/src/Slider/Slider.tsx',
+    'packages/core/src/Slider/__tests__/SliderTouch.interaction.browser.spec.ts',
+    'packages/core/src/Form/Form.tsx',
+    'packages/core/src/Form/__tests__/Form.interaction.browser.spec.ts',
+    'packages/core/src/DateInput/DateInput.tsx',
+    'packages/core/src/DateInput/__tests__/DateInputWheel.interaction.browser.spec.ts',
+  ];
+  // Switch reaches the animator through a shared hook, and Slider imports it
+  // itself. Form renders Switch, and DateInput uses no motion code.
+  const importers = new Map([
+    [
+      'packages/core/src/motion/animator.ts',
+      new Set([
+        'packages/core/src/hooks/useLateLift.ts',
+        'packages/core/src/Slider/Slider.tsx',
+      ]),
+    ],
+    [
+      'packages/core/src/hooks/useLateLift.ts',
+      new Set(['packages/core/src/Switch/Switch.tsx']),
+    ],
+    [
+      'packages/core/src/Switch/Switch.tsx',
+      new Set(['packages/core/src/Form/Form.tsx']),
+    ],
+  ]);
+  const shared = /^packages\/core\/src\/motion\//;
+  const filters = ['packages/core/src/motion/__tests__/animator.interaction'];
+  const select = (changed, graph = importers) =>
+    selectProofs({listed, changed, shared, filters, importers: graph});
+
+  it('runs the spec of every component whose own code reaches the changed motion file', () => {
+    expect(select(['packages/core/src/motion/animator.ts'])).toEqual([
+      ...filters,
+      'packages/core/src/Slider/__tests__/SliderTouch.interaction.browser.spec.ts',
+      'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    ]);
+  });
+
+  it('leaves out a component that only renders one that does, and one with no motion code', () => {
+    const selected = select(['packages/core/src/motion/animator.ts']);
+    expect(selected).not.toContain(
+      'packages/core/src/Form/__tests__/Form.interaction.browser.spec.ts',
+    );
+    expect(selected).not.toContain(
+      'packages/core/src/DateInput/__tests__/DateInputWheel.interaction.browser.spec.ts',
+    );
+  });
+
+  it("runs only the lane's own paths for a motion test, or without the import graph", () => {
+    expect(
+      select(['packages/core/src/motion/__tests__/animator.test.ts']),
+    ).toEqual(filters);
+    expect(select(['packages/core/src/motion/animator.ts'], null)).toEqual(
+      filters,
+    );
+  });
+
+  it("selects Switch's proof for an animator change on this repository", () => {
+    const tree = execFileSync('git', ['-C', root, 'ls-files'], {
+      maxBuffer: 1 << 28,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+    expect(
+      motionSpecs({
+        listed: tree,
+        changed: ['packages/core/src/motion/animator.ts'],
+        importers: importerGraph(root),
+      }),
+    ).toContain(
+      'packages/core/src/Switch/__tests__/Switch.interaction.browser.spec.ts',
+    );
+  });
+});
+
+describe('one WebKit plan for every leg in ci.yml', () => {
+  const planner = step(ci.jobs['interaction-legs'], 'Count the WebKit legs');
+  const leg = step(
+    ci.jobs['pr-interaction-webkit'],
+    "Count this run's WebKit legs",
+  );
+
+  it('the planner follows a motion change to its components', () => {
+    // The graph needs the packages' sources, which the scope checkout
+    // leaves out until a change asks for them.
+    expect(planner.run).toContain(
+      'git -C .test-scope sparse-checkout add "${SOURCES[@]}"',
+    );
+    expect(planner.run).toContain('--root .test-scope');
+    // A failed source fetch says so, and the one plan keeps the lane's paths.
+    expect(planner.run).toMatch(
+      /if git -C \.test-scope sparse-checkout add "\$\{SOURCES\[@\]\}"; then[\s\S]*else\s+echo "::warning title=Motion specs not planned::/,
+    );
+  });
+
+  it('passes its selection to every leg', () => {
+    expect(ci.jobs['interaction-legs'].outputs.webkit_specs).toBe(
+      '${{ steps.count-webkit.outputs.specs }}',
+    );
+    expect(leg.env.WEBKIT_SPECS).toBe(
+      '${{ needs.interaction-legs.outputs.webkit_specs }}',
+    );
+  });
+
+  it('a leg fetches no sources and reads no import graph', () => {
+    expect(leg.run).not.toContain('sparse-checkout');
+    expect(leg.run).not.toContain('--root');
   });
 });
 

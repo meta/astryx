@@ -4744,8 +4744,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -4756,6 +4757,8 @@ jobs:
       chromium: ${{ steps.matrix.outputs.chromium }}
       webkit: ${{ steps.matrix.outputs.webkit }}
       chromium_specs: ${{ steps.select-chromium.outputs.specs }}
+      # The one WebKit selection every WebKit leg plans from (a JSON list).
+      webkit_specs: ${{ steps.count-webkit.outputs.specs }}
       # Whether pr-firefox-hover runs (true when the scope cannot be decided).
       firefox: ${{ steps.scope-firefox.outputs.applies }}
     steps:
@@ -4952,12 +4955,26 @@ jobs:
           if [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
+            # A motion change also runs the specs of the components whose code
+            # reaches it, which the import graph finds in the packages' sources.
+            ROOT=()
+            if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
+              mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
+              if git -C .test-scope sparse-checkout add "${SOURCES[@]}"; then
+                ROOT=(--root .test-scope)
+              else
+                echo "::warning title=Motion specs not planned::The package sources could not be fetched, so a motion change runs only this lane's own paths here."
+              fi
+            fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
-              "${CHANGED[@]}" \
+              "${CHANGED[@]}" "${ROOT[@]}" \
               --shared "$WEBKIT_SHARED_PATHS" \
               -- "${SPEC_PATHS[@]}" > "$selected"
           fi
+          # Every WebKit leg plans from this one list, so the legs split the
+          # same proofs whatever each leg's own checkout could fetch.
+          printf 'specs=%s\n' "$(node -e 'console.log(JSON.stringify(require("node:fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean)))' "$selected")" >> "$GITHUB_OUTPUT"
           if [ ! -s "$selected" ]; then
             echo "No WebKit interaction proof covers this change: it touches no shared touch code, no interaction spec, and no component folder that holds one."
             printf 'count=0\nruns=false\nleg=%s\n' "1" >> "$GITHUB_OUTPUT"
@@ -5406,8 +5423,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -5483,6 +5501,7 @@ jobs:
         env:
           CHANGED_FILES: ${{ steps.scope.outputs.changed_files_path }}
           LAB_SPECS: ${{ steps.scope.outputs.lab_specs_path }}
+          WEBKIT_SPECS: ${{ needs.interaction-legs.outputs.webkit_specs }}
         run: |
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then SPEC_PATHS=(packages/ internal/); else read -ra SPEC_PATHS <<< "$WEBKIT_SPEC_PATHS"; fi
           # With every spec planned, the changed files add nothing. Leave them
@@ -5491,8 +5510,14 @@ jobs:
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then CHANGED=(); fi
           git -C .test-scope ls-tree -r --name-only HEAD > "$RUNNER_TEMP/interaction-legs/listed.txt"
           selected="$RUNNER_TEMP/interaction-legs/selected.txt"
+          # Every leg plans the one selection interaction-legs made, so the
+          # legs split the same proofs. Without it (its count failed, or a
+          # workflow run without that output), each leg selects the lane's own
+          # paths as before; no leg fetches sources or reads the import graph.
+          if [ -n "${WEBKIT_SPECS:-}" ] && node -e 'for (const file of JSON.parse(process.env.WEBKIT_SPECS)) console.log(file)' > "$selected"; then
+            echo "WebKit selection from interaction-legs: $(wc -l < "$selected" | tr -d ' ') entries."
           # A Lab-only change runs only the interaction specs it edits.
-          if [ -n "${LAB_SPECS:-}" ]; then
+          elif [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
