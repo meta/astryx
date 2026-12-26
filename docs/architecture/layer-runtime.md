@@ -1033,7 +1033,12 @@ it on the surface inside the layer and run no layout while it plays.
   a touch lifts (`module:ChartTooltip/touchInput`): Charts supplies the plot as
   the inside boundary and its shadow root, and closes on an outside pan. The
   watch stays internal under `spec:AST-017` FR21; there is no public Layer
-  export and no product compatibility promise.
+  export and no product compatibility promise. The internal entry
+  `@astryxdesign/core/internal/flat-tree` gives the charts package
+  `parentAcrossShadow`, `containsAlongFlatTree` and the cross-window node
+  checks `isNode`, `isDocument` and `isShadowRoot` for its kept touch
+  selection (`module:ChartTooltip/touchInput`); it stays internal under
+  `spec:AST-017` FR21.
 - `DropdownMenuContext` and `DropdownMenuSubMenu` own the current local
   menu-cascade parent-close chain.
 - Dialog families own native modal/backdrop presentation and their local channel
