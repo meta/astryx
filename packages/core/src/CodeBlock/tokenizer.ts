@@ -341,8 +341,10 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           // A # inside a word, as in a URL fragment, starts no comment.
           {type: 'comment', regex: /(?<!\S)#[^\n]*/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A quote inside a plain scalar is text, as in "don't". In single
+          // quotes, '' is the only escape.
+          {type: 'string', regex: /(?<![^\s[{,:])"(?:[^"\\]|\\.)*"/},
+          {type: 'string', regex: /(?<![^\s[{,:])'(?:[^']|'')*'/},
           {type: 'constant', regex: /\b(true|false|yes|no|on|off|null|~)\b/i},
           {type: 'variable', regex: /[&*][\w]+/},
           {type: 'type', regex: /!!\w+/},

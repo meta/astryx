@@ -113,6 +113,23 @@ describe('tokenize', () => {
     },
   );
 
+  it('starts no YAML string at a quote inside a plain scalar', () => {
+    const code = "a: don't\nb: 'it''s'\nc: it's\nd: 'C:\\\\'\ne: ['x',\"y\"]";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'yaml').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([
+      [],
+      ["'it''s'"],
+      [],
+      ["'C:\\\\'"],
+      ["'x'", '"y"'],
+    ]);
+  });
+
   it('handles trailing newline', () => {
     const code = 'const x = 1;\n';
     const result = tokenize(code, 'typescript');
