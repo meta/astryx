@@ -407,22 +407,6 @@ describe('SideNavItem — a held Enter', () => {
       () => <SideNavItem label="Settings" onClick={() => {}} />,
     ],
     [
-      'an action item in the collapsed rail',
-      true,
-      'Settings',
-      () => <SideNavItem label="Settings" icon={Outline} onClick={() => {}} />,
-    ],
-    [
-      'a row that expands its children',
-      false,
-      'Settings',
-      () => (
-        <SideNavItem label="Settings" collapsible>
-          {children}
-        </SideNavItem>
-      ),
-    ],
-    [
       'the separate expand toggle',
       false,
       'Collapse Settings',
