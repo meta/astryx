@@ -34,7 +34,7 @@ export interface CssWeightDrawing {
   fixed: string;
   /** Ink that takes the outline. */
   weighted: string;
-  /** Fits the drawing in the frame at the size, after the outline. */
+  /** Fits the drawing, with its widest outline, in the frame at the size. */
   matrix: string | undefined;
   /** The widest outline, in units, before a gap or counter closes. */
   maxOutline: number;
@@ -72,8 +72,7 @@ export function cssWeightDrawing(
   }
   const lightest = drawGlyph(source, {size, weight: LIGHTEST});
   const heaviest = drawGlyph(source, {size, weight: HEAVIEST});
-  const drawn = drawGlyph(source, {size});
-  const matrix = fitMatrix(fitGlyph(masterBounds(drawn.master), size));
+  const matrix = fitMatrix(fitGlyph(masterBounds(heaviest.master), size));
   const {surfaces} = lightest.master;
   // A glyph made only of dots changes weight.
   const isFixed = surfaces.every(isDot) ? () => false : isDot;

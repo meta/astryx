@@ -39,10 +39,6 @@ export function WeightFont() {
 }
 
 const styles = stylex.create({
-  // A heavy outline can pass the frame by a quarter of a pixel.
-  frame: {
-    overflow: 'visible',
-  },
   weight: (fontWeight: number | string) => ({
     fontWeight,
   }),
@@ -64,15 +60,11 @@ const styles = stylex.create({
 export function weightStyle(
   weight: 'inherit' | number | TopoiconTextType,
 ): StyleXStyles {
-  if (weight === 'inherit') {
-    return styles.frame;
-  }
-  return [
-    styles.frame,
-    styles.weight(
-      typeof weight === 'number' ? weight : `var(--text-${weight}-weight)`,
-    ),
-  ];
+  return weight === 'inherit'
+    ? null
+    : styles.weight(
+        typeof weight === 'number' ? weight : `var(--text-${weight}-weight)`,
+      );
 }
 
 /** Props of the group whose ink takes the outline. */

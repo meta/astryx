@@ -14,9 +14,11 @@ import {readSvgMarkup} from './glyphComponent';
 import {isTopoiconGlyph, topoiconGlyphs} from './glyphs';
 import {topoiconStarterGlyphs as glyphs} from './starterGlyphs';
 import {cssWeightDrawing} from '../topoicon/generate/cssWeight';
+import {applyMatrixToLoop} from '../topoicon/generate/geometry';
 import {mono, standard, withAxis} from '../topoicon/generate/iconSet';
 import {
   drawGlyph,
+  masterBounds,
   selectGlyph,
   type SourceIcon,
 } from '../topoicon/generate/renderer';
@@ -344,6 +346,56 @@ describe('cssWeightDrawing', () => {
       }
     },
   );
+
+  it('keeps the widest outline of every variant inside the frame', () => {
+    const square = (inset: number): Array<[number, number]> => [
+      [inset, inset],
+      [24 - inset, inset],
+      [24 - inset, 24 - inset],
+      [inset, 24 - inset],
+    ];
+    const edgeToEdge = {
+      ...bell,
+      name: 'edge-to-edge',
+      variants: {
+        outline: {
+          critical: {
+            delta_max_u: 0.9,
+            delta_vis_u: 0.5,
+            delta_predicted_u: 0,
+            delta_binding: null,
+            deaths: [],
+          },
+          surfaces: [{outer: square(0), holes: [square(2).reverse()]}],
+        },
+      },
+    } as unknown as typeof bell;
+    for (const glyph of [...Object.values(glyphs), edgeToEdge]) {
+      for (const variant of Object.keys(glyph!.variants)) {
+        for (const size of [12, 16, 20, 24]) {
+          const drawing = cssWeightDrawing(glyph!, variant, size);
+          if (drawing === null) {
+            continue;
+          }
+          const lightest = drawGlyph(
+            selectGlyph(glyph as SourceIcon, variant),
+            {size, weight: -0.25},
+          );
+          const [x0, y0, x1, y1] = masterBounds(lightest.master);
+          const half = drawing.maxOutline / 2;
+          const matrix = drawing.matrix?.match(/-?[\d.]+/g)?.map(Number);
+          const corners: Array<[number, number]> = [
+            [x0 - half, y0 - half],
+            [x1 + half, y1 + half],
+          ];
+          const fitted = matrix ? applyMatrixToLoop(corners, matrix) : corners;
+          const name = `${glyph!.name} ${variant} at ${size}px`;
+          expect(Math.min(...fitted.flat()), name).toBeGreaterThan(-0.005);
+          expect(Math.max(...fitted.flat()), name).toBeLessThan(24.005);
+        }
+      }
+    }
+  });
 
   it('has no drawing for a filled glyph or a glyph drawn per weight', () => {
     expect(cssWeightDrawing(heart, 'filled', 24)).toBeNull();

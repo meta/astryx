@@ -215,9 +215,9 @@ invariant says otherwise.
   edge lands on a whole pixel, and the far edge moves at most a quarter
   pixel so it does not end in a sliver. A fit below 0.92 is reported so the
   drawn master ships instead. No generated variant leaves the frame.
-  A drawing whose weight CSS sets is fitted once, at weight 500. Below 24px, a
-  heavier outline passes the frame by at most a quarter of a pixel, and the
-  `<svg>` does not clip it.
+  A drawing whose weight CSS sets is fitted once, with its widest outline, so
+  no weight passes the frame. The pixel grid aligns the edge of that outline;
+  the edge of a lighter weight can end between pixels.
 - **INV15 — Modifiers.** Slash, badge, plus, minus, check and x apply to any
   glyph. Level needs a cavity (a hole) and reports an error for a glyph
   without one. The level fill follows the drawn cavity, after the live
