@@ -111,8 +111,8 @@ depends only on runtimes it can maintain.
   announcements). It is the same on every platform that offers the component.
   - A platform honors a prop when the prop behaves the way core already defines
     for that platform's input type. `tooltip` stays in the core: core defines
-    what a tooltip does where there is no hover (Tooltip `touchTrigger`), and a
-    touch platform behaves that way.
+    what every platform's tooltip does where there is no hover, and which touch
+    behavior is the web's own way (`component:Tooltip` PF1, PF2).
   - A prop leaves the core only when a platform that offers the component cannot
     match core's defined behavior for its input type. Such a prop belongs to the
     contracts of the platforms that can (web, iOS, macOS, Android, Windows), and
