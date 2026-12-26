@@ -45,8 +45,9 @@ values read, for example
 data table that screen reader users hear both show that text. A revenue chart
 does not announce `152300` while its tooltip says `$152K`, and a missing value
 reads the same on both surfaces. Without a declared format, axis ticks, the
-tooltip, and the table share one default text; the ticks of a time axis read
-dates instead (FR17).
+tooltip, and the table share one default text. On a time axis, the ticks read
+dates instead (FR17), and so does the default text of an instant x in the
+tooltip heading and the table (FR22); series values keep the shared default.
 
 ## Non-goals
 
@@ -61,8 +62,8 @@ dates instead (FR17).
   value's own text.
 - Locale-aware default text, such as grouped numbers or localized dates, for a
   present value that has no declared format. That default is outside this
-  record and keeps FR9's output. A tick on a time axis is the one exception
-  (FR17).
+  record and keeps FR9's output. The exceptions are a tick on a time axis
+  (FR17) and an x value on a time axis (FR22).
 - The accessible name of the chart image, which uses series labels and never
   values.
 - Value formats for the WebGL marks (`dotGL`, `dotGLInteractive`, `heatmapGL`,
@@ -150,7 +151,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   value follows the same rules with `formatXValue`.
 - **FR9 — No format means unchanged text for present values.** A series
   without `formatValue` and a chart without `formatXValue` render
-  `String(value)` for present values.
+  `String(value)` for present values, except an x value on a time axis
+  (FR22).
 - **FR10 — Formatting is display only.** Formats never change scales, domains,
   layout, hover selection, colors, or the raw values that render callbacks
   receive. One exception: on a category axis, the tick text that
@@ -265,7 +267,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
     one, plus the time fields of its granularity. The context rule does not
     apply; the repeated wall time rule does.
   - Density: a supplied `formatTick` is called at most once per generated tick in each axis fit. The calendar interval and edge rules of `module:Chart/timeScale` FR9 apply. Default context depends on the retained ticks in ascending time, even on a reversed axis. The fit accounts for the final wording, including context, offset and explicit truncation. The visible labels do not overlap within the estimate. Granularity follows the generated step, not the surviving label interval. No label fit changes scale, grid instants, pointer lookup, table headings or bar width. A default or custom tick may be omitted without dropping data. A shortened visible tick retains its unshortened text under `module:Chart/timeScale` FR9.
-  - `truncate` applies once to the final wording. Tooltip and table keep FR9 of this system spec. Other axes keep FR13 and FR15.
+  - `truncate` applies once to the final wording. The tooltip heading and the table's x text follow FR22, and their values keep FR9. Other axes keep FR13 and FR15.
 - **FR18 — A value that reads as zero has no minus sign.** `compactNumber`,
   `percent`, and the functions that `currency()` and `fullNumber()` return
   show no minus sign when a negative value rounds to zero at the digits that
@@ -322,6 +324,52 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   and row headers. Counts are numbers in the active locale. The words around
   them come from the message catalog.
 
+- **FR22 — A time axis reads x values as dates by default.** On a time axis
+  (`module:Chart/timeScale`) without `formatXValue`, the tooltip heading, the
+  hidden table's row headers and the summary's places (FR21) show each present
+  x that reads as an instant (`module:Chart/xPlacement` FR1, inside the Date
+  range of `module:Chart/timeScale` FR2) as date text. The text is the output
+  of `Intl.DateTimeFormat` for the provider locale and calendar (FR4) and the
+  axis timezone (`module:Chart/timeScale` FR5), with the locale's resolved
+  hour cycle, which Chart does not override. The summary's places use the
+  same text as the row headers.
+  - Granularity comes from the civil wall-clock date and time of every instant
+    x of the chart's data in the axis timezone, whatever the tick step and the
+    provider calendar: year when every such x falls at the start of a
+    Gregorian year, month when every one falls at the start of a month, and
+    day when every one falls at midnight. Otherwise it is minute, second or
+    millisecond: the finest unit in which any such x has a nonzero value.
+  - Fields and widths: every x shows `year: 'numeric'`. Month granularity adds
+    `month: 'short'`; day granularity adds `month: 'short'` and
+    `day: 'numeric'`; minute granularity adds the day fields, `hour: 'numeric'`
+    and `minute: '2-digit'`; second granularity adds `second: '2-digit'`; and
+    millisecond granularity adds `fractionalSecondDigits: 3`. Every x of a
+    chart shows the same fields, apart from the offset of a repeated wall
+    time, so in `en-US` a daily series reads `Jun 1, 2026`.
+  - Era: under the `gregory` provider calendar, when any instant x falls in a
+    year before 1, every x also shows `era: 'short'`.
+  - Repeated wall time: an x whose calendar date and wall-clock time in the
+    axis timezone equal those of another x at a different instant also shows
+    `timeZoneName: 'shortOffset'`, such as `GMT-7`.
+  - Other calendars: under a provider calendar other than `gregory`, every x
+    shows `year: 'numeric'`, `month: 'short'` and `day: 'numeric'` in that
+    calendar, with the era where the locale shows one, plus the time fields
+    of its granularity.
+  - Any other present x reads `String(value)` (FR9): Chart parses no date
+    strings, and only a value that `module:Chart/xPlacement` FR1 converts to
+    an instant in the Date range reads as a date. An empty x reads FR8's
+    default text. A `formatXValue` replaces this default on every surface,
+    and its result follows FR8: `null` or `undefined` reads FR8's default
+    text, and a returned string, the empty string included, reads as given.
+    A custom tooltip `render` receives the raw x.
+  - FR22 gap: under the viewer's local timezone, the default text depends on
+    the timezone of the host that renders it. A chart that renders its hidden
+    table before it measures its width, such as one with a start or end
+    legend, can therefore render server text that differs from the client's
+    for the same provider values, which FR4 forbids. For example, the epoch
+    x `1780272000000` in `en-US` reads `Jun 2026` on a UTC server and
+    `May 31, 2026, 5:00 PM` in Los Angeles. OQ1 holds the decision.
+
 ### Platform support
 
 - Supported feature/engine floor: the `Intl` and `Temporal` support that
@@ -355,6 +403,9 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   `fullNumber()` (FR19).
 - The number built-ins defer a blank string or a boolean to the chart's
   default text (FR20).
+- On a time axis without `formatXValue`, Chart's tooltip heading, hidden
+  table row headers and summary places read x as dates (FR22), and the `Chart`
+  and `ChartTooltip` consumer docs say so.
 
 ## Verification
 
@@ -377,6 +428,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 | FR19     | `currency()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test with a full-amount `formatValue` beside a compact `formatTick`                                                                           | `1234567`, `1234.5`, `-1234.5`, `999.9996`, and an amount that rounds to zero; each fraction-digit option alone and both; options that `Intl.NumberFormat` rejects, at the factory call; `de-DE` and `fr-FR` call-time locales; no options, a locale string, and `compact` set to `true`; `null`, `NaN`, and non-numeric text                                                                                                                                                                                                                                                                                                                                    | the full form shows compact notation, loses a group separator, rounds other than the options say, or puts the sign after the symbol; rejected options pass or fail only at format time; the compact default or a locale string call changes output; or an unsupported option key, or a fraction-digit option without `compact: false`, type-checks                                                                                            |
 | FR20     | Built-in formatter unit tests with literal `en-US` text; a `Chart` test with the expected phrase read from the catalog                                                                                                                                           | `''`, `' '`, a tab, a non-breaking space, `true`, and `false` into `compactNumber`, `percent`, `currency('$')`, and `fullNumber()`; `0`, `'0'`, `'1234'`, `new Boolean(true)`, `[5]`, and a `BigInt` beyond `Number.MAX_SAFE_INTEGER`; `shortDate` and `monthYear` with `''` and `true`; a chart row with a blank and a boolean value under a built-in format, in the tooltip and the data table                                                                                                                                                                                                                                                                 | a blank string or a boolean reads digits; `0`, `'0'`, a non-blank string, a boxed value, or an array reads the default text; or the output of `shortDate` or `monthYear` changes                                                                                                                                                                                                                                                              |
 | FR21     | `Chart` accessibility tests under an `InternationalizationProvider`: expected text written by hand from known inputs and literal formatter output, plus a check that each summary value equals the replaced table's cell text for the same point                 | a series-level `formatValue`; two series that read one key with different formatters; a WebGL dot series; a heatmap; `en-US` and one other locale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | a summary value or place that differs from the hand-written text, or from the table's text for the same point, fails                                                                                                                                                                                                                                                                                                                          |
+| FR22     | `ChartTooltip` and `Chart` accessibility tests with expected strings from platform `Intl`, under two process timezones                                                                                                                                           | each granularity; an epoch-millisecond x; a non-instant x; a UTC axis with `Date`s at UTC midnight; a repeated hour when daylight saving time ends; a `persian` provider calendar; a `formatXValue`, including one that returns `null`; a custom `render`; the summary above 100 cells; a chart with a start or end legend and an epoch-number x rendered on the server in one process timezone and read on the client in another, with a UTC axis as the control                                                                                                                                                                                                | an x that shows a field its granularity does not name or omits one it names, reads in another timezone or calendar, differs between the tooltip, the table and the summary, shows no offset on a repeated wall time, or replaces a `formatXValue` result, fails                                                                                                                                                                               |
 
 ## Decision log
 
@@ -462,13 +514,14 @@ Rejected: built-ins return `String(value)`, because the surfaces would show
 A person who reads `2019` in the tooltip reads `2019` on the axis, not
 `2,019`. Without a declared format, ticks, tooltip rows, and table cells show
 `String(value)` from one shared default (FR9, FR13); a tick on a time axis
-reads dates instead (FR17, DEC-10). The d3 ticks are clean
+reads dates instead (FR17, DEC-10), and so does the default text of an instant
+x on a time axis in the tooltip heading and the table (FR22, DEC-14). The d3 ticks are clean
 decimals, so the raw default shows no floating-point noise. A very small value
 reads in exponent form, such as `5e-7`, the same on every surface. An
 explicit `formatTick` still gives short axis labels beside exact values
 (DEC-2).
 
-Rejected: locale-aware defaults, because they group years as `2,025`.
+Rejected: locale-aware defaults for numbers, because they group years as `2,025`.
 
 ### DEC-7 — Value formats cover the SVG marks
 
@@ -533,7 +586,9 @@ A time axis (`module:Chart/timeScale`) exists to read dates, and
 `Mon Jan 01 2024 00:00:00 GMT-0800`. So a tick on a time axis shows the date
 fields its step needs, in the provider locale and calendar, and adds a larger
 field only where it changes. DEC-6 holds for every other value: numbers,
-tooltip rows and table cells keep `String(value)`. A caller who wants other
+series values in tooltip rows and table cells, and x values off a time axis
+keep `String(value)`; DEC-14 gives an instant x on a time axis its default
+date text. A caller who wants other
 date text sets it on each surface: `formatTick` for the ticks and
 `formatXValue` for the tooltip and the table.
 
@@ -597,6 +652,33 @@ FR2).
 Rejected: making these values empty for every chart (FR8), because that also
 changes charts that use no built-in format.
 
+### DEC-14 — A time axis reads its x values as dates by default
+
+**Reference:** `spec:AST-115/DEC-14`
+**Decider:** pending
+
+On a time axis, x is an instant. `String(value)` reads a `Date` as a long,
+timezone-labelled string in the viewer's local time, and an epoch number as a
+count of milliseconds. Under a UTC axis, that local string can name a different
+day than the axis for the same instant. So without `formatXValue`, the tooltip
+heading, the table's row headers and the summary's places read each instant as
+a date in the axis timezone, with the fields the chart's data needs. They agree
+with each other and with the axis timezone. Series values keep DEC-6.
+
+Rejected: the fields of the tick step, because the table and the summary exist
+without an axis and do not depend on an axis fit.
+
 ## Open questions
 
-None.
+- **OQ1 — First render of the default x text under a local axis.**
+  (`human-design`) How does FR22's default text meet FR4's same server and
+  client text when the axis timezone is the viewer's local timezone and the
+  hidden table renders before Chart measures its width? The candidates:
+  - The table renders on a time axis only after Chart measures its width, as
+    the plot does, so no server render shows the default x text. Server HTML
+    then has no hidden table on a time chart with a start or end legend.
+  - The server and the first client render read the default x text in UTC,
+    and the client then reads it in the viewer's timezone. Text that a reader
+    meets before that switch reads in UTC.
+  - FR4 names the default x text under a local axis as its one exception, and
+    the server and client texts can differ.
