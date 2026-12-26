@@ -17,6 +17,7 @@ import {IconButton} from '@astryxdesign/core/IconButton';
 import {InfoTip} from '@astryxdesign/core/InfoTip';
 import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
+import {List, ListItem} from '@astryxdesign/core/List';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Switch} from '@astryxdesign/core/Switch';
 import {Table, TableBody, TableCell, TableRow} from '@astryxdesign/core/Table';
@@ -935,6 +936,23 @@ export const TouchBesideDisabled: Story = {
         <Link href="#disabled" isDisabled tooltip="Ask an admin to turn it on">
           Disabled link with a reason
         </Link>
+        <div style={{width: 300}}>
+          <List>
+            <ListItem
+              label="Open list row"
+              data-testid="touch-list-row"
+              onClick={() => setCardTaps(count => count + 1)}
+              endContent={
+                <Token
+                  label="Disabled token in a list row"
+                  data-testid="list-token"
+                  isDisabled
+                  onClick={() => {}}
+                />
+              }
+            />
+          </List>
+        </div>
         <output aria-label="Taps">{`Taps ${taps}`}</output>
         <output aria-label="Card taps">{`Card ${cardTaps}`}</output>
       </VStack>

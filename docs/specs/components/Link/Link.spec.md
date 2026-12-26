@@ -171,11 +171,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Design relationships
 
-| Anatomy or state | Design requirement                                        | Representation authority | Hierarchy role | Component contract |
-| ---------------- | --------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
-| Label            | Takes the root's color; underline on hover or always.     | Current source and tests | Prominent      | FR6, FR7           |
-| External icon    | Extra-small trailing icon that inherits the root's color. | Current source and tests | Supporting     | FR3                |
-| Disabled         | Half opacity; no hover, press, or pointer interaction.    | Current source and tests | Supporting     | FR5                |
+| Anatomy or state | Design requirement                                                                  | Representation authority | Hierarchy role | Component contract |
+| ---------------- | ----------------------------------------------------------------------------------- | ------------------------ | -------------- | ------------------ |
+| Label            | Takes the root's color; underline on hover or always.                               | Current source and tests | Prominent      | FR6, FR7           |
+| External icon    | Extra-small trailing icon that inherits the root's color.                           | Current source and tests | Supporting     | FR3                |
+| Disabled         | Half opacity; no hover or press paint; a click or tap lands on it and runs nothing. | Current source and tests | Supporting     | FR5                |
 
 `design:user-states` governs Link's pressed overlay (FR8); no other design record
 governs Link. The root carries the `link` target, which paints the label, the underline, and

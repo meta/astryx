@@ -85,6 +85,7 @@ import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {
   disabledInteractionProps,
   stopDisabledClick,
+  withholdCallerHandlers,
 } from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
@@ -688,7 +689,7 @@ export function Item({
   const LinkComponent = useLinkComponent();
   // A disabled row's anchor has no destination, so no activation path (a
   // screen reader's click, Enter, a link context menu) can navigate
-  // (spec:AST-085 FR2). Like a disabled Link, it keeps the link role and skips
+  //. Like a disabled Link, it keeps the link role and skips
   // the router link component, which may require a live href. The element type
   // then changes with `isDisabled`, so focus follows the swap (FR4).
   const RowAnchor = isDisabled ? 'a' : LinkComponent;
@@ -1069,6 +1070,14 @@ export function Item({
   // A disabled row with an action keeps its click from a clickable card or row
   // around it; a row with none is the surface around it, as when enabled.
   const isDisabledControl = isDisabled && !hasParentRole && isInteractive;
+  // A disabled row with an action runs no caller pointer or mouse handler, as
+  // a disabled Button runs none. Other keys still reach the caller.
+  const callerProps = isDisabledControl
+    ? {
+        ...withholdCallerHandlers(restProps, true),
+        onKeyDown: restProps.onKeyDown,
+      }
+    : restProps;
   const primaryOnClick = isDisabledControl
     ? stopDisabledClick
     : isDelegate
@@ -1125,7 +1134,7 @@ export function Item({
   return (
     <Component
       ref={rootRef as React.Ref<never>}
-      {...restProps}
+      {...callerProps}
       {...swipeHandlers}
       {...linkRootProps}
       // The row's press rule runs in the capture phase. So it still sees a
@@ -1133,7 +1142,7 @@ export function Item({
       {...(isDelegate
         ? {
             onPointerDownCapture: chainEventHandlers(
-              restProps.onPointerDownCapture,
+              callerProps.onPointerDownCapture,
               delegatedOnPointerDown,
             ),
           }

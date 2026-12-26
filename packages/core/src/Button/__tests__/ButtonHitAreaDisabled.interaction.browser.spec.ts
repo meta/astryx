@@ -192,12 +192,10 @@ test.describe('Disabled Tokens and rows under a mouse', () => {
     }
     const surface = await press({x: cardBox.x + 6, y: cardBox.y + 6}, card);
     expect(surface.pressed).not.toBe(surface.hovered);
-    // A clickable ListItem paints its press for any nested control, enabled
-    // or disabled, so it is not checked here.
     for (const [target, container] of [
       [root.getByTestId('card-token').locator('svg').first(), card],
       [root.getByTestId('card-row').locator('svg').first(), card],
-      [root.getByTestId('table-token'), root.getByTestId('touch-table-row')],
+      [root.getByTestId('list-token'), root.getByTestId('touch-list-row')],
     ] as const) {
       const {hovered, pressed} = await press(await centerOf(target), container);
       expect(pressed).toBe(hovered);

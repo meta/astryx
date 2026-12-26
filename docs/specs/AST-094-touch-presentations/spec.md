@@ -952,8 +952,9 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   nor a pressable surface (it has only a click handler, without
   `usePressFeedback`'s marker) is not a press-check target, so a neighbor's
   band can take a tap that lands on it.
-  A disabled Link, Item row or Token takes pointer events, so a tap on its
-  visible box lands on it and does nothing, as it does without the band.
+  A disabled Link, clickable Token or Item row with an action takes pointer
+  events, so a tap on its visible box lands on it, not on a neighbor's band,
+  as it does without the band.
   Implementation gap: **Unseen controls under a band.** The press check sees
   only what the browser hits, so a control styled `pointer-events: none`, a
   control in an `inert` subtree, and a control inside a shadow root that

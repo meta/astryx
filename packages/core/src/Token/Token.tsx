@@ -56,6 +56,7 @@ import type {TokenColorMap} from './index';
 import {
   disabledInteractionProps,
   stopDisabledClick,
+  withholdCallerHandlers,
 } from '../utils/disabledInteraction';
 import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
@@ -362,6 +363,11 @@ export function Token({
   // document controller once, so the token's output stays a pure function
   // of its props.
   const pressable = usePressFeedback();
+  // A disabled token runs no caller pointer or mouse handler, as a disabled
+  // Button runs none. Other keys still reach the caller.
+  const callerProps = isDisabled
+    ? {...withholdCallerHandlers(rest, true), onKeyDown: rest.onKeyDown}
+    : rest;
   const t = useComponentTranslator();
   const LinkComponent = useLinkComponent();
   const role = useInteractiveRole({href, onClick, isDisabled});
@@ -476,7 +482,7 @@ export function Token({
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...labellingProps}
         {...disabledInteractionProps(rest.onKeyDown)}
         {...sharedProps}>
@@ -511,7 +517,7 @@ export function Token({
             className,
             style,
           )}
-          {...rest}
+          {...callerProps}
           {...labellingProps}
           {...(isDisabled ? {'aria-disabled': true} : {})}
           {...sharedProps}>
@@ -578,7 +584,7 @@ export function Token({
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...labellingProps}
         {...sharedProps}
       />,
@@ -641,11 +647,9 @@ export function Token({
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...sharedProps}
-        onPointerDown={
-          isDisabled ? rest.onPointerDown : handleContainerPointerDown
-        }>
+        onPointerDown={isDisabled ? undefined : handleContainerPointerDown}>
         {icon}
         <button
           type="button"
