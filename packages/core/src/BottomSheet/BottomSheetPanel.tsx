@@ -54,6 +54,7 @@ import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {getInteractionModality} from '../utils/interactionModality';
+import {focusVisibleOverlay} from '../privateAttributes/focusOverlay.stylex';
 import {layerTextReset} from '../Layer/layerTextReset.stylex';
 import {layerStructureReset} from '../Layer/layerStructureReset.stylex';
 import {LayerContentBoundary} from '../Layer/layerScopedContext';
@@ -333,13 +334,6 @@ const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
-  // The ring sits inside the panel, so the screen edges never cut it off.
-  sheetRingInset: {
-    outlineOffset: {
-      default: '0',
-      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
-    },
-  },
   // Sized to the small viewport and placed wholly above the sheet's box, so it
   // adds no layout and no scroll range; hidden from sight, pointers and
   // assistive technology.
@@ -1392,8 +1386,7 @@ export function BottomSheetPanel({
           isFading && styles.sheetFading,
           isInactive && styles.sheetInactive,
           isEntrySettled && styles.sheetSettled,
-          isPanelRingDrawn && focusOutlineStyles.focusVisible,
-          isPanelRingDrawn && styles.sheetRingInset,
+          isPanelRingDrawn && focusVisibleOverlay,
           xstyle,
         ),
         className,

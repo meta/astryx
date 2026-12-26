@@ -40,7 +40,7 @@ async function panelOutline(page: Page): Promise<string> {
     if (panel == null || document.activeElement !== panel) {
       return 'panel not focused';
     }
-    return getComputedStyle(panel).outlineStyle;
+    return getComputedStyle(panel, '::after').outlineStyle;
   });
 }
 
