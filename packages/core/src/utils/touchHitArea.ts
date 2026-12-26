@@ -131,26 +131,50 @@ function takesTaps(element: Element): boolean {
 
 const DISABLED = ':disabled, [aria-disabled="true"]';
 
+/** Whether `element`'s visible box is under the finger and shown. */
+function isShownUnderFinger(element: Element, x: number, y: number): boolean {
+  return (
+    distanceTo(element.getBoundingClientRect(), x, y) === 0 &&
+    (element.checkVisibility?.({checkVisibilityCSS: true}) ?? true)
+  );
+}
+
 /**
- * Whether the finger is on the visible box of a disabled control in
- * `container` that the browser does not hit-test, such as a disabled Link,
- * Item row or Token (`pointer-events: none`). A tap there does nothing
- * without the band, so the band does not take it.
+ * Whether the finger is on the visible box of a disabled control in `scope`
+ * that the browser does not hit-test, such as a disabled Link, Item row or
+ * Token (`pointer-events: none`). A tap there does nothing without the band,
+ * so the band does not take it. It follows the host's branch down, and it
+ * skips each other branch whose box is away from the finger, so a long list
+ * away from the finger costs one read. A branch with no box of its own, such
+ * as a `display: contents` wrapper, is read through.
  */
 function isOnUnseenDisabledBox(
-  container: Element,
+  scope: Element,
   host: Element,
   x: number,
   y: number,
 ): boolean {
-  for (const element of container.querySelectorAll(DISABLED)) {
-    if (
-      !containsAlongFlatTree(element, host) &&
-      !containsAlongFlatTree(host, element) &&
-      distanceTo(shownBy(element).getBoundingClientRect(), x, y) === 0 &&
-      (element.checkVisibility?.({checkVisibilityCSS: true}) ?? true)
-    ) {
+  for (const child of scope.children) {
+    if (child === host) {
+      continue;
+    }
+    if (containsAlongFlatTree(child, host)) {
+      if (isOnUnseenDisabledBox(child, host, x, y)) {
+        return true;
+      }
+      continue;
+    }
+    const box = child.getBoundingClientRect();
+    if (box.width > 0 && box.height > 0 && distanceTo(box, x, y) > 0) {
+      continue;
+    }
+    if (child.matches(DISABLED) && isShownUnderFinger(child, x, y)) {
       return true;
+    }
+    for (const element of child.querySelectorAll(DISABLED)) {
+      if (isShownUnderFinger(element, x, y)) {
+        return true;
+      }
     }
   }
   return false;
