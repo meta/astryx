@@ -38,6 +38,7 @@
 
 import {useEffect, useRef} from 'react';
 import {internByIdentity} from './internByIdentity';
+import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import type {TablePlugin} from './types';
 import {devWarn} from '../utils/devWarning';
 import {nameTablePlugin} from './tableAccessibility';
@@ -159,10 +160,12 @@ function validatePlugin<T extends Record<string, unknown>>(
       VALID_TRANSFORM_KEYS.has(key) &&
       typeof (plugin as Record<string, unknown>)[key] === 'function',
   );
+  // A plugin that turns on the group header rows works without a transform.
   if (
     !hasTransforms &&
     plugin.renderState == null &&
-    plugin.accessibility == null
+    plugin.accessibility == null &&
+    resolveTableHeaderGroups([plugin]) == null
   ) {
     devWarn(
       'Table',

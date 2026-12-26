@@ -63,8 +63,12 @@ const OVERSCAN = 2;
 
 /** Why mounted header or body cells cannot window, if they cannot. */
 function getColumnViolation(table: HTMLTableElement): string | undefined {
+  // Table renders the header rows above the column header row, and lays out
+  // their group cells for the window itself.
+  const headerRows = Array.from(table.tHead?.rows ?? []);
+  const groupRows = new Set(headerRows.slice(0, -1));
   for (const row of Array.from(table.rows)) {
-    if (row.getAttribute('aria-hidden') === 'true') {
+    if (row.getAttribute('aria-hidden') === 'true' || groupRows.has(row)) {
       continue;
     }
     for (const cell of Array.from(row.cells)) {
