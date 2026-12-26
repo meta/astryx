@@ -411,11 +411,12 @@ for (const item of cases) {
           check(link.type === 'button', `${where} type ${link.type}`);
           check(link.tabIndex === 0, `${where} tabIndex ${link.tabIndex}`);
         }
-        // A disabled Link is half opacity and takes no pointer events.
+        // A disabled Link is half opacity and takes pointer events, so a click
+        // or tap lands on it and runs nothing.
         if (disabled) {
           check(link.opacity === '0.5', `${where} opacity ${link.opacity}`);
           check(
-            link.pointerEvents === 'none',
+            link.pointerEvents === 'auto',
             `${where} pointer-events ${link.pointerEvents}`,
           );
         } else {

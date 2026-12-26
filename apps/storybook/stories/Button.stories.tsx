@@ -5,6 +5,7 @@ import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {Button} from '@astryxdesign/core/Button';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import type {ISODateString} from '@astryxdesign/core/Calendar';
 import {Badge} from '@astryxdesign/core/Badge';
@@ -842,12 +843,13 @@ export const TouchBesideDisabled: Story = {
     docs: {
       description: {
         story:
-          'Under a coarse pointer, a tap on a disabled Link, a disabled Token or a disabled Item row right beside a 24 px button does nothing: the disabled control’s visible box wins over the button’s band, as it does without the band.',
+          'Under a coarse pointer, a tap on a disabled Link, a disabled Token or a disabled Item row right beside a 24 px button does nothing: the disabled control’s visible box wins over the button’s band, as it does without the band. A tap on a disabled Link inside a clickable card does not run the card, and a disabled Link’s tooltip still opens.',
       },
     },
   },
   render: () => {
     const [taps, setTaps] = useState(0);
+    const [cardTaps, setCardTaps] = useState(0);
     const button = (label: string) => (
       <Button
         label={label}
@@ -874,7 +876,20 @@ export const TouchBesideDisabled: Story = {
           {button('Act on row')}
           <Item label="Disabled row" isDisabled onClick={() => {}} />
         </div>
+        <div style={{width: 240}}>
+          <ClickableCard
+            label="Open card"
+            onClick={() => setCardTaps(count => count + 1)}>
+            <Link href="#disabled" isDisabled>
+              Disabled link in a card
+            </Link>
+          </ClickableCard>
+        </div>
+        <Link href="#disabled" isDisabled tooltip="Ask an admin to turn it on">
+          Disabled link with a reason
+        </Link>
         <output aria-label="Taps">{`Taps ${taps}`}</output>
+        <output aria-label="Card taps">{`Card ${cardTaps}`}</output>
       </VStack>
     );
   },
