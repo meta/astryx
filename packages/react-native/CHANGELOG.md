@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Slider: `onChangeEnd` reports the value you render, as on the web.** It reported the last value the slider sent to
+  `onChange`, even when the app clamped or rejected it. It now fires after the app has answered `onChange` and carries
+  the value the slider shows, for a drag, a tap on the track, a screen-reader step and the native slider. A tap at the
+  value the slider already has no longer calls it. **Breaking:** an app that updates `value` only in `onChangeEnd` must
+  update it in `onChange` instead.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen

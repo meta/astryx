@@ -535,8 +535,8 @@ describe('native Slider (iOS UISlider)', () => {
     act(() => host!.props.onValueChange({nativeEvent: {value: 45}}));
     expect(onChange).toHaveBeenLastCalledWith(45);
     act(() => host!.props.onValueCommit({nativeEvent: {value: 50}}));
-    expect(onChangeEnd).toHaveBeenCalledWith(50);
-    // The caller kept 30: the thumb goes back.
+    // The caller kept 30: the end reports it and the thumb goes back.
+    expect(onChangeEnd.mock.calls).toEqual([[30]]);
     expect(sliderCommands.restoreValue).toHaveBeenCalledTimes(1);
     expect(sliderCommands.restoreValue.mock.calls[0]![1]).toBe(30);
   });

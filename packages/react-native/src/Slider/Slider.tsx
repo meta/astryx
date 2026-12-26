@@ -2,7 +2,7 @@
 
 /**
  * Slider — pick a number in a range by dragging a thumb (core Slider, single-thumb form).
- * @input label, value + onChange (during the drag) + onChangeEnd (on release), min, max, step, orientation, valueDisplay
+ * @input label, value + onChange (during the drag) + onChangeEnd (on release, with the value the owner renders), min, max, step, orientation, valueDisplay
  *   (tooltip | text | none), valueText and accessibilityStep (library additions: the value's words; a screen reader's step), marks, description, isOptional/isRequired, isLabelHidden, labelTooltip, status,
  *   isDisabled + disabledMessage; id/isHidden on the control
  * @output the label block (with the value as text), a token-drawn track, fill, marks and thumb, the status below
@@ -253,6 +253,20 @@ export function Slider({
     form.markInteracted();
     onChange?.(next);
   };
+  // `onChangeEnd` reports the value the owner renders once it has answered `onChange`. The end of
+  // an interaction asks for a render, which joins the owner's own update, and that commit reports its value once.
+  const hasEnded = React.useRef(false);
+  const [, renderEnd] = React.useReducer((count: number) => count + 1, 0);
+  const endInteraction = () => {
+    hasEnded.current = true;
+    renderEnd();
+  };
+  React.useLayoutEffect(() => {
+    if (hasEnded.current) {
+      hasEnded.current = false;
+      onChangeEnd?.(current);
+    }
+  });
   const along = (event: GestureResponderEvent): number => {
     const {locationX, locationY} = event.nativeEvent;
     if (length <= 0) {
@@ -340,16 +354,16 @@ export function Slider({
     }
     if (g.dragging) {
       setDragging(false);
-      onChangeEnd?.(g.last);
+      endInteraction();
       return;
     }
     if (isRelease && !g.moved) {
-      // A tap on the track or a mark: the value is set when the finger lifts.
+      // A tap on the track or a mark: the value is set when the finger lifts. A tap at the current value changes nothing.
       const next = valueAt(g.startFraction, range);
       if (next !== current) {
         emit(next);
+        endInteraction();
       }
-      onChangeEnd?.(next);
     }
   };
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
@@ -377,7 +391,7 @@ export function Slider({
       return;
     }
     emit(next);
-    onChangeEnd?.(next);
+    endInteraction();
   };
 
   // FormLayout `defaultOptionality: 'required'` makes every field not marked optional required (core).
@@ -424,7 +438,7 @@ export function Slider({
             if (next !== current) {
               emit(next);
             }
-            onChangeEnd?.(next);
+            endInteraction();
           }}
           isDisabled={isDisabled}
           isRTL={a.isRTL}

@@ -34,6 +34,55 @@ function Probe({onValue}: {onValue: (a: Astryx) => void}) {
 
 const LENGTH = 200;
 
+/** An owner that keeps the value it answers `onChange` with (`answer`: accept, clamp or reject). */
+function Owned({
+  start,
+  answer = next => next,
+  onChange,
+  ...props
+}: Omit<SliderProps, 'value' | 'label'> & {
+  start: number;
+  answer?: (next: number, kept: number) => number;
+}) {
+  const [value, setValue] = React.useState(start);
+  return (
+    <Slider
+      id="s"
+      label="Volume"
+      {...props}
+      value={value}
+      onChange={next => {
+        onChange?.(next);
+        setValue(kept => answer(next, kept));
+      }}
+    />
+  );
+}
+
+/** Lays the track of the slider `s` out LENGTH dp long; returns a touch at a fraction of it. */
+function layOut(root: ReactTestInstance) {
+  const control = findByTestID(root, 's');
+  act(() =>
+    control
+      .find(
+        node =>
+          typeof node.type === 'string' &&
+          typeof node.props.onLayout === 'function',
+      )
+      .props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: LENGTH, height: LENGTH}},
+      }),
+  );
+  return (fraction: number, page = fraction * LENGTH) => ({
+    nativeEvent: {
+      locationX: SLIDER_THUMB_DP / 2 + fraction * LENGTH,
+      locationY: 0,
+      pageX: page,
+      pageY: 0,
+    },
+  });
+}
+
 /** Renders a slider and lays its track out LENGTH dp long. */
 function renderSlider(
   props: Partial<SliderProps> & {value: number},
@@ -189,7 +238,8 @@ describe('Slider', () => {
     act(() =>
       findByTestID(tree.root, 's').props.onResponderRelease(touch(150)),
     );
-    expect(onChangeEnd).toHaveBeenCalledWith(75);
+    // This owner keeps 50, so the end reports 50.
+    expect(onChangeEnd.mock.calls).toEqual([[50]]);
     expect(markInteracted).toHaveBeenCalled();
   });
 
@@ -205,13 +255,85 @@ describe('Slider', () => {
     expect(onChange).not.toHaveBeenCalled();
     touch('onResponderRelease', at(0.8));
     expect(onChange).toHaveBeenCalledWith(80);
-    expect(onChangeEnd).toHaveBeenCalledWith(80);
+    expect(onChangeEnd.mock.calls).toEqual([[10]]);
     onChange.mockClear();
     touch('onResponderGrant', at(0.8));
     expect(control().props.onResponderTerminationRequest()).toBe(true);
     touch('onResponderMove', at(0.8, 0.8 * LENGTH + 40));
     touch('onResponderRelease', at(0.8, 0.8 * LENGTH + 40));
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['accepts', (next: number) => next, 75],
+    ['clamps', (next: number) => Math.min(next, 60), 60],
+    ['rejects', (_next: number, kept: number) => kept, 50],
+  ])(
+    'onChangeEnd reports once, after onChange, the value the owner renders: an owner that %s it',
+    (_name, answer, kept) => {
+      const calls: string[] = [];
+      const tree = renderWithTheme(
+        <Owned
+          start={50}
+          answer={answer}
+          step={5}
+          accessibilityStep={25}
+          onChange={next => calls.push(`change ${next}`)}
+          onChangeEnd={next => calls.push(`end ${next}`)}
+        />,
+      );
+      const at = layOut(tree.root);
+      const send = (name: string, event?: unknown) =>
+        act(() => findByTestID(tree.root, 's').props[name](event));
+      // A drag from the thumb.
+      send('onResponderGrant', at(0.5));
+      send('onResponderMove', at(0.5, 0.75 * LENGTH));
+      expect(calls).toEqual(['change 75']);
+      send('onResponderRelease', at(0.5, 0.75 * LENGTH));
+      expect(calls).toEqual(['change 75', `end ${kept}`]);
+      // Later renders report nothing more.
+      send('onResponderGrant', at(0.5));
+      send('onResponderTerminate');
+      expect(calls).toHaveLength(2);
+    },
+  );
+
+  it.each(['a tap on the track', 'a screen-reader step'])(
+    'onChangeEnd reports the clamped value after %s',
+    kind => {
+      const onChangeEnd = jest.fn();
+      const tree = renderWithTheme(
+        <Owned
+          start={50}
+          answer={next => Math.min(next, 60)}
+          accessibilityStep={25}
+          onChangeEnd={onChangeEnd}
+        />,
+      );
+      const at = layOut(tree.root);
+      const control = () => findByTestID(tree.root, 's').props;
+      if (kind === 'a tap on the track') {
+        act(() => control().onResponderGrant(at(0.9)));
+        act(() => control().onResponderRelease(at(0.9)));
+      } else {
+        act(() =>
+          control().onAccessibilityAction({
+            nativeEvent: {actionName: 'increment'},
+          }),
+        );
+      }
+      expect(onChangeEnd.mock.calls).toEqual([[60]]);
+    },
+  );
+
+  it('a tap at the value it already has reports nothing', () => {
+    const onChange = jest.fn();
+    const onChangeEnd = jest.fn();
+    const {touch, at} = renderSlider({value: 50, onChange, onChangeEnd});
+    touch('onResponderGrant', at(0.5));
+    touch('onResponderRelease', at(0.5));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onChangeEnd).not.toHaveBeenCalled();
   });
 
   it('accessibility: one adjustable element with min/max/now; increment/decrement step and commit', () => {
@@ -240,7 +362,7 @@ describe('Slider', () => {
       }),
     );
     expect(onChange).toHaveBeenLastCalledWith(50);
-    expect(onChangeEnd).toHaveBeenLastCalledWith(50);
+    expect(onChangeEnd).toHaveBeenLastCalledWith(40);
     act(() =>
       control().props.onAccessibilityAction({
         nativeEvent: {actionName: 'decrement'},
@@ -271,7 +393,7 @@ describe('Slider', () => {
       }),
     );
     expect(onChange).toHaveBeenLastCalledWith(76);
-    expect(onChangeEnd).toHaveBeenLastCalledWith(76);
+    expect(onChangeEnd).toHaveBeenLastCalledWith(61);
     act(() =>
       control().props.onAccessibilityAction({
         nativeEvent: {actionName: 'decrement'},
