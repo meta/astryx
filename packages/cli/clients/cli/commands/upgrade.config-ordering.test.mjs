@@ -47,10 +47,14 @@ beforeEach(() => {
   logCalls = [];
   stdoutCalls = [];
   exitCode = undefined;
-  vi.spyOn(console, 'log').mockImplementation((...a) => logCalls.push(a.join(' ')));
+  vi.spyOn(console, 'log').mockImplementation((...a) =>
+    logCalls.push(a.join(' ')),
+  );
   // Warnings/errors go to stderr (console.error) — capture them too so the
   // human-output assertions see guidance lines regardless of channel.
-  vi.spyOn(console, 'error').mockImplementation((...a) => logCalls.push(a.join(' ')));
+  vi.spyOn(console, 'error').mockImplementation((...a) =>
+    logCalls.push(a.join(' ')),
+  );
   vi.spyOn(process.stdout, 'write').mockImplementation(chunk => {
     stdoutCalls.push(typeof chunk === 'string' ? chunk : chunk.toString());
     return true;
@@ -339,5 +343,97 @@ describe('upgrade — core codemods run before config load', () => {
     );
     expect(onDisk).toContain('experimental');
     expect(onDisk).not.toMatch(/layout\s*:/);
+  });
+
+  describe('--skip-codemod', () => {
+    function writeWidgetsWithCodemod() {
+      writeConfig(`export default {
+  integrations: ['@acme/widgets'],
+  layout: {
+    components: {
+      KpiCard: '@/components/KpiCard',
+    },
+  },
+};
+`);
+      const pkgDir = path.join(tmpDir, 'node_modules', '@acme', 'widgets');
+      fs.mkdirSync(path.join(pkgDir, 'codemods', '0.1.3'), {recursive: true});
+      fs.writeFileSync(
+        path.join(pkgDir, 'package.json'),
+        JSON.stringify({name: '@acme/widgets', version: '1.0.0'}),
+      );
+      fs.writeFileSync(
+        path.join(pkgDir, 'astryx.integration.mjs'),
+        `export default {codemods: './codemods'};\n`,
+      );
+      fs.writeFileSync(
+        path.join(pkgDir, 'codemods', '0.1.3', 'drop-foo.mjs'),
+        `export default {type: 'code', title: 'Drop foo', transform: file => file.source.replace(/foo/g, 'bar')};\n`,
+      );
+    }
+    const args = ['upgrade', '--from', '0.1.2', '--path', 'src', '--apply'];
+
+    it('holds back an integration codemod that reads only after the config repair, with no warning', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeWidgetsWithCodemod();
+      writeSource();
+
+      const out = await runHuman([...args, '--skip-codemod', 'drop-foo']);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).not.toContain('matches no codemod');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'astryx.config.mjs'), 'utf-8'),
+      ).toContain('experimental');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8'),
+      ).toBe('const foo = 1;\n');
+    });
+
+    it('checks no name while the integration codemods cannot be read yet, so a correct one near a Core codemod runs on', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeWidgetsWithCodemod();
+      const codemods = path.join(
+        tmpDir,
+        'node_modules/@acme/widgets/codemods/0.1.3',
+      );
+      fs.renameSync(
+        path.join(codemods, 'drop-foo.mjs'),
+        path.join(codemods, 'migrate-layout-component-to-experimental.mjs'),
+      );
+      writeSource();
+
+      const out = await runHuman([
+        ...args,
+        '--skip-codemod',
+        'migrate-layout-component-to-experimental',
+      ]);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).not.toContain('Did you mean');
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8'),
+      ).toBe('const foo = 1;\n');
+    });
+
+    it('warns in text about a name that matches no codemod of the run, and runs on', async () => {
+      writePkg();
+      writeInstalledCore('0.1.3');
+      writeConfig(`export default { integrations: [] };\n`);
+      writeSource();
+
+      const out = await runHuman([
+        ...args,
+        '--skip-codemod',
+        'acme-only-codemod',
+      ]);
+
+      expect(exitCode).not.toBe(1);
+      expect(out).toContain(
+        '--skip-codemod acme-only-codemod matches no codemod in this upgrade, so nothing is skipped for it.',
+      );
+    });
   });
 });

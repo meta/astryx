@@ -146,7 +146,7 @@ export const doc = {
     {
       value: 'ERR_UNKNOWN_CODEMOD',
       description:
-        'A `--codemod` value did not match any registered codemod (upgrade).',
+        'A `--codemod` value names no codemod in the version range of the run, a `--skip-codemod` value is a likely typo of one, or `--skip-codemod` excludes every codemod the run selects (upgrade).',
     },
     {
       value: 'ERR_CODEMOD_FAILED',
@@ -359,13 +359,13 @@ export const doc = {
       value: 'ERR_RENDER_FAILED',
       stability: 'experimental',
       description:
-        "The page threw while rendering, or Node crashed while it rendered the page. Raised by the experimental export command, which then writes nothing. A React that is not installed is ERR_RENDER_MISSING_DEPENDENCY.",
+        'The page threw while rendering, or Node crashed while it rendered the page. Raised by the experimental export command, which then writes nothing. A React that is not installed is ERR_RENDER_MISSING_DEPENDENCY.',
     },
     {
       value: 'ERR_RENDER_NOT_ASTRYX',
       stability: 'experimental',
       description:
-        '`experimental export` was given a page that uses no Astryx components or styles (its script holds no module of an Astryx package and it imports no Astryx stylesheet), or `experimental import` (or `export --reverse`) was given a file that a render did not write, with no embedded source and no Astryx markup. Nothing was written; don\'t add Astryx to such an app to export it: share the page with the app\'s own build instead (for a Vite app, a single-file build). Raised only by the experimental import and export commands.',
+        "`experimental export` was given a page that uses no Astryx components or styles (its script holds no module of an Astryx package and it imports no Astryx stylesheet), or `experimental import` (or `export --reverse`) was given a file that a render did not write, with no embedded source and no Astryx markup. Nothing was written; don't add Astryx to such an app to export it: share the page with the app's own build instead (for a Vite app, a single-file build). Raised only by the experimental import and export commands.",
     },
     {
       value: 'ERR_RENDER_SOURCE_DAMAGED',

@@ -33,8 +33,8 @@ export const doc = {
       param: 'options.from',
       description:
         'Previous version before the dependency upgrade; required unless --list or --registry is set. ' +
-        'The target is the installed version of the run\'s active base: @astryxdesign/core, or legacy @xds/core when @astryxdesign/core is not installed, in a run on Core; ' +
-        'the base\'s package in a run on another base, which runs no Core codemod and checks no copied composition',
+        "The target is the installed version of the run's active base: @astryxdesign/core, or legacy @xds/core when @astryxdesign/core is not installed, in a run on Core; " +
+        "the base's package in a run on another base, which runs no Core codemod and checks no copied composition",
     },
     {
       flag: '--apply',
@@ -61,7 +61,10 @@ export const doc = {
       flag: '--skip-codemod <name...>',
       param: 'options.skipCodemod',
       description:
-        'Exclude named codemods (repeatable). Re-run past a failed codemod by skipping it.',
+        'Exclude named codemods (repeatable). Re-run past a failed codemod by skipping it. ' +
+        "A likely typo of one of this upgrade's codemods, that is no codemod of another release, exits 1 with ERR_UNKNOWN_CODEMOD before any file changes and names that codemod; any other unmatched name is a warning, and the upgrade goes on. " +
+        "No name is checked while an integration's codemods cannot be read (the config loads only after the Core codemods run, or the integration fails to load), or when the CLI is older than the installed Core. " +
+        'An empty name exits 1 with ERR_INVALID_ARGUMENT',
     },
     {
       flag: '--integration <package>',
