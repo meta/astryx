@@ -67,6 +67,7 @@ describe('Kbd', () => {
     expect(screen.getByText('\u2318')).toBeInTheDocument();
     expect(screen.queryByText('META')).not.toBeInTheDocument();
     expect(screen.queryByText('Win')).not.toBeInTheDocument();
+    expect(screen.getByRole('img')).toHaveAccessibleName('Command + K');
   });
 
   it('shows Apple modifier symbols for ctrl, alt and shift on Apple platforms', () => {
@@ -95,14 +96,13 @@ describe('Kbd', () => {
       for (const glyph of ['\u2303', '\u2325', '\u21E7', 'META']) {
         expect(screen.queryByText(glyph)).not.toBeInTheDocument();
       }
-      // Spoken names are unchanged.
       expect(screen.getByRole('img')).toHaveAccessibleName(
-        'Control + Alt + Shift + META + K',
+        'Control + Alt + Shift + Windows + K',
       );
     },
   );
 
-  it('shows the catalog text for ctrl, alt, shift and meta on the server, even on a Mac', () => {
+  it('shows the catalog text and speaks meta as Windows on the server, even on a Mac', () => {
     Object.defineProperty(navigator, 'platform', {
       value: 'MacIntel',
       configurable: true,
@@ -115,6 +115,10 @@ describe('Kbd', () => {
         expect(within(container).getByText(text)).toBeInTheDocument();
       }
       expect(within(container).queryByText('\u2325')).not.toBeInTheDocument();
+      // Before hydration, meta is spoken as the Windows key.
+      expect(within(container).getByRole('img')).toHaveAccessibleName(
+        'Control + Alt + Shift + Windows + K',
+      );
     } finally {
       container.remove();
     }
