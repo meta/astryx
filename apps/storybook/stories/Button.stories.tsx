@@ -14,11 +14,13 @@ import {HStack} from '@astryxdesign/core/HStack';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {InfoTip} from '@astryxdesign/core/InfoTip';
+import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Switch} from '@astryxdesign/core/Switch';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {Token} from '@astryxdesign/core/Token';
 import {ToggleButton, ToggleButtonGroup} from '@astryxdesign/core/ToggleButton';
 import {VStack} from '@astryxdesign/core/VStack';
 import {Cog6ToothIcon, TrashIcon} from '@heroicons/react/24/outline';
@@ -829,6 +831,50 @@ export const TouchReach: Story = {
         <output aria-label="Sync taps">
           Next {taps.next}, Sync {sync ? 'on' : 'off'}
         </output>
+      </VStack>
+    );
+  },
+};
+
+export const TouchBesideDisabled: Story = {
+  name: 'Touch beside disabled controls',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Under a coarse pointer, a tap on a disabled Link, a disabled Token or a disabled Item row right beside a 24 px button does nothing: the disabled control’s visible box wins over the button’s band, as it does without the band.',
+      },
+    },
+  },
+  render: () => {
+    const [taps, setTaps] = useState(0);
+    const button = (label: string) => (
+      <Button
+        label={label}
+        isIconOnly
+        variant="ghost"
+        icon={<Icon icon={Cog6ToothIcon} />}
+        style={{width: 24, height: 24, minWidth: 24, padding: 0}}
+        onClick={() => setTaps(count => count + 1)}
+      />
+    );
+    return (
+      <VStack gap={6} hAlign="start">
+        <div style={{display: 'flex', alignItems: 'center'}}>
+          {button('Act on link')}
+          <Link href="#disabled" isDisabled>
+            Disabled link
+          </Link>
+        </div>
+        <div style={{display: 'flex', alignItems: 'center'}}>
+          {button('Act on token')}
+          <Token label="Disabled token" isDisabled onClick={() => {}} />
+        </div>
+        <div style={{display: 'flex', flexDirection: 'column', width: 240}}>
+          {button('Act on row')}
+          <Item label="Disabled row" isDisabled onClick={() => {}} />
+        </div>
+        <output aria-label="Taps">{`Taps ${taps}`}</output>
       </VStack>
     );
   },

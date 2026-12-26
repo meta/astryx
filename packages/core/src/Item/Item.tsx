@@ -497,7 +497,6 @@ const styles = stylex.create({
   },
   disabled: {
     cursor: 'default',
-    pointerEvents: 'none' as const,
   },
   // A row whose root is the link: the browser's anchor paint stays out of it.
   linkRoot: {

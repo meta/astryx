@@ -180,12 +180,6 @@ export function resolveHitTarget(
 }
 
 /** What a touch can land on: the neighbours a hit area must not take from. */
-/**
- * A control that is not enabled: a group member's press tracker skips it, and
- * the press check counts its box as taken.
- */
-export const DISABLED_SELECTOR = ':disabled, [aria-disabled="true"]';
-
 export const INTERACTIVE_SELECTOR = [
   // Any namespace, so an SVG link with only `xlink:href` matches.
   'a[*|href]',

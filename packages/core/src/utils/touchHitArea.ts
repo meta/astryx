@@ -16,7 +16,7 @@
  */
 
 import {useCallback, type RefCallback} from 'react';
-import {DISABLED_SELECTOR, distanceTo, INTERACTIVE_SELECTOR} from './hitArea';
+import {distanceTo, INTERACTIVE_SELECTOR} from './hitArea';
 import {subscribeInput} from './inputStream';
 import {isElement} from './nodeType';
 import {containsAlongFlatTree} from './flatTree';
@@ -129,88 +129,6 @@ function takesTaps(element: Element): boolean {
   return true;
 }
 
-// A disabled control: a disabled group or fieldset is not one.
-const DISABLED_CONTROL = `:is(${INTERACTIVE_SELECTOR}):is(${DISABLED_SELECTOR})`;
-
-/**
- * Whether `element` is rendered and shown, read from styles before any box,
- * so a box in skipped content is never read.
- */
-function isRendered(element: Element): boolean {
-  return (
-    element.checkVisibility?.({
-      checkVisibilityCSS: true,
-      contentVisibilityAuto: true,
-    }) ?? true
-  );
-}
-
-/**
- * Whether the finger is on the visible box of a disabled control in `scope`,
- * the topmost box the browser lists under the finger, that the browser does
- * not hit-test, such as a disabled Link, Item row or Token
- * (`pointer-events: none`). A tap there does nothing without the band, so the
- * band does not take it. Only boxes inside `scope` count, so a covered or
- * clipped control does not. It follows the host's branch down, and it skips
- * each other branch that holds no disabled control or whose box is away from
- * the finger, so a long list away from the finger costs one read; a control
- * whose box lies outside its parent's box is not seen. A branch with no box
- * of its own, such as a `display: contents` wrapper, is read through.
- */
-function isOnUnseenDisabledBox(
-  scope: Element,
-  host: Element,
-  x: number,
-  y: number,
-): boolean {
-  const view = scope.ownerDocument.defaultView;
-  // The children of a box that skips its contents are not rendered.
-  if (view?.getComputedStyle(scope).contentVisibility === 'hidden') {
-    return false;
-  }
-  for (const child of scope.children) {
-    if (containsAlongFlatTree(child, host)) {
-      if (child !== host && isOnUnseenDisabledBox(child, host, x, y)) {
-        return true;
-      }
-      continue;
-    }
-    // A disabled row in a long list is read once: its box, before any style.
-    const isDisabled = child.matches(DISABLED_SELECTOR);
-    if (
-      isDisabled
-        ? false
-        : child.querySelector(DISABLED_SELECTOR) == null ||
-          // A wrapper with no box of its own is not rendered itself, but its
-          // children are.
-          (!isRendered(child) &&
-            view?.getComputedStyle(child).display !== 'contents')
-    ) {
-      continue;
-    }
-    const box = child.getBoundingClientRect();
-    const distance = distanceTo(box, x, y);
-    if (box.width > 0 && box.height > 0 && distance > 0) {
-      continue;
-    }
-    if (isDisabled && child.matches(DISABLED_CONTROL)) {
-      if (distance === 0 && isRendered(child)) {
-        return true;
-      }
-      continue;
-    }
-    for (const element of child.querySelectorAll(DISABLED_CONTROL)) {
-      if (
-        isRendered(element) &&
-        distanceTo(element.getBoundingClientRect(), x, y) === 0
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 /** The node an event started on, inside any shadow root it left. */
 function originOf(event: Event): EventTarget | null {
   return event.composedPath?.()[0] ?? event.target;
@@ -219,11 +137,10 @@ function originOf(event: Event): EventTarget | null {
 /**
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
- * takes taps. False when the finger is on the visible box of a disabled
- * control: that tap does nothing, as it does without the band. Besides what
- * the browser hit-tests, it reads the disabled controls inside the topmost
- * box under the finger, which a disabled Link, Item row or Token hides from
- * hit-testing with `pointer-events: none`. It reads boxes only when the finger
+ * takes taps. False when the finger is on the visible box of a natively
+ * disabled control: that tap does nothing, as it does without the band. It
+ * sees only what the browser hit-tests, so a control with
+ * `pointer-events: none` is not seen. It reads boxes only when the finger
  * is outside the host's box. It stops at the host's container: what paints
  * below it, such as the page under a layer, is not beside it. All its reads
  * share one layout flush. Inside a shadow root it reads that root's own list.
@@ -239,7 +156,6 @@ export function targetUnderFinger(
     return null;
   }
   let nearest: HTMLElement | SVGElement | null = null;
-  let topmost: Element | null = null;
   // Inside a shadow root, its own list holds the shadow tree's elements.
   const root = host.getRootNode();
   const tree = root instanceof ShadowRoot ? root : host.ownerDocument;
@@ -247,7 +163,6 @@ export function targetUnderFinger(
     if (containsAlongFlatTree(host, element)) {
       continue;
     }
-    topmost ??= element;
     if (containsAlongFlatTree(element, host)) {
       break;
     }
@@ -292,9 +207,6 @@ export function targetUnderFinger(
       nearest = target as HTMLElement | SVGElement;
       nearestDistance = distance;
     }
-  }
-  if (topmost != null && isOnUnseenDisabledBox(topmost, host, x, y)) {
-    return false;
   }
   return nearest;
 }

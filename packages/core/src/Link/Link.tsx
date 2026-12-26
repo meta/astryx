@@ -136,7 +136,6 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    pointerEvents: 'none',
   },
   standalone: {
     fontSize: typeScaleVars['--text-body-size'],
