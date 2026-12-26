@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState, type CSSProperties} from 'react';
+import {Fragment, useState, type CSSProperties, type ReactNode} from 'react';
 import {
   IconNext,
   topoiconMonoSet,
@@ -9,9 +9,15 @@ import {
   type IconNextProps,
   type TopoiconGlyph,
 } from '@astryxdesign/lab';
+import {Badge} from '@astryxdesign/core/Badge';
+import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Heading} from '@astryxdesign/core/Heading';
+import {useMediaQuery} from '@astryxdesign/core/hooks';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {SideNavItem} from '@astryxdesign/core/SideNav';
+import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {Text} from '@astryxdesign/core/Text';
 import {Theme, defineTheme} from '@astryxdesign/core/theme';
 import {
@@ -361,57 +367,188 @@ const TEXT_THEMES = {
 
 type TextThemeName = keyof typeof TEXT_THEMES;
 
-/** The theme sets the font weights, and the icons follow the text beside them. No icon takes a numeric weight. */
+const TEXT_THEME_NAMES = Object.keys(TEXT_THEMES) as TextThemeName[];
+
+/** One row per component. The icon takes the text type whose theme weight is nearest to the component's own text. */
+const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
+  {
+    name: 'Heading 1',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('house')} weight="heading-1" size="lg" />
+        <Heading level={1}>Home</Heading>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Heading 3',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('settings')} weight="heading-3" size="md" />
+        <Heading level={3}>Settings</Heading>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Text, large',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('calendar')} weight="large" size="md" />
+        <Text type="large">Calendar</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Text, label',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('mail')} weight="label" size="sm" />
+        <Text type="label">Email address</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Text, body',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('message-circle')} weight="body" size="sm" />
+        <Text>Messages</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Text, body (icon weight omitted)',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('message-circle')} size="sm" />
+        <Text>Messages</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Text, supporting',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('lock')} weight="supporting" size="xsm" />
+        <Text type="supporting">Only you can see this</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Button',
+    sample: (
+      <Button
+        label="Search"
+        icon={<IconNext icon={glyph('search')} weight="label" />}
+      />
+    ),
+  },
+  {
+    name: 'Tab (first selected)',
+    sample: (
+      <TabList value="home" onChange={() => {}}>
+        <Tab
+          value="home"
+          label="Home"
+          icon={<IconNext icon={glyph('house')} weight="large" />}
+        />
+        <Tab
+          value="inbox"
+          label="Inbox"
+          icon={<IconNext icon={glyph('mail')} weight="body" />}
+        />
+      </TabList>
+    ),
+  },
+  {
+    name: 'SideNavItem (first selected)',
+    sample: (
+      <VStack gap={1}>
+        <SideNavItem
+          label="Calendar"
+          isSelected
+          icon={<IconNext icon={glyph('calendar')} weight="large" />}
+        />
+        <SideNavItem
+          label="Settings"
+          icon={<IconNext icon={glyph('settings')} weight="body" />}
+        />
+      </VStack>
+    ),
+  },
+  {
+    name: 'ListItem',
+    sample: (
+      <List>
+        <ListItem
+          label="Notifications"
+          startContent={<IconNext icon={glyph('bell')} weight="body" />}
+        />
+      </List>
+    ),
+  },
+  {
+    name: 'Badge',
+    sample: (
+      <Badge
+        label="Private"
+        icon={<IconNext icon={glyph('lock')} weight="label" size="xsm" />}
+      />
+    ),
+  },
+  {
+    name: 'Banner',
+    sample: (
+      <Banner
+        status="info"
+        title="New message"
+        icon={<IconNext icon={glyph('message-circle')} weight="large" />}
+      />
+    ),
+  },
+];
+
+/** The same components in a light, a regular and a bold theme. The theme sets the font weights, and no icon takes a numeric weight. */
 export const ThemeFontWeight: Story = {
   render: function ThemeFontWeightStory() {
-    const [name, setName] = useState<TextThemeName>('Regular');
+    const isNarrow = useMediaQuery('(max-width: 800px)');
     return (
-      <VStack gap={6}>
-        <SegmentedControl
-          label="Theme font weight"
-          value={name}
-          onChange={value => setName(value as TextThemeName)}>
-          {(Object.keys(TEXT_THEMES) as TextThemeName[]).map(option => (
-            <SegmentedControlItem key={option} value={option} label={option} />
-          ))}
-        </SegmentedControl>
-        <Theme theme={TEXT_THEMES[name]}>
-          <VStack gap={6}>
-            <HStack gap={3} vAlign="center">
-              <IconNext icon={glyph('house')} weight="heading-1" size="lg" />
-              <Heading level={1}>Home</Heading>
-            </HStack>
-            <HStack gap={2} vAlign="center">
-              <IconNext icon={glyph('settings')} weight="heading-3" size="md" />
-              <Heading level={3}>Settings</Heading>
-            </HStack>
-            <VStack gap={3}>
-              {[
-                ['bell', 'Notifications'],
-                ['mail', 'Inbox'],
-                ['calendar', 'Calendar'],
-                ['lock', 'Privacy'],
-              ].map(([icon, label]) => (
-                <HStack key={icon} gap={2} vAlign="center">
-                  <IconNext icon={glyph(icon)} size="md" />
-                  <Text>{label}</Text>
-                </HStack>
-              ))}
-            </VStack>
-            <HStack gap={3}>
-              <Button
-                label="Search"
-                variant="primary"
-                icon={<IconNext icon={glyph('search')} weight="label" />}
-              />
-              <Button
-                label="Favourite"
-                icon={<IconNext icon={glyph('heart')} weight="label" />}
-              />
-            </HStack>
-          </VStack>
-        </Theme>
-      </VStack>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: isNarrow
+            ? '64px minmax(0, 1fr)'
+            : '140px repeat(3, minmax(0, 1fr))',
+          gap: '20px 24px',
+          alignItems: 'center',
+          maxWidth: 1040,
+        }}>
+        {!isNarrow && (
+          <>
+            <span />
+            {TEXT_THEME_NAMES.map(theme => (
+              <Text key={theme} type="label">
+                {theme}
+              </Text>
+            ))}
+          </>
+        )}
+        {WEIGHT_ROWS.map(({name, sample}) => (
+          <Fragment key={name}>
+            <div style={isNarrow ? {gridColumn: '1 / -1'} : undefined}>
+              <Text type={isNarrow ? 'label' : 'supporting'}>{name}</Text>
+            </div>
+            {TEXT_THEME_NAMES.map(theme => (
+              <Fragment key={theme}>
+                {isNarrow && <Text type="supporting">{theme}</Text>}
+                <Theme theme={TEXT_THEMES[theme]}>
+                  <div data-testid={`${name} | ${theme}`}>{sample}</div>
+                </Theme>
+              </Fragment>
+            ))}
+          </Fragment>
+        ))}
+      </div>
     );
   },
 };
