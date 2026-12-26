@@ -238,7 +238,7 @@ describe('docsite-browser', () => {
       name: 'Check out the repository',
       id: 'checkout',
       uses: 'actions/checkout@v7',
-      'timeout-minutes': 5,
+      'timeout-minutes': 2,
       'continue-on-error': true,
     });
     expect(

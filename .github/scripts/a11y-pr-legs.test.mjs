@@ -30,6 +30,7 @@ import {
   planOverLimit,
 } from './a11y-pr-contracts.mjs';
 import {matrixFor} from './ci-matrix.mjs';
+import {followsAFailedTry} from './lib/checkout-retries.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const jobs = yaml.parse(
@@ -149,10 +150,11 @@ describe('the browser-specs job', () => {
       name: 'Stop a leg the plan gave no share',
       if: "env.RUNS != 'true'",
     });
-    // A clear step runs only after a first checkout try that ran and failed,
-    // so that try's condition holds for it too.
+    // A clear step, a third checkout try and the stop after it run only
+    // after a checkout try that ran and failed, so that try's condition
+    // holds for them too.
     for (const later of job.steps.slice(1))
-      if (later.name !== "Clear the first try's folder")
+      if (!followsAFailedTry(later))
         expect(later.if, later.name).toContain("env.RUNS == 'true'");
     const legNames = job.steps.map(s => s.name);
     expect(legNames.indexOf("Write this leg's share")).toBeLessThan(

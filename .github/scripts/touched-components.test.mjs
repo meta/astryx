@@ -36,7 +36,10 @@ import {
   wideReport,
 } from './touched-components.mjs';
 import {sharedModules} from './a11y-pr-contracts.mjs';
-import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
+import {
+  followsAFailedTry,
+  withoutCheckoutRetries,
+} from './lib/checkout-retries.mjs';
 
 const ci = yaml.parse(
   fs.readFileSync(new URL('../workflows/ci.yml', import.meta.url), 'utf8'),
@@ -854,10 +857,11 @@ describe('pr-component-a11y-contracts routing', () => {
     const skipIndex = contracts.steps.findIndex(
       candidate => candidate.name === 'Skip the contracts outside their scope',
     );
-    // A clear step runs only after a first checkout try that ran and failed,
-    // so that try's condition holds for it too.
+    // A clear step, a third checkout try and the stop after it run only
+    // after a checkout try that ran and failed, so that try's condition
+    // holds for them too.
     for (const candidate of contracts.steps.slice(skipIndex + 1)) {
-      if (candidate.name === "Clear the first try's folder") continue;
+      if (followsAFailedTry(candidate)) continue;
       expect(candidate.if, candidate.name).toMatch(
         /steps\.scope\.outputs\.applies == 'true'|steps\.touched\.outputs\.contract_owners != ''|steps\.contracts\.outcome/,
       );

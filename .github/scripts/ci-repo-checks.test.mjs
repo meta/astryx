@@ -81,10 +81,11 @@ describe('repo-checks', () => {
     const legOne = testUi.steps
       .filter(each => String(each.if ?? '').includes('matrix.shard == 1'))
       .map(each => each.name);
+    // The third try and the stop follow from the second try's outcome, so
+    // they carry no leg condition of their own.
     expect(legOne).toEqual([
       'Check out the change for the tests that read its records',
       'Check out the change for the tests that read its records (second try)',
-      'Stop when the checkout failed twice',
       'List the tests that read a changed record',
       'Run the isolated Markdown benchmark',
     ]);

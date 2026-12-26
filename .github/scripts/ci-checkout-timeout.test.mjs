@@ -2,12 +2,12 @@
 
 /**
  * Each checkout step in ci.yml has its own time bound. A shallow checkout
- * stops after 5 minutes (4 in a job of 10 minutes) and is tried once more,
- * and the job stops with "checkout failed twice" when both tries failed, so a
- * fetch that hangs in the git service costs one retry instead of the job. A
- * checkout in a job capped at 8 minutes or less stops after 3 minutes, and a
- * full-history checkout after the bound its job names; neither has room for a
- * second try. The bounds are for the tool alone: they lower no test budget.
+ * stops after 2 minutes (1 in a job of 8 minutes or less) and is tried up to
+ * three times, and the job stops with "checkout failed three times" when all
+ * three failed, so a fetch that hangs in the git service costs a retry of a
+ * minute or two instead of the job. A full-history checkout stops after the
+ * bound its job names and keeps one try. The bounds are for the tool alone:
+ * they lower no test budget.
  */
 
 import {spawn, spawnSync} from 'node:child_process';
@@ -50,11 +50,16 @@ const shortJob = (/** @type {string} */ job) => {
   return typeof cap === 'number' && cap <= 8;
 };
 
-/** The bound of each try of a checkout that is tried twice in this job. */
-const retryBound = (/** @type {string} */ job) => {
-  const cap = ci.jobs[job]['timeout-minutes'];
-  return typeof cap === 'number' && cap <= 10 ? Math.floor((cap - 1) / 2) : 5;
-};
+// A successful first try took 12 s at the median and 23 s at p99 over 3,197
+// first checkouts (12/25 to 12/26); a hung one never finishes by itself, and
+// its retry finishes in seconds. Three tries of a short job's bound (3
+// minutes) fit where one try of 3 minutes did before.
+const TRY = 2;
+const SHORT_TRY = 1;
+
+/** The bound of each try of a checkout in this job. */
+const tryBound = (/** @type {string} */ job) =>
+  shortJob(job) ? SHORT_TRY : TRY;
 
 /** A step condition without its `${{ }}`: the second try and the stop carry it over. */
 const unwrap = (/** @type {unknown} */ condition) =>
@@ -66,13 +71,15 @@ const unwrap = (/** @type {unknown} */ condition) =>
           .replace(/\s*\}\}$/, ''),
       );
 
-/** A checkout tried twice: neither a short job's nor a full-history one. */
+/** A checkout tried three times: not a full-history one. */
 const retried = (/** @type {string} */ job) =>
-  !UNBOUNDED.has(job) && BOUND[job] === undefined && !shortJob(job);
+  !UNBOUNDED.has(job) && BOUND[job] === undefined;
 
 const CLEAR = "Clear the first try's folder";
+const CLEAR_SECOND = "Clear the second try's folder";
+const STOP = 'Stop when the checkout failed three times';
 
-/** Every two-try checkout in every workflow: its first try, the steps between, and its retry. */
+/** Every retried checkout in every workflow: the try before, the steps between, and the retry. */
 const twoTries = fs
   .readdirSync(path.join(root, '.github/workflows'))
   .filter(file => /\.ya?ml$/.test(file))
@@ -85,9 +92,12 @@ const twoTries = fs
       return steps.flatMap((again, i) => {
         if (!String(again.uses ?? '').startsWith('actions/checkout@'))
           return [];
-        const match = /^(.+)[_-]again$/.exec(String(again.id ?? ''));
+        // A second try follows its first try; a third try follows the second.
+        const match = /^(.+)([_-])(again|third)$/.exec(String(again.id ?? ''));
         if (!match) return [];
-        const first = steps.findIndex(step => step.id === match[1]);
+        const before =
+          match[3] === 'again' ? match[1] : `${match[1]}${match[2]}again`;
+        const first = steps.findIndex(step => step.id === before);
         return [
           {
             where: `${file} ${job} ${again.id}`,
@@ -105,13 +115,12 @@ describe('ci.yml checkout steps', () => {
     expect(checkouts.length).toBeGreaterThan(0);
   });
 
-  it('each stop after their bound: 5 minutes a try, 3 in a short job, or the bound their job names', () => {
+  it('each stop after their bound: 2 minutes a try, 1 in a short job, or the bound their job names', () => {
     const wrong = checkouts
       .filter(({job, step}) =>
         UNBOUNDED.has(job)
           ? step['timeout-minutes'] !== undefined
-          : step['timeout-minutes'] !==
-            (BOUND[job] ?? (shortJob(job) ? 3 : retryBound(job))),
+          : step['timeout-minutes'] !== (BOUND[job] ?? tryBound(job)),
       )
       .map(({where}) => where);
     expect(wrong).toEqual([]);
@@ -131,47 +140,59 @@ describe('ci.yml checkout steps', () => {
     expect(late).toEqual([]);
   });
 
-  it('each try once more after a failure, and the job stops when both failed', () => {
+  it('each try again after a failure, up to three tries, and the job stops when all three failed', () => {
     const wrong = [];
     for (const [job, spec] of Object.entries(ci.jobs)) {
       if (!retried(job)) continue;
       const steps = /** @type {any[]} */ (spec.steps ?? []);
       steps.forEach((step, i) => {
         if (!String(step.uses ?? '').startsWith('actions/checkout@')) return;
-        if (String(step.id ?? '').endsWith('_again')) return;
+        if (/_(again|third)$/.test(String(step.id ?? ''))) return;
         const where = `${job} step ${i + 1}`;
-        const clear = steps[i + 1]?.name === CLEAR ? steps[i + 1] : undefined;
-        const again = steps[i + (clear ? 2 : 1)];
-        const stop = steps[i + (clear ? 3 : 2)];
+        let at = i + 1;
+        const clear = steps[at]?.name === CLEAR ? steps[at++] : undefined;
+        const again = steps[at++];
+        const clearSecond =
+          steps[at]?.name === CLEAR_SECOND ? steps[at++] : undefined;
+        const third = steps[at++];
+        const stop = steps[at];
         const id = step.id;
+        const admission = step.with?.path === '.ci-admission-primary';
+        const sameFolder =
+          (again?.with?.path ?? '.') === (step.with?.path ?? '.');
+        const withFor = (/** @type {string} */ folder) =>
+          JSON.stringify(admission ? {...step.with, path: folder} : step.with);
         const ok =
           typeof id === 'string' &&
           // A retry into the same folder, the workspace included, starts
           // from a cleared folder.
-          (clear !== undefined) ===
-            ((again?.with?.path ?? '.') === (step.with?.path ?? '.')) &&
+          (clear !== undefined) === sameFolder &&
+          (clearSecond !== undefined) === sameFolder &&
           (!clear || clear.if === `steps.${id}.outcome == 'failure'`) &&
+          (!clearSecond ||
+            (clearSecond.if === `steps.${id}_again.outcome == 'failure'` &&
+              clearSecond.run === clear?.run)) &&
           step['continue-on-error'] === true &&
           again?.id === `${id}_again` &&
-          again.uses === step.uses &&
-          JSON.stringify(again.with) ===
-            JSON.stringify(
-              step.with?.path === '.ci-admission-primary'
-                ? {...step.with, path: '.ci-admission-retry'}
-                : step.with,
-            ) &&
-          again['continue-on-error'] === true &&
-          again['timeout-minutes'] === step['timeout-minutes'] &&
+          third?.id === `${id}_third` &&
+          [again, third].every(
+            t =>
+              t.uses === step.uses &&
+              t['continue-on-error'] === true &&
+              t['timeout-minutes'] === step['timeout-minutes'],
+          ) &&
+          JSON.stringify(again.with) === withFor('.ci-admission-retry') &&
+          JSON.stringify(third.with) === withFor('.ci-admission-third') &&
           unwrap(again.if).endsWith(
             `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped'`,
           ) &&
           String(again.if).includes(unwrap(step.if)) &&
-          stop?.name === 'Stop when the checkout failed twice' &&
-          unwrap(stop.if).endsWith(
-            `steps.${id}.outcome != 'success' && steps.${id}.outcome != 'skipped' && steps.${id}_again.outcome != 'success'`,
-          ) &&
-          String(stop.if).includes(unwrap(step.if)) &&
-          /checkout failed twice/.test(stop.run) &&
+          // The second try runs only inside the first try's gate, after a
+          // failed first try, so its outcome alone decides the third.
+          third.if === `steps.${id}_again.outcome == 'failure'` &&
+          stop?.name === STOP &&
+          stop.if === `steps.${id}_third.outcome == 'failure'` &&
+          /checkout failed three times/.test(stop.run) &&
           /exit 1\s*$/.test(stop.run);
         if (!ok) wrong.push(where);
       });
@@ -183,49 +204,60 @@ describe('ci.yml checkout steps', () => {
     const deploy = yaml.parse(
       fs.readFileSync(path.join(root, '.github/workflows/deploy.yml'), 'utf8'),
     );
+    // ci.yml tries three times; deploy.yml keeps two tries.
     const jobs = [
-      ['room', ci.jobs.room, 'checkout_again'],
-      ['admission', ci.jobs.admission, 'checkout_again'],
-      ['main-commit', deploy.jobs['main-commit'], 'checkout-again'],
+      ['room', ci.jobs.room, ['checkout', 'checkout_again', 'checkout_third']],
+      [
+        'admission',
+        ci.jobs.admission,
+        ['checkout', 'checkout_again', 'checkout_third'],
+      ],
+      [
+        'main-commit',
+        deploy.jobs['main-commit'],
+        ['checkout', 'checkout-again'],
+      ],
     ];
-    for (const [name, job, againId] of jobs) {
+    const folders = ['primary', 'retry', 'third'];
+    for (const [name, job, ids] of jobs) {
       const steps = /** @type {any[]} */ (job.steps);
-      const first = steps.find(step => step.id === 'checkout');
-      const again = steps.find(step => step.id === againId);
-      // No job shares a folder between its two tries.
-      expect([first.with.path, again.with.path], name).toEqual([
-        '.ci-admission-primary',
-        '.ci-admission-retry',
-      ]);
+      const tries = ids.map(id => steps.find(step => step.id === id));
+      // No job shares a folder between its tries.
+      expect(
+        tries.map(t => t.with.path),
+        name,
+      ).toEqual(folders.slice(0, ids.length).map(f => `.ci-admission-${f}`));
       const select = steps.find(
         step => step.name === 'Use the successful admission checkout',
       );
       expect(select.if, name).toBe(
-        `steps.checkout.outcome == 'success' || steps.${againId}.outcome == 'success'`,
+        ids.map(id => `steps.${id}.outcome == 'success'`).join(' || '),
       );
-      const choice =
-        /^\$\{\{ steps\.checkout\.outcome == 'success' && '([^']+)' \|\| '([^']+)' \}\}$/.exec(
-          select.env.CHECKOUT_PATH,
-        );
-      expect(choice, name).not.toBeNull();
-      // Each try's outcome picks its own folder, and the link step resolves
-      // the local action's path to that folder.
-      for (const [firstOutcome, attempt] of [
-        ['success', 'primary'],
-        ['failure', 'retry'],
-      ]) {
-        const checkoutPath = firstOutcome === 'success' ? choice[1] : choice[2];
-        expect(checkoutPath, name).toBe(`.ci-admission-${attempt}`);
+      // The path expression names each try's folder in order, the last as
+      // the fallback.
+      const expected =
+        '${{ ' +
+        ids
+          .slice(0, -1)
+          .map(
+            (id, k) =>
+              `steps.${id}.outcome == 'success' && '.ci-admission-${folders[k]}' || `,
+          )
+          .join('') +
+        `'.ci-admission-${folders[ids.length - 1]}' }}`;
+      expect(select.env.CHECKOUT_PATH, name).toBe(expected);
+      // The link step resolves the local action's path to the chosen folder.
+      for (const attempt of folders.slice(0, ids.length)) {
         const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-admission-'));
         try {
-          for (const source of ['primary', 'retry']) {
+          for (const source of folders) {
             const checkout = path.join(cwd, `.ci-admission-${source}`);
             fs.mkdirSync(checkout);
             fs.writeFileSync(path.join(checkout, 'marker'), source);
           }
           const result = spawnSync('bash', ['-ec', select.run], {
             cwd,
-            env: {...process.env, CHECKOUT_PATH: checkoutPath},
+            env: {...process.env, CHECKOUT_PATH: `.ci-admission-${attempt}`},
             encoding: 'utf8',
           });
           expect(result.status, result.stderr).toBe(0);
@@ -240,7 +272,7 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
-  it('never give a second try the folder the first try left behind', () => {
+  it('never give a retry the folder the try before it left behind', () => {
     // A timed-out first try can leave a half-written repository, or its git
     // still running; a second try in the same folder then fails on its index
     // or its HEAD. The workspace (path .) is a folder like any other.
@@ -250,9 +282,10 @@ describe('ci.yml checkout steps', () => {
         const folder = first.with?.path ?? '.';
         if ((again.with?.path ?? '.') !== folder) return between.length !== 0;
         const [clear] = between;
+        const clearName = /third$/.test(again.id) ? CLEAR_SECOND : CLEAR;
         return !(
           between.length === 1 &&
-          clear.name === CLEAR &&
+          clear.name === clearName &&
           clear.if === `steps.${first.id}.outcome == 'failure'` &&
           clear.run === `bash -c "$CLEAR_FIRST_TRY" - ${folder} || true`
         );
@@ -619,14 +652,14 @@ describe('ci.yml checkout steps', () => {
     }
   });
 
-  it('end both tries before their job does', () => {
+  it('end all three tries before their job does', () => {
     const late = checkouts
       .filter(({job, step}) => {
         const cap = ci.jobs[job]['timeout-minutes'];
         return (
           retried(job) &&
           typeof cap === 'number' &&
-          2 * step['timeout-minutes'] >= cap
+          3 * step['timeout-minutes'] >= cap
         );
       })
       .map(({where}) => where);
