@@ -2,12 +2,12 @@
 
 /**
  * Each checkout step in ci.yml has its own time bound. A shallow checkout
- * stops after 5 minutes (4 in a job of 10 minutes) and is tried once more,
- * and the job stops with "checkout failed twice" when both tries failed, so a
- * fetch that hangs in the git service costs one retry instead of the job. A
- * checkout in a job capped at 8 minutes or less stops after 3 minutes, and a
- * full-history checkout after the bound its job names; neither has room for a
- * second try. The bounds are for the tool alone: they lower no test budget.
+ * stops after 2 minutes (1 in a job of 8 minutes or less) and is tried once
+ * more, and the job stops with "checkout failed twice" when both tries failed,
+ * so a fetch that hangs in the git service costs a minute or two and one retry
+ * instead of the job. A full-history checkout stops after the bound its job
+ * names and keeps one try. The bounds are for the tool alone: they lower no
+ * test budget.
  */
 
 import {spawn, spawnSync} from 'node:child_process';
@@ -50,11 +50,15 @@ const shortJob = (/** @type {string} */ job) => {
   return typeof cap === 'number' && cap <= 8;
 };
 
-/** The bound of each try of a checkout that is tried twice in this job. */
-const retryBound = (/** @type {string} */ job) => {
-  const cap = ci.jobs[job]['timeout-minutes'];
-  return typeof cap === 'number' && cap <= 10 ? Math.floor((cap - 1) / 2) : 5;
-};
+// A successful first try took 2 s at the median, 19 s at p99 and 151 s at
+// most over 10,017 first tries in a day of runs (12/25 to 12/26); a hung one
+// never finishes by itself, and its retry finished in seconds every time.
+const TRY = 2;
+const SHORT_TRY = 1;
+
+/** The bound of each try of a checkout in this job. */
+const tryBound = (/** @type {string} */ job) =>
+  shortJob(job) ? SHORT_TRY : TRY;
 
 /** A step condition without its `${{ }}`: the second try and the stop carry it over. */
 const unwrap = (/** @type {unknown} */ condition) =>
@@ -66,9 +70,9 @@ const unwrap = (/** @type {unknown} */ condition) =>
           .replace(/\s*\}\}$/, ''),
       );
 
-/** A checkout tried twice: neither a short job's nor a full-history one. */
+/** A checkout tried twice: not a full-history one. */
 const retried = (/** @type {string} */ job) =>
-  !UNBOUNDED.has(job) && BOUND[job] === undefined && !shortJob(job);
+  !UNBOUNDED.has(job) && BOUND[job] === undefined;
 
 const CLEAR = "Clear the first try's folder";
 
@@ -105,13 +109,12 @@ describe('ci.yml checkout steps', () => {
     expect(checkouts.length).toBeGreaterThan(0);
   });
 
-  it('each stop after their bound: 5 minutes a try, 3 in a short job, or the bound their job names', () => {
+  it('each stop after their bound: 2 minutes a try, 1 in a short job, or the bound their job names', () => {
     const wrong = checkouts
       .filter(({job, step}) =>
         UNBOUNDED.has(job)
           ? step['timeout-minutes'] !== undefined
-          : step['timeout-minutes'] !==
-            (BOUND[job] ?? (shortJob(job) ? 3 : retryBound(job))),
+          : step['timeout-minutes'] !== (BOUND[job] ?? tryBound(job)),
       )
       .map(({where}) => where);
     expect(wrong).toEqual([]);
