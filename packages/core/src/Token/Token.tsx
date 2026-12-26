@@ -50,6 +50,7 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
   cancelNestedPress,
   hasInteractiveAncestor,
+  PRESSABLE_CONTAINER_ATTRIBUTE,
 } from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
 import {
@@ -615,6 +616,9 @@ export function Token({
       <span
         ref={ref}
         onClick={isDisabled ? stopDisabledClick : handleContainerClick}
+        // A disabled chip is a pressable container, so a card or row around
+        // it shows no press for it.
+        {...(isDisabled ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'} : null)}
         {...pressable}
         {...mergeProps(
           themeProps('token', {

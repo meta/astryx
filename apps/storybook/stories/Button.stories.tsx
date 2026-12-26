@@ -19,6 +19,7 @@ import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
 import {StackItem} from '@astryxdesign/core/Stack';
 import {Switch} from '@astryxdesign/core/Switch';
+import {Table, TableBody, TableCell, TableRow} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Token} from '@astryxdesign/core/Token';
@@ -879,6 +880,7 @@ export const TouchBesideDisabled: Story = {
         <div style={{width: 300}}>
           <ClickableCard
             label="Open card"
+            data-testid="touch-card"
             onClick={() => setCardTaps(count => count + 1)}>
             <VStack gap={2}>
               <Link href="#disabled" isDisabled>
@@ -908,6 +910,23 @@ export const TouchBesideDisabled: Story = {
             </VStack>
           </ClickableCard>
         </div>
+        <Table aria-label="Rows">
+          <TableBody>
+            <TableRow
+              data-testid="touch-table-row"
+              onClick={() => setCardTaps(count => count + 1)}>
+              <TableCell>Open table row</TableCell>
+              <TableCell>
+                <Token
+                  label="Disabled token in a table row"
+                  data-testid="table-token"
+                  isDisabled
+                  onClick={() => {}}
+                />
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
         <Link href="#disabled" isDisabled tooltip="Ask an admin to turn it on">
           Disabled link with a reason
         </Link>

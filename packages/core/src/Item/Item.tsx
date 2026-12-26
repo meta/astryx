@@ -1144,9 +1144,10 @@ export function Item({
               ),
             }
           : null)}
-      // A delegate row and a List link row are pressable containers. A click
-      // on either is the row's, not a clickable container's around it.
-      {...(isDelegate || isLinkRow
+      // A delegate row, a List link row and a disabled row are pressable
+      // containers. A press or click on one is the row's, not a clickable
+      // container's around it.
+      {...(isDelegate || isLinkRow || (isDisabled && !hasParentRole)
         ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
         : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}
