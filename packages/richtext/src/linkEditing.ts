@@ -10,7 +10,12 @@
  *   becomes, and how a link's address is set or the link is removed.
  */
 
-import {$isAutoLinkNode, $isLinkNode, type LinkNode} from '@lexical/link';
+import {
+  $createAutoLinkNode,
+  $isAutoLinkNode,
+  $isLinkNode,
+  type LinkNode,
+} from '@lexical/link';
 import {$findMatchingParent} from '@lexical/utils';
 import {
   $addUpdateTag,
@@ -22,7 +27,12 @@ import {
   type LexicalNode,
   type NodeKey,
 } from 'lexical';
-import {isOpenableUrl, sanitizeUrl} from './linkUtils';
+import {
+  EMAIL_MATCHER,
+  isOpenableUrl,
+  sanitizeUrl,
+  URL_MATCHER,
+} from './linkUtils';
 
 /** The link `node` is in, if any. An unlinked autolink reads as text. */
 export function $linkOf(node: LexicalNode | null): LinkNode | null {
@@ -50,6 +60,34 @@ export function toLinkHref(entered: string): string | null {
 }
 
 /**
+ * Runs `unlink`, which turns `links` into text. A regular link whose words are
+ * a web or email address, as an auto-link the link form re-pointed is, comes
+ * back as an unlinked auto-link, so the auto-link plugin does not link its
+ * words again.
+ */
+export function $unlinkKeepingAddressWords(
+  links: ReadonlyArray<LinkNode>,
+  unlink: () => void,
+): void {
+  const kept = links
+    .filter(link => !$isAutoLinkNode(link) && isAddressWords(link))
+    .map(link => [link.getURL(), link.getChildren()] as const);
+  unlink();
+  for (const [url, children] of kept) {
+    const unlinked = $createAutoLinkNode(url, {isUnlinked: true});
+    children[0]?.insertBefore(unlinked);
+    unlinked.append(...children);
+  }
+}
+
+function isAddressWords(link: LinkNode): boolean {
+  const words = link.getTextContent();
+  return [URL_MATCHER, EMAIL_MATCHER].some(
+    matcher => matcher.exec(words)?.[0] === words,
+  );
+}
+
+/**
  * Removes the link `key` and keeps its words, as one undo step. An autolink
  * is marked unlinked instead, so the autolink plugin does not link its words
  * again.
@@ -66,10 +104,12 @@ export function removeLinkAt(editor: LexicalEditor, key: NodeKey): void {
         node.setIsUnlinked(true);
         return;
       }
-      for (const child of node.getChildren()) {
-        node.insertBefore(child);
-      }
-      node.remove();
+      $unlinkKeepingAddressWords([node], () => {
+        for (const child of node.getChildren()) {
+          node.insertBefore(child);
+        }
+        node.remove();
+      });
     },
     {discrete: true},
   );
