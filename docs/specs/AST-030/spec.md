@@ -709,8 +709,7 @@ they are separately named.
   it cannot read, or a line naming anything else, makes the change mixed. A
   Lab-only change also runs, on the first Node leg, the check that the CLI's
   official package list (spec:AST-051 FR11) still builds from the repository,
-  and, when its route lock differs from the merge base (or the merge base
-  is unknown), the route-lock check: the docsite's data generation at the
+  and, when it changes the route lock or a Lab component's doc or block file (or the merge base is unknown), the route-lock check: the docsite's data generation at the
   canary target, against the packages the Storybook build made. One that adds
   or changes a story also builds Storybook, which the lane always does. A change to any other path is mixed and runs CI as for any
   pull request: Core (its internal modules included), the CLI, scripts, shared
