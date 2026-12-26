@@ -272,7 +272,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused field searches the text at once; otherwise the next focus searches it, and an open list closes. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
+        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused, enabled field searches the text at once; otherwise the next focus searches it, and an open list closes. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
     },
     {
       name: 'inputId',
@@ -455,7 +455,7 @@ export const docsZh = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        '命令式句柄：open() 打开菜单（dialog 立即打开；listbox 显示或加载结果），close() 关闭菜单。没有受控的打开状态；onOpenChange 报告变化。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。已获得焦点的字段会立即搜索该文本；否则在下次获得焦点时搜索。在 onChange 中调用时，它设置选中后保留的文本：列表保持关闭，下次打开时搜索该文本；但保持焦点列表打开的选中会立即搜索。',
+        '命令式句柄：open() 打开菜单（dialog 立即打开；listbox 显示或加载结果），close() 关闭菜单。没有受控的打开状态；onOpenChange 报告变化。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。已获得焦点且已启用的字段会立即搜索该文本；否则在下次获得焦点时搜索。在 onChange 中调用时，它设置选中后保留的文本：列表保持关闭，下次打开时搜索该文本；但保持焦点列表打开的选中会立即搜索。',
     },
     {
       name: 'inputId',
@@ -556,7 +556,7 @@ export const docsDense = {
     onOpenChange: 'Fired on dropdown open/close.',
     menu: "Menu content: {role:'listbox', render?({listbox,query,isBusy,isEmptySearch,close})} (info around the list; actions stay results) | {role:'dialog', label, render({query,close})} (takes focus; close returns focus to opener, else input). Astryx owns the layer. open() from onChange keeps it open across a role switch.",
     handleRef:
-      'Handle: open(), close(), setQuery(text). No controlled isOpen; onOpenChange reports. setQuery: reports via onChangeQuery, no selection or focus change; focused field searches now, else next focus. In onChange: text kept after the pick, searched at next open.',
+      'Handle: open(), close(), setQuery(text). No controlled isOpen; onOpenChange reports. setQuery: reports via onChangeQuery, no selection or focus change; focused, enabled field searches now, else next focus. In onChange: text kept after the pick, searched at next open.',
     inputId:
       'Legacy id alias; defined alias wins, otherwise native id passes through.',
     ariaDescribedBy:

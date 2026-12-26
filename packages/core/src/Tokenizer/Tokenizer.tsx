@@ -199,7 +199,8 @@ export interface TokenizerHandle {
    * Set the typed text (see `BaseTypeaheadHandle.setQuery`). In the sheet
    * presentation, the closed field shows the text after its tokens, and the
    * next open starts its search with it; an open sheet shows and searches it
-   * at once in its search field. It works before or after `open()` in the
+   * at once in its search field. Focus moves to the search field only when that
+   * search removes the focused row. It works before or after `open()` in the
    * same handler, and while the sheet is still closing.
    */
   setQuery(text: string): void;

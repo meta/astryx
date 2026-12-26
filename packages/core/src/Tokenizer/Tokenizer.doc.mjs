@@ -242,7 +242,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        'Imperative handle exposing focus(), blur(), open(), close() and setQuery(text). open() and close() drive the inline menu. In the sheet presentation, open() opens the sheet as a press on the field does, and close() does nothing, so unsaved picks in the sheet are never discarded from code. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. Inline, a focused field searches the text at once, otherwise the next focus does; called from onChange, it sets the text that stays after the pick. In the sheet presentation, the closed field shows the text as plain text after any tokens, in place of the placeholder and as part of its accessible description, and the next open starts its search with it; an open sheet shows it at once in its search field and searches it as typed text, so focus moves to the search field only when that search removes the focused row. It works before or after open() in the same handler, and while the sheet is still closing. A close the person makes clears the text.',
+        'Imperative handle exposing focus(), blur(), open(), close() and setQuery(text). open() and close() drive the inline menu. In the sheet presentation, open() opens the sheet as a press on the field does, and close() does nothing, so unsaved picks in the sheet are never discarded from code. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. Inline, a focused, enabled field searches the text at once, otherwise the next focus does; called from onChange, it sets the text that stays after the pick. In the sheet presentation, the closed field shows the text as plain text after any tokens, in place of the placeholder and as part of its accessible description, and the next open starts its search with it; an open sheet shows it at once in its search field and searches it as typed text, so focus moves to the search field only when that search removes the focused row. It works before or after open() in the same handler, and while the sheet is still closing. A close the person makes clears the text.',
     },
     {
       name: 'menu',
@@ -658,7 +658,7 @@ export const docsZh = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        '命令式句柄，提供 focus()、blur()、open()、close() 和 setQuery(text)。open() 和 close() 控制内联菜单。在底部面板呈现中，open() 会像点按字段一样打开底部面板，close() 不执行任何操作，因此代码永远不会丢弃底部面板中未保存的选择。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。内联时，已获得焦点的字段会立即搜索该文本，否则在下次获得焦点时搜索；在 onChange 中调用时，它设置选中后保留的文本。在底部面板呈现中，关闭的字段以纯文本显示该文本，位于已选标记之后，替代占位符，并作为字段无障碍描述的一部分；下次打开时以它开始搜索；已打开的底部面板会立即在其搜索框中显示并搜索它。在同一处理函数中，它在 open() 之前或之后调用都有效，底部面板仍在关闭时调用也有效。用户关闭底部面板会清除该文本。',
+        '命令式句柄，提供 focus()、blur()、open()、close() 和 setQuery(text)。open() 和 close() 控制内联菜单。在底部面板呈现中，open() 会像点按字段一样打开底部面板，close() 不执行任何操作，因此代码永远不会丢弃底部面板中未保存的选择。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。内联时，已获得焦点且已启用的字段会立即搜索该文本，否则在下次获得焦点时搜索；在 onChange 中调用时，它设置选中后保留的文本。在底部面板呈现中，关闭的字段以纯文本显示该文本，位于已选标记之后，替代占位符，并作为字段无障碍描述的一部分；下次打开时以它开始搜索；已打开的底部面板会立即在其搜索框中显示并搜索它。在同一处理函数中，它在 open() 之前或之后调用都有效，底部面板仍在关闭时调用也有效。用户关闭底部面板会清除该文本。',
     },
     {
       name: 'menu',

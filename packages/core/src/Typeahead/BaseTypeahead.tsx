@@ -157,9 +157,10 @@ export interface BaseTypeaheadHandle {
   close(): void;
   /**
    * Sets the typed text and reports it through `onChangeQuery`. It does not
-   * change the selection or move focus. A focused field searches the text at
-   * once; otherwise the next focus searches it. Called from `onChange`, it
-   * sets the text that stays after the pick in place of the empty text.
+   * change the selection or move focus. A focused, enabled field searches the
+   * text at once; otherwise the next focus searches it. Called from
+   * `onChange`, it sets the text that stays after the pick in place of the
+   * empty text.
    */
   setQuery(text: string): void;
 }
@@ -2311,12 +2312,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         const input = inputRef.current;
         if (pickQueryRef.current !== undefined) {
           pickQueryRef.current = text;
-        } else if (
-          text !== queryRef.current &&
-          // A field that hides the input behind a value's Token has no
-          // typed text.
-          focusWiring?.inputReturnTarget?.() == null
-        ) {
+        } else if (text !== queryRef.current) {
           handleQueryChange(
             text,
             isDisabled || deepActiveElement(input?.ownerDocument) !== input,
@@ -2324,7 +2320,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         }
       },
     }),
-    [popover, pressedOpenerRef, isDisabled, handleQueryChange, focusWiring],
+    [popover, pressedOpenerRef, isDisabled, handleQueryChange],
   );
 
   const handledOpenRequestRef = useRef(openRequest);

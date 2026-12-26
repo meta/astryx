@@ -2236,26 +2236,106 @@ describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
     },
   );
 
-  it('sets and reports nothing while the Token shows a selected value', () => {
+  it('shows and reports text set in the handler that clears the value', async () => {
     const {search, source} = makeSource();
     const handleRef = createRef<BaseTypeaheadHandle>();
     const onChangeQuery = vi.fn();
-    render(
+    function Field() {
+      const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+      return (
+        <>
+          <Typeahead
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef}
+            debounceMs={0}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setValue(null);
+              handleRef.current?.setQuery('Ada');
+            }}>
+            Search for Ada instead
+          </button>
+        </>
+      );
+    }
+    render(<Field />);
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Search for Ada instead'}),
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('Ada');
+    expect(onChangeQuery).toHaveBeenCalledTimes(1);
+    expect(onChangeQuery).toHaveBeenCalledWith('Ada');
+    expect(search).not.toHaveBeenCalled();
+    act(() => input.focus());
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith('Ada', expect.anything()),
+    );
+  });
+
+  it('searches text set from the clear button onChange once the input takes focus', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+      return (
+        <Typeahead
+          label="Fruit"
+          searchSource={source}
+          value={value}
+          onChange={item => {
+            setValue(item);
+            if (item == null) {
+              handleRef.current?.setQuery('Ban');
+            }
+          }}
+          onChangeQuery={onChangeQuery}
+          handleRef={handleRef}
+          debounceMs={0}
+        />
+      );
+    }
+    render(<Field />);
+    fireEvent.click(screen.getByRole('button', {name: /clear/i}));
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('Ban');
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ban');
+    expect(input).toHaveFocus();
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything()),
+    );
+    await waitFor(() => expect(options()).toEqual(['Banana']));
+  });
+
+  it('keeps text set while the value stays behind the Token and shows it when the value clears', () => {
+    const {source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    const field = (value: SearchableItem | null) => (
       <Typeahead
         label="Fruit"
         searchSource={source}
-        value={FRUIT[0]}
+        value={value}
         onChange={() => {}}
         onChangeQuery={onChangeQuery}
         handleRef={handleRef}
         debounceMs={0}
-      />,
+      />
     );
-    const input = screen.getByRole('combobox', {hidden: true});
+    const {rerender} = render(field(FRUIT[0]));
     act(() => handleRef.current?.setQuery('Ban'));
-    expect(input).toHaveValue('');
-    expect(onChangeQuery).not.toHaveBeenCalled();
-    expect(search).not.toHaveBeenCalled();
+    expect(onChangeQuery).toHaveBeenCalledWith('Ban');
+    expect(screen.getByRole('combobox', {hidden: true})).toHaveValue('Ban');
+    expect(screen.getAllByText('Apple').length).toBeGreaterThan(0);
+    rerender(field(null));
+    expect(screen.getByRole('combobox')).toHaveValue('Ban');
   });
 
   it('lets a Tokenizer commit its pending text on blur: the value grows, the text clears once and the list closes', async () => {
