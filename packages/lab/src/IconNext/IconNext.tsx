@@ -4,7 +4,8 @@
 
 /**
  * @file IconNext.tsx
- * @input Icon props from core, plus a topoicon glyph as `icon` and its axis values
+ * @input Icon props from core, a topoicon glyph as `icon`, its axis values, and
+ *   the theme's text weights
  * @output Exports IconNext and IconNextProps
  * @position Lab component; renders core Icon for names and components, and
  *   draws topoicon glyphs through the topoicon icon set renderer
@@ -20,6 +21,7 @@ import {Icon, type IconProps, type IconVariant} from '@astryxdesign/core/Icon';
 import type {IconSize} from '@astryxdesign/core/Icon';
 import {glyphDrawing, type GlyphRenderRequest} from './glyphComponent';
 import {isTopoiconGlyph, type TopoiconGlyph} from './glyphs';
+import {useIconWeight, type TopoiconTextType} from './themeWeight';
 import {standard} from '../topoicon/generate/iconSet';
 import type {
   AxisTypes,
@@ -45,11 +47,15 @@ export interface IconNextProps extends Omit<IconProps, 'icon' | 'variant'> {
    */
   variant?: IconVariant | TopoiconVariant | (string & {});
   /**
-   * Glyph only. The stroke weight, a value of the icon set's weight axis. The
-   * standard set takes 300, 400, 500 (default), 600 or 700. Heavier weights
-   * never close a counter or a gap.
+   * Glyph only. The stroke weight: a value of the icon set's weight axis, or
+   * the name of a text type, such as `'label'` or `'heading-1'`, which takes
+   * the theme's weight for that text. The standard set snaps to 300, 400, 500,
+   * 600 or 700. Heavier weights never close a counter or a gap.
+   *
+   * When omitted, the set's default (500) moves with the theme's body text: a
+   * theme whose body weight is 500 instead of 400 draws the glyph at 600.
    */
-  weight?: number;
+  weight?: number | TopoiconTextType;
   /**
    * Glyph only. Draws the glyph on a grid of square cells across the frame:
    * 8, 10, 12, 16 or 24. `0` (default) draws it smooth.
@@ -79,6 +85,7 @@ const SIZE_PX: Record<IconSize, number> = {xsm: 12, sm: 16, md: 20, lg: 24};
  * ```
  * const glyphs = topoiconStarterGlyphs;
  * <IconNext icon={glyphs.bell} weight={600} variant="filled" size="lg" />
+ * <Heading level={1}><IconNext icon={glyphs.bell} weight="heading-1" /> Alerts</Heading>
  * <IconNext icon="close" />
  * ```
  */
@@ -87,20 +94,21 @@ export function IconNext({
   variant,
   weight,
   pixelGrid,
-  set,
+  set = standard,
   axes,
   ...iconProps
 }: IconNextProps) {
+  const axisWeight = useIconWeight(weight, set);
   if (!isTopoiconGlyph(icon)) {
     return <Icon {...iconProps} icon={icon} variant={variant as IconVariant} />;
   }
   const request: GlyphRenderRequest = {
-    set: set ?? standard,
+    set,
     variant: shippedVariant(icon, variant ?? 'outline'),
     // An Icon without an explicit size takes its box size from the owning
     // component. Its geometry stays at the 24px drawing, which scales cleanly.
     sizePx: iconProps.size === undefined ? 24 : SIZE_PX[iconProps.size],
-    axisValues: {...axes, weight, pixelGrid},
+    axisValues: {...axes, weight: axisWeight, pixelGrid},
   };
   const drawing = glyphDrawing(icon, request);
   return (

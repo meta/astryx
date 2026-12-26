@@ -11,7 +11,9 @@ import {
 } from '@astryxdesign/lab';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {Theme, defineTheme} from '@astryxdesign/core/theme';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -324,6 +326,91 @@ export const ThemeSwitch: Story = {
             </div>
           ))}
         </div>
+      </VStack>
+    );
+  },
+};
+
+// The type scale makes a nested theme declare every text weight itself. Without
+// it, the text keeps the weights of the theme around it.
+const typography = {scale: {base: 14, ratio: 1.2}};
+
+const TEXT_THEMES = {
+  Light: defineTheme({
+    name: 'icon-weight-light',
+    typography,
+    tokens: {
+      '--font-weight-normal': '300',
+      '--font-weight-medium': '300',
+      '--font-weight-semibold': '400',
+      '--font-weight-bold': '500',
+    },
+  }),
+  Regular: defineTheme({name: 'icon-weight-regular', typography}),
+  Bold: defineTheme({
+    name: 'icon-weight-bold',
+    typography,
+    tokens: {
+      '--font-weight-normal': '600',
+      '--font-weight-medium': '700',
+      '--font-weight-semibold': '800',
+      '--font-weight-bold': '900',
+    },
+  }),
+};
+
+type TextThemeName = keyof typeof TEXT_THEMES;
+
+/** The theme sets the font weights, and the icons follow the text beside them. No icon takes a numeric weight. */
+export const ThemeFontWeight: Story = {
+  render: function ThemeFontWeightStory() {
+    const [name, setName] = useState<TextThemeName>('Regular');
+    return (
+      <VStack gap={6}>
+        <SegmentedControl
+          label="Theme font weight"
+          value={name}
+          onChange={value => setName(value as TextThemeName)}>
+          {(Object.keys(TEXT_THEMES) as TextThemeName[]).map(option => (
+            <SegmentedControlItem key={option} value={option} label={option} />
+          ))}
+        </SegmentedControl>
+        <Theme theme={TEXT_THEMES[name]}>
+          <VStack gap={6}>
+            <HStack gap={3} vAlign="center">
+              <IconNext icon={glyph('house')} weight="heading-1" size="lg" />
+              <Heading level={1}>Home</Heading>
+            </HStack>
+            <HStack gap={2} vAlign="center">
+              <IconNext icon={glyph('settings')} weight="heading-3" size="md" />
+              <Heading level={3}>Settings</Heading>
+            </HStack>
+            <VStack gap={3}>
+              {[
+                ['bell', 'Notifications'],
+                ['mail', 'Inbox'],
+                ['calendar', 'Calendar'],
+                ['lock', 'Privacy'],
+              ].map(([icon, label]) => (
+                <HStack key={icon} gap={2} vAlign="center">
+                  <IconNext icon={glyph(icon)} size="md" />
+                  <Text>{label}</Text>
+                </HStack>
+              ))}
+            </VStack>
+            <HStack gap={3}>
+              <Button
+                label="Search"
+                variant="primary"
+                icon={<IconNext icon={glyph('search')} weight="label" />}
+              />
+              <Button
+                label="Favourite"
+                icon={<IconNext icon={glyph('heart')} weight="label" />}
+              />
+            </HStack>
+          </VStack>
+        </Theme>
       </VStack>
     );
   },

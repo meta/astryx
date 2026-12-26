@@ -8,6 +8,7 @@
  */
 
 export {IconNext, type IconNextProps, type TopoiconVariant} from './IconNext';
+export type {TopoiconTextType} from './themeWeight';
 export {topoiconGlyphs, isTopoiconGlyph, type TopoiconGlyph} from './glyphs';
 export {topoiconStarterGlyphs} from './starterGlyphs';
 export {

@@ -32,10 +32,10 @@ export const docs = {
     },
     {
       name: 'weight',
-      type: 'number',
+      type: 'number | TopoiconTextType',
       description:
-        'Glyph only. Stroke weight from the icon set. The standard set takes 300, 400, 500, 600 or 700; the mono set takes any value from 100 to 900. Counters and gaps never close.',
-      default: '500',
+        "Glyph only. Stroke weight: a number from the icon set, or a text type ('body', 'large', 'label', 'supporting', 'code', 'display-1' to 'display-3', 'heading-1' to 'heading-6') that takes the theme's weight for that text. The standard set snaps to 300, 400, 500, 600 or 700; the mono set takes any value from 100 to 900. When omitted, the default moves with the theme's body weight: 500 when body text is 400, 600 when it is 500. Counters and gaps never close.",
+      default: "500, moved by the theme's body weight",
     },
     {
       name: 'pixelGrid',
@@ -96,6 +96,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          'Next to a heading, label or button, pass the text type as weight (weight="heading-1", or weight="label" in a Button), so the icon follows the theme\'s weight for that text. Next to body text, omit weight.',
+      },
+      {
+        guidance: true,
+        description:
           'Set --icon-wash in CSS to colour the second tone of duotone glyphs; no new render is needed.',
       },
       {
@@ -128,10 +133,10 @@ export const docsZh = {
     },
     {
       name: 'weight',
-      type: 'number',
+      type: 'number | TopoiconTextType',
       description:
-        '仅字形。来自图标集的笔画粗细。标准集取 300、400、500、600 或 700；mono 集取 100 到 900 之间的任意值。内部空白和间隙永远不会闭合。',
-      default: '500',
+        "仅字形。笔画粗细：图标集的数值，或文本类型（'body'、'large'、'label'、'supporting'、'code'、'display-1' 到 'display-3'、'heading-1' 到 'heading-6'），取主题中该文本的字重。标准集取最接近的 300、400、500、600 或 700；mono 集取 100 到 900 之间的任意值。省略时，默认值随主题的正文字重变化：正文为 400 时是 500，正文为 500 时是 600。内部空白和间隙永远不会闭合。",
+      default: '500，随主题的正文字重变化',
     },
     {
       name: 'pixelGrid',
@@ -191,6 +196,11 @@ export const docsZh = {
       {
         guidance: true,
         description:
+          '在标题、标签或按钮旁，把文本类型传给 weight（weight="heading-1"，在 Button 中用 weight="label"），图标便会跟随主题中该文本的字重。在正文旁请省略 weight。',
+      },
+      {
+        guidance: true,
+        description:
           '在 CSS 中设置 --icon-wash 来为双色字形的第二色着色，无需重新渲染。',
       },
       {
@@ -209,7 +219,8 @@ export const docsDense = {
   propDescriptions: {
     icon: 'Name, namespaced name, SVG component (as Icon), or topoicon glyph.',
     variant: "Name: theme artwork. Glyph: 'outline' | 'filled' | 'duotone'.",
-    weight: 'Glyph: set weight axis value (standard 300-700).',
+    weight:
+      "Glyph: number on the set's weight axis (standard 300-700), or a text type ('label', 'heading-1') for the theme's weight of that text. Omitted: 500 + (theme body weight - 400).",
     pixelGrid: 'Glyph: 0 | 8 | 10 | 12 | 16 | 24 cells.',
     set: 'Glyph: icon set that owns the axes.',
     axes: "Glyph: values of the glyph's own axes.",

@@ -9,8 +9,10 @@ superseded_by: null
 approved_by: null
 approved_at: null
 owners: [cixzhang]
-applies_to: [packages/lab/src/topoicon/]
-verified_by: [packages/lab/src/topoicon/]
+applies_to:
+  [packages/lab/src/topoicon/, packages/lab/src/IconNext/themeWeight.ts]
+verified_by:
+  [packages/lab/src/topoicon/, packages/lab/src/IconNext/IconNext.test.tsx]
 deciding_specs: []
 ---
 
@@ -110,6 +112,18 @@ about what one default SVG of it costs.
 - **INV7 — Themes supply values or swap axes.** A theme supplies axis values
   through tokens or CSS custom properties, and can replace one axis
   implementation, with its value type, without a change to any glyph.
+  IconNext takes its weight from the nearest theme's text weight tokens. A
+  weight that names a text type is that text's `--text-<type>-weight`. An
+  omitted weight is the set's default plus the theme's body weight minus 400,
+  so a theme with normal body text draws the set's default. The set's axis
+  then snaps or clamps the value, and an unusable token value draws the set's
+  default. An explicit number wins over the theme.
+  INV7 limit: IconNext cannot see a weight that CSS alone sets: a component
+  style override, a theme adaptation, or the `weight` prop of the text beside
+  the icon.
+  INV7 limit: in a nested theme that sets a `--font-weight-*` token but not the
+  `--text-<type>-weight` tokens that refer to it, the icon follows the new
+  weight and the text keeps the weight of the theme around it.
 - **INV8 — Named parameters.** Every tuned number of a transform is a named,
   typed parameter with a default and a declared range. Set, glyph and theme
   override parameters in that order. Unknown names are refused; values are
@@ -244,11 +258,14 @@ invariant says otherwise.
 
 A change under `packages/lab/src/topoicon/` reviews this record. A change to
 a transform reviews its invariant and its tests; a change to the binary
-layout reviews INV1 and the decoder tests.
+layout reviews INV1 and the decoder tests. A change to
+`packages/lab/src/IconNext/themeWeight.ts` reviews INV7.
 
 ## Owning code
 
-Paths are under `packages/lab/src/topoicon/`.
+`packages/lab/src/IconNext/themeWeight.ts` turns the theme's text weights into
+values of the weight axis. The other paths are under
+`packages/lab/src/topoicon/`.
 
 - `format/` — `types.ts`, `core.ts`, `decoder.ts` and `svgEscape.ts`: the
   shared types, the packed model container, the `<svg>` tag and exact-path
@@ -288,6 +305,7 @@ Paths are under `packages/lab/src/topoicon/`.
 | ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------- |
 | INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`                          | A re-encoded exact path or a delta over 0.02u |
 | INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                                             | An undeclared axis type-checks                |
+| INV7       | `IconNext.test.tsx`                                                                 | An icon that ignores a bolder theme           |
 | INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`                        | A closed hole or a clipped variant            |
 | INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `pathBlend.test.ts`, `roundness.test.ts` | An unpaired stroke or arcs off one centre     |
 | INV15      | `modifiers.test.ts`                                                                 | A sliver next to a knockout                   |

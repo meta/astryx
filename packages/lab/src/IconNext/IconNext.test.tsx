@@ -5,9 +5,11 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createRef} from 'react';
 import {describe, expect, it} from 'vitest';
+import {renderToStaticMarkup} from 'react-dom/server';
 import {render} from '@testing-library/react';
 import {Icon} from '@astryxdesign/core/Icon';
-import {IconNext} from './IconNext';
+import {defineTheme, Theme, type DefinedTheme} from '@astryxdesign/core/theme';
+import {IconNext, type IconNextProps} from './IconNext';
 import {readSvgMarkup} from './glyphComponent';
 import {isTopoiconGlyph, topoiconGlyphs} from './glyphs';
 import {topoiconStarterGlyphs as glyphs} from './starterGlyphs';
@@ -239,6 +241,145 @@ describe('IconNext', () => {
     expect(isTopoiconGlyph('bell')).toBe(false);
     expect(isTopoiconGlyph(Stub)).toBe(false);
     expect(isTopoiconGlyph({variants: {}})).toBe(false);
+  });
+});
+
+describe('IconNext weight from the theme', () => {
+  type WeightTokens = NonNullable<Parameters<typeof defineTheme>[0]['tokens']>;
+  const themeWith = (name: string, tokens: WeightTokens) =>
+    defineTheme({name: `icon-next-${name}`, tokens});
+  const draw = (
+    props: Partial<IconNextProps> = {},
+    theme?: DefinedTheme,
+  ): Array<string | null> => {
+    const icon = <IconNext icon={bell} size="lg" {...props} />;
+    const view = render(theme ? <Theme theme={theme}>{icon}</Theme> : icon);
+    const paths = pathData(view.container);
+    view.unmount();
+    return paths;
+  };
+  const regular = themeWith('regular', {});
+  const bolder = themeWith('bolder', {
+    '--font-weight-normal': '500',
+    '--font-weight-semibold': '700',
+  });
+
+  it('draws the five standard weights apart, so the checks below can tell them', () => {
+    const drawings = [300, 400, 500, 600, 700].map(weight =>
+      JSON.stringify(draw({weight})),
+    );
+    expect(new Set(drawings).size).toBe(5);
+  });
+
+  it('keeps the default drawing without a theme and in a theme with normal body text', () => {
+    expect(draw()).toEqual(draw({weight: 500}));
+    expect(draw({}, regular)).toEqual(draw({weight: 500}));
+    expect(draw({set: mono}, regular)).toEqual(draw({set: mono, weight: 500}));
+  });
+
+  it("moves an omitted weight with the theme's body text", () => {
+    expect(draw({}, bolder)).toEqual(draw({weight: 600}));
+    const lighter = themeWith('lighter', {'--text-body-weight': '300'});
+    expect(draw({}, lighter)).toEqual(draw({weight: 400}));
+  });
+
+  it('follows typography.body.weight', () => {
+    const theme = defineTheme({
+      name: 'icon-next-typography',
+      typography: {scale: {base: 14, ratio: 1.2}, body: {weight: 'medium'}},
+    });
+    expect(draw({}, theme)).toEqual(draw({weight: 600}));
+  });
+
+  it("takes the theme's weight for a named text type", () => {
+    expect(draw({weight: 'body'}, regular)).toEqual(draw({weight: 400}));
+    expect(draw({weight: 'label'}, regular)).toEqual(draw({weight: 500}));
+    expect(draw({weight: 'heading-1'}, regular)).toEqual(draw({weight: 600}));
+    expect(draw({weight: 'heading-1'}, bolder)).toEqual(draw({weight: 700}));
+    expect(draw({weight: 'heading-1'})).toEqual(draw({weight: 600}));
+  });
+
+  it('uses the nearest theme and redraws when the theme changes', () => {
+    const icon = <IconNext icon={bell} size="lg" />;
+    const nested = render(
+      <Theme theme={bolder}>
+        <Theme theme={regular}>{icon}</Theme>
+      </Theme>,
+    );
+    expect(pathData(nested.container)).toEqual(draw({weight: 500}));
+    const view = render(<Theme theme={regular}>{icon}</Theme>);
+    view.rerender(<Theme theme={bolder}>{icon}</Theme>);
+    expect(pathData(view.container)).toEqual(draw({weight: 600}));
+  });
+
+  it('lets a numeric weight win over the theme', () => {
+    expect(draw({weight: 300}, bolder)).toEqual(draw({weight: 300}));
+  });
+
+  it('snaps to the standard set and clamps to the mono set', () => {
+    const odd = themeWith('odd', {
+      '--text-body-weight': '1000',
+      '--text-label-weight': '630',
+      '--text-code-weight': '50',
+    });
+    expect(draw({}, odd)).toEqual(draw({weight: 700}));
+    expect(draw({weight: 'label'}, odd)).toEqual(draw({weight: 600}));
+    expect(draw({weight: 'code'}, odd)).toEqual(draw({weight: 300}));
+    expect(draw({set: mono}, odd)).toEqual(draw({set: mono, weight: 900}));
+    expect(draw({set: mono, weight: 'label'}, odd)).toEqual(
+      draw({set: mono, weight: 630}),
+    );
+    expect(draw({set: mono, weight: 'code'}, odd)).toEqual(
+      draw({set: mono, weight: 100}),
+    );
+  });
+
+  it('reads var() references and keywords, and draws the default for unusable values', () => {
+    const values = themeWith('values', {
+      '--text-body-weight': 'inherit',
+      '--text-label-weight': 'var(--text-heading-2-weight)',
+      '--text-heading-2-weight': 'var(--missing, var(--font-weight-bold))',
+      '--text-code-weight': 'bold',
+      '--text-supporting-weight': 'normal',
+      '--text-large-weight': 'var(--missing)',
+      '--text-heading-3-weight': '0',
+    });
+    expect(draw({weight: 'label'}, values)).toEqual(draw({weight: 700}));
+    expect(draw({weight: 'code'}, values)).toEqual(draw({weight: 700}));
+    expect(draw({weight: 'supporting'}, values)).toEqual(draw({weight: 400}));
+    for (const weight of [undefined, 'large', 'heading-3'] as const) {
+      expect(draw({weight}, values)).toEqual(draw({weight: 500}));
+    }
+    expect(draw({weight: 'unknown' as 'body'}, values)).toEqual(
+      draw({weight: 500}),
+    );
+  });
+
+  it('draws the theme weight in server markup', () => {
+    const paths = (markup: string) =>
+      [...markup.matchAll(/ d="([^"]*)"/g)].map(match => match[1]);
+    const markup = renderToStaticMarkup(
+      <Theme theme={bolder}>
+        <IconNext icon={bell} size="lg" />
+      </Theme>,
+    );
+    expect(paths(markup)).toEqual(draw({weight: 600}));
+  });
+
+  it('renders names and SVG components as core Icon does in a bolder theme', () => {
+    for (const icon of ['close', Stub] as const) {
+      const next = render(
+        <Theme theme={bolder}>
+          <IconNext icon={icon} weight="heading-1" />
+        </Theme>,
+      );
+      const core = render(
+        <Theme theme={bolder}>
+          <Icon icon={icon} />
+        </Theme>,
+      );
+      expect(next.container.innerHTML).toBe(core.container.innerHTML);
+    }
   });
 });
 
