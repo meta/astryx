@@ -161,7 +161,7 @@
     "@heroicons/react": "^2.2.0",
     "@stylexjs/stylex": "catalog:",
     "@types/babel__core": "^7.20.5",
-    "lucide-react": "^1.91.0",
+    "lucide-react": "^1.94.0",
     "recharts": "^3.11.3"
   }
 }
