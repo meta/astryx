@@ -42,6 +42,11 @@ import {
 import {shadcnInstallCommand} from '../../lib/shadcnRegistry.mjs';
 
 const styles = stylex.create({
+  headerControls: {
+    marginInlineStart: 'auto',
+    minWidth: 0,
+    maxWidth: '100%',
+  },
   // With Core's `overlayPaddingReset` (container padding, Layout insets,
   // Section padding propagation), the layout values the docs card publishes
   // stop at the example, so it renders as it does at a page root: no Layout in
@@ -63,9 +68,6 @@ const styles = stylex.create({
 /** Room for a focus ring inside the preview's scroll box, in px. */
 const FOCUS_RING_ROOM = 5;
 
-/** The width a recovered example takes: the preview box's content width. */
-const RECOVERED = {width: '100%'};
-
 /**
  * The example's root: a clean layout boundary, with no padding of its own
  * (the Card's padding is the example's only frame). Nothing the docs page or
@@ -74,17 +76,17 @@ const RECOVERED = {width: '100%'};
  */
 function ExampleLayoutRoot({
   children,
-  recovered,
+  width,
 }: {
   children: ReactNode;
-  recovered: boolean;
+  width?: string;
 }) {
   return (
     <LayoutAreaContext value={null}>
       <LayoutDividerContext value={null}>
         <div
           {...stylex.props(overlayPaddingReset.reset, styles.exampleRoot)}
-          style={recovered ? RECOVERED : undefined}>
+          style={width === undefined ? undefined : {width}}>
           {children}
         </div>
       </LayoutDividerContext>
@@ -95,9 +97,13 @@ function ExampleLayoutRoot({
 function LivePreview({
   entry,
   componentName,
+  preview,
+  previewWidth,
 }: {
   entry: ExampleEntry;
   componentName: string;
+  preview?: ReactNode;
+  previewWidth?: string;
 }) {
   const [loaded, setLoaded] = useState<{
     entry: ExampleEntry;
@@ -110,19 +116,24 @@ function LivePreview({
     loaded?.entry === entry ? loaded : null,
   );
 
+  const hasCustomPreview = preview !== undefined;
+
   useEffect(() => {
+    if (hasCustomPreview) {
+      return;
+    }
     entry
       .load()
       .then(mod => setLoaded({entry, Component: mod.default}))
       .catch(() => setError(true));
-  }, [entry]);
+  }, [entry, hasCustomPreview]);
 
   const previewNavigationProps =
     componentName === 'SideNav'
       ? {onClickCapture: preventPreviewNavigation}
       : {};
 
-  if (error) {
+  if (!hasCustomPreview && error) {
     return (
       <Center style={{minHeight: 200, width: '100%'}}>
         <Text type="supporting" color="secondary">
@@ -132,7 +143,7 @@ function LivePreview({
     );
   }
 
-  if (!Component) {
+  if (!hasCustomPreview && !Component) {
     return (
       <Center style={{minHeight: 200, width: '100%'}}>
         <Spinner size="md" />
@@ -164,8 +175,9 @@ function LivePreview({
         justifyContent: 'safe center',
       }}
       {...previewNavigationProps}>
-      <ExampleLayoutRoot recovered={recovered}>
-        <Component />
+      <ExampleLayoutRoot
+        width={previewWidth ?? (recovered ? '100%' : undefined)}>
+        {hasCustomPreview ? preview : Component && <Component />}
       </ExampleLayoutRoot>
     </div>
   );
@@ -174,10 +186,33 @@ function LivePreview({
 interface ExampleBlockProps {
   entry: ExampleEntry;
   componentName: string;
+  headerControls?: ReactNode;
+  preview?: ReactNode;
+  /** Preview-only width, not included in the copyable source. */
+  previewWidth?: string;
+  showDescription?: boolean;
+  showTitle?: boolean;
 }
 
-export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
-  const [tab, setTab] = useState<string>('description');
+export function ExampleBlock({
+  entry,
+  componentName,
+  headerControls,
+  preview,
+  previewWidth,
+  showDescription = true,
+  showTitle = true,
+}: ExampleBlockProps) {
+  const [selectedTab, setTab] = useState<string>(
+    showDescription ? 'description' : '',
+  );
+  const tab =
+    !showDescription && selectedTab === 'description' ? '' : selectedTab;
+  const title = showTitle ? (
+    <Text type="body" weight="medium">
+      {entry.name}
+    </Text>
+  ) : null;
 
   return (
     <ExampleAnchor id={entry.anchorId}>
@@ -187,10 +222,27 @@ export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
               tabs' divider separates the example from the tabs; nothing pads
               the example itself. */}
           <VStack gap={3}>
-            <Text type="body" weight="medium">
-              {entry.name}
-            </Text>
-            <LivePreview entry={entry} componentName={componentName} />
+            {headerControls ? (
+              <HStack
+                gap={3}
+                wrap="wrap"
+                vAlign="center"
+                width="100%"
+                justify={showTitle ? 'between' : 'end'}>
+                {title}
+                <div {...stylex.props(styles.headerControls)}>
+                  {headerControls}
+                </div>
+              </HStack>
+            ) : (
+              title
+            )}
+            <LivePreview
+              entry={entry}
+              componentName={componentName}
+              preview={preview}
+              previewWidth={previewWidth}
+            />
           </VStack>
           <Section variant="muted" padding={1} dividers={['top']}>
             <HStack
@@ -199,13 +251,25 @@ export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
                 justifyContent: 'space-between',
                 alignItems: 'center',
               }}>
-              <TabList value={tab} onChange={setTab} size="sm">
-                <Tab value="description" label="Description" />
-                <Tab value="code" label="Code" />
-                {entry.registryItemPath && (
-                  <Tab value="install" label="Install" />
-                )}
-              </TabList>
+              {showDescription || entry.registryItemPath ? (
+                <TabList value={tab} onChange={setTab} size="sm">
+                  {showDescription && (
+                    <Tab value="description" label="Description" />
+                  )}
+                  <Tab value="code" label="Code" />
+                  {entry.registryItemPath && (
+                    <Tab value="install" label="Install" />
+                  )}
+                </TabList>
+              ) : (
+                <Button
+                  label="Code"
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={tab === 'code'}
+                  onClick={() => setTab(tab === 'code' ? '' : 'code')}
+                />
+              )}
               {entry.source && (
                 <Button
                   label="Open in Playground"
@@ -225,39 +289,41 @@ export function ExampleBlock({entry, componentName}: ExampleBlockProps) {
               )}
             </HStack>
           </Section>
-          <Section variant="muted" padding={tab === 'code' ? 0 : 4}>
-            {tab === 'description' ? (
-              <MarkdownText type="body">
-                {entry.description || 'No description available.'}
-              </MarkdownText>
-            ) : tab === 'code' ? (
-              <CodeExampleBlock
-                code={entry.source}
-                language="tsx"
-                hasCopyButton
-                container="section"
-                width="100%"
-              />
-            ) : entry.registryItemPath ? (
-              <VStack gap={2}>
-                {shadcnRegistryIsPreview && (
-                  <Text type="supporting" color="secondary">
-                    This install URL expires with the draft preview.
-                  </Text>
-                )}
+          {tab && (
+            <Section variant="muted" padding={tab === 'code' ? 0 : 4}>
+              {tab === 'description' ? (
+                <MarkdownText type="body">
+                  {entry.description || 'No description available.'}
+                </MarkdownText>
+              ) : tab === 'code' ? (
                 <CodeExampleBlock
-                  code={shadcnInstallCommand(
-                    entry.registryItemPath,
-                    shadcnRegistryOrigin,
-                  )}
-                  language="bash"
+                  code={entry.source}
+                  language="tsx"
                   hasCopyButton
                   container="section"
                   width="100%"
                 />
-              </VStack>
-            ) : null}
-          </Section>
+              ) : entry.registryItemPath ? (
+                <VStack gap={2}>
+                  {shadcnRegistryIsPreview && (
+                    <Text type="supporting" color="secondary">
+                      This install URL expires with the draft preview.
+                    </Text>
+                  )}
+                  <CodeExampleBlock
+                    code={shadcnInstallCommand(
+                      entry.registryItemPath,
+                      shadcnRegistryOrigin,
+                    )}
+                    language="bash"
+                    hasCopyButton
+                    container="section"
+                    width="100%"
+                  />
+                </VStack>
+              ) : null}
+            </Section>
+          )}
         </Card>
       </ComponentPreviewTheme>
     </ExampleAnchor>

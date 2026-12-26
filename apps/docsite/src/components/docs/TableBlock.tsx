@@ -18,7 +18,11 @@ import {HStack} from '@astryxdesign/core/Layout';
 import {Icon, getIconRegistry} from '@astryxdesign/core/Icon';
 import type {IconName} from '@astryxdesign/core/Icon';
 import {ModeHeader, PHONE_HEADERS} from '../tokens/modeColumns';
-import {renderInlineMarkdown, renderTableCellMarkdown} from './inlineMarkdown';
+import {
+  renderInlineMarkdown,
+  renderRichTableCellMarkdown,
+  renderTableCellMarkdown,
+} from './inlineMarkdown';
 import {findTableModes} from './tableModes';
 import {modeColumnStyles, modeOf, tableModePlugin} from './tableModePlugin';
 
@@ -40,7 +44,12 @@ function isIconName(value: string): value is IconName {
   return semanticIconNames.has(value as IconName);
 }
 
-function renderCellContent(value: string, header: string, isMode: boolean) {
+function renderCellContent(
+  value: string,
+  header: string,
+  isMode: boolean,
+  rich: boolean,
+) {
   if (header === 'Name' && isIconName(value)) {
     return (
       <HStack gap={2} align="center" xstyle={styles.iconNameCell}>
@@ -56,7 +65,9 @@ function renderCellContent(value: string, header: string, isMode: boolean) {
     <Text>
       {isMode
         ? renderInlineMarkdown(value, modeColumnStyles.wrappingTag)
-        : renderTableCellMarkdown(value)}
+        : rich
+          ? renderRichTableCellMarkdown(value)
+          : renderTableCellMarkdown(value)}
     </Text>
   );
 }
@@ -69,9 +80,11 @@ function renderCellContent(value: string, header: string, isMode: boolean) {
 export function TableBlock({
   headers,
   rows,
+  rich = false,
 }: {
   headers: string[];
   rows: string[][];
+  rich?: boolean;
 }) {
   const modes = findTableModes(headers, rows);
   const otherColumns = headers.reduce(
@@ -128,6 +141,7 @@ export function TableBlock({
                     row[index] ?? '',
                     header,
                     modeOf(modes, index) != null,
+                    rich,
                   )}
                 </TableCell>
               ))}

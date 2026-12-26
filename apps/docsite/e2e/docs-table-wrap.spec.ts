@@ -2,7 +2,8 @@
 
 /**
  * @file docs-table-wrap.spec.ts
- * @input Production /docs pages whose tables hold long code tokens, such as
+ * @input Production /docs pages, rich-prose pages included, whose tables hold
+ *   long code tokens, such as
  *   `draw-canvas-with-resolved-colors` and `--color-text-primary`, and long
  *   words
  * @output Proof that the text and code in a doc table cell never wrap
@@ -22,6 +23,11 @@ const PAGES = [
   '/docs/theme',
   '/docs/authoring',
   '/docs/global',
+  // Pages whose tables render rich prose, on each tab with tables.
+  '/docs/visualization-chart-styling',
+  '/docs/visualization-chart-styling?tab=implementation',
+  '/docs/visualization-layout-and-interactions',
+  '/docs/visualization-layout-and-interactions?tab=implementation',
 ];
 
 /**
@@ -166,6 +172,14 @@ for (const viewport of [
     }) => {
       await page.setViewportSize(viewport);
       await page.goto(path, {waitUntil: 'domcontentloaded'});
+      // A tab named in the URL shows after hydration; the server renders the
+      // first tab.
+      const tab = new URL(path, 'http://localhost').searchParams.get('tab');
+      if (tab != null) {
+        await expect(
+          page.locator(`[role="tab"][id$="-tab-${tab}"]`),
+        ).toHaveAttribute('aria-selected', 'true');
+      }
       await expect(
         page.locator('#astryx-app-shell-main table td code').first(),
       ).toBeVisible();
@@ -193,13 +207,16 @@ test('a doc table wider than a phone scrolls to its last column', async ({
   page,
 }) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/docs/visualization', {waitUntil: 'domcontentloaded'});
+  await page.goto('/docs/visualization-chart-styling?tab=implementation', {
+    waitUntil: 'domcontentloaded',
+  });
+  // The tab shows after hydration; the server renders Guidelines first.
   await expect(
-    page.locator('#astryx-app-shell-main table td code').first(),
+    page.getByRole('columnheader', {name: 'Rendering model'}),
   ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  // The renderer table holds `@astryxdesign/core/astryx.css`, which does not
-  // fit a phone column.
+  // The renderer table on the Styling page's Implementation tab holds
+  // `@astryxdesign/core/astryx.css`, which does not fit a phone column.
   const frame = (await tableFrames(page)).find(
     each => each.header === 'Rendering model',
   );

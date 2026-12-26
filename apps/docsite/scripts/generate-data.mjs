@@ -43,11 +43,19 @@ import {
   ROOT_PAGE_ALIASES,
   applySidebarParents,
   movedGuideRedirects,
+  MOVED_GUIDE_ANCHORS,
+  movedAnchorRedirects,
   mergeFlatTopics,
+  mergeVisualizationTokenReference,
   namespacePage,
   rootNamespacePages,
   routeSlug,
   sectionAnchors,
+  visualizationGuidePlaces,
+  visualizationPageLinks,
+  visualizationStylingLinks,
+  withGuideCommands,
+  linkVisualizationSectionTables,
   withCliCommands,
   withoutResolvedTokens,
 } from './docs-pages.mjs';
@@ -1976,16 +1984,18 @@ async function docsTreePages() {
     const {root: full, nested} = await rootNamespacePages(readDocs, root, {
       aliases: ROOT_PAGE_ALIASES.get(root) ?? [],
     });
+    const nestedRedirects = {};
     for (const page of nested) {
       pages.push(page.page);
-      Object.assign(redirects, page.redirects);
+      Object.assign(nestedRedirects, page.redirects);
     }
+    Object.assign(redirects, nestedRedirects);
     if (!full) continue;
     pages.push(full.page);
     Object.assign(
       redirects,
       full.redirects,
-      movedGuideRedirects(root, full.redirects),
+      movedGuideRedirects(root, {...nestedRedirects, ...full.redirects}),
     );
   }
   while (pending.length > 0) {
@@ -2046,7 +2056,7 @@ async function generateDocsRegistry() {
   if (!fs.existsSync(DOCS_DIR)) {
     writeRegistry(
       'docsRegistry.ts',
-      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docsImageSizes = {};\n`,
+      `// Auto-generated — no docs found\nexport const docTopics = [];\nexport const docsCount = 0;\nexport const docsTreeRoutes = [];\nexport const docRedirects = {};\nexport const docAnchorRedirects = {};\nexport const docsImageSizes = {};\n`,
     );
     fs.writeFileSync(path.join(OUT_DIR, 'docRedirects.json'), '{}\n');
     return {docTopics: [], docsCount: 0};
@@ -2112,7 +2122,14 @@ async function generateDocsRegistry() {
   // redirects to its section there. Guides under GUIDE_PAGE_NAMESPACES keep a
   // flat page whose slug is the route with "/" as "-", so
   // `cli/component-lookups` is /docs/cli-component-lookups.
-  const tree = await docsTreePages();
+  const unmergedTree = await docsTreePages();
+  const tree = {
+    ...unmergedTree,
+    ...mergeVisualizationTokenReference(
+      unmergedTree.pages,
+      unmergedTree.redirects,
+    ),
+  };
   for (const page of tree.pages) {
     if (docTopics.some(topic => topic.topic === page.topic)) {
       throw new Error(
@@ -2137,6 +2154,24 @@ async function generateDocsRegistry() {
   for (const slug of Object.keys(docRedirects)) {
     if (docTopics.some(topic => topic.topic === slug)) {
       throw new Error(`docs: "${slug}" is both a page and a redirect.`);
+    }
+  }
+  // Saved links to a moved guide's sections on its old page.
+  /** @type {Record<string, Record<string, string>>} */
+  const docAnchorRedirects = {};
+  for (const [oldSlug, routes] of MOVED_GUIDE_ANCHORS) {
+    for (const route of routes) {
+      const href = docRedirects[routeSlug(route)];
+      const [pagePath, firstAnchor] = (href ?? '').split('#');
+      const page = docTopics.find(topic => `/docs/${topic.topic}` === pagePath);
+      if (!page || !firstAnchor) {
+        throw new Error(`docs: moved guide "${route}" has no page section.`);
+      }
+      const guide = await readDocs(route);
+      Object.assign(
+        (docAnchorRedirects[oldSlug] ??= {}),
+        movedAnchorRedirects(guide.data.sections, page, firstAnchor),
+      );
     }
   }
 
@@ -2167,15 +2202,41 @@ async function generateDocsRegistry() {
   const globalStem = runWithCliDoor(GLOBAL_PAGE_CLI_COMMAND, () =>
     getCliInvocation(DOCSITE_ROOT),
   );
+  const pageSlugs = new Set(docTopics.map(topic => topic.topic));
+  const guidePlaces = visualizationGuidePlaces(
+    docsTreeRoutes,
+    docRedirects,
+    docTopics,
+  );
   for (const topic of docTopics) {
+    const isVisualization =
+      topic.topic === 'visualization' ||
+      topic.topic.startsWith('visualization-');
     const stem = topic.topic === GLOBAL_PAGE ? globalStem : cliStem;
+    const sections = isVisualization
+      ? withGuideCommands(topic.sections, topic.topic, guidePlaces)
+      : topic.sections;
     topic.sections = withCliCommands(
-      topic.sections,
-      (text, lang = null) =>
+      topic.topic === 'visualization-chart-styling'
+        ? linkVisualizationSectionTables(sections)
+        : sections,
+      (text, lang = null) => {
+        if (isVisualization && lang == null) {
+          text = visualizationPageLinks(
+            text,
+            docRedirects,
+            pageSlugs,
+            guidePlaces,
+          );
+          if (topic.topic === 'visualization-chart-styling') {
+            text = visualizationStylingLinks(text);
+          }
+        }
         // The CLI rendered the doc tokens as it compiled the doc (for npm,
         // under runWithDocPackageManager below), so only bare commands are
         // prefixed here.
-        prefixCliCommands(text, stem, lang),
+        return prefixCliCommands(text, stem, lang);
+      },
       stem,
     );
   }
@@ -2236,6 +2297,10 @@ export interface DocTopic {
   category: string | null;
   /** Slug of the page the sidebar shows this page under, if any */
   parent?: string;
+  /** Authored order within the parent’s sidebar group, if set */
+  sidebarOrder?: number;
+  /** Text shown at the top of a tab, by tab id, from the guide that tab holds */
+  tabIntros?: Record<string, string>;
   /** A canary-only test page: served, but listed nowhere, not even the sitemap */
   fixture?: true;
   /** Full doc sections with content blocks */
@@ -2254,6 +2319,11 @@ export const docsTreeRoutes: string[] = ${JSON.stringify(docsTreeRoutes, null, 2
  *  guide under a namespace page, or a flat topic merged into another page.
  *  next.config.mjs serves them as redirects. */
 export const docRedirects: Record<string, string> = ${JSON.stringify(docRedirects, null, 2)};
+
+/** Saved section links on a page whose sections moved, by page slug: each old
+ *  anchor to where that section is now. The page forwards them in the
+ *  browser, because a server redirect never receives the anchor. */
+export const docAnchorRedirects: Record<string, Record<string, string>> = ${JSON.stringify(docAnchorRedirects, null, 2)};
 
 /** The CSS size of each docs picture, by site path: its pixel size, halved for
  *  a file whose name ends in @2x. Read from the files at build. */

@@ -2,35 +2,154 @@
 
 'use client';
 
+import * as stylex from '@stylexjs/stylex';
+import {lazy, Suspense} from 'react';
+import {Card} from '@astryxdesign/core/Card';
+import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {VStack} from '@astryxdesign/core/Layout';
+import {ComponentPreviewTheme} from '../component-detail/ComponentPreviewTheme';
+import {ExampleBlock} from '../component-detail/ExampleBlock';
+import {chartTypeExamples} from './chart-types-examples/examples';
+import {AnchorRedirect} from './AnchorRedirect';
 import {AnchorHeading} from './AnchorHeading';
 import {ContentBlockRenderer} from './ContentBlockRenderer';
 import {
   BestPracticesBlock,
   guidanceRow,
-  isGuidanceList,
   type BestPracticesItem,
 } from './BestPracticesBlock';
 import {DocPageLayout} from './DocPageLayout';
-import {buildOutline, normalizeHeadingLevel} from './docOutline';
+import {
+  LegendDemoBlock,
+  LegendDirectionDemoBlock,
+  LiveOrdersDemoBlock,
+  OrderStatesDemoBlock,
+  ProductSeriesDemoBlock,
+} from './LayoutDemoBlock';
+import {
+  buildOutline,
+  isBestPracticesSection,
+  isGuidanceList,
+  normalizeHeadingLevel,
+  showsSectionHeadings,
+} from './docOutline';
 import type {DocSection} from '../../generated/docsRegistry';
 import type {ReactNode} from 'react';
+
+const ChartAnatomy = lazy(() => import('./foundations-examples/ChartAnatomy'));
+
+const loadRelatedCharts = () => import('./foundations-examples/RelatedCharts');
+
+const loadProductSeries = () => import('./foundations-examples/ProductSeries');
+
+const layoutExamples = {
+  'Legend placement': {
+    section: 'guidelines-layout-responsiveness',
+    anchorId: 'legend-placement',
+    load: () => import('./foundations-examples/LegendLayout'),
+  },
+  'Zero vs. missing': {
+    section: 'guidelines-data-content',
+    anchorId: 'zero-and-missing-orders',
+    previewWidth: 'min(520px, calc(100vw - 80px))',
+    load: () => import('./foundations-examples/OrderValues'),
+  },
+  'Chart states': {
+    section: 'guidelines-states',
+    anchorId: 'preview-weekly-order-states',
+    load: () => import('./foundations-examples/OrderStates'),
+  },
+  'Keep a selection as data updates': {
+    section: 'guidelines-states',
+    anchorId: 'live-order-updates',
+    load: () => import('./foundations-examples/LiveOrders'),
+  },
+  'Inspect orders': {
+    section: 'guidelines-interactions',
+    anchorId: 'inspect-orders-by-channel',
+    previewWidth: 'min(540px, calc(100vw - 80px))',
+    load: () => import('./foundations-examples/InspectOrders'),
+  },
+  'Legend direction': {
+    section: 'guidelines-rtl',
+    anchorId: 'legend-reading-direction',
+    load: () => import('./foundations-examples/LegendDirection'),
+  },
+};
+
+type DocBlock = DocSection['content'][number] | undefined;
+
+/**
+ * The entry a map holds for a code block's label in this section. Only the
+ * map's own keys count, and a section needs an id: otherwise an unknown label
+ * or an inherited property such as `toString` would compare two missing
+ * section ids as equal.
+ */
+function exampleEntry<T extends {section: string}>(
+  examples: Partial<Record<string, T>>,
+  section: DocSection,
+  block: DocBlock,
+): T | undefined {
+  if (block?.type !== 'code' || !block.label || section.id == null) {
+    return undefined;
+  }
+  const entry = Object.hasOwn(examples, block.label)
+    ? examples[block.label]
+    : undefined;
+  return entry?.section === section.id ? entry : undefined;
+}
+
+/** Whether the code block at this index has a live example in this section. */
+function liveExampleAt(section: DocSection, blockIndex: number): boolean {
+  const block = section.content[blockIndex];
+  if (block?.type !== 'code' || !block.label) {
+    return false;
+  }
+  return (
+    exampleEntry(chartTypeExamples, section, block) != null ||
+    exampleEntry(layoutExamples, section, block) != null ||
+    (block.label === 'Compare related charts' &&
+      section.id === 'guidelines-layout-responsiveness') ||
+    (block.label === 'Keep product series consistent' &&
+      section.id === 'guidelines-data-content')
+  );
+}
+
+/**
+ * The prose right after a live example's code is its caption. The CLI prints
+ * it after the code; the docsite shows it as the example's description.
+ */
+function captionAfter(section: DocSection, blockIndex: number): string {
+  const next = section.content[blockIndex + 1];
+  return next?.type === 'prose' ? (next.text ?? '') : '';
+}
+
+const styles = stylex.create({
+  anchoredSection: {position: 'relative'},
+  hiddenSectionAnchor: {
+    position: 'absolute',
+    insetBlockStart: 0,
+    scrollMarginTop:
+      'calc(var(--appshell-header-height, 0px) + var(--docs-anchor-offset, 0px) + 16px)',
+  },
+  sectionSpacing: {
+    rowGap: `calc(${spacingVars['--spacing-10']} + ${spacingVars['--spacing-4']})`,
+  },
+});
 
 export type SectionOverrides = Record<
   string,
   (section: DocSection, id: string) => ReactNode
 >;
 
-function isBestPracticesSection(section: DocSection): boolean {
-  return section.content.every(isGuidanceList);
-}
-
 function BestPracticesSection({
   section,
   id,
+  showHeading,
 }: {
   section: DocSection;
   id: string;
+  showHeading: boolean;
 }) {
   const items: BestPracticesItem[] = [];
   for (const block of section.content) {
@@ -46,9 +165,13 @@ function BestPracticesSection({
   }
   return (
     <VStack gap={4}>
-      <AnchorHeading id={id} level={2} type="display-3">
-        {section.title}
-      </AnchorHeading>
+      {showHeading ? (
+        <AnchorHeading id={id} level={2} type="display-3">
+          {section.title}
+        </AnchorHeading>
+      ) : (
+        <span id={id} />
+      )}
       <BestPracticesBlock items={items} swatches />
     </VStack>
   );
@@ -59,77 +182,280 @@ export function ReferenceDocView({
   description,
   sections,
   sectionOverrides,
+  hiddenHeadingId,
+  emphasizeSubheadings,
+  movedAnchors,
+  navigation,
+  panel,
+  hasTabs,
+  panelIntro,
+  richProse,
 }: {
   title: string;
   description: string;
   sections: DocSection[];
   sectionOverrides?: SectionOverrides;
+  hiddenHeadingId?: string;
+  emphasizeSubheadings?: boolean;
+  movedAnchors?: Record<string, string>;
+  navigation?: ReactNode;
+  hasTabs?: boolean;
+  panelIntro?: ReactNode;
+  richProse?: boolean;
+  panel?: {id: string; labelledBy: string; anchor?: string};
 }) {
   const {sectionIds, blockIds, outline} = buildOutline(sections);
+  const headings = showsSectionHeadings(sections);
 
-  return (
-    <DocPageLayout title={title} description={description} outline={outline}>
-      {sections.map((section, i) => {
-        const id = sectionIds[i];
-        const override = sectionOverrides?.[section.title];
-        return (
-          <VStack gap={4} key={section.title}>
-            {override ? (
-              override(section, id)
-            ) : isBestPracticesSection(section) ? (
-              <BestPracticesSection section={section} id={id} />
+  const content = sections.map((section, i) => {
+    const id = sectionIds[i];
+    const override = sectionOverrides?.[section.title];
+    const hideHeading =
+      hiddenHeadingId != null && section.id === hiddenHeadingId;
+    return (
+      <VStack
+        gap={4}
+        key={section.title}
+        xstyle={hideHeading && styles.anchoredSection}>
+        {override ? (
+          override(section, id)
+        ) : isBestPracticesSection(section) ? (
+          <BestPracticesSection
+            section={section}
+            id={id}
+            showHeading={headings}
+          />
+        ) : (
+          <>
+            {headings && !hideHeading ? (
+              <AnchorHeading id={id} level={2} type="display-3">
+                {section.title}
+              </AnchorHeading>
             ) : (
-              <>
-                <AnchorHeading id={id} level={2} type="display-3">
-                  {section.title}
-                </AnchorHeading>
-                {section.content.map((block, blockIndex) => {
-                  if (block.type === 'heading') {
-                    const blockId = blockIds.get(`${i}:${blockIndex}`);
-                    if (blockId != null) {
-                      return (
-                        <AnchorHeading
-                          key={blockIndex}
-                          id={blockId}
-                          level={normalizeHeadingLevel(block.level)}>
-                          {block.text ?? ''}
-                        </AnchorHeading>
-                      );
-                    }
-                  }
-                  // A run of do/dont lists is one badge table, so guidance
-                  // keeps its Do/Don't label outside all-guidance sections.
-                  if (isGuidanceList(block)) {
-                    if (isGuidanceList(section.content[blockIndex - 1])) {
-                      return null;
-                    }
-                    const items: BestPracticesItem[] = [];
-                    for (let j = blockIndex; j < section.content.length; j++) {
-                      const run = section.content[j];
-                      if (!isGuidanceList(run)) {
-                        break;
-                      }
-                      for (const item of run.items ?? []) {
-                        items.push(guidanceRow(run.style === 'do', item));
-                      }
-                    }
-                    return (
-                      <BestPracticesBlock
-                        key={blockIndex}
-                        items={items}
-                        swatches
-                      />
-                    );
-                  }
-                  return (
-                    <ContentBlockRenderer key={blockIndex} block={block} />
-                  );
-                })}
-              </>
+              <span
+                id={id}
+                {...stylex.props(hideHeading && styles.hiddenSectionAnchor)}
+              />
             )}
+            {section.id === 'anatomy' && (
+              <ComponentPreviewTheme>
+                <Card id="annotated-chart">
+                  <VStack gap={3} hAlign="center" padding={4}>
+                    <VStack width="min(540px, 100%)">
+                      <Suspense fallback={null}>
+                        <ChartAnatomy />
+                      </Suspense>
+                    </VStack>
+                  </VStack>
+                </Card>
+              </ComponentPreviewTheme>
+            )}
+            {section.content.map((block, blockIndex) => {
+              if (
+                liveExampleAt(section, blockIndex - 1) &&
+                block.type === 'prose'
+              ) {
+                return null;
+              }
+              const caption = captionAfter(section, blockIndex);
+              const chartType = exampleEntry(chartTypeExamples, section, block);
+              if (chartType) {
+                return (
+                  <ExampleBlock
+                    key={blockIndex}
+                    componentName="Chart"
+                    showDescription={Boolean(caption)}
+                    showTitle={false}
+                    previewWidth="min(540px, calc(100vw - 88px))"
+                    entry={{
+                      anchorId: chartType.anchorId,
+                      name: block.label ?? '',
+                      description: caption,
+                      source: block.code ?? '',
+                      registryItemPath: null,
+                      load: chartType.load,
+                    }}
+                  />
+                );
+              }
+              const example = exampleEntry(layoutExamples, section, block);
+              if (example) {
+                const entry = {
+                  anchorId: example.anchorId,
+                  name: block.label ?? '',
+                  description: caption,
+                  source: block.code ?? '',
+                  registryItemPath: null,
+                  load: example.load,
+                };
+                if (block.label === 'Legend placement') {
+                  return <LegendDemoBlock key={blockIndex} entry={entry} />;
+                }
+                if (block.label === 'Chart states') {
+                  return (
+                    <OrderStatesDemoBlock key={blockIndex} entry={entry} />
+                  );
+                }
+                if (block.label === 'Keep a selection as data updates') {
+                  return <LiveOrdersDemoBlock key={blockIndex} entry={entry} />;
+                }
+                if (block.label === 'Legend direction') {
+                  return (
+                    <LegendDirectionDemoBlock key={blockIndex} entry={entry} />
+                  );
+                }
+                return (
+                  <ExampleBlock
+                    key={blockIndex}
+                    componentName="Chart"
+                    entry={entry}
+                    previewWidth={
+                      'previewWidth' in example &&
+                      typeof example.previewWidth === 'string'
+                        ? example.previewWidth
+                        : undefined
+                    }
+                  />
+                );
+              }
+              if (
+                section.id === 'guidelines-layout-responsiveness' &&
+                block.type === 'code' &&
+                block.label === 'Compare related charts'
+              ) {
+                return (
+                  <ExampleBlock
+                    key={blockIndex}
+                    componentName="Chart"
+                    previewWidth="min(560px, calc(100vw - 88px))"
+                    entry={{
+                      anchorId: 'compare-related-charts',
+                      name: block.label,
+                      description: caption,
+                      source: block.code ?? '',
+                      registryItemPath: null,
+                      load: loadRelatedCharts,
+                    }}
+                  />
+                );
+              }
+              if (
+                section.id === 'guidelines-data-content' &&
+                block.type === 'code' &&
+                block.label === 'Keep product series consistent'
+              ) {
+                return (
+                  <ProductSeriesDemoBlock
+                    key={blockIndex}
+                    entry={{
+                      anchorId: 'keep-product-series-consistent',
+                      name: block.label,
+                      description: caption,
+                      source: block.code ?? '',
+                      registryItemPath: null,
+                      load: loadProductSeries,
+                    }}
+                  />
+                );
+              }
+              if (block.type === 'heading') {
+                const blockId = blockIds.get(`${i}:${blockIndex}`);
+                if (blockId != null) {
+                  return (
+                    <AnchorHeading
+                      key={blockIndex}
+                      id={blockId}
+                      level={normalizeHeadingLevel(block.level)}
+                      emphasizeSubheading={emphasizeSubheadings}
+                      omitTopSpacing={hideHeading && blockIndex === 0}>
+                      {block.text ?? ''}
+                    </AnchorHeading>
+                  );
+                }
+              }
+              // A run of do/dont lists is one badge table, so guidance
+              // keeps its Do/Don't label outside all-guidance sections.
+              if (isGuidanceList(block)) {
+                if (isGuidanceList(section.content[blockIndex - 1])) {
+                  return null;
+                }
+                const items: BestPracticesItem[] = [];
+                for (let j = blockIndex; j < section.content.length; j++) {
+                  const run = section.content[j];
+                  if (!isGuidanceList(run)) {
+                    break;
+                  }
+                  for (const item of run.items ?? []) {
+                    items.push(guidanceRow(run.style === 'do', item));
+                  }
+                }
+                return (
+                  <BestPracticesBlock key={blockIndex} items={items} swatches />
+                );
+              }
+              return (
+                <ContentBlockRenderer
+                  key={blockIndex}
+                  block={block}
+                  richProse={
+                    richProse ||
+                    (block.type === 'list' &&
+                      (section.id === 'anatomy' || section.id === 'tooltips'))
+                  }
+                />
+              );
+            })}
+          </>
+        )}
+      </VStack>
+    );
+  });
+  return (
+    <DocPageLayout
+      title={title}
+      description={description}
+      hasTabs={hasTabs}
+      navigation={navigation}
+      outline={
+        headings
+          ? outline.filter(
+              item =>
+                item.id !==
+                (hiddenHeadingId
+                  ? sectionIds[
+                      sections.findIndex(
+                        section => section.id === hiddenHeadingId,
+                      )
+                    ]
+                  : undefined),
+            )
+          : []
+      }>
+      {movedAnchors ? <AnchorRedirect anchors={movedAnchors} /> : null}
+      {panel ? (
+        <div
+          id={panel.id}
+          role="tabpanel"
+          aria-labelledby={panel.labelledBy}
+          tabIndex={0}
+          ref={element => {
+            if (element && panel.anchor) {
+              const target = document.getElementById(panel.anchor);
+              if (target && element.contains(target)) {
+                target.scrollIntoView({block: 'start'});
+              }
+            }
+          }}>
+          <VStack
+            gap={10}
+            xstyle={emphasizeSubheadings && styles.sectionSpacing}>
+            {panelIntro}
+            {content}
           </VStack>
-        );
-      })}
+        </div>
+      ) : (
+        content
+      )}
     </DocPageLayout>
   );
 }

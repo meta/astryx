@@ -9,14 +9,21 @@
  *   carrying the shared prose-link treatment from proseLink.ts, and swatch
  *   tags via InlineSwatch, in link labels too.
  * @position Inline renderer for /docs page prose, lists, and table cells;
- *   table cells use renderTableCellMarkdown.
+ *   table cells use renderTableCellMarkdown, or renderRichTableCellMarkdown
+ *   on pages with rich prose.
  */
 
 import {Fragment, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
+import {Markdown, type MarkdownComponents} from '@astryxdesign/core/Markdown';
 import {InlineCode} from '../InlineCode';
+import {
+  MARKDOWN_COMPONENTS,
+  TABLE_CELL_MARKDOWN_COMPONENTS,
+} from '../MarkdownText';
 import {CodePieces} from './codePieces';
+import {docsSwatchPlugins} from './docsSwatchPlugins';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {InlineSwatch} from './InlineSwatch';
 import {proseLinkStyles} from '../proseLink';
@@ -119,4 +126,29 @@ export function renderTableCellMarkdown(
   swatchXstyle?: StyleXStyles,
 ) {
   return renderInline(text, swatchXstyle, true);
+}
+
+function renderRich(text: string, components: MarkdownComponents) {
+  return text.split('\n').map((line, index) => (
+    <Fragment key={index}>
+      {index > 0 ? <br /> : null}
+      <Markdown
+        display="inline"
+        components={components}
+        inlinePlugins={docsSwatchPlugins}>
+        {line}
+      </Markdown>
+    </Fragment>
+  ));
+}
+
+// Full inline Markdown (emphasis, links, code, swatch tags), one line per
+// authored line, for pages that opt in to rich prose.
+export function renderRichInlineMarkdown(text: string) {
+  return renderRich(text, MARKDOWN_COMPONENTS);
+}
+
+// The same for a doc table cell, where code breaks only between words.
+export function renderRichTableCellMarkdown(text: string) {
+  return renderRich(text, TABLE_CELL_MARKDOWN_COMPONENTS);
 }

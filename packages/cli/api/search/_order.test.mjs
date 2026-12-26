@@ -135,13 +135,15 @@ describe('search ordering invariants', () => {
   }
 
   // A root whose only hit is a mention in its guidance stays in its own run.
-  for (const [q, root, part] of [
-    ['title', 'Dialog', 'DialogHeader'],
-    ['page title', 'Dialog', 'DialogHeader'],
-    ['indicator', 'Field', 'FieldLabel'],
+  // The chart docs mention titles often, so Dialog sits past result 50 for the
+  // title queries.
+  for (const [q, root, part, limit] of [
+    ['title', 'Dialog', 'DialogHeader', 100],
+    ['page title', 'Dialog', 'DialogHeader', 100],
+    ['indicator', 'Field', 'FieldLabel', 50],
   ]) {
     it(`keeps ${root} out of ${part}'s run for "${q}"`, async () => {
-      const names = (await search(q, {cwd, limit: 50})).data.results.map(
+      const names = (await search(q, {cwd, limit})).data.results.map(
         r => r.name,
       );
       expect(names.indexOf(part)).toBeGreaterThanOrEqual(0);

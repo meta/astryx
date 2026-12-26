@@ -29,6 +29,12 @@ vi.mock('../components/docs/ReferenceDocView', () => ({
 vi.mock('../components/docs/TokensDocView', () => ({
   TokensDocView: () => null,
 }));
+vi.mock('../components/docs/FoundationsDocView', () => ({
+  FoundationsDocView: () => null,
+}));
+vi.mock('../components/docs/LayoutInteractionsDocView', () => ({
+  LayoutInteractionsDocView: () => null,
+}));
 
 function releaseHeadings(text: string | null): number {
   return (text ?? '').split('\n').filter(line => RELEASE_HEADING.test(line))

@@ -17,6 +17,8 @@
  * @position Used by generate-data.mjs; tested on its own with a fake reader.
  */
 
+import {TABBED_DOC_PAGES, tabOfSection} from '../src/lib/docTabs.mjs';
+
 /**
  * Root namespaces that have no page of their own at their slug: /docs/cli is
  * the @astryxdesign/cli package page. Their pages are listed in
@@ -40,10 +42,32 @@ export const GUIDE_NAMESPACE_PAGES = new Map();
  * Nested namespaces that have a page of their own instead of a part of their
  * root namespace's page, by root. The root page leaves each one out, and each
  * one is a full page at its route's slug, with `parent` set to the root page's
- * slug so the sidebar shows it under that page.
+ * slug so the sidebar shows it under that page, in the order listed here.
  * @type {Map<string, string[]>}
  */
-export const NESTED_NAMESPACE_PAGES = new Map();
+export const NESTED_NAMESPACE_PAGES = new Map([
+  [
+    'visualization',
+    [
+      'visualization/chart-types',
+      'visualization/layout-and-interactions',
+      'visualization/chart-styling',
+      'visualization/accessibility',
+      'visualization/references',
+    ],
+  ],
+]);
+
+/**
+ * Older slugs of a nested namespace's page (NESTED_NAMESPACE_PAGES), by its
+ * route, which redirect to it: the Chart types page was
+ * `visualization/chart-types-and-anatomy` while it also held the anatomy
+ * guidance.
+ * @type {Map<string, string[]>}
+ */
+export const NESTED_PAGE_ALIASES = new Map([
+  ['visualization/chart-types', ['visualization-chart-types-and-anatomy']],
+]);
 
 /**
  * Pages the sidebar shows under another page, child slug to parent slug. The
@@ -75,8 +99,12 @@ export const ROOT_PAGE_ALIASES = new Map([
  * Older guide slugs of a root namespace, from before its guides moved there:
  * the integration guides were `cli/integrations/…` (/docs/cli-integrations-…)
  * before `authoring` took them, and the Writing docs page and one older alias
- * pointed into them. Each opens where its guide's new slug does.
- * @type {Map<string, {prefix: string, pages: Record<string, string>}>}
+ * pointed into them. The data-colors guide sat directly under `visualization`
+ * before Styling held it. The choose-a-chart and chart-anatomy guides sat
+ * under Chart types before the root page held them, and the chart types guide
+ * was `visualization/chart-types-and-anatomy/chart-types`. Each opens where its
+ * guide's new slug does, on the root page or on a nested namespace's page.
+ * @type {Map<string, {prefix?: string, pages: Record<string, string>}>}
  */
 export const MOVED_GUIDE_SLUGS = new Map([
   [
@@ -90,11 +118,26 @@ export const MOVED_GUIDE_SLUGS = new Map([
       },
     },
   ],
+  [
+    'visualization',
+    {
+      pages: {
+        'visualization-data-colors-in-renderers':
+          'visualization-chart-styling-data-colors-in-renderers',
+        'visualization-chart-types-and-anatomy-choose-a-chart':
+          'visualization-choose-a-chart',
+        'visualization-chart-types-and-anatomy-chart-anatomy':
+          'visualization-chart-anatomy',
+        'visualization-chart-types-and-anatomy-chart-types':
+          'visualization-chart-types-common-chart-types',
+      },
+    },
+  ],
 ]);
 
 /**
  * Redirects for a root namespace's older guide slugs (MOVED_GUIDE_SLUGS),
- * read off the redirects its page made for the guides' new slugs.
+ * read off the redirects its pages made for the guides' new slugs.
  * @param {string} root
  * @param {Record<string, string>} redirects the page's redirects
  * @returns {Record<string, string>}
@@ -105,7 +148,7 @@ export function movedGuideRedirects(root, redirects) {
   /** @type {Record<string, string>} */
   const out = {};
   for (const [slug, href] of Object.entries(redirects)) {
-    if (slug.startsWith(`${root}-`)) {
+    if (moved.prefix && slug.startsWith(`${root}-`)) {
       out[`${moved.prefix}-${slug.slice(root.length + 1)}`] = href;
     }
   }
@@ -132,13 +175,13 @@ export const MERGED_TOPICS = new Map([
 export const DATA_ONLY_TOPICS = new Map([['token-tables', 'tokens']]);
 
 /**
- * Anchor ids of a page's sections, the way ReferenceDocView's outline builds
- * them: the slug of each title, numbered on repeats, with heading blocks
- * taking their own ids in between.
+ * Anchor ids of a page's sections and heading blocks, in page order, the way
+ * ReferenceDocView's outline builds them: the slug of each title, numbered on
+ * repeats.
  * @param {Array<{title: string, content?: Array<{type?: string, text?: string}>}>} sections
- * @returns {string[]}
+ * @returns {Array<{section: number, block: number | null, id: string}>}
  */
-export function sectionAnchors(sections) {
+export function outlineAnchors(sections) {
   const seen = new Map();
   const unique = (value, fallback) => {
     const base =
@@ -151,15 +194,88 @@ export function sectionAnchors(sections) {
     seen.set(base, count + 1);
     return count === 0 ? base : `${base}-${count + 1}`;
   };
-  return sections.map(section => {
+  const anchors = [];
+  sections.forEach((section, index) => {
     const id = unique(section.title, 'section');
-    for (const block of section.content ?? []) {
+    anchors.push({section: index, block: null, id});
+    (section.content ?? []).forEach((block, blockIndex) => {
       if (block?.type === 'heading' && block.text) {
-        unique(`${section.title} ${block.text}`, `${id}-heading`);
+        anchors.push({
+          section: index,
+          block: blockIndex,
+          id: unique(`${section.title} ${block.text}`, `${id}-heading`),
+        });
       }
-    }
-    return id;
+    });
   });
+  return anchors;
+}
+
+/**
+ * Anchor ids of a page's sections, as outlineAnchors builds them.
+ * @param {Array<{title: string, content?: Array<{type?: string, text?: string}>}>} sections
+ * @returns {string[]}
+ */
+export function sectionAnchors(sections) {
+  return outlineAnchors(sections)
+    .filter(anchor => anchor.block === null)
+    .map(anchor => anchor.id);
+}
+
+/**
+ * Guides that moved to another page, by the slug of the page that held them,
+ * with their routes now. Each guide opened its old page, or followed the
+ * guides listed before it there, and its sections keep their titles, so each
+ * keeps its anchors. A saved link to one of their sections on the old page
+ * (/docs/<old page>#<anchor>) opens the same section on the new page. The
+ * browser does this, because a server redirect never receives the anchor.
+ * When the old page's slug itself changed, the key is its new slug: the old
+ * slug redirects there, and the browser keeps the anchor across that redirect.
+ * The data-colors guide moved from the root page to Styling; the
+ * choose-a-chart and chart-anatomy guides moved from Chart types (then
+ * /docs/visualization-chart-types-and-anatomy) to the root page.
+ * @type {Map<string, string[]>}
+ */
+export const MOVED_GUIDE_ANCHORS = new Map([
+  ['visualization', ['visualization/chart-styling/data-colors-in-renderers']],
+  [
+    'visualization-chart-types',
+    ['visualization/choose-a-chart', 'visualization/chart-anatomy'],
+  ],
+]);
+
+/**
+ * Where each old anchor of a moved guide opens: its anchor as the guide's
+ * own outline builds it, to the same section on the page that holds the guide
+ * now. That is its anchor on the old page when no title before it on that
+ * page repeats one of its titles.
+ * @param {Array<{title: string, content?: any[]}>} guideSections
+ * @param {{topic: string, sections: any[]}} page the page that holds the guide
+ * @param {string} firstAnchor the anchor where the guide starts on that page
+ * @returns {Record<string, string>}
+ */
+export function movedAnchorRedirects(guideSections, page, firstAnchor) {
+  const before = outlineAnchors(guideSections);
+  const now = outlineAnchors(page.sections);
+  const start = now.find(
+    anchor => anchor.block === null && anchor.id === firstAnchor,
+  )?.section;
+  if (start == null) {
+    throw new Error(
+      `docs: "${firstAnchor}" is not a section of /docs/${page.topic}.`,
+    );
+  }
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const anchor of before) {
+    const moved = now.find(
+      candidate =>
+        candidate.section === anchor.section + start &&
+        candidate.block === anchor.block,
+    );
+    if (moved) out[anchor.id] = `/docs/${page.topic}#${moved.id}`;
+  }
+  return out;
 }
 
 /** A docs-tree route as a site slug: `layout/scaffold` is `layout-scaffold`. */
@@ -179,6 +295,400 @@ export function withoutResolvedTokens(sections) {
       return authored;
     }),
   }));
+}
+
+/**
+ * Labels whose link opens a part of the named section more precisely than
+ * the section itself: a heading in it, or a live example that a code block
+ * in it shows (`example` is the block's label, `anchor` the example's id
+ * on the page). The authored link names the section, so the CLI opens that
+ * section; the build checks that the heading or code block is in it.
+ * @type {Map<string, {heading: string} | {example: string, anchor: string}>}
+ */
+export const VISUALIZATION_LABEL_TARGETS = new Map(
+  Object.entries({
+    'Stacked bar chart': {heading: 'Stacked bar chart'},
+    'Grouped bar chart': {heading: 'Grouped bar chart'},
+    'Stacked area chart': {
+      example: 'Total order volume by channel',
+      anchor: 'example-stacked-area-chart',
+    },
+    'Scatter chart with points spread sideways': {
+      example: 'Delivery times by shipping method',
+      anchor: 'example-distribution-chart',
+    },
+  }),
+);
+
+// Reference guides may live on a tab rather than on a page of their own.
+const VISUALIZATION_LINK_LABELS = new Map([
+  ['visualization', 'Data visualization'],
+  ['visualization/chart-types', 'Chart types'],
+  ['visualization/layout-and-interactions', 'Layout & interactions'],
+  ['visualization/chart-styling', 'Styling'],
+  ['visualization/accessibility', 'Accessibility'],
+  ['visualization/references', 'Token reference'],
+  ['visualization/references/chart-categorical-colors', 'Categorical colors'],
+  ['visualization/references/chart-sequential-colors', 'Sequential colors'],
+  ['visualization/references/chart-diverging-colors', 'Diverging colors'],
+  ['visualization/references/chart-semantic-colors', 'Semantic colors'],
+  ['visualization/chart-styling/chart-color-guidance', 'Styling'],
+  [
+    'visualization/chart-styling/data-colors-in-renderers',
+    'Renderer color setup',
+  ],
+  [
+    'visualization/layout-and-interactions/layout-and-interactions-about',
+    'Layout & interactions',
+  ],
+  [
+    'visualization/accessibility/chart-motion-and-display-modes',
+    'Motion and display modes',
+  ],
+  ['tokens/tokens-data', 'Data Visualization Tokens'],
+  ['author-a-theme', 'Custom themes'],
+  ['styling-overview', 'Styling overview'],
+  ['styling-libraries/non-css-processing', 'Non-CSS Processing'],
+]);
+
+/**
+ * @typedef {{topic: string, sections: Array<{id?: string, title: string, content?: any[]}>}} GuidePage
+ * @typedef {{page: GuidePage, start: number, end: number}} GuidePlace
+ */
+
+/**
+ * Where each guide's sections sit on the site: the page that holds the guide
+ * and the range of its sections there, from its first section up to the next
+ * guide's first section on that page (or the page's end). A route whose slug
+ * is a page holds that whole page. A guide whose redirect names no section
+ * of its page has no place.
+ * @param {string[]} routes docs-tree routes
+ * @param {Record<string, string>} redirects
+ * @param {GuidePage[]} pages
+ * @returns {Map<string, GuidePlace>}
+ */
+export function visualizationGuidePlaces(routes, redirects, pages) {
+  const byPath = new Map(pages.map(page => [`/docs/${page.topic}`, page]));
+  /** @type {Map<GuidePage, Set<number>>} */
+  const starts = new Map();
+  /** @type {Map<string, {page: GuidePage, start: number}>} */
+  const firsts = new Map();
+  for (const [slug, href] of Object.entries(redirects)) {
+    const [where, anchor] = href.split('#');
+    const page = byPath.get(where.split('?')[0]);
+    if (!page || !anchor) continue;
+    const start = outlineAnchors(page.sections).find(
+      each => each.block === null && each.id === anchor,
+    )?.section;
+    if (start == null) continue;
+    firsts.set(slug, {page, start});
+    if (!starts.has(page)) starts.set(page, new Set());
+    starts.get(page)?.add(start);
+  }
+  /** @type {Map<string, GuidePlace>} */
+  const places = new Map();
+  for (const route of routes) {
+    const slug = routeSlug(route);
+    const page = byPath.get(`/docs/${slug}`);
+    if (page) {
+      places.set(route, {page, start: 0, end: page.sections.length});
+      continue;
+    }
+    const first = firsts.get(slug);
+    if (!first) continue;
+    const later = [...(starts.get(first.page) ?? [])].filter(
+      start => start > first.start,
+    );
+    places.set(route, {
+      page: first.page,
+      start: first.start,
+      end: later.length > 0 ? Math.min(...later) : first.page.sections.length,
+    });
+  }
+  return places;
+}
+
+/**
+ * Where a section of a guide opens on the site: the page that holds the
+ * guide, its tab, and the anchor of the named section, or of the named
+ * heading inside it, as the outline of that page or tab builds them. Only the
+ * guide's own sections count.
+ * @param {GuidePlace | undefined} place the guide's place
+ *   (visualizationGuidePlaces)
+ * @param {string} route the guide's docs route, for the error message
+ * @param {string} title the section's title, as the CLI opens it
+ * @param {string | null} heading a heading inside that section
+ * @param {{heading: string} | {example: string, anchor: string}} [precise] a
+ *   part of the section to open instead (VISUALIZATION_LABEL_TARGETS)
+ * @returns {string}
+ * @throws when the guide has no place, or no such section, heading, or
+ *   precise part: a renamed section fails the build instead of moving or
+ *   dropping its link
+ */
+export function visualizationSectionHref(
+  place,
+  route,
+  title,
+  heading,
+  precise,
+) {
+  const where = `"${title}"${heading ? ` > "${heading}"` : ''} in ${route}`;
+  if (!place) throw new Error(`docs: no page section holds ${route}.`);
+  const {page, start, end} = place;
+  let index = -1;
+  for (let at = start; at < end && index < 0; at++) {
+    if (page.sections[at].title === title) index = at;
+  }
+  const content = page.sections[index]?.content ?? [];
+  const headingAt = text =>
+    content.findIndex(each => each?.type === 'heading' && each.text === text);
+  const block = heading ? headingAt(heading) : null;
+  // A tabbed page outlines each tab's sections on their own, as its view
+  // renders them.
+  const tabs = TABBED_DOC_PAGES.get(page.topic);
+  const tabOf = section => (tabs ? tabOfSection(tabs, section) : null);
+  const tab = index < 0 ? null : tabOf(page.sections[index]);
+  const shown = page.sections.filter(section => tabOf(section) === tab);
+  const shownIndex = shown.indexOf(page.sections[index]);
+  const anchors = outlineAnchors(shown);
+  const anchorOf = at =>
+    anchors.find(each => each.section === shownIndex && each.block === at)?.id;
+  let id = index < 0 || block === -1 ? undefined : anchorOf(block);
+  if (id && precise) {
+    if ('heading' in precise) {
+      const at = headingAt(precise.heading);
+      id = at > (block ?? -1) ? anchorOf(at) : undefined;
+    } else {
+      const shows = content.some(
+        (each, at) =>
+          at > (block ?? -1) &&
+          each?.type === 'code' &&
+          each.label === precise.example,
+      );
+      id = shows ? precise.anchor : undefined;
+    }
+  }
+  if (!id) {
+    throw new Error(
+      `docs: /docs/${page.topic} has no section ${where}${precise ? ` holding ${JSON.stringify(precise)}` : ''}.`,
+    );
+  }
+  return `/docs/${page.topic}${tab ? `?tab=${tab}` : ''}#${id}`;
+}
+
+/**
+ * Sections whose same-guide links name the guide they sit in. A guide names
+ * one of its own sections as `"Section" in this guide` (or `"Heading" under
+ * "Section" in this guide`), which the CLI prints as written. The site links
+ * it like a link to another guide: `in this guide` becomes the command that
+ * opens the guide that holds the section.
+ * @param {any[]} sections a page's sections
+ * @param {string} topic the page's slug
+ * @param {Map<string, GuidePlace>} places
+ * @throws when text says `in this guide` where no guide holds the section
+ */
+export function withGuideCommands(sections, topic, places) {
+  const guides = [...places].filter(([, place]) => place.page.topic === topic);
+  return sections.map((section, index) => {
+    const holder = guides
+      .filter(([, place]) => place.start <= index && index < place.end)
+      .sort(([, a], [, b]) => a.end - a.start - (b.end - b.start))[0];
+    /** @param {string} text */
+    const name = text => {
+      if (typeof text !== 'string' || !text.includes('" in this guide')) {
+        return text;
+      }
+      if (!holder) {
+        throw new Error(
+          `docs: /docs/${topic} "${section.title}" says "in this guide" but no guide holds it.`,
+        );
+      }
+      return text.replaceAll(
+        '" in this guide',
+        `" in \`astryx docs ${holder[0]}\``,
+      );
+    };
+    return {
+      ...section,
+      content: (section.content ?? []).map(block => ({
+        ...block,
+        ...(block.text != null ? {text: name(block.text)} : {}),
+        ...(block.items
+          ? {
+              items: block.items.map(item =>
+                typeof item === 'string'
+                  ? name(item)
+                  : {...item, text: name(item.text)},
+              ),
+            }
+          : {}),
+        ...(block.rows ? {rows: block.rows.map(row => row.map(name))} : {}),
+      })),
+    };
+  });
+}
+
+/**
+ * Project resolved cross-references to the site's current page and tab. The
+ * CLI prints a link as the command that opens its guide, after the section it
+ * names: `**Label** (see "Section" in `astryx docs <route>`)`, or
+ * `"Heading" under "Section" in `…``. The site links the label, or the section
+ * or heading name, to that section's anchor on the page that holds the guide.
+ * @param {string} text
+ * @param {Record<string, string>} redirects
+ * @param {Set<string>} pageSlugs
+ * @param {Map<string, GuidePlace>} [places] where each guide's sections sit
+ *   (visualizationGuidePlaces)
+ */
+export function visualizationPageLinks(
+  text,
+  redirects,
+  pageSlugs,
+  places = new Map(),
+) {
+  /** @param {string} route */
+  const target = route => {
+    const slug = routeSlug(route);
+    const href =
+      redirects[slug] ?? (pageSlugs.has(slug) ? `/docs/${slug}` : null);
+    if (!href) return null;
+    if (route === 'visualization/chart-styling/data-colors-in-renderers') {
+      return '/docs/visualization-chart-styling?tab=implementation#choose-how-your-chart-renderer-reads-data-colors';
+    }
+    return href;
+  };
+  /**
+   * @param {string} route
+   * @param {string} first the section, or the heading when `under` names
+   *   the section
+   * @param {string | undefined} under
+   * @param {string} [label]
+   */
+  const sectionHref = (route, first, under, label) =>
+    visualizationSectionHref(
+      places.get(route),
+      route,
+      under ?? first,
+      under ? first : null,
+      label ? VISUALIZATION_LABEL_TARGETS.get(label) : undefined,
+    );
+  const command = '(?:astryx|npx @astryxdesign/cli) docs ([\\w/-]+)';
+  const named = '"([^"]+)"(?: under "([^"]+)")? in ';
+  return text
+    .replace(
+      new RegExp(
+        '\\*\\*([^*]+)\\*\\* \\(see (?:' + named + ')?`' + command + '`\\)',
+        'g',
+      ),
+      (match, label, first, under, route) => {
+        if (first == null) {
+          const href = target(route);
+          return href ? `[${label}](${href})` : match;
+        }
+        return `[${label}](${sectionHref(route, first, under, label)})`;
+      },
+    )
+    .replace(
+      new RegExp(named + '`' + command + '`', 'g'),
+      (_match, first, under, route) =>
+        `[${first}](${sectionHref(route, first, under)})`,
+    )
+    .replace(new RegExp('`' + command + '`', 'g'), (match, route) => {
+      const href = target(route);
+      const label = VISUALIZATION_LINK_LABELS.get(route);
+      return label && href ? `[${label}](${href})` : match;
+    });
+}
+
+const STYLING_IMPLEMENTATION =
+  '/docs/visualization-chart-styling?tab=implementation';
+
+const RENDERER_SECTION_LINKS = new Map([
+  ['Color SVG charts with dataVars', 'color-svg-charts-with-datavars'],
+  [
+    'Color SVG charts with raw CSS variables and prebuilt CSS',
+    'color-svg-charts-with-raw-css-variables-and-prebuilt-css',
+  ],
+  [
+    'Color Canvas charts in light and dark mode',
+    'color-canvas-charts-in-light-and-dark-mode',
+  ],
+  [
+    'Give configuration-driven renderers resolved colors',
+    'give-configuration-driven-renderers-resolved-colors',
+  ],
+]);
+
+/**
+ * Link the color-set names the Styling guide writes beside its token
+ * reference links, and the multi-hue ramp to its own table.
+ * @param {string} text
+ */
+export function visualizationStylingLinks(text) {
+  return text
+    .replace(
+      /\b(categorical|sequential|diverging|semantic) colors: \[\w+ colors\]\((\/docs\/visualization-chart-styling\?tab=tokens#\1)\)/g,
+      '[$1 colors]($2)',
+    )
+    .replace(
+      'yellow–orange–red multi-hue ramp in [Sequential colors](/docs/visualization-chart-styling?tab=tokens#sequential)',
+      '[yellow–orange–red multi-hue ramp](/docs/visualization-chart-styling?tab=tokens#sequential-yellow-orange-red)',
+    );
+}
+
+/** @param {any[]} sections */
+export function linkVisualizationSectionTables(sections) {
+  const choices = new Set([
+    'Categorical',
+    'Sequential',
+    'Diverging',
+    'Semantic',
+  ]);
+  return sections.map(section => {
+    if (
+      section.id !== 'guidelines-color-sets' &&
+      section.id !== 'choose-a-path'
+    ) {
+      return section;
+    }
+    return {
+      ...section,
+      content: section.content.map(block => {
+        if (block.type !== 'table') return block;
+        if (
+          section.id === 'guidelines-color-sets' &&
+          block.headers.length === 2 &&
+          block.headers[1] === 'Use'
+        ) {
+          return {
+            ...block,
+            rows: block.rows.map(([question, label]) => [
+              question,
+              choices.has(label)
+                ? `[${label}](#color-sets-${label.toLowerCase()})`
+                : label,
+            ]),
+          };
+        }
+        if (section.id === 'choose-a-path' && block.headers[2] === 'Section') {
+          return {
+            ...block,
+            rows: block.rows.map(([model, approach, label]) => {
+              const anchor = RENDERER_SECTION_LINKS.get(label);
+              return [
+                model,
+                approach,
+                anchor
+                  ? `[${label}](${STYLING_IMPLEMENTATION}#${anchor})`
+                  : label,
+              ];
+            }),
+          };
+        }
+        return block;
+      }),
+    };
+  });
 }
 
 /**
@@ -329,8 +839,8 @@ export async function namespacePage(readDocs, route, options = {}) {
 /**
  * The pages of a root namespace: its own page without its nested namespaces
  * that have a page of their own, and one page for each of those, marked with
- * the root page as its `parent`. A namespace with no guide below it has no
- * page.
+ * the root page as its `parent`, whose older slugs (NESTED_PAGE_ALIASES)
+ * redirect to it. A namespace with no guide below it has no page.
  * @param {(topic?: string, section?: string, options?: object) => Promise<any>} readDocs
  * @param {string} root
  * @param {{aliases?: string[], nested?: string[]}} [options] older slugs of
@@ -348,10 +858,16 @@ export async function rootNamespacePages(readDocs, root, options = {}) {
     except: nestedRoutes,
   });
   const nested = [];
-  for (const route of nestedRoutes) {
-    const page = await namespacePage(readDocs, route, {slug: routeSlug(route)});
+  for (const [sidebarOrder, route] of nestedRoutes.entries()) {
+    const page = await namespacePage(readDocs, route, {
+      slug: routeSlug(route),
+      aliases: NESTED_PAGE_ALIASES.get(route) ?? [],
+    });
     if (!page) continue;
-    if (rootPage) page.page.parent = rootPage.page.topic;
+    if (rootPage) {
+      page.page.parent = rootPage.page.topic;
+      page.page.sidebarOrder = sidebarOrder;
+    }
     nested.push(page);
   }
   return {root: rootPage, nested};
@@ -421,4 +937,43 @@ export function mergeFlatTopics(topics) {
     redirects[topic] = `/docs/${host}`;
   }
   return {topics: topics.filter(topic => !dropped.has(topic.topic)), redirects};
+}
+
+/** Project the CLI token guides into the Styling page. */
+export function mergeVisualizationTokenReference(pages, redirects) {
+  const host = pages.find(page => page.topic === 'visualization-chart-styling');
+  const reference = pages.find(
+    page => page.topic === 'visualization-references',
+  );
+  if (
+    !host ||
+    !reference ||
+    !host.sections.some(section => section.id === 'guidelines-chart-styling')
+  )
+    return {pages, redirects};
+  const destination = '/docs/visualization-chart-styling?tab=tokens';
+  const moved = {...redirects, 'visualization-references': destination};
+  for (const [slug, href] of Object.entries(redirects)) {
+    if (!href.startsWith('/docs/visualization-references#')) continue;
+    const anchor = href.split('#')[1];
+    moved[slug] = destination + '#' + anchor;
+  }
+  const sections = reference.sections.map(section => ({
+    ...section,
+    id: 'tokens-' + section.id,
+  }));
+  return {
+    pages: pages
+      .filter(page => page !== reference)
+      .map(page =>
+        page === host
+          ? {
+              ...page,
+              sections: [...host.sections, ...sections],
+              tabIntros: {tokens: reference.description},
+            }
+          : page,
+      ),
+    redirects: moved,
+  };
 }

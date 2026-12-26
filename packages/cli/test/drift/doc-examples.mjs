@@ -118,6 +118,23 @@ function ownerOf(file) {
   return /** @type {keyof typeof OWNERS} */ (pkg in OWNERS ? pkg : 'cli');
 }
 
+/**
+ * Chart libraries that the visualization recipes import and the CLI package
+ * does not install. The compile reads each one's types from the workspace
+ * package that installs it, so a recipe that imports it is checked, not left
+ * out as unavailable.
+ */
+const LIBRARY_TYPES = Object.fromEntries(
+  Object.entries({
+    vega: 'packages/vega/node_modules/vega/index.d.ts',
+    'vega-lite': 'packages/vega/node_modules/vega-lite/build/index.d.ts',
+    'd3-scale': 'packages/charts/node_modules/@types/d3-scale/index.d.ts',
+    'd3-shape': 'packages/charts/node_modules/@types/d3-shape/index.d.ts',
+  })
+    .filter(([, file]) => fs.existsSync(path.join(REPO, file)))
+    .map(([name, file]) => [name, [fs.realpathSync(path.join(REPO, file))]]),
+);
+
 const OPTIONS = {
   strict: true,
   jsx: ts.JsxEmit.ReactJSX,
@@ -133,6 +150,7 @@ const OPTIONS = {
   resolveJsonModule: true,
   esModuleInterop: true,
   types: ['node'],
+  paths: LIBRARY_TYPES,
 };
 
 /**
@@ -244,7 +262,8 @@ function unavailableModule(specifier) {
  * Every strict-mode diagnostic in a doc example, as
  * `{file, at, label, code, line, text}`. An example that imports a module
  * whose types this run cannot read (see `unavailableModule`) is left out:
- * without them the rest of the example cannot be typed.
+ * without them the rest of the example cannot be typed. `skipped` lists
+ * those examples and the modules they miss.
  */
 export async function exampleDiagnostics() {
   const items = (await codeItems()).filter(compiles);
@@ -376,6 +395,8 @@ export async function exampleDiagnostics() {
   }
 
   const found = [];
+  /** @type {Array<{file: string, label: string, modules: string[], imports: string[]}>} */
+  const skipped = [];
   for (const [owner, list] of Object.entries(modules)) {
     const files = new Map(list.map(m => [m.file, m.source]));
     const stubFile = path.join(
@@ -399,15 +420,26 @@ export async function exampleDiagnostics() {
         ...program.getSyntacticDiagnostics(sf),
         ...program.getSemanticDiagnostics(sf),
       ];
-      const missingModule = diagnostics.some((/** @type {any} */ d) => {
-        if (d.code !== 2307) return false;
-        const specifier =
-          /'([^']+)'/.exec(
-            ts.flattenDiagnosticMessageText(d.messageText, ' '),
-          )?.[1] ?? '';
-        return unavailableModule(specifier);
-      });
-      if (missingModule) continue;
+      const missing = diagnostics
+        .filter((/** @type {any} */ d) => d.code === 2307)
+        .map(
+          (/** @type {any} */ d) =>
+            /'([^']+)'/.exec(
+              ts.flattenDiagnosticMessageText(d.messageText, ' '),
+            )?.[1] ?? '',
+        )
+        .filter(unavailableModule);
+      if (missing.length) {
+        skipped.push({
+          file: m.item.file,
+          label: m.item.label,
+          modules: missing,
+          imports: [
+            ...m.item.code.matchAll(/(?:from|import)\s*['"]([^'"]+)['"]/g),
+          ].map(match => match[1]),
+        });
+        continue;
+      }
       for (const d of diagnostics) {
         const {line} = sf.getLineAndCharacterOfPosition(d.start ?? 0);
         found.push({
@@ -422,5 +454,5 @@ export async function exampleDiagnostics() {
       }
     }
   }
-  return {items: items.length, diagnostics: found};
+  return {items: items.length, diagnostics: found, skipped};
 }
