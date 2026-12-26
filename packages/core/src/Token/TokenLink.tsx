@@ -38,7 +38,10 @@ import type {LinkComponentType} from '../Link/types';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+} from '../utils/disabledInteraction';
 import {isSafeDestination} from '../utils/safeUrl';
 import type {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 export interface TokenLinkProps extends HTMLAttributes<HTMLElement> {
@@ -112,7 +115,9 @@ export function TokenLink({
       ref={useMergedRefs(ref, containerRef)}
       {...containerProps}
       onClick={
-        isDisabled ? onClickProp : composeEventHandlers(onClickProp, onClick)
+        isDisabled
+          ? composeEventHandlers(onClickProp, stopDisabledClick)
+          : composeEventHandlers(onClickProp, onClick)
       }
       onMouseUp={
         isDisabled

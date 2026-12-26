@@ -57,13 +57,13 @@ test.describe('Button touch target beside a disabled control (spec:AST-094 FR42)
       y: Math.round(link.y + link.height / 2),
     });
     const token = await boxOf(
-      root.getByRole('button', {name: 'Disabled token'}),
+      root.getByRole('button', {name: 'Disabled token', exact: true}),
     );
     await tapAt({
       x: Math.ceil(token.x) + 3,
       y: Math.round(token.y + token.height / 2),
     });
-    const row = await boxOf(root.getByText('Disabled row'));
+    const row = await boxOf(root.getByText('Disabled row', {exact: true}));
     await tapAt({
       x: Math.round(row.x + row.width / 2),
       y: Math.ceil(row.y) + 3,
@@ -103,9 +103,39 @@ test.describe('Button touch target beside a disabled control (spec:AST-094 FR42)
     const cardTaps = root.locator('output[aria-label="Card taps"]');
     await tapOn(root.getByRole('link', {name: 'Disabled link in a card'}));
     await expect(cardTaps).toHaveText('Card 0');
+    // The token's icon and the row's start icon are outside their own
+    // buttons: the disabled chip and row keep the click from the card.
+    await tapOn(root.getByTestId('card-token').locator('svg').first());
+    await tapOn(root.getByTestId('card-row').locator('svg').first());
+    await expect(cardTaps).toHaveText('Card 0');
+    // A working control inside a disabled row still acts.
+    const taps = root.locator('output[aria-label="Taps"]');
+    const before = Number((await taps.textContent())?.replace(/\D/g, ''));
+    await tapOn(root.getByRole('button', {name: 'Still works'}));
+    await expect(taps).toHaveText(`Taps ${before + 1}`);
+    await expect(cardTaps).toHaveText('Card 0');
     await tapOn(root.getByRole('link', {name: /Disabled link with a reason/}));
     await expect(page.getByRole('tooltip')).toHaveText(
       'Ask an admin to turn it on',
     );
+  });
+});
+
+test.describe('A disabled clickable Token under a mouse', () => {
+  test.use({isMobile: false, hasTouch: false});
+
+  test('a disabled clickable Token paints no hover or press', async ({
+    page,
+  }) => {
+    await openStory(page, storybook(), STORY);
+    const chip = page
+      .locator('#storybook-root')
+      .getByRole('button', {name: 'Disabled token', exact: true})
+      .locator('..');
+    const paint = async () =>
+      chip.evaluate(element => getComputedStyle(element).backgroundImage);
+    const atRest = await paint();
+    await chip.hover();
+    expect(await paint()).toBe(atRest);
   });
 });

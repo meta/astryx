@@ -52,7 +52,10 @@ import {
   hasInteractiveAncestor,
 } from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+} from '../utils/disabledInteraction';
 import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
@@ -567,7 +570,7 @@ export function Token({
             sizeStyles[size],
             colorStyles[color],
             styles.interactive,
-            interactionOverlayStyles.backgroundImage,
+            !isDisabled && interactionOverlayStyles.backgroundImage,
             isDisabled && styles.disabled,
             xstyle,
           ),
@@ -611,7 +614,7 @@ export function Token({
     return withFocusHandoff(
       <span
         ref={ref}
-        onClick={isDisabled ? undefined : handleContainerClick}
+        onClick={isDisabled ? stopDisabledClick : handleContainerClick}
         {...pressable}
         {...mergeProps(
           themeProps('token', {
@@ -627,7 +630,7 @@ export function Token({
             sizeStyles[size],
             colorStyles[color],
             styles.interactive,
-            interactionOverlayStyles.backgroundImage,
+            !isDisabled && interactionOverlayStyles.backgroundImage,
             isDisabled && styles.disabled,
             xstyle,
           ),

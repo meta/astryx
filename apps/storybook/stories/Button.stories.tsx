@@ -876,13 +876,36 @@ export const TouchBesideDisabled: Story = {
           {button('Act on row')}
           <Item label="Disabled row" isDisabled onClick={() => {}} />
         </div>
-        <div style={{width: 240}}>
+        <div style={{width: 300}}>
           <ClickableCard
             label="Open card"
             onClick={() => setCardTaps(count => count + 1)}>
-            <Link href="#disabled" isDisabled>
-              Disabled link in a card
-            </Link>
+            <VStack gap={2}>
+              <Link href="#disabled" isDisabled>
+                Disabled link in a card
+              </Link>
+              <Token
+                label="Disabled token in a card"
+                data-testid="card-token"
+                icon={<Icon icon={Cog6ToothIcon} />}
+                isDisabled
+                onClick={() => {}}
+              />
+              <Item
+                label="Disabled row in a card"
+                data-testid="card-row"
+                startContent={<Icon icon={Cog6ToothIcon} />}
+                endContent={
+                  <Button
+                    label="Still works"
+                    size="sm"
+                    onClick={() => setTaps(count => count + 1)}
+                  />
+                }
+                isDisabled
+                onClick={() => {}}
+              />
+            </VStack>
           </ClickableCard>
         </div>
         <Link href="#disabled" isDisabled tooltip="Ask an admin to turn it on">

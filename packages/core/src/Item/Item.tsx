@@ -82,7 +82,10 @@ import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
   swipeHostOf,
@@ -1063,15 +1066,19 @@ export function Item({
 
   // The row's own primary. The click the browser synthesizes after a swipe
   // never reaches it: the gesture system swallows it.
-  const primaryOnClick = isDelegate
-    ? containerOnClick
-    : hasParentRole
-      ? isDisabled
-        ? undefined
-        : onClick
-      : isInteractive
-        ? handleContainerClick
-        : undefined;
+  // A disabled row keeps its click from a clickable card or row around it.
+  const primaryOnClick =
+    isDisabled && !hasParentRole
+      ? stopDisabledClick
+      : isDelegate
+        ? containerOnClick
+        : hasParentRole
+          ? isDisabled
+            ? undefined
+            : onClick
+          : isInteractive
+            ? handleContainerClick
+            : undefined;
   // The root forwards its key events into the bridge the swipe layer fills, on
   // both paths, as released. Until the layer has mounted the forwarder does
   // nothing.
