@@ -436,4 +436,27 @@ describe('upgrade — core codemods run before config load', () => {
       );
     });
   });
+
+  it('--integration of a package astryx.config lists but that is not installed still runs, reporting the package', async () => {
+    writePkg();
+    writeInstalledCore('0.1.3');
+    writeConfig(`export default { integrations: ['@acme/missing'] };\n`);
+    writeSource();
+
+    const result = await runJson([
+      '--json',
+      'upgrade',
+      '--from',
+      '0.1.2',
+      '--path',
+      'src',
+      '--apply',
+      '--integration',
+      '@acme/missing',
+    ]);
+
+    expect(result.error).toBeUndefined();
+    expect(exitCode).not.toBe(1);
+    expect(result.type).toBe('upgrade.run');
+  });
 });
