@@ -14,9 +14,12 @@
 
 import {createElement, type ReactElement, type Ref, type SVGProps} from 'react';
 import type {IconType} from '@astryxdesign/core/Icon';
-import {render} from '../topoicon/generate/iconSet';
+import {resolve} from '../topoicon/generate/axes';
+import {cssWeightDrawing} from '../topoicon/generate/cssWeight';
+import {render, standard} from '../topoicon/generate/iconSet';
 import type {AxisTypes, IconSet} from '../topoicon/generate/glyphTypes';
 import type {TopoiconGlyph} from './glyphs';
+import {outlineProps} from './cssWeight';
 
 /** What to draw for one glyph. */
 export interface GlyphRenderRequest {
@@ -31,6 +34,8 @@ export interface GlyphDrawing {
   component: IconType;
   /** The accessible name the glyph's own axes give, such as "Battery 60%". */
   label: string | undefined;
+  /** CSS sets the weight: the ink follows the font weight of the `<svg>`. */
+  hasCssWeight: boolean;
 }
 
 /** Drawings kept per glyph and set. Past this count the oldest is dropped. */
@@ -38,7 +43,7 @@ const MAX_DRAWINGS = 64;
 
 type DrawingCache = WeakMap<
   TopoiconGlyph,
-  WeakMap<IconSet<AxisTypes>, Map<string, GlyphDrawing>>
+  WeakMap<IconSet<AxisTypes>, Map<string, GlyphDrawing | null>>
 >;
 
 /**
@@ -65,16 +70,40 @@ function realmValue<T>(
  * draws is not drawn again by another copy.
  */
 const cache = realmValue(
-  Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v1'),
+  Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v2'),
   (): DrawingCache => new WeakMap(),
   (value): value is DrawingCache => value instanceof WeakMap,
 );
 
-/** The drawing for a glyph and request, built once and then reused. */
+/**
+ * The drawing for a glyph and request, built once and then reused. One drawing
+ * serves every weight when CSS can set it. A set with its own axes, the pixel
+ * grid, and a glyph that has no weight limits or is drawn per weight need a
+ * drawing for each weight.
+ */
 export function glyphDrawing(
   glyph: TopoiconGlyph,
   request: GlyphRenderRequest,
 ): GlyphDrawing {
+  const {weight: _weight, pixelGrid, ...glyphAxes} = request.axisValues;
+  const cssWeight =
+    request.set === standard && !pixelGrid
+      ? cachedDrawing(
+          glyph,
+          {...request, axisValues: glyphAxes},
+          'css',
+          buildCssWeightDrawing,
+        )
+      : null;
+  return cssWeight ?? cachedDrawing(glyph, request, 'drawn', buildDrawing);
+}
+
+function cachedDrawing<T extends GlyphDrawing | null>(
+  glyph: TopoiconGlyph,
+  request: GlyphRenderRequest,
+  kind: 'css' | 'drawn',
+  build: (glyph: TopoiconGlyph, request: GlyphRenderRequest) => T,
+): T {
   let bySet = cache.get(glyph);
   if (bySet === undefined) {
     bySet = new WeakMap();
@@ -85,15 +114,15 @@ export function glyphDrawing(
     byRequest = new Map();
     bySet.set(request.set, byRequest);
   }
-  const key = requestKey(request);
-  const found = byRequest.get(key);
+  const key = requestKey(kind, request);
+  const found = byRequest.get(key) as T | undefined;
   if (found !== undefined) {
     // Move the hit to the end, so the least recently used drawing goes first.
     byRequest.delete(key);
     byRequest.set(key, found);
     return found;
   }
-  const drawing = buildDrawing(glyph, request);
+  const drawing = build(glyph, request);
   byRequest.set(key, drawing);
   if (byRequest.size > MAX_DRAWINGS) {
     const oldest = byRequest.keys().next();
@@ -108,12 +137,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function requestKey({variant, sizePx, axisValues}: GlyphRenderRequest) {
+function requestKey(
+  kind: string,
+  {variant, sizePx, axisValues}: GlyphRenderRequest,
+) {
   const axes = Object.keys(axisValues)
     .filter(name => axisValues[name] !== undefined)
     .sort()
     .map(name => [name, axisValues[name]]);
-  return JSON.stringify([variant, sizePx, axes]);
+  return JSON.stringify([kind, variant, sizePx, axes]);
 }
 
 function buildDrawing(
@@ -133,7 +165,46 @@ function buildDrawing(
     }
   }
   const {svg, style} = render(set, glyph, props);
-  const markup = readSvgMarkup(svg);
+  const {attributes, children, title} = readSvgMarkup(svg);
+  return {
+    component: svgComponent(glyph, attributes, style, children),
+    label: title,
+    hasCssWeight: false,
+  };
+}
+
+function buildCssWeightDrawing(
+  glyph: TopoiconGlyph,
+  {variant, sizePx, axisValues}: GlyphRenderRequest,
+): GlyphDrawing | null {
+  const drawing = cssWeightDrawing(glyph, variant, sizePx);
+  if (drawing === null) {
+    return null;
+  }
+  const {style, label} = resolve(glyph, axisValues, {dev: false});
+  const children = createElement(
+    'g',
+    {transform: drawing.matrix},
+    ...readSvgMarkup(drawing.fixed).children,
+    createElement(
+      'g',
+      outlineProps(drawing.maxOutline),
+      ...readSvgMarkup(drawing.weighted).children,
+    ),
+  );
+  return {
+    component: svgComponent(glyph, {viewBox: '0 0 24 24'}, style, [children]),
+    label: label ?? undefined,
+    hasCssWeight: true,
+  };
+}
+
+function svgComponent(
+  glyph: TopoiconGlyph,
+  attributes: Record<string, string>,
+  style: Record<string, string | number>,
+  children: ReactElement[],
+): IconType {
   function TopoiconSvg({
     ref,
     style: callerStyle,
@@ -142,16 +213,16 @@ function buildDrawing(
     return createElement(
       'svg',
       {
-        ...markup.attributes,
+        ...attributes,
         ...svgProps,
         style: {...style, ...callerStyle},
         ref,
       },
-      ...markup.children,
+      ...children,
     );
   }
   TopoiconSvg.displayName = `Topoicon(${glyph.name})`;
-  return {component: TopoiconSvg, label: markup.title};
+  return TopoiconSvg;
 }
 
 /** The `<svg>` attributes IconNext keeps; size and a11y come from core Icon. */

@@ -10,7 +10,11 @@ approved_by: null
 approved_at: null
 owners: [cixzhang]
 applies_to:
-  [packages/lab/src/topoicon/, packages/lab/src/IconNext/themeWeight.ts]
+  [
+    packages/lab/src/topoicon/,
+    packages/lab/src/IconNext/cssWeight.tsx,
+    packages/lab/src/IconNext/glyphComponent.tsx,
+  ]
 verified_by:
   [packages/lab/src/topoicon/, packages/lab/src/IconNext/IconNext.test.tsx]
 deciding_specs: []
@@ -73,6 +77,8 @@ about what one default SVG of it costs.
   render. Weight, size, filled weight and badges run once per glyph and
   theme through a shared cache. The cache key holds every render option; a
   request with an option the key does not know renders without the cache.
+  Where CSS sets the weight (INV7), one build per glyph, variant and size
+  serves every weight.
   Slash placement, disc corners, the pixel grid, roundness and morph
   preparation run at build time and ship as paths. IconNext does not load
   the stroke graph or the roundness morph.
@@ -112,18 +118,20 @@ about what one default SVG of it costs.
 - **INV7 — Themes supply values or swap axes.** A theme supplies axis values
   through tokens or CSS custom properties, and can replace one axis
   implementation, with its value type, without a change to any glyph.
-  IconNext takes its weight from the nearest theme's text weight tokens. A
-  weight that names a text type is that text's `--text-<type>-weight`. An
-  omitted weight is the set's default plus the theme's body weight minus 400,
-  so a theme with normal body text draws the set's default. The set's axis
-  then snaps or clamps the value, and an unusable token value draws the set's
-  default. An explicit number wins over the theme.
-  INV7 limit: IconNext cannot see a weight that CSS alone sets: a component
-  style override, a theme adaptation, or the `weight` prop of the text beside
-  the icon.
-  INV7 limit: in a nested theme that sets a `--font-weight-*` token but not the
-  `--text-<type>-weight` tokens that refer to it, the icon follows the new
-  weight and the text keeps the weight of the theme around it.
+  IconNext reads its weight from the CSS `font-weight` of the `<svg>`. By
+  default the icon inherits the weight of the text around it. A weight that
+  names a text type is that text's `--text-<type>-weight`, and a number is that
+  weight. The ink's outline carries the weight: 300 has no outline, each 100
+  adds 0.25u of outline width, and 700 is the heaviest. No script runs when the
+  weight changes. Before the weight font loads, or where a content security
+  policy blocks it, the icon draws at the weight a Times "0" gives, 500.
+  INV7 limit: CSS does not set the weight in a set other than the standard one,
+  on the pixel grid, or for a glyph without critical values, with exact paths,
+  or with a drawing or delta per weight. There a number is a value of the
+  set's weight axis, and an inherited weight or a text type draws the set's
+  default.
+  INV7 limit: the outline and the fill overlap, so a translucent icon colour is
+  darker along the edge of the ink. The opacity of the `<svg>` has no such edge.
 - **INV8 — Named parameters.** Every tuned number of a transform is a named,
   typed parameter with a default and a declared range. Set, glyph and theme
   override parameters in that order. Unknown names are refused; values are
@@ -140,6 +148,9 @@ invariant says otherwise.
   every counter and gap stays at least one stroke wide, and a limited weight
   is reported. Dots keep their size. A sliver (a loop of at most 0.1 square
   units) moves rigidly with its anchor point.
+  An outline that CSS sets (INV7) follows the same rules: it leaves dots and the
+  duotone wash unchanged, and its largest width is the distance between the
+  offsets that the critical values allow at 300 and at 700.
 - **INV10 — Font-matched stroke.** The stroke at weight W, text size T and
   icon size S is `k × stem(W) × T × f(S)`, where `stem` is the reference
   font's stem width and `f` makes small icons slightly heavier. The stroke
@@ -204,6 +215,9 @@ invariant says otherwise.
   edge lands on a whole pixel, and the far edge moves at most a quarter
   pixel so it does not end in a sliver. A fit below 0.92 is reported so the
   drawn master ships instead. No generated variant leaves the frame.
+  A drawing whose weight CSS sets is fitted once, at weight 500. Below 24px, a
+  heavier outline passes the frame by at most a quarter of a pixel, and the
+  `<svg>` does not clip it.
 - **INV15 — Modifiers.** Slash, badge, plus, minus, check and x apply to any
   glyph. Level needs a cavity (a hole) and reports an error for a glyph
   without one. The level fill follows the drawn cavity, after the live
@@ -253,18 +267,23 @@ invariant says otherwise.
   within 0.1 ms per icon, a per-glyph build fits 8 ms, and a theme switch on a
   page of 100 icons (25 distinct) never blocks the main thread longer than
   one frame.
+  A weight that CSS sets builds nothing when it changes.
 
 ## Change coupling
 
 A change under `packages/lab/src/topoicon/` reviews this record. A change to
 a transform reviews its invariant and its tests; a change to the binary
 layout reviews INV1 and the decoder tests. A change to
-`packages/lab/src/IconNext/themeWeight.ts` reviews INV7.
+`packages/lab/src/IconNext/cssWeight.tsx` or to
+`packages/lab/src/topoicon/generate/cssWeight.ts` reviews INV7, INV9 and INV14.
 
 ## Owning code
 
-`packages/lab/src/IconNext/themeWeight.ts` turns the theme's text weights into
-values of the weight axis. The other paths are under
+`packages/lab/src/IconNext/cssWeight.tsx` sets the font weight and turns it into
+the outline, and holds the weight font, which
+`packages/lab/scripts/generate-icon-weight-font.py` writes.
+`packages/lab/src/IconNext/glyphComponent.tsx` chooses between that drawing and
+one drawing per weight. The other paths are under
 `packages/lab/src/topoicon/`.
 
 - `format/` — `types.ts`, `core.ts`, `decoder.ts` and `svgEscape.ts`: the
@@ -272,7 +291,8 @@ values of the weight axis. The other paths are under
   emit, the loop decoder and its resampler, and the one SVG escape every
   module uses. It imports nothing from the other folders.
 - `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
-  transform pipeline and SVG emit; `modulate.ts`, `pointDelta.ts`,
+  transform pipeline and SVG emit; `cssWeight.ts`: the drawing whose weight CSS
+  sets; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
   modulation, point deltas and the fill morph; `strokeGraph.ts`,
   `cornerFeatures.ts`, `topology.ts`, `pathBlend.ts` and `roundness.ts`: the
@@ -301,15 +321,15 @@ values of the weight axis. The other paths are under
 
 ## Verification
 
-| Invariant  | Evidence                                                                            | Failure signal                                |
-| ---------- | ----------------------------------------------------------------------------------- | --------------------------------------------- |
-| INV1–INV3  | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`                          | A re-encoded exact path or a delta over 0.02u |
-| INV5–INV8  | `iconSet.test.ts`, `glyphTypes.test.ts`                                             | An undeclared axis type-checks                |
-| INV7       | `IconNext.test.tsx`                                                                 | An icon that ignores a bolder theme           |
-| INV9–INV14 | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`                        | A closed hole or a clipped variant            |
-| INV12      | `strokeGraph.test.ts`, `topology.test.ts`, `pathBlend.test.ts`, `roundness.test.ts` | An unpaired stroke or arcs off one centre     |
-| INV15      | `modifiers.test.ts`                                                                 | A sliver next to a knockout                   |
-| INV17      | `pixel.test.ts`                                                                     | A lost part or a closed counter               |
-| INV18      | `colorRoles.test.ts`                                                                | An authored role overridden                   |
-| INV19–20   | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts`               | A part that fuses mid-tween                   |
-| INV21      | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`                      | A titled icon without a name                  |
+| Invariant         | Evidence                                                                            | Failure signal                                                        |
+| ----------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| INV1–INV3         | `core.test.ts`, `exactMasters.test.ts`, `modulate.test.ts`                          | A re-encoded exact path or a delta over 0.02u                         |
+| INV5–INV8         | `iconSet.test.ts`, `glyphTypes.test.ts`                                             | An undeclared axis type-checks                                        |
+| INV7, INV9, INV14 | `IconNext.test.tsx`; in a browser, the `ThemeFontWeight` story                      | An icon whose weight differs from the text around it, or a closed gap |
+| INV9–INV14        | `renderer.test.ts`, `modulate.test.ts`, `invariants.test.ts`                        | A closed hole or a clipped variant                                    |
+| INV12             | `strokeGraph.test.ts`, `topology.test.ts`, `pathBlend.test.ts`, `roundness.test.ts` | An unpaired stroke or arcs off one centre                             |
+| INV15             | `modifiers.test.ts`                                                                 | A sliver next to a knockout                                           |
+| INV17             | `pixel.test.ts`                                                                     | A lost part or a closed counter                                       |
+| INV18             | `colorRoles.test.ts`                                                                | An authored role overridden                                           |
+| INV19–20          | `animator.test.ts`, `frameAnimations.test.ts`, `lottieImport.test.ts`               | A part that fuses mid-tween                                           |
+| INV21             | `rendererA11y.test.ts`, `iconSet.test.ts`, `modifiers.test.ts`                      | A titled icon without a name                                          |

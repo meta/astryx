@@ -32,10 +32,10 @@ export const docs = {
     },
     {
       name: 'weight',
-      type: 'number | TopoiconTextType',
+      type: "'inherit' | number | TopoiconTextType",
       description:
-        "Glyph only. Stroke weight: a number from the icon set, or a text type ('body', 'large', 'label', 'supporting', 'code', 'display-1' to 'display-3', 'heading-1' to 'heading-6') that takes the theme's weight for that text. The standard set snaps to 300, 400, 500, 600 or 700; the mono set takes any value from 100 to 900. When omitted, the default moves with the theme's body weight: 500 when body text is 400, 600 when it is 500. Counters and gaps never close.",
-      default: "500, moved by the theme's body weight",
+        "Glyph only. Stroke weight, as a CSS font weight. 'inherit' takes the weight of the text around the icon, from any CSS that sets it. A text type ('body', 'large', 'label', 'supporting', 'code', 'display-1' to 'display-3', 'heading-1' to 'heading-6') takes the theme's weight for that text. A number sets that weight. The drawing changes between 300 and 700, and stops earlier where a counter or gap would close. CSS cannot set the weight on a pixel grid, in another set, or for a glyph whose model has no weight limits, such as the filled starter glyphs. There a number is a value of the set's weight axis (100 to 900 in the mono set), and 'inherit' and a text type draw the set's default.",
+      default: "'inherit'",
     },
     {
       name: 'pixelGrid',
@@ -96,7 +96,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Next to a heading, label or button, pass the text type as weight (weight="heading-1", or weight="label" in a Button), so the icon follows the theme\'s weight for that text. Next to body text, omit weight.',
+          'Put the icon inside the text it belongs to, such as a Heading, Text or Button, and omit weight, so the icon follows that text. For an icon beside the text, pass the text type (weight="heading-1").',
       },
       {
         guidance: true,
@@ -133,10 +133,10 @@ export const docsZh = {
     },
     {
       name: 'weight',
-      type: 'number | TopoiconTextType',
+      type: "'inherit' | number | TopoiconTextType",
       description:
-        "仅字形。笔画粗细：图标集的数值，或文本类型（'body'、'large'、'label'、'supporting'、'code'、'display-1' 到 'display-3'、'heading-1' 到 'heading-6'），取主题中该文本的字重。标准集取最接近的 300、400、500、600 或 700；mono 集取 100 到 900 之间的任意值。省略时，默认值随主题的正文字重变化：正文为 400 时是 500，正文为 500 时是 600。内部空白和间隙永远不会闭合。",
-      default: '500，随主题的正文字重变化',
+        "仅字形。笔画粗细，使用 CSS 字重。'inherit' 取图标周围文本的字重，无论由哪条 CSS 设置。文本类型（'body'、'large'、'label'、'supporting'、'code'、'display-1' 到 'display-3'、'heading-1' 到 'heading-6'）取主题中该文本的字重。数值直接设置字重。图形在 300 到 700 之间变化，若内部空白或间隙将要闭合则提前停止。在像素格上、使用其他图标集时，或模型没有为字形提供粗细限制时（如填充的入门字形），CSS 无法设置粗细：此时数值是图标集粗细轴的取值（mono 集为 100 到 900），'inherit' 和文本类型绘制图标集的默认粗细。",
+      default: "'inherit'",
     },
     {
       name: 'pixelGrid',
@@ -196,7 +196,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          '在标题、标签或按钮旁，把文本类型传给 weight（weight="heading-1"，在 Button 中用 weight="label"），图标便会跟随主题中该文本的字重。在正文旁请省略 weight。',
+          '把图标放在它所属的文本内（如 Heading、Text 或 Button）并省略 weight，图标便会跟随该文本的字重。若图标位于文本旁边，请传入文本类型（weight="heading-1"）。',
       },
       {
         guidance: true,
@@ -220,7 +220,7 @@ export const docsDense = {
     icon: 'Name, namespaced name, SVG component (as Icon), or topoicon glyph.',
     variant: "Name: theme artwork. Glyph: 'outline' | 'filled' | 'duotone'.",
     weight:
-      "Glyph: number on the set's weight axis (standard 300-700), or a text type ('label', 'heading-1') for the theme's weight of that text. Omitted: 500 + (theme body weight - 400).",
+      "Glyph: 'inherit' (default, the surrounding text's font weight), a number, or a text type ('label', 'heading-1') for the theme's weight of that text. Draws 300-700. Pixel grid, other sets and glyphs without weight limits: a number is an axis value; else the set's default.",
     pixelGrid: 'Glyph: 0 | 8 | 10 | 12 | 16 | 24 cells.',
     set: 'Glyph: icon set that owns the axes.',
     axes: "Glyph: values of the glyph's own axes.",

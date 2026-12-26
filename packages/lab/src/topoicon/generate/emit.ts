@@ -123,7 +123,10 @@ export function loopsToD(loops: Array<Loop | null | undefined>): string {
   return d;
 }
 
-/** The inner `<path>` elements: the wash under the ink. */
+/**
+ * The inner `<path>` elements: the wash under the ink. With `hasInkStroke`,
+ * each ink path also names its fill as its stroke colour.
+ */
 export function emitPaths(
   master: Pick<RenderMaster, 'surfaces'>,
   ink: string,
@@ -131,6 +134,7 @@ export function emitPaths(
   washOpacity: number,
   washLoops: Loop[] | null,
   secondary: string,
+  hasInkStroke = false,
 ): string {
   const paths: string[] = [];
   if (washLoops && washLoops.length) {
@@ -179,6 +183,7 @@ export function emitPaths(
         '" fill="' +
         escapeXml(fill) +
         '"' +
+        (hasInkStroke ? ' stroke="' + escapeXml(fill) + '"' : '') +
         extra +
         ' fill-rule="evenodd"/>',
     );

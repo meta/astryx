@@ -34,7 +34,7 @@ import {
   inkArea,
   masterBounds,
 } from './geometry';
-import {type FilledRule, FILLED_RULE, offsetMaster} from './offset';
+import {type FilledRule, FILLED_RULE, isDot, offsetMaster} from './offset';
 import type {
   Death,
   ExactPath,
@@ -512,6 +512,20 @@ export interface RenderOptions {
   containment?: boolean;
   /** Snap the outer edges to the pixel grid. Default: below 24px. */
   pixelSnap?: boolean;
+  /**
+   * What to write. `'svg'` (default) is the whole icon. `'weightParts'` is
+   * {@link RenderResult.parts}, and `'none'` only measures; both leave `svg`
+   * empty.
+   */
+  output?: 'svg' | 'weightParts' | 'none';
+}
+
+/** Path markup split by whether a weight change moves it. */
+export interface WeightParts {
+  /** The wash, and the dots that keep their size. */
+  fixed: string;
+  /** The other ink. Each path has its fill as its stroke colour. */
+  weighted: string;
 }
 
 /** The result of {@link renderIcon}. */
@@ -538,6 +552,8 @@ export interface RenderResult {
   keptParts?: Death[];
   surfaces: number;
   holes: number;
+  /** Set for the `'weightParts'` output. */
+  parts?: WeightParts;
 }
 
 function exactResult(
@@ -905,15 +921,38 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     );
   }
   const secondary = colors.secondary || DEFAULT_SECONDARY;
-  const inner = emitPaths(
-    master,
-    ink,
-    wash,
-    washOpacity,
-    variant === 'duotone' ? washLoops : [],
-    secondary,
-  );
-  const svg = svgOpen(size, opts) + inner + '</svg>';
+  const output = opts.output ?? 'svg';
+  const shownWash = variant === 'duotone' ? washLoops : [];
+  const svg =
+    output === 'svg'
+      ? svgOpen(size, opts) +
+        emitPaths(master, ink, wash, washOpacity, shownWash, secondary) +
+        '</svg>'
+      : '';
+  let parts: WeightParts | undefined;
+  if (output === 'weightParts') {
+    const hasBody = master.surfaces.some(s => !isDot(s));
+    const isFixed = (s: Surface) =>
+      opts.protectDots !== false && hasBody && isDot(s);
+    const emitPart = (surfaces: Surface[], washPart: Loop[], stroke: boolean) =>
+      emitPaths(
+        {surfaces},
+        ink,
+        wash,
+        washOpacity,
+        washPart,
+        secondary,
+        stroke,
+      );
+    parts = {
+      fixed: emitPart(master.surfaces.filter(isFixed), shownWash, false),
+      weighted: emitPart(
+        master.surfaces.filter(s => !isFixed(s)),
+        [],
+        true,
+      ),
+    };
+  }
 
   return {
     svg,
@@ -933,5 +972,6 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     keptParts,
     surfaces: master.surfaces.length,
     holes: holeCount(master),
+    parts,
   };
 }

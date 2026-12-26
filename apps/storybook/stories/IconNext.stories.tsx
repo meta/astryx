@@ -1,5 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Fragment, useState, type CSSProperties, type ReactNode} from 'react';
 import {
@@ -52,6 +53,13 @@ const SHOWCASE = [
   'lock',
   'message-circle',
 ];
+
+const styles = stylex.create({
+  inText: {
+    display: 'inline-block',
+    verticalAlign: 'middle',
+  },
+});
 
 const grid: CSSProperties = {
   display: 'grid',
@@ -369,37 +377,58 @@ type TextThemeName = keyof typeof TEXT_THEMES;
 
 const TEXT_THEME_NAMES = Object.keys(TEXT_THEMES) as TextThemeName[];
 
-/** One row per component. The icon takes the text type whose theme weight is nearest to the component's own text. */
+/** One row per component. An icon inside the text inherits its weight. An icon beside it names the text type. */
 const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
   {
     name: 'Heading 1',
     sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('house')} weight="heading-1" size="lg" />
-        <Heading level={1}>Home</Heading>
-      </HStack>
+      <Heading level={1}>
+        <IconNext icon={glyph('house')} size="lg" xstyle={styles.inText} /> Home
+      </Heading>
     ),
   },
   {
     name: 'Heading 3',
     sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('settings')} weight="heading-3" size="md" />
-        <Heading level={3}>Settings</Heading>
-      </HStack>
+      <Heading level={3}>
+        <IconNext icon={glyph('settings')} size="md" xstyle={styles.inText} />{' '}
+        Settings
+      </Heading>
     ),
   },
   {
     name: 'Text, large',
     sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('calendar')} weight="large" size="md" />
-        <Text type="large">Calendar</Text>
-      </HStack>
+      <Text type="large">
+        <IconNext icon={glyph('calendar')} size="md" xstyle={styles.inText} />{' '}
+        Calendar
+      </Text>
     ),
   },
   {
     name: 'Text, label',
+    sample: (
+      <Text type="label">
+        <IconNext icon={glyph('mail')} size="sm" xstyle={styles.inText} /> Email
+        address
+      </Text>
+    ),
+  },
+  {
+    name: 'Text, body',
+    sample: (
+      <Text>
+        <IconNext
+          icon={glyph('message-circle')}
+          size="sm"
+          xstyle={styles.inText}
+        />{' '}
+        Messages
+      </Text>
+    ),
+  },
+  {
+    name: 'Beside the text, weight="label"',
     sample: (
       <HStack gap={2} vAlign="center">
         <IconNext icon={glyph('mail')} weight="label" size="sm" />
@@ -408,39 +437,30 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
     ),
   },
   {
-    name: 'Text, body',
+    name: 'Bold part of a sentence',
     sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('message-circle')} weight="body" size="sm" />
-        <Text>Messages</Text>
-      </HStack>
-    ),
-  },
-  {
-    name: 'Text, body (icon weight omitted)',
-    sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('message-circle')} size="sm" />
-        <Text>Messages</Text>
-      </HStack>
+      <Text>
+        Send it{' '}
+        <b>
+          <IconNext icon={glyph('clock')} size="sm" xstyle={styles.inText} />{' '}
+          today
+        </b>
+      </Text>
     ),
   },
   {
     name: 'Text, supporting',
     sample: (
-      <HStack gap={2} vAlign="center">
-        <IconNext icon={glyph('lock')} weight="supporting" size="xsm" />
-        <Text type="supporting">Only you can see this</Text>
-      </HStack>
+      <Text type="supporting">
+        <IconNext icon={glyph('lock')} size="xsm" xstyle={styles.inText} /> Only
+        you can see this
+      </Text>
     ),
   },
   {
     name: 'Button',
     sample: (
-      <Button
-        label="Search"
-        icon={<IconNext icon={glyph('search')} weight="label" />}
-      />
+      <Button label="Search" icon={<IconNext icon={glyph('search')} />} />
     ),
   },
   {
@@ -450,12 +470,12 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
         <Tab
           value="home"
           label="Home"
-          icon={<IconNext icon={glyph('house')} weight="large" />}
+          icon={<IconNext icon={glyph('house')} />}
         />
         <Tab
           value="inbox"
           label="Inbox"
-          icon={<IconNext icon={glyph('mail')} weight="body" />}
+          icon={<IconNext icon={glyph('mail')} />}
         />
       </TabList>
     ),
@@ -467,11 +487,11 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
         <SideNavItem
           label="Calendar"
           isSelected
-          icon={<IconNext icon={glyph('calendar')} weight="large" />}
+          icon={<IconNext icon={glyph('calendar')} />}
         />
         <SideNavItem
           label="Settings"
-          icon={<IconNext icon={glyph('settings')} weight="body" />}
+          icon={<IconNext icon={glyph('settings')} />}
         />
       </VStack>
     ),
@@ -482,7 +502,7 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
       <List>
         <ListItem
           label="Notifications"
-          startContent={<IconNext icon={glyph('bell')} weight="body" />}
+          startContent={<IconNext icon={glyph('bell')} />}
         />
       </List>
     ),
@@ -492,7 +512,7 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
     sample: (
       <Badge
         label="Private"
-        icon={<IconNext icon={glyph('lock')} weight="label" size="xsm" />}
+        icon={<IconNext icon={glyph('lock')} size="xsm" />}
       />
     ),
   },
@@ -508,7 +528,7 @@ const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
   },
 ];
 
-/** The same components in a light, a regular and a bold theme. The theme sets the font weights, and no icon takes a numeric weight. */
+/** The same components in a light, a regular and a bold theme. The theme sets the font weights, and CSS gives them to the icons. */
 export const ThemeFontWeight: Story = {
   render: function ThemeFontWeightStory() {
     const isNarrow = useMediaQuery('(max-width: 800px)');
