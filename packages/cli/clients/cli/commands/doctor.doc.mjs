@@ -32,7 +32,7 @@ export const doc = {
       flag: '--built <path>',
       param: 'options.built',
       description:
-        'Also check a finished build before you deliver it: a project folder, a build output folder, or one built HTML file. Fails when it does not use Astryx at all, and warns with each raw element, icon or custom style in its source.',
+        "Also check a finished build before you deliver it: a project folder, a build output folder, or one built HTML file. Fails when it does not use Astryx at all or carries none of Core's component styles, and warns with each raw element, icon or custom style in its source.",
     },
   ],
   examples: [

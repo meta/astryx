@@ -11,7 +11,7 @@
  *   integration the project loads (its component catalog's providers).
  * @output `built-astryx-usage`: fails when the path holds no value import from those
  *   packages, no use of a component imported from them, and no Astryx
- *   stylesheet in built CSS or HTML. `built-astryx-styles`: warns when output
+ *   stylesheet in built CSS or HTML. `built-astryx-styles`: fails when output
  *   that uses Astryx holds built stylesheets or pages but none carries Core's
  *   component styles, so its components render unstyled; an app that compiles
  *   Core from source is not checked. `built-astryx-purity`: warns with the
@@ -859,11 +859,9 @@ function plural(count, word) {
 /**
  * Whether output that uses Astryx carries Core's component styles. A page's
  * components take their styles from `@astryxdesign/core/astryx.css`; a build
- * without it passes and loads, but every component renders unstyled. It
- * warns: `--built` shipped in a stable release without this check, and a new
- * failure waits for the next minor release. An app that compiles Core's
- * styles from source needs no `astryx.css`, so output that carries none is
- * not checked there.
+ * without it loads, but every component renders unstyled, so the check fails.
+ * An app that compiles Core's styles from source needs no `astryx.css`, so
+ * output that carries none is not checked there.
  * @param {BuiltScan} scan
  * @param {string} target as the caller gave it
  * @param {string} cwd
@@ -915,7 +913,7 @@ function coreStylesCheck(scan, target, cwd, sourceBuild) {
   return {
     id: 'built-astryx-styles',
     label,
-    status: 'warn',
+    status: 'fail',
     message: `${scan.styleFiles === 1 ? 'The one built stylesheet or page that doctor read does not carry' : `None of the ${scan.styleFiles} built stylesheets and pages that doctor read carries`} Core's component styles (the \`astryx-base\` layer of ${CORE_STYLESHEET}). This output's Astryx components render unstyled.`,
     fix: "Import Core's stylesheets once, in the app's global stylesheet: `@import '@astryxdesign/core/reset.css';` then `@import '@astryxdesign/core/astryx.css';`. Or import both in the app's entry module, reset.css first. Then build again. Do not deliver this output.",
   };

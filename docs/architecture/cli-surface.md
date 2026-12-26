@@ -405,12 +405,11 @@ validate` and `integration check` list it as an `unknown_manifest_key` note
 - **INV39 — `astryx doctor` checks that an app loads Core's component
   styles.** `doctor` warns (`core-stylesheets`) when no project stylesheet,
   module or page loads `@astryxdesign/core/astryx.css`, and `doctor --built`
-  warns (`built-astryx-styles`) when output that uses Astryx carries none of
-  Core's component styles; that warning becomes a failure in the next minor
-  release, as its own `[breaking]` change. An app that compiles Core's styles
-  from source (`withAstryx()`, `astryxStylex()`, an `@astryx;` rule, or an
-  `@stylex;` rule with `@astryxdesign/build` in the PostCSS config) gets
-  neither warning.
+  fails (`built-astryx-styles`) when output that uses Astryx carries none of
+  Core's component styles, so its exit code is 1 (DEC-25). An app that
+  compiles Core's styles from source (`withAstryx()`, `astryxStylex()`, an
+  `@astryx;` rule, or an `@stylex;` rule with `@astryxdesign/build` in the
+  PostCSS config) gets neither check.
 - **INV41 — `astryx doctor` warns on a Core button that does nothing when
   pressed.** In a project on Core, `doctor` reads the app's own source as
   syntax trees and never runs it; it leaves out test, story and fixture files,
@@ -881,6 +880,17 @@ the known gaps.
 | delta     | The CLI's optional `@astryxdesign/core` peer changes from `*` to the CLI's own release version, the exact Core version every theme names. npm then refuses to install the CLI beside a Core from another release, and pnpm warns, so the migration note tells consumers to upgrade the CLI and Core together. The release's published-manifest check drops its one exception, which allows this peer's `*` |
 | rollback  | Restore the `*` peer and the check's exception from the final-patch baseline                                                                                                                                                                                                                                                                                                                               |
 | state     | `pending`                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+### CLN-0036 — `doctor --built` fails on a build without Core's stylesheet
+
+| Field     | Value                                                                                                                                                                                                                                                                                          |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| id        | `CLN-0036`                                                                                                                                                                                                                                                                                     |
+| lifecycle | No deprecation: the check warns through 0.7.x and fails from 0.8.0, a `[breaking]` change (DEC-25)                                                                                                                                                                                             |
+| delta     | `built-astryx-styles` fails instead of warning when output that uses Astryx holds built stylesheets or pages and none carries Core's component styles, so `doctor --built` exits 1 for that output. Its message and fix do not change. The plain `doctor` check `core-stylesheets` still warns |
+| codemod   | None. The delta is in the CLI's own exit code: no source, configuration, or project file of an app changes, so `astryx upgrade` has nothing to rewrite. The fix the check prints, importing `@astryxdesign/core/astryx.css`, is the migration                                                  |
+| rollback  | Restore the warning from the final-patch baseline                                                                                                                                                                                                                                              |
+| state     | `complete`                                                                                                                                                                                                                                                                                     |
 
 ## Change coupling
 
@@ -1480,6 +1490,18 @@ passed over and the fixes.
 Rejected: always esbuild-wasm (about twice as slow as a native esbuild), and a
 native esbuild dependency (pnpm 11 fails the CLI's install on esbuild's
 install script).
+
+### DEC-25 — `doctor --built` fails on output without Core's component styles
+
+**Decider:** `imdreamrunner`, `2026-12-15`
+
+From 0.8.0, `built-astryx-styles` is a failure, not a warning: output that
+uses Astryx and carries none of Core's component styles renders every
+component unstyled, so `doctor --built`, which an agent runs before it
+delivers a build, exits 1 for it (INV39, CLN-0036). A new failure in a
+released command is `[breaking]`, so it ships in a minor release
+(`spec:AST-017` FR31). The plain `doctor` check `core-stylesheets` does not
+change.
 
 ## Verification
 
