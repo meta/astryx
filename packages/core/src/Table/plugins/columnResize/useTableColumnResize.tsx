@@ -57,7 +57,19 @@ registerEnglishFallback(english);
 // Config Type
 // =============================================================================
 
-export interface UseTableColumnResizeConfig {
+// renderCell is a method here. TypeScript checks a method's parameter in both
+// directions, so a column typed by any row type fits. The hook keeps its
+// released signature.
+type ResizeColumn<T extends Record<string, unknown>> = Omit<
+  TableColumn<T>,
+  'renderCell'
+> & {
+  renderCell?(item: T): ReactNode;
+};
+
+export interface UseTableColumnResizeConfig<
+  T extends Record<string, unknown> = Record<string, unknown>,
+> {
   /**
    * Column width overrides from resize operations.
    * Keys are column `key` strings. Values are pixel widths.
@@ -106,7 +118,7 @@ export interface UseTableColumnResizeConfig {
    * When not provided, all columns are treated as pixel columns
    * and the global minWidth fallback (50px) is used.
    */
-  columns?: TableColumn<Record<string, unknown>>[];
+  columns?: ResizeColumn<T>[];
 }
 
 // =============================================================================
