@@ -241,7 +241,9 @@ export function TopNavItem({
           }
           if (event.key === 'Enter') {
             event.preventDefault();
-            event.currentTarget.click();
+            if (!event.repeat) {
+              event.currentTarget.click();
+            }
           } else if (event.key === ' ') {
             event.preventDefault();
             spacePressedRef.current = event.currentTarget;

@@ -931,6 +931,19 @@ describe('TopNavItem', () => {
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
+  it('activates an action once for a held Enter', () => {
+    const onClick = vi.fn();
+    render(<TopNavItem label="Feedback" onClick={onClick} />);
+    const action = screen.getByRole('button', {name: 'Feedback'});
+    fireEvent.keyDown(action, {key: 'Enter'});
+    // fireEvent returns false when the default action was prevented.
+    expect(fireEvent.keyDown(action, {key: 'Enter', repeat: true})).toBe(false);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.keyUp(action, {key: 'Enter'});
+    fireEvent.keyDown(action, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
   it('lets a caller keydown handler cancel Enter and Space activation', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
