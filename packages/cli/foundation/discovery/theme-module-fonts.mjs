@@ -86,23 +86,31 @@ export function themeModuleFontStylesheets(moduleFile) {
  * removed while it is the default, so another theme becomes the default
  * first and the theme is made the default again at the end; the only theme
  * is removed and added as it is, and a theme not added yet is just added.
+ * The add names its package when another package also provides the slug.
  * @param {{themes: Record<string, string>, defaultSlug: string | null, projectDir: string}} state
  * @param {string} slug
+ * @param {{owner: string, sharedSlug: boolean}} options `owner`: the
+ *   package (or local themes root) the theme comes from; `sharedSlug`:
+ *   another owner provides the same slug
  * @returns {string[]}
  */
-export function fontFallbackWayOut(state, slug) {
+export function fontFallbackWayOut(state, slug, {owner, sharedSlug}) {
   const run = (/** @type {string} */ command) =>
     formatCliCommand(command, state.projectDir);
-  // A theme not added yet needs only an add without the flag.
-  if (!Object.hasOwn(state.themes, slug)) return [run(`theme add ${slug}`)];
+  const add = run(
+    sharedSlug && !owner.startsWith('.')
+      ? `theme add ${slug} --package ${owner}`
+      : `theme add ${slug}`,
+  );
+  if (!Object.hasOwn(state.themes, slug)) return [add];
   const other = Object.keys(state.themes).find(name => name !== slug);
   if (state.defaultSlug === slug && other) {
     return [
       run(`theme use ${other}`),
       run(`theme remove ${slug}`),
-      run(`theme add ${slug}`),
+      add,
       run(`theme use ${slug}`),
     ];
   }
-  return [run(`theme remove ${slug}`), run(`theme add ${slug}`)];
+  return [run(`theme remove ${slug}`), add];
 }

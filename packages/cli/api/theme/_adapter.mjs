@@ -1243,7 +1243,7 @@ async function writeThemeApp(
   // use`, `theme remove` and adding another theme stay open, so the way out
   // is never blocked; doctor fails the fallback meanwhile.
   if (action === 'add') {
-    refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state);
+    refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state, available);
   }
   let prepared;
   try {
@@ -1474,13 +1474,27 @@ function unknownThemeSuggestions(slug, available, cwd, pkg) {
  * @param {string[]} noFonts
  * @param {string} slug the theme this add names
  * @param {ReturnType<typeof readAppThemeState>} state the record before the write
+ * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme[]} available
  */
-function refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state) {
+function refuseSelfLoadingFontFallbacks(
+  resolved,
+  noFonts,
+  slug,
+  state,
+  available,
+) {
   const theme = resolved.find(entry => entry.slug === slug);
   if (!theme || !noFonts.includes(slug) || !theme.moduleFile) return;
   const loaded = themeModuleFontStylesheets(theme.moduleFile);
   if (loaded.length === 0) return;
-  const wayOut = fontFallbackWayOut(state, slug);
+  const wayOut = fontFallbackWayOut(state, slug, {
+    owner: theme.owner,
+    sharedSlug: available.some(
+      candidate =>
+        candidate.slug === slug &&
+        themeImportPackage(candidate) !== theme.owner,
+    ),
+  });
   throw new AstryxError(
     `Theme "${slug}" from ${theme.owner} loads its own fonts: its module ${theme.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which loads ${[...new Set(loaded.flatMap(entry => entry.families))].join(', ')}. --no-fonts cannot leave those fonts out, so the system-font fallback is refused. Add the theme with its fonts (${wayOut.map(command => `\`${command}\``).join(', then ')}), or ask the maintainers of ${theme.owner} for a module that does not import its fonts.`,
     [{name: wayOut[0], reason: 'start dropping the fallback'}],

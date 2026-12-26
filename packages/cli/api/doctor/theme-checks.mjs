@@ -55,6 +55,8 @@ import {
   themeRecordOwner,
   themeShippedImportFindings,
   validateThemePrivateInputs,
+  fontFallbackWayOut,
+  themeModuleFontStylesheets,
 } from './_adapter.mjs';
 import {
   settingIssueLocation,
@@ -67,10 +69,6 @@ import {
 } from '../../foundation/env/package-manager.mjs';
 import {logger} from '../logger.mjs';
 import {stylesheetLinkHrefs} from './built-checks.mjs';
-import {
-  fontFallbackWayOut,
-  themeModuleFontStylesheets,
-} from '../../foundation/discovery/theme-module-fonts.mjs';
 
 /** @typedef {import('./doctor.mjs').DoctorCheck} DoctorCheck */
 /** @typedef {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme} DiscoveredTheme */
@@ -2427,7 +2425,14 @@ export async function checkAppThemes(cwd) {
               .join('; ')}).`,
             fix: `Drop the fallback and add the theme with its fonts: ${selfLoadingFallbacks
               .map(({theme}) =>
-                fontFallbackWayOut(state, theme.slug)
+                fontFallbackWayOut(state, theme.slug, {
+                  owner: theme.owner,
+                  sharedSlug: available.some(
+                    candidate =>
+                      candidate.slug === theme.slug &&
+                      themeRecordOwner(candidate) !== theme.owner,
+                  ),
+                })
                   .map(command => `\`${command}\``)
                   .join(', then '),
               )

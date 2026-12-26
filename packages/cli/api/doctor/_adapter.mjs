@@ -203,6 +203,10 @@ export {addMatchingCore} from '../../foundation/release/notices.mjs';
 export {fontServiceFamilies} from '../../foundation/fonts/font-stylesheet.mjs';
 export {declaredColorModes} from '../../foundation/discovery/color-modes.mjs';
 export {
+  fontFallbackWayOut,
+  themeModuleFontStylesheets,
+} from '../../foundation/discovery/theme-module-fonts.mjs';
+export {
   nextFontFix,
   rootLayoutImportsNextFont,
 } from '../../foundation/fonts/next-font.mjs';

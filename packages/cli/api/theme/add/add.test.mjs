@@ -317,6 +317,31 @@ describe('themeAdd', () => {
     expect(fs.readFileSync(moduleFile, 'utf-8')).toBe(before);
   });
 
+  it('names the package in the way out when another package provides the same slug', async () => {
+    installTheme('ocean', '@acme/themes', {
+      fontCss:
+        '@font-face { font-family: "Ocean Sans"; src: url("./ocean.woff2"); }\n',
+    });
+    await themeAdd('ocean', {
+      cwd: tmpDir,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    installTheme('ocean', '@other/themes', {
+      fontCss:
+        '@font-face { font-family: "Ocean Sans"; src: url("./ocean.woff2"); }\n',
+      moduleImports: "import './ocean.fonts.css';\n",
+    });
+
+    const refused = themeAdd('ocean', {cwd: tmpDir, package: '@other/themes'});
+    await expect(refused).rejects.toMatchObject({
+      code: 'ERR_THEME_INVALID',
+      message: expect.stringContaining(
+        'theme add ocean --package @other/themes',
+      ),
+    });
+  });
+
   it('keeps adding another theme open while a recorded fallback loads its fonts after an upgrade', async () => {
     installTheme('neutral', '@acme/themes', {
       fontCss:
