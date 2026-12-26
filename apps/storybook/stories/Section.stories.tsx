@@ -3,7 +3,7 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {Section} from '@astryxdesign/core/Section';
-import {VStack, HStack} from '@astryxdesign/core/Layout';
+import {VStack, HStack, StackItem} from '@astryxdesign/core/Layout';
 import {
   Layout,
   LayoutHeader,
@@ -567,6 +567,92 @@ export const PaddingPrecedence: Story = {
           </p>
         </Section>
       </div>
+    </div>
+  ),
+};
+
+// ============================================================================
+// Scrollable — isScrollable / overflow
+// ============================================================================
+
+export const Scrollable: Story = {
+  name: 'Scrollable',
+  render: () => (
+    <div {...stylex.props(styles.pageWrapper)}>
+      <h4 {...stylex.props(styles.heading)}>
+        isScrollable — the section scrolls its own content
+      </h4>
+      <Section
+        variant="section"
+        width={320}
+        height={200}
+        dividers={['end']}
+        isScrollable>
+        <VStack gap={2}>
+          {Array.from({length: 14}, (_, i) => (
+            <p key={i} {...stylex.props(styles.text)}>
+              Row {i + 1}
+            </p>
+          ))}
+        </VStack>
+      </Section>
+      <p {...stylex.props(styles.text, styles.textSecondary)}>
+        The painted surface scrolls: its background and dividers stay put, and
+        the section&apos;s padding scrolls with the content.
+      </p>
+    </div>
+  ),
+};
+
+// ============================================================================
+// MultiPane — StackItem sizing + Section isScrollable
+// ============================================================================
+
+export const MultiPane: Story = {
+  name: 'Multi-pane (StackItem + isScrollable)',
+  render: () => (
+    <div {...stylex.props(styles.pageWrapper)}>
+      <h4 {...stylex.props(styles.heading)}>
+        Fixed sidebar + detail column that takes the rest
+      </h4>
+      <HStack height={220} isScrollable>
+        <StackItem size="static">
+          <Section
+            variant="muted"
+            width={180}
+            height="100%"
+            isScrollable
+            dividers={['end']}>
+            <VStack gap={2}>
+              {Array.from({length: 12}, (_, i) => (
+                <p key={i} {...stylex.props(styles.text)}>
+                  Item {i + 1}
+                </p>
+              ))}
+            </VStack>
+          </Section>
+        </StackItem>
+        <StackItem size="fill" minWidth={320}>
+          <Section
+            variant="section"
+            height="100%"
+            isScrollable
+            role="region"
+            aria-label="Details">
+            <VStack gap={2}>
+              <p {...stylex.props(styles.text)}>
+                This column grows into the leftover space and never shrinks
+                below 320px — the strip scrolls horizontally instead.
+              </p>
+              {Array.from({length: 10}, (_, i) => (
+                <p key={i} {...stylex.props(styles.text, styles.textSecondary)}>
+                  Detail line {i + 1}
+                </p>
+              ))}
+            </VStack>
+          </Section>
+        </StackItem>
+      </HStack>
     </div>
   ),
 };

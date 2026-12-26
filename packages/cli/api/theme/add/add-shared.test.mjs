@@ -213,6 +213,100 @@ describe('theme add with a shared theme', () => {
     ).toEqual({themes: {ocean: './src/themes'}, defaultSlug: 'ocean'});
   });
 
+  it.each([
+    ['a folder', () => path.join(shared, 'ocean')],
+    [
+      'a .tgz',
+      () => {
+        const archive = path.join(shared, 'ocean.tgz');
+        fs.writeFileSync(archive, tgz(themeEntries('ocean/', 'ocean')));
+        return archive;
+      },
+    ],
+  ])('refuses --no-fonts with %s, writing nothing', async (_, source) => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean');
+    const before = fs.readdirSync(app).sort();
+    await expect(
+      themeAdd(source(), {cwd: app, noFonts: true}),
+    ).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+      message:
+        "`--no-fonts` works with a theme's name; add this theme without it.",
+    });
+    expect(fs.readdirSync(app).sort()).toEqual(before);
+  });
+
+  it('clears a fallback recorded for a package theme when a shared copy of the same slug is added, and says so', async () => {
+    const packageDir = path.join(app, 'node_modules/@acme/themes');
+    writeTheme(path.join(packageDir, 'themes/ocean'), 'ocean');
+    fs.mkdirSync(path.join(packageDir, 'dist'), {recursive: true});
+    for (const file of ['ocean.js', 'ocean.css']) {
+      fs.copyFileSync(
+        path.join(packageDir, 'themes/ocean', file),
+        path.join(packageDir, 'dist', file),
+      );
+    }
+    fs.writeFileSync(
+      path.join(packageDir, 'dist/ocean.fonts.css'),
+      '@font-face { font-family: "Ocean Sans"; src: url("./ocean.woff2"); }\n',
+    );
+    fs.writeFileSync(
+      path.join(packageDir, 'package.json'),
+      JSON.stringify({
+        name: '@acme/themes',
+        version: '1.0.0',
+        type: 'module',
+        exports: {
+          './themes/ocean': './dist/ocean.js',
+          './themes/ocean.css': './dist/ocean.css',
+          './themes/ocean.fonts.css': './dist/ocean.fonts.css',
+        },
+      }),
+    );
+    fs.writeFileSync(
+      path.join(packageDir, 'astryx.integration.mjs'),
+      "export default {themes: './themes'};\n",
+    );
+    const pkg = JSON.parse(
+      fs.readFileSync(path.join(app, 'package.json'), 'utf8'),
+    );
+    pkg.dependencies['@acme/themes'] = '1.0.0';
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      `${JSON.stringify(pkg)}\n`,
+    );
+    const first = await themeAdd('ocean', {
+      cwd: app,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    const module = path.join(app, first.data.modulePath);
+    expect(
+      parseThemeModuleRecord(fs.readFileSync(module, 'utf8')).noFonts,
+    ).toEqual(['ocean']);
+
+    writeTheme(path.join(shared, 'ocean'), 'ocean');
+    const result = await themeAdd(path.join(shared, 'ocean'), {cwd: app});
+    expect(parseThemeModuleRecord(fs.readFileSync(module, 'utf8'))).toEqual({
+      themes: {ocean: './src/themes'},
+      defaultSlug: 'ocean',
+    });
+    expect(result.data.notes).toContain(
+      'The system-font fallback recorded for "ocean" does not carry over to a shared theme, so its fonts load.',
+    );
+  });
+
+  it("refuses --no-fonts for a slug whose local folder is a shared theme's copy", async () => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean');
+    const added = await themeAdd(path.join(shared, 'ocean'), {cwd: app});
+    const module = path.join(app, added.data.modulePath);
+    const before = fs.readFileSync(module, 'utf8');
+    await expect(
+      themeAdd('ocean', {cwd: app, noFonts: true}),
+    ).rejects.toMatchObject({code: 'ERR_INVALID_ARGUMENT'});
+    expect(fs.readFileSync(module, 'utf8')).toBe(before);
+  });
+
   it('finds the one theme folder inside a .tgz and adds it', async () => {
     const archive = path.join(shared, 'bundle.tgz');
     fs.writeFileSync(

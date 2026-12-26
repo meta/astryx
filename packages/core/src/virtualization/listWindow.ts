@@ -2,10 +2,12 @@
 
 /**
  * @file listWindow.ts
- * @input Fixed or per-item CSS-pixel pitch, scroll geometry and canonical row keys
+ * @input Fixed, measured or per-item CSS-pixel pitch, scroll geometry and canonical row keys
  * @output Half-open ranges, row and gap segments, and first-visible-key reconciliation
  * @position The one private long-list windowing module in Core
  */
+import type {RowOffsets} from './rowOffsets';
+
 export type ListWindowSegment =
   | {type: 'rows'; start: number; end: number}
   | {type: 'gap'; start: number; end: number; height: number};
@@ -13,6 +15,8 @@ export type ListWindowSegment =
 export interface ListWindowOptions {
   rowCount: number;
   rowHeight: number;
+  /** Row starts at measured heights. Without them, every row is `rowHeight`. */
+  offsets?: Pick<RowOffsets, 'offset' | 'indexAt'>;
   viewportHeight: number;
   scrollTop: number;
   /** Measured full content extent; does not change the logical row total. */
@@ -49,7 +53,13 @@ export function calculateListWindow(
     isMeasured,
     focusIndex,
   } = options;
-  const totalHeight = rowCount * rowHeight;
+  const offsetOf =
+    options.offsets?.offset ?? ((index: number) => index * rowHeight);
+  const indexAt =
+    options.offsets?.indexAt ??
+    ((offset: number) =>
+      Math.min(rowCount - 1, Math.floor(offset / rowHeight)));
+  const totalHeight = offsetOf(rowCount);
   if (
     !Number.isSafeInteger(rowCount) ||
     rowCount < 0 ||
@@ -90,27 +100,24 @@ export function calculateListWindow(
     totalHeight,
     Math.max(0, clampedScroll + viewportHeight - startOffset),
   );
-  const firstVisibleIndex = isMeasured
-    ? Math.min(rowCount - 1, Math.floor(bodyTop / rowHeight))
-    : 0;
+  const firstVisibleIndex = isMeasured ? indexAt(bodyTop) : 0;
   // Above the first row, the offset is the negative distance to it, so an
   // anchor round-trips a scroll position inside the leading content.
   const offset = !isMeasured
     ? 0
     : listTop < 0
       ? listTop
-      : bodyTop - firstVisibleIndex * rowHeight;
+      : bodyTop - offsetOf(firstVisibleIndex);
   const start = isMeasured ? Math.max(0, firstVisibleIndex - 4) : 0;
+  const lastIndex = indexAt(bodyBottom);
+  const visibleEnd = lastIndex + (offsetOf(lastIndex) < bodyBottom ? 1 : 0);
   const end = isMeasured
-    ? Math.min(
-        rowCount,
-        Math.max(firstVisibleIndex, Math.ceil(bodyBottom / rowHeight)) + 4,
-      )
+    ? Math.min(rowCount, Math.max(firstVisibleIndex, visibleEnd) + 4)
     : Math.min(rowCount, Math.ceil(viewportHeight / rowHeight) + 4);
   return {
     segments: createListWindowSegments(
       rowCount,
-      rowHeight,
+      offsetOf,
       start,
       end,
       focusIndex,
@@ -126,7 +133,7 @@ export function calculateListWindow(
 /** Mounted rows and gaps for a range, plus one retained row outside it. */
 export function createListWindowSegments(
   rowCount: number,
-  rowHeight: number,
+  offsetOf: (index: number) => number,
   start: number,
   end: number,
   focusIndex?: number,
@@ -162,7 +169,7 @@ export function createListWindowSegments(
         type: 'gap',
         start: cursor,
         end: interval.start,
-        height: (interval.start - cursor) * rowHeight,
+        height: offsetOf(interval.start) - offsetOf(cursor),
       });
     }
     segments.push({type: 'rows', ...interval});
@@ -173,7 +180,7 @@ export function createListWindowSegments(
       type: 'gap',
       start: cursor,
       end: rowCount,
-      height: (rowCount - cursor) * rowHeight,
+      height: offsetOf(rowCount) - offsetOf(cursor),
     });
   }
   return segments;
@@ -285,6 +292,30 @@ export interface ListAnchorOptions {
   offsets?: ReadonlyArray<number>;
 }
 
+/**
+ * The new index of the key at `from`, else of its nearest surviving successor,
+ * else of its nearest surviving predecessor.
+ */
+export function findSurvivingIndex(
+  previousKeys: ReadonlyArray<string | number>,
+  keyIndices: ReadonlyMap<string | number, number>,
+  from: number,
+): number | undefined {
+  for (let i = from; i < previousKeys.length; i++) {
+    const index = keyIndices.get(previousKeys[i]);
+    if (index !== undefined) {
+      return index;
+    }
+  }
+  for (let i = Math.min(from, previousKeys.length) - 1; i >= 0; i--) {
+    const index = keyIndices.get(previousKeys[i]);
+    if (index !== undefined) {
+      return index;
+    }
+  }
+  return undefined;
+}
+
 export function reconcileListAnchor(options: ListAnchorOptions): number {
   const {
     previousKeys,
@@ -297,27 +328,7 @@ export function reconcileListAnchor(options: ListAnchorOptions): number {
   } = options;
   const indices =
     options.keyIndices ?? new Map(keys.map((key, index) => [key, index]));
-  let index = indices.get(previousKeys[firstVisibleIndex]);
-  if (index === undefined) {
-    for (let i = firstVisibleIndex + 1; i < previousKeys.length; i++) {
-      index = indices.get(previousKeys[i]);
-      if (index !== undefined) {
-        break;
-      }
-    }
-  }
-  if (index === undefined) {
-    for (
-      let i = Math.min(firstVisibleIndex - 1, previousKeys.length - 1);
-      i >= 0;
-      i--
-    ) {
-      index = indices.get(previousKeys[i]);
-      if (index !== undefined) {
-        break;
-      }
-    }
-  }
+  const index = findSurvivingIndex(previousKeys, indices, firstVisibleIndex);
   const {offsets} = options;
   const maximumScroll = Math.max(
     0,

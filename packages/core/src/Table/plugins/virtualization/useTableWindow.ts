@@ -5,8 +5,8 @@
 /**
  * @file useTableWindow.ts
  * @input Parent-admitted data/keys, parent-owned shared geometry source and DOM refs
- * @output Table's admission into the shared list window, logical-position
- *   column widths and mounted-row diagnostics, reading cells by column
+ * @output Table's admission into the shared list window at measured row
+ *   heights, and logical-position column widths, reading cells by column
  *   position beside column spacers
  * @position Table's adapter over the private list-windowing hook
  *   (`virtualization/useListWindow`); DOM refs are effect resources, with no
@@ -14,7 +14,6 @@
  */
 import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
-import {useDevWarningPerMessage} from '../../../hooks/useDevWarning';
 import {createDevWarnings} from '../../../utils/devWarning';
 import {
   calculateListWindow,
@@ -22,18 +21,15 @@ import {
   type ListWindowSegment,
 } from '../../../virtualization/listWindow';
 import {measureText, readPixels} from '../../../virtualization/measure';
+import {createRowMeasurer} from '../../../virtualization/rowMeasurement';
 import {
   useListWindow,
   type ListWindowGeometry,
   type ListWindowGeometrySource,
 } from '../../../virtualization/useListWindow';
-import type {
-  TableVirtualizationCapability,
-  UseTableRowsVirtualizationConfig,
-} from './useTableRowsVirtualization';
+import type {TableVirtualizationCapability} from './useTableRowsVirtualization';
 import {
   getCellAtColumn,
-  getCellColumnIndex,
   getTableVirtualizationConfig,
 } from '../../tableColumnWindowing';
 
@@ -52,7 +48,6 @@ export interface UseTableWindowOptions<T> {
   logicalPositionColumns?: ReadonlySet<number>;
   viewport: RefObject<HTMLDivElement | null>;
   body: RefObject<HTMLTableSectionElement | null>;
-  table: RefObject<HTMLTableElement | null>;
   geometry: TableWindowGeometrySource;
 }
 export interface TableWindowResult {
@@ -63,38 +58,17 @@ export interface TableWindowResult {
    */
   logicalPositionWidths: ReadonlyMap<number, number>;
   isWindowed: boolean;
-  isFixedHeight: boolean;
   onRowFocus: (key: string | number, focusTarget?: HTMLElement) => void;
   /** Parent invokes only for genuine departure, including its recognized layer ownership. */
   onRowBlur: () => void;
 }
-interface ValidationState {
+interface MeasuredPositionInputs {
   data: unknown[];
-  keys: (string | number)[];
-  config: Readonly<UseTableRowsVirtualizationConfig>;
-  logicalPositionColumns: ReadonlySet<number>;
-  checkedRows: WeakSet<HTMLTableRowElement>;
+  columns: ReadonlySet<number>;
   layoutRevision: number | undefined;
-  isPositionWidthMeasured: boolean;
-  totalHeight: number;
-}
-interface Violation {
-  data: unknown[];
-  keys: (string | number)[];
-  /** The declared config, so a measured pitch change keeps the fallback. */
-  config: Readonly<UseTableRowsVirtualizationConfig>;
-  reason: string;
-}
-interface MeasuredPitch {
-  declared: Readonly<UseTableRowsVirtualizationConfig>;
-  rowHeight: number;
 }
 const EMPTY_LOGICAL_POSITION_COLUMNS: ReadonlySet<number> = new Set();
 const EMPTY_POSITION_WIDTHS: ReadonlyMap<number, number> = new Map();
-
-function roundPixels(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function areWidthsEqual(
   a: ReadonlyMap<number, number>,
@@ -187,193 +161,38 @@ function getLogicalPositionWidth(
   return Math.ceil(textWidth + spacing * text.length + chrome + 1);
 }
 
-function hasClippedRowNumber(cell: HTMLTableCellElement): boolean {
-  const view = cell.ownerDocument.defaultView;
-  if (view == null) {
-    return false;
-  }
-  const walker = cell.ownerDocument.createTreeWalker(
-    cell,
-    view.NodeFilter.SHOW_TEXT,
-  );
-  const range = cell.ownerDocument.createRange();
-  if (typeof range.getBoundingClientRect !== 'function') {
-    return false;
-  }
-  for (let text = walker.nextNode(); text != null; text = walker.nextNode()) {
-    range.selectNodeContents(text);
-    const width = range.getBoundingClientRect().width;
-    if (width <= 0) {
-      continue;
-    }
-    for (
-      let parent = text.parentElement;
-      parent != null && cell.contains(parent);
-      parent = parent.parentElement
-    ) {
-      if (parent.clientWidth <= 0) {
-        continue;
-      }
-      const style = view.getComputedStyle(parent);
-      const available =
-        parent.clientWidth -
-        (Number.parseFloat(style.paddingLeft) || 0) -
-        (Number.parseFloat(style.paddingRight) || 0);
-      if (width > available + 1) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-/** Rows within this distance of each other, or of the pitch, share one pitch. */
-const PITCH_TOLERANCE = 0.75;
-/** A shared height closer than this to the pitch is the pitch. */
-const PITCH_EPSILON = 0.01;
-
-type GeometryCheck = {reason: string} | {pitch: number} | undefined;
-
-function getContentViolation(
-  row: HTMLTableRowElement,
-  logicalPositionColumns: ReadonlySet<number>,
-): string | undefined {
-  for (const cell of Array.from(row.cells)) {
-    const columnIndex = getCellColumnIndex(cell);
-    if (columnIndex === undefined) {
-      continue;
-    }
-    if (logicalPositionColumns.has(columnIndex) && hasClippedRowNumber(cell)) {
-      return 'Mounted row-number content exceeds the column width.';
-    }
-    if (cell.clientHeight > 0 && cell.scrollHeight > cell.clientHeight + 1) {
-      return 'Mounted cell content exceeds the declared fixed height.';
-    }
-  }
-  return undefined;
-}
-
 /**
- * The pitch every mounted row shares after a text-size, zoom or theme change,
- * or why the rows cannot share one. Reads every mounted row once.
+ * The height of each wanted row, by logical index. A row's height runs to the
+ * next row's start, which includes collapsed borders. It removes an
+ * ancestor's scale, because scroll positions do not include it.
  */
-function measureSharedPitch(
-  rows: HTMLTableRowElement[],
-  logicalPositionColumns: ReadonlySet<number>,
-): GeometryCheck {
-  let min = Number.POSITIVE_INFINITY;
-  let max = 0;
-  let sum = 0;
-  let count = 0;
-  for (const row of rows) {
-    const height = row.getBoundingClientRect().height;
-    if (!(height > 0)) {
-      continue;
-    }
-    const reason = getContentViolation(row, logicalPositionColumns);
-    if (reason) {
-      return {reason};
-    }
-    min = Math.min(min, height);
-    max = Math.max(max, height);
-    sum += height;
-    count++;
-  }
-  if (count === 0) {
-    return undefined;
-  }
-  if (max - min > PITCH_TOLERANCE) {
-    return {reason: 'Mounted rows have different heights.'};
-  }
-  return {pitch: sum / count};
-}
-
-/**
- * Diagnostics inspect only mounted native rows/cells; all observers belong to Table.
- * Rows in `checkedRows` passed since the last layout invalidation, so a
- * content change reads only newly mounted rows, until one leaves the pitch.
- */
-function getGeometryCheck(
-  body: HTMLTableSectionElement,
-  viewport: HTMLDivElement,
-  table: HTMLTableElement,
-  rowHeight: number,
-  totalHeight: number,
-  logicalPositionColumns: ReadonlySet<number>,
-  checkedRows: WeakSet<HTMLTableRowElement>,
-  checkExtent: boolean,
-): GeometryCheck {
-  if (
-    !body.isConnected ||
-    !viewport.isConnected ||
-    !table.isConnected ||
-    !table.contains(body) ||
-    !viewport.contains(table) ||
-    viewport.clientHeight <= 0
-  ) {
-    return undefined;
-  }
-  const rows = Array.from(body.rows).filter(
-    row => row.getAttribute('aria-hidden') !== 'true',
+const rowMeasurer = createRowMeasurer((container, isWanted) => {
+  const heights: [number, number][] = [];
+  const rect = container.getBoundingClientRect();
+  const ratio =
+    container.offsetHeight > 0 ? rect.height / container.offsetHeight : 1;
+  // offsetHeight is rounded, so a small difference is not a scale.
+  const scale = Math.abs(ratio - 1) < 0.005 ? 1 : ratio;
+  // A native row without an index or `aria-hidden` belongs to the row above.
+  const rows = Array.from((container as HTMLTableSectionElement).rows).filter(
+    row =>
+      row.hasAttribute('data-table-logical-index') ||
+      row.getAttribute('aria-hidden') === 'true',
   );
-  let shouldCheckExtent = checkExtent;
-  for (const row of rows) {
-    if (checkedRows.has(row)) {
+  let end: number | undefined = rect.bottom;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const position = rows[i].getAttribute('data-table-logical-index');
+    if (position == null || !isWanted(Number(position))) {
+      end = undefined;
       continue;
     }
-    const height = row.getBoundingClientRect().height;
-    // A row that left the pitch: if every mounted row moved together, as after
-    // a text-size, zoom or theme change, their height becomes the pitch.
-    if (height > 0 && Math.abs(height - rowHeight) > PITCH_TOLERANCE) {
-      const shared = measureSharedPitch(rows, logicalPositionColumns);
-      if (
-        shared === undefined ||
-        'reason' in shared ||
-        Math.abs(shared.pitch - rowHeight) > PITCH_TOLERANCE
-      ) {
-        return shared;
-      }
-      // The rows still share this pitch and their content fits, so only the
-      // extent can show the difference.
-      for (const mounted of rows) {
-        checkedRows.add(mounted);
-      }
-      shouldCheckExtent = true;
-      break;
-    }
-    const reason = getContentViolation(row, logicalPositionColumns);
-    if (reason) {
-      return {reason};
-    }
-    checkedRows.add(row);
+    const start = rows[i].getBoundingClientRect().top;
+    end ??= rows[i + 1].getBoundingClientRect().top;
+    heights.push([Number(position), (end - start) / scale]);
+    end = start;
   }
-  if (shouldCheckExtent) {
-    const bodyHeight = body.getBoundingClientRect().height;
-    if (!isPositiveFinite(bodyHeight)) {
-      return undefined;
-    }
-    if (
-      Math.abs(bodyHeight - totalHeight) > 1 ||
-      (viewport.scrollHeight > 0 && totalHeight > viewport.scrollHeight + 1)
-    ) {
-      // Rows that each moved by less than the tolerance still add up across
-      // the body, so a height they share becomes the pitch.
-      const shared = measureSharedPitch(rows, logicalPositionColumns);
-      if (
-        shared !== undefined &&
-        ('reason' in shared ||
-          Math.abs(shared.pitch - rowHeight) > PITCH_EPSILON)
-      ) {
-        return shared;
-      }
-      return {
-        reason:
-          'The browser cannot represent the declared body extent or fixed row pitch.',
-      };
-    }
-  }
-  return undefined;
-}
+  return heights;
+});
 
 export function useTableWindow<T>({
   capability,
@@ -383,21 +202,9 @@ export function useTableWindow<T>({
   logicalPositionColumns = EMPTY_LOGICAL_POSITION_COLUMNS,
   viewport,
   body,
-  table,
   geometry,
 }: UseTableWindowOptions<T>): TableWindowResult {
-  const [violation, setViolation] = useState<Violation | undefined>();
-  const declared = getTableVirtualizationConfig(capability);
-  // The pitch every mounted row shares when it differs from rowHeight, as
-  // after a text-size, zoom or theme change. A new capability drops it.
-  const [measuredPitch, setMeasuredPitch] = useState<MeasuredPitch>();
-  const config = useMemo(
-    () =>
-      declared !== undefined && measuredPitch?.declared === declared
-        ? Object.freeze({...declared, rowHeight: measuredPitch.rowHeight})
-        : declared,
-    [declared, measuredPitch],
-  );
+  const config = getTableVirtualizationConfig(capability);
   // The engine plans its first window from the declared first-frame height.
   const pitch = useMemo(
     () =>
@@ -411,40 +218,25 @@ export function useTableWindow<T>({
   );
   // The first window, which the server and first client also mount.
   const seedPlan =
-    declared === undefined
+    config === undefined
       ? null
       : calculateListWindow({
           rowCount: data.length,
-          rowHeight: declared.rowHeight,
-          viewportHeight: declared.initialViewportHeight,
+          rowHeight: config.rowHeight,
+          viewportHeight: config.initialViewportHeight,
           scrollTop: 0,
           startOffset: 0,
           isMeasured: false,
         });
   const hasValidConfig = seedPlan !== null;
-  const isRejected =
-    violation?.data === data &&
-    violation.keys === keys &&
-    violation.config === declared;
   const canWindow =
     isAdmitted &&
     hasValidConfig &&
-    !isRejected &&
     keys.length === data.length &&
     data.length > 0;
   const [positionWidths, setPositionWidths] = useState(EMPTY_POSITION_WIDTHS);
   const positionMetricsRef = useRef(new Map<number, LogicalPositionMetrics>());
-  const validationRef = useRef<ValidationState | null>(null);
-  useDevWarningPerMessage(
-    'Table',
-    `${violation?.reason} Rendering all rows without fixed constraints.`,
-    isRejected,
-  );
-  useDevWarningPerMessage(
-    'Table',
-    `Rows measure ${roundPixels(config?.rowHeight ?? 0)}px, not rowHeight ${roundPixels(declared?.rowHeight ?? 0)}px. Windowing uses the measured height.`,
-    config !== declared,
-  );
+  const measuredInputsRef = useRef<MeasuredPositionInputs | null>(null);
   const {
     segments,
     plan,
@@ -453,7 +245,6 @@ export function useTableWindow<T>({
     onItemFocus: onRowFocus,
     onItemBlur: onRowBlur,
   } = useListWindow({
-    items: data,
     keys,
     rowCount: data.length,
     pitch,
@@ -462,6 +253,7 @@ export function useTableWindow<T>({
     geometry,
     viewport,
     focusContainer: body,
+    rowMeasurer,
   });
 
   // A parent with no height and a sized parent with room for every row both
@@ -519,128 +311,60 @@ export function useTableWindow<T>({
     }
   }, [showsEveryRow, snapshot.viewportHeight, viewport, warnings]);
 
-  const totalHeight = plan?.totalHeight ?? 0;
-  const revision = snapshot.revision;
   const layoutRevision = snapshot.layoutRevision;
-  // Validates after mount, on changed inputs and on each content or layout
-  // invalidation. Newly mounted rows cause a content invalidation, which the
-  // shared measurement publishes after its own layout reads. So a scroll
-  // commit reads no layout, and this check reads an already clean layout.
+  // Effect: synchronizes the logical-position column widths with the mounted
+  // cells' fonts and padding. Not a callback, ref callback or CSS because the
+  // width must fit the last position before its row mounts.
   useIsomorphicLayoutEffect(() => {
+    const row = Array.from(body.current?.rows ?? []).find(
+      candidate => candidate.getAttribute('aria-hidden') !== 'true',
+    );
+    const last = measuredInputsRef.current;
     if (
       !isWindowed ||
-      !config ||
-      !body.current ||
-      !viewport.current ||
-      !table.current
+      row == null ||
+      (last?.data === data &&
+        last.columns === logicalPositionColumns &&
+        last.layoutRevision === layoutRevision)
     ) {
-      validationRef.current = null;
       return;
     }
-    let state = validationRef.current;
-    if (
-      state === null ||
-      state.data !== data ||
-      state.keys !== keys ||
-      state.config !== config ||
-      state.logicalPositionColumns !== logicalPositionColumns
-    ) {
-      state = {
-        data,
-        keys,
-        config,
-        logicalPositionColumns,
-        checkedRows: new WeakSet(),
-        layoutRevision: undefined,
-        isPositionWidthMeasured: false,
-        totalHeight: Number.NaN,
-      };
-      validationRef.current = state;
-    }
-    const isLayoutChanged = state.layoutRevision !== layoutRevision;
-    // Size logical-position columns for the last position before its row
-    // mounts. A new width re-renders the table and returns before this pass
-    // records anything, so the next pass runs every check below.
-    if (
-      (isLayoutChanged || !state.isPositionWidthMeasured) &&
-      logicalPositionColumns.size > 0
-    ) {
-      const row = Array.from(body.current.rows).find(
-        candidate => candidate.getAttribute('aria-hidden') !== 'true',
-      );
-      if (row) {
-        state.isPositionWidthMeasured = true;
-        const next = new Map<number, number>();
-        for (const index of logicalPositionColumns) {
-          // A column windowed out keeps the font and padding last read from
-          // it, so its width still fits the current row count.
-          const cell = getCellAtColumn(row, index);
-          const metrics =
-            cell == null
-              ? positionMetricsRef.current.get(index)
-              : readLogicalPositionMetrics(cell);
-          if (cell != null && metrics !== undefined) {
-            positionMetricsRef.current.set(index, metrics);
-          }
-          const width =
-            metrics === undefined
-              ? positionWidths.get(index)
-              : getLogicalPositionWidth(metrics, String(data.length));
-          if (width !== undefined) {
-            next.set(index, width);
-          }
-        }
-        if (!areWidthsEqual(positionWidths, next)) {
-          setPositionWidths(next);
-          return;
-        }
+    measuredInputsRef.current = {
+      data,
+      columns: logicalPositionColumns,
+      layoutRevision,
+    };
+    const next = new Map<number, number>();
+    for (const index of logicalPositionColumns) {
+      // A column windowed out keeps the font and padding last read from it,
+      // so its width still fits the current row count.
+      const cell = getCellAtColumn(row, index);
+      const metrics =
+        cell == null
+          ? positionMetricsRef.current.get(index)
+          : readLogicalPositionMetrics(cell);
+      if (cell != null && metrics !== undefined) {
+        positionMetricsRef.current.set(index, metrics);
+      }
+      const width =
+        metrics === undefined
+          ? positionWidths.get(index)
+          : getLogicalPositionWidth(metrics, String(data.length));
+      if (width !== undefined) {
+        next.set(index, width);
       }
     }
-    // A size, font, or outer class or style change can clip rows that passed
-    // before, so every mounted row is read again. A mounted row is a content
-    // invalidation only, and reads only the new rows.
-    if (isLayoutChanged) {
-      state.checkedRows = new WeakSet();
-    }
-    const checkExtent = isLayoutChanged || state.totalHeight !== totalHeight;
-    state.layoutRevision = layoutRevision;
-    state.totalHeight = totalHeight;
-    const check = getGeometryCheck(
-      body.current,
-      viewport.current,
-      table.current,
-      config.rowHeight,
-      totalHeight,
-      logicalPositionColumns,
-      state.checkedRows,
-      checkExtent,
-    );
-    if (check === undefined || declared === undefined) {
-      return;
-    }
-    if ('pitch' in check) {
-      setMeasuredPitch(
-        Math.abs(check.pitch - declared.rowHeight) < PITCH_EPSILON
-          ? undefined
-          : {declared, rowHeight: check.pitch},
-      );
-    } else {
-      setViolation({data, keys, config: declared, reason: check.reason});
+    if (!areWidthsEqual(positionWidths, next)) {
+      // eslint-disable-next-line @eslint-react/set-state-in-effect -- a cell has computed styles only after its commit
+      setPositionWidths(next);
     }
   }, [
     isWindowed,
-    config,
-    declared,
     data,
-    keys,
     logicalPositionColumns,
-    totalHeight,
-    revision,
     layoutRevision,
     positionWidths,
     body,
-    viewport,
-    table,
   ]);
 
   const logicalPositionWidths = isWindowed
@@ -651,7 +375,6 @@ export function useTableWindow<T>({
       segments,
       logicalPositionWidths,
       isWindowed,
-      isFixedHeight: isWindowed,
       onRowFocus,
       onRowBlur,
     }),

@@ -367,7 +367,6 @@ function VerticalMonthList({
     [pitchSize],
   );
   const {segments, onItemFocus, onItemBlur} = useListWindow({
-    items: keys,
     keys,
     rowCount,
     pitch,

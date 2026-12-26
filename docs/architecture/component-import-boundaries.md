@@ -400,6 +400,15 @@ passes (INV6).
   feature, and an engineering owner accepts its cost over the allowance
   (`module:SelectableCard/labelField` DEC-1).
 
+  Named entry: Section's scroll region (`isScrollable`: the client component
+  StackItem shares and its shared overflow observer) costs at most 3 KB
+  gzip on a page whose only Core component is Section. Toolbar and the
+  Selector sheet render Section's frame without it (a Toolbar page grows
+  115 B), and the four reference pages render no Section. A server-rendered page that never sets
+  `isScrollable` ships none of it. It is an unused optional feature, and the
+  owner, `cixzhang`, accepts its cost over the allowance, 2026-12-24
+  (`component:Section` DEC-1).
+
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no
   `import()`, `React.lazy`, or shared module-loader call outside that list.

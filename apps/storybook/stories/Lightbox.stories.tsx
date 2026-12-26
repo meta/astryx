@@ -10,6 +10,12 @@ import {
 import {createPortal} from 'react-dom';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Lightbox, useLightbox} from '@astryxdesign/core/Lightbox';
+import {TextInput} from '@astryxdesign/core/TextInput';
+import {Slider} from '@astryxdesign/core/Slider';
+import {Button} from '@astryxdesign/core/Button';
+import {Card} from '@astryxdesign/core/Card';
+import {Heading, Text} from '@astryxdesign/core/Text';
+import {VStack} from '@astryxdesign/core/VStack';
 import {SAMPLE_IMAGES} from './assets/samples/samples';
 
 const meta: Meta<typeof Lightbox> = {
@@ -1185,6 +1191,92 @@ export const Video: Story = {
             type: 'video',
             caption: 'A flower blooming in time-lapse',
           }}
+        />
+      </>
+    );
+  },
+};
+
+export const CustomContent: Story = {
+  render: () => {
+    const [isOpen, setIsOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setIsOpen(true)}>Open custom content</button>
+        <Lightbox
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          media={{
+            type: 'custom',
+            label: 'Dashboard template preview',
+            content: (
+              <div
+                style={{
+                  width: 'min(80vw, 960px)',
+                  height: 'min(70vh, 600px)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: '#ffffff',
+                  color: '#111827',
+                  borderRadius: 12,
+                  boxShadow: '0 10px 40px rgba(0,0,0,0.3)',
+                  fontSize: 24,
+                }}>
+                Live React preview goes here
+              </div>
+            ),
+            caption: 'A rich React subtree hosted inside the lightbox',
+          }}
+        />
+      </>
+    );
+  },
+};
+
+export const MixedGallery: Story = {
+  render: () => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [index, setIndex] = useState(0);
+    const [title, setTitle] = useState('Editable preview');
+    const [volume, setVolume] = useState(50);
+    const items = [
+      GALLERY_MEDIA[0],
+      {
+        type: 'custom' as const,
+        label: 'Interactive card',
+        content: (
+          // A themed Card: inside the viewer's dark media theme, its surface
+          // and the controls' text take the same theme, so the text reads.
+          <Card width="min(70vw, 720px)" padding={6}>
+            <VStack gap={3}>
+              <Heading level={2}>Custom slide</Heading>
+              <Text>
+                Use arrow keys in these controls without changing slides.
+              </Text>
+              <TextInput
+                label="Preview title"
+                value={title}
+                onChange={setTitle}
+              />
+              <Slider label="Volume" value={volume} onChange={setVolume} />
+              <Button label="Click me" onClick={() => alert('Interactive!')} />
+            </VStack>
+          </Card>
+        ),
+        caption: 'A custom slide between images',
+      },
+      GALLERY_MEDIA[1],
+    ];
+    return (
+      <>
+        <button onClick={() => setIsOpen(true)}>Open mixed gallery</button>
+        <Lightbox
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          media={items}
+          index={index}
+          onIndexChange={setIndex}
         />
       </>
     );

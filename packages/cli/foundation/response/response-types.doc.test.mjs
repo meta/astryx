@@ -96,12 +96,19 @@ describe('response-types EnumDoc names every field', () => {
     ]);
   });
 
-  it('component.detail: the ownership fields and parentDoc', async () => {
+  it('component.detail: the ownership fields, parentDoc, and theme', async () => {
     const res = await data(['component', 'HStack']);
     expect(res.type).toBe('component.detail');
-    const ownership = ['package', 'import', 'sourceAvailable', 'parentDoc'];
+    const ownership = [
+      'package',
+      'import',
+      'sourceAvailable',
+      'parentDoc',
+      'theme',
+    ];
     for (const f of ownership) expect(Object.keys(res.data)).toContain(f);
     expectNamed('component.detail', ownership);
+    expectNamed('component.list', ['detail', 'components', 'theme']);
     // The canonical response type declares parentDoc too.
     const types = fs.readFileSync(
       new URL('../../api/component/component.type.mjs', import.meta.url),

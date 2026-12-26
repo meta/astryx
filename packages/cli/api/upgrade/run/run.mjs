@@ -33,6 +33,7 @@ import {
   uniqueFiles,
   runPostCodemodHooks,
   getCoreVersionManifests,
+  collectAllCodemods,
   ensureCodemodDeps,
   runCoreCodemods,
   loadProjectContext,
@@ -62,6 +63,7 @@ import {
 } from '../../../foundation/env/package-manager.mjs';
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
+import {DUPLICATE_PROVIDER} from '../../../foundation/integrations/validate-contributions.mjs';
 import {AstryxError} from '../../error.mjs';
 import {logger} from '../../logger.mjs';
 import {
@@ -74,6 +76,7 @@ import {
   withoutProtected,
 } from '../../../assets/codemods/runner.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
+import {levenshteinDistance} from '../../../foundation/text/levenshtein.mjs';
 
 /**
  * Collapse per-codemod protection hits into one stable row per file.
@@ -470,7 +473,7 @@ function regenerationErrors(outcomes, protection, cwd) {
  * report nothing changed while the files it lists remain modified
  * (spec:AST-040 FR7).
  *
- * @param {{from: string, to: string, agentDocsVersion: string, codemods: number, integrations: string[], sourcePathFound: boolean, cwd: string, changedFiles: string[], transformsApplied: number, protectedRows: Array<{file: string, codemod: string, reason: string, declaration: string, generated: boolean, command?: string}>, outcomes?: import('../_adapter.mjs').CodemodOutcomeRecord[], errors: Array<{file: string, codemod: string, error: string}>, declinedRows?: Array<{file: string, codemod: string, location?: string, reason: string}>, errorCode: string, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null, registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary}} facts
+ * @param {{from: string, to: string, agentDocsVersion: string, codemods: number, integrations: string[], sourcePathFound: boolean, cwd: string, changedFiles: string[], transformsApplied: number, protectedRows: Array<{file: string, codemod: string, reason: string, declaration: string, generated: boolean, command?: string}>, outcomes?: import('../_adapter.mjs').CodemodOutcomeRecord[], errors: Array<{file: string, codemod: string, error: string}>, declinedRows?: Array<{file: string, codemod: string, location?: string, reason: string}>, errorCode: string, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null, issues?: import('../upgrade.type.mjs').SkippedIntegrationIssue[], registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary}} facts
  * @returns {import('../upgrade.type.mjs').UpgradeRunResponse['data']}
  */
 function stoppedReceipt({
@@ -489,6 +492,7 @@ function stoppedReceipt({
   declinedRows = [],
   errorCode,
   cliBehindCore,
+  issues = [],
   registryCompositions,
 }) {
   const protectedFiles = summarizeProtectedFiles(protectedRows);
@@ -530,6 +534,7 @@ function stoppedReceipt({
     errors,
     ...(registryCompositions ? {registryCompositions} : {}),
     ...(cliBehindCore ? {cliBehindCore} : {}),
+    ...(issues.length > 0 ? {issues} : {}),
   });
 }
 
@@ -696,6 +701,42 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       if (skipCodemods.has(t.name)) continue;
       if (t.optional && !options.codemod) totalOptional++;
       else totalTransforms++;
+    }
+  }
+
+  // A --skip-codemod name that is a likely typo of a codemod of this run, and
+  // no codemod of another release, stops it before any write, since the
+  // codemod it meant to hold back would run. While an integration's codemods
+  // cannot be read (the config loads only after a Core config codemod, or
+  // the integration is broken or skipped), no name is checked.
+  if (!cliBehindCore) {
+    const runNames = versionManifests.flatMap(m =>
+      m.transforms.map(t => t.name),
+    );
+    if ([...skipCodemods].some(name => !runNames.includes(name))) {
+      const known = new Set((await collectAllCodemods()).map(c => c.name));
+      /** @type {import('../upgrade.type.mjs').SkippedIntegrationIssue[]} */
+      const unread = [];
+      let integrationsRead = false;
+      try {
+        const {integrations: found} = await loadProjectContext(
+          cwd,
+          options.integration ?? [],
+        );
+        const ids = async (
+          /** @type {string} */ from,
+          /** @type {string} */ to,
+        ) =>
+          (await selectIntegrationCodemodsFor(found, from, to, unread)).flatMap(
+            g => g.codemods.map(c => c.id),
+          );
+        runNames.push(...(await ids(currentVersion, targetVersion)));
+        for (const id of await ids('0.0.0', '99999.0.0')) known.add(id);
+        integrationsRead = unread.length === 0;
+      } catch {
+        // The config loads only after a Core config codemod repairs it.
+      }
+      if (integrationsRead) checkSkips(skipCodemods, runNames, known);
     }
   }
 
@@ -918,11 +959,21 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
   // programmatic/--json callers, i.e. the silent logger).
   await warnIntegrationIssues(integrations, {iconSets});
 
+  /** @type {import('../upgrade.type.mjs').SkippedIntegrationIssue[]} */
+  const issues = [];
   const integrationVersionGroups = await selectIntegrationCodemodsFor(
     integrations,
     currentVersion,
     targetVersion,
+    issues,
   );
+  for (const issue of issues) {
+    // The nudge above already prints a provider conflict in full.
+    if (issue.code === DUPLICATE_PROVIDER) continue;
+    logger.warn(
+      `Warning: skipped the codemods of ${issue.package}: ${issue.message}`,
+    );
+  }
   const hasIntegrationCodemods = integrationVersionGroups.some(
     g => g.codemods.length > 0,
   );
@@ -954,6 +1005,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       agentDocs,
       ...(registryResult ? {registryCompositions: registryResult.summary} : {}),
       cliBehindCore,
+      issues,
     });
   }
 
@@ -1009,6 +1061,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     // machine consumer can tell "nothing needed changing" from "nothing was
     // ever read" — the human text says so via the runner's own error line.
     sourcePathFound,
+    ...(issues.length > 0 ? {issues} : {}),
   };
 
   let integrationResult = null;
@@ -1147,6 +1200,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
             ],
             errorCode: ERROR_CODES.ERR_CODEMOD_FAILED,
             cliBehindCore,
+            issues,
             ...(registryResult
               ? {registryCompositions: registryResult.summary}
               : {}),
@@ -1220,6 +1274,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
         ],
         errorCode: err.code,
         cliBehindCore,
+        issues,
         ...(registryResult
           ? {registryCompositions: registryResult.summary}
           : {}),
@@ -1389,6 +1444,7 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
     protectedFiles.length === 0 &&
     declinedCandidates.length === 0 &&
     finalOutcomes.length === 0 &&
+    issues.length === 0 &&
     !cliBehindCore
   ) {
     logUpToDate({silent: logger.silent});
@@ -1421,4 +1477,39 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       /** @type {unknown} */ (receipt)
     ),
   };
+}
+
+/**
+ * Stops on a --skip-codemod name that is no codemod of any release but within
+ * a mistyped command's distance of one of the run's codemods (one edit up to
+ * four letters, else two; a swap is one); any other unmatched name warns.
+ * @param {Set<string>} skips
+ * @param {string[]} runNames
+ * @param {Set<string>} known every codemod name of every release
+ */
+function checkSkips(skips, runNames, known) {
+  for (const name of skips) {
+    if (runNames.includes(name)) continue;
+    const allowed = name.length <= 4 ? 1 : 2;
+    const near = known.has(name)
+      ? null
+      : runNames.find(
+          run =>
+            levenshteinDistance(name, run, allowed, {swaps: true}) <= allowed,
+        );
+    if (near == null) {
+      logger.warn(
+        `--skip-codemod ${name} matches no codemod in this upgrade, so nothing is skipped for it.`,
+      );
+      continue;
+    }
+    const msg = `\`${name}\` isn't a codemod in this upgrade. Did you mean \`${near}\`?`;
+    logger.error(msg);
+    logger.log('Aborted\n');
+    throw new AstryxError(
+      msg,
+      [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+      ERROR_CODES.ERR_UNKNOWN_CODEMOD,
+    );
+  }
 }

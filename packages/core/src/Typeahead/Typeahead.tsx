@@ -227,7 +227,16 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    * @default 150
    */
   debounceMs?: number;
-  /** Query change callback. */
+  /**
+   * The typed text the input starts with when no value is selected. Read
+   * once, when the input mounts; the first focus searches it. Change the text
+   * later with `handleRef.setQuery`.
+   */
+  defaultQuery?: string;
+  /**
+   * Query change callback. Reports each change to the typed text: typing, a
+   * pick that empties it, entering edit mode, and `handleRef.setQuery`.
+   */
   onChangeQuery?: (query: string) => void;
   /** Callback when dropdown opens/closes. */
   onOpenChange?: (isOpen: boolean) => void;
@@ -237,7 +246,7 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    * `BaseTypeaheadMenu`.
    */
   menu?: BaseTypeaheadMenu;
-  /** Imperative handle to open and close the menu. */
+  /** Imperative handle to open and close the menu and set the typed text. */
   handleRef?: React.Ref<BaseTypeaheadHandle>;
 }
 
@@ -445,6 +454,7 @@ export function Typeahead<T extends SearchableItem>({
   hasAutoFocus,
   size: sizeProp,
   debounceMs,
+  defaultQuery,
   onChangeQuery,
   onOpenChange,
   menu,
@@ -842,6 +852,7 @@ export function Typeahead<T extends SearchableItem>({
                   aria-invalid={
                     status?.type === 'error' || rest['aria-invalid']
                   }
+                  defaultQuery={defaultQuery}
                   onChangeQuery={onChangeQuery}
                   onOpenChange={handleOpenChange}
                   menu={menu}

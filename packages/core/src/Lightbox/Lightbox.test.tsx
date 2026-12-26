@@ -190,6 +190,8 @@ function mousePress(
   target: Element,
   from: {x: number; y: number},
   to: {x: number; y: number} = from,
+  // Where the release lands, when the press moved off its first element.
+  releaseTarget: Element = target,
 ): void {
   const send = (
     type: string,
@@ -217,6 +219,7 @@ function mousePress(
   if (to.x !== from.x || to.y !== from.y) {
     send('pointermove', to, 1);
   }
+  target = releaseTarget;
   send('pointerup', to, 0);
   // Then the click a mouse's press and release make.
   act(() => {
@@ -1096,6 +1099,114 @@ describe('Lightbox', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
+    it('closes on a mouse press that begins and ends beside a custom slide, and on no other', () => {
+      const onOpenChange = vi.fn();
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={onOpenChange}
+          media={{
+            type: 'custom',
+            label: 'Card',
+            content: <div data-testid="card-body">Body</div>,
+          }}
+        />,
+      );
+      const current = document.querySelector('[data-current]')!;
+      const slot = current.querySelector('[data-lightbox-page-media]')!;
+      const content = slot.firstElementChild!;
+      const define = (element: Element, values: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(values)) {
+          Object.defineProperty(element, key, {configurable: true, value});
+        }
+      };
+      const shown = rectAt(250, 100, 300, 300);
+      define(content, {
+        getBoundingClientRect: () => shown,
+        offsetHeight: shown.height,
+        offsetWidth: shown.width,
+      });
+      define(slot, {
+        getBoundingClientRect: () => shown,
+        clientHeight: shown.height,
+        clientWidth: shown.width,
+      });
+      define(
+        current.closest('[data-lightbox-page]')!.parentElement!.parentElement!,
+        {
+          clientWidth: 1000,
+        },
+      );
+      const body = screen.getByTestId('card-body');
+      const inside = {x: 400, y: 250};
+      const beside = {x: 150, y: 250};
+      mousePress(body, inside);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      // A drag in the content (a slider's, a text selection) that is let go
+      // beside it stays the content's.
+      mousePress(body, inside, beside, slot);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      mousePress(slot, beside, inside, body);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      mousePress(slot, beside);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('keeps the viewer open on a mouse click on a video whose caption holds an image', () => {
+      const onOpenChange = vi.fn();
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={onOpenChange}
+          media={{
+            src: '/clip.mp4',
+            alt: 'Clip',
+            type: 'video',
+            caption: (
+              <>
+                <img src="/badge.png" alt="" /> Recorded at the summit
+              </>
+            ),
+          }}
+        />,
+      );
+      const current = document.querySelector('[data-current]')!;
+      const slot = current.querySelector('[data-lightbox-page-media]')!;
+      const video = current.querySelector('video')!;
+      const badge = current.querySelector('[data-lightbox-caption] img')!;
+      const define = (element: Element, values: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(values)) {
+          Object.defineProperty(element, key, {configurable: true, value});
+        }
+      };
+      const shown = rectAt(200, 100, 600, 340);
+      define(video, {
+        getBoundingClientRect: () => shown,
+        offsetHeight: shown.height,
+        offsetWidth: shown.width,
+      });
+      define(slot, {
+        getBoundingClientRect: () => shown,
+        clientHeight: shown.height,
+        clientWidth: shown.width,
+      });
+      const badgeBox = rectAt(300, 460, 16, 16);
+      define(badge, {
+        getBoundingClientRect: () => badgeBox,
+        offsetHeight: badgeBox.height,
+        offsetWidth: badgeBox.width,
+      });
+      define(
+        current.closest('[data-lightbox-page]')!.parentElement!.parentElement!,
+        {
+          clientWidth: 1000,
+        },
+      );
+      // The click lands on the video itself, not on the caption's image.
+      mousePress(video, {x: 500, y: 270});
+      expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
     it('closes on a mouse click beside a large photo shown smaller, level with it', () => {
       const onOpenChange = vi.fn();
       render(
@@ -1907,6 +2018,292 @@ describe('Lightbox', () => {
       );
       fireEvent.click(screen.getByRole('img', {hidden: true}));
       expect(onOpenChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('custom content', () => {
+    it('renders arbitrary React content when type is custom', () => {
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={() => {}}
+          media={{
+            type: 'custom',
+            label: 'Live preview',
+            content: <div data-testid="custom-body">Hello preview</div>,
+          }}
+        />,
+      );
+      expect(screen.getByTestId('custom-body')).toBeInTheDocument();
+      expect(screen.getByText('Hello preview')).toBeInTheDocument();
+    });
+
+    it('does not render an img or video for a custom item', () => {
+      const {container} = render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={() => {}}
+          media={{
+            type: 'custom',
+            label: 'Live preview',
+            content: <div>Body</div>,
+          }}
+        />,
+      );
+      expect(container.querySelector('img')).toBeNull();
+      expect(container.querySelector('video')).toBeNull();
+    });
+
+    it('names the dialog "Media viewer" for a custom item with an empty label', () => {
+      render(
+        <Lightbox
+          isOpen
+          onOpenChange={() => {}}
+          media={{type: 'custom', label: '', content: <div>Body</div>}}
+        />,
+      );
+      expect(
+        screen.getByRole('dialog', {name: 'Media viewer'}),
+      ).toBeInTheDocument();
+    });
+
+    it('uses the custom item label as the dialog aria-label', () => {
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={() => {}}
+          media={{
+            type: 'custom',
+            label: 'Dashboard template preview',
+            content: <div>Body</div>,
+          }}
+        />,
+      );
+      expect(document.querySelector('dialog')).toHaveAttribute(
+        'aria-label',
+        'Dashboard template preview',
+      );
+    });
+
+    it('renders a noninteractive ReactNode caption for a custom item', () => {
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={() => {}}
+          media={{
+            type: 'custom',
+            label: 'Preview',
+            content: <div>Body</div>,
+            caption: <span>Preview description</span>,
+          }}
+        />,
+      );
+      expect(screen.getByText('Preview description')).toBeInTheDocument();
+    });
+
+    describe('keyboard ownership', () => {
+      const controls = [
+        [
+          'text input',
+          <input key="input" aria-label="Title" data-testid="control" />,
+        ],
+      ] as const;
+
+      it.each(controls)(
+        'preserves both arrow keys inside a %s',
+        (_name, content) => {
+          const onIndexChange = vi.fn();
+          const onKeyDown = vi.fn();
+          render(
+            <Lightbox
+              isOpen
+              onOpenChange={() => {}}
+              index={1}
+              onIndexChange={onIndexChange}
+              media={[
+                {src: '/before.jpg', alt: 'Before'},
+                {
+                  type: 'custom',
+                  label: 'Editor',
+                  content: <div onKeyDown={onKeyDown}>{content}</div>,
+                },
+                {src: '/after.jpg', alt: 'After'},
+              ]}
+            />,
+          );
+          for (const key of ['ArrowLeft', 'ArrowRight']) {
+            const event = new KeyboardEvent('keydown', {
+              key,
+              bubbles: true,
+              cancelable: true,
+            });
+            fireEvent(screen.getByTestId('control'), event);
+            expect(event.defaultPrevented).toBe(false);
+          }
+          expect(onKeyDown).toHaveBeenCalledTimes(2);
+          expect(onIndexChange).not.toHaveBeenCalled();
+          expect(screen.getByText('2 / 3')).toBeInTheDocument();
+        },
+      );
+
+      it('lets the consumer prevent dialog-level gallery navigation', () => {
+        const onIndexChange = vi.fn();
+        render(
+          <Lightbox
+            isOpen
+            onOpenChange={() => {}}
+            onKeyDown={event => event.preventDefault()}
+            onIndexChange={onIndexChange}
+            media={[
+              {src: '/a.jpg', alt: 'A'},
+              {src: '/b.jpg', alt: 'B'},
+            ]}
+          />,
+        );
+        fireEvent.keyDown(screen.getByRole('dialog'), {key: 'ArrowRight'});
+        expect(onIndexChange).not.toHaveBeenCalled();
+      });
+
+      it("runs the consumer's onKeyDown before the gallery shortcut, which still runs when not prevented", () => {
+        const calls: string[] = [];
+        const onIndexChange = vi.fn(() => calls.push('page'));
+        render(
+          <Lightbox
+            isOpen
+            onOpenChange={() => {}}
+            onKeyDown={() => calls.push('consumer')}
+            onIndexChange={onIndexChange}
+            media={[
+              {src: '/a.jpg', alt: 'A'},
+              {src: '/b.jpg', alt: 'B'},
+            ]}
+          />,
+        );
+        fireEvent.keyDown(screen.getByRole('dialog'), {key: 'ArrowRight'});
+        expect(calls).toEqual(['consumer', 'page']);
+        expect(onIndexChange).toHaveBeenCalledWith(1);
+      });
+
+      it('keeps both gallery shortcuts on the dialog and gallery chrome', () => {
+        const onIndexChange = vi.fn();
+        render(
+          <Lightbox
+            isOpen
+            onOpenChange={() => {}}
+            index={1}
+            onIndexChange={onIndexChange}
+            media={[
+              {src: '/before.jpg', alt: 'Before'},
+              {
+                type: 'custom',
+                label: 'Preview',
+                content: <div>Preview body</div>,
+              },
+              {src: '/after.jpg', alt: 'After'},
+            ]}
+          />,
+        );
+        for (const target of [
+          screen.getByRole('dialog'),
+          screen.getByLabelText('Next'),
+        ]) {
+          fireEvent.keyDown(target, {key: 'ArrowLeft'});
+          expect(onIndexChange).toHaveBeenLastCalledWith(0);
+          fireEvent.keyDown(target, {key: 'ArrowRight'});
+          expect(onIndexChange).toHaveBeenLastCalledWith(2);
+        }
+        expect(onIndexChange).toHaveBeenCalledTimes(4);
+      });
+    });
+
+    describe('zoom-pan gating', () => {
+      it('does not activate zoom for a custom item even when hasZoom is set', () => {
+        const {container} = render(
+          <Lightbox
+            isOpen={true}
+            onOpenChange={() => {}}
+            hasZoom
+            media={{
+              type: 'custom',
+              label: 'Preview',
+              content: <div data-testid="custom-body">Body</div>,
+            }}
+          />,
+        );
+        // A custom item has no image surface, so nothing zooms or pans.
+        expect(container.querySelector('img')).toBeNull();
+        expect(screen.queryByRole('button', {name: /zoom/i})).toBeNull();
+        expect(screen.getByTestId('custom-body')).toBeInTheDocument();
+      });
+    });
+
+    describe('mixed media + custom galleries', () => {
+      const mixed = [
+        {src: '/a.jpg', alt: 'Image A'},
+        {
+          type: 'custom' as const,
+          label: 'Live preview',
+          content: <div data-testid="preview">Preview body</div>,
+        },
+        {src: '/c.mp4', alt: 'Clip C', type: 'video' as const},
+      ];
+
+      it('renders the media item at a media index', () => {
+        render(
+          <Lightbox
+            isOpen={true}
+            onOpenChange={() => {}}
+            media={mixed}
+            index={0}
+          />,
+        );
+        expect(screen.getByAltText('Image A')).toBeInTheDocument();
+        // The pager keeps the next page mounted, but inert and off screen.
+        const page = screen
+          .getByTestId('preview')
+          .closest('[data-lightbox-page]');
+        expect(page).not.toHaveAttribute('data-current');
+        expect(page).toHaveAttribute('inert');
+      });
+
+      it('renders the custom item at a custom index', () => {
+        render(
+          <Lightbox
+            isOpen={true}
+            onOpenChange={() => {}}
+            media={mixed}
+            index={1}
+          />,
+        );
+        expect(screen.getByTestId('preview')).toBeInTheDocument();
+        expect(screen.queryByAltText('Image A')).not.toBeInTheDocument();
+      });
+    });
+
+    describe('announcements', () => {
+      const mixed = [
+        {src: '/a.jpg', alt: 'Image A'},
+        {
+          type: 'custom' as const,
+          label: 'Live preview',
+          content: <div>Body</div>,
+        },
+      ];
+
+      it('announces a custom item by its label on navigation', async () => {
+        render(
+          <Lightbox
+            isOpen={true}
+            onOpenChange={() => {}}
+            media={mixed}
+            defaultIndex={0}
+          />,
+        );
+        fireEvent.click(screen.getByLabelText('Next'));
+        await waitFor(() => {
+          expect(politeRegion()).toHaveTextContent('Live preview, 2 of 2');
+        });
+      });
     });
   });
 });
