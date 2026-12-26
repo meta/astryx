@@ -3,8 +3,8 @@
 /**
  * @file ci-workspace-clear.test.mjs
  * @input .github/workflows/ci.yml and deploy.yml, aliases resolved
- * @output Contract for the steps that clear the workspace before a checkout
- *   retry: no later step in its job reads anything that an earlier step
+ * @output Contract for the step that clears the workspace before a second
+ *   checkout try: no later step in its job reads anything that an earlier step
  *   put in the workspace, because the clear removes it
  * @position Contract test beside ci-checkout-timeout.test.mjs, which owns the
  *   clear step's place, condition and script
@@ -17,10 +17,6 @@ import yaml from 'yaml';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const WORKFLOWS = ['ci.yml', 'deploy.yml'];
-const CLEARS = new Set([
-  "Clear the first try's folder",
-  "Clear the second try's folder",
-]);
 const CLEAR = "Clear the first try's folder";
 const WORKSPACE_CLEAR = 'bash -c "$CLEAR_FIRST_TRY" - . || true';
 
@@ -91,7 +87,7 @@ const violations = (
   Object.entries(workflow.jobs ?? {}).flatMap(([job, spec]) => {
     const steps = /** @type {any[]} */ (spec.steps ?? []);
     return steps.flatMap((clear, i) => {
-      if (!CLEARS.has(clear.name) || clear.run !== WORKSPACE_CLEAR) return [];
+      if (clear.name !== CLEAR || clear.run !== WORKSPACE_CLEAR) return [];
       const where = `${file} ${job} step ${i + 1}`;
       const found = [];
       const lost = new Set();
@@ -219,7 +215,7 @@ describe('the workspace clear before a second checkout try', () => {
         (/** @type {any} */ job) =>
           (job.steps ?? []).filter(
             (/** @type {any} */ step) =>
-              CLEARS.has(step.name) && step.run === WORKSPACE_CLEAR,
+              step.name === CLEAR && step.run === WORKSPACE_CLEAR,
           ),
       );
       expect(clears.length, file).toBeGreaterThan(0);

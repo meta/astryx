@@ -65,13 +65,12 @@ permissions: {}
 #
 # A git fetch can hang in actions/checkout, and a hung fetch never finishes by
 # itself. A shallow checkout therefore stops after two minutes (one in a job of
-# eight minutes or less), runs again when a try failed, up to three tries, and
-# the job stops with "checkout failed three times" when all three failed. A
-# full-history checkout keeps one try (ci-checkout-timeout.test.mjs owns the
-# bounds). Before a retry, a step clears the folder the try before it left,
-# the workspace included (CLEAR_FIRST_TRY, below). No step after a workspace
-# clear reads what an earlier step put in the workspace
-# (ci-workspace-clear.test.mjs).
+# eight minutes or less), runs once more when its first try failed, and the job
+# stops with "checkout failed twice" when both tries failed. A full-history
+# checkout keeps one try (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# clears the folder the first try left, the workspace included
+# (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
+# earlier step put in the workspace (ci-workspace-clear.test.mjs).
 #
 # A step that repeats word for word is written once, with an anchor
 # (`- &name`), and every other copy is an alias of it (`- *name`). Edit the
@@ -262,36 +261,18 @@ jobs:
           path: .ci-admission-retry
           persist-credentials: false
 
-      - name: Check out the admission action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/actions/ci-admission
-            .github/actions/superseded-runs
-            .github/scripts/lib
-            scripts/lib
-            packages/cli/test/swizzle-proof
-            packages/cli/api/swizzle
-          # A timed-out checkout can leave its index or cleanup in flight.
-          path: .ci-admission-third
-          persist-credentials: false
-
-      - &stop-when-the-checkout-failed-three-times
-        name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice
+        name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - &use-the-successful-admission-checkout
         name: Use the successful admission checkout
-        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success' || steps.checkout_third.outcome == 'success'
+        if: steps.checkout.outcome == 'success' || steps.checkout_again.outcome == 'success'
         env:
-          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || steps.checkout_again.outcome == 'success' && '.ci-admission-retry' || '.ci-admission-third' }}
+          CHECKOUT_PATH: ${{ steps.checkout.outcome == 'success' && '.ci-admission-primary' || '.ci-admission-retry' }}
         run: ln -s "$CHECKOUT_PATH" .ci-admission
 
       # A run that a newer run for another head supersedes (a re-run of an
@@ -442,21 +423,7 @@ jobs:
           path: .ci-admission-retry
           persist-credentials: false
 
-      - name: Check out the admission action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/actions/ci-admission
-            .github/scripts/lib
-          # A timed-out checkout can leave its index or cleanup in flight.
-          path: .ci-admission-third
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *use-the-successful-admission-checkout
       - name: Wait for room under the CI ceiling
         id: rest
@@ -578,26 +545,11 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
-
-      - name: Check out the superseded-runs action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - &stop-when-the-checkout-failed-three-times-8
-        name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-8
+        name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Cancel runs for a superseded head
@@ -984,28 +936,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          # .github/scripts/lib brings the .github/scripts files beside it, the
-          # ones the release-critical label check reads (run-labels.cjs and
-          # review-signal-decision.cjs).
-          sparse-checkout: |
-            .github/actions/test-scope
-            .github/actions/heavy-caps
-            .github/scripts/lib
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this push's scope
         id: scope
@@ -1085,24 +1016,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - &clear-the-first-try-s-folder-again
-        name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - &check-out-the-scope-action-third-try
-        name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -1138,22 +1052,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - &clear-workspace-after-checkout-2-again
-        name: Clear the second try's folder
-        if: steps.checkout_2_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - . || true
-
-      - name: Check out the repository (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # Spec validation imports the canonical CLI discovery path, so the
@@ -1303,20 +1205,7 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - &clear-workspace-after-checkout-again
-        name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - . || true
-
-      - &check-out-the-repository-third-try
-        name: Check out the repository (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - &github-actions-setup
         uses: ./.github/actions/setup
 
@@ -1416,28 +1305,11 @@ jobs:
           path: .superseded-runs
           persist-credentials: false
 
-      - &clear-the-first-try-s-folder-2-again
-        name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
-
-      - &check-out-the-superseded-runs-action-sec-2
-        name: Check out the superseded-runs action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/superseded-runs
-          path: .superseded-runs
-          persist-credentials: false
-
-      - &stop-when-the-checkout-failed-three-times-2
-        name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-2
+        name: Stop when the checkout failed twice
+        if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success')
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - &check-the-pull-request-s-head
@@ -1519,11 +1391,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -1571,23 +1439,10 @@ jobs:
         with:
           fetch-depth: 2
 
-      - name: Clear the second try's folder
-        if: steps.checkout_3_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - . || true
-
-      - name: Check out the repository (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - uses: ./.github/actions/setup
@@ -1676,11 +1531,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - &decide-this-job-s-scope
         name: Decide this job's scope
         id: scope
@@ -1721,23 +1572,11 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-2-again
-
-      - &check-out-the-change-for-the-tests-that--2-2
-        name: Check out the change for the tests that read its records (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - &stop-when-the-checkout-failed-three-times-3
-        name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-3
+        name: Stop when the checkout failed twice
+        if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: List the tests that read a changed record
@@ -1790,24 +1629,10 @@ jobs:
         with:
           fetch-depth: 2
 
-      - &clear-workspace-after-checkout-3-again
-        name: Clear the second try's folder
-        if: steps.checkout_3_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - . || true
-
-      - name: Check out the repository (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - &github-actions-setup-3
@@ -1920,11 +1745,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
 
       - name: Skip the checks for a specialized lane
@@ -1946,19 +1767,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-3-again
-
-      - name: Check out the repository (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - *github-actions-setup-3
@@ -2011,11 +1823,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
@@ -2032,20 +1840,11 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the repository (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - &stop-when-the-checkout-failed-three-times-4
-        name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-4
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - &github-actions-setup-4
@@ -2123,11 +1922,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
       - name: Skip heavy work for a specialized lane
         if: steps.scope.outputs.docsite_only == 'true' || steps.scope.outputs.spec_only == 'true'
@@ -2151,11 +1946,7 @@ jobs:
       - *check-out-the-change-for-the-tests-that-
       - *clear-workspace-after-checkout-2
       - *check-out-the-change-for-the-tests-that--2
-      - *clear-workspace-after-checkout-2-again
-
-      - *check-out-the-change-for-the-tests-that--2-2
-
-      - *stop-when-the-checkout-failed-three-times-3
+      - *stop-when-the-checkout-failed-twice-3
       - name: List the tests that read a changed record
         id: spec-readers
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
@@ -2197,21 +1988,10 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-3-again
-
-      - name: Check out the repository (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - *github-actions-setup-4
@@ -2312,11 +2092,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
@@ -2337,22 +2113,11 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the repository (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - &stop-when-the-checkout-failed-three-times-5
-        name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-5
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - *github-actions-setup-3
@@ -2498,11 +2263,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
       - name: Check out the repository
         id: checkout_2
@@ -2523,18 +2284,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the repository (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - *stop-when-the-checkout-failed-three-times-4
+      - *stop-when-the-checkout-failed-twice-4
       # A pull request without the ci:run-swizzle label proves the Core targets
       # its own change reaches. A docsite-only or spec-only change runs no Node
       # test, so no slice.
@@ -2585,18 +2335,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-again
-
-      - name: Check out the repository (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *github-actions-setup
       - &build-core-package
         name: Build core package
@@ -2649,11 +2388,7 @@ jobs:
       - *check-out-the-repository
       - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *github-actions-setup
       - *build-core-package
       - name: Install Chromium for the swizzle proof
@@ -2708,21 +2443,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - &check-out-the-scope-action-3-third-try
-        name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide whether native Swift changed
         id: scope
@@ -2783,14 +2504,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # The steps live in native-swift.sh, which is in the native Swift scope,
@@ -2848,11 +2565,7 @@ jobs:
 
       - *check-out-the-scope-action-3-second-try
 
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-3-third-try
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide whether React Native changed
         id: js
         uses: ./.test-scope/.github/actions/test-scope
@@ -2917,14 +2630,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
@@ -2972,14 +2681,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
@@ -3028,14 +2733,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
@@ -3082,11 +2783,7 @@ jobs:
       - *check-out-the-repository
       - *clear-workspace-after-checkout
       - *check-out-the-repository-second-try
-      - *clear-workspace-after-checkout-again
-
-      - *check-out-the-repository-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *github-actions-setup
       - name: Build registry package exports
         run: pnpm build
@@ -3167,20 +2864,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-again
-
-      - name: Check out the base (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          fetch-depth: 1
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -3301,11 +2985,7 @@ jobs:
       - *check-out-the-superseded-runs-action
       - *clear-the-first-try-s-folder-2
       - *check-out-the-superseded-runs-action-sec
-      - *clear-the-first-try-s-folder-2-again
-
-      - *check-out-the-superseded-runs-action-sec-2
-
-      - *stop-when-the-checkout-failed-three-times-2
+      - *stop-when-the-checkout-failed-twice-2
       - *check-the-pull-request-s-head
       # A later push superseded this head while the run ran, or a re-run of
       # only the failed jobs kept room's earlier look. The check fails on this
@@ -3339,25 +3019,10 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_2_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
-
-      - name: Check out the scope action (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/actions/test-scope
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success')
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Decide this job's scope
@@ -3397,19 +3062,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-3-again
-
-      - name: Check out the repository (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success')
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # A screenshot the check captures that moves, without a baseline
@@ -3566,25 +3222,7 @@ jobs:
           path: .run-labels
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .run-labels || true
-
-      - name: Check out the decision script (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/scripts/run-labels.cjs
-            .github/scripts/review-signal-decision.cjs
-          sparse-checkout-cone-mode: false
-          path: .run-labels
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide which suites run
         id: decide
@@ -3639,11 +3277,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -3687,19 +3321,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 50
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Checkout (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 50
-
-      - *stop-when-the-checkout-failed-three-times-5
+      - *stop-when-the-checkout-failed-twice-5
       - name: Verify Storybook source checkout
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && github.event_name == 'pull_request'
         env:
@@ -4316,11 +3938,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-scope
       - *lab-only-lab-tests-storybook-build
       - name: Skip typechecks for a specialized lane
@@ -4346,21 +3964,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Checkout (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
@@ -4464,11 +4071,7 @@ jobs:
       - *check-out-the-superseded-runs-action
       - *clear-the-first-try-s-folder-2
       - *check-out-the-superseded-runs-action-sec
-      - *clear-the-first-try-s-folder-2-again
-
-      - *check-out-the-superseded-runs-action-sec-2
-
-      - *stop-when-the-checkout-failed-three-times-2
+      - *stop-when-the-checkout-failed-twice-2
       - *check-the-pull-request-s-head
       # A later push superseded this head while the run ran, or a re-run of
       # only the failed jobs kept room's earlier look. The check fails on this
@@ -4535,18 +4138,7 @@ jobs:
         with:
           fetch-depth: 2
 
-      - *clear-workspace-after-checkout-again
-
-      - name: Checkout (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          fetch-depth: 2
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Setup Node
         uses: ./.github/actions/setup
         with:
@@ -4629,19 +4221,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-again
-
-      - &checkout-third-try
-        name: Checkout (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - &setup-node-and-pnpm-2
         name: Setup Node and pnpm
         uses: ./.github/actions/setup
@@ -4695,11 +4275,7 @@ jobs:
       - *checkout
       - *clear-workspace-after-checkout
       - *checkout-second-try
-      - *clear-workspace-after-checkout-again
-
-      - *checkout-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *setup-node-and-pnpm
       - *download-storybook-artifact
       - name: Download accessibility audit shards
@@ -4746,11 +4322,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - &decide-this-job-s-component-scope
         name: Decide this job's component scope
         id: scope
@@ -4778,23 +4350,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-2-again
-
-      - &checkout-third-try-2
-        name: Checkout (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - &stop-when-the-checkout-failed-three-times-6
-        name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-6
+        name: Stop when the checkout failed twice
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Verify evidence checkout
@@ -4924,11 +4484,7 @@ jobs:
       - *check-out-the-scope-action-2
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try-2
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - name: Checkout
         id: checkout_2
@@ -4949,14 +4505,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-2-again
-
-      - *checkout-third-try-2
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - *setup-node-and-pnpm-3
@@ -5036,14 +4588,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-again
-
-      - *checkout-third-try
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Verify evidence checkout
@@ -5169,11 +4717,7 @@ jobs:
       - *checkout
       - *clear-workspace-after-checkout
       - *checkout-second-try
-      - *clear-workspace-after-checkout-again
-
-      - *checkout-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *setup-node-and-pnpm-2
       - *download-storybook-artifact
       - *install-playwright
@@ -5391,37 +4935,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          # The cone of the three folders, written out, plus every interaction
-          # spec, so the leg count reads the specs from this checkout's one
-          # fetch instead of one network fetch a spec.
-          sparse-checkout: |
-            /*
-            !/*/
-            /.github/
-            !/.github/*/
-            /.github/actions/
-            !/.github/actions/*/
-            /scripts/
-            !/scripts/*/
-            /.github/actions/test-scope/
-            /.github/scripts/
-            /scripts/lib/
-            *.interaction.browser.spec.ts
-            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
-          sparse-checkout-cone-mode: false
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide the Chromium proofs' scope
         id: scope-chromium
@@ -5746,38 +5260,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - &check-out-the-scope-action-third-try-3
-        name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          # The cone of the three folders, written out, plus every interaction
-          # spec, so the leg count reads the specs from this checkout's one
-          # fetch instead of one network fetch a spec.
-          sparse-checkout: |
-            /*
-            !/*/
-            /.github/
-            !/.github/*/
-            /.github/actions/
-            !/.github/actions/*/
-            /scripts/
-            !/scripts/*/
-            /.github/actions/test-scope/
-            /.github/scripts/
-            /scripts/lib/
-            *.interaction.browser.spec.ts
-            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
-          sparse-checkout-cone-mode: false
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -5903,23 +5386,11 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - *clear-workspace-after-checkout-3-again
-
-      - &checkout-third-try-3
-        name: Checkout (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - &stop-when-the-checkout-failed-three-times-7
-        name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - &stop-when-the-checkout-failed-twice-7
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - &verify-evidence-checkout
@@ -6124,11 +5595,7 @@ jobs:
       - *check-out-the-scope-action-4
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try-3
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try-3
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -6236,11 +5703,7 @@ jobs:
       - *checkout-3
       - *clear-workspace-after-checkout-3
       - *checkout-second-try-3
-      - *clear-workspace-after-checkout-3-again
-
-      - *checkout-third-try-3
-
-      - *stop-when-the-checkout-failed-three-times-7
+      - *stop-when-the-checkout-failed-twice-7
       # The container runs as root over a workspace the runner owns, and git
       # refuses a repository another user owns unless it is marked safe.
       - name: Trust the checkout in the container
@@ -6403,20 +5866,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-again
-
-      - &checkout-third-try-4
-        name: Checkout (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Trust the checkout in the container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
@@ -6488,11 +5938,7 @@ jobs:
       - *checkout-4
       - *clear-workspace-after-checkout
       - *checkout-second-try-4
-      - *clear-workspace-after-checkout-again
-
-      - *checkout-third-try-4
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - &trust-the-checkout-in-the-container
         name: Trust the checkout in the container
         env:
@@ -6579,19 +6025,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-again
-
-      - name: Checkout (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *trust-the-checkout-in-the-container
       # A head from before the Firefox project has no Firefox specs to run.
       - name: Find the Firefox project in the head
@@ -6686,11 +6120,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       # Each part names the paths its tests read (test-build-scope.mjs; its
       # test proves the lists complete). A shared or unknown change runs both.
       - name: Decide this job's scope
@@ -6731,19 +6161,10 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the repository (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # The daily heavy-run cap counts this step (spec:AST-030 FR16).
@@ -6810,11 +6231,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - &checkout-5
         name: Checkout
@@ -6832,17 +6249,7 @@ jobs:
         timeout-minutes: 2
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-2-again
-
-      - &checkout-third-try-5
-        name: Checkout (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
       # part; canaryOnly packages do not. A change to the gate's probe fixture
       # runs the whole plan, whose probe tier shoots it. A pull request the
@@ -6900,27 +6307,10 @@ jobs:
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
 
-      - &clear-the-first-try-s-folder-3-again
-        name: Clear the second try's folder
-        if: steps.checkout_3_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .head-visual-baseline || true
-
-      - name: Check out the head's visual baseline (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: .head-visual-baseline
-          sparse-checkout: .github/visual-baseline
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
@@ -7012,20 +6402,12 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-5
       - *clear-workspace-after-checkout-2
       - *checkout-second-try-5
-      - *clear-workspace-after-checkout-2-again
-
-      - *checkout-third-try-5
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       # Stable visual scope: Core and the non-private shipped themes take
       # part; canaryOnly packages do not. A change to the gate's probe fixture
       # runs the whole plan, whose probe tier shoots it. A pull request the
@@ -7060,24 +6442,10 @@ jobs:
           sparse-checkout: .github/visual-baseline
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-3-again
-
-      - name: Check out the head's visual baseline (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          path: .head-visual-baseline
-          sparse-checkout: .github/visual-baseline
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
@@ -7550,20 +6918,12 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
       - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
-      - *clear-workspace-after-checkout-2-again
-
-      - *checkout-third-try-2
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       - name: Verify RTL checkout
         if: (github.event_name == 'pull_request') && (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         env:
@@ -7750,20 +7110,12 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - *decide-this-job-s-component-scope
       - *checkout-2
       - *clear-workspace-after-checkout-2
       - *checkout-second-try-2
-      - *clear-workspace-after-checkout-2-again
-
-      - *checkout-third-try-2
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       - name: Setup Node and pnpm
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
         uses: ./.github/actions/setup
@@ -7860,11 +7212,7 @@ jobs:
 
       - *check-out-the-scope-action-3-second-try
 
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-3-third-try
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
       - *decide-this-job-s-component-scope
       - uses: actions/checkout@v7
         id: checkout_2
@@ -7882,20 +7230,10 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
 
-      - *clear-workspace-after-checkout-2-again
-
-      - uses: actions/checkout@v7
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        name: Checkout (third try)
-        timeout-minutes: 1
-        continue-on-error: true
-
-      - &stop-when-the-checkout-failed-three-times-9
-        name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Download applicable RTL shard reports
@@ -7943,11 +7281,7 @@ jobs:
       - *check-out-the-scope-action
       - *clear-the-first-try-s-folder
       - *check-out-the-scope-action-second-try
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-third-try
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: List the changed files
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -7974,18 +7308,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Checkout (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       # The accessibility and visual baselines are read from the head, which
       # built the Storybook this job audits: a branch behind a main fix that
       # dropped a baseline entry would otherwise report that entry as new.
@@ -8022,29 +7345,10 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_3_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .head-baseline || true
-
-      - name: Check out the head's accessibility baseline (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          path: .head-baseline
-          sparse-checkout: |
-            .github/a11y-baseline.json
-            .github/visual-baseline/manifest.json
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # A spec-only, docsite-only or tooling-only change has no analysis; it
@@ -8268,22 +7572,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -8333,21 +7622,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the selection scripts (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # When the scope could not be decided (a diff GitHub truncates at 3,000
@@ -8454,22 +7732,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-3-again
-
-      - name: Check out the head that built the Storybook (third try)
-        id: checkout_3_third
-        if: steps.checkout_3_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_3_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # The head's specs run in this lane's environment, which comes from the
@@ -8594,22 +7860,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this job's scope
         id: scope
@@ -8663,27 +7914,12 @@ jobs:
           path: .plan
           persist-credentials: false
 
-      - name: Clear the second try's folder
-        if: steps.checkout_2_again.outcome == 'failure'
-        run: bash -c "$CLEAR_FIRST_TRY" - .plan || true
-
-      - name: Check out the merge commit's sources (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github
-            scripts/lib
-            packages
-            internal
-            apps/storybook/stories
-          path: .plan
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-9
+      - &stop-when-the-checkout-failed-twice-10
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Plan the release specs
         id: plan
@@ -8754,20 +7990,7 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - name: Check out the workflow's scripts (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: .github/scripts
-          path: .test-scope
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times
+      - *stop-when-the-checkout-failed-twice
       - name: Require this pull request's Storybook build
         if: needs.build-storybook.result != 'success'
         run: |
@@ -8807,19 +8030,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the head that built the Storybook (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-6
+      - *stop-when-the-checkout-failed-twice-6
       - name: Require this lane's environment in the branch
         run: >-
           node "$RUNNER_TEMP/lane-environment/.github/scripts/lane-environment.mjs" check --lane a11y-contracts
@@ -8954,11 +8165,7 @@ jobs:
 
       - *check-out-the-scope-action-3-second-try
 
-      - *clear-the-first-try-s-folder-again
-
-      - *check-out-the-scope-action-3-third-try
-
-      - *stop-when-the-checkout-failed-three-times-8
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -9003,18 +8210,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the planner (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 1
-        continue-on-error: true
-        with:
-          persist-credentials: false
-
-      - *stop-when-the-checkout-failed-three-times-9
+      - *stop-when-the-checkout-failed-twice-10
 
       # Without the list a changed primitive would go unseen and its
       # dependents' audits would not run.
@@ -9144,25 +8340,10 @@ jobs:
           path: .test-scope
           persist-credentials: false
 
-      - *clear-the-first-try-s-folder-again
-
-      - name: Check out the scope action (third try)
-        id: checkout_third
-        if: steps.checkout_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          sparse-checkout: |
-            .github/actions/test-scope
-            .github/scripts
-          path: .test-scope
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Keep this lane's environment marker from the workflow's commit
@@ -9193,22 +8374,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - *clear-workspace-after-checkout-2-again
-
-      - name: Check out the head that built the Storybook (third try)
-        id: checkout_2_third
-        if: steps.checkout_2_again.outcome == 'failure'
-        uses: actions/checkout@v7
-        timeout-minutes: 2
-        continue-on-error: true
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-
-      - name: Stop when the checkout failed three times
-        if: steps.checkout_2_third.outcome == 'failure'
+      - name: Stop when the checkout failed twice
+        if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
         run: |
-          echo "::error title=Checkout failed three times::checkout failed three times: no try succeeded within its time bound; the three checkout steps above show why."
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       # The audits run the same specs and config as the contract job, in its
