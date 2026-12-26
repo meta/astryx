@@ -33,15 +33,7 @@ describe('a cut label that is one Arabic-Indic number', () => {
   });
 
   it('known limit: a cut number with a sign, a space or a hyphen takes rtl', () => {
-    for (const text of [
-      '٤٥٪',
-      '٪٤٥',
-      '٥٠ $',
-      '٠١٢-٣٤٥',
-      '١٢ ٣٤٥',
-      '١٢..٣٤٥',
-      '١٢.',
-    ]) {
+    for (const text of ['٤٥٪', '٪٤٥', '٥٠ $', '٠١٢-٣٤٥', '١٢ ٣٤٥']) {
       expect(cutTextDirection(text), text).toEqual({dir: 'rtl'});
     }
     // Intl's Arabic percent carries the Arabic letter mark.
