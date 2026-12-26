@@ -314,6 +314,8 @@ export function Slider({
     hasEnded.current = true;
     renderEnd();
   };
+  // Reports to the owner, which is outside this component. Only the commit knows the value the owner renders, so no event
+  // handler can report it.
   React.useLayoutEffect(() => {
     if (hasEnded.current) {
       hasEnded.current = false;
