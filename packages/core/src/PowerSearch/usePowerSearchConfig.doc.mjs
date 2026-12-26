@@ -20,7 +20,7 @@ export const docs = {
       name: 'definitions',
       type: 'ReadonlyArray<FieldDefinition>',
       description:
-        'Typed field definitions (key, type, label, enumValues) used to build PowerSearch fields and operators.',
+        'Typed field definitions (key, type, label, isDateOnly, enumValues) used to build PowerSearch fields and operators.',
       required: true,
     },
     {
@@ -28,6 +28,13 @@ export const docs = {
       type: 'string',
       description:
         'Optional name for the PowerSearchConfig object (defaults to "PowerSearchConfig").',
+      required: false,
+    },
+    {
+      name: 'timezoneID',
+      type: 'string',
+      description:
+        'Optional zone date-only values are read in (defaults to UTC). Pass the same value as the PowerSearch timezoneID prop so applyFilters matches the days the editor shows.',
       required: false,
     },
   ],
@@ -60,6 +67,11 @@ export const docs = {
           'Pass the returned config to PowerSearch and use applyFilters to compute the filtered data rows for a Table or List.',
       },
       {
+        guidance: true,
+        description:
+          'Pass the same timezoneID as the PowerSearch timezoneID prop as the third argument so applyFilters matches the days the editor shows.',
+      },
+      {
         guidance: false,
         description:
           'Recreate field definitions inline on every render without as const or memoization.',
@@ -77,8 +89,10 @@ export const docsDense = {
   description:
     'Memoizes PowerSearch config from typed field definitions + returns applyFilters for client filtering. Automatically maps types (string, number, date, enum) to canonical operators.',
   paramDescriptions: {
-    definitions: 'Typed field definitions (key, type, label, enumValues).',
+    definitions: 'Typed field definitions (key, type, label, isDateOnly, enumValues).',
     configName: 'Optional config name (defaults to "PowerSearchConfig").',
+    timezoneID:
+      'Zone for date-only days (defaults to UTC); pass the same value as PowerSearch timezoneID.',
   },
   returnDescriptions: {
     config: 'Memoized PowerSearchConfig for PowerSearch.',
@@ -96,6 +110,11 @@ export const docsDense = {
         guidance: true,
         description:
           'Pass config to PowerSearch and use applyFilters for Table/List data.',
+      },
+      {
+        guidance: true,
+        description:
+          'Pass the same timezoneID as PowerSearch timezoneID as the third argument.',
       },
       {
         guidance: false,

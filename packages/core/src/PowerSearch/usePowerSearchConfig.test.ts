@@ -501,6 +501,322 @@ describe('applyFilters', () => {
         nowSpy.mockRestore();
       }
     });
+
+    it('evaluates Date.now once for all rows of a range', () => {
+      const nowSpy = vi
+        .spyOn(Date, 'now')
+        .mockReturnValue(1_700_100_000 * 1000);
+      try {
+        const result = applyFilters(
+          [
+            filter('createdAt', 'between', {
+              type: 'date_range',
+              value: {
+                start: {type: 'RELATIVE', backValue: 2, unit: 'day'},
+                end: {type: 'NOW'},
+              },
+            }),
+          ],
+          data.slice(0, 2),
+        );
+
+        expect(result).toHaveLength(2);
+        expect(nowSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+  });
+
+  describe('date: calendar-day boundaries', () => {
+    const day = (year: number, month: number, date: number, hour = 0) =>
+      Date.UTC(year, month - 1, date, hour) / 1000;
+    const datedRows: InferData<typeof defs>[] = [
+      {...data[0], name: 'Earlier', createdAt: day(2024, 1, 3, 12)},
+      {...data[1], name: 'EndDay', createdAt: day(2024, 1, 5, 12)},
+      {...data[2], name: 'NextDay', createdAt: day(2024, 1, 6)},
+    ];
+
+    it('includes the whole picked end day of a date range', () => {
+      const result = applyFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 1)},
+              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
+            },
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual(['Earlier', 'EndDay']);
+    });
+
+    it('matches a date range that starts and ends on the same day', () => {
+      const result = applyFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
+              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
+            },
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual(['EndDay']);
+    });
+
+    it('excludes the picked day from an after filter', () => {
+      const result = applyFilters(
+        [
+          filter('createdAt', 'after', {
+            type: 'date_absolute',
+            unixSeconds: day(2024, 1, 5),
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual(['NextDay']);
+    });
+
+    it('keeps instant comparisons when a date field is not date-only', () => {
+      const timedDefs = [
+        {key: 'createdAt', type: 'date', label: 'Created', isDateOnly: false},
+      ] as const;
+      const {applyFilters: applyTimedFilters} = createPowerSearchConfig(
+        timedDefs,
+        'TimedConfig',
+      );
+      const cutoffs = [
+        filter('createdAt', 'before', {
+          type: 'date_absolute',
+          unixSeconds: day(2024, 1, 5, 18),
+        }),
+        filter('createdAt', 'after', {
+          type: 'date_absolute',
+          unixSeconds: day(2024, 1, 5, 18),
+        }),
+      ];
+
+      expect(
+        applyTimedFilters([cutoffs[0]], datedRows).map(r => r.name),
+      ).toEqual(['Earlier', 'EndDay']);
+      expect(
+        applyTimedFilters([cutoffs[1]], datedRows).map(r => r.name),
+      ).toEqual(['NextDay']);
+    });
+
+    it('handles day boundaries across DST transitions', () => {
+      const losAngeles = 'America/Los_Angeles';
+      const {applyFilters: applyLosAngelesFilters} =
+        createPowerSearchConfig(defs, 'TestConfig', losAngeles);
+      const march10MidnightPST = Date.UTC(2024, 2, 10, 8) / 1000;
+      const result = applyLosAngelesFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {type: 'ABSOLUTE', unixSeconds: march10MidnightPST},
+              end: {type: 'ABSOLUTE', unixSeconds: march10MidnightPST},
+            },
+          }),
+        ],
+        [
+          {
+            ...data[0],
+            name: 'DSTDayNoon',
+            createdAt: Date.UTC(2024, 2, 10, 19) / 1000,
+          },
+          {
+            ...data[1],
+            name: 'NextDSTDay',
+            createdAt: Date.UTC(2024, 2, 11, 7) / 1000,
+          },
+        ],
+      );
+
+      expect(result.map(r => r.name)).toEqual(['DSTDayNoon']);
+    });
+
+    it('handles non-hour timezone offsets', () => {
+      const kathmandu = 'Asia/Kathmandu';
+      const {applyFilters: applyKathmanduFilters} = createPowerSearchConfig(
+        defs,
+        'TestConfig',
+        kathmandu,
+      );
+      const jan5Midnight = Date.UTC(2024, 0, 4, 18, 15) / 1000;
+      const result = applyKathmanduFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {type: 'ABSOLUTE', unixSeconds: jan5Midnight},
+              end: {type: 'ABSOLUTE', unixSeconds: jan5Midnight},
+            },
+          }),
+        ],
+        [
+          {
+            ...data[0],
+            name: 'KathmanduDay',
+            createdAt: Date.UTC(2024, 0, 5, 6, 15) / 1000,
+          },
+          {
+            ...data[1],
+            name: 'NextKathmanduDay',
+            createdAt: Date.UTC(2024, 0, 5, 18, 15) / 1000,
+          },
+        ],
+      );
+
+      expect(result.map(r => r.name)).toEqual(['KathmanduDay']);
+    });
+
+    it('uses the configured date field operator mode', () => {
+      const {config} = createPowerSearchConfig([
+        {key: 'createdAt', type: 'date', label: 'Created', isDateOnly: false},
+      ] as const);
+      const afterOperator = config.fields[0].operators.find(
+        o => o.key === 'after',
+      );
+      expect(afterOperator?.value).toEqual({
+        type: 'date_absolute',
+        isDateOnly: false,
+      });
+    });
+
+    it('matches nothing when the timezone is invalid', () => {
+      const {applyFilters: applyInvalidZoneFilters} = createPowerSearchConfig(
+        defs,
+        'TestConfig',
+        'Not/AZone',
+      );
+      const result = applyInvalidZoneFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
+              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5)},
+            },
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result).toEqual([]);
+    });
+
+    it('keeps timed comparisons when the timezone is invalid', () => {
+      const timedDefs = [
+        {key: 'createdAt', type: 'date', label: 'Created', isDateOnly: false},
+      ] as const;
+      const {applyFilters: applyInvalidTimedFilters} =
+        createPowerSearchConfig(timedDefs, 'Timed', 'Not/AZone');
+      const result = applyInvalidTimedFilters(
+        [
+          filter('createdAt', 'after', {
+            type: 'date_absolute',
+            unixSeconds: day(2024, 1, 5, 18),
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual(['NextDay']);
+    });
+
+    it('matches nothing for a date_absolute filter with an unknown operator', () => {
+      const result = applyFilters(
+        [
+          filter('createdAt', 'missing', {
+            type: 'date_absolute',
+            unixSeconds: day(2024, 1, 5),
+          }),
+        ],
+        datedRows,
+      );
+
+      expect(result).toEqual([]);
+    });
+
+    it('uses the given timezone to resolve calendar days', () => {
+      const losAngeles = 'America/Los_Angeles';
+      const {applyFilters: applyLosAngelesFilters} =
+        createPowerSearchConfig(defs, 'TestConfig', losAngeles);
+      const result = applyLosAngelesFilters(
+        [
+          filter('createdAt', 'between', {
+            type: 'date_range',
+            value: {
+              start: {
+                type: 'ABSOLUTE',
+                unixSeconds: day(2024, 1, 5, 8),
+              },
+              end: {type: 'ABSOLUTE', unixSeconds: day(2024, 1, 5, 8)},
+            },
+          }),
+        ],
+        [
+          {
+            ...data[0],
+            name: 'LateEndDayInLosAngeles',
+            createdAt: day(2024, 1, 6, 7),
+          },
+        ],
+      );
+
+      expect(result.map(r => r.name)).toEqual(['LateEndDayInLosAngeles']);
+    });
+
+    it('keeps prior-day rows for a before filter in a positive-offset timezone', () => {
+      const {applyFilters: applyTokyoFilters} = createPowerSearchConfig(
+        defs,
+        'TestConfig',
+        'Asia/Tokyo',
+      );
+      // Midnight Jan 5 in Asia/Tokyo (+09:00) is 2024-01-04T15:00:00Z.
+      const jan5MidnightTokyo = Date.UTC(2024, 0, 4, 15) / 1000;
+      const tokyoRows: InferData<typeof defs>[] = [
+        {
+          ...data[0],
+          name: 'Jan4MorningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 1) / 1000,
+        },
+        {
+          ...data[1],
+          name: 'Jan4EveningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 14) / 1000,
+        },
+        {
+          ...data[2],
+          name: 'Jan5MorningTokyo',
+          createdAt: Date.UTC(2024, 0, 4, 16) / 1000,
+        },
+      ];
+
+      const result = applyTokyoFilters(
+        [
+          filter('createdAt', 'before', {
+            type: 'date_absolute',
+            unixSeconds: jan5MidnightTokyo,
+          }),
+        ],
+        tokyoRows,
+      );
+
+      expect(result.map(r => r.name)).toEqual([
+        'Jan4MorningTokyo',
+        'Jan4EveningTokyo',
+      ]);
+    });
   });
 
   describe('date: works with Date objects', () => {
