@@ -214,10 +214,11 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
   finalFocusRef: RefObject<HTMLElement | null>;
   /**
    * The query each open starts with, a reopen during the exit included. The
-   * sheet is mounted only from a press until its exit completes. So the field
-   * keeps the query between mounts, from what `onChangeQuery` reported. A close the field forces, by
-   * becoming disabled while open, keeps the query, because the person did not
-   * change it. A close the person makes clears and reports it.
+   * sheet is mounted only from an open (a press or `handleRef.open()`) until
+   * its exit completes. So the field keeps the query between mounts, from what
+   * `onChangeQuery` reported. A close the field forces, by becoming disabled
+   * while open, keeps the query, because the person did not change it. A close
+   * the person makes clears and reports it.
    */
   initialQuery: string;
   /** The field label; names the sheet, the search field, and the list. */

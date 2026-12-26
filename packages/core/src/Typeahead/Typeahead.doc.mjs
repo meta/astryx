@@ -274,7 +274,7 @@ export const docs = {
       name: 'onChangeQuery',
       type: '(query: string) => void',
       description:
-        'Callback fired when the typed text changes: typing, a pick that empties it, entering edit mode, and handleRef.setQuery().',
+        'Callback fired when the typed text changes: typing, a pick that empties it, entering edit mode, a clear that empties it, and handleRef.setQuery().',
     },
     {
       name: 'onOpenChange',
