@@ -7,6 +7,7 @@ import {
   Suspense,
   use,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 import {describe, it, expect, vi, afterEach, beforeEach} from 'vitest';
@@ -23,9 +24,11 @@ import {ChatComposer} from './ChatComposer';
 import {useChatComposerContext} from './ChatContext';
 import {ChatComposerInput} from './ChatComposerInput';
 import {useChatComposerTokens} from './useChatComposerTokens';
+import {useChatPasteAsToken} from './useChatPasteAsToken';
 import type {
   ChatComposerTrigger,
   ChatComposerInputHandle,
+  ChatComposerToken,
 } from './ChatComposerInput';
 import {placeCaretAtEnd, insertTextAtCursor} from './chatComposerSelection';
 import {InternationalizationProvider} from '../i18n';
@@ -1653,6 +1656,88 @@ describe('ChatComposerInput', () => {
         textbox.querySelector('[data-astryx-token]'),
       ).not.toBeInTheDocument();
       expect(textbox.textContent).toBe(long);
+    });
+  });
+
+  describe('paste-as-token rendering', () => {
+    function PasteComposer({
+      threshold,
+      toToken,
+    }: {
+      threshold?: number;
+      toToken?: (text: string) => ChatComposerToken;
+    }) {
+      const handleRef = useRef<ChatComposerInputHandle>(null);
+      const pasteAsToken = useChatPasteAsToken({
+        inputRef: handleRef,
+        threshold,
+        toToken,
+      });
+      return (
+        <ChatComposerInput handleRef={handleRef} pasteAsToken={pasteAsToken} />
+      );
+    }
+
+    function paste(textbox: HTMLElement, text: string) {
+      textbox.focus();
+      window.getSelection()?.removeAllRanges();
+      fireEvent.paste(textbox, {
+        clipboardData: {
+          files: [],
+          getData: (type: string) => (type === 'text/plain' ? text : ''),
+        },
+      });
+    }
+
+    it('renders the token toToken returns for a paste over 200 characters', () => {
+      render(
+        <PasteComposer
+          toToken={text => ({
+            value: text,
+            label: 'Pasted snippet',
+            variant: 'blue',
+          })}
+        />,
+      );
+      const textbox = screen.getByRole('textbox');
+      paste(textbox, 'c'.repeat(250));
+
+      const token = textbox.querySelector('[data-astryx-token]');
+      expect(token).toBeInTheDocument();
+      expect(token).toHaveTextContent('Pasted snippet');
+      expect(token?.querySelector('.astryx-badge')).not.toHaveAttribute(
+        'aria-describedby',
+      );
+    });
+
+    it('renders the default token as the expandable chip below 200 characters when the threshold is lower', () => {
+      render(<PasteComposer threshold={50} />);
+      const textbox = screen.getByRole('textbox');
+      paste(textbox, 'd'.repeat(100));
+
+      // The pasted-text chip's badge is described by its preview card.
+      const badge = textbox.querySelector('[data-astryx-token] .astryx-badge');
+      expect(badge).toHaveTextContent('100 chars');
+      expect(badge).toHaveAttribute('aria-describedby');
+    });
+
+    it('renders a long token inserted through the handle as its own badge', () => {
+      const handleRef = createRef<ChatComposerInputHandle>();
+      render(<ChatComposerInput handleRef={handleRef} />);
+      act(() => {
+        handleRef.current!.insertToken({
+          value: 'e'.repeat(250),
+          label: 'Long reference',
+          variant: 'neutral',
+        });
+      });
+      const token = screen
+        .getByRole('textbox')
+        .querySelector('[data-astryx-token]');
+      expect(token).toHaveTextContent('Long reference');
+      expect(token?.querySelector('.astryx-badge')).not.toHaveAttribute(
+        'aria-describedby',
+      );
     });
   });
 
