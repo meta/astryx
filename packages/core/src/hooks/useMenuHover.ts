@@ -34,7 +34,11 @@ import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
 import {focusForLastInput} from '../utils/focusReturn';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {
+  holdMouseMoves,
+  isMouseMove,
+  subscribeInput,
+} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 
 const DEFAULT_CLICK_GUARD_MS = 500;
@@ -569,7 +573,10 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
       if (rect.width <= 0 || rect.height <= 0) {
         return;
       }
-      const doc = menu.ownerDocument;
+      const view = menu.ownerDocument.defaultView;
+      if (view == null) {
+        return;
+      }
       isInside = point => isPointInSafeTriangle(point, apex, rect);
       isTracking = true;
       lastPoint = apex;
@@ -584,10 +591,11 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
         safeTriangleCleanupRef.current?.();
         safeTriangleCleanupRef.current = null;
       };
-      doc.addEventListener('pointermove', onPointerMove, true);
-      safeTriangleCleanupRef.current = () => {
-        doc.removeEventListener('pointermove', onPointerMove, true);
-      };
+      safeTriangleCleanupRef.current = subscribeInput(
+        view,
+        'pointermove',
+        onPointerMove,
+      );
     },
     [clearTimeouts, hide, hideDelay, isOpen, menuRef, flyoutRef],
   );

@@ -15,6 +15,30 @@ import {render, screen, act, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {TopNavMenu} from '../TopNav/TopNavMenu';
 import {isPointInSafeTriangle, useMenuHover} from './useMenuHover';
+import type * as InputStream from '../utils/inputStream';
+
+// The live `pointermove` subscriptions made through the shared input stream.
+const pointerMoveSubscribers = vi.hoisted(() => new Set<unknown>());
+vi.mock('../utils/inputStream', async importOriginal => {
+  const actual = await importOriginal<typeof InputStream>();
+  const subscribeInput: typeof actual.subscribeInput = (
+    view,
+    type,
+    listener,
+    options,
+  ) => {
+    const stop = actual.subscribeInput(view, type, listener, options);
+    if (type !== 'pointermove') {
+      return stop;
+    }
+    pointerMoveSubscribers.add(listener);
+    return () => {
+      pointerMoveSubscribers.delete(listener);
+      stop();
+    };
+  };
+  return {...actual, subscribeInput};
+});
 
 const items = [
   {title: 'Analytics', description: 'Track user behavior', href: '/analytics'},
@@ -681,30 +705,39 @@ describe('useMenuHover — the click guard and its consumers', () => {
     vi.useRealTimers();
   });
 
-  it('leaves no document pointermove listener behind after a close', async () => {
-    // Every consumer of this hook now gets triangle tracking, which attaches
-    // a document-level listener on leave. One surviving a close would run
-    // for the life of the page.
+  it('tracks the pointer after a leave and unsubscribes once it closes', async () => {
+    // Every consumer of this hook gets triangle tracking, which subscribes to
+    // the document's pointer moves on leave. A subscription that survives a
+    // close would run for the life of the page.
     vi.useFakeTimers({shouldAdvanceTime: true});
     const user = userEvent.setup({advanceTimers: vi.advanceTimersByTime});
-    const add = vi.spyOn(document, 'addEventListener');
-    const remove = vi.spyOn(document, 'removeEventListener');
     const trigger = renderMenu();
 
     await user.hover(trigger);
     act(() => {
       vi.advanceTimersByTime(300);
     });
-    fireEvent.mouseLeave(trigger, {clientX: 10, clientY: 10});
+    // jsdom has no layout, and tracking needs a menu with a size.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(300, 0, 200, 200),
+    );
+    const before = pointerMoveSubscribers.size;
+    fireEvent.mouseLeave(trigger, {clientX: 250, clientY: 100});
+    expect(pointerMoveSubscribers.size).toBe(before + 1);
+
+    // A pointer resting inside the triangle holds the menu open.
     act(() => {
       vi.advanceTimersByTime(500);
     });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
 
-    const attached = add.mock.calls.filter(([type]) => type === 'pointermove');
-    const detached = remove.mock.calls.filter(
-      ([type]) => type === 'pointermove',
-    );
-    expect(detached.length).toBeGreaterThanOrEqual(attached.length);
+    // The first move outside it ends the tracking and lets the delay run out.
+    fireEvent.pointerMove(document, {clientX: 250, clientY: 500});
+    expect(pointerMoveSubscribers.size).toBe(before);
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     vi.useRealTimers();
   });
 });
