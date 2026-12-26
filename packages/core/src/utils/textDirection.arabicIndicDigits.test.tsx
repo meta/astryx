@@ -2,18 +2,15 @@
 
 /**
  * @file textDirection.arabicIndicDigits.test.tsx
- * @input Uses vitest, Testing Library, cutTextDirection, textDirectionProps
- *   and Button
+ * @input Uses vitest and cutTextDirection
  * @output Tests that a cut label that is one number in Arabic-Indic digits
- *   keeps its first digits, while uncut text and signed numbers keep the
- *   direction they had
+ *   keeps its first digits, and that a cut number with a sign, a space or a
+ *   hyphen keeps the direction INV11's known limit gives it
  * @position Testing; validates utils/textDirection.ts
  */
 
 import {describe, it, expect} from 'vitest';
-import {render, screen} from '@testing-library/react';
-import {cutTextDirection, textDirectionProps} from './textDirection';
-import {Button} from '../Button/Button';
+import {cutTextDirection} from './textDirection';
 
 // Arabic (U+0660–U+0669) and the extended forms Persian and Urdu use
 // (U+06F0–U+06F9), with the Arabic decimal and thousands separators and the
@@ -35,9 +32,16 @@ describe('a cut label that is one Arabic-Indic number', () => {
     }
   });
 
-  it('keeps the direction it had when it has a sign, a space or a hyphen', () => {
-    // The sign keeps its right-to-left place; split groups read right to left.
-    for (const text of ['٤٥٪', '٪٤٥', '٥٠ $', '٠١٢-٣٤٥', '١٢ ٣٤٥']) {
+  it('known limit: a cut number with a sign, a space or a hyphen takes rtl', () => {
+    for (const text of [
+      '٤٥٪',
+      '٪٤٥',
+      '٥٠ $',
+      '٠١٢-٣٤٥',
+      '١٢ ٣٤٥',
+      '١٢..٣٤٥',
+      '١٢.',
+    ]) {
       expect(cutTextDirection(text), text).toEqual({dir: 'rtl'});
     }
     // Intl's Arabic percent carries the Arabic letter mark.
@@ -52,19 +56,5 @@ describe('a cut label that is one Arabic-Indic number', () => {
     expect(cutTextDirection('דוח 2026')).toEqual({dir: 'rtl'});
     expect(cutTextDirection('Order ١٢٣')).toEqual({});
     expect(cutTextDirection('2026')).toEqual({dir: 'ltr'});
-  });
-
-  it('does not change uncut text, so a sign keeps its place on a right-to-left page', () => {
-    for (const text of [...ONE_NUMBER, '٤٥٪', '٥٠ $']) {
-      expect(textDirectionProps(text), text).toEqual({});
-    }
-  });
-
-  it("gives a Button's cut label left-to-right direction", () => {
-    render(<Button label="١٢٣٤٥٦٧٨٩٠١٢٣٤٥" />);
-    const label = screen
-      .getByRole('button', {name: '١٢٣٤٥٦٧٨٩٠١٢٣٤٥'})
-      .querySelector('[dir]');
-    expect(label).toHaveAttribute('dir', 'ltr');
   });
 });

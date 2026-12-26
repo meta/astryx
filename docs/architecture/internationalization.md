@@ -385,7 +385,8 @@ for all 31 shipped locales plus `pseudo`.
   `cutTextDirection` gives `ltr` to a label that is one number (Arabic-Indic or
   extended Arabic-Indic digits joined only by `٫ ٬ . , / :`), so a cut number
   keeps its first digits. A known limit: a cut number with a sign, a space or a
-  hyphen is cut like other text. Text that mixes
+  hyphen is cut like other text, so its Arabic digits and signs give it `rtl`.
+  Text that mixes
   both scripts takes no direction and follows the page. A known limit: a
   mixed label led by the other script than the page's is cut at its start.
 - **INV12 — Locale and direction are related but distinct.** The provider derives
