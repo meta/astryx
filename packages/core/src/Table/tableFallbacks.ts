@@ -1,0 +1,126 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file tableFallbacks.ts
+ * @input Plugins that the fallback hooks return
+ * @output The fallbacks Table renders
+ * @position Internal Table module. The declarations are private to the
+ *   fallback hooks: a custom plugin cannot declare one, and `TablePlugin` does
+ *   not change. Each declaration carries its own presentation, so a Table
+ *   without the hooks loads none of it.
+ */
+
+import type {ComponentType, ReactNode} from 'react';
+import {sharedKey} from '../utils/sharedRealm';
+import type {TableColumnLayout} from './tableColumnWindowing';
+import type {
+  TableCellComponentProps,
+  TableColumn,
+  TablePlugin,
+  TableRowComponentProps,
+} from './types';
+
+/** What Table hands the fallbacks' status component. */
+export interface TableFallbackStatusProps {
+  readonly mode: 'data' | 'children';
+  /** The Table's fallbacks. */
+  readonly set: ResolvedTableFallbackSet;
+  /** Whether an incremental-loading command is busy. */
+  readonly isOwnedElsewhere: boolean;
+}
+
+/** What every fallback declaration carries. */
+interface TableFallbackBase {
+  /**
+   * Renders nothing: warns in development that Table ignores a fallback
+   * plugin, and announces the loading fallback's busy starts.
+   */
+  readonly Status: ComponentType<TableFallbackStatusProps>;
+  /**
+   * Resolves the fallbacks of a plugin list whose first declaration this is.
+   * It loads with the fallback hooks, not with Table.
+   */
+  readonly resolve: (
+    plugins: ReadonlyArray<object>,
+  ) => ResolvedTableFallbackSet;
+}
+
+/** What Table hands the loading fallback to build its placeholder rows. */
+export type TablePlaceholderRowsArgs = readonly [
+  columns: ReadonlyArray<TableColumn<Record<string, unknown>>>,
+  /** Mounted columns and spacers, only while columns window. */
+  columnLayout: TableColumnLayout | undefined,
+  RowComponent: ComponentType<TableRowComponentProps>,
+  CellComponent: ComponentType<TableCellComponentProps>,
+];
+
+/** Placeholder rows while the Table loads with no rows. */
+export interface TableLoadingFallback extends TableFallbackBase {
+  readonly kind: 'loading';
+  readonly isLoading: boolean;
+  readonly placeholderRowCount: number;
+  /** The placeholder rows, one placeholder cell per mounted column. */
+  readonly renderPlaceholderRows: (
+    ...args: TablePlaceholderRowsArgs
+  ) => ReactNode;
+}
+
+export type TableFallback = TableLoadingFallback;
+
+/** The first declaration of each kind, in plugin order. */
+export type ResolvedTableFallbacks = {
+  readonly [Kind in TableFallback['kind']]?: Extract<
+    TableFallback,
+    {kind: Kind}
+  >;
+};
+
+// A registered key, so a swizzled Table reads a fallback the package's hook
+// declares, and the package reads a copy's. A fallback plugin carries no
+// transforms, only this declaration.
+const TABLE_FALLBACK = sharedKey('table/fallback', 1);
+
+/** A plugin that only declares `fallback`. Only the fallback hooks call this. */
+export function declareTableFallback<T extends Record<string, unknown>>(
+  fallback: TableFallback,
+): TablePlugin<T> {
+  return Object.freeze({[TABLE_FALLBACK]: fallback});
+}
+
+/** The fallback `plugin` declares, if any. */
+export function readTableFallback(plugin: object): TableFallback | undefined {
+  return (plugin as {readonly [TABLE_FALLBACK]?: TableFallback})[
+    TABLE_FALLBACK
+  ];
+}
+
+/** The fallbacks of one Table's plugins. */
+export interface ResolvedTableFallbackSet {
+  /** The first declaration of each kind, in plugin order. */
+  readonly fallbacks: ResolvedTableFallbacks;
+  /** Every declaration, in plugin order; Table ignores a later one. */
+  readonly declared: ReadonlyArray<TableFallback>;
+  /** The first declaration's status component. */
+  readonly Status: ComponentType<TableFallbackStatusProps>;
+  /**
+   * The plugins that declare no fallback, in order, as an array that keeps
+   * its identity while its plugins do.
+   */
+  readonly plugins: ReadonlyArray<object>;
+}
+
+/**
+ * The fallbacks `plugins` declare, or null when none declares one. The first
+ * declaration resolves them.
+ */
+export function resolveTableFallbacks(
+  plugins: ReadonlyArray<object>,
+): ResolvedTableFallbackSet | null {
+  for (const plugin of plugins) {
+    const fallback = readTableFallback(plugin);
+    if (fallback != null) {
+      return fallback.resolve(plugins);
+    }
+  }
+  return null;
+}

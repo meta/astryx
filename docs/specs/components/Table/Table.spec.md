@@ -20,6 +20,7 @@ verified_by:
     packages/core/src/Table/__tests__/Table.a11y.chromium.spec.ts,
     packages/core/src/Table/Table.perf.test.tsx,
     packages/core/src/Table/TableRowContext.test.tsx,
+    packages/core/src/Table/TableFallbacks.test.tsx,
     packages/core/src/Table/plugins/rowIndex/useTableRowIndex.test.tsx,
     packages/core/src/Table/plugins/selection/useTableSelection.test.tsx,
     packages/core/src/Table/plugins/selection/useTableSelection.single.test.tsx,

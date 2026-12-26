@@ -4266,6 +4266,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-loading-state-orders-loading",
+      "path": "examples/use-table-loading-state/orders-loading",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-row-expansion-order-details",
       "path": "examples/use-table-row-expansion/order-details",
       "aliases": [
@@ -4882,6 +4887,11 @@
     {
       "name": "hook-use-table-infinite-scroll",
       "path": "hooks/use-table-infinite-scroll",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-loading-state",
+      "path": "hooks/use-table-loading-state",
       "aliases": []
     },
     {
