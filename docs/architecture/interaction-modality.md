@@ -14,6 +14,7 @@ applies_to:
     packages/core/src/utils/interactionModality.ts,
     packages/core/src/utils/focusOutline.stylex.ts,
     packages/core/src/privateAttributes/focusOwner.stylex.ts,
+    packages/core/src/privateAttributes/focusOverlay.stylex.ts,
     packages/core/src/hooks/useFocusReturnVisibility.ts,
     packages/core/src/hooks/useIndicatorFocusRing.tsx,
     packages/core/src/Layer/useTouchTrigger.ts,
@@ -342,6 +343,7 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 - `privateAttributes/focusOwner.stylex.ts` — owns the private focus-owner attribute, its
   selector, and the one shared wrapper ring for INV3's primary-control owners;
   it is not exported from the package.
+- `privateAttributes/focusOverlay.stylex.ts` — draws the shared focus ring for an element's own keyboard focus as an overlay above its content, inset by the ring's width, so a child on its own layer, such as a bottom sheet's handle bar, can't cover it (`component:BottomSheet` AR6); a ring owner under the shared focus-outline lint; not exported.
 - `hooks/useFocusReturnVisibility.ts` — applies last-input visibility when focus
   returns from adaptive surfaces.
 - `hooks/useIndicatorFocusRing.tsx` — lets the semantic owner guarantee paint on

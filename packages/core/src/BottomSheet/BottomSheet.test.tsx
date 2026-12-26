@@ -447,6 +447,25 @@ describe('BottomSheet', () => {
     expect(screen.getByText('Sheet content')).toBeInTheDocument();
   });
 
+  it("calls a caller's onFocus once when the panel takes focus", () => {
+    const onFocus = vi.fn();
+    render(
+      <BottomSheet
+        isOpen
+        onOpenChange={() => {}}
+        label="Filters"
+        data-testid="filters-panel"
+        onFocus={onFocus}>
+        Content
+      </BottomSheet>,
+    );
+    onFocus.mockClear();
+    const panel = screen.getByTestId('filters-panel');
+    panel.blur();
+    act(() => panel.focus());
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards DOM props and refs to the visual panel, not the dialog host', () => {
     const panelRef = createRef<HTMLDivElement>();
     const onClick = vi.fn();
