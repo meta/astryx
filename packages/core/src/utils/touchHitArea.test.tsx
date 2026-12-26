@@ -918,6 +918,59 @@ describe('at a tap', () => {
       expect(isGivenAway).toBe(false);
     });
 
+    it('drops a tap on a disabled link that takes no pointer events, as a tap there does without the band', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <a
+          href="#b"
+          id="b"
+          aria-disabled="true"
+          style={{pointerEvents: 'none'}}>
+          Details
+        </a>,
+      );
+      expect(isGivenAway).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+    });
+
+    it('drops a tap on a disabled control that the browser does not list under the finger', () => {
+      const onA = vi.fn();
+      render(
+        <div data-testid="container">
+          <Host id="a" onClick={onA} />
+          <a
+            href="#b"
+            id="b"
+            aria-disabled="true"
+            style={{pointerEvents: 'none'}}>
+            Details
+          </a>
+        </div>,
+      );
+      const a = document.getElementById('a') as HTMLElement;
+      const b = document.getElementById('b') as HTMLElement;
+      a.getBoundingClientRect = () => rect(100, 100, 24, 24);
+      b.getBoundingClientRect = () => rect(128, 100, 60, 24);
+      elementsAtPoint = [a, screen.getByTestId('container'), document.body];
+      expect(tap(a, 130)).toBe(true);
+      expect(onA).not.toHaveBeenCalled();
+    });
+
+    it('lets the control act in empty space nearer a disabled link that takes no pointer events', () => {
+      const {isGivenAway, onA} = tapBeside(
+        <a
+          href="#b"
+          id="b"
+          aria-disabled="true"
+          style={{pointerEvents: 'none'}}>
+          Details
+        </a>,
+        () => {},
+        132,
+      );
+      expect(isGivenAway).toBe(false);
+      expect(onA).toHaveBeenCalledTimes(1);
+    });
+
     it('lets the control act beside a neighbour that checkVisibility calls hidden', () => {
       const checkVisibility = vi.fn(() => false);
       const {isGivenAway} = tapBeside(link, b =>

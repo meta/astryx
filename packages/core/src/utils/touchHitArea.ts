@@ -129,6 +129,33 @@ function takesTaps(element: Element): boolean {
   return true;
 }
 
+const DISABLED = ':disabled, [aria-disabled="true"]';
+
+/**
+ * Whether the finger is on the visible box of a disabled control in
+ * `container` that the browser does not hit-test, such as a disabled Link,
+ * Item row or Token (`pointer-events: none`). A tap there does nothing
+ * without the band, so the band does not take it.
+ */
+function isOnUnseenDisabledBox(
+  container: Element,
+  host: Element,
+  x: number,
+  y: number,
+): boolean {
+  for (const element of container.querySelectorAll(DISABLED)) {
+    if (
+      !containsAlongFlatTree(element, host) &&
+      !containsAlongFlatTree(host, element) &&
+      distanceTo(shownBy(element).getBoundingClientRect(), x, y) === 0 &&
+      (element.checkVisibility?.({checkVisibilityCSS: true}) ?? true)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The node an event started on, inside any shadow root it left. */
 function originOf(event: Event): EventTarget | null {
   return event.composedPath?.()[0] ?? event.target;
@@ -137,10 +164,11 @@ function originOf(event: Event): EventTarget | null {
 /**
  * Where a tap on `host`'s band at (x, y) goes, or null for the host: a visible
  * box under the finger, else the nearest box in empty space, of a target that
- * takes taps. False when the finger is on the visible box of a natively
- * disabled control: that tap does nothing, as it does without the band. It
- * sees only what the browser hit-tests, so a control with
- * `pointer-events: none` is not seen. It reads boxes only when the finger
+ * takes taps. False when the finger is on the visible box of a disabled
+ * control: that tap does nothing, as it does without the band. Besides what
+ * the browser hit-tests, it reads the disabled controls in the host's
+ * container, which a disabled Link, Item row or Token hides from hit-testing
+ * with `pointer-events: none`. It reads boxes only when the finger
  * is outside the host's box. It stops at the host's container: what paints
  * below it, such as the page under a layer, is not beside it. All its reads
  * share one layout flush. Inside a shadow root it reads that root's own list.
@@ -156,6 +184,7 @@ export function targetUnderFinger(
     return null;
   }
   let nearest: HTMLElement | SVGElement | null = null;
+  let container: Element | null = null;
   // Inside a shadow root, its own list holds the shadow tree's elements.
   const root = host.getRootNode();
   const tree = root instanceof ShadowRoot ? root : host.ownerDocument;
@@ -164,6 +193,7 @@ export function targetUnderFinger(
       continue;
     }
     if (containsAlongFlatTree(element, host)) {
+      container = element;
       break;
     }
     // The browser also lists an element whose band, not its box, is under
@@ -207,6 +237,9 @@ export function targetUnderFinger(
       nearest = target as HTMLElement | SVGElement;
       nearestDistance = distance;
     }
+  }
+  if (container != null && isOnUnseenDisabledBox(container, host, x, y)) {
+    return false;
   }
   return nearest;
 }
