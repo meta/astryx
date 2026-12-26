@@ -45,30 +45,26 @@ const STRONG_RTL = new RegExp(
  * The characters the scan passes over: Bidi_Class `AN`, `EN`, `ET` and
  * `ON`, none of which decides a direction. Most are the right-to-left
  * scripts' own, and the digits that are weak everywhere are here too: the
- * ASCII, fullwidth and mathematical ones are `EN`. They are two sets because
- * Core's `hasStrongRightToLeft` reads only the first, so a page that asks
- * only that loads only it.
+ * ASCII, fullwidth and mathematical ones are `EN`.
  *
- * `ARABIC_WEAK` is the Arabic script's own: its digits, the number signs
- * before them, and the currency, per-cent and separator marks beside them.
+ * The first group is the Arabic script's own: its digits, the number signs
+ * before them, and the currency and per-cent marks beside them.
  *
- * `WEAK_NUMBER_OR_NEUTRAL` holds the rest. Beyond the weak-everywhere digits,
- * they sit inside the two supplementary ranges above, which are drawn around
- * whole planes and so sweep up every digit and mark those scripts carry as
- * well as their letters: the Phoenician word separator, Avestan punctuation,
- * the Hanifi Rohingya, Garay, Yezidi and Rumi digits, a Garay mark, and the
- * Arabic mathematical operators. Each one is verified against the browser's
- * own implementation of the algorithm in firstStrongDirection.test.ts.
+ * The rest sit inside the two supplementary ranges above, which are drawn
+ * around whole planes and so sweep up every digit and mark those scripts
+ * carry as well as their letters: the Phoenician word separator, Avestan
+ * punctuation, the Hanifi Rohingya, Garay, Yezidi and Rumi digits, a Garay
+ * mark, and the Arabic mathematical operators. Each one is verified against
+ * the browser's own implementation of the algorithm in
+ * firstStrongDirection.test.ts.
  *
  * Membership here is about Bidi_Class, never about looking like a number.
  * The Indic Siyaq and Ottoman Siyaq numerals sit beside Rumi and are
  * Bidi_Class `AL`, so they stay strong; NKo and Adlam digits are `R`, so
  * they do too.
  */
-const ARABIC_WEAK =
-  /[\u0600-\u0605\u0609\u060A\u0660-\u066C\u06DD\u06F0-\u06F9\u0890\u0891\u08E2]/;
 const WEAK_NUMBER_OR_NEUTRAL =
-  /[0-9\uFF10-\uFF19\u{1091F}\u{10B39}-\u{10B3F}\u{10D30}-\u{10D39}\u{10D40}-\u{10D49}\u{10D6E}\u{10E60}-\u{10E7E}\u{10ED0}-\u{10ED8}\u{1CCF0}-\u{1CCF9}\u{1D7CE}-\u{1D7FF}\u{1EEF0}\u{1EEF1}\u{1FBF0}-\u{1FBF9}]/u;
+  /[0-9\u0600-\u0605\u0609\u060A\u0660-\u0669\u066A-\u066C\u06DD\u06F0-\u06F9\u0890\u0891\u08E2\uFF10-\uFF19\u{1091F}\u{10B39}-\u{10B3F}\u{10D30}-\u{10D39}\u{10D40}-\u{10D49}\u{10D6E}\u{10E60}-\u{10E7E}\u{10ED0}-\u{10ED8}\u{1CCF0}-\u{1CCF9}\u{1D7CE}-\u{1D7FF}\u{1EEF0}\u{1EEF1}\u{1FBF0}-\u{1FBF9}]/u;
 
 /**
  * Bidi_Class `L`: every other letter, the letter numbers (`\p{Letter}` does
@@ -100,7 +96,6 @@ export function firstStrongDirection(text: string): 'ltr' | 'rtl' | null {
   for (const character of text) {
     if (
       COMBINING_MARK.test(character) ||
-      ARABIC_WEAK.test(character) ||
       WEAK_NUMBER_OR_NEUTRAL.test(character)
     ) {
       continue;

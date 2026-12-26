@@ -2,83 +2,68 @@
 
 /**
  * @file textDirection.arabicIndicDigits.test.tsx
- * @input Uses vitest, Testing Library, hasStrongRightToLeft,
- *   cutTextDirection, textDirectionProps and Button
- * @output Tests that a number in Arabic-Indic digits counts as no
- *   right-to-left letter, so a cut label keeps the number's first digits
- * @position Testing; validates i18n/firstStrongDirection.ts and
- *   utils/textDirection.ts
+ * @input Uses vitest, Testing Library, cutTextDirection, textDirectionProps
+ *   and Button
+ * @output Tests that a cut label that is one number in Arabic-Indic digits
+ *   keeps its first digits, while uncut text and signed numbers keep the
+ *   direction they had
+ * @position Testing; validates utils/textDirection.ts
  */
 
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
-import {hasStrongRightToLeft} from '../i18n/firstStrongDirection';
 import {cutTextDirection, textDirectionProps} from './textDirection';
 import {Button} from '../Button/Button';
 
-// Arabic (U+0660–U+0669) and the Persian and Urdu extended forms
-// (U+06F0–U+06F9). Persian and Urdu share one digit block.
-const ARABIC_NUMBER = '١٢٣٤٥٦٧٨٩٠';
-const PERSIAN_NUMBER = '۱۲۳۴۵۶۷۸۹۰';
-const URDU_NUMBER = '۲۰۲۶';
-// Arabic thousands and decimal separators, and the Arabic per-cent sign.
-const ARABIC_AMOUNT = '١٬٢٣٤٫٥٠';
-const ARABIC_PERCENT = '٤٥٪';
+// Arabic (U+0660–U+0669) and the extended forms Persian and Urdu use
+// (U+06F0–U+06F9), with the Arabic decimal and thousands separators and the
+// date and time separators that keep one number run.
+const ONE_NUMBER = [
+  '١٢٣٤٥٦٧٨٩٠',
+  '۱۲۳۴۵۶۷۸۹۰',
+  '۲۰۲۶',
+  '١٬٢٣٤٫٥٠',
+  '١٢,٣٤٥.٦',
+  '٢٠٢٦/١٢/٢٦',
+  '١٢:٣٠',
+];
 
-describe('a number in Arabic-Indic digits', () => {
-  it('holds no strong right-to-left character', () => {
-    for (const text of [
-      ARABIC_NUMBER,
-      PERSIAN_NUMBER,
-      URDU_NUMBER,
-      ARABIC_AMOUNT,
-      ARABIC_PERCENT,
-    ]) {
-      expect(hasStrongRightToLeft(text), text).toBe(false);
-    }
-  });
-
-  it('still counts a right-to-left letter or mark beside the digits', () => {
-    expect(hasStrongRightToLeft('الفصل ١٢')).toBe(true);
-    expect(hasStrongRightToLeft('صفحه ۱۲')).toBe(true);
-    expect(hasStrongRightToLeft('صفحہ ۱۲')).toBe(true);
-    expect(hasStrongRightToLeft('פרק 12')).toBe(true);
-    // The Arabic letter mark that Intl puts beside a signed Arabic number.
-    expect(hasStrongRightToLeft('\u061C-١٢')).toBe(true);
-  });
-
+describe('a cut label that is one Arabic-Indic number', () => {
   it('cuts at its end on either page, so its first digits stay visible', () => {
-    for (const text of [
-      ARABIC_NUMBER,
-      PERSIAN_NUMBER,
-      URDU_NUMBER,
-      ARABIC_AMOUNT,
-      ARABIC_PERCENT,
-    ]) {
+    for (const text of ONE_NUMBER) {
       expect(cutTextDirection(text), text).toEqual({dir: 'ltr'});
     }
-    expect(cutTextDirection(`Order ${ARABIC_NUMBER}`)).toEqual({dir: 'ltr'});
   });
 
-  it('leaves a right-to-left word, with or without digits, cut as before', () => {
+  it('keeps the direction it had when it has a sign, a space or a hyphen', () => {
+    // The sign keeps its right-to-left place; split groups read right to left.
+    for (const text of ['٤٥٪', '٪٤٥', '٥٠ $', '٠١٢-٣٤٥', '١٢ ٣٤٥']) {
+      expect(cutTextDirection(text), text).toEqual({dir: 'rtl'});
+    }
+    // Intl's Arabic percent carries the Arabic letter mark.
+    expect(cutTextDirection('٤٥٪\u061C')).toEqual({dir: 'rtl'});
+  });
+
+  it('leaves right-to-left words and mixed labels cut as before', () => {
     expect(cutTextDirection('تقرير شهري')).toEqual({dir: 'rtl'});
     expect(cutTextDirection('الفصل ١٢')).toEqual({dir: 'rtl'});
     expect(cutTextDirection('گزارش ۱۴۰۳')).toEqual({dir: 'rtl'});
     expect(cutTextDirection('رپورٹ ۲۰۲۶')).toEqual({dir: 'rtl'});
     expect(cutTextDirection('דוח 2026')).toEqual({dir: 'rtl'});
-    expect(cutTextDirection('Invoice فاتورة ١٢')).toEqual({});
+    expect(cutTextDirection('Order ١٢٣')).toEqual({});
+    expect(cutTextDirection('2026')).toEqual({dir: 'ltr'});
   });
 
-  it('lays out left to right as plain text, as a number in European digits does', () => {
-    expect(textDirectionProps(ARABIC_NUMBER)).toEqual({dir: 'ltr'});
-    expect(textDirectionProps('2026')).toEqual({dir: 'ltr'});
-    expect(textDirectionProps('الفصل ١٢')).toEqual({});
+  it('does not change uncut text, so a sign keeps its place on a right-to-left page', () => {
+    for (const text of [...ONE_NUMBER, '٤٥٪', '٥٠ $']) {
+      expect(textDirectionProps(text), text).toEqual({});
+    }
   });
 
   it("gives a Button's cut label left-to-right direction", () => {
-    render(<Button label={ARABIC_NUMBER} />);
+    render(<Button label="١٢٣٤٥٦٧٨٩٠١٢٣٤٥" />);
     const label = screen
-      .getByRole('button', {name: ARABIC_NUMBER})
+      .getByRole('button', {name: '١٢٣٤٥٦٧٨٩٠١٢٣٤٥'})
       .querySelector('[dir]');
     expect(label).toHaveAttribute('dir', 'ltr');
   });
