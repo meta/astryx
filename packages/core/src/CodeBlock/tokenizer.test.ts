@@ -83,6 +83,19 @@ describe('tokenize', () => {
     expect(result.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('reads an unquoted CSS url() as a string, not a comment', () => {
+    const code = 'a { background: url(https://x.com/a.png); color: red; } // c';
+    const tokens = tokenize(code, 'scss')[0].map(t => [
+      t.type,
+      code.slice(t.start, t.end),
+    ]);
+    expect(tokens).toContainEqual(['string', 'https://x.com/a.png']);
+    expect(tokens).toContainEqual(['property', 'color']);
+    expect(tokens.filter(([type]) => type === 'comment')).toEqual([
+      ['comment', '// c'],
+    ]);
+  });
+
   it('tokenizes CSS properties', () => {
     const code = 'color: red;';
     const result = tokenize(code, 'css');
