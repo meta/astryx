@@ -82,6 +82,33 @@ describe('ChatComposerDrawer', () => {
     expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
   });
 
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('a held %s toggles the drawer once', (_name, key) => {
+    const onCollapsedChange = vi.fn();
+    render(
+      <ChatComposerDrawer
+        count={2}
+        label="Attachments"
+        onCollapsedChange={onCollapsedChange}>
+        <span>Drawer content</span>
+      </ChatComposerDrawer>,
+    );
+
+    const toggle = screen.getByRole('button', {name: /Attachments/});
+    fireEvent.keyDown(toggle, {key});
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    // fireEvent returns false when the default action was prevented.
+    expect(fireEvent.keyDown(toggle, {key, repeat: true})).toBe(false);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(onCollapsedChange).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(toggle, {key});
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('preserves the Badge and label as the default collapsed summary', () => {
     const {container} = render(
       <ChatComposerDrawer count={3} label="Attachments" defaultIsCollapsed>

@@ -460,4 +460,44 @@ describe('ChatToolCalls', () => {
     const shared = [...listClasses].filter(c => innerClasses.has(c));
     expect(shared.length).toBeGreaterThanOrEqual(2);
   });
+
+  describe.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('a held %s', (_name, key) => {
+    const expectOneToggle = (button: HTMLElement) => {
+      fireEvent.keyDown(button, {key});
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+
+      // fireEvent returns false when the default action was prevented.
+      expect(fireEvent.keyDown(button, {key, repeat: true})).toBe(false);
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+
+      fireEvent.keyDown(button, {key});
+      expect(button).toHaveAttribute('aria-expanded', 'false');
+    };
+
+    it('toggles the group once', () => {
+      render(
+        <ChatToolCalls
+          calls={[
+            {name: 'bash', status: 'complete'},
+            {name: 'read', status: 'complete'},
+          ]}
+        />,
+      );
+      expectOneToggle(screen.getByRole('button'));
+    });
+
+    it("toggles a call row's detail once", () => {
+      render(
+        <ChatToolCalls
+          calls={[
+            {name: 'bash', status: 'complete', resultDetail: <span>Out</span>},
+          ]}
+        />,
+      );
+      expectOneToggle(screen.getByRole('button'));
+    });
+  });
 });
