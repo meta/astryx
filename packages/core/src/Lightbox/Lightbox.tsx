@@ -1476,6 +1476,10 @@ export function Lightbox({
   const pointerTypeRef = useRef('');
   // Where the last press on the media started, which a click does not carry.
   const pressPointRef = useRef<{x: number; y: number} | null>(null);
+  // Whether the press began in custom content. Its drags stay its own, so a
+  // press that began there never closes the viewer, as a dialog's backdrop
+  // press must begin and end on the backdrop.
+  const pressInCustomContentRef = useRef(false);
   // The stage fills the viewer. A finger's tap on it beside the media closes
   // on a tap of its own: the zoom stage's, or the backdrop tap without zoom.
   // A mouse's or a pen's click closes only outside the media
@@ -1917,6 +1921,14 @@ export function Lightbox({
       return !isOnPhotoRows && !isOnCaption && !isOnBand;
     };
     const press = pressPointRef.current;
+    if (media === customContentRef.current) {
+      // Custom content: only a press that begins and ends beside it closes.
+      return (
+        press != null &&
+        isOutside(press) &&
+        isOutside({x: e.clientX, y: e.clientY})
+      );
+    }
     return (
       isOutside({x: e.clientX, y: e.clientY}) ||
       (press != null && isOutside(press))
@@ -1926,6 +1938,9 @@ export function Lightbox({
     (e: ReactMouseEvent<HTMLDialogElement>) => {
       if (didDragRef.current) {
         didDragRef.current = false;
+        return;
+      }
+      if (pressInCustomContentRef.current || isInCustomContent(e.target)) {
         return;
       }
       const isMediaClose =
@@ -1938,7 +1953,7 @@ export function Lightbox({
         handleClose();
       }
     },
-    [handleClose, isClickOutsideMedia],
+    [handleClose, isClickOutsideMedia, isInCustomContent],
   );
 
   const isZoomTarget = hasZoom && isImage;
@@ -2478,7 +2493,7 @@ export function Lightbox({
       }}
       aria-label={
         isCustomItem(currentItem)
-          ? currentItem.label
+          ? currentItem.label || t('@astryx.lightbox.mediaViewer')
           : currentItem.alt || t('@astryx.lightbox.mediaViewer')
       }
       aria-describedby={
@@ -2521,6 +2536,7 @@ export function Lightbox({
                 onPointerDown={e => {
                   pointerTypeRef.current = e.pointerType;
                   pressPointRef.current = {x: e.clientX, y: e.clientY};
+                  pressInCustomContentRef.current = isInCustomContent(e.target);
                   const isOnStage =
                     e.target instanceof Node &&
                     imageWrapperRef.current?.contains(e.target) === true;

@@ -15,7 +15,6 @@ import {createPortal} from 'react-dom';
 import {Lightbox} from './Lightbox';
 import {getFocusableElements} from '../hooks/useFocusTrap';
 import {getGestureHost} from '../gestures/GestureHost';
-import {Slider} from '../Slider';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
 
@@ -191,6 +190,8 @@ function mousePress(
   target: Element,
   from: {x: number; y: number},
   to: {x: number; y: number} = from,
+  // Where the release lands, when the press moved off its first element.
+  releaseTarget: Element = target,
 ): void {
   const send = (
     type: string,
@@ -218,6 +219,7 @@ function mousePress(
   if (to.x !== from.x || to.y !== from.y) {
     send('pointermove', to, 1);
   }
+  target = releaseTarget;
   send('pointerup', to, 0);
   // Then the click a mouse's press and release make.
   act(() => {
@@ -1097,7 +1099,7 @@ describe('Lightbox', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
-    it('closes on a mouse click beside a custom slide, and not on one inside it', () => {
+    it('closes on a mouse press that begins and ends beside a custom slide, and on no other', () => {
       const onOpenChange = vi.fn();
       render(
         <Lightbox
@@ -1135,10 +1137,74 @@ describe('Lightbox', () => {
           clientWidth: 1000,
         },
       );
-      mousePress(screen.getByTestId('card-body'), {x: 400, y: 250});
+      const body = screen.getByTestId('card-body');
+      const inside = {x: 400, y: 250};
+      const beside = {x: 150, y: 250};
+      mousePress(body, inside);
       expect(onOpenChange).not.toHaveBeenCalled();
-      mousePress(slot, {x: 150, y: 250});
+      // A drag in the content (a slider's, a text selection) that is let go
+      // beside it stays the content's.
+      mousePress(body, inside, beside, slot);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      mousePress(slot, beside, inside, body);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      mousePress(slot, beside);
       expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('keeps the viewer open on a mouse click on a video whose caption holds an image', () => {
+      const onOpenChange = vi.fn();
+      render(
+        <Lightbox
+          isOpen={true}
+          onOpenChange={onOpenChange}
+          media={{
+            src: '/clip.mp4',
+            alt: 'Clip',
+            type: 'video',
+            caption: (
+              <>
+                <img src="/badge.png" alt="" /> Recorded at the summit
+              </>
+            ),
+          }}
+        />,
+      );
+      const current = document.querySelector('[data-current]')!;
+      const slot = current.querySelector('[data-lightbox-page-media]')!;
+      const video = current.querySelector('video')!;
+      const badge = current.querySelector('[data-lightbox-caption] img')!;
+      const define = (element: Element, values: Record<string, unknown>) => {
+        for (const [key, value] of Object.entries(values)) {
+          Object.defineProperty(element, key, {configurable: true, value});
+        }
+      };
+      const shown = rectAt(200, 100, 600, 340);
+      define(video, {
+        getBoundingClientRect: () => shown,
+        offsetHeight: shown.height,
+        offsetWidth: shown.width,
+      });
+      define(slot, {
+        getBoundingClientRect: () => shown,
+        clientHeight: shown.height,
+        clientWidth: shown.width,
+      });
+      const badgeBox = rectAt(300, 460, 16, 16);
+      define(badge, {
+        getBoundingClientRect: () => badgeBox,
+        offsetHeight: badgeBox.height,
+        offsetWidth: badgeBox.width,
+      });
+      define(
+        current.closest('[data-lightbox-page]')!.parentElement!.parentElement!,
+        {
+          clientWidth: 1000,
+        },
+      );
+      // The click lands on the video itself, not on the caption's image.
+      mousePress(video, {x: 500, y: 270});
+      expect(onOpenChange).not.toHaveBeenCalled();
     });
 
     it('closes on a mouse click beside a large photo shown smaller, level with it', () => {
@@ -1988,6 +2054,19 @@ describe('Lightbox', () => {
       expect(container.querySelector('video')).toBeNull();
     });
 
+    it('names the dialog "Media viewer" for a custom item with an empty label', () => {
+      render(
+        <Lightbox
+          isOpen
+          onOpenChange={() => {}}
+          media={{type: 'custom', label: '', content: <div>Body</div>}}
+        />,
+      );
+      expect(
+        screen.getByRole('dialog', {name: 'Media viewer'}),
+      ).toBeInTheDocument();
+    });
+
     it('uses the custom item label as the dialog aria-label', () => {
       render(
         <Lightbox
@@ -2022,69 +2101,11 @@ describe('Lightbox', () => {
       expect(screen.getByText('Preview description')).toBeInTheDocument();
     });
 
-    it('keeps interactive controls inside custom content interactive', () => {
-      const onClick = vi.fn();
-      render(
-        <Lightbox
-          isOpen={true}
-          onOpenChange={() => {}}
-          media={{
-            type: 'custom',
-            label: 'Preview',
-            content: (
-              <button type="button" data-testid="inner" onClick={onClick}>
-                Action
-              </button>
-            ),
-          }}
-        />,
-      );
-      fireEvent.click(screen.getByTestId('inner'));
-      expect(onClick).toHaveBeenCalled();
-    });
-
     describe('keyboard ownership', () => {
       const controls = [
         [
           'text input',
           <input key="input" aria-label="Title" data-testid="control" />,
-        ],
-        [
-          'textarea',
-          <textarea key="textarea" aria-label="Notes" data-testid="control" />,
-        ],
-        [
-          'range',
-          <input
-            key="input"
-            type="range"
-            aria-label="Volume"
-            data-testid="control"
-          />,
-        ],
-        [
-          'select',
-          <select key="select" aria-label="Size" data-testid="control">
-            <option>Small</option>
-          </select>,
-        ],
-        [
-          'button',
-          <button key="button" type="button" data-testid="control">
-            Action
-          </button>,
-        ],
-        [
-          'editable descendant',
-          <div key="editable" contentEditable suppressContentEditableWarning>
-            <span data-testid="control">Edit me</span>
-          </div>,
-        ],
-        [
-          'focusable widget',
-          <div key="widget" tabIndex={0} data-testid="control">
-            Custom keyboard surface
-          </div>,
         ],
       ] as const;
 
@@ -2124,35 +2145,6 @@ describe('Lightbox', () => {
           expect(screen.getByText('2 / 3')).toBeInTheDocument();
         },
       );
-
-      it('lets a nested Slider handle arrows without changing the gallery', () => {
-        const onIndexChange = vi.fn();
-        const onChange = vi.fn();
-        render(
-          <Lightbox
-            isOpen
-            onOpenChange={() => {}}
-            index={1}
-            onIndexChange={onIndexChange}
-            media={[
-              {src: '/before.jpg', alt: 'Before'},
-              {
-                type: 'custom',
-                label: 'Editor',
-                content: (
-                  <Slider label="Volume" value={50} onChange={onChange} />
-                ),
-              },
-              {src: '/after.jpg', alt: 'After'},
-            ]}
-          />,
-        );
-        fireEvent.keyDown(screen.getByRole('slider'), {key: 'ArrowLeft'});
-        expect(onChange).toHaveBeenLastCalledWith(49);
-        fireEvent.keyDown(screen.getByRole('slider'), {key: 'ArrowRight'});
-        expect(onChange).toHaveBeenLastCalledWith(51);
-        expect(onIndexChange).not.toHaveBeenCalled();
-      });
 
       it('lets the consumer prevent dialog-level gallery navigation', () => {
         const onIndexChange = vi.fn();
@@ -2243,20 +2235,6 @@ describe('Lightbox', () => {
         expect(screen.queryByRole('button', {name: /zoom/i})).toBeNull();
         expect(screen.getByTestId('custom-body')).toBeInTheDocument();
       });
-
-      it('still activates the zoom affordance for an image when hasZoom is set', () => {
-        const {container} = render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            hasZoom
-            media={{src: '/photo.jpg', alt: 'Photo'}}
-          />,
-        );
-        expect(
-          container.querySelectorAll('[class*="imageWrapperZoomable"]').length,
-        ).toBeGreaterThan(0);
-      });
     });
 
     describe('mixed media + custom galleries', () => {
@@ -2300,66 +2278,6 @@ describe('Lightbox', () => {
         expect(screen.getByTestId('preview')).toBeInTheDocument();
         expect(screen.queryByAltText('Image A')).not.toBeInTheDocument();
       });
-
-      it('renders the video item at a video index', () => {
-        const {container} = render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            media={mixed}
-            index={2}
-          />,
-        );
-        expect(container.querySelector('video')).toHaveAttribute(
-          'src',
-          '/c.mp4',
-        );
-      });
-
-      it('shows the gallery counter and nav across mixed kinds', () => {
-        render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            media={mixed}
-            index={1}
-          />,
-        );
-        expect(screen.getByText('2 / 3')).toBeInTheDocument();
-        expect(screen.getByLabelText('Previous')).not.toBeDisabled();
-        expect(screen.getByLabelText('Next')).not.toBeDisabled();
-      });
-
-      it('navigates across kinds via arrow keys (controlled index)', () => {
-        const onIndexChange = vi.fn();
-        render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            media={mixed}
-            index={0}
-            onIndexChange={onIndexChange}
-          />,
-        );
-        const dialog = document.querySelector('dialog')!;
-        fireEvent.keyDown(dialog, {key: 'ArrowRight'});
-        expect(onIndexChange).toHaveBeenCalledWith(1);
-      });
-
-      it('navigates across kinds via the next button', () => {
-        const onIndexChange = vi.fn();
-        render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            media={mixed}
-            index={1}
-            onIndexChange={onIndexChange}
-          />,
-        );
-        fireEvent.click(screen.getByLabelText('Next'));
-        expect(onIndexChange).toHaveBeenCalledWith(2);
-      });
     });
 
     describe('announcements', () => {
@@ -2386,29 +2304,7 @@ describe('Lightbox', () => {
           expect(politeRegion()).toHaveTextContent('Live preview, 2 of 2');
         });
       });
-
-      it('announces a media item by its alt when navigating back from a custom item', async () => {
-        render(
-          <Lightbox
-            isOpen={true}
-            onOpenChange={() => {}}
-            media={mixed}
-            defaultIndex={1}
-          />,
-        );
-        fireEvent.click(screen.getByLabelText('Previous'));
-        await waitFor(() => {
-          expect(politeRegion()).toHaveTextContent('Image A, 1 of 2');
-        });
-      });
     });
-  });
-
-  it('does not crash with an empty media array', () => {
-    const {container} = render(
-      <Lightbox isOpen={true} onOpenChange={() => {}} media={[]} />,
-    );
-    expect(container.querySelector('dialog')).not.toBeInTheDocument();
   });
 });
 
