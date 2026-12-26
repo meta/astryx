@@ -116,6 +116,38 @@ describe('CommandPalette', () => {
     expect(dialog).not.toHaveAttribute('open');
   });
 
+  it('ignores the auto-repeat of a held Enter and acts on a new press', async () => {
+    const onValueChange = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={onOpenChange}
+        onValueChange={onValueChange}
+        value="settings"
+        searchSource={simpleSource}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    // The current value is highlighted once the first results arrive. An Enter
+    // still held from opening the palette then repeats into a row ready to pick.
+    await waitFor(() =>
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByText('Settings').closest('[role="option"]')?.id,
+      ),
+    );
+
+    // Still cancelled, so the repeat does not submit a form around the field.
+    expect(fireEvent.keyDown(input, {key: 'Enter', repeat: true})).toBe(false);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('settings');
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('has correct aria-label', async () => {
     render(
       <CommandPalette
