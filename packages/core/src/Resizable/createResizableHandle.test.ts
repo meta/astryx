@@ -260,6 +260,21 @@ describe('createResizable on a plain element', () => {
     expect(resizable.size).toBe(200);
   });
 
+  it('collapses once for a held Enter', () => {
+    const {handle} = makeHandle();
+    const resizable = create(handle, {
+      defaultSize: 200,
+      minSize: 100,
+      maxSize: 400,
+      collapsible: true,
+    });
+    key(handle, 'Enter');
+    expect(resizable.isCollapsed).toBe(true);
+    const repeated = key(handle, 'Enter', {repeat: true});
+    expect(repeated.defaultPrevented).toBe(true);
+    expect(resizable.isCollapsed).toBe(true);
+  });
+
   it('collapses a collapsible region dragged under its collapse size', () => {
     const {handle} = makeHandle();
     const resizable = create(handle, {
