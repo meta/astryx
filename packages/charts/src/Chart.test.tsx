@@ -1085,7 +1085,9 @@ describe('Chart legend slot', () => {
 });
 
 describe('Chart plot measurement', () => {
-  const sideSeries = [bar('revenue', {label: 'Revenue'})];
+  // A line series renders no theme-radius probe, so the probe's observer and
+  // read stay out of these counts; marks.test.tsx covers the probe.
+  const sideSeries = [line('revenue', {label: 'Revenue'})];
   const plotWidth = (container: HTMLElement) =>
     container
       .querySelector('svg > g > rect[fill="transparent"]')

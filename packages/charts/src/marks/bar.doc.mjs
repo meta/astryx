@@ -37,8 +37,9 @@ export default {
       name: 'options.radius',
       type: 'number',
       description:
-        'Corner radius in CSS pixels of the bar end. In a stack, only the top bar is rounded.',
-      default: '4',
+        "Corner radius in CSS pixels of the bar's end away from the baseline: the top of a positive bar, the bottom of a negative one. It is capped at half the bar's width and height. In a stack, only the outer segment rounds, and no segment rounds where the stack's values mix signs.",
+      default:
+        "the theme's --radius-inner, capped and rounded down to a whole pixel",
     },
     {
       name: 'options.stack',

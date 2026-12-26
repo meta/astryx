@@ -84,10 +84,13 @@ mark: which corners round, by how much, and how the theme decides it.
 ### Performance and resources
 
 - **PR1 — Resolution independent of the bars.** The cost of resolving the
-  theme's radius does not grow with the number of bars: a chart resolves it
-  once, and again only when the token changes, with no per-bar computed-style
-  read and no Effect added for it. Redrawing the bars after a token change
-  costs what any bar redraw costs.
+  theme's radius does not grow with the number of bars. Each bar series
+  resolves the theme's inner radius from its own hidden probe when the probe
+  attaches and once more when the probe first reports a size, then again only
+  when the probe reports a resize, such as after a token change. A chart
+  without bars resolves nothing. There is no per-bar computed-style read and
+  no Effect added for it. Redrawing the bars after a token change costs what
+  any bar redraw costs.
 
 ## Accessibility contract
 
