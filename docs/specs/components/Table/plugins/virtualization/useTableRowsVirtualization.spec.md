@@ -26,6 +26,7 @@ verified_by:
     packages/core/src/Table/__tests__/TableVariableHeightWindowing.a11y.chromium.spec.ts,
     packages/core/src/Table/__tests__/TableVirtualization.a11y.chromium.spec.ts,
     packages/core/src/Table/Table.perf.test.tsx,
+    packages/core/src/Table/TableWindowFallback.test.tsx,
     scripts/check-knowledge.mjs,
   ]
 parent_component: component:Table
@@ -81,6 +82,18 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Row-height capability and Table's admission into the shared list window.
 - Table's retained-focus participation and virtualized accessibility outcomes.
 - Supported flat-row composition, row measurement and performance targets.
+- Recognition of a fixed-height cell that a Lab Table plugin adds. The plugin
+  calls `registerFixedHeightColumn(column)` from the internal
+  `@astryxdesign/core/internal/table` entry with the column object that reaches
+  Table. When only the rows capability is present, Table defaults to
+  truncation if every column uses the default renderer or is recognized.
+  Other custom cells stay row-windowed and default to wrapping under FR14.
+  Recognition preserves column-windowing eligibility. With a columns
+  capability, Table defaults to truncation even if an unrecognized renderer
+  prevents column windowing. An explicit `textOverflow` overrides either
+  default (`component:Table` FR18). The entry
+  takes only the column. It neither marks an incompatible column nor renders
+  a logical position.
 
 **Does not own / non-goals**
 
