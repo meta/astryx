@@ -117,7 +117,6 @@ export function createSelectedPaletteRefGenerator({
   themeSourceRel,
   fullPaletteRel,
   selectedRefsRel,
-  templateRefsRel,
   regenerateCommand,
 }) {
   if (!IDENTIFIER.test(paletteRefsIdentifier)) {
@@ -384,7 +383,7 @@ export function createSelectedPaletteRefGenerator({
     return {content: lines.join('\n'), selected};
   }
 
-  /** Generate or check this theme's package and CLI template outputs. */
+  /** Generate or check this theme's package output. */
   function generateSelectedPaletteRefs({root, check = false}) {
     const themeSource = fs.readFileSync(
       path.join(root, themeSourceRel),
@@ -398,7 +397,7 @@ export function createSelectedPaletteRefGenerator({
       themeSource,
       fullPaletteSource,
     );
-    const outputs = [selectedRefsRel, templateRefsRel].map(relative =>
+    const outputs = [selectedRefsRel].map(relative =>
       path.join(root, relative),
     );
     const problems = syncOutputs(content, outputs, {check});
@@ -421,7 +420,6 @@ export function createSelectedPaletteRefGenerator({
  *     packages/themes/<slug>/src/<slug>Theme.ts
  *     packages/themes/<slug>/src/<slug>Palettes.generated.ts
  *     packages/themes/<slug>/src/<slug>PaletteRefs.generated.ts
- *     packages/cli/assets/templates/themes/<slug>/<slug>PaletteRefs.generated.ts
  *
  * @param {object} theme
  * @param {string} theme.slug The theme's folder name under `packages/themes`.
@@ -433,7 +431,6 @@ export function defineThemePaletteRefs({slug, displayName, root = REPO_ROOT}) {
   const themeSourceRel = `packages/themes/${slug}/src/${slug}Theme.ts`;
   const fullPaletteRel = `packages/themes/${slug}/src/${slug}Palettes.generated.ts`;
   const selectedRefsRel = `packages/themes/${slug}/src/${paletteRefsIdentifier}.generated.ts`;
-  const templateRefsRel = `packages/cli/assets/templates/themes/${slug}/${paletteRefsIdentifier}.generated.ts`;
   const regenerateCommand = `pnpm generate:${slug}-palette-refs`;
 
   const generator = createSelectedPaletteRefGenerator({
@@ -442,7 +439,6 @@ export function defineThemePaletteRefs({slug, displayName, root = REPO_ROOT}) {
     themeSourceRel,
     fullPaletteRel,
     selectedRefsRel,
-    templateRefsRel,
     regenerateCommand,
   });
 
@@ -495,7 +491,6 @@ export function defineThemePaletteRefs({slug, displayName, root = REPO_ROOT}) {
     themeSourceRel,
     fullPaletteRel,
     selectedRefsRel,
-    templateRefsRel,
     generator,
     generate,
     main,

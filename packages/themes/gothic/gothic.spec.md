@@ -168,9 +168,9 @@ Rejected: forcing existing consumers onto the generated palette shape.
 **Decider:** `rubyycheung`, `2026-10-17`
 
 Gothic's selected-reference module contains exactly the family, mode, and stop
-values referenced by the maintained theme. Write mode synchronizes package and
-CLI-template outputs; check mode compares the complete projection without
-writing.
+values referenced by the maintained theme. Write mode writes the package module, which the
+CLI's theme bundle copies at install and pack; check mode compares that module
+without writing.
 
 Rejected: bundling the complete private palette or maintaining a manual
 selection manifest.
