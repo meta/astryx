@@ -9,8 +9,9 @@
  * @position Styled wrapper; composes BaseTypeahead with Field or InputGroup
  *
  * Owns the input wrapper (border, padding, status styles), selected value
- * token with spacing compensation, and edit mode behavior. Delegates
- * search, keyboard navigation, and dropdown to BaseTypeahead.
+ * token with spacing compensation, edit mode behavior, and the input-field
+ * family's value-busy state (`isLoading`, `changeAction`). Delegates search,
+ * keyboard navigation, and dropdown to BaseTypeahead, which owns search-busy.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Typeahead/index.ts
@@ -25,6 +26,8 @@ import React, {
   useRef,
   useMemo,
   useState,
+  useOptimistic,
+  useTransition,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -35,6 +38,7 @@ import {
   BusyIndicatorLaneProvider,
   createBusyIndicatorLane,
   useIsBusy,
+  InputBusyContext,
   type BusyIndicatorLane,
 } from './busyIndicatorLane';
 import {
@@ -66,10 +70,10 @@ import {spacingVars, sizeVars} from '../theme/tokens.stylex';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useInputGroup} from '../InputGroup/InputGroupContext';
 import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext';
-import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
+import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
 import {TrailingKeyDownContext} from './trailingKeyDown';
 import {
   type FieldInputBaseProps,
@@ -156,6 +160,16 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
   value: T | null;
   /** Callback when selection changes. */
   onChange: (item: T | null) => void;
+  /**
+   * Async action on change. Fires after `onChange` with the same proposed
+   * item and runs in a React transition: the item shows optimistically and
+   * the field is busy (Spinner and `aria-busy`) until `value` accepts or
+   * replaces it, or until the Action settles. Accept the item in `onChange`
+   * or inside the Action; otherwise the field returns to `value` when the
+   * Action settles. Selection and the clear button both go through it. See
+   * the input-field family contract in `docs/families/input-fields.md`.
+   */
+  changeAction?: (item: T | null) => void | Promise<void>;
   /** Render function for dropdown items. Default: TypeaheadItem. */
   renderItem?: (item: T) => ReactNode;
   /** Placeholder text. */
@@ -215,6 +229,14 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
    * ```
    */
   disabledMessage?: string;
+  /**
+   * Whether the field value is resolving or being saved. Shows the busy
+   * Spinner in the end lane and sets `aria-busy` on the combobox. The search
+   * source and its results are unaffected: a search in flight has its own,
+   * BaseTypeahead-owned busy state that shares the same indicator.
+   * @default false
+   */
+  isLoading?: boolean;
   /** Show clear button. @default true */
   hasClear?: boolean;
   /** Auto-focus on mount. @default false */
@@ -386,7 +408,7 @@ const wrapperSizeStyles = stylex.create({
 /**
  * The field's inline-end lane: the busy Spinner, then the clear button.
  *
- * A separate component so that subscribing to the busy state re-renders THIS
+ * A separate component so that subscribing to the search-busy state re-renders THIS
  * and nothing else. Subscribing from `Typeahead` itself would re-render the
  * whole field — and, in the Tokenizer that shares this design, every selected
  * token — twice per search for one glyph.
@@ -396,18 +418,23 @@ const wrapperSizeStyles = stylex.create({
  */
 function EndLane({
   lane,
+  isInputBusy,
   loadingLabel,
   anchorRef,
   clear,
   statusIcon,
 }: {
   lane: BusyIndicatorLane;
+  /** The field's own value-busy state; the lane carries the base's search-busy. */
+  isInputBusy: boolean;
   loadingLabel: string;
   anchorRef: RefObject<Element | null>;
   clear: ReactNode;
   statusIcon: ReactNode;
 }) {
-  const isBusy = useIsBusy(lane);
+  // One indicator for both meanings: a search in flight and a value being
+  // resolved or saved share the Spinner rather than each painting one.
+  const isBusy = useIsBusy(lane) || isInputBusy;
   // The search Spinner stays named but is not a live region; the field
   // announces each search's busy start instead.
   useBusyAnnouncement(isBusy, loadingLabel, anchorRef);
@@ -428,6 +455,27 @@ function EndLane({
   );
 }
 
+/**
+ * A pending `changeAction` proposal: the item shown optimistically and the
+ * controlled `value` it was proposed against. The proposal stands only while
+ * `value` is still that base. A parent that accepts or replaces the value
+ * during the Action ends the proposal at once.
+ */
+type ValueProposal<T> = {item: T | null; base: T | null};
+
+/**
+ * Item identity is its `id`, as for the listbox's selected option: a parent
+ * re-rendering the same item as a fresh object has not replaced it.
+ */
+function isSameItem<T extends SearchableItem>(a: T | null, b: T | null) {
+  return a === b || (!!a && !!b && a.id === b.id);
+}
+
+/** The token's internal button, the part keyboard users operate. */
+function tokenButton(tokenEl: HTMLElement): HTMLElement {
+  return tokenEl.querySelector('button') ?? tokenEl;
+}
+
 export function Typeahead<T extends SearchableItem>({
   ref,
   label,
@@ -442,6 +490,7 @@ export function Typeahead<T extends SearchableItem>({
   searchSource,
   value,
   onChange,
+  changeAction,
   renderItem,
   placeholder,
   hasEntriesOnFocus,
@@ -450,6 +499,7 @@ export function Typeahead<T extends SearchableItem>({
   emptySearchText,
   isDisabled: isDisabledProp = false,
   disabledMessage,
+  isLoading = false,
   hasClear = true,
   hasAutoFocus,
   size: sizeProp,
@@ -520,8 +570,43 @@ export function Typeahead<T extends SearchableItem>({
   const [isEditing, setIsEditing] = useState(false);
   const [editingValue, setEditingValue] = useState<T | null>(null);
 
+  // React reverts the proposal when its Action settles.
+  const [, startTransition] = useTransition();
+  const [proposal, proposeValue] = useOptimistic<ValueProposal<T> | null>(null);
+  const optimisticValue =
+    proposal && isSameItem(proposal.base, value) ? proposal.item : value;
+  // Value busy is separate from search busy. The base owns search busy and
+  // reports it through the lane. Both show the one Spinner in the end lane
+  // and set the combobox's aria-busy.
+  const isInputBusy = isLoading || !isSameItem(optimisticValue, value);
+
+  const commitValue = useCallback(
+    (item: T | null) => {
+      onChange(item);
+      if (changeAction) {
+        startTransition(async () => {
+          proposeValue({item, base: value});
+          await changeAction(item);
+        });
+      }
+    },
+    [onChange, changeAction, proposeValue, value],
+  );
+
   // Show token when value is selected and not in edit mode
-  const showToken = value != null && !isEditing;
+  const showToken = optimisticValue != null && !isEditing;
+
+  // A focused token that shows a pending proposal hands focus to the input,
+  // not to the page, when the proposal leaves because its Action is not
+  // accepted. A token for the accepted `value` has no fallback, so a parent
+  // that clears `value` leaves focus as React leaves it.
+  const isShowingProposal = !isSameItem(optimisticValue, value);
+  const inputFallbackTarget = useCallback(() => inputRef.current, []);
+  const setTokenRef = useFocusAcrossSwap(tokenRef, {
+    getFocusTarget: tokenButton,
+    getFallbackTarget:
+      changeAction && isShowingProposal ? inputFallbackTarget : undefined,
+  });
 
   // Enter edit mode: remove token visually, populate input with value label.
   //
@@ -532,13 +617,13 @@ export function Typeahead<T extends SearchableItem>({
   // with no keyboard, so a tap on the selected value showed a caret and
   // nothing to type with until a second tap.
   const handleEnterEditMode = useCallback(() => {
-    if (isDisabled || !value) {
+    if (isDisabled || !optimisticValue) {
       return;
     }
-    setEditingValue(value);
+    setEditingValue(optimisticValue);
     setIsEditing(true);
     // The base will receive onChangeQuery with the value's label
-    onChangeQuery?.(value.label);
+    onChangeQuery?.(optimisticValue.label);
     const input = inputRef.current;
     if (input) {
       // Set the input value directly since the base manages its own query
@@ -549,12 +634,12 @@ export function Typeahead<T extends SearchableItem>({
       // commit the first of them instead of the edited value.
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the base must hold the label as its query before the in-tap focus
       flushSync(() => {
-        setInputValue(input, value.label);
+        setInputValue(input, optimisticValue.label);
       });
       input.focus();
       input.setSelectionRange(0, input.value.length);
     }
-  }, [isDisabled, value, onChangeQuery]);
+  }, [isDisabled, optimisticValue, onChangeQuery]);
 
   // Handle blur: restore token if editing and no selection was made
   const handleBlur = useCallback(
@@ -579,8 +664,7 @@ export function Typeahead<T extends SearchableItem>({
     requestAnimationFrame(() => {
       const tokenEl = tokenRef.current;
       if (tokenEl) {
-        const button = tokenEl.querySelector('button');
-        (button ?? tokenEl).focus();
+        tokenButton(tokenEl).focus();
       }
     });
   }, []);
@@ -591,9 +675,7 @@ export function Typeahead<T extends SearchableItem>({
     () => ({
       inputReturnTarget: () => {
         const tokenEl = tokenRef.current;
-        return tokenEl == null
-          ? null
-          : (tokenEl.querySelector<HTMLElement>('button') ?? tokenEl);
+        return tokenEl == null ? null : tokenButton(tokenEl);
       },
     }),
     [],
@@ -604,12 +686,12 @@ export function Typeahead<T extends SearchableItem>({
     (item: T | null) => {
       setIsEditing(false);
       setEditingValue(null);
-      onChange(item);
+      commitValue(item);
       if (item) {
         focusTokenNextFrame();
       }
     },
-    [onChange, focusTokenNextFrame],
+    [commitValue, focusTokenNextFrame],
   );
 
   // Whether the base's list is shown: Escape then hides the list first, and
@@ -635,9 +717,9 @@ export function Typeahead<T extends SearchableItem>({
     }
     setIsEditing(false);
     setEditingValue(null);
-    onChange(null);
+    commitValue(null);
     input?.focus();
-  }, [onChange]);
+  }, [commitValue]);
 
   // Backspace or Delete on the selected token. With a clear button, it clears
   // the value as that button does and says so in the shared live region.
@@ -648,12 +730,12 @@ export function Typeahead<T extends SearchableItem>({
       if (e.key !== 'Backspace' && e.key !== 'Delete') {
         return;
       }
-      if (isDisabled || !value) {
+      if (isDisabled || !optimisticValue) {
         return;
       }
       e.preventDefault();
       if (hasClear) {
-        const label = value.label;
+        const label = optimisticValue.label;
         handleClear();
         announce(t('@astryx.typeahead.selectionCleared', {label}));
       } else {
@@ -666,8 +748,8 @@ export function Typeahead<T extends SearchableItem>({
       handleEnterEditMode,
       hasClear,
       isDisabled,
+      optimisticValue,
       t,
-      value,
     ],
   );
 
@@ -794,12 +876,12 @@ export function Typeahead<T extends SearchableItem>({
                     aria-labelledby) plus the value. Its description is the
                     input's (WCAG 2.4.6, 4.1.2). */}
                 <span id={tokenValueId} hidden>
-                  {value.label}
+                  {optimisticValue.label}
                 </span>
                 <Token
                   {...fieldEditorProps}
-                  ref={tokenRef}
-                  label={value.label}
+                  ref={setTokenRef}
+                  label={optimisticValue.label}
                   size={size}
                   onClick={handleEnterEditMode}
                   onKeyDown={handleTokenKeyDown}
@@ -817,68 +899,76 @@ export function Typeahead<T extends SearchableItem>({
                 />
               </>
             )}
-            <TrailingKeyDownContext value={onKeyDown}>
-              <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
-                <BaseTypeahead
-                  {...rest}
-                  ref={useMergedRefs(inputRef, ref)}
-                  searchSource={searchSource}
-                  value={value}
-                  onChange={handleChange}
-                  renderItem={renderItem}
-                  placeholder={showToken ? undefined : placeholder}
-                  hasEntriesOnFocus={hasEntriesOnFocus}
-                  maxMenuItems={maxMenuItems}
-                  minQueryLength={minQueryLength}
-                  emptySearchText={emptySearchText}
-                  isDisabled={isDisabled}
-                  hasAutoFocus={hasAutoFocus}
-                  // A disabled field keeps its tab stop.
-                  isFocusableDisabled={isDisabled}
-                  inputId={inputId}
-                  ariaDescribedBy={
-                    [ariaDescribedByProp, ariaDescribedBy]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                  ariaLabelledBy={inputLabelledBy}
-                  // The resolved required state reaches the combobox, also when a
-                  // FormLayout default hides the visible marker (component:FormLayout
-                  // FR5, AR2).
-                  aria-required={isEffectivelyRequired || rest['aria-required']}
-                  // An error status is exposed on the combobox as on every
-                  // other field (WCAG 4.1.2). Without one, a caller's own
-                  // aria-required / aria-invalid still applies.
-                  aria-invalid={
-                    status?.type === 'error' || rest['aria-invalid']
-                  }
-                  defaultQuery={defaultQuery}
-                  onChangeQuery={onChangeQuery}
-                  onOpenChange={handleOpenChange}
-                  menu={menu}
-                  handleRef={handleRef}
-                  debounceMs={debounceMs}
-                  anchorRef={wrapperRef}
-                  onKeyDown={handleKeyDown}
-                  inputXStyle={showToken ? styles.inputHidden : undefined}
-                  // While the token is shown the input is invisible and inert behind
-                  // it — take it out of the Tab order so keyboard users don't hit a
-                  // stop they cannot see (WCAG 2.4.3 / 2.4.7). It stays
-                  // programmatically focusable: entering edit mode and clearing both
-                  // refocus it once the token goes away.
-                  inputTabIndex={showToken ? -1 : undefined}
-                  size={size}
-                />
-              </BaseTypeaheadFocusContext>
-            </TrailingKeyDownContext>
+            {/* The field's half of busy travels the other way, so the
+                combobox's aria-busy covers a value being saved as well as a
+                search in flight. */}
+            <InputBusyContext value={isInputBusy}>
+              <TrailingKeyDownContext value={onKeyDown}>
+                <BaseTypeaheadFocusContext value={baseTypeaheadFocus}>
+                  <BaseTypeahead
+                    {...rest}
+                    ref={useMergedRefs(inputRef, ref)}
+                    searchSource={searchSource}
+                    value={optimisticValue}
+                    onChange={handleChange}
+                    renderItem={renderItem}
+                    placeholder={showToken ? undefined : placeholder}
+                    hasEntriesOnFocus={hasEntriesOnFocus}
+                    maxMenuItems={maxMenuItems}
+                    minQueryLength={minQueryLength}
+                    emptySearchText={emptySearchText}
+                    isDisabled={isDisabled}
+                    hasAutoFocus={hasAutoFocus}
+                    // A disabled field keeps its tab stop.
+                    isFocusableDisabled={isDisabled}
+                    inputId={inputId}
+                    ariaDescribedBy={
+                      [ariaDescribedByProp, ariaDescribedBy]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    ariaLabelledBy={inputLabelledBy}
+                    // The resolved required state reaches the combobox, also when a
+                    // FormLayout default hides the visible marker (component:FormLayout
+                    // FR5, AR2).
+                    aria-required={
+                      isEffectivelyRequired || rest['aria-required']
+                    }
+                    // An error status is exposed on the combobox as on every
+                    // other field (WCAG 4.1.2). Without one, a caller's own
+                    // aria-required / aria-invalid still applies.
+                    aria-invalid={
+                      status?.type === 'error' || rest['aria-invalid']
+                    }
+                    defaultQuery={defaultQuery}
+                    onChangeQuery={onChangeQuery}
+                    onOpenChange={handleOpenChange}
+                    menu={menu}
+                    handleRef={handleRef}
+                    debounceMs={debounceMs}
+                    anchorRef={wrapperRef}
+                    onKeyDown={handleKeyDown}
+                    inputXStyle={showToken ? styles.inputHidden : undefined}
+                    // While the token is shown the input is invisible and inert behind
+                    // it — take it out of the Tab order so keyboard users don't hit a
+                    // stop they cannot see (WCAG 2.4.3 / 2.4.7). It stays
+                    // programmatically focusable: entering edit mode and clearing both
+                    // refocus it once the token goes away.
+                    inputTabIndex={showToken ? -1 : undefined}
+                    size={size}
+                  />
+                </BaseTypeaheadFocusContext>
+              </TrailingKeyDownContext>
+            </InputBusyContext>
           </div>
         </BusyIndicatorLaneProvider>
         <EndLane
           lane={busyLane}
+          isInputBusy={isInputBusy}
           loadingLabel={t('@astryx.typeahead.loading')}
           anchorRef={wrapperRef}
           clear={
-            hasClear && value && !isDisabled ? (
+            hasClear && optimisticValue && !isDisabled ? (
               <InputClearButton
                 label={t('@astryx.typeahead.clearSelection')}
                 onClick={e => {
