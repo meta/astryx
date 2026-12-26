@@ -78,6 +78,25 @@ test('a band tap on a disabled control that takes no pointer events does nothing
         <a class="unseen" href="#x" aria-disabled="true">Disabled link</a>
       </span>
     </div>
+    <div class="row" style="top: 340px">
+      <button class="host" id="host-group" aria-label="Act"></button>
+      <div role="group" aria-disabled="true" class="unseen"
+        style="padding: 0 0 0 20px; box-sizing: border-box; width: 120px; height: 24px; position: absolute;">
+        <a href="#x" aria-disabled="true" style="position: static">Disabled link</a>
+      </div>
+    </div>
+    <div class="row" style="top: 400px">
+      <button class="host" id="host-fieldset" aria-label="Act"></button>
+      <fieldset disabled class="unseen"
+        style="margin: 0; padding: 0 0 0 20px; border: 0; height: 24px; position: absolute;">
+        <button style="position: static; width: 60px">Off</button>
+      </fieldset>
+    </div>
+    <div class="row" style="top: 460px">
+      <button class="host" id="host-covered" aria-label="Act"></button>
+      <a class="unseen" href="#x" aria-disabled="true">Disabled link</a>
+      <div style="position: absolute; left: 27px; top: 0; width: 80px; height: 24px; background: #ddd"></div>
+    </div>
     <div class="row" style="top: 160px">
       <button class="host" id="host-gap" aria-label="Act"></button>
       <a class="unseen" href="#x" aria-disabled="true" style="left: 31px">Disabled link</a>
@@ -108,6 +127,11 @@ test('a band tap on a disabled control that takes no pointer events does nothing
   // its own background, and a link in a wrapper with no box of its own.
   expect(await under('host-toolbar', 70, 232)).toBe(false);
   expect(await under('host-contents', 70, 292)).toBe(false);
+  // The padding of a disabled group or fieldset is not a control's box, and a
+  // disabled link under another box is covered: the control keeps the tap.
+  expect(await under('host-group', 70, 352)).toBeNull();
+  expect(await under('host-fieldset', 70, 412)).toBeNull();
+  expect(await under('host-covered', 70, 472)).toBeNull();
   // 3 px of empty space before the disabled link: the control keeps the tap.
   expect(await under('host-gap', 67, 172)).toBeNull();
 });

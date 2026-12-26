@@ -17,10 +17,11 @@
 import {clickAndReport, clickForLift} from '../utils/browserClickWait';
 import {armClickGuard} from '../utils/clickGuard';
 import {subscribeInput} from '../utils/inputStream';
+import {DISABLED_SELECTOR} from '../utils/hitArea';
 import {PRESSED_ATTRIBUTE, pressFadeMs} from '../utils/pressFeedback';
 
-/** An action that is not enabled takes no highlight and does not run. */
-export const DISABLED_SELECTOR = ':disabled, [aria-disabled="true"]';
+// An action that is not enabled takes no highlight and does not run.
+export {DISABLED_SELECTOR};
 
 /** A target the tracker measured: its element and viewport rect, px. */
 export interface ActionGroupTarget {

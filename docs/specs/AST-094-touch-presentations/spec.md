@@ -953,14 +953,18 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   `usePressFeedback`'s marker) is not a press-check target, so a neighbor's
   band can take a tap that lands on it.
   A disabled control that the browser does not hit-test, such as a disabled
-  Link, Item row or Token (`pointer-events: none`), still counts: a tap on its
-  visible box does nothing, as it does without the band.
+  Link, Item row or Token (`pointer-events: none`), still counts where its
+  visible box is under the finger: a tap there does nothing, as it does
+  without the band. A disabled group or fieldset is not a control, so its
+  padding and gaps stay empty space.
   Implementation gap: **Unseen controls under a band.** The press check sees
-  only what the browser hit-tests, plus the disabled controls in the band's
-  container, so an enabled control styled `pointer-events: none`, a control in
-  an `inert` subtree, and a control inside a shadow root that does not hold
-  the band, or inside an iframe, are not press-check targets, and a
-  neighbor's band can take a tap that lands on them.
+  only what the browser hit-tests, plus the disabled controls inside the
+  topmost box under the finger, so an enabled control styled
+  `pointer-events: none`, a disabled control whose box lies outside its
+  parent's box, a control in an `inert` subtree, and a control inside a
+  shadow root that does not hold the band, or inside an iframe, are not
+  press-check targets, and a neighbor's band can take a tap that lands on
+  them.
 - **FR43 — Gestures work on the web.** Gestures attach for every pointer, a
   mouse, a pen, and a finger, not only a coarse primary pointer. A part that
   follows a pointer's drag, such as a switch's or a slider's thumb, a sheet, a
