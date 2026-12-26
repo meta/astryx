@@ -312,6 +312,10 @@ export function planChecks({
     commands: [{kind: 'knowledge', argv: ['pnpm', 'check:knowledge']}],
   });
   checks.push({
+    id: 'contracts',
+    commands: [{kind: 'knowledge', argv: ['pnpm', 'check:contracts']}],
+  });
+  checks.push({
     id: 'changesets',
     commands: [{kind: 'light', argv: ['pnpm', 'check:changesets']}],
   });
@@ -479,6 +483,10 @@ function quickChecks({scope, mergeBase, changed, tmp}) {
     {
       id: 'knowledge',
       commands: [{kind: 'knowledge', argv: ['pnpm', 'check:knowledge']}],
+    },
+    {
+      id: 'contracts',
+      commands: [{kind: 'knowledge', argv: ['pnpm', 'check:contracts']}],
     },
     {
       id: 'changesets',

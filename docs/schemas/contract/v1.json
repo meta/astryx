@@ -1,0 +1,652 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/meta/astryx/docs/schemas/contract/v1.json",
+  "title": "Astryx contract block",
+  "description": "A machine-readable block inside an Astryx record, in a fenced `astryx` code block. One of four kinds: a component, a module, a shared prop set, or a platform. architecture:component-contracts describes each.",
+  "oneOf": [
+    {
+      "title": "component",
+      "allOf": [
+        {
+          "required": ["component"]
+        },
+        {
+          "$ref": "#/$defs/component"
+        }
+      ]
+    },
+    {
+      "title": "module",
+      "allOf": [
+        {
+          "required": ["module"]
+        },
+        {
+          "$ref": "#/$defs/moduleBlock"
+        }
+      ]
+    },
+    {
+      "title": "shared",
+      "allOf": [
+        {
+          "required": ["shared"]
+        },
+        {
+          "$ref": "#/$defs/sharedBlock"
+        }
+      ]
+    },
+    {
+      "title": "platform",
+      "allOf": [
+        {
+          "required": ["platform"]
+        },
+        {
+          "$ref": "#/$defs/platformBlock"
+        }
+      ]
+    }
+  ],
+  "$defs": {
+    "row": {
+      "type": "string",
+      "pattern": "^(?:(?:FR|AR|AV|ORD|PR|INV|OQ)[0-9]+[a-z]?|DEC-[0-9]+)$",
+      "description": "a row id the record defines (FR1, AR2, DEC-3)"
+    },
+    "state": {
+      "enum": [
+        "disabled",
+        "readonly",
+        "required",
+        "invalid",
+        "busy",
+        "pressed",
+        "checked",
+        "expanded",
+        "selected",
+        "current",
+        "mixed"
+      ]
+    },
+    "role": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z-]*$"
+    },
+    "context": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "module": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9-]*$"
+    },
+    "element": {
+      "enum": [
+        "generic",
+        "inline",
+        "button",
+        "link",
+        "heading",
+        "list",
+        "listItem",
+        "dialog",
+        "navigation",
+        "section",
+        "label",
+        "image",
+        "input",
+        "textArea",
+        "time"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^(text|string|boolean|number|integer|content|icon|destination|length|checked|host-data|callback\\(.*\\)|function\\(.*\\)|enum\\[.*\\]|open-enum\\[.*\\]|number-set\\[.*\\]|list\\[.*\\]|named\\(.*\\)|record\\{.*\\}|union\\[.*\\]|tuple\\[.*\\])$"
+    },
+    "when": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "always": {
+          "type": "boolean"
+        },
+        "set": {
+          "type": "string"
+        },
+        "unset": {
+          "type": "string"
+        },
+        "is": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "all": {
+          "type": "array"
+        },
+        "any": {
+          "type": "array"
+        },
+        "not": {}
+      }
+    },
+    "component": {
+      "type": "object",
+      "required": ["component", "cites", "outcome", "parts", "props"],
+      "additionalProperties": false,
+      "properties": {
+        "component": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Za-z0-9]*$",
+          "description": "the component this block describes; the spec record's own component"
+        },
+        "cites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/row"
+          },
+          "description": "the spec rows this block expresses; empty only while a component has no governing rows yet"
+        },
+        "outcome": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["role", "name"],
+          "properties": {
+            "role": {
+              "$ref": "#/$defs/role"
+            },
+            "name": {
+              "enum": ["visible-label", "label-prop", "own", "unnamed"]
+            },
+            "own_name": {
+              "type": "string",
+              "description": "the catalog key a component that names itself looks up"
+            },
+            "described_by": {
+              "enum": ["visible-label", "description", "none"]
+            },
+            "announces": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reachable": {
+              "type": "string",
+              "description": "always, never, displayed, or `when <condition>`"
+            },
+            "sequential": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]*$",
+              "description": "the form it takes without targeting (choices, confirm, adjust, read-then-actions)"
+            },
+            "states": {
+              "description": "Derived from the states the parts reflect; state it only where a component exposes a state no part reflects.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/state"
+              }
+            }
+          }
+        },
+        "parts": {
+          "type": "object",
+          "description": "Keyed by the part's name, in the order they are drawn.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string",
+                "description": "the theme target this part carries"
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              },
+              "role_by": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source", "roles"],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "roles": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/$defs/role"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "filled_by": {
+                "type": "string",
+                "description": "the prop whose content fills it"
+              },
+              "marks": {
+                "type": "array",
+                "items": {
+                  "enum": ["labels", "describes"]
+                }
+              },
+              "describes_provider": {
+                "$ref": "#/$defs/context"
+              },
+              "labels_provider": {
+                "$ref": "#/$defs/context"
+              },
+              "element": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/element"
+                }
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "reflects": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/state"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/when"
+                }
+              }
+            }
+          }
+        },
+        "props": {
+          "type": "object",
+          "description": "Keyed by the prop's name, so a prop declared twice is a duplicate key.",
+          "propertyNames": {
+            "pattern": "^(_use|[A-Za-z][A-Za-z0-9]*|data-[a-z-]+|aria-[a-z-]+)$"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "a shared set's name, for _use"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "doc"],
+                "properties": {
+                  "type": {
+                    "$ref": "#/$defs/type"
+                  },
+                  "class": {
+                    "enum": ["portable", "web"],
+                    "default": "portable"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "default": {},
+                  "doc": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "reads": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/context"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "const": true
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "description": "Each context, and the names this component reads its fields as."
+        },
+        "provides": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/context"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "const": true
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ]
+          },
+          "description": "Each context this component provides, and the prop each field comes from."
+        },
+        "uses": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/module"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["part", "bind"],
+            "properties": {
+              "part": {
+                "type": "string",
+                "description": "the part the module runs on"
+              },
+              "bind": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "event_parts": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "constraints": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "strength", "requires"],
+            "properties": {
+              "rule": {
+                "$ref": "#/$defs/row"
+              },
+              "strength": {
+                "enum": ["floor", "design", "advisory"]
+              },
+              "requires": {
+                "type": "string",
+                "minLength": 1
+              },
+              "satisfiers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["when"],
+                  "properties": {
+                    "when": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              "remedies": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "offers": {
+          "type": "object",
+          "description": "The candidates each role slot offers; the pairing picks one per device.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "moduleBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["module", "ports"],
+      "properties": {
+        "module": {
+          "$ref": "#/$defs/module"
+        },
+        "ports": {
+          "type": "object",
+          "description": "Each port a component may bind, and what it carries.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "doc"],
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/type"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "doc": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "parts": {
+          "type": "object",
+          "description": "Keyed by the part's name, in the order they are drawn.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string",
+                "description": "the theme target this part carries"
+              },
+              "role": {
+                "$ref": "#/$defs/role"
+              },
+              "role_by": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["source", "roles"],
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "roles": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/$defs/role"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "filled_by": {
+                "type": "string",
+                "description": "the prop whose content fills it"
+              },
+              "marks": {
+                "type": "array",
+                "items": {
+                  "enum": ["labels", "describes"]
+                }
+              },
+              "describes_provider": {
+                "$ref": "#/$defs/context"
+              },
+              "labels_provider": {
+                "$ref": "#/$defs/context"
+              },
+              "element": {
+                "type": "object",
+                "additionalProperties": {
+                  "$ref": "#/$defs/element"
+                }
+              },
+              "data": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "reflects": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/state"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/when"
+                }
+              }
+            }
+          }
+        },
+        "events": {
+          "type": "object",
+          "description": "Host events the module listens for, and the part each lands on by default.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "sharedBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shared", "props"],
+      "properties": {
+        "shared": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "description": "the set's name, which a component's props name in `_use`"
+        },
+        "props": {
+          "type": "object",
+          "description": "Keyed by the prop's name, so a prop declared twice is a duplicate key.",
+          "propertyNames": {
+            "pattern": "^(_use|[A-Za-z][A-Za-z0-9]*|data-[a-z-]+|aria-[a-z-]+)$"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "a shared set's name, for _use"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "doc"],
+                "properties": {
+                  "type": {
+                    "$ref": "#/$defs/type"
+                  },
+                  "class": {
+                    "enum": ["portable", "web"],
+                    "default": "portable"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "default": {},
+                  "doc": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "platformBlock": {
+      "type": "object",
+      "required": ["platform", "capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "pattern": "^[a-z][a-z-]*$",
+          "description": "the announced id (web, react-native, swiftui, compose, brick)"
+        },
+        "capabilities": {
+          "type": "object",
+          "description": "Each capability the platform offers, named once.",
+          "additionalProperties": {
+            "const": true
+          }
+        },
+        "props": {
+          "type": "object",
+          "description": "Target-only props this platform adds, each gated on a capability. Add-only: a platform prop never shadows a contract prop.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "needs", "doc"],
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "needs": {
+                "type": "string",
+                "description": "the capability this prop depends on"
+              },
+              "doc": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "types": {
+          "type": "object",
+          "description": "How the vocabulary's types are written on this platform.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
