@@ -17,6 +17,7 @@ import {
   act,
   waitFor,
   cleanup,
+  within,
 } from '@testing-library/react';
 import {
   StrictMode,
@@ -78,6 +79,47 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+/** A page control that opens a Drawer portaled into `doc`: the page's or a frame's. */
+function PageOpensDrawerIn({doc}: {doc: Document}) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        Open from the page
+      </button>
+      {createPortal(
+        <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="Inspector">
+          {isOpen ? <input aria-label="Search" autoFocus /> : null}
+          <button type="button" onClick={() => setIsOpen(false)}>
+            Close inspector
+          </button>
+        </Drawer>,
+        doc.body,
+      )}
+    </>
+  );
+}
+
+/** A focusable SVG control that opens a Drawer. */
+function DrawerSvgOpener() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <svg
+        tabIndex={0}
+        role="button"
+        aria-label="Open inspector"
+        onClick={() => setIsOpen(true)}
+      />
+      <Drawer isOpen={isOpen} onOpenChange={setIsOpen} label="Inspector">
+        <button type="button" onClick={() => setIsOpen(false)}>
+          Close inspector
+        </button>
+      </Drawer>
+    </>
+  );
+}
 
 describe('Drawer', () => {
   it('clips its panel with `clip`, not `hidden`: the panel is no scroll container', () => {
@@ -1195,6 +1237,81 @@ describe('Drawer', () => {
           }
         });
       });
+    });
+
+    it('returns focus to the control in the page that opened a drawer in a frame whose autoFocus field took focus', () => {
+      // An app can render a Drawer into a same-origin iframe through a portal.
+      // While focus is inside the frame, the page reports only the frame.
+      const frame = document.createElement('iframe');
+      document.body.appendChild(frame);
+      const second = frame.contentDocument!;
+      const view = second.defaultView!;
+      const {prototype: dialogPrototype} = view.HTMLDialogElement;
+      dialogPrototype.showModal = HTMLDialogElement.prototype.showModal;
+      dialogPrototype.show = HTMLDialogElement.prototype.show;
+      dialogPrototype.close = HTMLDialogElement.prototype.close;
+      view.HTMLElement.prototype.showPopover =
+        HTMLElement.prototype.showPopover;
+      view.HTMLElement.prototype.hidePopover =
+        HTMLElement.prototype.hidePopover;
+      view.matchMedia = window.matchMedia;
+      vi.useFakeTimers();
+      try {
+        const {unmount} = render(<PageOpensDrawerIn doc={second} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        act(() => opener.focus());
+        fireEvent.click(opener);
+        expect(second.activeElement).toBe(second.querySelector('input'));
+
+        fireEvent.click(
+          within(second.body).getByRole('button', {name: 'Close inspector'}),
+        );
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(opener).toHaveFocus();
+        unmount();
+      } finally {
+        vi.useRealTimers();
+        frame.remove();
+      }
+    });
+
+    it("returns focus to the opener when the drawer's autoFocus field took focus as it opened", () => {
+      vi.useFakeTimers();
+      try {
+        render(<PageOpensDrawerIn doc={document} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        act(() => opener.focus());
+        fireEvent.click(opener);
+        expect(screen.getByRole('textbox', {name: 'Search'})).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(opener).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('restores focus to a focusable SVG control that opened the drawer (pins main)', () => {
+      vi.useFakeTimers();
+      try {
+        render(<DrawerSvgOpener />);
+        const opener = screen.getByRole('button', {name: 'Open inspector'});
+        act(() => opener.focus());
+        fireEvent.click(opener);
+
+        fireEvent.click(screen.getByRole('button', {name: 'Close inspector'}));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(opener).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('can be re-opened after closing', () => {

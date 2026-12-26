@@ -155,6 +155,57 @@ describe("Dialog reads its opener's box only for an entrance that uses it (archi
     expect(dialog.style.getPropertyValue('--dialog-dir-x')).not.toBe('0px');
   });
 
+  // The dialog notes where focus came from each time focus enters it from
+  // outside, and keeps that note while its element lives. A replay reads the
+  // opener noted as the dialog opened, never a later entry, so a control the
+  // person used after the open is not its opener.
+  it('aims a replayed entrance at the open-time opener, not at a control focus entered from later', () => {
+    stubReducedMotion(false);
+    function OpenFromNothing({
+      isOpen,
+      variant,
+    }: {
+      isOpen: boolean;
+      variant?: 'fullscreen';
+    }) {
+      return (
+        <>
+          <button type="button">Elsewhere</button>
+          <Dialog
+            isOpen={isOpen}
+            onOpenChange={() => {}}
+            aria-label="Review"
+            variant={variant}>
+            <button type="button">Inside</button>
+          </Dialog>
+        </>
+      );
+    }
+    const {rerender} = render(
+      <OpenFromNothing isOpen={false} variant="fullscreen" />,
+    );
+    (document.activeElement as HTMLElement | null)?.blur();
+    rerender(<OpenFromNothing isOpen variant="fullscreen" />);
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    const inside = screen.getByRole('button', {name: 'Inside', hidden: true});
+    // Off the viewport's centre, so aiming at either gives a non-zero
+    // direction.
+    for (const control of [elsewhere, inside]) {
+      vi.spyOn(control, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({x: 10, y: 10, width: 40, height: 20}),
+      );
+    }
+    act(() => elsewhere.focus());
+    act(() => inside.focus());
+
+    rerender(<OpenFromNothing isOpen />);
+
+    // No control opened the dialog, so the replay rises from below.
+    const dialog = screen.getByRole('dialog', {hidden: true});
+    expect(dialog.style.getPropertyValue('--dialog-dir-x')).toBe('0px');
+    expect(dialog.style.getPropertyValue('--dialog-dir-y')).toBe('16px');
+  });
+
   it('aims the entrance at its opener when reduced motion ends while the dialog is open', () => {
     stubReducedMotion(true);
     render(<Opener />);

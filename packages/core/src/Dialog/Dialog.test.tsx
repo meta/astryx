@@ -13,6 +13,7 @@ import {
   StrictMode,
   useLayoutEffect,
   useState,
+  type ReactNode,
   type SyntheticEvent,
 } from 'react';
 import {readFileSync} from 'node:fs';
@@ -548,6 +549,32 @@ describe('Dialog', () => {
 
     harness.rerender(<Harness open={false} />);
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('does not return focus to a control the person left before a dialog whose autoFocus field took focus opened', () => {
+    function Harness({open}: {open: boolean}) {
+      return (
+        <>
+          <button type="button">Earlier</button>
+          <Dialog isOpen={open} onOpenChange={() => {}} aria-label="Review">
+            {open ? <input aria-label="Name" autoFocus /> : null}
+          </Dialog>
+        </>
+      );
+    }
+    const harness = render(<Harness open={false} />);
+    const earlier = screen.getByRole('button', {name: 'Earlier'});
+    // The person left this control; nothing has focus when the dialog opens.
+    earlier.focus();
+    earlier.blur();
+
+    harness.rerender(<Harness open />);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', {name: 'Name'}),
+    );
+
+    harness.rerender(<Harness open={false} />);
+    expect(earlier).not.toHaveFocus();
   });
 
   it('restores focus to the opener of a dialog first mounted open with an autoFocus field', async () => {
@@ -1329,6 +1356,166 @@ describe('Dialog', () => {
 
         rerender(<PageOpensSecondDocumentDialog isOpen={false} />);
         expect(opener).toHaveFocus();
+      });
+
+      function PageOpensSecondDocumentFieldDialog({
+        isOpen,
+        field,
+      }: {
+        isOpen: boolean;
+        field: ReactNode;
+      }) {
+        return (
+          <>
+            <button type="button">Open from the page</button>
+            {createPortal(
+              <Dialog
+                isOpen={isOpen}
+                onOpenChange={() => {}}
+                aria-label="Review">
+                {isOpen ? field : <button type="button">Inside</button>}
+              </Dialog>,
+              secondDocument.body,
+            )}
+          </>
+        );
+      }
+
+      it('returns focus to the control in the page that opened a dialog whose autoFocus field took focus', () => {
+        const field = <input aria-label="Search" autoFocus />;
+        const {rerender} = render(
+          <PageOpensSecondDocumentFieldDialog isOpen={false} field={field} />,
+        );
+        const opener = screen.getByRole('button', {
+          name: 'Open from the page',
+        });
+        opener.focus();
+
+        rerender(
+          <PageOpensSecondDocumentFieldDialog isOpen={true} field={field} />,
+        );
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        rerender(
+          <PageOpensSecondDocumentFieldDialog isOpen={false} field={field} />,
+        );
+        expect(opener).toHaveFocus();
+      });
+
+      it('returns focus to the control in the page when the dialog mounts open with a field that took focus', async () => {
+        function Harness({open}: {open: boolean}) {
+          return (
+            <>
+              <button type="button">Open from the page</button>
+              {open
+                ? createPortal(
+                    <Dialog isOpen onOpenChange={() => {}} aria-label="Review">
+                      <input aria-label="Search" autoFocus />
+                    </Dialog>,
+                    secondDocument.body,
+                  )
+                : null}
+            </>
+          );
+        }
+        const harness = render(<Harness open={false} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        opener.focus();
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        // Unmounting while open returns focus once the removal settles.
+        harness.rerender(<Harness open={false} />);
+        await Promise.resolve();
+        expect(opener).toHaveFocus();
+      });
+
+      it('does not return focus to a page control the person left before a dialog in the frame opened', async () => {
+        function Harness({open}: {open: boolean}) {
+          return (
+            <>
+              <button type="button">Earlier</button>
+              {createPortal(
+                <Dialog
+                  isOpen={open}
+                  onOpenChange={() => {}}
+                  aria-label="Review">
+                  {open ? <input aria-label="Search" autoFocus /> : null}
+                </Dialog>,
+                secondDocument.body,
+              )}
+            </>
+          );
+        }
+        const harness = render(<Harness open={false} />);
+        const earlier = screen.getByRole('button', {name: 'Earlier'});
+        // The person left this control earlier; nothing in the page has focus
+        // when the dialog opens.
+        earlier.focus();
+        earlier.blur();
+        await act(async () => {
+          await Promise.resolve();
+        });
+
+        harness.rerender(<Harness open />);
+        expect(secondDocument.activeElement).toBe(
+          secondDocument.querySelector('input'),
+        );
+
+        harness.rerender(<Harness open={false} />);
+        expect(earlier).not.toHaveFocus();
+      });
+
+      it("falls back to the page's main landmark when a dialog in the frame opened from a page SVG control closes", () => {
+        function Harness({isOpen}: {isOpen: boolean}) {
+          return (
+            <main tabIndex={-1}>
+              <svg tabIndex={0} role="button" aria-label="Open from the page" />
+              {createPortal(
+                <Dialog
+                  isOpen={isOpen}
+                  onOpenChange={() => {}}
+                  aria-label="Review">
+                  <button type="button">Inside</button>
+                </Dialog>,
+                secondDocument.body,
+              )}
+            </main>
+          );
+        }
+        const {rerender} = render(<Harness isOpen={false} />);
+        const opener = screen.getByRole('button', {name: 'Open from the page'});
+        act(() => opener.focus());
+        rerender(<Harness isOpen />);
+
+        // Focus moves into the frame, and the page then reports only the
+        // frame as focused, as a browser does.
+        const frame = secondDocument.defaultView!.frameElement!;
+        act(() => {
+          opener.blur();
+          within(secondDocument.body)
+            .getByRole('button', {name: 'Inside', hidden: true})
+            .focus();
+        });
+        const pageFocus = vi
+          .spyOn(document, 'activeElement', 'get')
+          .mockReturnValue(frame);
+        const main = screen.getByRole('main');
+        const focusMain = vi.spyOn(main, 'focus');
+        try {
+          rerender(<Harness isOpen={false} />);
+        } finally {
+          pageFocus.mockRestore();
+        }
+
+        // Focus return does not take a non-HTML opener; its stand-in is the
+        // page's main landmark, not one in the frame.
+        expect(focusMain).toHaveBeenCalled();
       });
 
       it('takes the ring from the last input in its own document', () => {

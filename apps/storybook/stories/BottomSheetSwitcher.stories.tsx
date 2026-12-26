@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState} from 'react';
+import {useCallback, useState} from 'react';
+import {createPortal} from 'react-dom';
 import {BottomSheet, BottomSheetSwitcher} from '@astryxdesign/core/BottomSheet';
 import {Button} from '@astryxdesign/core/Button';
 import {useAnnounce} from '@astryxdesign/core/hooks';
@@ -675,6 +676,65 @@ function AutoFocusStepExample() {
   );
 }
 
+/**
+ * A flow without its scrim that renders into a same-origin frame. It opens
+ * from a control in the frame or from one in the page. The page's styles are
+ * copied into the frame.
+ */
+function FrameNoScrimExample() {
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  const [frameDocument, setFrameDocument] = useState<Document | null>(null);
+  const attachFrame = useCallback((frame: HTMLIFrameElement | null) => {
+    const frameDoc = frame?.contentDocument;
+    if (frameDoc == null) {
+      return;
+    }
+    for (const sheet of document.querySelectorAll(
+      'style, link[rel="stylesheet"]',
+    )) {
+      frameDoc.head.appendChild(sheet.cloneNode(true));
+    }
+    setFrameDocument(frameDoc);
+  }, []);
+  return (
+    <>
+      <Button
+        label="Start from the page"
+        onClick={() => setActiveSheet('step')}
+      />
+      <iframe
+        ref={attachFrame}
+        title="Embedded frame"
+        style={{width: 560, height: 400, border: '1px dashed'}}
+      />
+      {frameDocument != null &&
+        createPortal(
+          <Section padding={3}>
+            <Button
+              label="Start in frame"
+              onClick={() => setActiveSheet('step')}
+            />
+            <BottomSheetSwitcher
+              activeSheet={activeSheet}
+              onActiveSheetChange={setActiveSheet}
+              hasScrim={false}>
+              <BottomSheet sheetId="step" label="Review" height="hug">
+                <Section padding={4}>
+                  <Button
+                    label="Done"
+                    variant="secondary"
+                    onClick={() => setActiveSheet(null)}
+                  />
+                </Section>
+              </BottomSheet>
+            </BottomSheetSwitcher>
+          </Section>,
+          frameDocument.body,
+        )}
+    </>
+  );
+}
+
 const openFlow: NonNullable<Story['play']> = async ({canvasElement}) => {
   const trigger = canvasElement.querySelector('button');
   if (trigger instanceof HTMLElement) {
@@ -741,4 +801,9 @@ export const RemovedWhileOpenNoScrim: Story = {
 export const AutoFocusStep: Story = {
   name: 'Step with an autoFocus field',
   render: () => <AutoFocusStepExample />,
+};
+
+export const NoScrimInFrame: Story = {
+  name: 'No scrim, in a frame',
+  render: () => <FrameNoScrimExample />,
 };

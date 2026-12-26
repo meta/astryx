@@ -68,7 +68,8 @@ import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import type {DialogPurpose} from '../Dialog';
 import type {SpacingStep} from '../utils/types';
-import {isHTMLElement, isNode} from '../utils/nodeType';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {isNode} from '../utils/nodeType';
 import {subscribeInput} from '../utils/inputStream';
 import {isFocusDetached} from '../utils/isFocusDetached';
 import {
@@ -91,6 +92,7 @@ import {
   prepareFocusRepairOnRemoval,
   returnFocusForLastInput,
 } from '../utils/focusReturn';
+import {layerOpener, noteFocusEnteringLayer} from '../utils/focusReturnOpener';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   BottomSheetPanel,
@@ -442,10 +444,6 @@ function StandaloneBottomSheet({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  // A field with `autoFocus` takes focus while React commits it, before the
-  // sheet is shown. The focus event it fires names the element that lost
-  // focus, which is the opener.
-  const autoFocusOpenerRef = useRef<Element | null>(null);
   // Whether focus was inside this sheet when its close began. A non-modal
   // sheet leaves the page interactive, so it returns focus to its opener
   // only if the person was still in the sheet; a modal sheet always does.
@@ -632,16 +630,8 @@ function StandaloneBottomSheet({
             return;
           }
           if (triggerRef.current == null) {
-            const focused = document.activeElement as HTMLElement | null;
-            const opener = autoFocusOpenerRef.current;
-            triggerRef.current =
-              focused != null &&
-              dialog.contains(focused) &&
-              isHTMLElement(opener)
-                ? opener
-                : focused;
+            triggerRef.current = layerOpener(dialog) as HTMLElement | null;
           }
-          autoFocusOpenerRef.current = null;
           if (!hasScrim) {
             showSheetHostNonModal(dialog, panelRef.current);
             return;
@@ -997,15 +987,7 @@ function StandaloneBottomSheet({
             );
           }
         }
-        const from = event.relatedTarget;
-        if (
-          isOpenRef.current &&
-          !isSheetHostPresented(event.currentTarget) &&
-          autoFocusOpenerRef.current == null &&
-          !(isNode(from) && event.currentTarget.contains(from))
-        ) {
-          autoFocusOpenerRef.current = from;
-        }
+        noteFocusEnteringLayer(event);
       }}
       onBlurCapture={event => {
         const to = event.relatedTarget;
@@ -1266,7 +1248,7 @@ function SwitcherBottomSheetItem({
     }
     if (!dialog.open) {
       if (hasScrim) {
-        onBeforeSheetPresent(sheetId);
+        onBeforeSheetPresent(sheetId, dialog);
         if (ownsScrim) {
           presentStepModally(dialog);
         } else {
@@ -1280,7 +1262,7 @@ function SwitcherBottomSheetItem({
           presentWithClearScrim(dialog);
         }
       } else {
-        onBeforeSheetShow();
+        onBeforeSheetShow(dialog);
         dialog.show();
       }
     }
@@ -1370,6 +1352,10 @@ function SwitcherBottomSheetItem({
       id={isHostSheet ? switcherId : undefined}
       data-testid={isHostSheet ? switcherTestId : undefined}
       ref={handleDialogElementChange}
+      onFocusCapture={chainEventHandlers(
+        noteFocusEnteringLayer,
+        switcherDialogProps.onFocusCapture,
+      )}
       aria-label={
         switcherAriaLabel ??
         (switcherAriaLabelledBy == null ? label : undefined)

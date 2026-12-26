@@ -43,6 +43,7 @@ import {
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
+import {layerOpener} from '../utils/focusReturnOpener';
 import {
   ancestorsAbove,
   focusedOutsideFrames,
@@ -162,8 +163,7 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        triggerElementRef.current = layerOpener(dialog) as HTMLElement | null;
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,
