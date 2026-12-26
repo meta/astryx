@@ -13,6 +13,17 @@ import {
 import type {TokenLine} from './tokenizer';
 
 describe('tokenize', () => {
+  it('starts no Markdown emphasis at a * bullet', () => {
+    const code = '* one\n* two *em*\n* three';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'markdown').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['*em*'], []]);
+  });
+
   it('returns per-line tokens with line-relative offsets', () => {
     const code = 'const x = 1;\nlet y = 2;';
     const result = tokenize(code, 'typescript');
