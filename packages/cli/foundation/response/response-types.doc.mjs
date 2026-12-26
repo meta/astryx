@@ -41,7 +41,7 @@ export const doc = {
     {
       value: 'component.list',
       description:
-        "The component catalog grouped by component group (each component's group field): `detail` (the level: names | compact | full) and `components`, the grouped map of names entries ({name, package, and optional canonical import for integrations}), brief entries ({name, package, description, import}), or a full ComponentDoc per entry with its package.",
+        "The catalog grouped by each component's group field: `detail` (names | compact | full), `components`: grouped names entries ({name, package, optional canonical import for integrations}), brief entries ({name, package, description, import}), or full ComponentDocs with their package, and `theme`.",
     },
     {
       value: 'component.batch',
@@ -51,7 +51,7 @@ export const doc = {
     {
       value: 'component.detail',
       description:
-        "One component's authored ComponentDoc plus ownership fields (package, the owner; import, the specifier; sourceAvailable, whether source exists) and parentDoc (present when the component is documented inside another component's doc, naming that doc). The envelope's package names the same owner.",
+        "One component's authored ComponentDoc plus ownership fields (package, owner; import, specifier; sourceAvailable, whether source exists), parentDoc (the other component's doc that documents it, if any), and `theme`. The envelope's package is that owner.",
     },
     {
       value: 'component.detail.props',
