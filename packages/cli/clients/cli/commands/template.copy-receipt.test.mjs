@@ -58,3 +58,44 @@ describe('template copy receipt discloses replaced demo media', () => {
     expect(human.stdout).not.toMatch(/demo media/i);
   }, SLOW);
 });
+
+describe('template copy receipt outlines a long file', () => {
+  let dir;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-outline-cli-'));
+  });
+  afterEach(() => fs.rmSync(dir, {recursive: true, force: true}));
+
+  /** The longest and the shortest page template the catalog ships. */
+  async function longAndShort() {
+    const pages = /** @type {Array<{dirName: string, type: string, filePath: string}>} */ (
+      await discoverTemplates()
+    )
+      .filter(t => t.type === 'page' && fs.existsSync(t.filePath))
+      .map(t => ({name: t.dirName, lines: fs.readFileSync(t.filePath, 'utf-8').split('\n').length}))
+      .sort((a, b) => a.lines - b.lines);
+    return {long: pages.at(-1)?.name ?? '', short: pages[0]?.name ?? ''};
+  }
+
+  it('--json carries the line count and the outline; the text prints it for a long file only', async () => {
+    const {long, short} = await longAndShort();
+    const json = await runCli(['template', long, './a', '--json'], dir);
+    expect(json.status).toBe(0);
+    const {data} = JSON.parse(json.stdout);
+    const written = fs.readFileSync(path.join(dir, data.outputDir, data.fileName), 'utf-8');
+    expect(data.lines).toBe(written.split('\n').length - (written.endsWith('\n') ? 1 : 0));
+    expect(data.outline.at(-1).kind).toBe('page');
+    expect(data.outline[0].start).toBeGreaterThanOrEqual(1);
+    expect(data.outline.at(-1).end).toBeLessThanOrEqual(data.lines);
+
+    const human = await runCli(['template', long, './b'], dir);
+    expect(human.status).toBe(0);
+    expect(human.stdout).toContain('Where its parts are, by line');
+    const page = data.outline.at(-1);
+    expect(human.stdout).toMatch(new RegExp(`^- ${page.start}-${page.end}: page `, 'm'));
+
+    const small = await runCli(['template', short, './c'], dir);
+    expect(small.status).toBe(0);
+    expect(small.stdout).not.toContain('Where its parts are');
+  }, SLOW);
+});

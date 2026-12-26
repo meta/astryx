@@ -15,6 +15,7 @@ import {
   records,
   code,
   record,
+  list,
 } from '../formatters/index.mjs';
 import {cliError, rejectEmptyArgument} from '../lib/cli-error.mjs';
 import {template as templateApi} from '../../../api/template/template.mjs';
@@ -57,6 +58,36 @@ export {
 function componentsLine(run, components) {
   if (components.length === 0) return null;
   return `Read the components it uses in one call: \`${run} component ${components.join(' ')}\``;
+}
+
+/** A copied file this long or longer gets the outline of its parts. */
+const OUTLINE_LINES = 150;
+
+/** Names a run line shows before it counts the rest. */
+const OUTLINE_NAMES = 4;
+
+/**
+ * Where the parts of a long copied file are: a title line and one row per
+ * run, so a reader can open the page's frame and the data it replaces
+ * without reading the parts in between; null for a short file or one that
+ * did not parse.
+ * @param {string} file
+ * @param {number} lines
+ * @param {import('../../../api/template/template.type.mjs').TemplateOutlineRun[]} outline
+ * @returns {{title: string, rows: string[]} | null}
+ */
+function outlineText(file, lines, outline) {
+  if (lines < OUTLINE_LINES || outline.length === 0) return null;
+  const rows = outline.map(run => {
+    const shown = run.names.slice(0, OUTLINE_NAMES).join(', ');
+    const rest = run.names.length - OUTLINE_NAMES;
+    const names = shown ? ` ${shown}${rest > 0 ? ` and ${rest} more` : ''}` : '';
+    return `${run.start}-${run.end}: ${run.kind}${names}`;
+  });
+  return {
+    title: `Where its parts are, by line (${file} has ${lines} lines; the page holds the frame to keep, the data is what you replace):`,
+    rows,
+  };
 }
 
 /**
@@ -352,6 +383,8 @@ export function registerTemplate(program) {
               icons,
               givenPath,
               components,
+              lines,
+              outline,
             } = result.data;
             const file = `${outputDir}/${fileName}`;
             const givenRelative =
@@ -360,6 +393,7 @@ export function registerTemplate(program) {
                 : outputDir;
             const iconText = iconLines(icons);
             const readLine = componentsLine(run, components);
+            const outlineLines = outlineText(file, lines, outline);
             emit(
               text(
                 isReady === false
@@ -367,6 +401,8 @@ export function registerTemplate(program) {
                   : `Copied template to ${file}`,
               ),
               readLine !== null && text(readLine),
+              outlineLines !== null && text(outlineLines.title),
+              outlineLines !== null && list(outlineLines.rows),
               givenPath !== undefined &&
                 text(
                   `${givenPath} is inside the project, so it was written as its relative path, ${givenRelative}.`,

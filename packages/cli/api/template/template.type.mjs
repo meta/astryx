@@ -94,6 +94,17 @@
  * @property {string} [data.givenPath] The absolute path as given, present only when it named a place inside the project root. The write is the same as for its relative path: `outputDir` for a folder, or `outputDir` and `fileName` for a file.
  * @property {TemplateIconsReport} [data.icons] Experimental, present only when the project sets `experimental.iconSet`: how the written file's icons follow the project's icon set, each icon `mapped` (source and target), a `placeholder`, or `kept`, the sets used with their licenses, and the icon-set state. It may change or be removed in a patch release.
  * @property {boolean} data.isReady Whether the template is ready, as its doc's `isReady` says (`true` when the doc leaves it out).
+ * @property {number} data.lines How many lines the written file has.
+ * @property {TemplateOutlineRun[]} data.outline Where the written file's parts are, in file order: each run of top-level statements of one kind, with its first and last line and the names it declares. A component is a part; a type, a constant or a helper function is data; the default export is the page. Empty when the file does not parse.
+ */
+
+/**
+ * One run of a copied file's top-level statements of one kind.
+ * @typedef {object} TemplateOutlineRun
+ * @property {'imports' | 'data' | 'styles' | 'parts' | 'page'} kind What the statements are.
+ * @property {number} start The first line, counting from 1.
+ * @property {number} end The last line.
+ * @property {string[]} names The names the run declares, in file order.
  */
 
 /**

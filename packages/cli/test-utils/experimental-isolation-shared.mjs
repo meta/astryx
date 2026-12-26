@@ -325,8 +325,11 @@ export const IDENTITY_LIST_KEYS = new Set([
   'choices',
   'iconSets',
 ]);
-/** Numbers derived from prose (a match in a title scores higher). */
-export const PROSE_NUMBER_KEYS = new Set(['score']);
+/**
+ * Numbers derived from prose: a match in a title scores higher, and a copied
+ * template's line count and line ranges move with every edit to its source.
+ */
+export const PROSE_NUMBER_KEYS = new Set(['score', 'lines', 'start', 'end']);
 /** What a prose string becomes. */
 export const TEXT = '<text>';
 
