@@ -108,6 +108,8 @@ import {OverflowList} from '../OverflowList';
 import {useLayer} from '../Layer/useLayer';
 import {useTooltip} from '../Tooltip';
 import {useAnnounce} from '../hooks/useAnnounce';
+import {splitOnDelimiters} from './delimiters';
+import {setInputValue} from '../utils/setInputValue';
 import {
   colorVars,
   spacingVars,
@@ -162,7 +164,7 @@ import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
  */
 export type TokenizerChange<T extends SearchableItem> =
   | {item: T; type: 'add'}
-  | {item: T; type: 'create'}
+  | {item: T; items?: T[]; type: 'create'}
   | {item: T; type: 'remove'}
   | {type: 'reorder'};
 
@@ -344,6 +346,20 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    * @default false
    */
   hasCreate?: boolean;
+  /**
+   * Splits typed and pasted text into tokens, with `hasCreate`. Strings match
+   * literally; a RegExp matches as written. Typing a delimiter creates a token
+   * from the text before it. Typed text splits on a one-character delimiter;
+   * a longer one, or a RegExp that needs more than one character, splits only
+   * pasted text. A paste creates one token per value, read before
+   * the input turns its line breaks into spaces. Values are trimmed; an empty value, or
+   * one that equals a token ignoring case, is skipped, and tokens past
+   * `maxEntries` are dropped. Text after the last delimiter stays in the
+   * input. The new tokens arrive in one `onChange`, with `type: 'create'`,
+   * all of them in `items` and the last in `item`. Without it nothing splits.
+   * The bottom-sheet presentation does not split yet.
+   */
+  delimiters?: ReadonlyArray<string> | RegExp;
   /** Query change callback. */
   onChangeQuery?: (query: string) => void;
   /** Fires when focus enters the tokenizer from outside. */
@@ -1033,6 +1049,7 @@ export function Tokenizer<T extends SearchableItem>({
   tokenOverflowBehavior = 'none',
   debounceMs,
   hasCreate = false,
+  delimiters,
   onChangeQuery,
   onFocus,
   onBlur,
@@ -1771,6 +1788,74 @@ export function Tokenizer<T extends SearchableItem>({
     ],
   );
 
+  // Splits only `inserted`, the text an edit puts between `before` and
+  // `after`, so text already in the field never splits. Its first value joins
+  // `before`, and its last stays in the input with `after`. The values become
+  // tokens under handleAdd's create rules. A single-line input turns a line
+  // break into a space, so values do too. Returns false when `inserted` holds
+  // no delimiter.
+  const splitInsertion = (
+    input: HTMLInputElement,
+    before: string,
+    inserted: string,
+    after: string,
+  ) => {
+    const segments =
+      hasCreate && delimiters != null && !isDisabled
+        ? splitOnDelimiters(inserted, delimiters)
+        : null;
+    if (segments == null) {
+      return false;
+    }
+    segments[0] = before + segments[0];
+    const values = segments.map(segment => segment.replace(/\r\n?|\n/g, ' '));
+    setInputValue(input, values.pop() + after);
+    const seen = new Set(selectedLabels);
+    const created: T[] = [];
+    for (const segment of values) {
+      const label = segment.trim();
+      if (
+        label &&
+        !selectedIds.has(label) &&
+        !seen.has(label.toLowerCase()) &&
+        value.length + created.length < (maxEntries ?? Infinity)
+      ) {
+        seen.add(label.toLowerCase());
+        const createdItem = {id: label, label};
+        created.push(createdItem as T);
+      }
+    }
+    if (created.length > 0) {
+      onChange([...value, ...created], {
+        item: created[created.length - 1],
+        items: created,
+        type: 'create',
+      });
+      const message =
+        created.length === 1
+          ? t('@astryx.tokenizer.tokenAdded', {label: created[0].label})
+          : t('@astryx.tokenizer.tokensAdded', {count: created.length});
+      // A typed split runs in the input event, and BaseTypeahead's change
+      // handler for that same event clears the live region. So the message
+      // goes out after the event.
+      queueMicrotask(() => announce(message));
+    }
+    return true;
+  };
+  // A typed key or an input method's text, `data`, ends at the caret and
+  // splits on its own, so a delimiter longer than one key splits only when
+  // it is pasted or composed whole.
+  const splitTyped = (input: HTMLInputElement, data: string) => {
+    const {value: text} = input;
+    const caret = input.selectionStart ?? text.length;
+    splitInsertion(
+      input,
+      text.slice(0, caret - data.length),
+      data,
+      text.slice(caret),
+    );
+  };
+
   // Handle removing an item. Single removal path: both Backspace on an empty
   // input and the per-token remove buttons route through here, so the
   // announcement covers both.
@@ -2127,6 +2212,47 @@ export function Tokenizer<T extends SearchableItem>({
                     __queryEntries={createEntries}
                     debounceMs={debounceMs}
                     onKeyDown={handleKeyDown}
+                    // Text an input method is still composing waits for its
+                    // end. A single-line input turns pasted line breaks into
+                    // spaces, so a paste reads the clipboard.
+                    onInput={composeEventHandlers(
+                      rest.onInput,
+                      (event: React.FormEvent<HTMLInputElement>) => {
+                        // A typed key splits here. A paste splits in
+                        // onPaste, an input method's text at its end, and a
+                        // deletion or the split's own write-back inserts
+                        // nothing typed.
+                        const {inputType, data} =
+                          event.nativeEvent as InputEvent;
+                        if (inputType === 'insertText' && data) {
+                          splitTyped(event.currentTarget, data);
+                        }
+                      },
+                    )}
+                    onPaste={composeEventHandlers(
+                      rest.onPaste,
+                      (event: React.ClipboardEvent<HTMLInputElement>) => {
+                        const input = event.currentTarget;
+                        if (
+                          splitInsertion(
+                            input,
+                            input.value.slice(0, input.selectionStart ?? 0),
+                            event.clipboardData.getData('text'),
+                            input.value.slice(
+                              input.selectionEnd ?? input.value.length,
+                            ),
+                          )
+                        ) {
+                          event.preventDefault();
+                        }
+                      },
+                    )}
+                    onCompositionEnd={composeEventHandlers(
+                      rest.onCompositionEnd,
+                      (event: React.CompositionEvent<HTMLInputElement>) => {
+                        splitTyped(event.currentTarget, event.data);
+                      },
+                    )}
                     anchorRef={wrapperRef}
                     menu={menu}
                     onOpenChange={onOpenChange}
