@@ -1,12 +1,11 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file FieldStatus.deprecation.test.ts
+ * @file FieldStatus.variants.test.ts
  * @input The TypeScript language service and FieldStatus.tsx
- * @output Verifies an editor marks a direct `variant="tooltip"` deprecated,
- *   and leaves the supported variants and Field-family placements unmarked
- * @position Static deprecation evidence for `component:FieldStatus` FR7
- *   (`spec:AST-017` FR29a: the warning lives in the declarations)
+ * @output Verifies the type checker rejects a direct `variant="tooltip"` and
+ *   accepts the supported variants and the Field-family `tooltip` placement
+ * @position Static type evidence for `component:FieldStatus` FR7
  */
 
 import path from 'node:path';
@@ -16,7 +15,7 @@ import {describe, expect, it} from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORE_ROOT = path.resolve(__dirname, '../..');
-const FIXTURE = path.join(__dirname, '__deprecation_fixture__.tsx');
+const FIXTURE = path.join(__dirname, '__variants_fixture__.tsx');
 
 const SOURCE = `
 import {FieldStatus} from './FieldStatus';
@@ -34,7 +33,10 @@ export const field = (
 );
 `;
 
-function deprecatedLines(): number[] {
+function fixtureDiagnostics(): {
+  errorLines: number[];
+  deprecatedLines: number[];
+} {
   const configPath = path.join(CORE_ROOT, 'tsconfig.json');
   const config = ts.readConfigFile(configPath, ts.sys.readFile);
   const parsed = ts.parseJsonConfigFileContent(
@@ -62,24 +64,26 @@ function deprecatedLines(): number[] {
     getDirectories: ts.sys.getDirectories,
   };
   const service = ts.createLanguageService(host);
-  const errors = service.getSemanticDiagnostics(FIXTURE);
-  expect(
-    errors.map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n')),
-  ).toEqual([]);
   const source = service.getProgram()!.getSourceFile(FIXTURE)!;
-  return service
-    .getSuggestionDiagnostics(FIXTURE)
-    .filter(d => d.reportsDeprecated)
-    .map(d => source.getLineAndCharacterOfPosition(d.start ?? 0).line);
+  const lineOfDiagnostic = (diagnostic: ts.Diagnostic) =>
+    source.getLineAndCharacterOfPosition(diagnostic.start ?? 0).line;
+  return {
+    errorLines: service.getSemanticDiagnostics(FIXTURE).map(lineOfDiagnostic),
+    deprecatedLines: service
+      .getSuggestionDiagnostics(FIXTURE)
+      .filter(d => d.reportsDeprecated)
+      .map(lineOfDiagnostic),
+  };
 }
 
 function lineOf(name: string): number {
   return SOURCE.split('\n').findIndex(line => line.includes(`const ${name} =`));
 }
 
-describe('FieldStatus tooltip deprecation (component:FieldStatus FR7)', () => {
-  it('marks a direct variant="tooltip" deprecated and nothing else', () => {
-    const lines = deprecatedLines();
-    expect(lines).toEqual([lineOf('direct')]);
+describe('FieldStatus variant types (component:FieldStatus FR7)', () => {
+  it('rejects a direct variant="tooltip" and accepts the supported variants and the field placement', () => {
+    const {errorLines, deprecatedLines} = fixtureDiagnostics();
+    expect(errorLines).toEqual([lineOf('direct')]);
+    expect(deprecatedLines).toEqual([]);
   }, 120_000);
 });
