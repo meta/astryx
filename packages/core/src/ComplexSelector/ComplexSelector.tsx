@@ -74,6 +74,7 @@ import {
 import english from '../i18n/generated-english/ComplexSelector/ComplexSelector.generated';
 import {devPropError} from '../utils/devWarning';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -122,6 +123,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -812,6 +817,9 @@ export function ComplexSelector<Value>({
   );
 
   const triggerContent = triggerLabel ?? placeholder;
+  // Trigger text in one script takes its own direction, so its ellipsis cuts
+  // its end on either page.
+  const triggerTextDirection = cutTextDirection(triggerContent);
 
   const startIconSlot = renderIconSlot(startIcon, {
     size: 'sm',
@@ -970,7 +978,12 @@ export function ComplexSelector<Value>({
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>
+          <span
+            {...triggerTextDirection}
+            {...stylex.props(
+              styles.triggerText,
+              triggerTextDirection.dir != null && truncatedTextStyles.pageAlign,
+            )}>
             <InteractiveHostContext value={true}>
               {triggerContent}
             </InteractiveHostContext>
