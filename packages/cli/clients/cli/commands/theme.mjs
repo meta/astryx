@@ -63,7 +63,10 @@ import {
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {Project} from '../../../foundation/config/project.mjs';
 import {warnOnIntegrationIssues} from '../../../foundation/integrations/integration-warnings.mjs';
-import {themeAdd} from '../../../api/theme/add/add.mjs';
+import {
+  refuseNoFontsWithoutSlug,
+  themeAdd,
+} from '../../../api/theme/add/add.mjs';
 import {themeRemove} from '../../../api/theme/remove/remove.mjs';
 import {themeUse} from '../../../api/theme/use/use.mjs';
 import {themeEject} from '../../../api/theme/eject/eject.mjs';
@@ -1727,6 +1730,10 @@ function registerThemeCommands(theme, program, docs, words) {
       /** @type {import('../../../api/theme/theme.type.mjs').ThemeListResponse | import('../../../api/theme/theme.type.mjs').ThemeAppResponse} */
       let result;
       try {
+        refuseNoFontsWithoutSlug(slug, {
+          noFonts: options.fonts === false,
+          list: options.list,
+        });
         result =
           options.list || !slug
             ? await themeListCopySources({

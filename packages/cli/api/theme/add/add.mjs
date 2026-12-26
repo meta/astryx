@@ -17,10 +17,27 @@ import {
   addSharedThemeToApp,
   addThemeToApp,
   isSharedThemeSource,
+  NO_FONTS_NEEDS_SLUG,
 } from '../_adapter.mjs';
 import {withAppProvider} from '../_app-provider.mjs';
 import {AstryxError} from '../../error.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
+
+/**
+ * Refuse `noFonts` without a theme's name: with a shared theme, a list, or no
+ * slug, before anything is read or written.
+ * @param {string | undefined} slug
+ * @param {{noFonts?: boolean, list?: boolean}} options
+ */
+export function refuseNoFontsWithoutSlug(slug, {noFonts, list}) {
+  if (noFonts && (list || !slug || isSharedThemeSource(slug))) {
+    throw new AstryxError(
+      NO_FONTS_NEEDS_SLUG,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+}
 
 /**
  * Add one available built theme to the generated app module. `import` remains
@@ -49,6 +66,7 @@ export async function themeAdd(slug, options = {}) {
       ERROR_CODES.ERR_THEME_INVALID,
     );
   }
+  refuseNoFontsWithoutSlug(slug, options);
   const cwd = options.cwd ?? process.cwd();
   if (isSharedThemeSource(slug))
     return withAppProvider(

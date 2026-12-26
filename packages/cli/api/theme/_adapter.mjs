@@ -1494,7 +1494,6 @@ function refuseSelfLoadingFontFallbacks(
         candidate.slug === slug &&
         themeImportPackage(candidate) !== theme.owner,
     ),
-    moduleFile: theme.moduleFile,
   });
   const local = isLocalThemeOwner(theme.owner);
   throw new AstryxError(
@@ -1503,6 +1502,10 @@ function refuseSelfLoadingFontFallbacks(
     ERROR_CODES.ERR_THEME_INVALID,
   );
 }
+
+/** The refusal of `--no-fonts` without a theme's name (`theme add`). */
+export const NO_FONTS_NEEDS_SLUG =
+  "`--no-fonts` works with a theme's name; add this theme without it.";
 
 /**
  * Add one available built theme to the app record.
@@ -1557,6 +1560,19 @@ async function addThemeToAppLocked(slug, cwd, options) {
         `Chose ${owner}${match.source === 'local' ? ' (local theme)' : ''} for "${match.slug}". To use the one from ${other.package} instead: \`${formatCliCommand(`theme add ${match.slug} --package ${other.package}`, state.projectDir)}\`.`,
       );
     }
+  }
+  // `theme remove` deletes an unchanged shared copy, so the way back to its
+  // fonts could not add it again by name.
+  if (
+    options.noFonts &&
+    match.source === 'local' &&
+    readSharedReceipt(match.sourceDir)
+  ) {
+    throw new AstryxError(
+      NO_FONTS_NEEDS_SLUG,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
   }
   const themes = {...state.themes, [match.slug]: owner};
   const noFonts = new Set(state.noFonts ?? []);
@@ -1967,7 +1983,7 @@ function changedSharedFiles(dir, receipt) {
  * Nothing else the app has is replaced, and a copy whose recording fails is
  * taken back out.
  * @param {string} source a folder, a `.tgz`, or an https URL to a `.tgz`
- * @param {{cwd: string, package?: string, noFonts?: boolean}} options
+ * @param {{cwd: string, package?: string}} options
  * @returns {Promise<import('./theme.type.mjs').ThemeAppResponse>}
  */
 export async function addSharedThemeToApp(source, options) {
@@ -2124,11 +2140,7 @@ export async function addSharedThemeToApp(source, options) {
       } catch {
         // No readable record: no default before this add.
       }
-      const result = await addThemeToApp(name, {
-        cwd,
-        makeDefault: true,
-        noFonts: options.noFonts,
-      });
+      const result = await addThemeToApp(name, {cwd, makeDefault: true});
       const lockfiles =
         install.installed.length > 0
           ? [

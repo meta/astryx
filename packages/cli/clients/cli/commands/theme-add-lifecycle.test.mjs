@@ -133,6 +133,30 @@ describe('theme add cleanup lifecycle', () => {
     expect(module).not.toContain('ocean.fonts.css');
   });
 
+  it('composes --no-fonts with --import', async () => {
+    const result = await runCli(
+      [
+        'theme',
+        'add',
+        'ocean',
+        '--no-fonts',
+        '--import',
+        '--package',
+        '@acme/themes',
+        '--json',
+      ],
+      tmpDir,
+    );
+
+    expect(result.status, result.stderr).toBe(0);
+    const module = fs.readFileSync(
+      path.join(tmpDir, 'src/astryx-themes.ts'),
+      'utf-8',
+    );
+    expect(module).toContain('"noFonts":["ocean"]');
+    expect(module).not.toContain('ocean.fonts.css');
+  });
+
   it('keeps --import as an accepted no-op with the same response', async () => {
     const result = await runCli(
       [
