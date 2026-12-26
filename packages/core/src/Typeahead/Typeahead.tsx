@@ -235,7 +235,8 @@ export interface TypeaheadProps<T extends SearchableItem> extends Omit<
   defaultQuery?: string;
   /**
    * Query change callback. Reports each change to the typed text: typing, a
-   * pick that empties it, entering edit mode, and `handleRef.setQuery`.
+   * pick that empties it, entering edit mode, a clear that empties it, and
+   * `handleRef.setQuery`.
    */
   onChangeQuery?: (query: string) => void;
   /** Callback when dropdown opens/closes. */
