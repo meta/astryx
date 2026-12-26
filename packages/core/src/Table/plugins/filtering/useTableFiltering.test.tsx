@@ -22,6 +22,7 @@ import type {
   TableFilterValue,
 } from './useTableFiltering';
 import type {PowerSearchConfig} from '../../../PowerSearch/types';
+import {createPowerSearchConfig} from '../../../PowerSearch/usePowerSearchConfig';
 import type {TableColumn} from '../../types';
 
 // =============================================================================
@@ -327,6 +328,40 @@ describe('useTableFiltering', () => {
         value: {type: 'enum_list', value: ['admin', 'user']},
       });
     });
+
+    it.each([
+      {timezoneID: undefined, offset: 'Z'},
+      {timezoneID: 'America/Los_Angeles', offset: '-08:00'},
+      {timezoneID: 'Asia/Tokyo', offset: '+09:00'},
+    ])(
+      'a picked date is that day for applyFilters in timezoneID $timezoneID',
+      ({timezoneID, offset}) => {
+        const {config, applyFilters} = createPowerSearchConfig(
+          [{key: 'due', type: 'date', label: 'Due'}] as const,
+          'due',
+          {timezoneID},
+        );
+        const rows = [
+          '2024-01-04T23:59:59',
+          '2024-01-05T00:00:00',
+          '2024-01-05T23:59:59',
+          '2024-01-06T00:00:00',
+        ].map(time => ({time, due: new Date(`${time}${offset}`)}));
+        const keptTimes = (operator: string) =>
+          applyFilters(
+            toSearchFilters(
+              {due: '2024-01-05'},
+              [{key: 'due', filter: {field: 'due', operator}}],
+              config,
+              {timezoneID},
+            ),
+            rows,
+          ).map(row => row.time);
+
+        expect(keptTimes('before')).toEqual(['2024-01-04T23:59:59']);
+        expect(keptTimes('after')).toEqual(['2024-01-06T00:00:00']);
+      },
+    );
   });
 
   describe('plugin stability', () => {
