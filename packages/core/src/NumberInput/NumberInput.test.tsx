@@ -2143,6 +2143,129 @@ describe('NumberInput stepping', () => {
     expect(onChange).toHaveBeenLastCalledWith(0.2);
   });
 
+  describe('on a decimal grid that starts at min', () => {
+    it.each(stepInteractions.filter(([name]) => name !== 'keyboard'))(
+      'moves one point via the %s',
+      (_name, interact) => {
+        const onChange = vi.fn();
+        render(
+          <NumberInput
+            label="Amount"
+            value={5.1}
+            onChange={onChange}
+            min={5}
+            step={0.1}
+            hasNumberSteppers
+          />,
+        );
+
+        interact(screen.getByRole('spinbutton'), 'up');
+
+        expect(onChange.mock.calls).toEqual([[5.2]]);
+      },
+    );
+
+    it.each([
+      {min: 0, step: 0.1, decimals: 1},
+      {min: 5, step: 0.1, decimals: 1},
+      {min: 10, step: 0.01, decimals: 2},
+      {min: 100, step: 0.25, decimals: 2},
+      {min: -5, step: 0.1, decimals: 1},
+      {min: 1000, step: 0.001, decimals: 3},
+      {min: 1e6, step: 0.1, decimals: 1},
+    ])(
+      'visits every point up from min $min and back with step $step',
+      ({min, step, decimals}) => {
+        const visited: number[] = [];
+        function ControlledNumberInput() {
+          const [value, setValue] = useState(min);
+          return (
+            <NumberInput
+              label="Amount"
+              value={value}
+              onChange={next => {
+                visited.push(next);
+                setValue(next);
+              }}
+              min={min}
+              step={step}
+              hasNumberSteppers
+            />
+          );
+        }
+        render(<ControlledNumberInput />);
+        const input = screen.getByRole('spinbutton');
+        const increment = screen.getByRole('button', {
+          name: 'Increment Amount',
+        });
+        const decrement = screen.getByRole('button', {
+          name: 'Decrement Amount',
+        });
+        const points = Array.from({length: 13}, (_, index) =>
+          Number((min + index * step).toFixed(decimals)),
+        );
+
+        for (let press = 0; press < 12; press++) {
+          expect(increment).not.toHaveAttribute('aria-disabled');
+          fireEvent.keyDown(input, {key: 'ArrowUp'});
+        }
+        for (let press = 0; press < 12; press++) {
+          expect(decrement).not.toHaveAttribute('aria-disabled');
+          fireEvent.keyDown(input, {key: 'ArrowDown'});
+        }
+
+        expect(visited).toEqual([
+          ...points.slice(1),
+          ...points.slice(0, -1).reverse(),
+        ]);
+        expect(decrement).toHaveAttribute('aria-disabled', 'true');
+      },
+    );
+
+    it.each([
+      {min: 5, step: 0.1, value: 5.15, up: 5.2, down: 5.1},
+      {min: 1e6, step: 0.1, value: 1000000.19, up: 1000000.2, down: 1000000.1},
+    ])(
+      'aligns off-grid $value to the neighboring point with min $min and step $step',
+      ({min, step, value, up, down}) => {
+        const onChange = vi.fn();
+        render(
+          <NumberInput
+            label="Amount"
+            value={value}
+            onChange={onChange}
+            min={min}
+            step={step}
+          />,
+        );
+        const input = screen.getByRole('spinbutton');
+
+        fireEvent.keyDown(input, {key: 'ArrowUp'});
+        fireEvent.keyDown(input, {key: 'ArrowDown'});
+
+        expect(onChange.mock.calls).toEqual([[up], [down]]);
+      },
+    );
+  });
+
+  it('steps from a value that carries floating-point noise as from its grid point', () => {
+    const onChange = vi.fn();
+    render(
+      <NumberInput
+        label="Amount"
+        value={0.1 + 0.2}
+        onChange={onChange}
+        step={0.1}
+      />,
+    );
+    const input = screen.getByRole('spinbutton');
+
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+
+    expect(onChange.mock.calls).toEqual([[0.4], [0.2]]);
+  });
+
   it('starts an empty value at the relevant boundary', () => {
     const onChange = vi.fn();
     const {rerender} = render(
