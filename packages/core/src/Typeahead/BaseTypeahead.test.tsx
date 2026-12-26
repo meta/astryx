@@ -2338,6 +2338,40 @@ describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
     expect(screen.getByRole('combobox')).toHaveValue('Ban');
   });
 
+  it.each(['clear button', 'Backspace'] as const)(
+    'empties text set behind the Token when the person clears the value with the %s',
+    which => {
+      const {source} = makeSource();
+      const handleRef = createRef<BaseTypeaheadHandle>();
+      const onChangeQuery = vi.fn();
+      function Field() {
+        const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+        return (
+          <Typeahead
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef}
+            debounceMs={0}
+          />
+        );
+      }
+      render(<Field />);
+      act(() => handleRef.current?.setQuery('Ban'));
+      if (which === 'clear button') {
+        fireEvent.click(screen.getByRole('button', {name: /clear/i}));
+      } else {
+        fireEvent.keyDown(screen.getByRole('button', {name: /Apple/}), {
+          key: 'Backspace',
+        });
+      }
+      expect(screen.getByRole('combobox')).toHaveValue('');
+      expect(onChangeQuery).toHaveBeenLastCalledWith('');
+    },
+  );
+
   it('lets a Tokenizer commit its pending text on blur: the value grows, the text clears once and the list closes', async () => {
     const {source} = makeSource();
     const onChangeQuery = vi.fn();

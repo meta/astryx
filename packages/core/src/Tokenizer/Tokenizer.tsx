@@ -1503,7 +1503,7 @@ export function Tokenizer<T extends SearchableItem>({
     setQuery(text) {
       if (!isSheetPresentation) {
         baseHandleRef.current?.setQuery(text);
-      } else if (isSheetOpen && sheetSetQueryRef.current != null) {
+      } else if (isSheetOpen && sheetSetQueryRef.current) {
         sheetSetQueryRef.current(text);
       } else if (text !== sheetQueryRef.current) {
         handleSheetQueryChange(text);
@@ -2331,7 +2331,7 @@ export function Tokenizer<T extends SearchableItem>({
   let tokenizerContent: ReactNode;
   if (isSheetPresentation) {
     // Tokens or typed text follow the trigger, which then covers the box.
-    const hasSheetBoxContent = value.length > 0 || sheetQuery !== '';
+    const hasSheetBoxContent = value.length > 0 || !!sheetQuery;
     tokenizerContent = (
       <>
         <div
@@ -2402,7 +2402,7 @@ export function Tokenizer<T extends SearchableItem>({
                 ariaDescribedBy,
                 value.length > 0 ? triggerTokensId : null,
                 ...value.map(item => tokenElementId(item.id)),
-                sheetQuery !== '' ? triggerQueryId : null,
+                sheetQuery ? triggerQueryId : null,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined
@@ -2425,7 +2425,7 @@ export function Tokenizer<T extends SearchableItem>({
               // the inline input's text does.
               !hasSheetBoxContent && laneReserve,
             )}>
-            {value.length === 0 && sheetQuery === '' && (
+            {!hasSheetBoxContent && (
               <span
                 {...stylex.props(
                   styles.sheetTriggerPlaceholder,
@@ -2451,7 +2451,7 @@ export function Tokenizer<T extends SearchableItem>({
               />
             ),
           )}
-          {sheetQuery !== '' && (
+          {!!sheetQuery && (
             <span
               id={triggerQueryId}
               {...stylex.props(
