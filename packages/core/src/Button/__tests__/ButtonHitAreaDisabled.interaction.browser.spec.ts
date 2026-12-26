@@ -118,6 +118,10 @@ test.describe('Button touch target beside a disabled control (spec:AST-094 FR42)
     await tapOn(root.getByRole('button', {name: 'Still works'}));
     await expect(taps).toHaveText(`Taps ${before + 1}`);
     await expect(cardTaps).toHaveText('Card 0');
+    // A disabled row with no action is not a control: a tap on it is a tap on
+    // the card's surface, which runs the card.
+    await tapOn(root.getByTestId('card-plain-row'));
+    await expect(cardTaps).toHaveText('Card 1');
     await tapOn(root.getByRole('link', {name: /Disabled link with a reason/}));
     await expect(page.getByRole('tooltip')).toHaveText(
       'Ask an admin to turn it on',

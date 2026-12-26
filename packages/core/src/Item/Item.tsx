@@ -1066,19 +1066,20 @@ export function Item({
 
   // The row's own primary. The click the browser synthesizes after a swipe
   // never reaches it: the gesture system swallows it.
-  // A disabled row keeps its click from a clickable card or row around it.
-  const primaryOnClick =
-    isDisabled && !hasParentRole
-      ? stopDisabledClick
-      : isDelegate
-        ? containerOnClick
-        : hasParentRole
-          ? isDisabled
-            ? undefined
-            : onClick
-          : isInteractive
-            ? handleContainerClick
-            : undefined;
+  // A disabled row with an action keeps its click from a clickable card or row
+  // around it; a row with none is the surface around it, as when enabled.
+  const isDisabledControl = isDisabled && !hasParentRole && isInteractive;
+  const primaryOnClick = isDisabledControl
+    ? stopDisabledClick
+    : isDelegate
+      ? containerOnClick
+      : hasParentRole
+        ? isDisabled
+          ? undefined
+          : onClick
+        : isInteractive
+          ? handleContainerClick
+          : undefined;
   // The root forwards its key events into the bridge the swipe layer fills, on
   // both paths, as released. Until the layer has mounted the forwarder does
   // nothing.
@@ -1144,10 +1145,10 @@ export function Item({
               ),
             }
           : null)}
-      // A delegate row, a List link row and a disabled row are pressable
-      // containers. A press or click on one is the row's, not a clickable
-      // container's around it.
-      {...(isDelegate || isLinkRow || (isDisabled && !hasParentRole)
+      // A delegate row, a List link row and a disabled row with an action are
+      // pressable containers. A press or click on one is the row's, not a
+      // clickable container's around it.
+      {...(isDelegate || isLinkRow || isDisabledControl
         ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
         : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}

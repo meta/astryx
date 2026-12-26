@@ -907,6 +907,11 @@ export const TouchBesideDisabled: Story = {
                 isDisabled
                 onClick={() => {}}
               />
+              <Item
+                label="Disabled plain row in a card"
+                data-testid="card-plain-row"
+                isDisabled
+              />
             </VStack>
           </ClickableCard>
         </div>
