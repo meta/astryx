@@ -4,7 +4,8 @@
  * @file `astryx theme add` — add built theme output to the app.
  *
  * Plain `theme add` and the compatibility `--import` spelling both record the
- * built theme in the generated app module; forking a theme's source belongs to
+ * built theme in the generated app module; `--no-fonts` records an intentional
+ * system-font fallback beside the theme. Forking a theme's source belongs to
  * `theme eject`. Given a shared theme instead of a slug (a folder, a `.tgz`
  * archive, or an https URL to one), which has no package to import from, it
  * copies that theme into the app's local themes root with eject's copy first,
@@ -16,10 +17,27 @@ import {
   addSharedThemeToApp,
   addThemeToApp,
   isSharedThemeSource,
+  NO_FONTS_NEEDS_SLUG,
 } from '../_adapter.mjs';
 import {withAppProvider} from '../_app-provider.mjs';
 import {AstryxError} from '../../error.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
+
+/**
+ * Refuse `noFonts` without a theme's name: with a shared theme, a list, or no
+ * slug, before anything is read or written.
+ * @param {string | undefined} slug
+ * @param {{noFonts?: boolean, list?: boolean}} options
+ */
+export function refuseNoFontsWithoutSlug(slug, {noFonts, list}) {
+  if (noFonts && (list || !slug || isSharedThemeSource(slug))) {
+    throw new AstryxError(
+      NO_FONTS_NEEDS_SLUG,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+}
 
 /**
  * Add one available built theme to the generated app module. `import` remains
@@ -33,7 +51,7 @@ import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
  * (the adapter's addSharedThemeToApp).
  *
  * @param {string} slug
- * @param {{targetPath?: string, overwrite?: boolean, import?: boolean, cwd?: string, package?: string}} [options]
+ * @param {{targetPath?: string, overwrite?: boolean, import?: boolean, noFonts?: boolean, cwd?: string, package?: string}} [options]
  * @returns {Promise<import('../theme.type.mjs').ThemeAppResponse>}
  */
 export async function themeAdd(slug, options = {}) {
@@ -48,6 +66,7 @@ export async function themeAdd(slug, options = {}) {
       ERROR_CODES.ERR_THEME_INVALID,
     );
   }
+  refuseNoFontsWithoutSlug(slug, options);
   const cwd = options.cwd ?? process.cwd();
   if (isSharedThemeSource(slug))
     return withAppProvider(
