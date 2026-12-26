@@ -37,6 +37,7 @@ export * from './CommentPin';
 export * from './CommandPalette';
 export * from './ComplexSelector';
 export * from './Chat';
+export * from './Comments';
 export * from './Markdown';
 export * from './Citation';
 export * from './CheckboxInput';

@@ -1106,6 +1106,26 @@ async function generateComponentRegistry() {
     }
   }
 
+  // A Lab component that moves to Core under its name keeps shipping from
+  // Lab for a while. Core takes the shared route; Lab's page is left out.
+  const coreNames = new Set(
+    (allComponents['@astryxdesign/core'] ?? []).map(entry => entry.name),
+  );
+  const labEntries = allComponents['@astryxdesign/lab'] ?? [];
+  // The ShadCN registry keeps Lab's own paths (components/lab/<name>).
+  const registryComponents = {...allComponents};
+  for (const entry of labEntries.filter(e => coreNames.has(e.name))) {
+    console.log(
+      `  note: Lab's ${entry.name} page is left out; Core's ${entry.name} has the route.`,
+    );
+  }
+  if (labEntries.length > 0) {
+    allComponents['@astryxdesign/lab'] = labEntries.filter(
+      entry => !coreNames.has(entry.name),
+    );
+    totalCount -= labEntries.length - allComponents['@astryxdesign/lab'].length;
+  }
+
   const componentOwners = new Map();
   for (const [packageName, entries] of Object.entries(allComponents)) {
     for (const entry of entries) {
@@ -1381,7 +1401,7 @@ export const components: Record<string, ComponentEntry[]> = ${JSON.stringify(all
 export const componentCount = ${totalCount};
 `;
   writeRegistry('componentRegistry.ts', content);
-  return {allComponents, totalCount};
+  return {allComponents, registryComponents, totalCount};
 }
 
 function generateComponentPreviewRegistry(allComponents) {
@@ -3006,8 +3026,11 @@ async function main() {
 
   const packages = generatePackageRegistry();
   const themeCount = await generateThemeRegistry(packages);
-  const {allComponents, totalCount: componentCount} =
-    await generateComponentRegistry();
+  const {
+    allComponents,
+    registryComponents,
+    totalCount: componentCount,
+  } = await generateComponentRegistry();
   generateComponentPreviewRegistry(allComponents);
   generateGroupedComponentRegistry(allComponents);
   const {blocks, blockCount} = await generateBlockRegistry();
@@ -3021,7 +3044,7 @@ async function main() {
     target: DOCSITE_TARGET,
     outDir: path.join(DOCSITE_ROOT, 'public', 'shadcn'),
     packages,
-    allComponents,
+    allComponents: registryComponents,
     // The registries carry displayed source. A shadcn install is a copy, so it
     // starts from the file as authored.
     blocks: blocks.map(block => ({
