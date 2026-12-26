@@ -741,13 +741,13 @@
     },
     "InternationalizationProvider.messages": {
       "type": "StringMessagesByLocale",
-      "digest": "e15b6073",
+      "digest": "4bf8da9f",
       "verdict": "rewritten",
       "reason": "'a rich or generated runtime catalog' becomes that locale's strings: the type is a map of locale to a subset of the strings catalog."
     },
     "InternationalizationProvider.overrides": {
       "type": "StringMessagesByLocale",
-      "digest": "9ae455eb",
+      "digest": "200ae4a7",
       "verdict": "fits",
       "reason": "The words name only fields and forms the React Native type has."
     },
@@ -1182,24 +1182,6 @@
       "digest": "0a192ba6",
       "verdict": "fits",
       "reason": "The words describe a number only; no CSS length or string is offered."
-    },
-    "Slider.onChange": {
-      "type": "(value: number) => void",
-      "digest": "cac31374",
-      "verdict": "fits",
-      "reason": "The words name no callback argument beyond what the React Native callback passes."
-    },
-    "Slider.onChangeEnd": {
-      "type": "(value: number) => void",
-      "digest": "cac31374",
-      "verdict": "fits",
-      "reason": "The words name no callback argument beyond what the React Native callback passes."
-    },
-    "Slider.value": {
-      "type": "number",
-      "digest": "8b2fc532",
-      "verdict": "rewritten",
-      "reason": "The [number, number] range form is removed: the type is a number."
     },
     "Spinner.label": {
       "type": "string",

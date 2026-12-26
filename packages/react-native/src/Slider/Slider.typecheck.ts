@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// Type-level assertions for Slider (rn-library.md section 4). No runtime.
-import type {SliderProps} from './Slider';
+// Type-level assertions for Slider (rn-library.md section 4). Never run.
+import {Slider, type SliderProps} from './Slider';
 
 const onChange = (_value: number) => undefined;
 
@@ -30,19 +30,36 @@ export const accepted: SliderProps[] = [
   },
 ];
 
+const onRange = (_value: [number, number]) => undefined;
+
+export const ranges: SliderProps[] = [
+  {label: 'Price', value: [10, 20]},
+  {
+    label: 'x',
+    value: [10, 20],
+    onChange: onRange,
+    onChangeEnd: onRange,
+    minStepsBetweenThumbs: 1,
+    valueText: ['$10', '$20'],
+  },
+];
+
 export const rejected: SliderProps[] = [
   // prettier-ignore
   // @ts-expect-error value is required (controlled only)
   {label: 'x'},
   // prettier-ignore
-  // @ts-expect-error range mode is web-only (typeOverride keeps the single-thumb form)
-  {label: 'x', value: [10, 20]},
+  // @ts-expect-error a range has two values
+  {label: 'x', value: [10, 20, 30]},
+  // prettier-ignore
+  // @ts-expect-error a range's onChange gets both values
+  {label: 'x', value: [10, 20], onChange},
+  // prettier-ignore
+  // @ts-expect-error a range has words for each value
+  {label: 'x', value: [10, 20], valueText: 'x'},
   // prettier-ignore
   // @ts-expect-error onChange gets one number
   {label: 'x', value: 1, onChange: (_value: [number, number]) => undefined},
-  // prettier-ignore
-  // @ts-expect-error minStepsBetweenThumbs is web-only (range mode)
-  {label: 'x', value: 1, minStepsBetweenThumbs: 1},
   // prettier-ignore
   // @ts-expect-error formatValue is web-only (returns words)
   {label: 'x', value: 1, formatValue: (value: number) => String(value)},
@@ -79,4 +96,15 @@ export const rejected: SliderProps[] = [
   // prettier-ignore
   // @ts-expect-error accessibilityLabel is not a prop
   {label: 'x', value: 1, accessibilityLabel: 'x'},
+];
+
+/** An inline callback takes the type its `value` implies. */
+export const inline = () => [
+  Slider({label: 'x', value: 1, onChange: next => next.toFixed()}),
+  Slider({
+    label: 'x',
+    value: [1, 2],
+    onChange: ([low, high]) => low + high,
+    onChangeEnd: next => next.length,
+  }),
 ];

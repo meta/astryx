@@ -23,7 +23,7 @@ import {TextInput} from '../../TextInput/TextInput';
 import {AstryxProvider} from '../../theme/AstryxProvider';
 import {iosDefaultTheme} from '../../themes/iosDefault/iosDefaultTheme';
 import {isNativeControlAvailable} from './controls';
-import {Slider} from '../../Slider/Slider';
+import {Slider, type SliderSingleProps} from '../../Slider/Slider';
 import {
   NATIVE_BUTTON_NAME,
   NATIVE_SEGMENTED_CONTROL_NAME,
@@ -489,7 +489,7 @@ describe('native Slider (iOS UISlider)', () => {
     sliderCommands.restoreValue.mockClear();
   });
 
-  function volume(props: Partial<React.ComponentProps<typeof Slider>> = {}) {
+  function volume(props: Partial<SliderSingleProps> = {}) {
     return (
       <AstryxCapabilitiesProvider nativePresentation={{Slider: 'native'}}>
         <Slider

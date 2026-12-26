@@ -1109,6 +1109,7 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
     'marks',
     'max',
     'min',
+    'minStepsBetweenThumbs',
     'onAccessibilityAction',
     'onChange',
     'onChangeEnd',

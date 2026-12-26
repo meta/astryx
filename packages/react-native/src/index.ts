@@ -853,6 +853,8 @@ export {
   Slider,
   type SliderCoreProps,
   type SliderProps,
+  type SliderRangeProps,
+  type SliderSingleProps,
 } from './Slider';
 export {
   SPINNER_CONTRACT,
