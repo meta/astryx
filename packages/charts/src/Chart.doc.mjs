@@ -140,7 +140,7 @@ export const docs = {
         name: 'Data table',
         required: false,
         description:
-          'Visually hidden tabular alternative rendered for datasets of up to 100 cells, and a visually hidden summary of each column above that. Row headers show the x text from formatXValue, and each cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
+          'Visually hidden tabular alternative rendered for datasets of up to 100 cells, and a visually hidden summary of each column above that. Each heatmapGL series on a category x axis adds a table of its own, with a row per x category and a column per row category, while its grid has at most 100 cells, and a summary of the grid above that. Row headers show the x text from formatXValue, and each per-row table cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
       },
     ],
   },
