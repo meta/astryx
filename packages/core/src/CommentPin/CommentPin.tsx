@@ -3,8 +3,9 @@
 'use client';
 
 /**
- * @input Participants, thread counts, size, highlight and disabled state, and
- *   button props, including an open area's trigger props
+ * @input Participants, thread counts, size, highlight and disabled state,
+ *   whether the label also shows as a tooltip, and button props, including an
+ *   open area's trigger props
  * @output The avatar-first CommentPin button, its props type, and the
  *   CommentUser record its participants share with Comments
  * @position Core annotation anchor over content or in a margin; callers own
@@ -80,10 +81,19 @@ export interface CommentPinProps extends Omit<
   /** Ref forwarded to the marker button. */
   ref?: React.Ref<HTMLButtonElement>;
   /**
-   * Accessible action name and visual hover/focus tooltip.
+   * Accessible action name and, unless `hasTooltip` is false, visual
+   * hover/focus tooltip.
    * Include grouped or unread context when it changes the action's meaning.
    */
   label: string;
+  /**
+   * Whether `label` also shows as a tooltip on pointer hover and keyboard
+   * focus. Turn it off when the host shows the thread itself on hover and
+   * focus, a preview the tooltip would cover or repeat. The label still names
+   * the button.
+   * @default true
+   */
+  hasTooltip?: boolean;
   /**
    * Ordered participants, lead first. A single marker shows the first. A
    * grouped marker shows distinct IDs as an AvatarGroup of at most three
@@ -394,6 +404,7 @@ const MAX_GROUP_CIRCLES = 3;
  */
 export function CommentPin({
   label,
+  hasTooltip = true,
   participants,
   size = 'sm',
   threadCount = 1,
@@ -454,12 +465,12 @@ export function CommentPin({
   );
 
   const pressFeedback = usePressFeedback();
-  const hasTooltip = !isDisabled && label.trim() !== '';
+  const showsTooltip = hasTooltip && !isDisabled && label.trim() !== '';
   const tooltip = useTooltip({
     placement: 'above',
-    isEnabled: hasTooltip,
+    isEnabled: showsTooltip,
   });
-  const mergedRef = useMergedRefs(ref, hasTooltip ? tooltip.ref : undefined);
+  const mergedRef = useMergedRefs(ref, showsTooltip ? tooltip.ref : undefined);
 
   const avatarParticipants: ReadonlyArray<CommentUser> =
     visibleParticipants.length > 0
@@ -556,7 +567,7 @@ export function CommentPin({
   return (
     <>
       {marker}
-      {hasTooltip ? tooltip.renderTooltip(label) : null}
+      {showsTooltip ? tooltip.renderTooltip(label) : null}
     </>
   );
 }
