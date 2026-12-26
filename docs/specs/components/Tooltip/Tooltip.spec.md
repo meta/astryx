@@ -195,7 +195,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `hideDelay` | `number` (ms) | `0` | How long it stays once a hover ends | hover | precedent: `HoverCard.hideDelay`, whose default is `200` |
 | `focusTrigger` | `'auto' \| 'always' \| 'never'` | `'auto'` | Whether keyboard focus opens it | keyboard | precedent: `HoverCard.focusTrigger`, same values and default. Gap: INV2, a prop that chooses a response to input is named `<thing>Behavior` |
 | `touchTrigger` | `'auto' \| 'tap' \| 'none'` | `'auto'` | Whether a tap may open it (DEC-1) | touch | precedent: `HoverCard.touchTrigger`, same values and default. Gap: INV2, as for `focusTrigger`, and its name holds an input word |
-| `isEnabled` | `boolean` | `true` | Whether it can open at all | none | precedent: `HoverCard.isEnabled`, same default |
+| `isEnabled` | `boolean` | `true` | Whether input can open it (FR7) | none | precedent: `HoverCard.isEnabled`, same default |
 | `isOpen` | `boolean` | none | Whether it shows, when the app controls it (FR7) | none | precedent: `HoverCard.isOpen` |
 | `isDefaultOpen` | `boolean` | none | Whether it starts open | none | precedent: `HoverCard.isDefaultOpen`. Gap: API conventions, an uncontrolled default is named `defaultIsOpen` |
 | `onOpenChange` | `(isOpen: boolean) => void` | none | What to do when it shows or hides | none | precedent: `HoverCard.onOpenChange` |
@@ -251,7 +251,7 @@ string or number child sits in an inline span, and any other child keeps its own
   - where the device has hover, hover opens it, and where it has keyboard focus, focus opens it as `focusTrigger` allows (FR3, FR4);
   - under the default `touchTrigger`, a tap on a trigger with an action of its own performs only that action (FR5);
   - when the trigger has no action of its own, a person can open it with whatever input the device has, touch included, unless `touchTrigger` is `none` for touch or `focusTrigger` is `never` for keyboard focus (FR3, FR4, FR5);
-  - while `isEnabled` is false, nothing opens it; while `isOpen` is false, nothing shows, and keyboard focus that would open it reports the request (FR7);
+  - while `isEnabled` is false, no input opens it; while `isOpen` is false, nothing shows, and keyboard focus that would open it reports the request (FR7);
   - a person can dismiss an open tooltip without activating what is beneath it (FR6), and can move a hovering pointer onto it (AR2);
   - `isOpen` decides whether it shows, and `onOpenChange` reports the change (FR7, FR8).
 - **PF2 — The web's own way.** A tap as the touch input that opens it by default (FR5), the `tooltip` role and `aria-describedby` (AR1, AR5), `:focus-visible` (FR4), Escape as the way to dismiss (FR6), and `useTooltip`'s returned props (FR12, FR14).

@@ -70,9 +70,11 @@ and scroll chaining without inserting structure.
 | `getContentProps`  | `(props?) => props`, typed to the element                | The caller's props and ref, combined with what measures the content        |
 | `state`            | `{inline, block}`, each `{isScrollable, atStart, atEnd}` | Whether each axis scrolls now, and which edges it is at                    |
 
-Effects: listeners and size and content observers on the viewport and content, and
-resize listeners on the window. All are removed when the elements detach or the
-component unmounts.
+Effects: listeners on the viewport and content; size observers on both; attribute
+observers on the viewport, the content, and each ancestor of the viewport; a
+content observer on the content; resize listeners on the window and its visual
+viewport; and a font-loading listener on the document. All are removed when the
+elements detach or the component unmounts.
 
 ### Concepts
 
