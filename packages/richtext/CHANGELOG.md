@@ -1,5 +1,9 @@
 # @astryxdesign/richtext
 
+# 0.7.36
+
+---
+
 # 0.7.35
 
 #### New Features

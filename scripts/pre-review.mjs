@@ -24,6 +24,7 @@ import {
   changesetFindings,
   effectFindings,
   mergeFindings,
+  provenanceBaselineCheck,
   recordGapFindings,
   sharedOwnerFindings,
 } from './lib/pre-review-findings.mjs';
@@ -343,6 +344,65 @@ export function findingChecks(findings) {
     }));
 }
 
+const PROVENANCE_BASELINE =
+  'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json';
+
+/**
+ * The lint job's comment-provenance baseline check, on the working tree
+ * against the merge base. With `--head` the working tree is not the head, so
+ * the check does not run.
+ */
+function provenanceBaseline(changes, fork, head) {
+  if (head) return {status: 'not-run', reason: '--head', findings: []};
+  const changed = changes.flatMap(change =>
+    change.previous_filename
+      ? [change.previous_filename, change.filename]
+      : [change.filename],
+  );
+  let baseline;
+  try {
+    baseline = JSON.parse(
+      fs.readFileSync(path.join(ROOT, PROVENANCE_BASELINE), 'utf8'),
+    );
+  } catch {
+    baseline = {};
+  }
+  const result = provenanceBaselineCheck({
+    changed,
+    baseline,
+    runCheck: () => {
+      try {
+        const output = execFileSync(
+          process.execPath,
+          [
+            'internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs',
+            '--check',
+            '--base',
+            fork,
+          ],
+          {
+            cwd: ROOT,
+            encoding: 'utf8',
+            stdio: 'pipe',
+            // The check parses Core with the type-aware config, as ESLint does.
+            env: {...process.env, NODE_OPTIONS: '--max-old-space-size=6144'},
+          },
+        );
+        return {ok: true, output};
+      } catch (error) {
+        if (error.status == null) return null;
+        return {
+          ok: false,
+          output: `${error.stdout ?? ''}${error.stderr ?? ''}`,
+        };
+      }
+    },
+  });
+  return result.status === 'not-run'
+    ? {...result, reason: 'the check did not finish'}
+    : result;
+}
+
 export function buildReport({base = 'origin/main', head = null} = {}) {
   const fork = git(['merge-base', base, head ?? 'HEAD']).trim();
   const headSha = git(['rev-parse', head ?? 'HEAD']).trim();
@@ -397,6 +457,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
       ...files.filter(file => classes[file].specRecord && present.has(file)),
     ]),
   ];
+  const provenance = provenanceBaseline(changes, fork, head);
   const findings = [
     ...sharedOwnerFindings(addedLines),
     ...effectFindings(addedLines, readHead),
@@ -409,6 +470,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
       readHead,
     }),
     ...mergeFindings(merge.conflicts ?? [], base),
+    ...provenance.findings,
   ];
   return {
     base,
@@ -417,6 +479,7 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
     scope: classifyChanges(changes).reason,
     churn,
     merge,
+    provenance: {status: provenance.status, reason: provenance.reason},
     findings,
     files: files.map(file => ({file, class: fileClass(file, classes[file])})),
     records: [...records].map(([id, recordPath]) => ({id, path: recordPath})),
@@ -426,6 +489,15 @@ export function buildReport({base = 'origin/main', head = null} = {}) {
     checklist: CHECKLIST_LINK,
   };
 }
+
+/** How the report names each outcome of the comment-provenance check. */
+const PROVENANCE_STATUS = {
+  skipped: () =>
+    'not needed (this change touches nothing the baseline depends on)',
+  passed: () => 'up to date',
+  failed: () => 'out of date (finding f below)',
+  'not-run': ({reason}) => `not checked: ${reason}`,
+};
 
 export function formatReport(report) {
   if (report.files.length === 0) {
@@ -464,6 +536,11 @@ export function formatReport(report) {
     report.merge.error
       ? `Merge into ${report.base}: not checked: ${report.merge.error}`
       : `Merge into ${report.base}: ${report.merge.conflicts.length ? `${report.merge.conflicts.length} conflicting files` : 'clean'}`,
+    ...(report.provenance
+      ? [
+          `Comment-provenance baseline: ${PROVENANCE_STATUS[report.provenance.status]?.(report.provenance) ?? report.provenance.status}`,
+        ]
+      : []),
     '',
     `Findings in this change (${report.findings.length}):`,
     ...(report.findings.length

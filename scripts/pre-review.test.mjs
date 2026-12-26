@@ -285,6 +285,40 @@ describe('formatReport', () => {
   });
 });
 
+describe('formatReport: comment-provenance baseline', () => {
+  const report = provenance => ({
+    base: 'origin/main',
+    head: 'working tree',
+    mergeBase: 'a'.repeat(40),
+    scope: 'changes include another surface',
+    files: [{file: 'packages/core/src/A/A.tsx', class: 'x'}],
+    records: [],
+    claims: [],
+    baselines: {command: null, claims: []},
+    churn: {files: 1, added: 1, removed: 0},
+    merge: {conflicts: []},
+    provenance,
+    findings: [],
+    checks: [],
+    checklist: 'docs/contributing/pull-requests.md#pre-review-checklist',
+  });
+
+  it('says whether the baseline check ran and how it ended', () => {
+    expect(formatReport(report({status: 'skipped'}))).toContain(
+      'Comment-provenance baseline: not needed (this change touches nothing the baseline depends on)',
+    );
+    expect(formatReport(report({status: 'passed'}))).toContain(
+      'Comment-provenance baseline: up to date',
+    );
+    expect(formatReport(report({status: 'failed'}))).toContain(
+      'Comment-provenance baseline: out of date (finding f below)',
+    );
+    expect(
+      formatReport(report({status: 'not-run', reason: '--head'})),
+    ).toContain('Comment-provenance baseline: not checked: --head');
+  });
+});
+
 describe('mergeConflicts', () => {
   function repoWithBranches(theirs) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-pre-test-'));

@@ -54,8 +54,8 @@ function packageVersionOf(packageDir) {
 }
 
 /**
- * Where a component's module graph starts: its folder's index, or else every
- * source file at the top of the folder.
+ * Where the module graph of a component that owns its folder starts: the
+ * folder's index, or else every source file at the top of the folder.
  * @param {string} componentDir
  * @returns {string[]}
  */
@@ -149,12 +149,15 @@ async function loadConfigSafely(cwd) {
 /**
  * Build the set of OWNER packages that provide a component named `name` across
  * core + every loaded integration. Core holds every name it documents, but has
- * source to copy (`sourceDir`) only for a name with its own folder.
+ * source to copy (`sourceDir`) only for a name with its own folder. An
+ * integration's `components` folder holds all its components, so it is no
+ * single component's folder: a component whose file sits there owns only that
+ * file (`sourceFile`).
  * @param {string | null} coreDir null in a run that reads no Core
  * @param {Array<{name: string, components?: string, issuesUrl?: string}>} loadedIntegrations
  * @param {string} name
  * @param {string|undefined} coreIssuesUrl
- * @returns {Array<{package: string, sourceDir: string|null, docPath: string|null, ownerPackage: string, issuesUrl: string|undefined, hold: string}>}
+ * @returns {Array<{package: string, sourceDir: string|null, sourceFile: string|null, docPath: string|null, ownerPackage: string, issuesUrl: string|undefined, hold: string}>}
  */
 function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
   const owners = [];
@@ -165,6 +168,7 @@ function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
     owners.push({
       package: CORE_PACKAGE,
       sourceDir: coreFolder ? coreComponentDir : null,
+      sourceFile: null,
       docPath: null,
       ownerPackage: CORE_PACKAGE,
       issuesUrl: coreIssuesUrl || DEFAULT_ISSUES_URL,
@@ -174,9 +178,15 @@ function resolveOwners(coreDir, loadedIntegrations, name, coreIssuesUrl) {
   for (const integration of loadedIntegrations) {
     const found = findIntegrationComponent(integration, name);
     if (!found) continue;
+    const sourceDir = found.sourcePath ? path.dirname(found.sourcePath) : null;
+    const inComponentsRoot =
+      sourceDir != null &&
+      integration.components != null &&
+      path.relative(integration.components, sourceDir) === '';
     owners.push({
       package: integration.name,
-      sourceDir: found.sourcePath ? path.dirname(found.sourcePath) : null,
+      sourceDir,
+      sourceFile: inComponentsRoot ? found.sourcePath : null,
       docPath: found.docPath,
       ownerPackage: integration.name,
       issuesUrl: integration.issuesUrl,
@@ -308,6 +318,16 @@ export async function swizzleCopy(component, options = {}) {
   }
 
   const componentDir = owner.sourceDir;
+  // A component whose file sits directly in its integration's components
+  // folder is that one file: the modules beside it, the folder's index among
+  // them, are modules it imports, so the copy takes their public names from
+  // the package. A component in a folder of its own, or in a family folder
+  // such as Lab's Chart/, keeps the whole folder.
+  const componentFile = owner.sourceFile;
+  /** @type {(file: string) => boolean} */
+  const isComponentFile = componentFile
+    ? file => file === componentFile
+    : file => file.startsWith(componentDir + path.sep);
 
   // Path-safety: every write target resolves inside cwd, not just --output. An
   // existing component directory or file may be a symlink out of cwd.
@@ -323,16 +343,16 @@ export async function swizzleCopy(component, options = {}) {
   // package itself.
   const packageDir = findPackageRoot(componentDir) ?? componentDir;
   const packageSrc = path.join(packageDir, 'src');
-  const inPackageSrc = componentDir.startsWith(packageSrc + path.sep);
+  const inPackageSrc = isWithin(componentDir, packageSrc);
   const graphRoot = inPackageSrc ? packageSrc : packageDir;
   // Carried modules keep their layout relative to this folder.
   const srcRoot = inPackageSrc ? packageSrc : path.dirname(componentDir);
   const plan = planCopy({
     packageDir,
     srcRoot: graphRoot,
-    componentDir,
+    isComponentFile,
     ownerPackage: owner.ownerPackage,
-    entries: entryFilesOf(componentDir),
+    entries: componentFile ? [componentFile] : entryFilesOf(componentDir),
   });
   const ownerVersion = packageVersionOf(packageDir);
 
@@ -340,8 +360,12 @@ export async function swizzleCopy(component, options = {}) {
   const depth = path.relative(srcRoot, componentDir).split(path.sep).length;
   const shiftedRoot = path.resolve(outputDir, ...Array(depth).fill('..'));
   const layoutRoot = isWithin(shiftedRoot, outputBase) ? shiftedRoot : outputBase;
-  /** @param {string} file */
-  const isComponentFile = file => file.startsWith(componentDir + path.sep);
+  // A component that is one file carries its package's modules into a folder
+  // named after the package, as a copy carries another package's modules. A
+  // module there never takes the path of a module that a Core copy carries.
+  const carriedRoot = componentFile
+    ? path.join(outputBase, owner.ownerPackage.split('/').pop() ?? owner.ownerPackage)
+    : layoutRoot;
   // A module above that folder, such as `lib/` beside an integration's
   // `components/`, goes under the output folder by its path in the package.
   /** @param {string} file */
@@ -350,7 +374,7 @@ export async function swizzleCopy(component, options = {}) {
       return path.join(outputDir, path.relative(componentDir, file));
     }
     if (file.startsWith(srcRoot + path.sep)) {
-      return path.join(layoutRoot, path.relative(srcRoot, file));
+      return path.join(carriedRoot, path.relative(srcRoot, file));
     }
     return null;
   };

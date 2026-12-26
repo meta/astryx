@@ -4283,9 +4283,11 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-rows-virtualization-fixed-height-rows",
-      "path": "examples/use-table-rows-virtualization/fixed-height-rows",
-      "aliases": []
+      "name": "example-use-table-rows-virtualization-windowed-rows",
+      "path": "examples/use-table-rows-virtualization/windowed-rows",
+      "aliases": [
+        "examples/use-table-rows-virtualization/fixed-height-rows"
+      ]
     },
     {
       "name": "example-use-table-selection-state-table-selection-in-the-leading-mark",

@@ -18,7 +18,11 @@ export const docs = {
   ],
   theming: {
     targets: [
-      {className: 'astryx-radio-list', visualProps: ['orientation', 'size']},
+      {
+        className: 'astryx-radio-list',
+        visualProps: ['orientation', 'size'],
+        states: ['disabled'],
+      },
       {
         className: 'astryx-radio-list-item',
         visualProps: ['size'],

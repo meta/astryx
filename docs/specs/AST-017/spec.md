@@ -1732,6 +1732,9 @@ admit Native.
 Rejected: a public resolved-calendar hook, because no current Core contract
 defines one.
 
+The same entry gives Charts Core's cached date-time formatter
+(`dateTimeFormatFor`) for its time-axis tick text.
+
 ### DEC-34 — A missed unpublished release recuts the same version from main
 
 **Reference:** `spec:AST-017/DEC-34`

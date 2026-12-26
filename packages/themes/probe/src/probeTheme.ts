@@ -1335,6 +1335,12 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(139.5 91% 25%)',
         outlineColor: 'hsl(167.1 89% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(296.8 76% 58%)',
+        color: 'hsl(308.0 77% 12%)',
+        borderColor: 'hsl(280.1 73% 25%)',
+        outlineColor: 'hsl(50.9 79% 25%)',
+      },
     },
     'checkbox-list-item': {
       base: {
@@ -4235,6 +4241,12 @@ export const probeTheme = defineTheme({
         color: 'hsl(143.1 70% 12%)',
         borderColor: 'hsl(228.7 72% 25%)',
         outlineColor: 'hsl(255.0 78% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(312.6 82% 48%)',
+        color: 'hsl(307.1 78% 12%)',
+        borderColor: 'hsl(348.9 83% 25%)',
+        outlineColor: 'hsl(153.7 74% 25%)',
       },
     },
     'radio-list-item': {

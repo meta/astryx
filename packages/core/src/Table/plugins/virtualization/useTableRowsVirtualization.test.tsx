@@ -185,23 +185,23 @@ describe('actual Table virtualization', () => {
   });
   it('keeps the parent-sized scroll area when windowing falls back', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    function Wrapped() {
+    function FallsBack() {
       const virtualization = useTableRowsVirtualization({
         rowHeight: 48,
         initialViewportHeight: 240,
       });
-      // Wrapped text is not fixed-height, so every row renders.
+      // A caller's row offset is not windowed, so every row renders.
       return (
         <Table
           data={data}
           columns={columns}
           idKey="id"
           virtualization={virtualization}
-          textOverflow="wrap"
+          rowIndexStart={1}
         />
       );
     }
-    const {container} = render(<Wrapped />);
+    const {container} = render(<FallsBack />);
     const bodyRows = Array.from(
       container.querySelectorAll('tbody > tr'),
     ).filter(row => row.getAttribute('aria-hidden') !== 'true');
@@ -486,15 +486,16 @@ describe('actual Table virtualization', () => {
     warn.mockRestore();
     cleanup();
   });
-  it('falls back before rendering unsupported custom content or duplicate identity', () => {
+  it('keeps custom cells windowed and falls back before rendering duplicate identity', () => {
     const renderCell = vi.fn((item: Item) => <span>{item.label}</span>);
     const {container} = render(
       <Fixture tableColumns={[{key: 'label', header: 'Label', renderCell}]} />,
     );
-    expect(renderCell).toHaveBeenCalledTimes(100);
+    // Only the mounted rows render their custom cells.
+    expect(renderCell.mock.calls.length).toBeLessThan(100);
     expect(
       container.querySelector('tbody > tr[aria-hidden="true"]'),
-    ).toBeNull();
+    ).not.toBeNull();
     cleanup();
     const duplicates = data.map(item => ({...item, id: 'same'}));
     const duplicateResult = render(<Fixture items={duplicates} />);

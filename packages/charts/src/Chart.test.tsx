@@ -27,7 +27,7 @@ import {Chart} from './Chart';
 import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
-import {bar, dot, line} from './marks';
+import {bar, candlestick, dot, line} from './marks';
 import {heatmapGL} from './marks/heatmapGL';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
@@ -580,6 +580,7 @@ describe('Chart data table fallback', () => {
     reportWidth(600);
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list')).toBeInTheDocument();
   });
 
   describe('series without a value key', () => {
@@ -655,6 +656,241 @@ describe('Chart data table fallback', () => {
         ).toEqual(['100', '200', '150']);
       },
     );
+  });
+});
+
+describe('Chart data summary', () => {
+  const rows = (count: number, value: (i: number) => unknown) =>
+    Array.from({length: count}, (_, i) => ({
+      month: `m${i}`,
+      revenue: value(i),
+    }));
+  const summaryItems = () =>
+    within(screen.getByRole('list'))
+      .getAllByRole('listitem')
+      .map(item => item.textContent);
+
+  describe('the 100-cell cap', () => {
+    // 101 rows of one column: 'skips the table when the dataset exceeds the
+    // size cutoff' above.
+    it('keeps the table for one column of 100 rows', () => {
+      render(
+        <Chart
+          data={rows(100, i => i)}
+          xKey="month"
+          series={[bar('revenue')]}
+        />,
+      );
+      reportWidth(600);
+      expect(screen.queryByRole('table')).toBeInTheDocument();
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      [50, true],
+      [51, false],
+    ])('two columns of %i rows: table %s', (count, hasTable) => {
+      const data = Array.from({length: count}, (_, i) => ({
+        month: `m${i}`,
+        a: i,
+        b: -i,
+      }));
+      render(
+        <Chart data={data} xKey="month" series={[line('a'), line('b')]} />,
+      );
+      reportWidth(600);
+      expect(screen.queryByRole('table') != null).toBe(hasTable);
+      expect(screen.queryByRole('list') != null).toBe(!hasTable);
+    });
+
+    it('renders neither a table nor a summary for a chart with no rows', () => {
+      render(<Chart data={[]} xKey="month" series={[bar('revenue')]} />);
+      reportWidth(600);
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('statistics', () => {
+    // 101 rows of 50, with the extremes and the missing values placed by hand.
+    const special: Record<number, unknown> = {
+      3: -7,
+      10: -7,
+      42: 900,
+      60: 900,
+      5: null,
+      6: undefined,
+      7: 'x',
+      8: Number.NaN,
+      9: Number.POSITIVE_INFINITY,
+      // Numeric text and a boolean are not numbers: both count missing.
+      11: '-100',
+      12: true,
+    };
+    const tricky = rows(101, i => (i in special ? special[i] : 50));
+
+    it('counts points and missing values and names the first extreme of a tie', () => {
+      render(<Chart data={tricky} xKey="month" series={[bar('revenue')]} />);
+      reportWidth(600);
+      expect(summaryItems()).toEqual([
+        'revenue: 101 points, from -7 at m3 to 900 at m42, 7 missing',
+      ]);
+    });
+
+    it('names the summary after the chart', () => {
+      render(
+        <Chart
+          data={tricky}
+          xKey="month"
+          title="Revenue"
+          series={[bar('revenue')]}
+        />,
+      );
+      reportWidth(600);
+      expect(screen.getByText('Revenue data summary')).toBeInTheDocument();
+    });
+
+    it('reads extremes from raw values, and shows them with the column format', () => {
+      // The format shows text for an empty value, which still counts missing.
+      const format = (value: unknown) =>
+        value == null ? 'none' : `$${String(value)}`;
+      render(
+        <Chart
+          data={tricky}
+          xKey="month"
+          formatXValue={value => `month ${String(value)}`}
+          series={[bar('revenue', {formatValue: format})]}
+        />,
+      );
+      reportWidth(600);
+      expect(summaryItems()).toEqual([
+        'revenue: 101 points, from $-7 at month m3 to $900 at month m42, 7 missing',
+      ]);
+    });
+
+    it('shows the same text the replaced table shows for the same rows', () => {
+      const format = (value: unknown) => `<${String(value)}>`;
+      const formatX = (value: unknown) => `[${String(value)}]`;
+      const props = {
+        xKey: 'month',
+        formatXValue: formatX,
+        series: [bar('revenue', {formatValue: format})],
+      };
+      const {unmount} = render(<Chart data={tricky} {...props} />);
+      reportWidth(600);
+      const [summary] = summaryItems();
+      unmount();
+
+      // The same extreme rows, few enough for the table.
+      render(
+        <Chart
+          data={[tricky[3], tricky[42]]}
+          {...props}
+          series={[bar('revenue', {formatValue: format})]}
+        />,
+      );
+      reportWidth(600);
+      const cells = screen.getAllByRole('cell').map(cell => cell.textContent);
+      const headers = screen
+        .getAllByRole('rowheader')
+        .map(cell => cell.textContent);
+      expect(summary).toBe(
+        `revenue: 101 points, from ${cells[0]} at ${headers[0]} to ${cells[1]} at ${headers[1]}, 7 missing`,
+      );
+    });
+
+    it('shows the no-data text where the format returns nothing for an extreme', () => {
+      render(
+        <Chart
+          data={rows(101, i => i)}
+          xKey="month"
+          series={[
+            bar('revenue', {formatValue: v => (v === 0 ? null : String(v))}),
+          ]}
+        />,
+      );
+      reportWidth(600);
+      expect(summaryItems()).toEqual([
+        'revenue: 101 points, from No data at m0 to 100 at m100, 0 missing',
+      ]);
+    });
+
+    it('gives only the counts for a column with no finite value', () => {
+      render(
+        <Chart
+          data={rows(101, () => null)}
+          xKey="month"
+          series={[bar('revenue')]}
+        />,
+      );
+      reportWidth(600);
+      expect(summaryItems()).toEqual(['revenue: 101 points, 101 missing']);
+    });
+
+    it('gives one entry per value column, named by its header', () => {
+      const data = Array.from({length: 26}, (_, i) => ({
+        day: `d${i}`,
+        o: 10 + i,
+        h: 20 + i,
+        l: i - 5,
+        c: 15 + (i % 3),
+      }));
+      render(
+        <Chart
+          data={data}
+          xKey="day"
+          series={[candlestick({open: 'o', high: 'h', low: 'l', close: 'c'})]}
+        />,
+      );
+      reportWidth(600);
+      expect(summaryItems()).toEqual([
+        'o: 26 points, from 10 at d0 to 35 at d25, 0 missing',
+        'h: 26 points, from 20 at d0 to 45 at d25, 0 missing',
+        'l: 26 points, from -5 at d0 to 20 at d25, 0 missing',
+        'c: 26 points, from 15 at d0 to 17 at d2, 0 missing',
+      ]);
+    });
+  });
+
+  describe('catalog words', () => {
+    it('takes its words from the catalog and counts in the locale', () => {
+      render(
+        <InternationalizationProvider
+          locale="de-DE"
+          messages={{
+            'de-DE': {
+              '@astryx.chart.dataSummaryEntry': {
+                defaultMessage:
+                  '{name}: {points, number} Werte, {min} ({minPlace}) bis {max} ({maxPlace}), {missing, number} fehlen',
+              },
+            },
+          }}>
+          <Chart
+            data={rows(1201, i => (i === 7 ? 3 : 10))}
+            xKey="month"
+            series={[bar('revenue')]}
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(summaryItems()).toEqual([
+        'revenue: 1.201 Werte, 3 (m7) bis 10 (m0), 0 fehlen',
+      ]);
+    });
+  });
+
+  it('keeps a 10,000-point summary to a few nodes', () => {
+    render(
+      <Chart
+        data={rows(10000, i => i % 97)}
+        xKey="month"
+        series={[bar('revenue')]}
+      />,
+    );
+    reportWidth(600);
+    const region = screen.getByRole('list').parentElement!;
+    expect(region.querySelectorAll('*').length).toBeLessThanOrEqual(3);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
 

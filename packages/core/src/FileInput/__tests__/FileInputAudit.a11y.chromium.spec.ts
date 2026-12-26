@@ -648,16 +648,22 @@ for (const item of frames) {
       const statusFocusLabel = await page.evaluate(
         () => document.activeElement?.getAttribute('aria-label') ?? null,
       );
+      // A page's first tooltip loads the tooltip layer on that focus, so it
+      // can open some frames later; wait for it, up to a bound.
+      const tooltipOpen = await page
+        .waitForFunction(
+          message =>
+            Array.from(document.querySelectorAll('[role="tooltip"]')).some(
+              element =>
+                element.matches(':popover-open') &&
+                (element.textContent ?? '').includes(message),
+            ),
+          STATUS_MESSAGE,
+          {timeout: 5000},
+        )
+        .then(() => true)
+        .catch(() => false);
       await settle(page);
-      const tooltipOpen = await page.evaluate(
-        message =>
-          Array.from(document.querySelectorAll('[role="tooltip"]')).some(
-            element =>
-              element.matches(':popover-open') &&
-              (element.textContent ?? '').includes(message),
-          ),
-        STATUS_MESSAGE,
-      );
       check(
         statusFocusLabel === 'Error details',
         `Tab after the trigger landed on ${statusFocusLabel}`,

@@ -20,6 +20,7 @@ import type {
   YBaseline,
 } from './types';
 import {domainHintOf} from './domainHint';
+import {CATEGORY_PADDING} from './utils';
 
 /**
  * Fraction of the data range added as padding above/below for continuous-only
@@ -163,7 +164,7 @@ export function computeLayout({
     xScale = scaleBand<string>()
       .domain(xValues.map(String))
       .range([0, width])
-      .padding(isCategoricalGrid ? 0 : 0.2);
+      .padding(isCategoricalGrid ? 0 : CATEGORY_PADDING);
   }
 
   // ─── 2. Y domain from all series dataKeys ────────────────────────────

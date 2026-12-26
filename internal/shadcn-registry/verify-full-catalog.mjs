@@ -60,6 +60,36 @@ const USE_PUBLISHED_PACKAGES =
 const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 const COPIED_KINDS = new Set(['showcase', 'example', 'block', 'page']);
 const MODES = {typescript: [true], javascript: [false], all: [true, false]};
+const SAFE_CHILD_ENV_KEYS = new Set([
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'SYSTEMROOT',
+  'SYSTEMDRIVE',
+  'COMSPEC',
+  'PATHEXT',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PROGRAMDATA',
+  'PNPM_HOME',
+  'COREPACK_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+  'NPM_CONFIG_REGISTRY',
+  'NODE_EXTRA_CA_CERTS',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+]);
 
 /** The consumer modes to verify, as `tsx` flags: `--mode <name>` or `--mode=<name>`, or both. */
 export function selectedModes(argv) {
@@ -111,6 +141,24 @@ function packageName(spec) {
   }
   const version = spec.indexOf('@');
   return version === -1 ? spec : spec.slice(0, version);
+}
+
+function childProcessEnv(scratch) {
+  const env = {
+    CI: 'true',
+    TMPDIR: scratch,
+    TMP: scratch,
+    TEMP: scratch,
+  };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (
+      typeof value === 'string' &&
+      SAFE_CHILD_ENV_KEYS.has(key.toUpperCase())
+    ) {
+      env[key] = value;
+    }
+  }
+  return env;
 }
 
 function localPackageDirs() {
@@ -397,12 +445,6 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
       2,
     )}\n`,
   );
-  // Every dependency is pinned by generated registry data. The consumer is
-  // ephemeral, and local Astryx packages need their checked-in install hooks.
-  fs.writeFileSync(
-    path.join(project, 'pnpm-workspace.yaml'),
-    'packages: []\ndangerouslyAllowAllBuilds: true\n',
-  );
   fs.writeFileSync(
     path.join(project, 'tsconfig.json'),
     `${JSON.stringify(
@@ -482,6 +524,41 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
     itemPaths.push(path.relative(project, itemPath));
   }
 
+  // Every dependency is pinned by generated registry data. The consumer is
+  // ephemeral, and only local Astryx packages may run install hooks.
+  // pnpm 11 matches file: dependencies by <name>@file:<path relative to consumer>.
+  const allowBuilds = {};
+  if (packageDirs) {
+    const realProject = fs.realpathSync(project);
+    for (const [name, directory] of [...packageDirs.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    )) {
+      if (!name.startsWith('@astryxdesign/')) continue;
+      const relDir = path
+        .relative(realProject, directory)
+        .split(path.sep)
+        .join('/');
+      allowBuilds[`${name}@file:${relDir}`] = true;
+    }
+  } else {
+    for (const name of [...dependencyNames].sort()) {
+      if (name.startsWith('@astryxdesign/')) {
+        allowBuilds[name] = true;
+      }
+    }
+  }
+  const workspaceLines = ['packages: []'];
+  if (Object.keys(allowBuilds).length > 0) {
+    workspaceLines.push('allowBuilds:');
+    for (const [selector, allowed] of Object.entries(allowBuilds)) {
+      workspaceLines.push(`  ${JSON.stringify(selector)}: ${allowed}`);
+    }
+  }
+  fs.writeFileSync(
+    path.join(project, 'pnpm-workspace.yaml'),
+    `${workspaceLines.join('\n')}\n`,
+  );
+
   return {dependencyNames, itemPaths};
 }
 
@@ -499,13 +576,7 @@ function runShadcn(project, itemPaths) {
     {
       cwd: project,
       encoding: 'utf8',
-      env: {
-        ...process.env,
-        CI: 'true',
-        TMPDIR: scratch,
-        TMP: scratch,
-        TEMP: scratch,
-      },
+      env: childProcessEnv(scratch),
       maxBuffer: MAX_COMMAND_OUTPUT,
       timeout: 10 * 60_000,
     },

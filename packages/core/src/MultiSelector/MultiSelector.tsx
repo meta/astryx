@@ -17,6 +17,7 @@
  * - /packages/cli/assets/templates/blocks/components/MultiSelector/ (showcase blocks)
  */
 
+import {isShortcutChord} from '../utils/typeaheadMatch';
 import React, {
   use,
   useCallback,
@@ -1469,25 +1470,37 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     onOpenChange?.(false);
   }, [announce, onOpenChange, cancelOpenFocus]);
 
-  const handleLayerShow = useCallback(() => {
-    // Snapshot selection only after the surface actually opens; a same-gesture
-    // rejection must not prepare state for an opening that never happened.
-    setSelectedAtOpen(new Set(optimisticValue));
-    if (hasSearch) {
-      openFocusFrameRef.current = requestAnimationFrame(() => {
-        openFocusFrameRef.current = null;
-        searchRef.current?.focus();
-      });
-    } else if (hasExternalTrigger) {
-      // The caller's anchor may not take focus (a glyph in a link row), so
-      // the listbox owns the keyboard while the panel is open.
-      openFocusFrameRef.current = requestAnimationFrame(() => {
-        openFocusFrameRef.current = null;
-        listboxRef.current?.focus();
-      });
-    }
-    onOpenChange?.(true);
-  }, [hasSearch, hasExternalTrigger, optimisticValue, onOpenChange]);
+  const handleLayerShow = useCallback(
+    (activePresentation: 'popover' | 'bottom-sheet') => {
+      cancelOpenFocus();
+      // Snapshot selection only after the surface actually opens; a same-gesture
+      // rejection must not prepare state for an opening that never happened.
+      setSelectedAtOpen(new Set(optimisticValue));
+      if (activePresentation === 'popover') {
+        if (hasSearch) {
+          openFocusFrameRef.current = requestAnimationFrame(() => {
+            openFocusFrameRef.current = null;
+            searchRef.current?.focus();
+          });
+        } else if (hasExternalTrigger) {
+          // The caller's anchor may not take focus (a glyph in a link row), so
+          // the listbox owns the keyboard while the panel is open.
+          openFocusFrameRef.current = requestAnimationFrame(() => {
+            openFocusFrameRef.current = null;
+            listboxRef.current?.focus();
+          });
+        }
+      }
+      onOpenChange?.(true);
+    },
+    [
+      hasSearch,
+      hasExternalTrigger,
+      optimisticValue,
+      onOpenChange,
+      cancelOpenFocus,
+    ],
+  );
 
   const surface = useSelectorPresentation({
     presentation,
@@ -2078,9 +2091,8 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           label: t('@astryx.multiSelector.searchOptions'),
         })}
         {...themeProps('multi-selector-search')}
-        // When hasSearch is set, focus moves into this input on open, so it —
-        // not the trigger — must be the combobox reporting the highlighted
-        // option via aria-activedescendant (comboboxes-4).
+        // This input owns search focus, so it — not the trigger — must report
+        // the highlighted option via aria-activedescendant (comboboxes-4).
         role="combobox"
         aria-required={isEffectivelyRequired ? 'true' : undefined}
         aria-expanded={surface.isOpen}
@@ -2579,6 +2591,23 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
     </div>
   );
 
+  // A character typed on a touch sheet's panel starts the search with that
+  // character. Space and the list's keys act as they do in the list.
+  const handlePanelKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (
+      hasSearch &&
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !isShortcutChord(event)
+    ) {
+      event.preventDefault();
+      handleSearchChange(searchQuery + event.key);
+      searchRef.current?.focus();
+      return;
+    }
+    onKeyDown(event);
+  };
+
   let selectionSurface: ReactNode = null;
   if (surface.activePresentation === 'bottom-sheet') {
     if (!isEffectivelyReadOnly || surface.isSheetPresented) {
@@ -2588,7 +2617,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
           onOpenChange={surface.onSheetOpenChange}
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
-          label={label}>
+          label={label}
+          onPanelKeyDown={handlePanelKeyDown}
+          panelActiveDescendant={
+            hasSearch ? (activeDescendantId ?? null) : undefined
+          }>
           {panelContent}
         </SelectorBottomSheet>
       );

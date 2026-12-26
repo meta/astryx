@@ -196,8 +196,10 @@ Draft requirements identify their basis so observed code is not mistaken for an 
 ## Family and system relationships
 
 - `module:Chart/timeScale` owns the optional `xScaleType="time"` and
-  `xTimezoneID`, the shared time scale, calendar ticks and time-bar geometry.
-  Its FR6 excludes categorical-y series; FR10 governs the selected time group.
+  `timezoneID`, the shared time scale, calendar ticks and time-bar geometry.
+  Its FR6 excludes categorical-y series, except a built-in `heatmapGL` on a
+  chart with no bar series, which FR11 places as columns and FR12 as calendar cells with an `interval`; FR10 governs the
+  selected time group.
   Without the time option, scale selection and bar support are unchanged.
 
 - `module:Chart/seriesHighlight` owns the series highlight: one target set by

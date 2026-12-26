@@ -1114,31 +1114,52 @@ Package builds are not required, and source edits reload without rebuilding.
 
 ## Translations
 
-Astryx accepts community translations via Crowdin. To help translate astryx
-into your language, visit <https://crowdin.com/project/astryx>. New locales are
-picked up automatically after a maintainer reviews the auto-generated
-translations PR. Direct PRs against `packages/core/locales/*.json` also work if
-you prefer that flow. After such a PR merges, a workflow uploads the messages it
-added or changed to Crowdin as approved translations, so the next Crowdin export
-keeps them. If it cannot upload a message, the run fails. It names the message
-when the cause is that message's, for example a key Crowdin does not have yet or
-a locale Crowdin has no language for; if it cannot read Crowdin at all, it fails
-before any upload. A push that merges a pull request titled exactly like a
-Crowdin export (`New Crowdin updates`, `New translations for en.json
-(<language>)`) is skipped, and in a land batch so are the batch's other pull
-requests, so do not title a pull request that way. Four more cases need a
-maintainer: a push of more than 300 files, or one whose commit message carries
-`[skip ci]` or another GitHub skip instruction, does not start the job; any two
-runs that send the same message can reach Crowdin in either order; and a
-message whose English text changes in the same push depends on Crowdin's
-setting for changed source strings. For any of these, a maintainer runs the
-workflow by hand with `since` set to the commit before that push, if no Crowdin
-export has merged since, rather than re-running a failed run, which would send
-that push's older text again. If an export has merged since, the translation is
-re-added in a new pull request.
+Help translate Astryx, or improve a translation, on Crowdin:
+<https://crowdin.com/project/astryx>. You don't need to open a pull request.
+Crowdin sends translations, including new locales, to this repository in a pull
+request that a maintainer reviews.
 
-Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
-Unicode CLDR data because browsers do not provide that format.
+If you prefer, you can open a pull request that edits
+`packages/core/locales/<locale>.json` directly. Check `main` first, since Crowdin
+may already have added the translation. Do not title it `New Crowdin updates` or
+`New translations for en.json (<language>)`: those names are reserved for
+Crowdin's own pull requests.
+
+Calendar’s compact weekday labels, such as `Su` and `Mo`, are not translated by
+hand. They are generated from Unicode CLDR data because browsers do not provide
+that format.
+
+### Translation uploads (for maintainers)
+
+After a direct translation pull request merges, the
+[Crowdin Upload workflow](.github/workflows/crowdin-upload.yml) uploads the
+messages it added or changed to Crowdin as approved translations, so the next
+Crowdin export keeps them.
+
+- **Failed uploads:** If the workflow cannot upload a message, the run fails. It
+  names the message when the cause is that message's, for example a key Crowdin
+  does not have yet or a locale Crowdin has no language for. If it cannot read
+  Crowdin at all, it fails before any upload.
+- **Skipped pushes:** The workflow skips a push that merges a pull request titled
+  exactly like a Crowdin export (`New Crowdin updates`,
+  `New translations for en.json (<language>)`). In a land batch, it also skips the
+  batch's other pull requests.
+
+Four more cases need a maintainer:
+
+- A push of more than 300 files does not start the job.
+- A push whose commit message carries `[skip ci]` or another GitHub skip
+  instruction does not start the job.
+- Any two runs that send the same message can reach Crowdin in either order.
+- A message whose English text changes in the same push depends on Crowdin's
+  setting for changed source strings.
+
+For any of these cases:
+
+- If no Crowdin export has merged since that push, run the workflow by hand with
+  `since` set to the commit before the push. Do not re-run a failed run, which
+  would send that push's older text again.
+- If an export has merged since, re-add the translation in a new pull request.
 
 ## Contributor License Agreement ("CLA")
 

@@ -205,10 +205,28 @@ describe('a run that exits 1 after its output records the code it carries', () =
     );
 
     it(
-      'records the unresolved row of the JSON receipt, which needs no theme',
+      'records the theme failure that stopped the JSON answer too',
       async () => {
         const {run, event} = await runWithDebug(
           ['--json', ...BATCH],
+          projectWithBrokenTheme(),
+        );
+        expect(run.status).toBe(1);
+        expect(JSON.parse(run.stdout)).toMatchObject({code: 'ERR_THEME_LOAD'});
+        expect(failure(event)).toEqual({
+          outcome: 'error',
+          exitCode: 1,
+          code: 'ERR_THEME_LOAD',
+        });
+      },
+      SLOW,
+    );
+
+    it(
+      'records the unresolved row of a --props batch, which needs no theme',
+      async () => {
+        const {run, event} = await runWithDebug(
+          ['--json', ...BATCH, '--props'],
           projectWithBrokenTheme(),
         );
         expect(run.status).toBe(1);

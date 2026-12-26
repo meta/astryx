@@ -652,6 +652,10 @@ export function RichTextEditorLinkPopoverPlugin({
               url={target.url}
               onEdit={() => {
                 if (caret != null && focus.focusEntry != null) {
+                  // A key press leaves focus on Edit, and the form replaces
+                  // Edit. Focus goes back to the text first, so it does not
+                  // fall to the page and close the popover as Edit goes.
+                  editor.getRootElement()?.focus({preventScroll: true});
                   setEditing({...caret, focusEntry: focus.focusEntry});
                 }
               }}

@@ -19,9 +19,16 @@
 
 'use client';
 
-import {HStack, Text, useTranslator, VStack} from '@astryxdesign/core';
+import {HStack, Text, VStack} from '@astryxdesign/core';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
+import english from './i18n/generated-english/ChartLegend.generated';
 import type {LegendItem} from './legend';
+
+registerEnglishFallback(english);
 
 export type {LegendItem};
 
@@ -42,7 +49,7 @@ export function ChartLegend({
   position = 'bottom',
   alignment = 'start',
 }: ChartLegendProps) {
-  const t = useTranslator();
+  const t = useComponentTranslator();
 
   if (items.length === 0) {
     return null;

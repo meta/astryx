@@ -46,7 +46,10 @@ implementation instead of keeping its own.
 ## System model
 
 A windowed list renders the rows that cover its visible scrollport, plus a few
-rows past each edge, and sizes its scroll range for the full list. The shared
+rows past each edge, and sizes its scroll range for the full list. On the block
+axis, a consumer gives a minimum row height and can report the heights of its
+mounted rows. The module stores each reported height, estimates the other rows,
+and keeps the anchor row in place when a height changes. The shared
 windowing module computes which rows render and where the scroll range ends.
 Each consumer keeps its own records for when it windows, what it renders, and
 how it exposes the full list to assistive technology.
@@ -121,8 +124,6 @@ row-position accuracy (DEC-3).
   message.
 - **FR1 gap:** the shared module anchors the window only to the first visible
   row; the end (follow) and given-item anchors are not available.
-- **FR3 gap:** the shared module positions block-axis rows at one shared
-  pitch.
 - **INV4 gap:** Table windows only inside its own bounded viewport; with
   `scrollContainer="page"` or a ref (`component:Table` FR39), it
   renders every row.
@@ -207,6 +208,9 @@ later owner decision.
 
 Rejected: adding those options to Table's public API now.
 
+Amended by DEC-8: `rowHeight` keeps its name and type, and its value is each
+row's minimum height and first estimate.
+
 The option stays required. The rename also stops it from setting Table's
 height: the hook reads the measured height of Table's scroll area and never
 defines it.
@@ -223,6 +227,18 @@ Table's row windowing measures the one scroll container Table's option names
 element through a ref in `scrollContainer`. The engine attaches to whichever element that is.
 The option is optional, so DEC-2's rule that no scroll-ref API is required
 holds; for Table, a caller may name the scroller with a ref.
+
+### DEC-8 — The engine measures rows in the commit that mounts them
+
+**Reference:** `architecture:list-windowing/DEC-8`
+**Decider:** `cixzhang`, `2026-12-25`
+
+The one shared engine meets FR3 by measuring mounted rows before paint. A
+consumer that reports no heights keeps the minimum height for every row. Table
+reports them (`module:Table/useTableRowsVirtualization` DEC-6).
+
+Rejected: a second engine for variable heights; measuring after paint, which
+shows the correction as a jump.
 
 ## Open questions
 

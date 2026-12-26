@@ -12,6 +12,8 @@ import {
   effectBody,
   effectFindings,
   mergeFindings,
+  PROVENANCE_BASELINE_FIX,
+  provenanceBaselineCheck,
   recordGapFindings,
   sharedOwnerFindings,
 } from './pre-review-findings.mjs';
@@ -1103,5 +1105,75 @@ describe('mergeFindings', () => {
       },
     ]);
     expect(mergeFindings([], 'origin/main')).toEqual([]);
+  });
+});
+
+describe('provenanceBaselineCheck (item f)', () => {
+  const baseline = {
+    'packages/core/src/Selector/useSelectorPresentation.ts': ['AST-042'],
+  };
+  const passing = () => ({ok: true, output: ''});
+
+  it('skips the check when the change touches nothing the baseline depends on', () => {
+    let ran = false;
+    const result = provenanceBaselineCheck({
+      changed: ['packages/core/src/Button/Button.tsx'],
+      baseline,
+      runCheck: () => {
+        ran = true;
+        return passing();
+      },
+    });
+    expect(result).toEqual({status: 'skipped', findings: []});
+    expect(ran).toBe(false);
+  });
+
+  it('runs the check for a file the baseline lists', () => {
+    for (const changed of [
+      ['packages/core/src/Selector/useSelectorPresentation.ts'],
+    ]) {
+      let ran = false;
+      const result = provenanceBaselineCheck({
+        changed,
+        baseline,
+        runCheck: () => {
+          ran = true;
+          return passing();
+        },
+      });
+      expect(ran, changed.join(',')).toBe(true);
+      expect(result).toEqual({status: 'passed', findings: []});
+    }
+  });
+
+  it("reports a failing check as a finding whose fix is the check's own message", () => {
+    const message =
+      "no-comment-provenance: a file has a site the baseline does not list; remove it. A renamed file's baseline stays with its old path: if this file was renamed, remove its spec citations (they are no longer allowed).";
+    const result = provenanceBaselineCheck({
+      changed: ['packages/core/src/Selector/useSelectorPresentation.ts'],
+      baseline,
+      runCheck: () => ({ok: false, output: `${message}\n`}),
+    });
+    expect(result.status).toBe('failed');
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        item: 'f',
+        file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+        fix: message,
+      }),
+    ]);
+    // The check rejects a baseline rewrite for an edited citation, so the
+    // finding never suggests one.
+    expect(result.findings[0].fix).not.toContain(PROVENANCE_BASELINE_FIX);
+  });
+
+  it('says the check did not run when it cannot run here', () => {
+    expect(
+      provenanceBaselineCheck({
+        changed: ['internal/eslint-plugin-astryx/no-comment-provenance.js'],
+        baseline,
+        runCheck: () => null,
+      }),
+    ).toEqual({status: 'not-run', findings: []});
   });
 });
