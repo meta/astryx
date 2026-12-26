@@ -68,7 +68,10 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/CodeBlock/CodeBlock.generated';
 import {devPropError} from '../utils/devWarning';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -133,8 +136,53 @@ const chevronReveal = stylex.keyframes({
   },
 });
 
+// The fade's length, set on the root: see `root`.
+const FADE = 'var(--_codeblock-collapse-fade)';
+
+// The code region after the first toggle. A collapse fades the code out
+// where it is, keeping its space, then gives that space up, so the content
+// after the block moves once, at the end. An expand gives the code its space
+// at once and fades it in. Only opacity animates, so no frame lays out the
+// page again. The collapsed code keeps its inline size, so a block sized to
+// its code keeps its width; it has no block size and paints nothing.
+const collapseRegionStyles = stylex.create({
+  expanded: {
+    transition: `opacity ${FADE} ${easeVars['--ease-standard']}, block-size 0s allow-discrete, visibility 0s allow-discrete`,
+  },
+  // The block size and visibility change when the fade ends.
+  collapsed: {
+    blockSize: 0,
+    overflow: 'hidden',
+    visibility: 'hidden',
+    opacity: 0,
+    transition: `opacity ${FADE} ${easeVars['--ease-standard']}, block-size 0s ${FADE} allow-discrete, visibility 0s ${FADE} allow-discrete`,
+  },
+});
+
+// A collapsed card block hides the header divider, so the card shows only its
+// own edge under the header. The divider keeps its width, so the header keeps
+// its height. It changes in one step: at once on an expand, at the end of the
+// fade on a collapse.
+const headerDividerStyles = stylex.create({
+  expanded: {
+    transition: `border-bottom-color ${FADE} step-start`,
+  },
+  collapsed: {
+    borderBottomColor: 'transparent',
+    transition: `border-bottom-color ${FADE} step-end`,
+  },
+});
+
 const styles = stylex.create({
   root: {
+    // The collapse fade's length, read by the code region and the header.
+    // Under a theme that reduces motion for everyone, and under the person's
+    // Reduce Motion setting, it stays a fade for every pointer, at most the
+    // reduced-motion cross-fade's length.
+    '--_codeblock-collapse-fade': {
+      default: `min(${durationVars['--duration-fast']}, calc(${reducedMotionFadeConsts.duration} + ${durationVars['--duration-fast']} * ${reducedMotionTransform.factor}))`,
+      '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`,
+    },
     // The page's direction, read where the block sits. The viewport below is
     // left-to-right so code scrolls and wraps as written; the gutter, the
     // divider and the diff marker read this to mirror with the page.
@@ -227,20 +275,6 @@ const styles = stylex.create({
   },
   codeWrapperCompact: {
     marginBlockStart: `calc(-1 * ${spacingVars['--spacing-2']})`,
-  },
-  collapseGrid: {
-    display: 'grid',
-    gridTemplateRows: '1fr',
-    transitionProperty: 'grid-template-rows',
-    transitionDuration: durationVars['--duration-medium'],
-    transitionTimingFunction: easeVars['--ease-standard'],
-  },
-  collapseGridCollapsed: {
-    gridTemplateRows: '0fr',
-  },
-  collapseInner: {
-    overflow: 'hidden',
-    minHeight: 0,
   },
   collapseChevron: {
     display: 'inline-flex',
@@ -1175,15 +1209,22 @@ export function CodeBlock({
   const [collapsedControl, setCollapsedControl] = useState<object | null>(null);
   const isCollapsed =
     collapseControl != null && collapsedControl === collapseControl;
+  const [hasToggledCollapse, setHasToggledCollapse] = useState(false);
+  const collapseState = !hasToggledCollapse
+    ? null
+    : isCollapsed
+      ? 'collapsed'
+      : 'expanded';
   const toggleCollapsed = useCallback(() => {
+    setHasToggledCollapse(true);
     setCollapsedControl(current =>
       current === collapseControl ? null : collapseControl,
     );
   }, [collapseControl]);
   // Links the collapsible header to the code region it shows/hides so assistive
   // tech can move from the button to its controlled content (disclosure
-  // pattern). The region stays mounted when collapsed (CSS grid animation), so
-  // this is always a resolvable reference — aria-controls can be unconditional.
+  // pattern). The region stays mounted when collapsed, so this is always a
+  // resolvable reference — aria-controls can be unconditional.
   const regionId = useId();
 
   // The code viewport enters the Tab order only while its content actually
@@ -1274,6 +1315,10 @@ export function CodeBlock({
         stylex.props(
           styles.headerRow,
           hasLineNumbers ? styles.headerWithDivider : styles.headerCompact,
+          hasLineNumbers &&
+            container === 'card' &&
+            collapseState != null &&
+            headerDividerStyles[collapseState],
         ),
       )}>
       <div
@@ -1408,17 +1453,17 @@ export function CodeBlock({
       {canCollapse ? (
         <div
           id={regionId}
-          // While collapsed, the region is only hidden visually (0fr grid
-          // row); inert also removes it from the tab order and accessibility
-          // tree so keyboard users cannot Tab into the invisible scroll
-          // container (a tab stop while it overflows). aria-controls pointing at an inert
-          // element remains a valid, resolvable reference.
+          // While collapsed, the region stays mounted. Inert removes it from
+          // the tab order and the accessibility tree from the start of its
+          // fade, so keyboard users cannot Tab into the closing scroll
+          // container.
+          // aria-controls pointing at an inert element remains a valid,
+          // resolvable reference.
           inert={isCollapsed ? true : undefined}
           {...stylex.props(
-            styles.collapseGrid,
-            isCollapsed && styles.collapseGridCollapsed,
+            collapseState != null && collapseRegionStyles[collapseState],
           )}>
-          <div {...stylex.props(styles.collapseInner)}>{codeBody}</div>
+          {codeBody}
         </div>
       ) : (
         codeBody
