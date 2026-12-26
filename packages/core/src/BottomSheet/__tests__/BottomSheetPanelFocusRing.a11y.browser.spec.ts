@@ -40,7 +40,8 @@ async function panelOutline(page: Page): Promise<string> {
     if (panel == null || document.activeElement !== panel) {
       return 'panel not focused';
     }
-    return getComputedStyle(panel, '::after').outlineStyle;
+    const ring = getComputedStyle(panel, '::after');
+    return ring.visibility === 'hidden' ? 'none' : ring.outlineStyle;
   });
 }
 
@@ -76,3 +77,45 @@ test('a searchable selector sheet rings its panel until an option is active', as
   await page.keyboard.press('ArrowDown');
   await expect.poll(async () => panelOutline(page)).toBe('none');
 });
+
+for (const {story, trigger} of [
+  {story: 'core-dropdownmenu--action-sheet-custom-trigger', trigger: 0},
+  {story: 'core-moremenu--adaptive-presentation', trigger: 0},
+]) {
+  test(`a menu sheet opened with a key never shows the panel's ring (${story})`, async ({
+    page,
+  }) => {
+    await openStory(page, story);
+    await page.locator('#storybook-root button').nth(trigger).focus();
+    // Sample every frame: the menu hands focus from the panel to its first
+    // item a frame or more after the open.
+    await page.evaluate(() => {
+      const w = window as Window & {ringFrames?: number};
+      w.ringFrames = 0;
+      const start = performance.now();
+      const sample = () => {
+        const panel = document.querySelector<HTMLElement>(
+          'dialog[open] .astryx-bottom-sheet',
+        );
+        if (panel != null && document.activeElement === panel) {
+          const ring = getComputedStyle(panel, '::after');
+          if (ring.visibility !== 'hidden' && ring.outlineStyle === 'solid') {
+            w.ringFrames = (w.ringFrames ?? 0) + 1;
+          }
+        }
+        if (performance.now() - start < 1500) {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+    });
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.waitForTimeout(1600);
+    expect(
+      await page.evaluate(
+        () => (window as Window & {ringFrames?: number}).ringFrames,
+      ),
+    ).toBe(0);
+  });
+}

@@ -333,7 +333,22 @@ const pastGrabBarStyles = stylex.create({
 const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
+// Keeps the panel's ring hidden for a moment after the panel takes focus.
+const ringHold = stylex.keyframes({
+  from: {visibility: 'hidden'},
+  to: {visibility: 'hidden'},
+});
+
 const styles = stylex.create({
+  // A menu's sheet takes focus on its panel first and hands it to its first
+  // item a frame or two later; the hold keeps that handoff from flashing the
+  // ring. It hides the ring and moves nothing, so reduced motion keeps it.
+  sheetRingHold: {
+    '::after': {
+      animationName: ringHold,
+      animationDuration: '150ms',
+    },
+  },
   // Sized to the small viewport and placed wholly above the sheet's box, so it
   // adds no layout and no scroll range; hidden from sight, pointers and
   // assistive technology.
@@ -1387,6 +1402,7 @@ export function BottomSheetPanel({
           isInactive && styles.sheetInactive,
           isEntrySettled && styles.sheetSettled,
           isPanelRingDrawn && focusVisibleOverlay,
+          isPanelRingDrawn && styles.sheetRingHold,
           xstyle,
         ),
         className,
