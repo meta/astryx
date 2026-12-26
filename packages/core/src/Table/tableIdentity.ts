@@ -5,7 +5,29 @@
  * @output Type-preserving row identities and order-independent admission.
  * @position Private parent protocol; never a plugin-specific extractor.
  */
-import type {TablePlugin, TableRowContext} from './types';
+import {sharedWeakMap} from '../utils/sharedRealm';
+import type {TablePlugin, TableRenderContext, TableRowContext} from './types';
+
+const committedIdentity = sharedWeakMap<
+  TableRenderContext,
+  {readonly current: ReadonlyArray<RowIdentity>}
+>('table/committed-row-identity', 1);
+
+export function withTableRowIdentity(
+  context: TableRenderContext,
+  identity: {readonly current: ReadonlyArray<RowIdentity>},
+): TableRenderContext {
+  committedIdentity.set(context, identity);
+  return context;
+}
+
+export function getTableRowKey(
+  context: TableRenderContext,
+  index: number,
+): string | number | undefined {
+  const row = committedIdentity.get(context)?.current[index];
+  return row?.identityStatus === 'valid' ? row.key : undefined;
+}
 
 export interface RowIdentity {
   key: string | number | undefined;

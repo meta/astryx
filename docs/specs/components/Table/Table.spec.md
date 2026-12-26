@@ -182,6 +182,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   failure isolation and stable plugin-array identity.
 - Canonical key resolution and opt-in validity, row classification, declared
   whole-row conflict handling, immutable transform context and pre-cell render planning.
+- For windowed rows, `getTableRowKey(context, index)` in the internal
+  `@astryxdesign/core/internal/table` entry reads the canonical key at a
+  zero-based position in the committed order, including unmounted rows. A
+  missing or invalid identity returns `undefined`. Reorder events read this
+  order without adding a key reader to the public render context.
 - The coordinated viewport, logical positions and parent row-paint resolution.
 - The loading, cell and row fallbacks (FR26, FR27): where Table renders placeholder
   rows, the placeholder inside a cell and the error boundary inside a row, the
