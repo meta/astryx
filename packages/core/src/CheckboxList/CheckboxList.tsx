@@ -321,10 +321,15 @@ export function CheckboxList({
       statusVariant="detached"
       width={width}
       xstyle={container.xstyle}
-      {...mergeProps(themeProps('checkbox-list'), {
-        className: container.className,
-        style: container.style,
-      })}>
+      {...mergeProps(
+        themeProps('checkbox-list', {
+          disabled: isDisabled ? 'disabled' : null,
+        }),
+        {
+          className: container.className,
+          style: container.style,
+        },
+      )}>
       <CheckboxListContext value={contextValue}>
         <div
           {...rest}

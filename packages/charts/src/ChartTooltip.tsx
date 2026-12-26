@@ -64,7 +64,7 @@ import {
   type TooltipSeriesValue,
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
-import {isBandScale, whenIdle, xPixel} from './utils';
+import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
 import {formatValueText} from './valueText';
 import {readHeatmapCells} from './marks/heatmapHook';
 import {
@@ -924,7 +924,7 @@ export function ChartTooltip({
     if (hasBars && isBandScale(xScale)) {
       const x = xScale(String(xv)) ?? 0;
       const bw = xScale.bandwidth();
-      const pad = 8;
+      const pad = TINT_PAD;
       const rectX = Math.max(0, x - pad);
       const rectRight = Math.min(width, x + bw + pad);
       const rectWidth = rectRight - rectX;

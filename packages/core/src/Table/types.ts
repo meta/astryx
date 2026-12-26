@@ -771,16 +771,16 @@ export interface BaseTableProps<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * - `'wrap'` (default when the table is not windowed and has no columns
-   *   virtualization capability) — text wraps and the row grows taller
+   * - `'wrap'` — text wraps and the row grows taller
    * - `'truncate'` — text is clipped with an ellipsis; default-rendered cells
    *   show a tooltip on hover when truncated
    *
    * Only affects cells using the default renderer (no `renderCell`).
    * Cells with `renderCell` control their own overflow behavior.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
-   *   virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed and no column
+   *   has a `renderCell` other than the row-number and selection columns, or
+   *   when it has a columns virtualization capability
    */
   textOverflow?: 'wrap' | 'truncate';
   /**

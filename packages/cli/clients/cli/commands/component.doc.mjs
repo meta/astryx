@@ -26,7 +26,11 @@ export const doc = {
     'source, showcase, or example blocks. An integration component that replaces a Core ' +
     'component (its doc sets replaces, and its package declares the CLI range that turns ' +
     'replacement on) answers to the Core name in detail, batch, and list views; use ' +
-    '--package @astryxdesign/core for the original.',
+    '--package @astryxdesign/core for the original. With --json, a detail or list result, ' +
+    "and each found detail row of a batch, carries data.theme: the configured theme's name, " +
+    'the custom values it carries by component and prop, the same values the text marks with *, ' +
+    'and problem, why a configured theme did not resolve, which the text prints as a warning ' +
+    '(null without a theme).',
   fn: 'component',
   args: [
     {
@@ -98,7 +102,7 @@ export const doc = {
     {code: 0, when: 'success'},
     {
       code: 1,
-      when: 'unknown component, category, or package; more than 100 selectors; any batch row is unresolved; or @astryxdesign/core cannot be resolved',
+      when: "unknown component, category, or package; more than 100 selectors; any batch row is unresolved; the configured theme's module throws while loading; or @astryxdesign/core cannot be resolved",
     },
   ],
   related: ['search', 'hook', 'docs', 'template', 'swizzle'],

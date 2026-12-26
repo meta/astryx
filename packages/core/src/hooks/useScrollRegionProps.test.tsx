@@ -2,7 +2,8 @@
 
 /**
  * @file useScrollRegionProps.test.tsx
- * @input LayoutContent, LayoutPanel and StackItem, with the overflow observer
+ * @input LayoutContent, LayoutPanel, StackItem and Section, with the overflow
+ *   observer
  *   replaced by one the test drives
  * @output Regression coverage for naming a scrolling region: only while it
  *   scrolls, the caller's role and label first, a translated default, and the
@@ -18,6 +19,7 @@ import {InternationalizationProvider} from '../i18n/InternationalizationProvider
 import {LayoutContent} from '../Layout/LayoutContent';
 import {LayoutPanel} from '../Layout/LayoutPanel';
 import {StackItem} from '../Stack/StackItem';
+import {Section} from '../Section/Section';
 
 const observers = vi.hoisted(
   () =>
@@ -226,5 +228,129 @@ describe('a scrollable StackItem', () => {
     expect(observers.has(region)).toBe(false);
     expect(region).not.toHaveAttribute('role');
     expect(region).not.toHaveAttribute('aria-label');
+  });
+});
+
+describe('a scrollable Section', () => {
+  const surfaceOf = (section: HTMLElement) =>
+    section.firstElementChild as HTMLElement;
+
+  it('names its scrolling surface "Content" and makes it a Tab stop only while it overflows', () => {
+    render(
+      <Section data-testid="section" isScrollable>
+        Text only
+      </Section>,
+    );
+    const surface = surfaceOf(screen.getByTestId('section'));
+    expect(surface).not.toHaveAttribute('role');
+    expect(surface).not.toHaveAttribute('tabindex');
+
+    setOverflow(surface, true);
+    expect(surface).toHaveAttribute('role', 'group');
+    expect(surface).toHaveAttribute('aria-label', 'Content');
+    expect(surface).toHaveAttribute('tabindex', '0');
+
+    setOverflow(surface, false);
+    expect(surface).not.toHaveAttribute('role');
+    expect(surface).not.toHaveAttribute('aria-label');
+    expect(surface).not.toHaveAttribute('tabindex');
+  });
+
+  it("gives the caller's aria-label to the scrolling surface, not the outer box", () => {
+    render(
+      <Section aria-label="Inbox" data-testid="section" isScrollable>
+        Text only
+      </Section>,
+    );
+    const section = screen.getByTestId('section');
+    const surface = surfaceOf(section);
+    expect(section).not.toHaveAttribute('aria-label');
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+    setOverflow(surface, true);
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+  });
+
+  it("moves a caller's role and name to the surface together, and is a Tab stop while it overflows", () => {
+    render(
+      <Section
+        aria-label="Inbox"
+        data-testid="section"
+        isScrollable
+        role="region">
+        Text only
+      </Section>,
+    );
+    const section = screen.getByTestId('section');
+    const surface = surfaceOf(section);
+    expect(section).not.toHaveAttribute('role');
+    expect(section).not.toHaveAttribute('aria-label');
+    expect(surface).toHaveAttribute('role', 'region');
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+    setOverflow(surface, true);
+    expect(surface).toHaveAttribute('role', 'region');
+    expect(surface).toHaveAttribute('aria-label', 'Inbox');
+    expect(surface).toHaveAttribute('tabindex', '0');
+  });
+
+  it('names a caller role with no label by the default while it is a Tab stop, except main', () => {
+    render(
+      <>
+        <Section data-testid="region" isScrollable role="region">
+          Text only
+        </Section>
+        <Section data-testid="main" isScrollable role="main">
+          Text only
+        </Section>
+        <Section
+          aria-labelledby="heading"
+          data-testid="labelled"
+          isScrollable
+          role="region">
+          Text only
+        </Section>
+      </>,
+    );
+    const region = surfaceOf(screen.getByTestId('region'));
+    const main = surfaceOf(screen.getByTestId('main'));
+    const labelled = surfaceOf(screen.getByTestId('labelled'));
+    for (const surface of [region, main, labelled]) {
+      setOverflow(surface, true);
+      expect(surface).toHaveAttribute('tabindex', '0');
+    }
+    expect(region).toHaveAttribute('role', 'region');
+    expect(region).toHaveAttribute('aria-label', 'Content');
+    expect(main).toHaveAttribute('role', 'main');
+    expect(main).not.toHaveAttribute('aria-label');
+    expect(labelled).toHaveAttribute('aria-labelledby', 'heading');
+    expect(labelled).not.toHaveAttribute('aria-label');
+  });
+
+  it('keeps focus on the surface when it stops overflowing, then drops the Tab stop on blur', () => {
+    render(
+      <Section data-testid="section" isScrollable>
+        Text only
+      </Section>,
+    );
+    const surface = surfaceOf(screen.getByTestId('section'));
+    setOverflow(surface, true);
+    act(() => surface.focus());
+    expect(document.activeElement).toBe(surface);
+    setOverflow(surface, false);
+    expect(surface).toHaveAttribute('tabindex', '-1');
+    expect(document.activeElement).toBe(surface);
+    act(() => surface.blur());
+    expect(surface).not.toHaveAttribute('tabindex');
+  });
+
+  it('renders no client island, observer or name when it is not scrollable', () => {
+    render(
+      <Section aria-label="Inbox" data-testid="section">
+        Text only
+      </Section>,
+    );
+    const section = screen.getByTestId('section');
+    expect(section).toHaveAttribute('aria-label', 'Inbox');
+    expect(observers.has(surfaceOf(section))).toBe(false);
+    expect(surfaceOf(section)).not.toHaveAttribute('tabindex');
   });
 });

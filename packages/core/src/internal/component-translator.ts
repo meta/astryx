@@ -6,7 +6,7 @@
  *   useComponentTranslator and registerEnglishFallback, by name
  * @position An internal entry for Astryx's own packages, outside the public
  *   API and its compatibility promise. The `@astryx/no-core-internal-import`
- *   lint rule allows it only in Core and Lab.
+ *   lint rule allows it only in Core, Lab and Charts.
  *
  * SYNC: When modified, update scripts/sync-exports.js.
  */

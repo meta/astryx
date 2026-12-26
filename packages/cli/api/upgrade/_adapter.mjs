@@ -56,6 +56,11 @@ import {loadIntegrations} from '../../foundation/integrations/integrations.mjs';
 import {iconFeatureGate} from '../../foundation/integrations/icon-features.mjs';
 import {resolveProviders} from '../../foundation/integrations/provider-resolution.mjs';
 import {warnOnIntegrationIssues} from '../../foundation/integrations/integration-warnings.mjs';
+import {
+  DUPLICATE_PROVIDER,
+  issueError,
+  issueWarning,
+} from '../../foundation/integrations/validate-contributions.mjs';
 import {logger} from '../logger.mjs';
 import {
   isBaseIntegration,
@@ -1208,17 +1213,38 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
 
 /**
  * Discover + select the integration codemods that apply in the (from, to]
- * range. An integration whose codemods fail to load is SKIPPED (a definition
- * error is surfaced by the nudge, not a hard failure of the upgrade).
+ * range. An integration whose codemods cannot load is SKIPPED, not a hard
+ * failure of the upgrade: `issues` receives the reason.
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
+ * @param {import('./upgrade.type.mjs').SkippedIntegrationIssue[]} [issues]
  * @returns {Promise<Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>>}
  */
-export async function selectIntegrationCodemodsFor(integrations, from, to) {
+export async function selectIntegrationCodemodsFor(
+  integrations,
+  from,
+  to,
+  issues = [],
+) {
   /** @type {Map<string, Array<import('../../authoring/codemod/type').CodemodEntry>>} */
   const integrationCodemodsByVersion = new Map();
   for (const integration of integrations) {
+    const name = integration?.name ?? integration?.__spec ?? '(integration)';
+    if (integration?.__loadError) {
+      issues.push({
+        package: name,
+        ...issueError('integration_error', integration.__loadError),
+      });
+    } else if (integration?.__providerConflict) {
+      issues.push({
+        package: name,
+        ...issueWarning(
+          DUPLICATE_PROVIDER,
+          integration.__providerConflict.message,
+        ),
+      });
+    }
     if (!integration?.codemods) continue;
     try {
       const byVersion = await discoverIntegrationCodemods([integration]);
@@ -1231,8 +1257,14 @@ export async function selectIntegrationCodemodsFor(integrations, from, to) {
         if (existing) existing.push(...list);
         else integrationCodemodsByVersion.set(version, [...list]);
       }
-    } catch {
-      // Skip this integration's codemods (definition error); nudge above surfaces it.
+    } catch (err) {
+      issues.push({
+        package: name,
+        ...issueError(
+          'invalid_codemod',
+          err instanceof Error ? err.message : String(err),
+        ),
+      });
     }
   }
   return /** @type {Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>} */ (

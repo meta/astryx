@@ -7,8 +7,9 @@
  * missing from every catalog, guarded only by a dev-time `warnOnce`. That is a
  * browser warning, not a gate, so a typo or a stale key ships. This asserts:
  *
- *   1. Source ⊆ catalog. Every `@astryx.*` key referenced in packages/core/src
- *      packages/lab/src, and packages/richtext/src exists in en.json.
+ *   1. Source ⊆ catalog. Every `@astryx.*` key referenced in packages/core/src,
+ *      packages/lab/src, packages/richtext/src, and packages/charts/src exists
+ *      in en.json.
  *   2. Locale parity. Translated catalogs may omit keys and fall back to en,
  *      but extra keys are stale and fail.
  *   3. Every en.json entry carries a non-empty `description` — the only
@@ -47,6 +48,7 @@ const SRC_DIRS = [
   'packages/core/src',
   'packages/lab/src',
   'packages/richtext/src',
+  'packages/charts/src',
 ];
 const LOCALES_DIR = 'packages/core/locales';
 
