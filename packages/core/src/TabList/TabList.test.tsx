@@ -588,6 +588,25 @@ describe('TabList edge', () => {
 });
 
 describe('TabList keyboard navigation (roving tabindex)', () => {
+  it('keeps the Tab stop on the selected tab when script or a disabled tab takes focus', () => {
+    render(
+      <TabList value="settings" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <Tab value="settings" label="Settings" />
+        <Tab value="profile" label="Profile" aria-disabled />
+      </TabList>,
+    );
+    const settings = screen.getByRole('button', {name: 'Settings'});
+    act(() => screen.getByRole('button', {name: 'Home'}).focus());
+    expect(settings).toHaveAttribute('tabindex', '0');
+    act(() => screen.getByRole('button', {name: 'Profile'}).focus());
+    expect(settings).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Profile'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+  });
+
   it('exposes the tab strip as a single Tab stop (only selected tab is tabbable)', () => {
     render(
       <TabList value="settings" onChange={() => {}}>
@@ -1091,6 +1110,28 @@ describe('TabMenu keyboard navigation (roving tabindex)', () => {
     {value: 'analytics', label: 'Analytics'},
     {value: 'reports', label: 'Reports'},
   ];
+
+  it('keeps the menu Tab stop in place when script focuses another item', async () => {
+    const user = userEvent.setup();
+    render(
+      <TabList value="home" onChange={() => {}}>
+        <Tab value="home" label="Home" />
+        <TabMenu label="More" options={menuOptions} />
+      </TabList>,
+    );
+    await user.click(screen.getByRole('button', {name: /More/}));
+    const analytics = screen.getByRole('menuitemradio', {
+      name: 'Analytics',
+      hidden: true,
+    });
+    const reports = screen.getByRole('menuitemradio', {
+      name: 'Reports',
+      hidden: true,
+    });
+    act(() => reports.focus());
+    expect(analytics).toHaveAttribute('tabindex', '0');
+    expect(reports).toHaveAttribute('tabindex', '-1');
+  });
 
   it('exposes the overflow menu as a single Tab stop (one item tabbable, rest -1)', async () => {
     const user = userEvent.setup();
