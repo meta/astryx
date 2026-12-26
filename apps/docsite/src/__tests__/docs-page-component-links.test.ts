@@ -17,6 +17,9 @@ import {docTopics} from '../generated/docsRegistry';
 
 // The page's views use StyleX, which this suite does not compile. The test
 // reads the props that the page gives its view.
+vi.mock('../components/docs/BrandGuideDocView', () => ({
+  BrandGuideDocView: () => null,
+}));
 vi.mock('../components/docs/PackageStubPage', () => ({
   PackageStubPage: () => null,
 }));
@@ -28,6 +31,19 @@ vi.mock('../components/docs/TokensDocView', () => ({
 }));
 
 describe('a docs page', () => {
+  it('renders the branding guide directly from the CLI reference topic', async () => {
+    const topic = 'make-astryx-match-your-brand';
+    const guide = docTopics.find(d => d.topic === topic);
+    if (!guide) {
+      // A published CLI release can predate this guide.
+      return;
+    }
+    const page = await DocPage({params: Promise.resolve({topic})});
+    expect(page.props.title).toBe(guide.title);
+    expect(page.props.description).toBe(guide.description);
+    expect(page.props.sections).toEqual(guide.sections);
+  });
+
   it('hands its view every section as authored', async () => {
     for (const topic of docTopics) {
       const page = await DocPage({

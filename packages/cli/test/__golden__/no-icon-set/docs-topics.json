@@ -41,6 +41,11 @@
       "package": "@astryxdesign/cli"
     },
     {
+      "topic": "make-astryx-match-your-brand",
+      "description": "<text>",
+      "package": "@astryxdesign/cli"
+    },
+    {
       "topic": "motion",
       "description": "<text>",
       "package": "@astryxdesign/cli"
@@ -191,6 +196,17 @@
         "verify-and-repeat"
       ],
       "skeleton": "57ad5ac61d3b02e08bad08cd26a048b4096c260c40d733ac2c2cbea7e6467117",
+      "mentions": []
+    },
+    "make-astryx-match-your-brand": {
+      "sections": [
+        "design-once-use-everywhere",
+        "adjust-fonts-shapes-and-spacing",
+        "pair-colors-for-light-and-dark",
+        "apply-a-theme-to-the-form",
+        "use-it-in-your-app"
+      ],
+      "skeleton": "26d89d985a176f8f6fa22bad4c5982defc18f8c7520122a2ece85e79af01221c",
       "mentions": []
     },
     "motion": {
