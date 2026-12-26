@@ -581,23 +581,25 @@ describe('component output with a broken recorded theme', () => {
     30_000,
   );
 
-  it('formats an unrelated loader error instead of swallowing it', () => {
-    const dir = brokenThemeProject('runtime');
+  it.each(['Button', '--list'])(
+    'reports a theme load failure for component %s',
+    target => {
+      const dir = brokenThemeProject('runtime');
 
-    const text = runComponent(dir, ['component', 'Button']);
-    expect(text.status).toBe(1);
-    expect(text.stderr).toContain(
-      'Could not load the recorded theme: runtime theme boom',
-    );
-    expect(text.stderr).not.toMatch(/\n\s+at /u);
+      const text = runComponent(dir, ['component', target]);
+      expect(text.status).toBe(1);
+      expect(text.stderr).toContain(
+        'Could not load the recorded theme: runtime theme boom',
+      );
+      expect(text.stderr).not.toMatch(/\n\s+at /u);
 
-    // The same condition exits the same way in JSON (cli-surface INV8).
-    const json = runComponent(dir, ['--json', 'component', 'Button']);
-    expect(json.status).toBe(1);
-    expect(JSON.parse(json.stdout)).toMatchObject({
-      code: 'ERR_THEME_LOAD',
-    });
-  });
+      const json = runComponent(dir, ['--json', 'component', target]);
+      expect(json.status).toBe(1);
+      expect(JSON.parse(json.stdout)).toMatchObject({
+        code: 'ERR_THEME_LOAD',
+      });
+    },
+  );
 });
 
 describe('resolveTheme — custom variant metadata', () => {
