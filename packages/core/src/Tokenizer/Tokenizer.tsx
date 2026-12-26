@@ -231,6 +231,13 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
    */
   startIcon?: ReactNode | IconType;
   /**
+   * Reserve a leading column for `startIcon` when selected tokens can wrap.
+   * Each row starts at the same inline position. Single-line overflow and
+   * InputGroup rows keep their usual layout.
+   * @default false
+   */
+  alignWrappedTokens?: boolean;
+  /**
    * Width of the field. Numbers are treated as pixels, strings are used as-is
    * (e.g. `'100%'`). Sizes the whole field (label, control, and status) so they
    * stay aligned, unlike setting width via `xstyle`/`className`/`style`.
@@ -478,6 +485,29 @@ const styles = stylex.create({
     marginInlineStart: `calc(${spacingVars['--spacing-2']} - ${spacingVars['--spacing-1']} + 1px)`,
     position: 'relative',
     zIndex: 1,
+  },
+  withStartIconColumn: {
+    display: 'grid',
+    gridTemplateColumns: 'auto minmax(0, 1fr)',
+  },
+  startIconColumn: {
+    display: 'flex',
+    alignItems: 'center',
+    alignSelf: 'start',
+  },
+  tokenRows: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacingVars['--spacing-1'],
+    rowGap: TOKEN_ROW_INSET,
+  },
+  unboxedRows: {display: 'contents'},
+  collapsedTokenRow: {
+    display: 'flex',
+    flex: '1 1 0',
+    minWidth: 0,
+    alignItems: 'center',
   },
   token: {
     display: 'flex',
@@ -738,6 +768,12 @@ const sizeStyles = stylex.create({
   lg: {minHeight: sizeVars['--size-element-lg']},
 });
 
+const startIconColumnSizes = stylex.create({
+  sm: {minBlockSize: `calc(${sizeVars['--size-element-sm']} - 8px)`},
+  md: {minBlockSize: `calc(${sizeVars['--size-element-md']} - 8px)`},
+  lg: {minBlockSize: `calc(${sizeVars['--size-element-lg']} - 8px)`},
+});
+
 const endSectionSizeStyles = stylex.create({
   sm: {
     top: `calc(${sizeVars['--size-element-sm']} / 2 - 1px)`,
@@ -958,15 +994,34 @@ function TokenTrack({
   scrollArea,
   trackRef,
   isTruncated,
+  keepsRows,
+  hasIconColumn,
   children,
 }: {
   scrollArea: UseScrollableAreaResult | null;
   trackRef: Ref<HTMLDivElement>;
   isTruncated: boolean;
+  keepsRows: boolean;
+  hasIconColumn: boolean;
   children: ReactNode;
 }): ReactNode {
   if (scrollArea == null) {
-    return children;
+    // Keep the input mounted across layout changes. The collapsed list still
+    // needs a parent box to measure how many tokens fit beside the icon.
+    return keepsRows ? (
+      <div
+        {...stylex.props(
+          isTruncated
+            ? styles.collapsedTokenRow
+            : hasIconColumn
+              ? styles.tokenRows
+              : styles.unboxedRows,
+        )}>
+        {children}
+      </div>
+    ) : (
+      children
+    );
   }
   return (
     <div
@@ -1010,6 +1065,7 @@ export function Tokenizer<T extends SearchableItem>({
   status,
   statusVariant = 'attached',
   startIcon,
+  alignWrappedTokens = false,
   labelTooltip,
   searchSource,
   value,
@@ -1967,6 +2023,22 @@ export function Tokenizer<T extends SearchableItem>({
   // is the element sitting in the group's flex row, so the content inside the
   // popover keeps its standalone radius.
   const isInGroupRow = inputGroup != null && !isLayerMode;
+  const keepsTokenRows = alignWrappedTokens && !isInGroupRow;
+  const hasStartIcon = isRenderable(startIcon as ReactNode);
+  const hasSelectedIcon = hasStartIcon && value.length > 0;
+  const hasInlineIconColumn = keepsTokenRows && hasSelectedIcon && !isTruncated;
+  const hasSheetIconColumn = alignWrappedTokens && hasSelectedIcon;
+  const renderStartIcon = (hasIconColumn: boolean) =>
+    hasStartIcon && (
+      <span
+        {...stylex.props(
+          hasSelectedIcon && styles.startIconWithTokens,
+          hasIconColumn && styles.startIconColumn,
+          hasIconColumn && startIconColumnSizes[size],
+        )}>
+        {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
+      </span>
+    );
   const compactInputStyle = isInGroupRow
     ? styles.inGroupInput
     : styles.inputCompact;
@@ -2026,6 +2098,7 @@ export function Tokenizer<T extends SearchableItem>({
           inputWrapperStyles.textField,
           styles.wrapper,
           value.length > 0 && styles.wrapperWithTokens,
+          hasInlineIconColumn && styles.withStartIconColumn,
           isTruncated ? truncatedSizeStyles[size] : sizeStyle,
           isTruncated && styles.truncatedWrapper,
           isDisabled && inputWrapperStyles.disabled,
@@ -2043,16 +2116,14 @@ export function Tokenizer<T extends SearchableItem>({
         controlStyle,
       )}>
       {inputGroup && <VisuallyHidden id={inputLabelId}>{label}</VisuallyHidden>}
+      {keepsTokenRows && renderStartIcon(hasInlineIconColumn)}
       <TokenTrack
         scrollArea={isInGroupRow ? scrollArea : null}
         trackRef={trackRef}
-        isTruncated={isTruncated}>
-        {isRenderable(startIcon as ReactNode) && (
-          <span
-            {...stylex.props(value.length > 0 && styles.startIconWithTokens)}>
-            {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-          </span>
-        )}
+        isTruncated={isTruncated}
+        keepsRows={keepsTokenRows}
+        hasIconColumn={hasInlineIconColumn}>
+        {!keepsTokenRows && renderStartIcon(false)}
         {isTruncated ? (
           <OverflowList
             gap={1}
@@ -2271,6 +2342,22 @@ export function Tokenizer<T extends SearchableItem>({
 
   let tokenizerContent: ReactNode;
   if (isSheetPresentation) {
+    const sheetTokens = value.map(item =>
+      renderToken ? (
+        <span key={item.id} {...stylex.props(styles.token)}>
+          {renderToken(item, () => handleSheetTokenRemove(item))}
+        </span>
+      ) : (
+        <Token
+          key={item.id}
+          id={tokenElementId(item.id)}
+          label={item.label}
+          size={size}
+          isDisabled={isDisabled}
+          xstyle={isDisabled ? styles.sheetTokenDisabled : undefined}
+        />
+      ),
+    );
     tokenizerContent = (
       <>
         <div
@@ -2297,6 +2384,7 @@ export function Tokenizer<T extends SearchableItem>({
               // and search field carry the touch-sized targets.
               sizeStyles[size],
               value.length > 0 && styles.wrapperWithTokens,
+              hasSheetIconColumn && styles.withStartIconColumn,
               isDisabled && inputWrapperStyles.disabled,
               isDisabled && styles.sheetTriggerDisabled,
               isDisabled && inputDisabledFocusStyles.buttonRing,
@@ -2310,12 +2398,7 @@ export function Tokenizer<T extends SearchableItem>({
             controlClassName,
             controlStyle,
           )}>
-          {isRenderable(startIcon as ReactNode) && (
-            <span
-              {...stylex.props(value.length > 0 && styles.startIconWithTokens)}>
-              {renderIconSlot(startIcon, {size: 'sm', color: 'secondary'})}
-            </span>
-          )}
+          {renderStartIcon(hasSheetIconColumn)}
           <button
             {...fieldEditorProps}
             // The field-level pass-through props (`data-*`, `aria-*`) were typed
@@ -2381,21 +2464,10 @@ export function Tokenizer<T extends SearchableItem>({
               </span>
             )}
           </button>
-          {value.map(item =>
-            renderToken ? (
-              <span key={item.id} {...stylex.props(styles.token)}>
-                {renderToken(item, () => handleSheetTokenRemove(item))}
-              </span>
-            ) : (
-              <Token
-                key={item.id}
-                id={tokenElementId(item.id)}
-                label={item.label}
-                size={size}
-                isDisabled={isDisabled}
-                xstyle={isDisabled ? styles.sheetTokenDisabled : undefined}
-              />
-            ),
+          {hasSheetIconColumn ? (
+            <div {...stylex.props(styles.tokenRows)}>{sheetTokens}</div>
+          ) : (
+            sheetTokens
           )}
           {(isRenderable(endContent) || isRenderable(statusIcon)) && (
             <div
