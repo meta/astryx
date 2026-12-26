@@ -26,13 +26,13 @@ An agent whose tools come from the Model Context Protocol (MCP), not from a
 shell, runs every `astryx` command through `astryx mcp` and gets exactly the
 answer that command gives with `--json`, for the project the server serves.
 The tools are the CLI's own manifest (`astryx manifest --json`) in the shape
-MCP reads, so a new command or option is a tool input with nothing else to
-change, and the server never answers from logic of its own. An agent that can
-run commands uses the CLI itself: the help line of `astryx mcp` and the guide's
-MCP section present the server only for AI tools that cannot. The docs site's
-MCP endpoint is the same server, as `astryx mcp --docs-only`, so a reader with
-nothing installed reaches the CLI's own answers for the commands that read the
-docs.
+MCP reads, so a new command, or an option that can change its `--json` answer,
+is a tool input with nothing else to change, and the server never answers from
+logic of its own. An agent that can run commands uses the CLI itself: the help
+line of `astryx mcp` and the guide's MCP section present the server only for
+AI tools that cannot. The docs site's MCP endpoint is the same server, as
+`astryx mcp --docs-only`, so a reader with nothing installed reaches the CLI's
+own answers for the commands that read the docs.
 
 This record owns what `astryx mcp` serves (FR1), which tools it lists and how
 each one is named (FR2), the inputs of a tool (FR3), what a tool call runs and
@@ -82,32 +82,38 @@ docs-only server that the docs site runs (FR7).
   command module to list its tools.
 - **FR3 — A tool's inputs are its command's arguments and options, under their
   CLI names.** Each positional argument is the input of its name, required when
-  the command requires it, and a list when the argument is variadic. An option the
-  manifest marks unavailable on the run's base is no input. Each option is the
-  input of its long flag without the leading dashes: a flag that takes no
+  the command requires it, and a list when the argument is variadic. An option
+  the manifest marks unavailable on the run's base is no input. Each option is
+  the input of its long flag without the leading dashes: a flag that takes no
   value is a boolean; an option that takes a value is a string, limited to the
   choices the manifest lists for it; an option that takes several values, or
   whose default is a list (it collects one value each time it is given), is a
-  list; an option whose value is optional is a boolean or a string. The input of
-  an argument or a command option carries the description the manifest gives it,
-  and the server instructions describe the root options once (FR5). Every root
-  option except `--json` and `--version` is an input of every tool, as the CLI
-  accepts it on every command. The input `cwd` names the folder the command runs
-  in, inside the folder the server serves, symbolic links followed; a docs-only
-  tool has no `cwd` (FR7). The inputs are exactly those of the tool's schema,
-  which allows no other property.
+  list; an option whose value is optional is a boolean or a string. A command
+  option whose `CommandDoc` marks it `textOnly` (`architecture:cli-surface`
+  INV7) is no input. Such an option changes only the text output, and every call
+  runs with `--json` (FR4). The input of an argument or a command option carries
+  the description the manifest gives it, and the server instructions describe
+  the root options once (FR5). Every root option except `--json` and `--version`
+  is an input of every tool, as the CLI accepts it on every command. The input
+  `cwd` names the folder the command runs in, inside the folder the server
+  serves, symbolic links followed; a docs-only tool has no `cwd` (FR7). The
+  inputs are exactly those of the tool's schema, which allows no other property.
+  A call that still names a `textOnly` option runs as if it did not name it,
+  because the option cannot change the answer; any other undeclared input is
+  refused.
 - **FR4 — A tool call runs its command and answers with the command's output,
   unchanged.** A call runs the same copy of the CLI as a separate process, with
   the command's words, the options it was given, `--json`, then `--` and the
-  arguments in order, in the folder `cwd` names, or the folder the server serves.
-  The answer is the run's standard output as one text content, followed by its
-  standard error when the run wrote any, and `isError` is true exactly when the
-  run exits non-zero. The server adds, removes and changes nothing in that
-  output, retries no run, and sets no time limit on one. A call that cannot
-  become a command line (an argument given after a missing one, an input the
-  tool does not declare, or a `cwd` whose folder is outside the one served,
-  symbolic links followed) answers as a tool error that says why, and runs
-  nothing. A call that the client cancels stops its run and gets no answer.
+  arguments in order, in the folder `cwd` names, or the folder the server
+  serves. The answer is the run's standard output as one text content, followed
+  by its standard error when the run wrote any, and `isError` is true exactly
+  when the run exits non-zero. The server adds, removes and changes nothing in
+  that output, retries no run, and sets no time limit on one. A call that cannot
+  become a command line (an argument given after a missing one, an undeclared
+  input that is not a `textOnly` option of FR3, or a `cwd` whose folder is
+  outside the one served, symbolic links followed) answers as a tool error that
+  says why, and runs nothing. A call that the client cancels stops its run and
+  gets no answer.
 - **FR5 — The server introduces the CLI once.** `initialize` names the server
   `astryx`, with the CLI's version, and gives instructions: the project's agent
   docs as `astryx init` writes them, when no agent file within the folder's reach
@@ -177,17 +183,23 @@ docs-only server that the docs site runs (FR7).
   `mcp-server` section ("If your AI tool needs MCP") of
   `astryx docs working-with-ai`; the README command table.
 - The docs site's MCP endpoint serves FR7 and has no tools of its own.
+- FR3 gap: `CommandDoc` options and the manifest have no `textOnly` mark, so
+  `discover --components`, `search --verbose` and `build --verbose`, which
+  change only text output, are inputs of their tools.
+- Compatibility: the manifest's `textOnly` field is additive (`spec:AST-017`
+  FR5), and a call that still names a `textOnly` option keeps its answer
+  (`spec:AST-017` FR4).
 
 ## Verification
 
-| Contract | Verification                                                                                                                    | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                 | Mutation or failure expectation                                                                                                                                               |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | `clients/cli/lib/mcp-server.test.mjs`                                                                                           | a known and an unknown protocol version; the client closing with a call running; `--json`; the real bin; a message with no method, with and without an id; a response; a batch on a server that takes one message at a time                                                                                                                                                                                                           | answering another version, a stray stdout line, or a run left running fails; an unanswered invalid message, an answered response, or a batch call that runs fails             |
-| FR2      | `clients/cli/lib/mcp-tools.test.mjs`, `test/packed-manifest.test.mjs`                                                           | every manifest command; groups; `mcp`; experimental commands; the packed package's stored manifest; a command and an option unavailable on the run's base                                                                                                                                                                                                                                                                             | a missing, extra or renamed tool fails                                                                                                                                        |
-| FR3      | `clients/cli/lib/mcp-tools.test.mjs`                                                                                            | every argument, option and root option of every tool, parsed back through the CLI's own program; a value that starts with a dash; a list given as one string; a `cwd` through a symbolic link that leads out and one that stays inside; an input the tool does not declare                                                                                                                                                            | an input that parses to another value, or a flag with no input, fails; a `cwd` that leaves through a link, or an undeclared input that reaches a command, fails               |
-| FR4      | `clients/cli/lib/mcp-server.test.mjs`                                                                                           | a call through the real bin compared byte for byte with the command run directly; a non-zero exit; standard error; a cancelled call                                                                                                                                                                                                                                                                                                   | any change to the output, or an answer to a cancelled call, fails                                                                                                             |
-| FR5      | `clients/cli/lib/mcp-tools.test.mjs`                                                                                            | the instructions with and without agent docs in reach; the docs-only instructions, which name no root option its tools leave out                                                                                                                                                                                                                                                                                                      | a root option missing from the instructions fails; a root option named that no tool takes, or one a tool takes left unnamed, fails                                            |
-| FR7      | `clients/cli/lib/mcp-tools.test.mjs`, `clients/cli/lib/mcp-server.test.mjs`, the docs site's `src/__tests__/mcp-server.test.ts` | the docs-only tool list; each left-out input and `cwd`; the real bin with `--docs-only`; a call through the docs site's endpoint compared byte for byte with the command run directly; a notification; GET and DELETE; `base`; a batch; a message with no method; a notification and a response, which start no server; a run with no answer in time, and the command it started; component and template answers through the endpoint | an extra tool, a left-out input that reaches a command, or a changed answer fails; a started server for a notification, or a command left running after the time limit, fails |
+| Contract | Verification                                                                                                                    | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                 | Mutation or failure expectation                                                                                                                                                                                                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | `clients/cli/lib/mcp-server.test.mjs`                                                                                           | a known and an unknown protocol version; the client closing with a call running; `--json`; the real bin; a message with no method, with and without an id; a response; a batch on a server that takes one message at a time                                                                                                                                                                                                           | answering another version, a stray stdout line, or a run left running fails; an unanswered invalid message, an answered response, or a batch call that runs fails                                                                                                                                   |
+| FR2      | `clients/cli/lib/mcp-tools.test.mjs`, `test/packed-manifest.test.mjs`                                                           | every manifest command; groups; `mcp`; experimental commands; the packed package's stored manifest; a command and an option unavailable on the run's base                                                                                                                                                                                                                                                                             | a missing, extra or renamed tool fails                                                                                                                                                                                                                                                              |
+| FR3      | `clients/cli/lib/mcp-tools.test.mjs`                                                                                            | every argument, option and root option of every tool, parsed back through the CLI's own program; a value that starts with a dash; a list given as one string; a `cwd` through a symbolic link that leads out and one that stays inside; an input the tool does not declare; a `textOnly` option, offered and named in a call                                                                                                          | an input that parses to another value, or a flag with no input (other than a `textOnly` flag FR3 leaves out), fails; a `cwd` that leaves through a link, or an undeclared input that reaches a command, fails; a `textOnly` option offered as a tool input, or a call that names one refused, fails |
+| FR4      | `clients/cli/lib/mcp-server.test.mjs`                                                                                           | a call through the real bin compared byte for byte with the command run directly; a non-zero exit; standard error; a cancelled call; a call that names a `textOnly` option                                                                                                                                                                                                                                                            | any change to the output, or an answer to a cancelled call, fails; a call that names a `textOnly` option answering differently from the call without it fails                                                                                                                                       |
+| FR5      | `clients/cli/lib/mcp-tools.test.mjs`                                                                                            | the instructions with and without agent docs in reach; the docs-only instructions, which name no root option its tools leave out                                                                                                                                                                                                                                                                                                      | a root option missing from the instructions fails; a root option named that no tool takes, or one a tool takes left unnamed, fails                                                                                                                                                                  |
+| FR7      | `clients/cli/lib/mcp-tools.test.mjs`, `clients/cli/lib/mcp-server.test.mjs`, the docs site's `src/__tests__/mcp-server.test.ts` | the docs-only tool list; each left-out input and `cwd`; the real bin with `--docs-only`; a call through the docs site's endpoint compared byte for byte with the command run directly; a notification; GET and DELETE; `base`; a batch; a message with no method; a notification and a response, which start no server; a run with no answer in time, and the command it started; component and template answers through the endpoint | an extra tool, a left-out input that reaches a command, or a changed answer fails; a started server for a notification, or a command left running after the time limit, fails                                                                                                                       |
 
 ## Decision log
 
