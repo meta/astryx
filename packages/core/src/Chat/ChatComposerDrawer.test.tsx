@@ -3,6 +3,7 @@
 import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {ChatComposerDrawer} from './ChatComposerDrawer';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 
 describe('ChatComposerDrawer', () => {
   it('links the toggle to the drawer content via aria-controls', () => {
@@ -54,13 +55,37 @@ describe('ChatComposerDrawer', () => {
     expect(region).toHaveAttribute('inert');
     expect(
       screen
-        .getByRole('button', {name: 'Remove attachment'})
+        .getByRole('button', {name: 'Remove attachment', hidden: true})
         .closest('[inert]'),
     ).toBe(region);
 
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(region).not.toHaveAttribute('inert');
+  });
+
+  it('fades the content and hides it when collapsed, with no height animation', () => {
+    render(
+      <ChatComposerDrawer count={1} label="Attachment">
+        <button type="button">Remove attachment</button>
+      </ChatComposerDrawer>,
+    );
+    const toggle = screen.getByRole('button', {name: /Attachment/});
+    const region = document.getElementById(
+      toggle.getAttribute('aria-controls') as string,
+    )!;
+    const content = region.firstElementChild as HTMLElement;
+    // No height animates, so the composer takes its new height once.
+    expect(declaredValue(region, 'transition-property')).toBe('display');
+    expect(declaredValue(region, 'display')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(declaredValue(region, 'display')).toBe('none');
+    expect(declaredValue(content, 'opacity')).toBe('0');
+
+    fireEvent.click(toggle);
+    expect(declaredValue(region, 'display')).toBeNull();
+    expect(declaredValue(content, 'opacity')).toBe('1');
   });
 
   it('supports both disclosure keys and reports the requested state', () => {
