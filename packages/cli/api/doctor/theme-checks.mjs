@@ -2422,7 +2422,13 @@ export async function checkAppThemes(cwd) {
                 ({theme, loaded}) =>
                   `${theme.slug} from ${theme.owner}: ${loaded.map(entry => entry.specifier).join(', ')}`,
               )
-              .join('; ')}).`,
+              .join('; ')}).${
+              fontFailures.length > 0
+                ? ` Named font families also have no proven loader (${fontFailures
+                    .map(problem => `${problem.theme.slug}: ${problem.message}`)
+                    .join('; ')}); run doctor again after this fix.`
+                : ''
+            }`,
             fix: `Drop the fallback and add the theme with its fonts: ${selfLoadingFallbacks
               .map(({theme}) =>
                 fontFallbackWayOut(state, theme.slug, {

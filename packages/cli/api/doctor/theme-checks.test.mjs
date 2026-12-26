@@ -32,7 +32,7 @@ function write(file, content) {
 }
 
 /**
- * @param {Array<{slug: string, css?: string, fontFamily?: string, fontCss?: string}>} themeSpecs
+ * @param {Array<{slug: string, css?: string, fontFamily?: string, fontCss?: string, noFonts?: boolean}>} themeSpecs
  * @param {{peerRange?: string, importModule?: boolean, root?: string, noFonts?: boolean}} [options]
  *   `root`: the folder the fixture is made in (default: this package)
  */
@@ -116,7 +116,7 @@ async function fixture(themeSpecs = [{slug: 'ocean'}], options = {}) {
       cwd: dir,
       import: true,
       package: '@acme/themes',
-      noFonts: options.noFonts,
+      noFonts: spec.noFonts ?? options.noFonts,
     });
   }
 
@@ -2014,6 +2014,29 @@ describe('app-theme doctor checks', () => {
     expect(result.message).toContain('neutral from @acme/themes');
     expect(result.fix).toContain('theme remove neutral');
     expect(result.fix).toContain('theme add neutral');
+  });
+
+  it('check 9 also lists other themes whose font families have no loader beside a self-loading fallback', async () => {
+    const {dir} = await fixture([
+      {
+        slug: 'neutral',
+        fontFamily: 'Figtree',
+        fontCss:
+          '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n',
+        noFonts: true,
+      },
+      {slug: 'ocean', fontFamily: 'Ocean Sans', fontCss: '/* No loader */\n'},
+    ]);
+    const built = path.join(dir, 'node_modules/@acme/themes/dist/neutral.js');
+    fs.writeFileSync(
+      built,
+      `import './neutral.fonts.css';\n${fs.readFileSync(built, 'utf-8')}`,
+    );
+
+    const result = check(await checkAppThemes(dir), 'theme-fonts');
+    expect(result.status).toBe('fail');
+    expect(result.message).toContain('neutral from @acme/themes');
+    expect(result.message).toContain('ocean: Ocean Sans');
   });
 
   it('check 9 names the way out for a default theme beside another: another default first, then back', async () => {

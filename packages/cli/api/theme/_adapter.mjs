@@ -1562,12 +1562,11 @@ async function addThemeToAppLocked(slug, cwd, options) {
     }
   }
   // `theme remove` deletes an unchanged shared copy, so the way back to its
-  // fonts could not add it again by name.
-  if (
-    options.noFonts &&
-    match.source === 'local' &&
-    readSharedReceipt(match.sourceDir)
-  ) {
+  // fonts could not add it again by name: a shared copy never keeps the
+  // fallback.
+  const sharedCopy =
+    match.source === 'local' && readSharedReceipt(match.sourceDir) != null;
+  if (options.noFonts && sharedCopy) {
     throw new AstryxError(
       NO_FONTS_NEEDS_SLUG,
       undefined,
@@ -1578,8 +1577,16 @@ async function addThemeToAppLocked(slug, cwd, options) {
   const noFonts = new Set(state.noFonts ?? []);
   const hadNoFonts = noFonts.has(match.slug);
   if (options.noFonts) noFonts.add(match.slug);
+  if (sharedCopy && hadNoFonts) {
+    noFonts.delete(match.slug);
+    notes.push(
+      `The system-font fallback recorded for "${match.slug}" does not carry over to a shared theme, so its fonts load.`,
+    );
+  }
   const changed =
-    previous !== owner || (options.noFonts === true && !hadNoFonts);
+    previous !== owner ||
+    (options.noFonts === true && !hadNoFonts) ||
+    (sharedCopy && hadNoFonts);
   const defaultSlug =
     state.configured && state.defaultSlug != null && !options.makeDefault
       ? state.defaultSlug
