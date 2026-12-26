@@ -243,8 +243,86 @@ describe('theme add with a shared theme', () => {
     );
     await expect(
       themeAdd(dir, {cwd: app, noFonts: true}),
-    ).rejects.toMatchObject({code: 'ERR_THEME_INVALID'});
+    ).rejects.toMatchObject({
+      code: 'ERR_THEME_INVALID',
+      message: expect.stringContaining(`theme add ${dir}`),
+    });
     expect(fs.existsSync(path.join(app, 'src/themes/ocean'))).toBe(false);
+    // The printed way back, carried out: the theme is added with its fonts.
+    const result = await themeAdd(dir, {cwd: app});
+    expect(result.data.default).toBe('ocean');
+  });
+
+  /** A shared theme folder whose module imports a stylesheet with @font-face. */
+  const loadsFonts = (/** @type {string} */ dir) => {
+    fs.writeFileSync(
+      path.join(dir, 'ocean.fonts.css'),
+      '@font-face { font-family: "Ocean Sans"; src: url("./ocean.woff2"); }\n',
+    );
+    fs.writeFileSync(
+      path.join(dir, 'ocean.js'),
+      `import './ocean.fonts.css';\n${fs.readFileSync(path.join(dir, 'ocean.js'), 'utf8')}`,
+    );
+  };
+
+  it.each([
+    ['a folder', false],
+    ['a .tgz', true],
+  ])(
+    'names the source of a shared copy from %s in the way back, and the commands it prints restore the theme with its fonts',
+    async (_, packed) => {
+      const dir = path.join(shared, 'ocean');
+      const archive = path.join(shared, 'ocean.tgz');
+      const share = () => {
+        if (packed)
+          fs.writeFileSync(
+            archive,
+            tgz(
+              Object.fromEntries(
+                Object.entries(tree(dir)).map(([f, text]) => [
+                  `ocean/${f}`,
+                  text,
+                ]),
+              ),
+            ),
+          );
+        return packed ? archive : dir;
+      };
+      writeTheme(dir, 'ocean');
+      await themeAdd(share(), {cwd: app, noFonts: true});
+      // The shared theme's next version imports its fonts; adding it again
+      // keeps the recorded fallback, so it is refused.
+      loadsFonts(dir);
+      const from = share();
+      await expect(themeAdd(from, {cwd: app})).rejects.toMatchObject({
+        message: expect.stringMatching(
+          new RegExp(
+            `theme remove ocean\`, then \`[^\`]*theme add ${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\``,
+          ),
+        ),
+      });
+      await themeRemove('ocean', {cwd: app});
+      const result = await themeAdd(from, {cwd: app});
+      expect(
+        parseThemeModuleRecord(
+          fs.readFileSync(path.join(app, result.data.modulePath), 'utf8'),
+        ),
+      ).toEqual({themes: {ocean: './src/themes'}, defaultSlug: 'ocean'});
+    },
+  );
+
+  it('names the theme, not its source, in the way back once the copy has changed, since theme remove keeps it', async () => {
+    writeTheme(path.join(shared, 'ocean'), 'ocean');
+    await themeAdd(path.join(shared, 'ocean'), {cwd: app, noFonts: true});
+    loadsFonts(path.join(app, 'src/themes/ocean'));
+    await expect(themeAdd('ocean', {cwd: app})).rejects.toMatchObject({
+      message: expect.stringMatching(
+        /theme remove ocean`, then `[^`]*theme add ocean`/,
+      ),
+    });
+    await themeRemove('ocean', {cwd: app});
+    const result = await themeAdd('ocean', {cwd: app});
+    expect(result.data.themes.map(theme => theme.slug)).toEqual(['ocean']);
   });
 
   it('finds the one theme folder inside a .tgz and adds it', async () => {

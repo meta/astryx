@@ -5,6 +5,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {themeAdd} from './add.mjs';
+import {themeUse} from '../use/use.mjs';
+import {themeRemove} from '../remove/remove.mjs';
 import {themeEject} from '../eject/eject.mjs';
 import {themeListAvailable} from '../list/list.mjs';
 import {
@@ -315,6 +317,37 @@ describe('themeAdd', () => {
       message: expect.stringContaining('@other/themes'),
     });
     expect(fs.readFileSync(moduleFile, 'utf-8')).toBe(before);
+  });
+
+  it('keeps the choice through theme use and theme remove of another theme, and remove then add loads the fonts again', async () => {
+    const fontCss =
+      '@font-face { font-family: "Figtree"; src: url("./figtree.woff2"); }\n';
+    installTheme('neutral', '@acme/themes', {fontCss});
+    installTheme('stone', '@stone/themes');
+    await themeAdd('neutral', {
+      cwd: tmpDir,
+      package: '@acme/themes',
+      noFonts: true,
+    });
+    await themeAdd('stone', {cwd: tmpDir, package: '@stone/themes'});
+    const moduleFile = path.join(tmpDir, 'src/astryx-themes.ts');
+    const record = () =>
+      parseThemeModuleRecord(fs.readFileSync(moduleFile, 'utf-8'));
+
+    await themeUse('stone', {cwd: tmpDir});
+    await themeUse('neutral', {cwd: tmpDir});
+    await themeRemove('stone', {cwd: tmpDir});
+    expect(record().noFonts).toEqual(['neutral']);
+    expect(fs.readFileSync(moduleFile, 'utf-8')).not.toContain(
+      'neutral.fonts.css',
+    );
+
+    await themeAdd('stone', {cwd: tmpDir, package: '@stone/themes'});
+    await themeUse('stone', {cwd: tmpDir});
+    await themeRemove('neutral', {cwd: tmpDir});
+    await themeAdd('neutral', {cwd: tmpDir, package: '@acme/themes'});
+    expect(record().noFonts).toBeUndefined();
+    expect(fs.readFileSync(moduleFile, 'utf-8')).toContain('neutral.fonts.css');
   });
 
   it('names the package in the way out when another package provides the same slug', async () => {

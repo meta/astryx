@@ -1494,10 +1494,12 @@ function refuseSelfLoadingFontFallbacks(
         candidate.slug === slug &&
         themeImportPackage(candidate) !== theme.owner,
     ),
+    moduleFile: theme.moduleFile,
   });
+  const local = isLocalThemeOwner(theme.owner);
   throw new AstryxError(
-    `Theme "${slug}" from ${theme.owner} loads its own fonts: its module ${theme.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which loads ${[...new Set(loaded.flatMap(entry => entry.families))].join(', ')}. --no-fonts cannot leave those fonts out, so the system-font fallback is refused. Add the theme with its fonts (${wayOut.map(command => `\`${command}\``).join(', then ')}), or ask the maintainers of ${theme.owner} for a module that does not import its fonts.`,
-    [{name: wayOut[0], reason: 'start dropping the fallback'}],
+    `Theme "${slug}" from ${theme.owner} loads its own fonts: its module ${local ? path.relative(state.projectDir, theme.moduleFile) : theme.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which loads ${[...new Set(loaded.flatMap(entry => entry.families))].join(', ')}. --no-fonts cannot leave those fonts out, so the system-font fallback is refused. Add the theme with its fonts (${wayOut}), or ${local ? "change the theme's module so it does not import its fonts" : `ask the maintainers of ${theme.owner} for a module that does not import its fonts`}.`,
+    undefined,
     ERROR_CODES.ERR_THEME_INVALID,
   );
 }

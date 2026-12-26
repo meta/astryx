@@ -2432,9 +2432,8 @@ export async function checkAppThemes(cwd) {
                       candidate.slug === theme.slug &&
                       themeRecordOwner(candidate) !== theme.owner,
                   ),
-                })
-                  .map(command => `\`${command}\``)
-                  .join(', then '),
+                  moduleFile: theme.moduleFile,
+                }),
               )
               .join('; ')}.`,
           }
