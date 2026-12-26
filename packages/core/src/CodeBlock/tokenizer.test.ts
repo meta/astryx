@@ -33,6 +33,17 @@ describe('tokenize', () => {
     expect(letToken).toEqual({type: 'keyword', start: 0, end: 3});
   });
 
+  it('starts no HTML string at an apostrophe in text', () => {
+    const code = "<p>Don't</p>\n<a href='x' id=\"y\">It's</a>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'html').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ["'x'", '"y"']]);
+  });
+
   it('omits default-type tokens (variable for JS)', () => {
     const code = 'const foo = bar;';
     const result = tokenize(code, 'typescript');
