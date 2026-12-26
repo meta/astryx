@@ -1194,6 +1194,11 @@
       "aliases": []
     },
     {
+      "name": "component-sticky",
+      "path": "components/sticky",
+      "aliases": []
+    },
+    {
       "name": "component-switch",
       "path": "components/switch",
       "aliases": []
@@ -3357,6 +3362,11 @@
     {
       "name": "example-stepper-validation-status",
       "path": "examples/stepper/validation-status",
+      "aliases": []
+    },
+    {
+      "name": "example-sticky-scroll-panel-heading",
+      "path": "examples/sticky/scroll-panel-heading",
       "aliases": []
     },
     {
