@@ -64,6 +64,7 @@ import {
 import {isOutsideProject} from '../../../foundation/env/project-scope.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {DUPLICATE_PROVIDER} from '../../../foundation/integrations/validate-contributions.mjs';
+import {resolveInstalledIntegrationDir} from '../../../foundation/integrations/integrations.mjs';
 import {AstryxError} from '../../error.mjs';
 import {logger} from '../../logger.mjs';
 import {
@@ -701,6 +702,28 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       if (skipCodemods.has(t.name)) continue;
       if (t.optional && !options.codemod) totalOptional++;
       else totalTransforms++;
+    }
+  }
+
+  // An --integration package that is not installed stops the run before any
+  // write, with the error the integration load would give after Core wrote.
+  for (const spec of new Set(options.integration ?? [])) {
+    let msg = null;
+    try {
+      const pkgPath = path.join(
+        resolveInstalledIntegrationDir(spec, cwd),
+        'package.json',
+      );
+      if (!fs.existsSync(pkgPath)) {
+        msg = `Could not find installed integration package "${spec}" at ${pkgPath}. Install it first.`;
+      }
+    } catch (err) {
+      msg = err instanceof Error ? err.message : String(err);
+    }
+    if (msg) {
+      logger.error(msg);
+      logger.log('Aborted\n');
+      throw new AstryxError(msg, undefined, ERROR_CODES.ERR_INVALID_ARGUMENT);
     }
   }
 
