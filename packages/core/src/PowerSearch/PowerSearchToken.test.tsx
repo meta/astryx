@@ -14,6 +14,7 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen, fireEvent} from '@testing-library/react';
 import {InternationalizationProvider} from '../i18n/InternationalizationProvider';
 import {PowerSearchToken} from './PowerSearchToken';
+import {formatTokenValueText} from './formatTokenValue';
 import type {
   FilterValue,
   PowerSearchConfig,
@@ -76,6 +77,65 @@ function renderToken(
 // =============================================================================
 // Tests
 // =============================================================================
+
+// The field's own token, the exported token and the field's item labels read a
+// number the same way: as the token's own text, with no grouping, rounding or
+// units (component:PowerSearch FR12).
+const NUMBER_CASES: [PowerSearchOperator['value'], FilterValue][] = [
+  [
+    {type: 'integer', units: 'ms'},
+    {type: 'integer', value: 1234567},
+  ],
+  [
+    {type: 'float', units: 'kg'},
+    {type: 'float', value: 0.12345},
+  ],
+  [{type: 'float'}, {type: 'float', value: 2.3456}],
+  [{type: 'float'}, {type: 'float', value: 1e21}],
+  [{type: 'float'}, {type: 'float', value: 1e-7}],
+  [{type: 'float'}, {type: 'float', value: -0}],
+];
+
+describe.each(['en-US', 'de-DE', 'ar-EG'])(
+  'PowerSearchToken numbers in %s',
+  locale => {
+    it.each(NUMBER_CASES)(
+      '%o %o reads as the field token does',
+      (opValue, value) => {
+        const operator: PowerSearchOperator = {
+          key: 'gt',
+          label: 'over',
+          value: opValue,
+        };
+        const field: PowerSearchField = {
+          key: 'size',
+          label: 'Size',
+          operators: [operator],
+        };
+        const tokenText = formatTokenValueText(
+          opValue,
+          value,
+          Number.MAX_SAFE_INTEGER,
+          locale,
+          'gregory',
+          key => key,
+        );
+        render(
+          <InternationalizationProvider locale={locale}>
+            <PowerSearchToken
+              config={{name: 'Numbers', fields: [field]}}
+              filter={{field: 'size', operator: 'gt', value}}
+              field={field}
+              operator={operator}
+              maxLength={60}
+            />
+          </InternationalizationProvider>,
+        );
+        expect(screen.getByText(tokenText as string)).toBeInTheDocument();
+      },
+    );
+  },
+);
 
 describe('PowerSearchToken', () => {
   it('joins the field label and the operator label with a colon', () => {
