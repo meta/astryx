@@ -4,7 +4,7 @@
 
 /**
  * @file IconNext.tsx
- * @input Icon props from core, plus a topoicon glyph as `icon` and its axis values
+ * @input Icon props from core, a topoicon glyph as `icon` and its axis values
  * @output Exports IconNext and IconNextProps
  * @position Lab component; renders core Icon for names and components, and
  *   draws topoicon glyphs through the topoicon icon set renderer
@@ -20,6 +20,7 @@ import {Icon, type IconProps, type IconVariant} from '@astryxdesign/core/Icon';
 import type {IconSize} from '@astryxdesign/core/Icon';
 import {glyphDrawing, type GlyphRenderRequest} from './glyphComponent';
 import {isTopoiconGlyph, type TopoiconGlyph} from './glyphs';
+import {WeightFont, weightStyle, type TopoiconTextType} from './cssWeight';
 import {standard} from '../topoicon/generate/iconSet';
 import type {
   AxisTypes,
@@ -45,14 +46,20 @@ export interface IconNextProps extends Omit<IconProps, 'icon' | 'variant'> {
    */
   variant?: IconVariant | TopoiconVariant | (string & {});
   /**
-   * Glyph only. The stroke weight, a value of the icon set's weight axis. The
-   * standard set takes 300, 400, 500 (default), 600 or 700. Heavier weights
-   * never close a counter or a gap.
+   * Glyph only. The CSS font weight the strokes match: `'inherit'` for the text
+   * around the icon, a text type such as `'label'` for the theme's weight of
+   * that text, or a number.
+   *
+   * On a pixel grid, in another `set`, and for a glyph without weight limits,
+   * the icon does not see CSS: `'inherit'` and a text type draw the set's
+   * default weight.
+   *
+   * @default 'inherit'
    */
-  weight?: number;
+  weight?: 'inherit' | number | TopoiconTextType;
   /**
-   * Glyph only. Draws the glyph on a grid of square cells across the frame:
-   * 8, 10, 12, 16 or 24. `0` (default) draws it smooth.
+   * Glyph only. Draws the glyph on this many square cells across the frame.
+   * Omit it for a smooth drawing.
    */
   pixelGrid?: PixelGrid;
   /**
@@ -79,39 +86,56 @@ const SIZE_PX: Record<IconSize, number> = {xsm: 12, sm: 16, md: 20, lg: 24};
  * ```
  * const glyphs = topoiconStarterGlyphs;
  * <IconNext icon={glyphs.bell} weight={600} variant="filled" size="lg" />
+ * <Heading level={1}><IconNext icon={glyphs.bell} /> Alerts</Heading>
  * <IconNext icon="close" />
  * ```
  */
 export function IconNext({
   icon,
   variant,
-  weight,
+  weight = 'inherit',
   pixelGrid,
-  set,
+  set = standard,
   axes,
+  xstyle,
   ...iconProps
 }: IconNextProps) {
   if (!isTopoiconGlyph(icon)) {
-    return <Icon {...iconProps} icon={icon} variant={variant as IconVariant} />;
+    return (
+      <Icon
+        {...iconProps}
+        xstyle={xstyle}
+        icon={icon}
+        variant={variant as IconVariant}
+      />
+    );
   }
   const request: GlyphRenderRequest = {
-    set: set ?? standard,
+    set,
     variant: shippedVariant(icon, variant ?? 'outline'),
     // An Icon without an explicit size takes its box size from the owning
     // component. Its geometry stays at the 24px drawing, which scales cleanly.
     sizePx: iconProps.size === undefined ? 24 : SIZE_PX[iconProps.size],
-    axisValues: {...axes, weight, pixelGrid},
+    axisValues: {
+      ...axes,
+      weight: typeof weight === 'number' ? weight : undefined,
+      pixelGrid,
+    },
   };
   const drawing = glyphDrawing(icon, request);
   return (
-    <Icon
-      {...iconProps}
-      // A value axis names the icon only when the caller passes its value.
-      label={
-        iconProps.label ?? (axes === undefined ? undefined : drawing.label)
-      }
-      icon={drawing.component}
-    />
+    <>
+      <WeightFont />
+      <Icon
+        {...iconProps}
+        xstyle={[weightStyle(weight), xstyle]}
+        // A value axis names the icon only when the caller passes its value.
+        label={
+          iconProps.label ?? (axes === undefined ? undefined : drawing.label)
+        }
+        icon={drawing.component}
+      />
+    </>
   );
 }
 

@@ -188,13 +188,14 @@ export type WithAxis = <
   newName?: string,
 ) => IconSet<Omit<A, K> & {[P in K]: T}>;
 
-export type PixelGrid = 0 | 8 | 10 | 12 | 16 | 24;
+/** Square cells across the frame. */
+export type PixelGrid = 8 | 10 | 12 | 16 | 24;
 export type StandardWeight = 300 | 400 | 500 | 600 | 700;
 export type StandardSet = IconSet<{
   weight: StandardWeight;
-  pixelGrid: PixelGrid;
+  pixelGrid: 0 | PixelGrid;
 }>;
 export type MonoSet = IconSet<{
   weight: number;
-  pixelGrid: PixelGrid;
+  pixelGrid: 0 | PixelGrid;
 }>;

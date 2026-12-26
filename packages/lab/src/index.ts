@@ -123,6 +123,7 @@ export {
   IconNext,
   type IconNextProps,
   type TopoiconVariant,
+  type TopoiconTextType,
   topoiconGlyphs,
   isTopoiconGlyph,
   type TopoiconGlyph,
