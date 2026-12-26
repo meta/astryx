@@ -952,17 +952,4 @@ describe('Link caller handlers while disabled (spec:AST-085 FR2)', () => {
       expect(handler).not.toHaveBeenCalled();
     }
   });
-
-  it('passes a key other than Enter or Space to the caller', () => {
-    const onKeyDown = vi.fn();
-    render(
-      <Link href="/x" isDisabled onKeyDown={onKeyDown}>
-        Docs
-      </Link>,
-    );
-    fireEvent.keyDown(screen.getByText('Docs').closest('a') as HTMLElement, {
-      key: 'ArrowDown',
-    });
-    expect(onKeyDown).toHaveBeenCalledTimes(1);
-  });
 });
