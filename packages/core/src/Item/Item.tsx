@@ -82,7 +82,10 @@ import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
   swipeHostOf,
@@ -497,7 +500,6 @@ const styles = stylex.create({
   },
   disabled: {
     cursor: 'default',
-    pointerEvents: 'none' as const,
   },
   // A row whose root is the link: the browser's anchor paint stays out of it.
   linkRoot: {
@@ -1064,15 +1066,20 @@ export function Item({
 
   // The row's own primary. The click the browser synthesizes after a swipe
   // never reaches it: the gesture system swallows it.
-  const primaryOnClick = isDelegate
-    ? containerOnClick
-    : hasParentRole
-      ? isDisabled
-        ? undefined
-        : onClick
-      : isInteractive
-        ? handleContainerClick
-        : undefined;
+  // A disabled row with an action keeps its click from a clickable card or row
+  // around it; a row with none is the surface around it, as when enabled.
+  const isDisabledControl = isDisabled && !hasParentRole && isInteractive;
+  const primaryOnClick = isDisabledControl
+    ? stopDisabledClick
+    : isDelegate
+      ? containerOnClick
+      : hasParentRole
+        ? isDisabled
+          ? undefined
+          : onClick
+        : isInteractive
+          ? handleContainerClick
+          : undefined;
   // The root forwards its key events into the bridge the swipe layer fills, on
   // both paths, as released. Until the layer has mounted the forwarder does
   // nothing.
@@ -1138,9 +1145,10 @@ export function Item({
               ),
             }
           : null)}
-      // A delegate row and a List link row are pressable containers. A click
-      // on either is the row's, not a clickable container's around it.
-      {...(isDelegate || isLinkRow
+      // A delegate row, a List link row and a disabled row with an action are
+      // pressable containers. A press or click on one is the row's, not a
+      // clickable container's around it.
+      {...(isDelegate || isLinkRow || isDisabledControl
         ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
         : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}

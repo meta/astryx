@@ -41,6 +41,16 @@ export function disabledInteractionProps<T extends HTMLElement>(
 }
 
 /**
+ * The click handler of a disabled control's root that holds other parts, such
+ * as a token's chip or a list row: it keeps the click from reaching ancestors,
+ * such as a clickable card or row, and cancels nothing, so a working part
+ * inside still acts.
+ */
+export function stopDisabledClick(event: {stopPropagation(): void}): void {
+  event.stopPropagation();
+}
+
+/**
  * The caller props a disabled, focusable control hands its element: every
  * `on*` handler is dropped except focus and blur, so the control runs no
  * caller callback, as a natively disabled one runs none. Enabled, `props` pass

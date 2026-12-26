@@ -230,13 +230,9 @@ describe('RadioList', () => {
       </RadioList>,
     );
 
-    // userEvent honors `pointer-events: none`, so clicking the disabled row's
-    // delegate surface is genuinely blocked (it refuses and throws) rather than
-    // merely ignored by the handler — the guarantee this PR's delegation relies
-    // on.
-    await expect(user.click(screen.getByLabelText('Option A'))).rejects.toThrow(
-      /pointer-events/i,
-    );
+    // A click on the disabled row lands on it and changes nothing.
+    await user.click(screen.getByLabelText('Option A'));
+    await user.click(screen.getByText('Option A'));
     expect(handleChange).not.toHaveBeenCalled();
   });
 
@@ -249,13 +245,9 @@ describe('RadioList', () => {
       </RadioList>,
     );
 
-    // userEvent honors `pointer-events: none`, so clicking the disabled row's
-    // delegate surface is genuinely blocked (it refuses and throws) rather than
-    // merely ignored by the handler — the guarantee this PR's delegation relies
-    // on.
-    await expect(user.click(screen.getByLabelText('Option A'))).rejects.toThrow(
-      /pointer-events/i,
-    );
+    // A click on the disabled row lands on it and changes nothing.
+    await user.click(screen.getByLabelText('Option A'));
+    await user.click(screen.getByText('Option A'));
     expect(handleChange).not.toHaveBeenCalled();
   });
 
