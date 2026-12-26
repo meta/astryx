@@ -118,19 +118,8 @@ const NO_TEMPLATE_RESULTS = new Set([
   'theme.build',
   'theme.build.check',
   'theme.build.batch',
-  'themeEdit.how',
-  'themeEdit.new',
-  'themeEdit.set',
-  'themeEdit.show',
-  'themeEdit.showPart',
-  'themeEdit.undo',
   'theme.eject',
   'theme.list',
-  // Pages the preview wrote into the app, not templates.
-  'themeEdit.previewAdd',
-  'themeEdit.previewApp',
-  'themeEdit.previewList',
-  'themeEdit.previewRemove',
   'theme.targets',
   'theme.template',
   'theme.palette.generate',
@@ -301,6 +290,16 @@ describe('a template that is not ready', () => {
         expect(`${stdout}\n${stderr}`, type).toContain(TEXT_MARKS[type]);
         expect(`${stdout}\n${stderr}`, type).not.toContain('(WIP)');
       }
+    },
+    SLOW,
+  );
+
+  it(
+    'is marked in the grouped list that a bare template command prints',
+    () => {
+      const {stdout} = run(['template']);
+      expect(stdout).toMatch(/\bquokka-unready \(not ready\)/);
+      expect(stdout).not.toMatch(/\bquokka-ready \(not ready\)/);
     },
     SLOW,
   );

@@ -344,6 +344,7 @@ describe('Token accessibility', () => {
         <Token
           label="Apple"
           onClick={() => {}}
+          aria-label="Apple, fruit"
           aria-labelledby="field-label"
           aria-describedby="field-hint"
           data-testid="token"
@@ -352,7 +353,47 @@ describe('Token accessibility', () => {
     );
     const button = screen.getByRole('button', {name: 'Fruit'});
     expect(button).toHaveAccessibleDescription('Pick one');
+    expect(button).toHaveAttribute('aria-label', 'Apple, fruit');
     expect(screen.getByTestId('token')).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByTestId('token')).not.toHaveAttribute('aria-label');
+  });
+
+  it("names a clickable token's button from a caller aria-label (public-component-api INV5)", () => {
+    render(
+      <>
+        <Token
+          label="Invoice"
+          aria-label="Invoice for Project A"
+          onClick={() => {}}
+          onRemove={() => {}}
+          data-testid="token-a"
+        />
+        <Token
+          label="Invoice"
+          aria-label="Invoice for Project B"
+          onClick={() => {}}
+          data-testid="token-b"
+        />
+        <Token
+          label="Invoice"
+          aria-label="Static invoice"
+          data-testid="static"
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Invoice for Project A'}),
+    ).toHaveTextContent('Invoice');
+    expect(
+      screen.getByRole('button', {name: 'Invoice for Project B'}),
+    ).toHaveTextContent('Invoice');
+    expect(screen.getByRole('button', {name: 'Remove Invoice'})).toBeVisible();
+    expect(screen.getByTestId('token-a')).not.toHaveAttribute('aria-label');
+    expect(screen.getByTestId('token-b')).not.toHaveAttribute('aria-label');
+    expect(screen.getByTestId('static')).toHaveAttribute(
+      'aria-label',
+      'Static invoice',
+    );
   });
 
   it('reflects the disabled state on the token target in every structure (theming-surface INV6)', () => {
@@ -600,6 +641,74 @@ describe('Token link onClick', () => {
 
     fireEvent.click(link);
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [
+      'a disclosure summary',
+      <details key="summary">
+        <summary>Nested</summary>
+        More
+      </details>,
+    ],
+    [
+      'a checkbox',
+      <input key="checkbox" type="checkbox" aria-label="Nested" />,
+    ],
+  ])(
+    'does not call a clickable token onClick for a click on %s in its end content',
+    (_name, endContent) => {
+      const handleClick = vi.fn();
+      render(
+        <Token label="Tag" onClick={handleClick} endContent={endContent} />,
+      );
+      fireEvent.click(
+        screen.queryByRole('checkbox', {name: 'Nested'}) ??
+          screen.getByText('Nested'),
+      );
+      expect(handleClick).not.toHaveBeenCalled();
+    },
+  );
+
+  it('calls a clickable token onClick for a click on a read-only checkbox in its end content, as its press paints the token', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        onClick={handleClick}
+        endContent={
+          <input
+            type="checkbox"
+            aria-label="Read-only"
+            aria-readonly="true"
+            readOnly
+          />
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole('checkbox', {name: 'Read-only'}));
+    expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call a link-and-remove token onClick for a click on a disclosure summary in its end content', () => {
+    const handleClick = vi.fn();
+    render(
+      <Token
+        label="Tag"
+        href="/test"
+        onClick={handleClick}
+        onRemove={() => {}}
+        endContent={
+          <details>
+            <summary>Nested</summary>
+            More
+          </details>
+        }
+      />,
+    );
+    stopNavigation(screen.getByRole('link', {name: 'Tag'}));
+    fireEvent.click(screen.getByText('Nested'));
+    expect(handleClick).not.toHaveBeenCalled();
   });
 
   it('calls a caller onClick once when the surface of a removable token is clicked', () => {

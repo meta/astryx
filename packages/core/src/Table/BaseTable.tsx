@@ -18,6 +18,7 @@ import {
   memo,
   useId,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
@@ -42,6 +43,7 @@ import {use} from 'react';
 import {
   getWindowFallbackReason,
   isFixedHeightColumn,
+  isRowWindowColumn,
   getLogicalPositionExtraVar,
   getLogicalPositionRenderer,
   withLogicalPositionWidths,
@@ -54,6 +56,7 @@ import * as stylex from '@stylexjs/stylex';
 import {spacingVars} from '../theme/tokens.stylex';
 import type {
   BaseTableProps,
+  TableAccessibilityModule,
   TableColumn,
   TablePlugin,
   TableRenderProps,
@@ -85,7 +88,7 @@ import {
   bodyRowPlacement,
   TableRowPlacementContext,
 } from './TableRowPlacementContext';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {internByIdentity} from './internByIdentity';
 import {
@@ -95,6 +98,11 @@ import {
   trackRowContext,
 } from './tableRowContextUsage';
 import {devError} from '../utils/devWarning';
+import {
+  describeTableAccessibilityInertness,
+  describeTableAccessibilitySource,
+  useTableAccessibilityDiagnostics,
+} from './tableAccessibility';
 import {useDevWarningPerMessage} from '../hooks/useDevWarning';
 import {EmptyState} from '../EmptyState';
 import {Text} from '../Text';
@@ -106,6 +114,10 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Table/BaseTable.generated';
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 registerEnglishFallback(english);
 
 const styles = stylex.create({
@@ -115,7 +127,9 @@ const styles = stylex.create({
     borderWidth: 0,
     lineHeight: 0,
   }),
-  fixedRow: (height: number) => ({height}),
+  minHeightRow: (height: number) => ({height}),
+  // The row window keeps the anchor row in place itself.
+  ownScrollAnchor: {overflowAnchor: 'none'},
   table: {
     width: '100%',
     borderCollapse: 'collapse',
@@ -258,7 +272,6 @@ function TableBodyCell<T extends Record<string, unknown>>({
   hasLogicalPosition,
   hasColumnPosition,
 }: TableBodyCellProps<T>): ReactElement {
-  // Apply column alignment to body cells
   const initialCellHtmlProps: Record<string, unknown> = hasColumnPosition
     ? {'aria-colindex': columnIndex + 1}
     : {};
@@ -487,7 +500,7 @@ function TableRowInner<T extends Record<string, unknown>>({
       xstyle={
         rowHeight == null
           ? rowRenderProps.xstyle
-          : [...rowRenderProps.xstyle, styles.fixedRow(rowHeight)]
+          : [...rowRenderProps.xstyle, styles.minHeightRow(rowHeight)]
       }>
       {rowRenderProps.children}
     </RowComponent>
@@ -580,7 +593,6 @@ function areRowPropsEqual<T extends Record<string, unknown>>(
     return false;
   }
 
-  // Shallow compare the item - if same reference, skip re-render
   if (prevProps.item === nextProps.item) {
     return true;
   }
@@ -606,7 +618,6 @@ function areRowPropsEqual<T extends Record<string, unknown>>(
   return true;
 }
 
-// Create the memoized component
 const MemoizedTableRow = memo(TableRowInner, areRowPropsEqual) as <
   T extends Record<string, unknown>,
 >(
@@ -618,17 +629,17 @@ const MemoizedTableRow = memo(TableRowInner, areRowPropsEqual) as <
 // =============================================================================
 
 /**
- * The development warning's reason for a column that turns row windowing off:
- * the first-party plugin's own reason, or a caller's renderCell and its remedy.
+ * The development warning's reason for a column registered as incompatible
+ * with row windowing: the first-party plugin's own reason, or the column key.
  */
-function describeCustomCellFallback<T extends Record<string, unknown>>(
+function describeIncompatibleColumnFallback<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): string {
   const pluginReason = getWindowFallbackReason(column);
   if (pluginReason != null) {
     return `${pluginReason}, so row virtualization is off for this table`;
   }
-  return `column "${column.key}" has a custom renderCell, which Table cannot check keeps the fixed row height, so row virtualization is off for this table. Columns without renderCell, the selection column and a row-number column that counts from 1 stay windowed; render this column's value without renderCell to window the rows`;
+  return `column "${column.key}" is registered as incompatible with windowing, so row virtualization is off for this table`;
 }
 
 /**
@@ -650,11 +661,21 @@ function BaseTableInner<T extends Record<string, unknown>>({
   className,
   style,
   ref,
+  // BaseTableMount passes the module in effect.
+  accessibility: accessibilityModule,
+  accessibilityProp,
   ...rest
-}: BaseTableProps<T> & {ref?: Ref<HTMLTableElement>}): ReactElement {
+}: BaseTableProps<T> & {
+  ref?: Ref<HTMLTableElement>;
+  /** Development only: the caller's own `accessibility` value. */
+  accessibilityProp?: unknown;
+}): ReactElement {
   const t = useComponentTranslator();
-  // Use stable empty array when no plugins provided
   const plugins = pluginsProp ?? (EMPTY_PLUGINS as TablePlugin<T>[]);
+  // The module's runtime is a hook. A new mode or runtime, or a module that
+  // comes or goes, remounts this component (BaseTableMount), so each mount
+  // calls the same hooks.
+  const modulePlugin = accessibilityModule?.plugin<T>();
 
   // Admission is resolved before any section renders.
   const runtime = useMemo(() => createTableRuntime(), []);
@@ -694,7 +715,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const HeaderCellComponent =
     TableHeaderCell as React.ComponentType<TableHeaderCellComponentProps>;
 
-  // Resolve columns: explicit > auto-generated from data.
   const baseColumns: TableColumn<T>[] =
     columnsProp ?? (data ? generateColumns(data) : []);
 
@@ -741,17 +761,14 @@ function BaseTableInner<T extends Record<string, unknown>>({
     if (!identity.every(row => row.identityStatus === 'valid')) {
       return 'explicit unique valid row identity is required';
     }
-    if (textOverflowProp === 'wrap') {
-      return 'explicit wrapped content is not fixed-height';
-    }
     return undefined;
-  }, [mode, ScrollWrapper, admission.rowModel, identity, textOverflowProp]);
+  }, [mode, ScrollWrapper, admission.rowModel, identity]);
   // Admission reads the resolved columns: widened row-number columns are new
   // objects that the admission registry does not know.
-  const customCellColumn = resolvedColumns.find(
-    column => !isFixedHeightColumn(column),
+  const incompatibleColumn = resolvedColumns.find(
+    column => !isRowWindowColumn(column),
   );
-  const hasFixedHeightColumns = customCellColumn == null;
+  const hasFixedHeightColumns = resolvedColumns.every(isFixedHeightColumn);
   const windowFallbackReason =
     invalidReason ??
     (config == null
@@ -759,8 +776,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
       : (sharedFallbackReason ??
         (rowIndexStart != null || rowCount != null
           ? 'legacy row offsets or counts conflict with windowed metadata'
-          : customCellColumn != null
-            ? describeCustomCellFallback(customCellColumn)
+          : incompatibleColumn != null
+            ? describeIncompatibleColumnFallback(incompatibleColumn)
             : !Number.isFinite(config.rowHeight) ||
                 config.rowHeight <= 0 ||
                 !Number.isFinite(config.initialViewportHeight) ||
@@ -773,14 +790,65 @@ function BaseTableInner<T extends Record<string, unknown>>({
     `Windowing disabled: ${windowFallbackReason}. Rendering all rows.`,
     windowFallbackReason != null,
   );
+  const renderedKeys = new Set<string>();
+  const isModuleActive =
+    mode === 'data' &&
+    admission.rowModel === 'flat' &&
+    modulePlugin != null &&
+    accessibilityModule?.mode === 'grid' &&
+    rest.role == null &&
+    !windowAdmitted &&
+    idKey != null &&
+    // A module needs canonical identity. Table checks it privately: the rows
+    // keep their released keys and status. React compares the rendered keys
+    // as strings: legacy keys 0 and "0" are one key, canonical keys are not.
+    resolveTableIdentity(data ?? [], idKey, true).every(
+      (row, index) =>
+        row.identityStatus === 'valid' &&
+        renderedKeys.size <
+          renderedKeys.add(`${identity[index].reactKey}`).size,
+    );
+  // An inert module passes every transform through. Admission reads the
+  // columns of the named plugins, so the module's column transform applies
+  // after admission, as its other transforms do.
+  const elementPlugins = isModuleActive
+    ? internByIdentity([...plugins, modulePlugin])
+    : plugins;
+  const renderedColumns = isModuleActive
+    ? internByIdentity(
+        applyPlugins([modulePlugin], p => p.transformColumns, resolvedColumns),
+      )
+    : resolvedColumns;
+  // The messages exist only in development, so a production table carries
+  // none of their text and calls no diagnostic hook.
+  if (process.env.NODE_ENV !== 'production') {
+    // eslint-disable-next-line @eslint-react/rules-of-hooks, react-compiler/react-compiler -- the build sets the branch once, so every render calls the same hooks
+    useTableAccessibilityDiagnostics(
+      describeTableAccessibilitySource(
+        accessibilityProp,
+        plugins,
+        isTableAccessibilityModule,
+      ),
+      accessibilityModule != null &&
+        !isModuleActive &&
+        isTableAccessibilityModule(accessibilityProp) &&
+        mode === 'data'
+        ? `The ${accessibilityModule.mode} accessibility module is inert because ${describeTableAccessibilityInertness(accessibilityModule, {rowModel: admission.rowModel, idKey, isRowWindowed: windowAdmitted, hasCallerRole: rest.role != null})}. The table keeps its native role and Tab order.`
+        : isModuleActive &&
+            rest['aria-label'] == null &&
+            rest['aria-labelledby'] == null
+          ? 'The accessibility module makes the table a composite widget, which needs an accessible name. Pass aria-label or aria-labelledby to Table.'
+          : '',
+    );
+  }
   const logicalPositionColumns = useMemo(
     () =>
       new Set(
-        resolvedColumns.flatMap((column, index) =>
+        renderedColumns.flatMap((column, index) =>
           getLogicalPositionRenderer(column) == null ? [] : [index],
         ),
       ),
-    [resolvedColumns],
+    [renderedColumns],
   );
   // The capability carries the row window, so a Table without one loads no
   // windowing code. Its presence is fixed for this mount: BaseTable remounts
@@ -796,7 +864,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     logicalPositionColumns,
     viewport: runtime.viewport,
     body: runtime.body,
-    table: runtime.table,
     geometry: runtime.geometry,
   });
   /* eslint-enable react-compiler/react-compiler */
@@ -808,8 +875,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
         logicalRowCount: data?.length ?? 0,
         headerRowCount,
         viewport: runtime.viewport,
+        // Only a grid module can be active.
+        accessibility: isModuleActive ? 'grid' : 'default',
       }),
-    [mode, admission, data?.length, headerRowCount, runtime],
+    [mode, admission, data?.length, headerRowCount, runtime, isModuleActive],
   );
 
   // A loading plugin publishes its request state through `renderState`. Table
@@ -866,15 +935,15 @@ function BaseTableInner<T extends Record<string, unknown>>({
   const sizedColumns = useMemo(
     () =>
       withLogicalPositionWidths(
-        resolvedColumns,
+        renderedColumns,
         windowPlan.logicalPositionWidths,
       ),
-    [resolvedColumns, windowPlan.logicalPositionWidths],
+    [renderedColumns, windowPlan.logicalPositionWidths],
   );
   const resolvedWidths = resolveColumnWidths(sizedColumns);
   const logicalExtraStyle: Record<string, string> = {};
-  if (sizedColumns !== resolvedColumns) {
-    const floors = resolveColumnFloorWidths(resolvedColumns);
+  if (sizedColumns !== renderedColumns) {
+    const floors = resolveColumnFloorWidths(renderedColumns);
     const sizedFloors = resolveColumnFloorWidths(sizedColumns);
     sizedColumns.forEach((column, index) => {
       const extra =
@@ -885,8 +954,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
     });
   }
 
-  // --- Plugin pipeline: table ---
-  const tableRenderProps = applyPlugins(plugins, p => p.transformTable, {
+  const tableRenderProps = applyPlugins(elementPlugins, p => p.transformTable, {
     htmlProps: {},
     xstyle: children ? [styles.table, styles.tableAutoLayout] : [styles.table],
   } satisfies TableRenderProps);
@@ -895,11 +963,13 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ...style,
   };
 
-  // Windowing keeps content single-line at every width, so rows keep their
-  // height as the viewport crosses the table minimum width.
+  // Default cells stay on one line in a windowed table. A custom cell may
+  // hold text that nothing else discloses, so its table keeps wrapping.
   const textOverflow =
     textOverflowProp ??
-    (windowPlan.isWindowed || columnsConfig != null ? 'truncate' : 'wrap');
+    ((windowPlan.isWindowed && hasFixedHeightColumns) || columnsConfig != null
+      ? 'truncate'
+      : 'wrap');
   const headerLabelIdBase = useId();
   const tableRef = useMergedRefs(ref, runtime.setTable);
   const hasData = data != null && data.length > 0;
@@ -910,7 +980,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
-    // --- Plugin pipeline: header cells ---
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
 
@@ -932,17 +1001,17 @@ function BaseTableInner<T extends Record<string, unknown>>({
         xstyle: [],
         content: headerContent,
         columnIndex,
-        columns: resolvedColumns as ReadonlyArray<
+        columns: renderedColumns as ReadonlyArray<
           TableColumn<Record<string, unknown>>
         >,
       };
       const cellRenderProps = applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformHeaderCell,
         initialHeaderRenderProps,
         col,
         columnIndex,
-        resolvedColumns,
+        renderedColumns,
       );
 
       // Apply pre-computed column width styles on the <th>.
@@ -1061,12 +1130,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     };
     const headerCells =
       columnLayout == null
-        ? resolvedColumns.map(renderHeaderCell)
-        : columnLayout.mapColumns(resolvedColumns, renderHeaderCell);
+        ? renderedColumns.map(renderHeaderCell)
+        : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
-    // --- Plugin pipeline: header row ---
     const headerRowRenderProps = applyPlugins(
-      plugins,
+      elementPlugins,
       p => p.transformHeaderRow,
       {
         htmlProps: {},
@@ -1078,8 +1146,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
     // --- Render ---
     // A row gap spans every cell of a mounted row: pinned cells, spacers and
     // mounted columns.
-    const mountedCellCount = columnLayout?.cellCount ?? resolvedColumns.length;
-    const hasColumns = resolvedColumns.length > 0;
+    const mountedCellCount = columnLayout?.cellCount ?? renderedColumns.length;
+    const hasColumns = renderedColumns.length > 0;
 
     // The table is at least as wide as the column floors require and at least
     // as wide as any minWidth the consumer (or a plugin) set: whichever is
@@ -1111,7 +1179,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
             : null)}
         {...(columnLayout == null
           ? null
-          : {'aria-colcount': resolvedColumns.length})}
+          : {'aria-colcount': renderedColumns.length})}
         {...tableRenderProps.htmlProps}
         {...mergeProps(
           themeProps('table'),
@@ -1122,6 +1190,16 @@ function BaseTableInner<T extends Record<string, unknown>>({
           tableStyle,
         )}
         {...rest}
+        {...(isModuleActive && {
+          // An active module has no caller role, but `role={undefined}` in
+          // `rest` would remove the module's role.
+          role: tableRenderProps.htmlProps.role,
+          // A plugin whose rows allow more than one selection says so to the
+          // active module's widget.
+          ...(plugins.some(
+            plugin => plugin.accessibility?.multiselectable === true,
+          ) && {'aria-multiselectable': true}),
+        })}
         {...(columnFocusProps && {
           onFocus: chainEventHandlers(
             tableRenderProps.htmlProps.onFocus,
@@ -1201,8 +1279,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
                             rowKey={rowIdentity.reactKey}
                             contextIdentity={rowIdentity}
                             renderContext={renderContext}
-                            columns={resolvedColumns}
-                            plugins={plugins}
+                            columns={renderedColumns}
+                            plugins={elementPlugins}
                             textOverflow={textOverflow}
                             RowComponent={RowComponent}
                             CellComponent={CellComponent}
@@ -1267,7 +1345,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
       <ColumnWindow
         capability={columnsConfig}
         input={{
-          fallbackReason: sharedFallbackReason,
+          fallbackReason:
+            sharedFallbackReason ??
+            (textOverflowProp === 'wrap'
+              ? 'explicit wrapped content is not fixed-height'
+              : undefined),
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,
@@ -1289,7 +1371,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // sticky shadows, virtualization) and inject before/after chrome.
   const scrollWrapperRenderProps = ScrollWrapper
     ? applyPlugins(
-        plugins,
+        elementPlugins,
         p => p.transformScrollWrapper,
         {
           htmlProps: {},
@@ -1309,7 +1391,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
           ...scrollWrapperRenderProps.htmlProps,
           ref: scrollWrapperRef,
         }}
-        xstyle={scrollWrapperRenderProps.xstyle}
+        xstyle={
+          windowPlan.isWindowed
+            ? [...scrollWrapperRenderProps.xstyle, styles.ownScrollAnchor]
+            : scrollWrapperRenderProps.xstyle
+        }
         beforeTable={scrollWrapperRenderProps.beforeTable}
         afterTable={scrollWrapperRenderProps.afterTable}>
         {tableElement}
@@ -1321,8 +1407,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Iterates in reverse so the first plugin in the array wraps outermost,
   // matching the mental model: plugins are listed in priority order, and
   // the first plugin's context provider encompasses all others.
-  for (let i = plugins.length - 1; i >= 0; i--) {
-    const plugin = plugins[i];
+  for (let i = elementPlugins.length - 1; i >= 0; i--) {
+    const plugin = elementPlugins[i];
     if (plugin.transformTableContext) {
       try {
         tableElement = plugin.transformTableContext(tableElement);
@@ -1338,13 +1424,21 @@ function BaseTableInner<T extends Record<string, unknown>>({
       parentAppearance == null ? null : {...parentAppearance, textOverflow},
     [parentAppearance, textOverflow],
   );
+  // The box does not depend on whether the rows window, so a fallback costs
+  // rendering time, not layout.
+  const isBlockViewport =
+    mode === 'data' &&
+    config != null &&
+    ScrollWrapper != null &&
+    isTableScrollWrapperOwned(ScrollWrapper);
   const runtimeValue = useMemo(
     () => ({
       ...runtime,
-      isBlockViewport: windowPlan.isWindowed,
+      isBlockViewport,
+      hasWindowedRows: windowPlan.isWindowed,
       isLoadingAdmitted,
     }),
-    [runtime, windowPlan.isWindowed, isLoadingAdmitted],
+    [runtime, isBlockViewport, windowPlan.isWindowed, isLoadingAdmitted],
   );
   return (
     <TableRuntimeContext value={runtimeValue}>
@@ -1355,6 +1449,38 @@ function BaseTableInner<T extends Record<string, unknown>>({
       )}
     </TableRuntimeContext>
   );
+}
+
+/**
+ * The module in effect: the prop's module, then `null` as the default mode,
+ * then the first plugin default in plugin order, then the default mode. A
+ * module is an object with a known mode and a runtime.
+ */
+function resolveTableAccessibility<T extends Record<string, unknown>>(
+  accessibility: unknown,
+  plugins: ReadonlyArray<TablePlugin<T>>,
+): TableAccessibilityModule | null {
+  if (accessibility === null) {
+    return null;
+  }
+  const candidates = [
+    accessibility,
+    ...plugins.map(plugin => plugin.accessibility?.defaultModule),
+  ] as (Partial<TableAccessibilityModule> | null | undefined)[];
+  return (
+    (candidates.find(
+      module =>
+        typeof module?.plugin === 'function' &&
+        (module.mode === 'grid' || module.mode === 'treeGrid'),
+    ) as TableAccessibilityModule | undefined) ?? null
+  );
+}
+
+/** Whether a value has the module shape. Development diagnostics read it. */
+function isTableAccessibilityModule(
+  value: unknown,
+): value is TableAccessibilityModule {
+  return value != null && resolveTableAccessibility(value, []) === value;
 }
 
 /**
@@ -1384,10 +1510,27 @@ function BaseTableMount<T extends Record<string, unknown>>(
     getTableRowsWindowing(
       resolveTableVirtualization(props.virtualization).rows,
     ) != null;
+  // So is a change of the accessibility module's mode or runtime: the
+  // runtime is a hook.
+  const accessibilityModule = resolveTableAccessibility(
+    props.accessibility,
+    props.plugins ?? (EMPTY_PLUGINS as TablePlugin<T>[]),
+  );
+  const runtime = accessibilityModule?.plugin;
+  const [[mountedRuntime, generation], setMounted] = useState<
+    [typeof runtime, number]
+  >([runtime, 0]);
+  if (mountedRuntime !== runtime) {
+    setMounted([runtime, generation + 1]);
+  }
   return (
     <BaseTableInner
-      key={hasRowsWindowing ? 'rows-windowed' : 'rows-unwindowed'}
+      key={`${hasRowsWindowing}:${accessibilityModule?.mode}:${generation}`}
       {...props}
+      accessibility={accessibilityModule}
+      {...(process.env.NODE_ENV === 'production'
+        ? null
+        : {accessibilityProp: props.accessibility})}
     />
   );
 }

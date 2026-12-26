@@ -50,6 +50,12 @@ export const docs = {
         'Puts the given channels at these values at once, ending their motion: follow a finger with it, frame by frame.',
     },
     {
+      name: 'shift',
+      type: '(offsets: {x?, y?, scale?, rotate?, opacity?}) => void',
+      description:
+        'Moves the given channels by these amounts at once, as when the layout moves the element under them, and keeps their motion. A spring goes on from the shifted value with its velocity and target. A coast shifts whole, except opacity, which coasts on from the shifted value and still stops at 0 or 1. A channel at rest takes the amount and stays. After a layout change that moved the element down by `dy`, `shift({y: -dy})` keeps it where it was drawn. No promise resolves.',
+    },
+    {
       name: 'get',
       type: '() => {x, y, scale, rotate, opacity}',
       description: "Every channel's value on screen now.",
@@ -109,7 +115,7 @@ export const docs = {
         category: 'Content',
         criterion: '2.3.3 Animation from Interactions',
         description:
-          'When the person asks for reduced motion, every call is planned for them. On a touch screen a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. With a mouse it lands at once. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
+          'When the person asks for reduced motion, every call is planned for them. On every pointer a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
       },
     ],
   },
@@ -131,6 +137,7 @@ export const docsDense = {
     decay:
       '({x?, y?, scale?, rotate?, opacity?}) => Promise<void>; coasts from a release velocity.',
     set: '(values) => void; jumps, ending motion.',
+    shift: '(offsets) => void; moves by amounts, keeping motion.',
     get: '() => every value on screen.',
     getVelocity: '() => every velocity on screen.',
     stop: '() => void; halts where it is.',
@@ -138,7 +145,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on touch, at once with a mouse; decay keeps its momentum.',
+      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on every pointer; decay keeps its momentum.',
     bestPractices: [
       {
         guidance: true,

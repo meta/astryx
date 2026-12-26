@@ -66,6 +66,8 @@ export default function ChatComposerInputMultipleTriggers() {
       </Text>
       <ChatComposer
         onSubmit={() => setValue('')}
+        value={value}
+        onChange={setValue}
         input={
           <ChatComposerInput
             value={value}

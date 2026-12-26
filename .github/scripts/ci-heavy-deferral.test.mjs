@@ -1,35 +1,29 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file An agent lane's push defers the heavy suites (spec:AST-030 FR20,
- * DEC-14).
+ * @file Every push runs the heavy suites, whatever the review state
+ * (spec:AST-030 FR20); `heavy-ci` only applies the per-author caps.
  *
- * @input  ci.yml, lint.yml and pr-comment.yml, evaluated as Actions would for
- *   each kind of push
- * @output proofs that a deferred push runs only the fast checks, that every
- *   required context it reaches fails with the reason instead of passing as
- *   skipped, and that every other push, the ready and reopen events and any
- *   later attempt run everything
- * @position Node contract for the `heavy-ci` decision and the jobs it gates
+ * @input  ci.yml and lint.yml, evaluated as Actions would for each kind of
+ *   push
+ * @output proofs that a push, the ready and reopen events and any later
+ *   attempt run every heavy suite, that `heavy-ci`'s skip on every other run
+ *   skips no job below it, and the shared rosters the caps read
+ * @position Node contract for the `heavy-ci` job and the jobs it gates
  */
 
-import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
 
 import {
   HEAVY_CANDIDATE,
-  HEAVY_DEFERRED,
-  HEAVY_DEFERRED_MESSAGE,
   HEAVY_RUNS,
   SHARED_AGENT_LOGINS,
   ungated,
 } from './ci-pr-gate.mjs';
-import {withoutCheckoutRetries} from './lib/checkout-retries.mjs';
 
 const read = name =>
   yaml.parse(
@@ -40,11 +34,10 @@ const read = name =>
   );
 const ci = read('ci.yml');
 const lint = read('lint.yml');
-const prComment = read('pr-comment.yml');
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-// The jobs that skip on a deferred push.
+// The heavy jobs: every push runs them.
 const HEAVY = [
   'test-ui',
   'test-node',
@@ -100,13 +93,18 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
   const needed = [jobNeeds].flat().map(id => needs[id] ?? {result: 'success'});
   const succeeded = needed.every(need => need.result === 'success');
   const all = new Proxy(needs, {
-    get: (target, key) => target[key] ?? {result: 'success', outputs: {}},
+    get: (target, key) =>
+      target[key] ?? {
+        result: 'success',
+        outputs: key === 'admission' ? {go: 'true'} : {},
+      },
   });
   return Boolean(
     Function(
       'github',
       'needs',
       'inputs',
+      'env',
       'always',
       'cancelled',
       'success',
@@ -119,6 +117,7 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
       github,
       all,
       {},
+      {WITHHELD: ''},
       () => true,
       () => false,
       () => succeeded,
@@ -130,36 +129,36 @@ function evaluate(condition, {github, needs = {}, jobNeeds = []}) {
   );
 }
 
-/** The `heavy-ci` result and output a push leaves, by its own condition. */
-function heavyCi(github, {specOnly = false} = {}) {
+/**
+ * The `heavy-ci` result a push leaves, by its own condition. It decides no
+ * deferral, and the caps hold nothing here.
+ */
+function heavyCi(github) {
   if (!evaluate(ci.jobs['heavy-ci'].if, {github}))
     return {result: 'skipped', outputs: {}};
-  return {
-    result: 'success',
-    outputs: {deferred: specOnly ? 'false' : 'true'},
-  };
+  return {result: 'success', outputs: {}};
 }
 
 /** Whether a job starts, with every need but `heavy-ci` as given. */
-function starts(id, github, {specOnly, others = 'success'} = {}) {
+function starts(id, github, {others = 'success'} = {}) {
   const job = ci.jobs[id];
   const needs = Object.fromEntries(
-    [job.needs ?? []]
-      .flat()
-      .map(need => [
-        need,
-        need === 'heavy-ci'
-          ? heavyCi(github, {specOnly})
-          : {result: others, outputs: {}},
-      ]),
+    [job.needs ?? []].flat().map(need => [
+      need,
+      need === 'heavy-ci'
+        ? heavyCi(github)
+        : {
+            result: others,
+            // A succeeded admission admits the run.
+            outputs:
+              need === 'admission' && others === 'success' ? {go: 'true'} : {},
+          },
+    ]),
   );
   return evaluate(job.if, {github, needs, jobNeeds: job.needs ?? []});
 }
 
-const deferralStep = id =>
-  ci.jobs[id].steps.find(step => step.name === 'Heavy CI deferred');
-
-describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => {
+describe('every push runs the heavy suites (spec:AST-030 FR20)', () => {
   it('is any first attempt of a pull request into main', () => {
     expect(ci.jobs['heavy-ci'].if).toContain(HEAVY_CANDIDATE);
     expect(evaluate(HEAVY_CANDIDATE, {github: pushEvent()})).toBe(true);
@@ -172,11 +171,11 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     ['reopened', {action: 'reopened'}],
     ['from another author', {login: 'someone'}],
     ['from an engineering owner', {login: 'engineer'}],
-  ])('defers on %s, for every author', (_, event) => {
+  ])('runs every heavy suite on %s, before any review', (_, event) => {
     const github = pushEvent(event);
     expect(evaluate(HEAVY_CANDIDATE, {github})).toBe(true);
-    expect(heavyCi(github).outputs.deferred).toBe('true');
-    for (const id of HEAVY) expect(starts(id, github), id).toBe(false);
+    expect(heavyCi(github).outputs.deferred).toBeUndefined();
+    for (const id of HEAVY) expect(starts(id, github), id).toBe(true);
   });
 
   it.each([
@@ -187,162 +186,164 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
     expect(evaluate(HEAVY_CANDIDATE, {github})).toBe(false);
     expect(heavyCi(github).result).toBe('skipped');
     for (const id of HEAVY) expect(starts(id, github), id).toBe(true);
-    for (const id of REQUIRED) {
-      expect(starts(id, github), id).toBe(true);
-      expect(
-        evaluate(deferralStep(id).if, {
-          github,
-          needs: {'heavy-ci': heavyCi(github)},
-        }),
-        id,
-      ).toBe(false);
-    }
+    for (const id of REQUIRED) expect(starts(id, github), id).toBe(true);
   });
 
-  it('never defers a release-branch pull request', () => {
+  it('never caps a release-branch pull request', () => {
     const github = pushEvent({base: 'release/v1.2.3'});
     expect(heavyCi(github).result).toBe('skipped');
   });
 
-  it('runs every suite in the same run when the review gate already passes at the head, never a deferred attempt and then a second run (DEC-32)', async () => {
-    vi.useFakeTimers();
-    const job = ci.jobs['heavy-ci'];
-    expect(job.permissions.statuses).toBe('read');
-    // The review reads when the head was pushed from its check suites.
-    expect(job.permissions.checks).toBe('read');
-    const gate = job.steps.find(item => item.id === 'gate');
-    expect(gate.env.HEAD_SHA).toBe('${{ github.event.pull_request.head.sha }}');
-    expect(job.steps.find(item => item.id === 'decide').env.REVIEW_PASSES).toBe(
-      '${{ steps.gate.outputs.passes }}',
-    );
-    process.env.HEAVY_MODULE = '/heavy-turn.mjs';
-    process.env.HEAD_SHA = 'h1';
-    process.env.ENG_OWNERS = '@owner1';
-    process.env.REVIEW_APP = 'astracat-bot[bot]';
-    /**
-     * Runs the step with the gate's states, one per look, and whether a
-     * review of the head cleared it; returns its answer and looks.
-     */
-    const passes = async (states, reviewed = true) => {
-      const outputs = {};
-      let looks = 0;
-      const done = new AsyncFunction(
-        'github',
-        'context',
-        'core',
-        'importModule',
-        gate.with.script.replaceAll('await import(', 'await importModule('),
-      )(
-        {},
-        {
-          repo: {owner: 'o', repo: 'r'},
-          payload: {pull_request: {number: 7, head: {sha: 'h1'}}},
-        },
-        {warning: () => {}, setOutput: (key, value) => (outputs[key] = value)},
-        async specifier =>
-          specifier === 'node:url'
-            ? import('node:url')
-            : {
-                reviewStatus: async ({sha}) => {
-                  expect(sha).toBe('h1');
-                  const state = states[Math.min(looks, states.length - 1)];
-                  looks += 1;
-                  return state == null ? null : {state};
-                },
-                ownerHandles: text => [String(text)],
-                // The heavy turn reads its own predicate (DEC-32), never
-                // the merge gate's.
-                reviewPasses: async () => {
-                  throw new Error('the heavy turn read reviewPasses');
-                },
-                heavyReviewPasses: async ({pull, engOwners, reviewApp}) => {
-                  expect(pull).toEqual({number: 7, head: {sha: 'h1'}});
-                  expect(engOwners).toEqual(['@owner1']);
-                  expect(reviewApp).toBe('astracat-bot[bot]');
-                  return reviewed;
-                },
-              },
-      );
-      await vi.advanceTimersByTimeAsync(4 * 60_000);
-      await done;
-      return [outputs.passes, looks];
-    };
-    // Review signal writes the gate a moment after the push; a review of the
-    // head cleared it (a re-run, or a head reviewed before its run).
-    expect(await passes([null, 'pending', 'success'])).toEqual(['true', 3]);
-    // The gate passed at the author's own push, with no review: defer.
-    expect(await passes(['success'], false)).toEqual(['false', 1]);
-    // The heavy turn reads the gate's halves itself: a failing gate defers
-    // when the heavy turn does not pass. A gate still pending after three
-    // minutes (a fork's code half waits for an engineering owner) leaves the
-    // decision to the heavy turn; no gate at all defers.
-    expect(await passes(['failure'], false)).toEqual(['false', 1]);
-    expect(await passes(['pending'])).toEqual(['true', 12]);
-    expect(await passes([null])).toEqual(['false', 12]);
-    vi.useRealTimers();
+  it('decides a fork in one place: another repository, any case, or a deleted head repository', async () => {
+    const {isForkPull} = await import('./lib/heavy-turn.mjs');
+    const pull = full_name => ({
+      head: {repo: full_name == null ? null : {full_name}},
+    });
+    expect(isForkPull(pull('o/r'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('O/R'), 'o', 'r')).toBe(false);
+    expect(isForkPull(pull('someone/r'), 'o', 'r')).toBe(true);
+    expect(isForkPull(pull(null), 'o', 'r')).toBe(true);
+    // The heavy-suite caps and heavyReviewPasses both call it.
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../actions/heavy-caps/action.yml'),
+        'utf8',
+      ),
+    ).toContain('turn.isForkPull(pr');
+    expect(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs'),
+        'utf8',
+      ),
+    ).toContain('!appCounts && isForkPull(pull, owner, repo)');
   });
 
-  it('reads a release-critical label only when someone with write access applied it last (DEC-30)', async () => {
-    const job = ci.jobs['heavy-ci'];
-    const read = job.steps.find(item => item.id === 'release');
-    const labelled = pushEvent({
-      login: 'someone',
-      labels: ['release-critical'],
+  it('reads a checked-in roster without its comments, and an unreadable one as empty', async () => {
+    const {rosterText, baseRoster} = await import('./lib/heavy-turn.mjs');
+    expect(rosterText('# Owners\n#\n@a @b # two\n\n@c\n')).toBe('@a @b @c');
+    const file = text => ({
+      rest: {
+        repos: {
+          getContent: async ({path: p, ref}) => {
+            expect(ref).toBe('b1');
+            expect(p).toBe('.github/REVIEW_APP');
+            if (text == null) throw new Error('Not Found');
+            return {data: {content: Buffer.from(text).toString('base64')}};
+          },
+        },
+      },
     });
-    // The job still runs for a labelled pull request; its decision reads the label.
-    expect(evaluate(HEAVY_CANDIDATE, {github: labelled})).toBe(true);
-    expect(evaluate(read.if, {github: labelled})).toBe(true);
-    expect(evaluate(read.if, {github: pushEvent()})).toBe(false);
-    expect(
-      job.steps.find(item => item.uses?.startsWith('actions/checkout')).with[
-        'sparse-checkout'
-      ],
-    ).toContain('.github/scripts/lib');
-    // The step asks run-labels.cjs, as admission and the caps do.
-    process.env.RUN_LABELS_MODULE = '/run-labels.cjs';
-    const counts = async decide => {
-      const outputs = {};
+    const read = github =>
+      baseRoster({
+        github,
+        owner: 'o',
+        repo: 'r',
+        ref: 'b1',
+        path: '.github/REVIEW_APP',
+      });
+    expect(await read(file('# app\nastracat-bot[bot]\n'))).toBe(
+      'astracat-bot[bot]',
+    );
+    expect(await read(file(null))).toBe('');
+  });
+
+  it('checks in the review app and the owners, and fails its own workflow when either differs from its variable, never CI or the heavy decision', async () => {
+    const {rosterText} = await import('./lib/heavy-turn.mjs');
+    // The checked-in review app names exactly one login.
+    const app = rosterText(
+      fs.readFileSync(
+        path.resolve(import.meta.dirname, '../REVIEW_APP'),
+        'utf8',
+      ),
+    );
+    expect(app).toMatch(/^[\w-]+(\[bot\])?$/);
+    // Its own workflow, outside ci.yml: a drift never touches CI's admission or
+    // the heavy-suite decision (FR20). It runs on a push to main that changes a
+    // roster, daily (a variable can change without a commit), and on demand.
+    const drift = read('roster-drift.yml');
+    expect(Object.keys(drift.on).sort()).toEqual([
+      'push',
+      'schedule',
+      'workflow_dispatch',
+    ]);
+    expect(drift.on.push.branches).toEqual(['main']);
+    expect(drift.on.push.paths.sort()).toEqual([
+      '.github/ENGOWNERS',
+      '.github/REVIEW_APP',
+      '.github/scripts/lib/heavy-turn.mjs',
+      '.github/workflows/roster-drift.yml',
+    ]);
+    expect(Object.keys(ci.jobs)).not.toContain('roster-drift');
+    const job = drift.jobs.check;
+    expect(job.permissions).toEqual({contents: 'read'});
+    // It parses each roster with heavy-turn.mjs, as the fork gate does.
+    expect(job.steps[0].with['sparse-checkout']).toBe('.github/scripts/lib');
+    const check = job.steps[1];
+    expect(check.if).toBeUndefined();
+    const heavyTurn = path.resolve(import.meta.dirname, 'lib/heavy-turn.mjs');
+    const run = async (vars, files) => {
+      const failures = [];
+      process.env.ENG_OWNERS = vars.owners;
+      process.env.REVIEW_APP = vars.app;
+      process.env.GITHUB_WORKSPACE = '/ws';
+      const github = {
+        rest: {
+          repos: {
+            getContent: async ({path: file, ref}) => {
+              expect(ref).toBe('m1');
+              if (!(file in files)) throw new Error('Not Found');
+              return {
+                data: {content: Buffer.from(files[file]).toString('base64')},
+              };
+            },
+          },
+        },
+      };
       await new AsyncFunction(
         'github',
         'context',
         'core',
         'importModule',
-        read.with.script.replaceAll('await import(', 'await importModule('),
+        check.with.script.replaceAll('await import(', 'await importModule('),
       )(
-        {},
-        {},
-        {
-          warning: () => {},
-          notice: () => {},
-          setOutput: (key, value) => (outputs[key] = value),
-        },
+        github,
+        {repo: {owner: 'o', repo: 'r'}, sha: 'm1'},
+        {setFailed: message => failures.push(message)},
         async specifier =>
           specifier === 'node:url'
-            ? import('node:url')
-            : {
-                decideRunLabel: async ({suite, label}) => {
-                  expect([suite, label]).toEqual([
-                    'release-critical',
-                    'release-critical',
-                  ]);
-                  return decide();
-                },
-              },
+            ? {pathToFileURL: file => ({href: file})}
+            : (expect(specifier).toBe('/ws/.github/scripts/lib/heavy-turn.mjs'),
+              import(heavyTurn)),
       );
-      return outputs.counts;
+      return failures;
     };
-    expect(await counts(() => true)).toBe('true');
-    // Applied last by someone without write access, or unreadable: it does
-    // not count, so the push defers.
-    expect(await counts(() => false)).toBe('false');
+    const files = {
+      '.github/REVIEW_APP': '# the app\nastracat-bot[bot]\n',
+      '.github/ENGOWNERS': '# owners\n@a @B # two\n',
+    };
     expect(
-      await counts(() => {
-        throw new Error('lookup failed');
-      }),
-    ).toBe('false');
+      await run({app: 'astracat-bot[bot]', owners: '@b @a'}, files),
+    ).toEqual([]);
+    expect(await run({app: 'other[bot]', owners: '@a @b'}, files)).toHaveLength(
+      1,
+    );
     expect(
-      job.steps.find(item => item.id === 'decide').env.RELEASE_CRITICAL,
-    ).toBe('${{ steps.release.outputs.counts }}');
+      await run({app: 'astracat-bot[bot]', owners: '@a'}, files),
+    ).toHaveLength(1);
+    // An empty variable names nobody, so a file that still names someone fails
+    // (a fork's gate would read it), and an empty file beside it passes.
+    const [off] = await run({app: '', owners: '@a @b'}, files);
+    expect(off).toContain(
+      '.github/REVIEW_APP names "astracat-bot[bot]" but the REVIEW_APP variable names "nobody"',
+    );
+    expect(
+      await run(
+        {app: '', owners: ''},
+        {'.github/REVIEW_APP': '# off\n', '.github/ENGOWNERS': '# none\n'},
+      ),
+    ).toEqual([]);
+    process.env.ENG_OWNERS = '@owner1';
+    process.env.REVIEW_APP = 'astracat-bot[bot]';
   });
 
   it('names no author in the deferral, and keeps the shared agent logins in one list with the heavy-suite caps', () => {
@@ -361,33 +362,39 @@ describe('which runs defer the heavy suites (spec:AST-030 FR20, DEC-32)', () => 
 
   it('runs everything for a spec-only change', () => {
     const github = pushEvent();
-    for (const id of HEAVY)
-      expect(starts(id, github, {specOnly: true}), id).toBe(true);
+    for (const id of HEAVY) expect(starts(id, github), id).toBe(true);
   });
 });
 
-describe('a deferred push', () => {
+describe('a push before any review', () => {
   const github = pushEvent();
 
-  it('skips every heavy job', () => {
+  it('runs every heavy job', () => {
     for (const id of HEAVY) {
-      expect(starts(id, github), id).toBe(false);
-      // The deferral sits right after the gate, and ungated() sees past it.
-      expect(String(ci.jobs[id].if), id).toContain(`&& (${HEAVY_RUNS} && (`);
+      expect(starts(id, github), id).toBe(true);
+      // The heavy guard sits right after the gate. ungated() sees past it
+      // only for a capped job, which also skips while the caps hold the run.
+      const condition = String(ci.jobs[id].if);
+      expect(
+        condition.includes(`&& (${HEAVY_RUNS} && (`) ||
+          condition.includes(
+            `&& (${HEAVY_RUNS} && needs.heavy-ci.outputs.held != 'true' && (`,
+          ),
+        id,
+      ).toBe(true);
       expect(ungated(ci.jobs[id].if), id).not.toContain('heavy-ci');
     }
   });
 
-  it('defers a fork push admitted with ci:run; its review-pass run at that head runs every suite after the label is removed, and a later push runs nothing (FR20, FR29)', () => {
+  it('runs every suite for a fork push admitted with ci:run, and for its later attempt after the label is removed; a later push runs nothing (FR20, FR29)', () => {
     const fromFork = ({labels, attempt}) => {
       const event = pushEvent({login: 'someone', labels, attempt});
       event.event.pull_request.head.repo.full_name = 'someone/astryx';
       return event;
     };
     const admitted = fromFork({labels: ['ci:run'], attempt: '1'});
-    expect(heavyCi(admitted).outputs.deferred).toBe('true');
     expect(starts('typecheck', admitted)).toBe(true);
-    for (const id of HEAVY) expect(starts(id, admitted), id).toBe(false);
+    for (const id of HEAVY) expect(starts(id, admitted), id).toBe(true);
     // A later attempt keeps the event it re-runs, `ci:run` included, though
     // the contributor job has since removed the label from the pull request.
     const reviewPass = fromFork({labels: ['ci:run'], attempt: '2'});
@@ -410,106 +417,6 @@ describe('a deferred push', () => {
     expect(JSON.stringify(ci.jobs.typecheck)).not.toContain('heavy-ci');
     expect(JSON.stringify(lint)).not.toContain('heavy-ci');
   });
-
-  it('fails every required context with the reason, never passing as skipped', () => {
-    for (const id of REQUIRED) {
-      // The job starts even though the jobs it joins skipped...
-      expect(starts(id, github, {others: 'skipped'}), id).toBe(true);
-      // ...and its deferral step, which exits 1, runs right after the fork
-      // gate and the stops for a full CI and a superseded head, with the
-      // head check that stop reads (and, in
-      // `test`, the PR report's record), so the context fails before any
-      // join could pass.
-      const steps = withoutCheckoutRetries(ci.jobs[id].steps);
-      const step = deferralStep(id);
-      const before = steps.slice(0, steps.indexOf(step)).map(item => item.name);
-      expect(before.slice(0, 5), id).toEqual([
-        'Require a branch in this repository or the ci:run label',
-        'Stop when CI is full',
-        'Check out the superseded-runs action',
-        "Check the pull request's head",
-        'Stop for a superseded head',
-      ]);
-      // A docs-only change's notice comes first where the join reads it
-      // from another job; it never fails.
-      expect(before.slice(5), id).toEqual(
-        id === 'test'
-          ? [
-              'Record the deferral for the PR report',
-              'Upload the deferral for the PR report',
-            ]
-          : ['Not affected: no package or docsite changes'],
-      );
-      expect(step.if).toBe(HEAVY_DEFERRED);
-      expect(
-        evaluate(step.if, {github, needs: {'heavy-ci': heavyCi(github)}}),
-        id,
-      ).toBe(true);
-      expect(step.run, id).toContain(`::error::${HEAVY_DEFERRED_MESSAGE}`);
-      expect(step.run, id).toMatch(/\bexit 1\s*$/);
-    }
-  });
-
-  it('decides with one cheap job that reads the trusted scope', () => {
-    const job = ci.jobs['heavy-ci'];
-    expect(job['runs-on']).toBe('ubuntu-slim');
-    expect(job.outputs.deferred).toBe('${{ steps.decide.outputs.deferred }}');
-    expect(
-      job.steps.some(step => step.uses?.endsWith('/actions/test-scope')),
-    ).toBe(true);
-    for (const id of [...HEAVY, ...REQUIRED])
-      expect([ci.jobs[id].needs].flat(), id).toContain('heavy-ci');
-  });
-
-  // A Lab-only change runs only fast work, so it defers nothing either
-  // (spec:AST-030 FR26).
-  it.each([
-    ['true', 'false', '', '', 'false', ''],
-    ['false', 'true', '', '', 'false', ''],
-    ['false', 'false', 'true', '', 'false', ''],
-    ['false', 'false', 'false', 'true', 'false', ''],
-    ['false', 'false', 'false', 'false', 'true', HEAVY_DEFERRED_MESSAGE],
-    ['false', 'false', '', '', 'true', HEAVY_DEFERRED_MESSAGE],
-    ['', '', '', '', 'true', HEAVY_DEFERRED_MESSAGE],
-  ])(
-    'defers unless the change is spec-only or Lab-only, release-critical counts, or the review gate already passes (spec_only=%s, lab_only=%s, release_critical=%s, review_passes=%s → deferred=%s)',
-    (specOnly, labOnly, releaseCritical, reviewPasses, deferred, summary) => {
-      const step = ci.jobs['heavy-ci'].steps.find(item => item.id === 'decide');
-      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-ci-'));
-      try {
-        const output = path.join(dir, 'output');
-        const stepSummary = path.join(dir, 'summary');
-        const result = spawnSync(
-          'bash',
-          ['-e', '-c', step.run.replaceAll(/\$\{\{[^}]*\}\}/g, 'abc')],
-          {
-            cwd: dir,
-            encoding: 'utf8',
-            env: {
-              ...process.env,
-              SPEC_ONLY: specOnly,
-              LAB_ONLY: labOnly,
-              RELEASE_CRITICAL: releaseCritical,
-              REVIEW_PASSES: reviewPasses,
-              GITHUB_OUTPUT: output,
-              GITHUB_STEP_SUMMARY: stepSummary,
-              GITHUB_RUN_ID: '7',
-              GITHUB_RUN_ATTEMPT: '1',
-            },
-          },
-        );
-        expect(result.status, result.stderr).toBe(0);
-        expect(fs.readFileSync(output, 'utf8')).toBe(`deferred=${deferred}\n`);
-        expect(
-          fs.existsSync(stepSummary)
-            ? fs.readFileSync(stepSummary, 'utf8')
-            : '',
-        ).toBe(summary ? `${summary}.\n` : '');
-      } finally {
-        fs.rmSync(dir, {recursive: true, force: true});
-      }
-    },
-  );
 });
 
 describe("heavy-ci's skip on every other run", () => {
@@ -590,20 +497,15 @@ describe("heavy-ci's skip on every other run", () => {
           ),
         );
       results[id] = {
-        // When CI is full, admission fails at its first step.
-        result: !runs
-          ? 'skipped'
-          : id === 'admission' && full
-            ? 'failure'
-            : 'success',
+        // When room finds CI full, admission skips, and no job reads `go`.
+        result: runs ? 'success' : 'skipped',
         outputs:
           id === 'run-labels'
             ? {a11y: 'true', rtl: 'true', visual: 'true'}
             : id === 'room'
               ? {full: String(full)}
-              : // A push that is not spec-only or Lab-only defers.
-                id === 'heavy-ci' && runs
-                ? {deferred: 'true'}
+              : id === 'admission' && runs
+                ? {go: 'true'}
                 : {},
       };
     }
@@ -636,121 +538,45 @@ describe("heavy-ci's skip on every other run", () => {
     github.event.pull_request.head.repo.full_name = 'someone/astryx';
     github.event.pull_request.labels = [{name: 'ci:run'}];
     const results = plan(github, {}, {full: true});
-    expect(results.admission.result).toBe('failure');
+    expect(results.admission.result).toBe('skipped');
     expect(results['heavy-ci'].result).toBe('skipped');
     // test-native-swift always runs to report its runner, as on main.
     for (const id of HEAVY.filter(item => item !== 'test-native-swift'))
       expect(results[id].result, id).toBe('skipped');
   });
-
-  it('runs the suites an opt-in label asks for once review passes, not on the first attempt', () => {
-    const labelled = attempt => {
-      const github = pushEvent({login: 'someone', attempt});
-      github.event.pull_request.labels = [
-        {name: 'ci:run-a11y'},
-        {name: 'ci:run-rtl'},
-      ];
-      return plan(github);
-    };
-    const first = labelled('1');
-    expect(first['heavy-ci'].result).toBe('success');
-    for (const id of ['pr-a11y-specs', 'pr-rtl-shard'])
-      expect(first[id].result, id).toBe('skipped');
-    // The review-pass re-run (a later attempt) runs them.
-    const again = labelled('2');
-    expect(again['heavy-ci'].result).toBe('skipped');
-    for (const id of ['pr-a11y-guards', 'pr-a11y-specs', 'pr-rtl-shard'])
-      expect(again[id].result, id).toBe('success');
-  });
 });
 
-describe('the PR report on a deferred push', () => {
-  const comment = prComment.jobs.comment;
-
-  it("reads the run attempt's deferral, only for a failed run", () => {
-    const download = comment.steps.find(
-      step => step.id === 'deferral-download',
+describe('the PR report', () => {
+  it("still reports when pr-visual is skipped or fails, and fails on pr-visual's visual_blocks output or on a pr-visual that ended undecided (spec:AST-030 FR12)", () => {
+    const github = pushEvent();
+    const join = ci.jobs.test;
+    const blockStep = join.steps.find(
+      step => step.name === "Fail on the pull request's own screenshot changes",
     );
-    expect(download.uses).toBe('actions/download-artifact@v8');
-    expect(download.with.name).toBe(
-      'heavy-ci-deferred-${{ steps.identity.outputs.run_attempt }}',
-    );
-    expect(download.with['run-id']).toBe(
-      '${{ steps.identity.outputs.run_id }}',
-    );
-    expect(download.if).toContain(
-      "steps.identity.outputs.source_conclusion == 'failure'",
-    );
-    expect(download['continue-on-error']).toBe(true);
-    // `test` records it: a failed-jobs re-run repeats `test` (it failed) and
-    // keeps heavy-ci's output, so that attempt has its own record; a full
-    // re-run is a later attempt, which never defers.
-    const steps = ci.jobs.test.steps;
-    const record = steps.find(
-      step => step.name === 'Record the deferral for the PR report',
-    );
-    const upload = steps.find(step =>
-      step.uses?.startsWith('actions/upload-artifact'),
-    );
-    expect(record.if).toBe(HEAVY_DEFERRED);
-    expect(upload.if).toBe(HEAVY_DEFERRED);
-    expect(upload.with.name).toBe(
-      'heavy-ci-deferred-${{ github.run_attempt }}',
-    );
-    expect(
-      ci.jobs['heavy-ci'].steps.some(step =>
-        step.uses?.startsWith('actions/upload-artifact'),
-      ),
-    ).toBe(false);
-  });
-
-  it('writes the record the report reads', () => {
-    const record = ci.jobs.test.steps.find(
-      step => step.name === 'Record the deferral for the PR report',
-    );
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'heavy-ci-'));
-    try {
-      const result = spawnSync(
-        'bash',
-        ['-e', '-c', record.run.replaceAll(/\$\{\{[^}]*\}\}/g, 'abc')],
-        {
-          cwd: dir,
-          encoding: 'utf8',
-          env: {...process.env, GITHUB_RUN_ID: '7', GITHUB_RUN_ATTEMPT: '2'},
-        },
+    expect(join.needs).toContain('pr-visual');
+    for (const result of ['skipped', 'failure', 'success']) {
+      const needs = {'pr-visual': {result, outputs: {}}};
+      // The join runs whatever pr-visual's result: its condition uses always().
+      expect(evaluate(join.if, {github, needs, jobNeeds: join.needs})).toBe(
+        true,
       );
-      expect(result.status, result.stderr).toBe(0);
-      expect(
-        JSON.parse(
-          fs.readFileSync(path.join(dir, 'heavy-ci-deferred.json'), 'utf8'),
-        ),
-      ).toEqual({headSha: 'abc', runId: '7', runAttempt: '2'});
-    } finally {
-      fs.rmSync(dir, {recursive: true, force: true});
+      expect(evaluate(blockStep.if, {github, needs})).toBe(false);
     }
-  });
-
-  it('tells the author when the review-pass run starts on its own, and what to do once the run is more than six hours old', () => {
-    const decide = ci.jobs['heavy-ci'].steps.find(step => step.id === 'decide');
-    const notice = /::notice title=Heavy CI deferred::([^"]*)"/.exec(
-      decide.run,
-    )[1];
-    expect(notice).toContain(
-      'It starts on its own once the review app or an engineering owner approves this exact head and the spec gate passes, while this run is at most six hours old.',
-    );
-    // An older run merges the head with an older main: re-running it would
-    // test a different tree, so the notice names the fresh-run paths instead.
-    expect(notice).toContain(
-      'After that, mark the pull request draft, then ready, for a fresh run on the current main (a fork head needs its ci:run label first); a push or a main merge also works.',
-    );
-    expect(notice).not.toMatch(/re-run all jobs/i);
-  });
-
-  it('says the heavy CI was deferred', () => {
-    const publish = comment.steps.find(step => step.id === 'publish');
-    expect(publish.with.script).toContain(HEAVY_DEFERRED_MESSAGE);
-    expect(publish.with.script).toContain(
-      'heavy-ci-deferred/heavy-ci-deferred.json',
-    );
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'true'}},
+        },
+      }),
+    ).toBe(true);
+    expect(
+      evaluate(blockStep.if, {
+        github,
+        needs: {
+          'pr-visual': {result: 'success', outputs: {visual_blocks: 'false'}},
+        },
+      }),
+    ).toBe(false);
   });
 });

@@ -10,7 +10,7 @@
  *
  * The input owns the search's busy start; the palette is the only thing that
  * knows when a search's outcome is about to be announced, and so when a busy
- * start not yet announced has to be dropped (`spec:AST-086` FR8). A context
+ * start not yet announced has to be dropped. A context
  * rather than a member of `CommandPaletteContextValue`, which is exported:
  * this module is not exported from `index.ts`, so the seam stays closed by
  * module boundary.

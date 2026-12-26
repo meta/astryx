@@ -56,6 +56,11 @@ import {loadIntegrations} from '../../foundation/integrations/integrations.mjs';
 import {iconFeatureGate} from '../../foundation/integrations/icon-features.mjs';
 import {resolveProviders} from '../../foundation/integrations/provider-resolution.mjs';
 import {warnOnIntegrationIssues} from '../../foundation/integrations/integration-warnings.mjs';
+import {
+  DUPLICATE_PROVIDER,
+  issueError,
+  issueWarning,
+} from '../../foundation/integrations/validate-contributions.mjs';
 import {logger} from '../logger.mjs';
 import {
   isBaseIntegration,
@@ -367,15 +372,14 @@ export function detectCliBehindCore({
   const runFolder = path.resolve(cwd);
   const folder = physicalFolder(runFolder);
   const scanned = path.join(folder, path.relative(runFolder, sourcePath));
-  const args = ['upgrade', '--from', from, '--path', scanned];
-  if (options.codemod) args.push('--codemod', options.codemod);
-  for (const name of options.skipCodemod ?? []) {
-    args.push('--skip-codemod', name);
-  }
-  for (const spec of options.integration ?? []) {
-    args.push('--integration', spec);
-  }
-  if (options.force) args.push('--force');
+  const args = [
+    'upgrade',
+    '--from',
+    from,
+    '--path',
+    scanned,
+    ...upgradeSelectionArgs(options),
+  ];
   if (options.installDeps) args.push('--install-deps');
   if (options.apply) args.push('--apply');
   const upgrade = [
@@ -383,6 +387,28 @@ export function detectCliBehindCore({
     ...[`${CLI_PACKAGE}@${to}`, ...args].map(arg => quoteCommandArgument(arg)),
   ].join(' ');
   return {cliVersion, command: commandInFolder(folder, upgrade)};
+}
+
+/**
+ * The arguments that pick what an upgrade migrates, as the caller gave them:
+ * `--codemod`, each `--skip-codemod`, each `--integration`, and `--force`.
+ * Every command this module prints for another upgrade run builds them here,
+ * so a new selection option reaches all of them. Values are unquoted; the
+ * caller quotes each argument for its shell.
+ * @param {UpgradeOptions} options
+ * @returns {string[]}
+ */
+export function upgradeSelectionArgs(options) {
+  return [
+    ...(options.codemod ? ['--codemod', String(options.codemod)] : []),
+    ...[options.skipCodemod ?? []]
+      .flat()
+      .flatMap(name => ['--skip-codemod', String(name)]),
+    ...[options.integration ?? []]
+      .flat()
+      .flatMap(spec => ['--integration', String(spec)]),
+    ...(options.force ? ['--force'] : []),
+  ];
 }
 
 /**
@@ -1022,7 +1048,7 @@ export function withCodemodOutcomes(versionManifests, root) {
  * Run the CORE registry codemods. Runs BEFORE the config is loaded so a core
  * CONFIG codemod can repair a config the strict loader would otherwise reject.
  * @param {CoreVersionManifest[]} versionManifests
- * @param {{apply: boolean, path: string, codemod?: string, skipCodemods: Set<string>, root?: string, protection?: {root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}, silent?: boolean, coversTarget?: boolean, outcomes?: CodemodOutcomeRecord[]}} options
+ * @param {{apply: boolean, path: string, codemod?: string, skipCodemods: Set<string>, root?: string, protection?: {root: string, classify: (file: string) => import('../../foundation/fs/file-protection.mjs').FileProtection[]}, silent?: boolean, coversTarget?: boolean, outcomes?: CodemodOutcomeRecord[], reportsUpToDate?: boolean, optionalCommand?: (name: string) => string}} options
  */
 export async function runCoreCodemods(
   versionManifests,
@@ -1036,6 +1062,8 @@ export async function runCoreCodemods(
     silent,
     coversTarget,
     outcomes,
+    optionalCommand,
+    reportsUpToDate,
   },
 ) {
   return runCodemods(versionManifests, {
@@ -1048,6 +1076,8 @@ export async function runCoreCodemods(
     protection,
     coversTarget,
     outcomes,
+    optionalCommand,
+    reportsUpToDate,
   });
 }
 
@@ -1183,17 +1213,38 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
 
 /**
  * Discover + select the integration codemods that apply in the (from, to]
- * range. An integration whose codemods fail to load is SKIPPED (a definition
- * error is surfaced by the nudge, not a hard failure of the upgrade).
+ * range. An integration whose codemods cannot load is SKIPPED, not a hard
+ * failure of the upgrade: `issues` receives the reason.
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
+ * @param {import('./upgrade.type.mjs').SkippedIntegrationIssue[]} [issues]
  * @returns {Promise<Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>>}
  */
-export async function selectIntegrationCodemodsFor(integrations, from, to) {
+export async function selectIntegrationCodemodsFor(
+  integrations,
+  from,
+  to,
+  issues = [],
+) {
   /** @type {Map<string, Array<import('../../authoring/codemod/type').CodemodEntry>>} */
   const integrationCodemodsByVersion = new Map();
   for (const integration of integrations) {
+    const name = integration?.name ?? integration?.__spec ?? '(integration)';
+    if (integration?.__loadError) {
+      issues.push({
+        package: name,
+        ...issueError('integration_error', integration.__loadError),
+      });
+    } else if (integration?.__providerConflict) {
+      issues.push({
+        package: name,
+        ...issueWarning(
+          DUPLICATE_PROVIDER,
+          integration.__providerConflict.message,
+        ),
+      });
+    }
     if (!integration?.codemods) continue;
     try {
       const byVersion = await discoverIntegrationCodemods([integration]);
@@ -1206,8 +1257,14 @@ export async function selectIntegrationCodemodsFor(integrations, from, to) {
         if (existing) existing.push(...list);
         else integrationCodemodsByVersion.set(version, [...list]);
       }
-    } catch {
-      // Skip this integration's codemods (definition error); nudge above surfaces it.
+    } catch (err) {
+      issues.push({
+        package: name,
+        ...issueError(
+          'invalid_codemod',
+          err instanceof Error ? err.message : String(err),
+        ),
+      });
     }
   }
   return /** @type {Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>} */ (

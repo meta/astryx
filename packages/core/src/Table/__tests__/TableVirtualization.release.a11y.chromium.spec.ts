@@ -4,72 +4,38 @@
 /**
  * @file TableVirtualization.release.a11y.chromium.spec.ts
  * @input Production row fixture, isolated Chromium, synthetic 1k/10k/100k row
- *   corpora and a 1,000-column by 20-row column corpus
- * @output Raw samples, percentile/count/heap receipts and strict budget assertions
- * @position Release evidence on the actual public Table path, not unit timing
+ *   corpora
+ * @output Raw samples, percentile/count/heap receipts and strict budget
+ *   assertions
+ * @position Release evidence on the actual public Table path, not unit timing.
+ *   The column proof is TableColumnVirtualization.release.a11y.chromium.spec.ts
  */
 import {
   expect,
   test,
   type CDPSession,
 } from '@astryxdesign/a11y-spec/playwright';
-import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
 import {
   startRowFixture,
   scrollRows,
 } from './TableVirtualization.release.harness';
 import {frames} from '@astryxdesign/interaction-harness';
 import type {Combination} from './TableVirtualization.release.fixture';
-/** The checked-out commit, or `unknown` outside a Git checkout. */
-function readHeadCommit(): string {
-  try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], {
-      encoding: 'utf8',
-    }).trim();
-  } catch {
-    return 'unknown';
-  }
-}
-/** The installed version of `name` that the fixture build resolves. */
-function readPackageVersion(name: string): string {
-  for (const root of ['packages/core', '.']) {
-    const file = path.resolve(root, 'node_modules', name, 'package.json');
-    if (fs.existsSync(file)) {
-      const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-        version: string;
-      };
-      return manifest.version;
-    }
-  }
-  return 'unresolved';
-}
+import {
+  GATES_TIMING,
+  TIMING_BUDGETS,
+  distribution,
+  expectTiming,
+  readHeadCommit,
+  readPackageVersion,
+} from './TableVirtualization.release.receipt';
 const SAMPLES = 100;
-/**
- * Timing budgets for the release runner (4-core-ubuntu), with this proof alone
- * in its leg. They are the module record's PR5 targets: five isolated runs
- * there stay inside them, and worst-run-plus-25% is never looser.
- */
-const TIMING_BUDGETS = {
-  rangeCommitP95Ms: 4,
-  noopP95Ms: 2,
-  frameWorkP95Ms: 16.7,
-  missedFraction: 0.01,
-  supportedIncrementP95Ms: 2,
-  coldMountMaxMs: 250,
-};
-// Timing gates only on the release runner. Elsewhere the receipt reports it.
-const GATES_TIMING = process.env.ASTRYX_TABLE_TIMING_GATE === '1';
-function expectTiming(value: number, budget: number, label: string) {
-  if (GATES_TIMING) {
-    expect.soft(value, label).toBeLessThanOrEqual(budget);
-  }
-}
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
 const SIZES = [1000, 10000, 100000];
+const round = (ms: number) => Math.round(ms * 100) / 100;
 let fixture: Awaited<ReturnType<typeof startRowFixture>>;
 test.beforeAll(async () => {
   fixture = await startRowFixture(test.info().parallelIndex);
@@ -77,15 +43,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await fixture?.close();
 });
-function distribution(values: number[]) {
-  const sorted = [...values].sort((a, b) => a - b);
-  return {
-    samples: sorted.length,
-    p50: sorted[Math.ceil(sorted.length * 0.5) - 1],
-    p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
-    max: sorted[sorted.length - 1],
-  };
-}
 async function taskMilliseconds(cdp: CDPSession) {
   const {metrics} = await cdp.send('Performance.getMetrics');
   const task = metrics.find(
@@ -102,145 +59,6 @@ async function heap(cdp: CDPSession) {
   const dom = await cdp.send('Memory.getDOMCounters');
   return {bytes: memory.usedSize, ...dom};
 }
-
-const COLUMN_PITCH = 120;
-
-test('records column-windowing range-plus-commit and no-op scroll timing at 1,000 columns by 20 rows', async ({
-  browser,
-}, info) => {
-  test.setTimeout(180000);
-  const context = await browser.newContext({
-    viewport: {width: 1280, height: 800},
-  });
-  try {
-    const page = await context.newPage();
-    await page.goto(`${fixture.origin}/TableVirtualization.release.html`);
-    await page.waitForFunction(() => !!window.__rowRelease);
-    await page.evaluate(() => window.__rowRelease.prepareColumns(1000, 20));
-    const coldMountMs = await page.evaluate(() =>
-      window.__rowRelease.mountColumns(),
-    );
-    await page.evaluate(async () => document.fonts.ready);
-    await frames(page, 3);
-    const region = page.getByRole('group', {name: 'Release columns'});
-    await expect(region).toHaveCount(1);
-    const table = page.getByRole('table', {name: 'Release columns'});
-    // The header row's mounted cells, by full-table position.
-    async function mountedColumns() {
-      return table.evaluate(node =>
-        Array.from((node as HTMLTableElement).rows[0].cells)
-          .filter(cell => cell.getAttribute('aria-hidden') !== 'true')
-          .map(cell => Number(cell.getAttribute('aria-colindex'))),
-      );
-    }
-    async function scrollColumns(left: number) {
-      await region.evaluate((node, left) => {
-        node.scrollLeft = left;
-      }, left);
-      await frames(page, 3);
-    }
-    // The proof times a column-windowed Table: all 1,001 columns are counted,
-    // and only a bounded run of them mounts (module PR1: the pinned column and
-    // at most ceil(740 / 120) + 1 + 4 + 1 windowed columns).
-    await expect(table).toHaveAttribute('aria-colcount', '1001');
-    const mountedAtStart = await mountedColumns();
-    expect(mountedAtStart.length).toBeGreaterThan(1);
-    expect(mountedAtStart.length).toBeLessThanOrEqual(14);
-    // Each range step moves one column pitch, so one column enters and one
-    // leaves. The first step starts one pitch before the first sample.
-    await scrollColumns(9 * COLUMN_PITCH);
-    // The column before the first step, so the check covers every step.
-    const firstWindowed: number[] = [
-      Math.min(...(await mountedColumns()).filter(index => index > 1)),
-    ];
-    await page.evaluate(() => window.__rowRelease.startRangeProbe());
-    for (let sample = 0; sample < SAMPLES; sample++) {
-      await scrollColumns((10 + sample) * COLUMN_PITCH);
-      firstWindowed.push(
-        Math.min(...(await mountedColumns()).filter(index => index > 1)),
-      );
-    }
-    const rangeCommit = await page.evaluate(() =>
-      window.__rowRelease.stopRangeProbe(),
-    );
-    // Each no-op step moves 10px inside the mounted columns.
-    const rest = (10 + SAMPLES) * COLUMN_PITCH;
-    await scrollColumns(rest);
-    await page.evaluate(() => window.__rowRelease.startRangeProbe());
-    for (let sample = 0; sample < SAMPLES; sample++) {
-      await scrollColumns(rest + 10 + (sample % 2) * 10);
-    }
-    const noopScroll = await page.evaluate(() =>
-      window.__rowRelease.stopRangeProbe(),
-    );
-    const receipt = {
-      environment: {
-        platform: os.platform(),
-        arch: os.arch(),
-        cpu: os.cpus()[0]?.model,
-        node: process.version,
-        browser: browser.version(),
-        commit: readHeadCommit(),
-        viewport: {width: 1280, height: 800},
-        tableViewportWidth: 900,
-        corpus:
-          'One pinned 160px name column, 1,000 metric columns of 120px, 20 rows',
-      },
-      timingGate: {
-        gates: GATES_TIMING,
-        runner: GATES_TIMING ? '4-core-ubuntu' : 'reported only',
-        budgets: {
-          rangeCommitP95Ms: TIMING_BUDGETS.rangeCommitP95Ms,
-          noopScrollP95Ms: TIMING_BUDGETS.noopP95Ms,
-        },
-      },
-      limitations: [
-        'Range-plus-commit spans run from the viewport scroll event to the end of the React commit that it causes, including layout effects; they exclude style, layout and paint after the commit.',
-        'A no-op step scrolls 10px inside the mounted columns; its span ends after the Table scroll listeners, with or without a commit.',
-      ],
-      coldMountMs,
-      rangeCommitMs: distribution(rangeCommit),
-      noopScrollMs: distribution(noopScroll),
-      rangeCommit,
-      noopScroll,
-    };
-    fs.writeFileSync(
-      info.outputPath('table-column-release.json'),
-      JSON.stringify(receipt, null, 2),
-    );
-    await info.attach('table-column-release.json', {
-      body: JSON.stringify(receipt, null, 2),
-      contentType: 'application/json',
-    });
-    expect
-      .soft(rangeCommit.length, 'column range-plus-commit samples')
-      .toBeGreaterThanOrEqual(SAMPLES);
-    // Every range step moved the window by exactly one column.
-    expect
-      .soft(
-        firstWindowed
-          .slice(1)
-          .map((index, step) => index - firstWindowed[step]),
-        'first windowed column per range step',
-      )
-      .toEqual(Array.from({length: SAMPLES}, () => 1));
-    expect
-      .soft(noopScroll.length, 'column no-op scroll samples')
-      .toBeGreaterThanOrEqual(SAMPLES);
-    expectTiming(
-      receipt.rangeCommitMs.p95,
-      TIMING_BUDGETS.rangeCommitP95Ms,
-      'columns range-plus-commit',
-    );
-    expectTiming(
-      receipt.noopScrollMs.p95,
-      TIMING_BUDGETS.noopP95Ms,
-      'columns no-op scroll',
-    );
-  } finally {
-    await context.close();
-  }
-});
 
 test('records release timing, bounded work and controlled-GC lifetime without relaxing budgets', async ({
   browser,
@@ -279,7 +97,9 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         }));
         const changed: number[] = [],
           noop: number[] = [];
-        await page.evaluate(() => window.__rowRelease.startRangeProbe());
+        await page.evaluate(() =>
+          window.__rowRelease.startRangeProbe({includesLayout: true}),
+        );
         let noOpCells = 0,
           scrollIdentity = 0,
           maxMountedRows = 0,
@@ -495,7 +315,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     limitations: [
       'The timing proof owns its contract shard; other shards retain parallel workers.',
       'Cadence records 1800 intervals over 200 row pitches in both directions; every scheduling gap enters the unchanged 1% missed-frame bound.',
-      'Range-plus-commit spans run from the viewport scroll event to the end of the React commit that it causes, including layout effects; they exclude style, layout and paint after the commit.',
+      'Range-plus-commit spans run from the viewport scroll event to the end of the style and layout of the React commit that it causes, including layout effects; they exclude paint.',
       'TaskDuration is an inclusive main-thread work bound for each scroll step and its frames, not a compositor/GPU measurement.',
       'Before the final heap sample, one click on the empty root releases the last event target that React DOM keeps; without it one scrolled viewport stays reachable through React DOM until the next event.',
       'Frame intervals report Chromium requestAnimationFrame cadence at 60 Hz, not assistive-technology speech.',
@@ -516,6 +336,17 @@ test('records release timing, bounded work and controlled-GC lifetime without re
   });
   for (const result of results) {
     const label = `${result.count}/${result.combination}`;
+    const core = results.find(
+      other => other.count === result.count && other.combination === 'core',
+    );
+    const {p50, p95} = result.rangeCommitMs;
+    const increment =
+      result.combination === 'supported' && core != null
+        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}`
+        : '';
+    process.stdout.write(
+      `${label} rangeCommitMs p50 ${round(p50)}, p95 ${round(p95)}${increment}\n`,
+    );
     expect
       .soft(result.rangeCommitSamples, `${label} range-plus-commit samples`)
       .toBeGreaterThanOrEqual(SAMPLES * 0.9);
@@ -600,9 +431,6 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       .soft(result.final.jsEventListeners, `${label} retained listeners`)
       .toBeLessThanOrEqual(result.baseline.jsEventListeners);
     if (result.combination === 'supported') {
-      const core = results.find(
-        other => other.count === result.count && other.combination === 'core',
-      );
       if (core == null) {
         throw new Error(`No core result at ${result.count} rows`);
       }

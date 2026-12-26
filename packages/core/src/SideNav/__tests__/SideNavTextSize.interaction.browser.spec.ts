@@ -97,3 +97,83 @@ for (const percent of [200, 250]) {
     });
   }
 }
+
+/**
+ * The open menu panel covers the heading in an expanded rail. Its own
+ * heading text must sit on the rail heading's text, whatever the text size
+ * or the theme's spacing.
+ */
+async function headingOffset(page: Page) {
+  return page.evaluate(() => {
+    const menu = document.querySelector('[role="menu"]');
+    const panel = menu?.parentElement;
+    const textBox = (
+      root: Element | null | undefined,
+      skip?: Element | null,
+    ) => {
+      if (root == null) {
+        return null;
+      }
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (
+        let node = walker.nextNode();
+        node != null;
+        node = walker.nextNode()
+      ) {
+        if (
+          node.textContent?.trim() === 'Product Name' &&
+          !(skip?.contains(node) ?? false)
+        ) {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        }
+      }
+      return null;
+    };
+    const panelText = textBox(panel);
+    const railRoot = document.querySelector('.astryx-side-nav-heading');
+    // The panel may render inside the heading root; skip its text there.
+    const railText = textBox(railRoot, panel);
+    if (panelText == null || railText == null) {
+      return null;
+    }
+    return {
+      dx: panelText.left - railText.left,
+      dy: panelText.top - railText.top,
+    };
+  });
+}
+
+test.describe('open heading menu', () => {
+  // The project emulates a phone; the expanded rail is a desktop layout.
+  test.use({
+    isMobile: false,
+    hasTouch: false,
+    viewport: {width: 1280, height: 800},
+  });
+
+  for (const [label, fontPx, theme] of [
+    ['200% text size', 32, null],
+    ['Matcha theme', 16, 'matcha'],
+  ] as const) {
+    test(`the open heading menu's heading sits on the rail heading: ${label}`, async ({
+      page,
+    }) => {
+      await setDefaultFontSize(page, fontPx);
+      const globals = theme == null ? '' : `&globals=astryxTheme:${theme}`;
+      await page.goto(
+        `${storybook.origin}/iframe.html?id=core-sidenav--with-header-menu&viewMode=story${globals}`,
+      );
+      const trigger = page.getByRole('button', {name: /Open menu/});
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await page.getByRole('menuitem').first().waitFor();
+      const offset = await headingOffset(page);
+      expect(offset).not.toBeNull();
+      expect(Math.abs(offset?.dx ?? Infinity)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(offset?.dy ?? Infinity)).toBeLessThanOrEqual(0.5);
+    });
+  }
+});

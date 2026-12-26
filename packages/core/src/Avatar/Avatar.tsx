@@ -29,6 +29,9 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
+import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
   typographyVars,
@@ -46,7 +49,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -97,7 +100,7 @@ type AvatarNamedSize = 'xsm' | 'sm' | 'md' | 'lg' | 'xl';
  * Numeric size options (in pixels)
  */
 type AvatarNumericSize =
-  16 | 20 | 24 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180;
+  16 | 20 | 24 | 28 | 32 | 36 | 40 | 48 | 60 | 64 | 72 | 96 | 128 | 144 | 180;
 
 /**
  * Avatar size - can be a named size or a specific pixel value
@@ -292,11 +295,9 @@ const dynamicStyles = stylex.create({
   },
 });
 
-const BORDER_WIDTH = 2;
-
 const groupStyles = stylex.create({
   ring: {
-    borderWidth: BORDER_WIDTH,
+    borderWidth: avatarRing.width,
     borderStyle: 'solid',
     borderColor: colorVars['--color-background-surface'],
     backgroundColor: colorVars['--color-background-surface'],
@@ -905,7 +906,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else if (renderAsButton) {
@@ -920,7 +923,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </button>
     );
   } else {
@@ -937,7 +942,7 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        {visualContent}
+        <StaticInteractiveHost>{visualContent}</StaticInteractiveHost>
       </div>
     );
   }

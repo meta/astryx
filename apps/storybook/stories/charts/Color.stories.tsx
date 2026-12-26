@@ -26,6 +26,7 @@ const meta: Meta<typeof Chart> = {
   title: 'Charts/Color',
   component: Chart,
   tags: ['autodocs'],
+  parameters: {controls: {disable: true}},
 };
 export default meta;
 
@@ -39,26 +40,41 @@ const axes = (
 /** The color API stories render fixed scenarios, so they show no controls. */
 const fixedScenario = {controls: {disable: true}};
 
-/** No colors passed — the chart assigns distinct colors from the theme palette. */
-export const AutoPalette: StoryObj = {
-  render: () => (
-    <Chart
-      data={monthlyData}
-      xKey="month"
-      title="Auto palette"
-      subtitle="No colors passed — assigned from the theme's categorical palette"
-      series={[
-        bar('revenue', {group: 'g'}),
-        bar('costs', {group: 'g'}),
-        line('trend'),
-      ]}
-      legend
-      grid={<ChartGrid />}
-      axes={axes}
-      height={320}
-    />
-  ),
-};
+/**
+ * No colors passed — the chart assigns distinct colors from the theme palette,
+ * in series order. Switch `seriesOrder` to put the line first: each series
+ * then takes the palette color of its new position.
+ */
+export const AutoPalette: StoryObj<{seriesOrder: 'bars first' | 'line first'}> =
+  {
+    args: {seriesOrder: 'bars first'},
+    argTypes: {
+      seriesOrder: {
+        control: 'inline-radio',
+        options: ['bars first', 'line first'],
+      },
+    },
+    parameters: {controls: {disable: false, include: ['seriesOrder']}},
+    render: ({seriesOrder}) => {
+      const bars = [bar('revenue', {group: 'g'}), bar('costs', {group: 'g'})];
+      const trend = line('trend');
+      return (
+        <Chart
+          data={monthlyData}
+          xKey="month"
+          title="Auto palette"
+          subtitle="No colors passed — assigned from the theme's categorical palette"
+          series={
+            seriesOrder === 'line first' ? [trend, ...bars] : [...bars, trend]
+          }
+          legend
+          grid={<ChartGrid />}
+          axes={axes}
+          height={320}
+        />
+      );
+    },
+  };
 
 const REVENUE_WITH_PROJECTION = [
   {month: 'Apr', revenue: 182, projected: false},

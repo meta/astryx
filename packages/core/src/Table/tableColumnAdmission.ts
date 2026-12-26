@@ -31,7 +31,7 @@ export function registerFixedHeightColumn<T extends Record<string, unknown>>(
 
 /**
  * Names why a first-party column keeps Table from windowing its rows, for the
- * development warning. Without one, the warning reads as a caller's renderCell.
+ * development warning. Without one, the warning names the column key.
  */
 export function registerWindowFallbackReason<T extends Record<string, unknown>>(
   column: TableColumn<T>,
@@ -86,8 +86,22 @@ export function getLogicalPositionRenderer<T extends Record<string, unknown>>(
 ): ((logicalIndex: number) => ReactNode) | undefined {
   return logicalRenderers.get(column);
 }
+/**
+ * Whether a column can stay in column windowing: no renderCell, or one that a
+ * first-party plugin registered as compatible.
+ */
 export function isFixedHeightColumn<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): boolean {
   return column.renderCell == null || heightSafe.get(column) === true;
+}
+
+/**
+ * Whether a column can stay in row windowing, which measures its rows. Only a
+ * column registered as incompatible cannot.
+ */
+export function isRowWindowColumn<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+): boolean {
+  return heightSafe.get(column) !== false;
 }

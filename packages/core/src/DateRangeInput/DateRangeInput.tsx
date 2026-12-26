@@ -5,7 +5,8 @@
 /**
  * @file DateRangeInput.tsx
  * @input Uses React, Field, Calendar (range mode, loaded on the trigger's
- *   intent), the resolved calendar, VisuallyHidden, usePopover
+ *   intent), the range bottom sheet (loaded the same way under a coarse
+ *   pointer), the resolved calendar, VisuallyHidden, usePopover
  * @output Exports DateRangeInput component, DateRangeInputProps
  * @position Core implementation; consumed by index.ts, tested by DateRangeInput.test.tsx
  *
@@ -23,14 +24,19 @@ import {
   useMemo,
   useOptimistic,
   useRef,
+  useState,
   useTransition,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {
+  isExistingISODate,
   plainDateFromISO,
-  plainDateDiffDays,
   type PlainDate,
   DATE_FORMAT_SHORT,
   DATE_FORMAT_SHORT_WITH_YEAR,
@@ -45,7 +51,6 @@ import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
   colorVars,
   radiusVars,
-  spacingVars,
   typographyVars,
   typeScaleVars,
   borderVars,
@@ -78,6 +83,14 @@ import {
   isDateRangeCalendarLoaded,
   loadDateRangeCalendar,
 } from './DateRangeCalendar';
+import {
+  DateRangeSheet,
+  isDateRangeSheetLoaded,
+  loadDateRangeSheet,
+} from './DateRangeSheet';
+import {DateRangePresetList} from './DateRangePresetList';
+import {useMediaQuery} from '../hooks/useMediaQuery';
+import {resolvePickerPresentation} from '../utils/inputPresentation';
 import {useTooltip} from '../Tooltip';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
@@ -122,10 +135,23 @@ export interface DateRangePreset {
 
 export type DateRangeInputSize = 'sm' | 'md' | 'lg';
 
+/**
+ * The surface the trigger opens: `popover` on every pointer, `bottom-sheet`
+ * on every pointer, or `adaptive-bottom-sheet`, the popover under a fine
+ * primary pointer and the sheet under a coarse one.
+ */
+export type DateRangeInputPresentation =
+  'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet';
+
+// The primary pointer decides the surface, never the width, so a tablet gets
+// the sheet and a touchscreen laptop the popover.
+const TOUCH_POINTER_QUERY = '(pointer: coarse)';
+
 export type {
   InputStatus as DateRangeInputStatus,
   InputStatusType as DateRangeInputStatusType,
 } from '../Field';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 const styles = stylex.create({
   trigger: {
@@ -205,24 +231,6 @@ const styles = stylex.create({
     flexWrap: 'wrap',
     overflow: 'clip',
   },
-  presetSidebar: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: spacingVars['--spacing-1'],
-    padding: spacingVars['--spacing-3'],
-    borderInlineEndWidth: borderVars['--border-width'],
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border-emphasized'],
-    borderBlockEndWidth: borderVars['--border-width'],
-    borderBlockEndStyle: 'solid',
-    borderBlockEndColor: colorVars['--color-border-emphasized'],
-    marginInlineEnd: `calc(-1 * ${borderVars['--border-width']})`,
-    marginBlockEnd: `calc(-1 * ${borderVars['--border-width']})`,
-    // Alone on its line, the group fills the line, so its inline-end divider
-    // reaches the clipped edge.
-    flexGrow: 1,
-    minWidth: 140,
-  },
   calendarPane: {
     // Gives back the border width the preset group's margin takes, so the
     // calendar keeps its side-by-side position.
@@ -232,39 +240,6 @@ const styles = stylex.create({
     // large factor keeps the preset group at its own width beside it.
     flexBasis: 'min-content',
     flexGrow: 1_000_000,
-  },
-  presetButton: {
-    display: 'block',
-    width: '100%',
-    padding: `${spacingVars['--spacing-1']} ${spacingVars['--spacing-2']}`,
-    margin: 0,
-    borderWidth: 0,
-    borderStyle: 'none',
-    borderRadius: radiusVars['--radius-element'],
-    backgroundColor: {
-      default: 'transparent',
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': colorVars['--color-overlay-hover'],
-      },
-    },
-    fontFamily: typographyVars['--font-family-body'],
-    fontSize: typeScaleVars['--text-label-size'],
-    lineHeight: typeScaleVars['--text-label-leading'],
-    color: colorVars['--color-text-primary'],
-    cursor: {
-      default: 'pointer',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
-    textAlign: 'start',
-  },
-  presetButtonActive: {
-    backgroundColor: colorVars['--color-accent-muted'],
-    color: colorVars['--color-text-accent'],
-  },
-  presetButtonDisabled: {
-    color: colorVars['--color-text-disabled'],
-    cursor: 'default',
-    backgroundColor: 'transparent',
   },
 });
 
@@ -305,44 +280,6 @@ function formatRangeDisplay(
     start: formatCalendarDate(calendar, start, fmt, locale),
     end: formatCalendarDate(calendar, end, fmt, locale),
   });
-}
-
-function isRangeEqual(a: DateRange | null, b: DateRange | null): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (!a || !b) {
-    return false;
-  }
-  return a.start === b.start && a.end === b.end;
-}
-
-// A preset that would land outside the span bounds is disabled rather than
-// allowed to override them: the cap is authoritative, so an out-of-window
-// preset stays visible (discoverable) but non-committable, mirroring how the
-// calendar disables out-of-window days. Spans count both endpoints.
-function isRangeWithinSpan(
-  range: DateRange,
-  maxRangeSpan: number | undefined,
-  minRangeSpan: number | undefined,
-): boolean {
-  if (maxRangeSpan == null && minRangeSpan == null) {
-    return true;
-  }
-  const span =
-    Math.abs(
-      plainDateDiffDays(
-        plainDateFromISO(range.start),
-        plainDateFromISO(range.end),
-      ),
-    ) + 1;
-  if (maxRangeSpan != null && span > maxRangeSpan) {
-    return false;
-  }
-  if (minRangeSpan != null && span < minRangeSpan) {
-    return false;
-  }
-  return true;
 }
 
 export interface DateRangeInputProps extends Omit<
@@ -552,6 +489,15 @@ export interface DateRangeInputProps extends Omit<
    * @default 0
    */
   weekStartsOn?: DayOfWeek | DayOfWeekName;
+
+  /**
+   * The surface that collects the range. `'adaptive-bottom-sheet'` opens a
+   * bottom sheet of scrolling months under a coarse primary pointer (a phone
+   * or a tablet) and the popover otherwise. `'popover'` keeps the popover on
+   * every device; `'bottom-sheet'` shows the sheet on every device.
+   * @default 'adaptive-bottom-sheet'
+   */
+  presentation?: DateRangeInputPresentation;
 }
 
 /**
@@ -583,12 +529,12 @@ export function DateRangeInput({
   isRequired = false,
   isDisabled = false,
   disabledMessage,
-  value,
+  value: valueProp,
   onChange,
   changeAction,
   isLoading = false,
-  min,
-  max,
+  min: minProp,
+  max: maxProp,
   dateConstraints,
   maxRangeSpan,
   minRangeSpan,
@@ -602,6 +548,7 @@ export function DateRangeInput({
   numberOfMonths = 2,
   weekStartsOn,
   calendar: calendarProp,
+  presentation = 'adaptive-bottom-sheet',
   width,
   containerXstyle,
   containerClassName,
@@ -614,8 +561,8 @@ export function DateRangeInput({
 }: DateRangeInputProps) {
   if (
     process.env.NODE_ENV !== 'production' &&
-    value != null &&
-    (typeof value.start !== 'string' || typeof value.end !== 'string')
+    valueProp != null &&
+    (typeof valueProp.start !== 'string' || typeof valueProp.end !== 'string')
   ) {
     throw devPropError(
       'DateRangeInput',
@@ -623,6 +570,24 @@ export function DateRangeInput({
       "must be null or {start, end} with ISO date strings, for example value={{start: '2026-01-01', end: '2026-01-31'}}. Pass strings, not Date objects.",
     );
   }
+  // Caller data never stops the render. A date string that names no real day
+  // reads as no range or no bound. A value that is not a string keeps the
+  // development error above.
+  const value =
+    valueProp != null &&
+    typeof valueProp.start === 'string' &&
+    typeof valueProp.end === 'string' &&
+    (!isExistingISODate(valueProp.start) || !isExistingISODate(valueProp.end))
+      ? null
+      : valueProp;
+  const min =
+    typeof minProp === 'string' && !isExistingISODate(minProp)
+      ? undefined
+      : minProp;
+  const max =
+    typeof maxProp === 'string' && !isExistingISODate(maxProp)
+      ? undefined
+      : maxProp;
   const {rest, container} = useFieldInputStyling('DateRangeInput', restProps, {
     containerXstyle,
     containerClassName,
@@ -655,8 +620,8 @@ export function DateRangeInput({
   const isBusy = isLoading || optimisticValue !== value;
   const isEffectivelyDisabled = isDisabled || isBusy;
 
-  // A disabled or busy field never renders native `disabled` (spec:AST-085
-  // FR1): its buttons stay focusable via aria-disabled, and activation is
+  // A disabled or busy field never renders native `disabled`: its buttons
+  // stay focusable via aria-disabled, and activation is
   // blocked by the isEffectivelyDisabled guard in handleToggle. The
   // disabled-reason tooltip's listeners attach to the trigger container. Only
   // the persistent isDisabled state (not the transient busy state) surfaces a
@@ -702,6 +667,15 @@ export function DateRangeInput({
     dialogLabel: t('@astryx.dateRangeInput.dialogLabel'),
     closeButtonLabel: t('@astryx.dateInput.closeCalendar'),
   });
+  const isTouch = useMediaQuery(TOUCH_POINTER_QUERY);
+  const isSheetSurface =
+    resolvePickerPresentation(presentation, isTouch) === 'sheet';
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // A pointer change that takes the sheet away closes it.
+  if (!isSheetSurface && isSheetOpen) {
+    setIsSheetOpen(false);
+  }
+  const isOpen = popover.isOpen || isSheetOpen;
   const {isDateDisabled} = useCalendarConstraints({
     min,
     max,
@@ -742,51 +716,79 @@ export function DateRangeInput({
   const fieldRef = useRef<HTMLDivElement | null>(null);
   const showPopoverRef = useCommittedRef(popover.show);
   const isDisabledRef = useCommittedRef(isEffectivelyDisabled);
+  const showSheet = useCallback(() => setIsSheetOpen(true), []);
   const dropHeldOpen = useCallback(() => {
     isOpenHeldRef.current = false;
     heldPressWatch.stop();
   }, [heldPressWatch]);
-  const holdOpenUntilLoaded = useCallback(() => {
-    if (isOpenHeldRef.current) {
-      return;
-    }
-    isOpenHeldRef.current = true;
-    const field = fieldRef.current;
-    if (field != null) {
-      const root = field.getRootNode();
-      heldPressWatch.start(field, path => path.includes(field), dropHeldOpen, {
-        root: isShadowRoot(root) ? root : null,
-        // The drop closes no layer, so a backdrop press still closes its host.
-        isDismissal: false,
-      });
-    }
-    void loadDateRangeCalendar().then(isLoaded => {
-      if (!isOpenHeldRef.current) {
+  // The sheet waits for its module as the popover waits for Calendar.
+  const holdOpenUntilLoaded = useCallback(
+    (load: () => Promise<boolean>, show: () => void) => {
+      if (isOpenHeldRef.current) {
         return;
       }
-      dropHeldOpen();
-      // An unmounted or now disabled field opens nothing.
-      if (
-        isLoaded &&
-        !isDisabledRef.current &&
-        fieldRef.current?.isConnected === true
-      ) {
-        showPopoverRef.current();
+      isOpenHeldRef.current = true;
+      const field = fieldRef.current;
+      if (field != null) {
+        const root = field.getRootNode();
+        heldPressWatch.start(
+          field,
+          path => path.includes(field),
+          dropHeldOpen,
+          {
+            root: isShadowRoot(root) ? root : null,
+            // The drop closes no layer, so a backdrop press still closes its host.
+            isDismissal: false,
+          },
+        );
       }
-    });
-  }, [dropHeldOpen, heldPressWatch, isDisabledRef, showPopoverRef]);
+      void load().then(isLoaded => {
+        if (!isOpenHeldRef.current) {
+          return;
+        }
+        dropHeldOpen();
+        // An unmounted or now disabled field opens nothing.
+        if (
+          isLoaded &&
+          !isDisabledRef.current &&
+          fieldRef.current?.isConnected === true
+        ) {
+          show();
+        }
+      });
+    },
+    [dropHeldOpen, heldPressWatch, isDisabledRef],
+  );
   const handleToggle = useCallback(() => {
     if (isEffectivelyDisabled) {
       return;
     }
-    if (popover.isOpen) {
+    if (isSheetSurface) {
+      if (isSheetOpen) {
+        setIsSheetOpen(false);
+      } else if (isDateRangeSheetLoaded()) {
+        setIsSheetOpen(true);
+      } else {
+        holdOpenUntilLoaded(loadDateRangeSheet, showSheet);
+      }
+    } else if (popover.isOpen) {
       popover.hide();
     } else if (isDateRangeCalendarLoaded()) {
       popover.show();
     } else {
-      holdOpenUntilLoaded();
+      holdOpenUntilLoaded(loadDateRangeCalendar, () =>
+        showPopoverRef.current(),
+      );
     }
-  }, [holdOpenUntilLoaded, isEffectivelyDisabled, popover]);
+  }, [
+    holdOpenUntilLoaded,
+    isEffectivelyDisabled,
+    isSheetOpen,
+    isSheetSurface,
+    popover,
+    showPopoverRef,
+    showSheet,
+  ]);
   const handleFieldBlur = useCallback(
     (event: React.FocusEvent<HTMLDivElement>) => {
       const next = event.relatedTarget;
@@ -809,10 +811,10 @@ export function DateRangeInput({
     [dropHeldOpen],
   );
   // The trigger's intent (a mouse or pen entry, a focus or a press) starts
-  // loading Calendar, so an open that follows finds it loaded.
+  // loading the surface it opens, so an open that follows finds it loaded.
   const preloadCalendar = useCallback(() => {
-    void loadDateRangeCalendar();
-  }, []);
+    void (isSheetSurface ? loadDateRangeSheet() : loadDateRangeCalendar());
+  }, [isSheetSurface]);
   const preloadCalendarOnPointerEnter = useCallback(
     (event: React.PointerEvent) => {
       if (event.pointerType !== 'touch') {
@@ -834,8 +836,7 @@ export function DateRangeInput({
   );
 
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8).
+  // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const triggerButtonRef = useMergedRefs<HTMLButtonElement>(triggerRef, ref);
 
@@ -883,6 +884,8 @@ export function DateRangeInput({
       labelTooltip={labelTooltip}
       width={width}>
       <div
+        {...fieldBoxProps}
+        {...fieldFrameProps}
         ref={el => {
           fieldRef.current = el;
           popover.triggerRef(el);
@@ -924,7 +927,7 @@ export function DateRangeInput({
           onClick={handleToggle}
           aria-disabled={isEffectivelyDisabled || undefined}
           aria-label={
-            popover.isOpen
+            isOpen
               ? t('@astryx.dateInput.toggleCalendarClose')
               : t('@astryx.dateInput.openCalendar')
           }
@@ -939,17 +942,18 @@ export function DateRangeInput({
             size="sm"
             color="secondary"
             {...themeProps('date-range-input-toggle-icon', {
-              state: popover.isOpen ? 'expanded' : 'collapsed',
+              state: isOpen ? 'expanded' : 'collapsed',
             })}
           />
         </button>
         <button
+          {...fieldEditorProps}
           {...controlProps}
           ref={triggerButtonRef}
           id={id}
           type="button"
           // The browser still dispatches a click on an aria-disabled button,
-          // so a caller's onClick is skipped too (spec:AST-085 FR2).
+          // so a caller's onClick is skipped too.
           onClick={
             isEffectivelyDisabled
               ? undefined
@@ -967,7 +971,7 @@ export function DateRangeInput({
           aria-describedby={ariaDescribedBy}
           aria-invalid={status?.type === 'error' ? 'true' : undefined}
           aria-busy={isBusy || undefined}
-          aria-expanded={popover.isOpen}
+          aria-expanded={isOpen}
           aria-haspopup="dialog"
           aria-controls={popover.isOpen ? popover.id : undefined}
           {...stylex.props(
@@ -1000,64 +1004,21 @@ export function DateRangeInput({
         <div {...stylex.props(styles.popoverScroll)}>
           <div {...stylex.props(styles.popoverLayout)}>
             {presets && presets.length > 0 && (
-              <div
-                role="group"
-                aria-label={t('@astryx.dateRangeInput.presetDateRanges')}
-                {...mergeProps(
-                  themeProps('date-range-input-presets'),
-                  stylex.props(styles.presetSidebar),
-                )}>
-                {presets.map(preset => {
-                  const presetRange = preset.getRange();
-                  const isActive = isRangeEqual(value, presetRange);
-                  const isPresetDisabled =
-                    isDisabled ||
-                    !isRangeWithinSpan(
-                      presetRange,
-                      maxRangeSpan,
-                      minRangeSpan,
-                    ) ||
-                    isDateDisabled(plainDateFromISO(presetRange.start)) ||
-                    isDateDisabled(plainDateFromISO(presetRange.end));
-                  return (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      // These presets are independent action buttons navigated by
-                      // Tab, not a single-tab-stop listbox — so they are a labeled
-                      // group of buttons, and the currently-applied preset is
-                      // marked with aria-current (not aria-selected, a listbox
-                      // concept that contradicted the Tab interaction) (forms-5).
-                      aria-current={isActive ? 'true' : undefined}
-                      // Focusable while disabled (AR3, spec:AST-085 FR1).
-                      aria-disabled={isPresetDisabled || undefined}
-                      aria-describedby={
-                        (showsDisabledMessage &&
-                          disabledMessageTooltip.describedBy) ||
-                        undefined
-                      }
-                      onClick={() => {
-                        if (!isPresetDisabled) {
-                          handleRangeSelect(presetRange);
-                        }
-                      }}
-                      {...mergeProps(
-                        themeProps('date-range-input-preset', {
-                          selected: isActive ? 'selected' : null,
-                          disabled: isPresetDisabled ? 'disabled' : null,
-                        }),
-                        stylex.props(
-                          focusOutlineStyles.focusVisible,
-                          styles.presetButton,
-                          isActive && styles.presetButtonActive,
-                          isPresetDisabled && styles.presetButtonDisabled,
-                        ),
-                      )}>
-                      {preset.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <DateRangePresetList
+                layout="sidebar"
+                presets={presets}
+                value={value}
+                isDisabled={isDisabled}
+                isDateDisabled={isDateDisabled}
+                minRangeSpan={minRangeSpan}
+                maxRangeSpan={maxRangeSpan}
+                describedBy={
+                  showsDisabledMessage
+                    ? disabledMessageTooltip.describedBy
+                    : undefined
+                }
+                onSelect={handleRangeSelect}
+              />
             )}
             {/* The layer renders its children open or closed, so mount the
               calendar only while it is open. */}
@@ -1082,6 +1043,31 @@ export function DateRangeInput({
         {placement: 'below', alignment: 'start'},
       )}
 
+      {isSheetSurface && (
+        <DateRangeSheet
+          isOpen={isSheetOpen}
+          onOpenChange={setIsSheetOpen}
+          label={label}
+          value={optimisticValue}
+          onRangeComplete={fireChange}
+          isCommitBlocked={isEffectivelyDisabled}
+          isDisabled={isDisabled}
+          calendar={calendar}
+          min={min}
+          max={max}
+          dateConstraints={dateConstraints}
+          maxRangeSpan={maxRangeSpan}
+          minRangeSpan={minRangeSpan}
+          weekStartsOn={weekStartsOn}
+          presets={presets}
+          presetDescribedBy={
+            showsDisabledMessage
+              ? disabledMessageTooltip.describedBy
+              : undefined
+          }
+          finalFocusRef={triggerRef}
+        />
+      )}
       {showsDisabledMessage &&
         disabledMessageTooltip.renderTooltip(disabledMessage)}
     </Field>

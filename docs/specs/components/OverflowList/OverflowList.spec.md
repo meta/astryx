@@ -79,6 +79,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The visible list container and its `overflow-list` target.
 - The hidden measurement copy, measuring available space, applying count and
   row limits, and choosing which items stay visible.
+- The measuring copy carries a private mark (`privateAttributes/measureCopy`),
+  which Core's focus hand-off reads so the copy takes no hand-off.
 - When the overflow callback fires.
 
 **Does not own / non-goals**

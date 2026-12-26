@@ -735,6 +735,97 @@ describe('DropdownMenu', () => {
     );
   });
 
+  it('opens a bottom sheet on ArrowDown and ArrowUp at the matching edge', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[{label: 'Edit'}, {label: 'Delete'}]}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', {name: /Actions/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Edit'})).toHaveFocus(),
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(trigger).toHaveAttribute('aria-expanded', 'false'),
+    );
+
+    trigger.focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Delete'})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last action row, not a footer control', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[{label: 'Edit'}, {label: 'Delete'}]}
+        footer={<button type="button">Manage</button>}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Delete'})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last row, not a control in its end content', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[
+          {label: 'Edit'},
+          {
+            label: 'Delete',
+            endContent: <button type="button">Details</button>,
+          },
+        ]}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: /^Delete/})).toHaveFocus(),
+    );
+  });
+
+  it('opens a bottom sheet on ArrowUp at the last enabled row, past a disabled one', async () => {
+    const user = userEvent.setup();
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        presentation="bottom-sheet"
+        items={[
+          {label: 'Edit'},
+          {label: 'Share'},
+          {label: 'Delete', isDisabled: true},
+        ]}
+      />,
+    );
+
+    screen.getByRole('button', {name: /Actions/}).focus();
+    await user.keyboard('{ArrowUp}');
+    await waitFor(() =>
+      expect(screen.getByRole('button', {name: 'Share'})).toHaveFocus(),
+    );
+  });
+
   it('keeps focus on the row a keyboard user activated when the open sheet re-renders with new items', async () => {
     const user = userEvent.setup();
     function Counter() {
@@ -1240,7 +1331,7 @@ describe('DropdownMenu', () => {
         );
       });
       expect(menu).toHaveStyle(
-        'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), env(safe-area-inset-top, 0px)) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
+        'max-height: min(300px,min(calc(100dvb - calc(max(var(--spacing-4), calc(env(safe-area-inset-top, 0px) * (1 - var(--_is-unfolded-duo, 0)))) + var(--astryx-layer-inset-block-start, 0px)) - calc(max(var(--spacing-4), env(safe-area-inset-bottom, 0px)) + var(--astryx-layer-inset-block-end, 0px))), var(--_layer-keyboard-max-block-size, 100dvb)))',
       );
       expect(menu).not.toHaveStyle({overflowY: 'auto'});
       expect(menu).toHaveAttribute('tabindex', '-1');
@@ -4216,11 +4307,20 @@ describe('DropdownMenu press model', () => {
       }
     });
 
-    it('a show that waits for another popover operation keeps the trigger as the invoker while the press is down, and claims nothing', async () => {
+    it('a press of another button on the trigger opens nothing and claims nothing', () => {
+      const trigger = renderMenu();
+      fireEvent.pointerDown(trigger, {...mouse, button: 2, buttons: 2});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(captured).toEqual([]);
+      fireEvent.pointerUp(trigger, {...mouse, button: 2, buttons: 0});
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('a show that waits for another popover operation takes the press back: the trigger stays the invoker and holds the pointer, as for a show accepted at once', async () => {
       const trigger = renderMenu();
       // The press lands inside another layer's show or hide, so the show
-      // waits for that operation and replays after it. The press model has
-      // ended that press, so a settled release outside must still close it.
+      // waits for that operation and replays after it. At that show the menu
+      // takes the press back, so the press model decides its release.
       runPopoverOperation(document, () => {
         fireEvent.pointerDown(trigger, mouse);
       });
@@ -4228,7 +4328,7 @@ describe('DropdownMenu press model', () => {
         await Promise.resolve();
       });
       expect(trigger).toHaveAttribute('aria-expanded', 'true');
-      expect(captured).toEqual([]);
+      expect(captured).toEqual([trigger]);
       expect(trigger).toHaveAttribute('popovertarget');
     });
 
@@ -4582,6 +4682,9 @@ describe('DropdownMenu custom trigger', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.focus();
     await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await user.keyboard('{ArrowDown}');
+    await user.keyboard('{ArrowUp}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(
       screen.queryByRole('dialog', {name: 'Project actions'}),

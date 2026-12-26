@@ -11,12 +11,12 @@
  * @input packages/core/src/palette/{color,derive-look,generator,mapping,types}.ts
  * @output packages/cli/api/theme/palette/generate/{color,derive-look,generator,mapping,types}.mjs,
  *   JavaScript with JSDoc types like the CLI's own sources
- * @position Repository maintenance command and the drift guard for the copy
+ * @position Install (prepare) and CLI pack step. The copy is never committed.
  */
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {fileURLToPath, pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import * as prettier from 'prettier';
 import ts from 'typescript';
 
@@ -342,7 +342,11 @@ export async function syncCliPaletteEngine({check = false} = {}) {
   return changed;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const check = process.argv.includes('--check');
   const changed = await syncCliPaletteEngine({check});
   if (check && changed.length) {

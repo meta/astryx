@@ -816,7 +816,7 @@ const TARGETS = [
   // ==========================================================================
   {
     name: 'transferlist-default',
-    storyId: 'lab-transferlist--default',
+    storyId: 'core-transferlist--default',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,
@@ -856,7 +856,7 @@ const TARGETS = [
   },
   {
     name: 'listinput-loading',
-    storyId: 'lab-listinput--loading',
+    storyId: 'core-listinput--loading',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,
@@ -905,7 +905,7 @@ const TARGETS = [
   },
   {
     name: 'listinput-empty-mailing-list',
-    storyId: 'lab-listinput--empty-mailing-list',
+    storyId: 'core-listinput--empty-mailing-list',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,
@@ -1042,7 +1042,7 @@ const TARGETS = [
   },
   {
     name: 'transferlist-searchable',
-    storyId: 'lab-transferlist--searchable',
+    storyId: 'core-transferlist--searchable',
     viewport: {width: 1200, height: 800},
     interact: async () => {},
     selector: null,

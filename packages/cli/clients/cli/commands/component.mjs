@@ -9,6 +9,7 @@
 import {withListingCache} from '../../../foundation/fs/listing-cache.mjs';
 import {findCoreDir} from '../../../foundation/fs/paths.mjs';
 import {resolveImportPath} from '../../../foundation/discovery/component-discovery.mjs';
+import {localeOf} from '../../../foundation/discovery/component-loader.mjs';
 import {
   formatFull,
   formatCompact,
@@ -146,6 +147,7 @@ function summarize(result) {
  * @param {'full'|'compact'|'brief'} detail
  * @param {ReturnType<typeof formatterTheme>} themeData
  * @param {string} [scopePackage] - the `--package` the read was scoped to
+ * @param {string | null} [locale] - the language the read printed in, `en` or null for English
  * @returns {import('../formatters/index.mjs').Block[]}
  */
 function componentDetailBlocks(
@@ -154,6 +156,7 @@ function componentDetailBlocks(
   detail,
   themeData,
   scopePackage,
+  locale,
 ) {
   const requested = (requestedName.split('/').pop() ?? requestedName).replace(
     /^XDS/,
@@ -167,9 +170,10 @@ function componentDetailBlocks(
     result.data.replaces === requested
       ? result.data.name
       : requested;
-  // The command that prints this read's props whole names the read's own
-  // selector and scope, so it resolves to the same component.
-  const scope = scopePackage ? ` --package ${scopePackage}` : '';
+  // The props and full-read commands name this read's selector, scope and
+  // language. So they read the same component in the same language.
+  const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
+  const scope = `${scopePackage ? ` --package ${scopePackage}` : ''}${language}`;
   const propsCommand = requestedName
     ? `component ${requestedName}${scope} --props`
     : null;
@@ -196,6 +200,7 @@ function componentDetailBlocks(
                 formatCompact(result.data, resolvedName, result.data.import, {
                   propsCommand,
                   fullCommand,
+                  readFlags: language,
                 }),
                 MARKDOWN,
               )
@@ -204,6 +209,7 @@ function componentDetailBlocks(
                   themeData,
                   importHint: result.data.import,
                   propsCommand,
+                  readFlags: language,
                 }),
                 MARKDOWN,
               ),
@@ -296,12 +302,12 @@ export function registerComponent(program) {
       const zh = program.opts().zh || false;
       const dense = program.opts().dense || false;
       const lang = program.opts().lang || null;
-      const detailSource = program.getOptionValueSource('detail');
+      const locale = localeOf({zh, dense, lang});
       const isListView = options.list || options.category || !names?.length;
       // A component read defaults to the short answer (compact), which names
       // the commands that print the rest; list views default to brief.
-      let detail = program.opts().detail || 'full';
-      if (detailSource === 'default') detail = isListView ? 'brief' : 'compact';
+      const detail =
+        program.opts().detail || (isListView ? 'brief' : 'compact');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];
@@ -450,8 +456,13 @@ export function registerComponent(program) {
                   ? item
                   : {...item, import: `${item.import}  [${item.package}]`},
               );
+              // A description that names an `astryx` command gets the
+              // project's command, as a component read prints it.
               out.push(
-                records(named, {fields: ['name', 'import', 'description']}),
+                records(named, {
+                  fields: ['name', 'import', 'description'],
+                  format: {description: docText},
+                }),
               );
             }
             out.push(listFooter);
@@ -545,6 +556,7 @@ export function registerComponent(program) {
                       : null,
                   ),
                   options.package,
+                  locale,
                 ),
               );
               continue;
@@ -594,6 +606,7 @@ export function registerComponent(program) {
               detail,
               themeData,
               options.package,
+              locale,
             ),
           );
           break;
