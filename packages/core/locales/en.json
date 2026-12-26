@@ -255,6 +255,18 @@
     "defaultMessage": "{count, number} {count, plural, one {result} other {results}}",
     "description": "Live result-count text next to the PowerSearch input, announced to screen readers on change. Example: `12 results`, `1 result`; keep compact."
   },
+  "@astryx.powersearch.compact.countedFilters": {
+    "defaultMessage": "Filters ({count, number})",
+    "description": "Label for the compact filter button when one or more filters are applied. Count is the number of filter rows."
+  },
+  "@astryx.powersearch.compact.triggerName": {
+    "defaultMessage": "{label} {trigger}",
+    "description": "Accessible name of the compact filter button: the field label and the visible trigger text."
+  },
+  "@astryx.powersearch.compact.editFilter": {
+    "defaultMessage": "Edit {filter}",
+    "description": "Action for editing a named filter in the compact Filters popover."
+  },
   "@astryx.powersearch.sheet.filtersTitle": {
     "defaultMessage": "Filters",
     "description": "Heading and accessible name of the PowerSearch touch sheet that lists the active filters (experimental bottom-sheet presentation). Plural noun."

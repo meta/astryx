@@ -19,7 +19,6 @@
 
 import React, {
   useCallback,
-  useEffect,
   useId,
   useImperativeHandle,
   useMemo,
@@ -92,7 +91,6 @@ import {resolveOperatorLabel} from './resolveOperatorLabel';
 import {pickDataAttributes, themeProps} from '../utils/themeProps';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
-import type {Locale} from '../i18n/types';
 import type {SearchableItem} from '../Typeahead/types';
 import type {
   PowerSearchConfig,
@@ -102,10 +100,7 @@ import type {
   PowerSearchAuxData,
   PowerSearchChangeType,
   PowerSearchHandle,
-  FilterValue,
-  OperatorValue,
   PowerSearchComponents,
-  PowerSearchOperator,
 } from './types';
 import type {
   PowerSearchBottomSheetProps,
@@ -114,7 +109,6 @@ import type {
 import {
   formatTokenLabel,
   formatTokenText,
-  formatTokenValueText,
   tokenTextKeepsParts,
 } from './formatTokenValue';
 
@@ -129,6 +123,14 @@ import {
 import english from '../i18n/generated-english/PowerSearch/PowerSearch.generated';
 import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 import {devPropError} from '../utils/devWarning';
+import {
+  clearAllAnnouncement,
+  commitEmptyFilter,
+  commitFilterEdit,
+  commitsWithoutEditor,
+  describeFilterToken,
+  usePowerSearchResultCount,
+} from './powerSearchPresentation';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -516,20 +518,6 @@ type PopoverState =
 // =============================================================================
 
 /**
- * Whether a press on a token with this operator commits the filter instead of
- * opening its editor: an `empty` operator with no `empty` Editor override.
- */
-function commitsWithoutEditor(
-  operator: PowerSearchOperator | undefined,
-  componentOverrides: PowerSearchComponents | undefined,
-): boolean {
-  return (
-    operator?.value.type === 'empty' &&
-    componentOverrides?.empty?.Editor == null
-  );
-}
-
-/**
  * Structured filter bar where each token represents a filter (field + operator + value).
  *
  * Users select a field from a typeahead dropdown, then configure the operator
@@ -785,35 +773,17 @@ export function PowerSearch({
   // and its value. The token's remove button and editor dialog are named by
   // the same text.
   const tokenText = useCallback(
-    (filter: PowerSearchFilter) => {
-      const field = config.getField(filter.field);
-      const operator = config.getOperator(filter.field, filter.operator);
-      // A field the config no longer has shows its key, so the token keeps
-      // a visible text and a name.
-      const fieldLabel = field?.label ?? filter.field;
-      const operatorLabel = operator ? resolveOperatorLabel(operator, t) : '';
-      const label = formatTokenLabel(t, fieldLabel, operatorLabel);
-      const value = operator
-        ? formatTokenValueText(
-            operator.value,
-            filter.value,
-            Math.max(
-              maxTokenLength - fieldLabel.length - operatorLabel.length,
-              10,
-            ),
-            locale,
-            calendar,
-            t,
-            timezoneID,
-            !isHydrating,
-          )
-        : null;
-      return {
-        label,
-        value,
-        full: value != null ? formatTokenText(t, label, value) : label,
-      };
-    },
+    (filter: PowerSearchFilter) =>
+      describeFilterToken(
+        filter,
+        config,
+        maxTokenLength,
+        locale,
+        calendar,
+        t,
+        timezoneID,
+        isHydrating,
+      ),
     [config, maxTokenLength, t, locale, timezoneID, calendar, isHydrating],
   );
   // The built-in token being edited. A token from a `components` override
@@ -1078,12 +1048,7 @@ export function PowerSearch({
 
         // For "empty" type operators, add the filter immediately
         if (operator?.value.type === 'empty') {
-          const newFilter: PowerSearchFilter = {
-            field: auxData.fieldKey,
-            operator: operator.key,
-            value: {type: 'empty'},
-          };
-          onChange([...filters, newFilter], 'add', filters.length);
+          commitEmptyFilter(filters, onChange, auxData.fieldKey, operator.key);
           return;
         }
 
@@ -1146,13 +1111,13 @@ export function PowerSearch({
       // instead of opening it. A consumer's `empty` Editor override still opens.
       const operator = config.getOperator(filter.field, filter.operator);
       if (commitsWithoutEditor(operator, componentOverrides)) {
-        const newFilters = [...filters];
-        newFilters[index] = {
-          field: filter.field,
-          operator: filter.operator,
-          value: {type: 'empty'},
-        };
-        onChange(newFilters, 'edit', index);
+        commitEmptyFilter(
+          filters,
+          onChange,
+          filter.field,
+          filter.operator,
+          index,
+        );
         setPopoverState({type: 'idle'});
         return;
       }
@@ -1181,22 +1146,15 @@ export function PowerSearch({
   // Handle popover save
   const handlePopoverSave = useCallback(
     (savedFilter: PowerSearchFilter | null) => {
-      if (popoverState.type === 'adding') {
-        if (savedFilter) {
-          onChange([...filters, savedFilter], 'add', filters.length);
-        }
-      } else if (popoverState.type === 'editing') {
-        if (savedFilter) {
-          const newFilters = [...filters];
-          newFilters[popoverState.filterIndex] = savedFilter;
-          onChange(newFilters, 'edit', popoverState.filterIndex);
-        } else {
-          // Delete
-          const newFilters = filters.filter(
-            (_, i) => i !== popoverState.filterIndex,
-          );
-          onChange(newFilters, 'remove', popoverState.filterIndex);
-        }
+      if (popoverState.type !== 'idle') {
+        commitFilterEdit(
+          filters,
+          onChange,
+          popoverState.type === 'editing'
+            ? popoverState.filterIndex
+            : undefined,
+          savedFilter,
+        );
       }
       setPopoverState({type: 'idle'});
     },
@@ -1462,59 +1420,22 @@ export function PowerSearch({
     isReadOnly,
   ]);
 
-  // Plain-text form of the result count, shared by the visible label and the
-  // screen-reader announcement so the two never drift. The ICU plural handles
-  // the number formatting + `result` vs `results` in one message so translators
-  // can match the locale's plural rules.
-  const resultCountText = useMemo((): string | null => {
-    if (resultCount == null) {
-      return null;
-    }
-    if (typeof resultCount === 'number') {
-      return t('@astryx.powersearch.resultCount', {count: resultCount});
-    }
-    return resultCount;
-  }, [resultCount, t]);
-
-  // This Effect synchronizes a polite live region with the result count,
-  // mirroring the way Typeahead announces its dropdown result count: the count
-  // is otherwise only shown visually and stays silent to assistive tech. The
-  // region follows where the field is: the modal that holds the field (a
-  // Dialog, a modal Drawer), else the shared channel. While a sheet of the flow is open the sheet itself announces the
-  // count from inside its dialog, and this Effect stays quiet. Only a
-  // change after mount is spoken — the count present on mount is not
-  // announced unprompted — and the guard compares against the last announced
-  // text rather than a mounted flag, so StrictMode's effect replay announces
-  // nothing either. A change that lands while the flow is closing waits for
-  // the trigger focus, since the dialog is still modal through its exit. The
-  // announcement acquires no resource, so there is no cleanup.
+  const deferResultCount = useCallback((text: string) => {
+    afterCloseResultCountRef.current = text;
+  }, []);
+  const resultCountText = usePowerSearchResultCount(
+    resultCount,
+    t,
+    isSheetOpen,
+    isSheetPresented && !isSheetOpen ? deferResultCount : undefined,
+  );
   const announce = useAnnounce();
   // PowerSearch words its Clear all as its record does; the field announces
   // these words instead of Tokenizer's (component:Tokenizer AR7).
-  const hasReadOnlyFilter = filters.some(filter => filter.isReadOnly);
   const clearAllMessage = useMemo(
-    () =>
-      hasReadOnlyFilter
-        ? t('@astryx.powersearch.editableFiltersRemoved')
-        : t('@astryx.powersearch.allFiltersRemoved'),
-    [hasReadOnlyFilter, t],
+    () => clearAllAnnouncement(filters, t),
+    [filters, t],
   );
-  const announcedResultCountRef = useRef(resultCountText);
-  const isSheetExiting = isSheetPresented && !isSheetOpen;
-  useEffect(() => {
-    if (resultCountText === announcedResultCountRef.current) {
-      return;
-    }
-    announcedResultCountRef.current = resultCountText;
-    if (resultCountText != null) {
-      if (isSheetExiting) {
-        afterCloseResultCountRef.current = resultCountText;
-      } else if (!isSheetOpen) {
-        announce(resultCountText);
-      }
-    }
-  }, [resultCountText, announce, isSheetExiting, isSheetOpen]);
-
   // Build combined endContent from resultCount + endContent props
   const combinedEndContent = useMemo((): React.ReactNode => {
     const resultCountNode =
