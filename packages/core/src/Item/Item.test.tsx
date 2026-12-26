@@ -4352,3 +4352,26 @@ describe("Item — a form control's label inside a row", () => {
     }
   });
 });
+
+describe('Item — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it('cancels the repeated keydowns on the row action and leaves the first one alone', () => {
+    render(<Item label="Inbox" onClick={() => {}} />);
+    const action = screen.getByRole('button', {name: 'Inbox'});
+    expect(fireEvent.keyDown(action, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(action, {key: 'Enter', repeat: true})).toBe(false);
+  });
+
+  it('leaves a repeat in a control beside the action alone', () => {
+    render(
+      <Item
+        label="Inbox"
+        onClick={() => {}}
+        endContent={<input aria-label="Note" />}
+      />,
+    );
+    const input = screen.getByRole('textbox', {name: 'Note'});
+    expect(fireEvent.keyDown(input, {key: 'Enter', repeat: true})).toBe(true);
+  });
+});

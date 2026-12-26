@@ -72,6 +72,7 @@ import type {CollapsibleChevronPosition} from './CollapsibleGroupContext';
 import {Icon} from '../Icon';
 import {mergeProps} from '../utils';
 import type {BaseProps} from '../BaseProps';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -553,6 +554,7 @@ export function Collapsible({
         ref={mergedTriggerRef}
         type="button"
         onClick={handleToggle}
+        onKeyDown={cancelHeldEnter}
         aria-disabled={isDisabled || undefined}
         aria-expanded={isOpen}
         aria-controls={contentId}

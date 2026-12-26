@@ -564,3 +564,18 @@ describe("ClickableCard — a form control's label inside the card", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 });
+
+describe('ClickableCard — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it('cancels the repeated keydowns on the card action and leaves the first one alone', () => {
+    render(
+      <ClickableCard label="Plan" onClick={() => {}}>
+        Content
+      </ClickableCard>,
+    );
+    const action = screen.getByRole('button', {name: 'Plan'});
+    expect(fireEvent.keyDown(action, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(action, {key: 'Enter', repeat: true})).toBe(false);
+  });
+});

@@ -1134,3 +1134,14 @@ describe('row expansion icon slot', () => {
     expect(glyph(toggles()[0])).toBe('chevronRight');
   });
 });
+
+describe('useTableRowExpansion — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it('cancels the repeated keydowns on the row toggle and leaves the first one alone', () => {
+    render(<Harness getRowLabel={row => row.name} />);
+    const toggle = screen.getByRole('button', {name: /Ada/});
+    expect(fireEvent.keyDown(toggle, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(toggle, {key: 'Enter', repeat: true})).toBe(false);
+  });
+});

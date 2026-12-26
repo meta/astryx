@@ -60,6 +60,8 @@ import type {LinkComponentType} from '../Link/types';
 import {usePopover} from '../Popover/usePopover';
 import {useMenuHover} from '../hooks/useMenuHover';
 import {mergeProps} from '../utils';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import type {BaseProps} from '../BaseProps';
 import {useTooltip} from '../Tooltip';
@@ -372,6 +374,7 @@ interface NavItemElementProps {
   as?: LinkComponentType;
   isDisabled?: boolean;
   onClick?: (e: React.MouseEvent) => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
   ref?: React.Ref<HTMLElement>;
   children: ReactNode;
   [key: string]: unknown;
@@ -412,6 +415,7 @@ function NavItemElement({
       // A disabled item keeps its tab stop, so the browser still sends it events.
       // It runs no caller handler except `onFocus` and `onBlur`.
       {...withholdCallerHandlers(rest, !!isDisabled)}
+      onKeyDown={chainEventHandlers(rest.onKeyDown, cancelHeldEnter)}
       {...(isDisabled
         ? {
             'aria-disabled': true,
@@ -803,6 +807,7 @@ export function SideNavItem({
             data-testid={testId}
             {...popover.triggerProps}
             {...collapsedItemStyles}
+            onKeyDown={chainEventHandlers(rest.onKeyDown, cancelHeldEnter)}
             onBlur={event => {
               rest.onBlur?.(event);
               setIsGroupLabelShown(false);
@@ -1023,6 +1028,7 @@ export function SideNavItem({
           <button
             type="button"
             onClick={handleToggleClick}
+            onKeyDown={cancelHeldEnter}
             aria-label={
               isItemCollapsed
                 ? t('@astryx.sideNavItem.expand', {label})

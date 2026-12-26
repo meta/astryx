@@ -47,6 +47,7 @@ import {iconBoxSizeStyles} from '../../../Icon/IconSize.stylex';
 import {VisuallyHidden} from '../../../VisuallyHidden';
 import {resolveContextActions} from '../../tableContextMenu';
 import {useTableContext} from '../../useTableCellStyles';
+import {cancelHeldEnter} from '../../../utils/cancelHeldEnter';
 import {rtlStyles} from '../../../utils/rtlStyles';
 import {
   hasInteractiveAncestor,
@@ -425,6 +426,7 @@ function ExpansionChevron({
         e.stopPropagation();
         onToggle();
       }}
+      onKeyDown={cancelHeldEnter}
       aria-label={ariaLabel}
       aria-expanded={isExpanded}>
       <span

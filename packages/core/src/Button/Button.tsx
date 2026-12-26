@@ -34,6 +34,7 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
 import {useCutTextOnKeyboardFocus} from '../Text/cutTextOnKeyboardFocus';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {
   colorVars,
@@ -940,9 +941,7 @@ export function Button({
       return;
     }
     props.onKeyDown?.(e);
-    if (e.key === 'Enter' && e.repeat) {
-      e.preventDefault();
-    }
+    cancelHeldEnter(e);
   };
 
   // Ghost buttons are edge-compensatable — containers detect this attribute

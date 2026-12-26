@@ -56,6 +56,7 @@ import {
   type SheetDraftChange,
 } from '../internal/sheetDraft';
 import {useDismissSearchOnTouchDrag} from '../internal/useDismissSearchOnTouchDrag';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {warnOnce} from '../utils/devWarning';
 import type {SearchableItem, SearchSource} from '../Typeahead/types';
 import {
@@ -1008,6 +1009,7 @@ function TokenizerSheetContent<T extends SearchableItem>({
                           }
                         : undefined
                     }
+                    onKeyDown={cancelHeldEnter}
                     onClick={() => {
                       if (rowDisabled) {
                         return;
