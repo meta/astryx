@@ -85,9 +85,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Recognition of a fixed-height cell that a Lab Table plugin adds. The plugin
   calls `registerFixedHeightColumn(column)` from the internal
   `@astryxdesign/core/internal/table` entry with the column object that reaches
-  Table. With all cells recognized, Table keeps default truncation under FR14
-  and permits column windowing when its other requirements hold. Other custom
-  cells stay row-windowed and default to wrapping under FR14. The entry
+  Table. When only the rows capability is present, Table defaults to
+  truncation if every column uses the default renderer or is recognized.
+  Other custom cells stay row-windowed and default to wrapping under FR14.
+  Recognition preserves column-windowing eligibility. With a columns
+  capability, Table defaults to truncation even if an unrecognized renderer
+  prevents column windowing. An explicit `textOverflow` overrides either
+  default (`component:Table` FR18). The entry
   takes only the column. It neither marks an incompatible column nor renders
   a logical position.
 
