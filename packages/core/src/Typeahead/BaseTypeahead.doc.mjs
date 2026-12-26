@@ -272,7 +272,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused field searches the text at once; otherwise the next focus searches it. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
+        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused field searches the text at once; otherwise the next focus searches it, and an open list closes. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
     },
     {
       name: 'inputId',

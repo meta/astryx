@@ -213,9 +213,9 @@ export interface TokenizerBottomSheetProps<T extends SearchableItem> {
   /** The trigger, which takes focus back after the sheet closes. */
   finalFocusRef: RefObject<HTMLElement | null>;
   /**
-   * The query this presentation starts with. The sheet is mounted only from a
-   * press until its exit completes. So the field keeps the query between
-   * mounts, from what `onChangeQuery` reported. A close the field forces, by
+   * The query each open starts with, a reopen during the exit included. The
+   * sheet is mounted only from a press until its exit completes. So the field
+   * keeps the query between mounts, from what `onChangeQuery` reported. A close the field forces, by
    * becoming disabled while open, keeps the query, because the person did not
    * change it. A close the person makes clears and reports it.
    */
@@ -481,11 +481,16 @@ function TokenizerSheetContent<T extends SearchableItem>({
       setRenderedItemCount(LIST_RENDER_BATCH_SIZE);
       setIsClearConfirmationOpen(false);
       setIsDiscardConfirmationOpen(false);
+      // A reopen during the exit keeps this content mounted, so the open takes
+      // the field's text, as a fresh mount does.
+      if (initialQuery !== query) {
+        setQuery(initialQuery);
+      }
       // An open lists the bootstrap set, or searches a query kept across a
       // close the field forced (FR18), and that load is pending. A kept query
       // below the threshold leaves nothing pending, since no search runs for
       // it.
-      const willSearch = willSearchFor(trimmedQueryForSearch);
+      const willSearch = willSearchFor(initialQuery.trim());
       setIsPending(willSearch);
       if (willSearch) {
         startSearch();

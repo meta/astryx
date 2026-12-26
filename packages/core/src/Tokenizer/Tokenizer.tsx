@@ -197,8 +197,10 @@ export interface TokenizerHandle {
   close(): void;
   /**
    * Set the typed text (see `BaseTypeaheadHandle.setQuery`). In the sheet
-   * presentation, the text shows in the sheet's search field: an open sheet
-   * searches it at once, and a closed sheet starts its next open with it.
+   * presentation, the closed field shows the text after its tokens, and the
+   * next open starts its search with it; an open sheet shows and searches it
+   * at once in its search field. It works before or after `open()` in the
+   * same handler, and while the sheet is still closing.
    */
   setQuery(text: string): void;
 }
@@ -355,9 +357,9 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
   hasCreate?: boolean;
   /**
    * The typed text the field starts with. Read once, when the field mounts:
-   * the inline input holds it and its first focus searches it, and the
-   * sheet's first open starts with it. Change the text later with
-   * `handleRef.setQuery`.
+   * the inline input holds it and its first focus searches it. In the sheet
+   * presentation, the closed field shows it and the first open starts with
+   * it. Change the text later with `handleRef.setQuery`.
    */
   defaultQuery?: string;
   /**
@@ -736,6 +738,16 @@ const styles = stylex.create({
     color: colorVars['--color-text-secondary'],
     // Match the input's text inset so the placeholder sits where the typed
     // query would.
+    paddingInline: spacingVars['--spacing-1'],
+  },
+  // The sheet's typed text in the closed field, where the inline input shows
+  // it. A long text is cut with an ellipsis on one line.
+  sheetTriggerQuery: {
+    // Takes the rest of the token row, as the inline input does.
+    flex: '1 1 40px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
     paddingInline: spacingVars['--spacing-1'],
   },
   sheetTriggerPlaceholderDisabled: {
@@ -1220,21 +1232,21 @@ export function Tokenizer<T extends SearchableItem>({
     }
   }, [isSheetPresentation]);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  // The sheet's query between presentations. The sheet is in the DOM only from
-  // a press until its exit completes, and a close the field forces keeps the
-  // query (FR18). The ref follows every report; the press snapshots it into the
-  // state the next presentation starts from.
-  const sheetQueryRef = useRef(openingQuery ?? '');
-  // The first open after mount starts with the opening query, in whichever
-  // presentation the field mounted. A close the person makes clears it.
-  const [sheetInitialQuery, setSheetInitialQuery] = useState(
-    openingQuery ?? '',
-  );
+  // The sheet presentation's typed text, the one source for it while the
+  // sheet is closed and for the next open. The sheet is in the DOM only from a
+  // press until its exit completes. Every report from the sheet and every
+  // `setQuery` on the closed sheet writes it, so an open in the same event or
+  // during the exit starts with it. The closed field shows it. A close the
+  // field forces keeps it (FR18); a close the person makes clears it. The ref
+  // holds the same text for a comparison in the same event.
+  const [sheetQuery, setSheetQuery] = useState(openingQuery ?? '');
+  const sheetQueryRef = useRef(sheetQuery);
   // An inline input holds the opening query until the sheet first opens.
   const [inlineOpeningQuery, setInlineOpeningQuery] = useState(openingQuery);
   const handleSheetQueryChange = useCallback(
     (query: string) => {
       sheetQueryRef.current = query;
+      setSheetQuery(query);
       onChangeQuery?.(query);
     },
     [onChangeQuery],
@@ -1248,7 +1260,6 @@ export function Tokenizer<T extends SearchableItem>({
       return;
     }
     setIsSheetPresented(true);
-    setSheetInitialQuery(sheetQueryRef.current);
     setInlineOpeningQuery(null);
     setIsSheetOpen(true);
   };
@@ -1345,6 +1356,7 @@ export function Tokenizer<T extends SearchableItem>({
   // button's children are tokens whose own content assistive technology
   // leaves out of a button's name.
   const triggerTokensId = useId();
+  const triggerQueryId = useId();
   // Each rendered token's id, for the trigger's description; the item id is
   // an arbitrary string, so it is encoded rather than used as is.
   const tokenElementId = (itemId: string) =>
@@ -2322,6 +2334,8 @@ export function Tokenizer<T extends SearchableItem>({
 
   let tokenizerContent: ReactNode;
   if (isSheetPresentation) {
+    // Tokens or typed text follow the trigger, which then covers the box.
+    const hasSheetBoxContent = value.length > 0 || sheetQuery !== '';
     tokenizerContent = (
       <>
         <div
@@ -2392,6 +2406,7 @@ export function Tokenizer<T extends SearchableItem>({
                 ariaDescribedBy,
                 value.length > 0 ? triggerTokensId : null,
                 ...value.map(item => tokenElementId(item.id)),
+                sheetQuery !== '' ? triggerQueryId : null,
               ]
                 .filter(Boolean)
                 .join(' ') || undefined
@@ -2409,12 +2424,12 @@ export function Tokenizer<T extends SearchableItem>({
             onKeyDown={onKeyDown}
             {...stylex.props(
               styles.sheetTrigger,
-              value.length > 0 && styles.sheetTriggerWithTokens,
+              hasSheetBoxContent && styles.sheetTriggerWithTokens,
               // With no token the placeholder stops short of the end lane, as
               // the inline input's text does.
-              value.length === 0 && laneReserve,
+              !hasSheetBoxContent && laneReserve,
             )}>
-            {value.length === 0 && (
+            {value.length === 0 && sheetQuery === '' && (
               <span
                 {...stylex.props(
                   styles.sheetTriggerPlaceholder,
@@ -2439,6 +2454,16 @@ export function Tokenizer<T extends SearchableItem>({
                 xstyle={isDisabled ? styles.sheetTokenDisabled : undefined}
               />
             ),
+          )}
+          {sheetQuery !== '' && (
+            <span
+              id={triggerQueryId}
+              {...stylex.props(
+                styles.sheetTriggerQuery,
+                value.length === 0 && laneReserve,
+              )}>
+              {sheetQuery}
+            </span>
           )}
           {(isRenderable(endContent) || isRenderable(statusIcon)) && (
             <div
@@ -2487,7 +2512,7 @@ export function Tokenizer<T extends SearchableItem>({
               onOpenChange={setIsSheetOpen}
               onLoadFailure={() => setIsSheetPresented(false)}
               finalFocusRef={triggerRef}
-              initialQuery={sheetInitialQuery}
+              initialQuery={sheetQuery}
               label={label}
               searchSource={searchSource}
               value={value}

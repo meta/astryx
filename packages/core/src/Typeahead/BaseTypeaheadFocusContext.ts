@@ -12,6 +12,7 @@
  * Focus wiring a composing field gives the BaseTypeahead inside it.
  * `inputReturnTarget` names the element a dialog-role menu returns focus to
  * in place of the input, when the field hides the input (Typeahead's token).
+ * While it names one, the field has no typed text: `setQuery` does nothing.
  * Tokenizer provides two refs: `menuFocusReturn` is `true` while a
  * dialog-role menu's close returns focus, so the field keeps that focus on
  * the token; and `pressedOpener` holds the token control a click activates,

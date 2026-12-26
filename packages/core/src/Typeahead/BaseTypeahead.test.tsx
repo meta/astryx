@@ -26,7 +26,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import {StrictMode, createRef, useState} from 'react';
+import {StrictMode, createRef, useRef, useState} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
@@ -2163,6 +2163,33 @@ describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
     expect(options()).toEqual(['Apple', 'Apricot']);
   });
 
+  it('closes a list opened from the handle when setQuery sets text while focus is elsewhere', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Typeahead
+          label="Fruit"
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          handleRef={handleRef}
+          hasEntriesOnFocus
+          debounceMs={0}
+        />
+      </>,
+    );
+    const input = screen.getByRole('combobox');
+    act(() => handleRef.current?.open());
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    screen.getByRole('button', {name: 'Elsewhere'}).focus();
+    act(() => handleRef.current?.setQuery('Ban'));
+    expect(input).toHaveValue('Ban');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(search).not.toHaveBeenCalledWith('Ban', expect.anything());
+  });
+
   it.each(['Typeahead', 'Tokenizer'] as const)(
     '%s: a focused field searches text from setQuery at once and keeps focus',
     async which => {
@@ -2208,6 +2235,82 @@ describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
       expect(onChange).not.toHaveBeenCalled();
     },
   );
+
+  it('sets and reports nothing while the Token shows a selected value', () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    render(
+      <Typeahead
+        label="Fruit"
+        searchSource={source}
+        value={FRUIT[0]}
+        onChange={() => {}}
+        onChangeQuery={onChangeQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+      />,
+    );
+    const input = screen.getByRole('combobox', {hidden: true});
+    act(() => handleRef.current?.setQuery('Ban'));
+    expect(input).toHaveValue('');
+    expect(onChangeQuery).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+  });
+
+  it('lets a Tokenizer commit its pending text on blur: the value grows, the text clears once and the list closes', async () => {
+    const {source} = makeSource();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem[]>([]);
+      const textRef = useRef('');
+      const handleRef = useRef<{setQuery(text: string): void}>(null);
+      return (
+        <>
+          <Tokenizer
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={text => {
+              textRef.current = text;
+              onChangeQuery(text);
+            }}
+            onBlur={() => {
+              const text = textRef.current.trim();
+              if (text !== '' && document.hasFocus()) {
+                setValue(items => [...items, {id: text, label: text}]);
+                handleRef.current?.setQuery('');
+              }
+            }}
+            handleRef={handleRef as React.Ref<never>}
+            debounceMs={0}
+            presentation="popover"
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+    // jsdom reports a document without focus; a browser tab with focus says true.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    act(() => input.focus());
+    fireEvent.change(input, {target: {value: 'Ban'}});
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    act(() => elsewhere.focus());
+    expect(
+      screen.getByText('Ban', {selector: '*:not(input)'}),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(onChangeQuery).toHaveBeenCalledTimes(2);
+    expect(onChangeQuery).toHaveBeenNthCalledWith(1, 'Ban');
+    expect(onChangeQuery).toHaveBeenNthCalledWith(2, '');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(elsewhere).toHaveFocus();
+    vi.restoreAllMocks();
+  });
 
   it('keeps text set from onChange after a pick; the list stays closed and the next open searches it', async () => {
     const {search, source} = makeSource();

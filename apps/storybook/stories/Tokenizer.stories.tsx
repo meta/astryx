@@ -1035,13 +1035,15 @@ function SetQueryField({
   label,
   presentation,
   placeholder,
+  initialValue,
 }: {
   label: string;
   presentation: 'popover' | 'bottom-sheet';
   placeholder?: string;
+  initialValue: SearchableItem[];
 }) {
   const handleRef = useRef<TokenizerHandle>(null);
-  const [value, setValue] = useState<SearchableItem[]>([]);
+  const [value, setValue] = useState<SearchableItem[]>(initialValue);
   const [lastQuery, setLastQuery] = useState('al');
   return (
     <div style={{display: 'grid', gap: 8}}>
@@ -1057,7 +1059,7 @@ function SetQueryField({
         debounceMs={0}
         presentation={presentation}
       />
-      <div style={{display: 'flex', gap: 8}}>
+      <div style={{display: 'flex', flexWrap: 'wrap', gap: 8}}>
         <Button
           label="Search for Grace"
           variant="secondary"
@@ -1073,6 +1075,14 @@ function SetQueryField({
           variant="secondary"
           onClick={() => handleRef.current?.open()}
         />
+        <Button
+          label="Open with Bob"
+          variant="secondary"
+          onClick={() => {
+            handleRef.current?.open();
+            handleRef.current?.setQuery('Bob');
+          }}
+        />
       </div>
       <span>Reported text: {lastQuery === '' ? '(empty)' : lastQuery}</span>
     </div>
@@ -1083,9 +1093,10 @@ function SetQueryField({
  * The app starts and changes the typed text, but the field keeps owning it.
  * `defaultQuery` sets the first text, and `handleRef.setQuery(text)` changes
  * it later: a focused field searches the text at once, and an unfocused one
- * searches it on its next focus. In the bottom sheet, the text shows in the
- * sheet's search field: an open sheet searches it at once, and a closed one
- * starts its next open with it. `handleRef.open()` opens the sheet too.
+ * searches it on its next focus. In the bottom sheet, the closed field shows
+ * the text after its tokens, in place of the placeholder, and the next open
+ * searches it; an open sheet searches it at once. `handleRef.open()` opens the
+ * sheet too, in either order with `setQuery`, and a close clears the text.
  */
 export const AppSetsQuery: Story = {
   render: args => {
@@ -1095,11 +1106,13 @@ export const AppSetsQuery: Story = {
           label="Popover"
           presentation="popover"
           placeholder={args.placeholder}
+          initialValue={[]}
         />
         <SetQueryField
           label="Bottom sheet"
           presentation="bottom-sheet"
           placeholder={args.placeholder}
+          initialValue={[users[0]]}
         />
       </div>
     );

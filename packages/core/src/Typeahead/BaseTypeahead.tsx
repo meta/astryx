@@ -1675,8 +1675,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [committedChoicesKey]);
 
   // Handle query change
+  // `isIdle`: text set on a field without focus, or a disabled one. It shows,
+  // drops the rows for the old text, abandons its search and closes an open
+  // list; the next open searches it, as text a dismissal left.
   const handleQueryChange = useCallback(
-    (newQuery: string) => {
+    (newQuery: string, isIdle = false) => {
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
       setQuery(newQuery);
@@ -1696,6 +1699,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // close the menu — showing the empty state for a query that was never
       // searched would report "no results" that nobody looked for.
       if (
+        isIdle ||
         (newQuery.length === 0 && !hasEntriesOnFocus) ||
         isBelowMinQueryLength(newQuery, minQueryLength)
       ) {
@@ -1704,7 +1708,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // A query too short to search can still carry entries derived from
         // the text itself. `hasSearched` stays false either way, so the menu
         // never reports "no results" for a query nobody looked for.
-        const derived = __queryEntries?.(newQuery, []) ?? [];
+        const derived = (!isIdle && __queryEntries?.(newQuery, [])) || [];
         resultsGenRef.current = searchGenRef.current;
         replaceResults(derived, derived.length, newQuery);
         setHeldHeight(null);
@@ -1715,6 +1719,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // the field spins forever. Backspacing below the threshold on a remote
         // source is the everyday way to hit that.
         setLoading(false);
+        if (isIdle) {
+          droppedQueryRef.current = newQuery || null;
+          hideList();
+          return;
+        }
         // Clear any lingering result-count / no-results announcement.
         announce('');
         if (derived.length > 0) {
@@ -1774,8 +1783,6 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [listQuery],
   );
 
-  // Runs the caller's `onChange` for a pick. Returns the text a `setQuery`
-  // call in it set, or null when it set none.
   const runPickOnChange = useCallback(
     (item: T) => {
       isPickingRef.current = true;
@@ -1912,48 +1919,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     (text: string) => {
       if (isPickingRef.current) {
         pickQueryRef.current = text;
-        return;
-      }
-      if (text === queryRef.current) {
-        return;
-      }
-      const input = inputRef.current;
-      if (
-        !isDisabled &&
-        input != null &&
-        input.ownerDocument.activeElement === input
+      } else if (
+        text !== queryRef.current &&
+        // A field that hides the input behind a value's Token has no typed
+        // text.
+        focusWiring?.inputReturnTarget?.() == null
       ) {
-        handleQueryChange(text);
-        return;
+        const input = inputRef.current;
+        handleQueryChange(
+          text,
+          isDisabled || input?.ownerDocument.activeElement !== input,
+        );
       }
-      isFocusListKeptRef.current = false;
-      keptFocusListPicksRef.current = null;
-      keptCountRef.current = null;
-      keptAnswerRef.current = false;
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = null;
-      }
-      searchGenRef.current++;
-      resultsGenRef.current = searchGenRef.current;
-      searchSource.cancel?.();
-      replaceResults([]);
-      setHasSearched(false);
-      setHeldHeight(null);
-      setLoading(false);
-      setQuery(text);
-      queryRef.current = text;
-      droppedQueryRef.current = text || null;
-      onChangeQuery?.(text);
     },
-    [
-      isDisabled,
-      handleQueryChange,
-      searchSource,
-      replaceResults,
-      setLoading,
-      onChangeQuery,
-    ],
+    [isDisabled, handleQueryChange, focusWiring],
   );
 
   // A pick from a list that can stay open keeps DOM focus on the input. A

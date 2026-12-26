@@ -213,7 +213,7 @@ export const docs = {
       name: 'defaultQuery',
       type: 'string',
       description:
-        'The typed text the field starts with. Read once, when the field mounts: the inline input holds it and its first focus searches it, and the sheet presentation starts its first open with it. Change the text later with handleRef.setQuery().',
+        'The typed text the field starts with. Read once, when the field mounts: the inline input holds it and its first focus searches it. In the sheet presentation, the closed field shows it and the first open starts with it. Change the text later with handleRef.setQuery().',
     },
     {
       name: 'onChangeQuery',
@@ -242,7 +242,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        "Imperative handle exposing focus(), blur(), open(), close() and setQuery(text). open() and close() drive the inline menu. In the sheet presentation, open() opens the sheet as a press on the field does, and close() does nothing, so unsaved picks in the sheet are never discarded from code. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. Inline, a focused field searches the text at once, otherwise the next focus does; called from onChange, it sets the text that stays after the pick. In the sheet presentation, the text shows in the sheet's search field, not in the closed field: an open sheet searches it at once, and a closed sheet starts its next open with it.",
+        'Imperative handle exposing focus(), blur(), open(), close() and setQuery(text). open() and close() drive the inline menu. In the sheet presentation, open() opens the sheet as a press on the field does, and close() does nothing, so unsaved picks in the sheet are never discarded from code. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. Inline, a focused field searches the text at once, otherwise the next focus does; called from onChange, it sets the text that stays after the pick. In the sheet presentation, the closed field shows the text as plain text after any tokens, in place of the placeholder and as part of its accessible description, and the next open starts its search with it; an open sheet shows it at once in its search field and searches it as typed text, so focus moves to the search field only when that search removes the focused row. It works before or after open() in the same handler, and while the sheet is still closing. A close the person makes clears the text.',
     },
     {
       name: 'menu',
@@ -634,7 +634,7 @@ export const docsZh = {
       name: 'defaultQuery',
       type: 'string',
       description:
-        '字段初始的输入文本。仅在字段挂载时读取一次：内联输入框显示它，并在首次获得焦点时搜索；底部面板呈现在首次打开时使用它。之后可用 handleRef.setQuery() 更改文本。',
+        '字段初始的输入文本。仅在字段挂载时读取一次：内联输入框显示它，并在首次获得焦点时搜索。在底部面板呈现中，关闭的字段显示它，首次打开时使用它。之后可用 handleRef.setQuery() 更改文本。',
     },
     {
       name: 'onChangeQuery',
@@ -658,7 +658,7 @@ export const docsZh = {
       name: 'handleRef',
       type: 'React.Ref<TokenizerHandle>',
       description:
-        '命令式句柄，提供 focus()、blur()、open()、close() 和 setQuery(text)。open() 和 close() 控制内联菜单。在底部面板呈现中，open() 会像点按字段一样打开底部面板，close() 不执行任何操作，因此代码永远不会丢弃底部面板中未保存的选择。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。内联时，已获得焦点的字段会立即搜索该文本，否则在下次获得焦点时搜索；在 onChange 中调用时，它设置选中后保留的文本。在底部面板呈现中，文本显示在底部面板的搜索框中，而不是关闭的字段中：已打开的底部面板会立即搜索，关闭的底部面板在下次打开时使用它。',
+        '命令式句柄，提供 focus()、blur()、open()、close() 和 setQuery(text)。open() 和 close() 控制内联菜单。在底部面板呈现中，open() 会像点按字段一样打开底部面板，close() 不执行任何操作，因此代码永远不会丢弃底部面板中未保存的选择。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。内联时，已获得焦点的字段会立即搜索该文本，否则在下次获得焦点时搜索；在 onChange 中调用时，它设置选中后保留的文本。在底部面板呈现中，关闭的字段以纯文本显示该文本，位于已选标记之后，替代占位符，并作为字段无障碍描述的一部分；下次打开时以它开始搜索；已打开的底部面板会立即在其搜索框中显示并搜索它。在同一处理函数中，它在 open() 之前或之后调用都有效，底部面板仍在关闭时调用也有效。用户关闭底部面板会清除该文本。',
     },
     {
       name: 'menu',
@@ -977,13 +977,13 @@ export const docsDense = {
     size: 'Input+token size; the group size applies inside InputGroup. Unset: inherits the surrounding size context (e.g. a Toolbar), else md.',
     debounceMs: 'Search debounce delay ms. 0 for sync sources.',
     defaultQuery:
-      'Initial typed text. Read once at mount; inline first focus searches it; sheet starts its first open with it.',
+      'Initial typed text. Read once at mount; inline first focus searches it; sheet: closed field shows it, first open starts with it.',
     onChangeQuery: 'Fired on typed text change, setQuery() included.',
     startIcon:
       'Icon at input start, before tokens. Icon name, SVG component, or ReactNode.',
     endContent: 'Content at input row end. For buttons, counts, controls.',
     handleRef:
-      'Handle: focus(), blur(), open(), close(), setQuery(text). Sheet: open() opens it, close() does nothing. setQuery: no selection or focus change; inline like BaseTypeahead; sheet shows text in its search field (open: searches now; closed: next open).',
+      'Handle: focus(), blur(), open(), close(), setQuery(text). Sheet: open() opens it, close() does nothing. setQuery: no selection or focus change; inline like BaseTypeahead; sheet: closed field shows the text after tokens (in its description), next open searches it; open sheet searches now (focus moves to search only if the focused row goes); any order with open(); a person close clears it.',
     menu: "Menu content: {role:'listbox', render?({listbox,query,isBusy,isEmptySearch,close})} (info around the list; actions stay results) | {role:'dialog', label, render({query,close})} (takes focus; close returns focus to opener, else input). Astryx owns the layer. open() from onChange keeps it open across a role switch. Sheet ignores it (dev warning).",
     onOpenChange: 'Inline menu open/close report. Not called by the sheet.',
     presentation:
