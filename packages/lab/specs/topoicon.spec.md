@@ -291,7 +291,7 @@ one drawing per weight. The other paths are under
   emit, the loop decoder and its resampler, and the one SVG escape every
   module uses. It imports nothing from the other folders.
 - `generate/` — `renderer.ts`, `offset.ts`, `geometry.ts` and `emit.ts`: the
-  transform pipeline and SVG emit; `cssWeight.ts`: the drawing whose weight CSS
+  transform pipeline as separate stages (select, draw, fit) and SVG emit; `cssWeight.ts`: the drawing whose weight CSS
   sets; `modulate.ts`, `pointDelta.ts`,
   `pointDeltaEncode.ts`, `fillMorph.ts` and `variantBuild.ts`: weight
   modulation, point deltas and the fill morph; `strokeGraph.ts`,

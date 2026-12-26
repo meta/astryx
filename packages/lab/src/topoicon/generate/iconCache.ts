@@ -125,7 +125,6 @@ const KEYED_OPTIONS: Record<keyof RenderOptions | 'cache', true> = {
   safeMargin: true,
   containment: true,
   pixelSnap: true,
-  output: true,
   cache: true,
 };
 const KEYED_COLORS: Record<keyof IconColors, true> = {
@@ -189,7 +188,6 @@ function keyOf(opts: CacheRequest): string | null {
     opts.safeMargin ?? null,
     opts.containment ?? null,
     opts.pixelSnap ?? null,
-    opts.output ?? null,
   ]);
 }
 

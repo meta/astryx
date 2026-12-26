@@ -15,7 +15,11 @@ import {isTopoiconGlyph, topoiconGlyphs} from './glyphs';
 import {topoiconStarterGlyphs as glyphs} from './starterGlyphs';
 import {cssWeightDrawing} from '../topoicon/generate/cssWeight';
 import {mono, standard, withAxis} from '../topoicon/generate/iconSet';
-import {renderIcon, type SourceIcon} from '../topoicon/generate/renderer';
+import {
+  drawGlyph,
+  selectGlyph,
+  type SourceIcon,
+} from '../topoicon/generate/renderer';
 
 const bell = glyphs.bell!;
 const heart = glyphs.heart!;
@@ -328,13 +332,9 @@ describe('cssWeightDrawing', () => {
       for (const size of [12, 16, 20, 24]) {
         const drawing = cssWeightDrawing(glyph, 'outline', size)!;
         const delta = (weight: number) =>
-          renderIcon({
-            icon: glyph as SourceIcon,
-            variant: 'outline',
+          drawGlyph(selectGlyph(glyph as SourceIcon, 'outline'), {
             size,
             weight,
-            liveArea: false,
-            containment: false,
           }).delta;
         expect(drawing.maxOutline).toBeGreaterThan(0);
         expect(drawing.maxOutline / 2).toBeCloseTo(

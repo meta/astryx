@@ -89,7 +89,7 @@ function glyph(name: string): TopoiconGlyph {
 
 /** Every glyph in the gallery model. Change the controls to restyle all of them at once. */
 export const Gallery: Story = {
-  args: {variant: 'outline', weight: 500, size: 'lg', pixelGrid: 0},
+  args: {variant: 'outline', weight: 500, size: 'lg'},
   argTypes: {
     variant: {
       control: 'inline-radio',
@@ -97,7 +97,10 @@ export const Gallery: Story = {
     },
     weight: {control: 'inline-radio', options: WEIGHTS},
     size: {control: 'inline-radio', options: ['xsm', 'sm', 'md', 'lg']},
-    pixelGrid: {control: 'inline-radio', options: [0, 8, 10, 12, 16, 24]},
+    pixelGrid: {
+      control: 'inline-radio',
+      options: [undefined, 8, 10, 12, 16, 24],
+    },
   },
   render: args => (
     <div style={grid}>

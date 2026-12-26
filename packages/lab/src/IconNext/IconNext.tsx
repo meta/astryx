@@ -46,27 +46,20 @@ export interface IconNextProps extends Omit<IconProps, 'icon' | 'variant'> {
    */
   variant?: IconVariant | TopoiconVariant | (string & {});
   /**
-   * Glyph only. The stroke weight, as a CSS font weight.
+   * Glyph only. The CSS font weight the strokes match: `'inherit'` for the text
+   * around the icon, a text type such as `'label'` for the theme's weight of
+   * that text, or a number.
    *
-   * - `'inherit'` (default): the weight of the text around the icon, from any
-   *   CSS that sets it.
-   * - A text type, such as `'label'` or `'heading-1'`: the theme's weight for
-   *   that text. Use it for an icon beside the text instead of inside it.
-   * - A number: that weight.
-   *
-   * The drawing changes between 300 and 700, and stops earlier where a counter
-   * or a gap would close.
-   *
-   * CSS cannot set the weight on a pixel grid, in another `set`, or for a glyph
-   * whose model has no weight limits. There a number is a value of the set's
-   * weight axis, and `'inherit'` and a text type draw the set's default.
+   * On a pixel grid, in another `set`, and for a glyph without weight limits,
+   * the icon does not see CSS: `'inherit'` and a text type draw the set's
+   * default weight.
    *
    * @default 'inherit'
    */
   weight?: 'inherit' | number | TopoiconTextType;
   /**
-   * Glyph only. Draws the glyph on a grid of square cells across the frame:
-   * 8, 10, 12, 16 or 24. `0` (default) draws it smooth.
+   * Glyph only. Draws the glyph on this many square cells across the frame.
+   * Omit it for a smooth drawing.
    */
   pixelGrid?: PixelGrid;
   /**
@@ -130,24 +123,19 @@ export function IconNext({
     },
   };
   const drawing = glyphDrawing(icon, request);
-  const glyphIcon = (
-    <Icon
-      {...iconProps}
-      xstyle={drawing.hasCssWeight ? [weightStyle(weight), xstyle] : xstyle}
-      // A value axis names the icon only when the caller passes its value.
-      label={
-        iconProps.label ?? (axes === undefined ? undefined : drawing.label)
-      }
-      icon={drawing.component}
-    />
-  );
-  return drawing.hasCssWeight ? (
+  return (
     <>
       <WeightFont />
-      {glyphIcon}
+      <Icon
+        {...iconProps}
+        xstyle={[weightStyle(weight), xstyle]}
+        // A value axis names the icon only when the caller passes its value.
+        label={
+          iconProps.label ?? (axes === undefined ? undefined : drawing.label)
+        }
+        icon={drawing.component}
+      />
     </>
-  ) : (
-    glyphIcon
   );
 }
 

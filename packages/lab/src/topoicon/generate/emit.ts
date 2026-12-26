@@ -2,8 +2,8 @@
 
 /**
  * @file emit.ts
- * @input Render masters and wash loops in grid units, and colours
- * @output Exports loopsToD, emitPaths, svgOpen, normalizeWashGeometry and
+ * @input Surfaces and wash loops in grid units, and colours
+ * @output Exports loopsToD, emitInk, emitWash, svgOpen, normalizeWashGeometry and
  *   the default colours
  * @position Internal to Lab; the last stage of renderer.ts
  *
@@ -13,9 +13,11 @@
  * loop wound the same way.
  */
 
-import {type RenderMaster, loopArea, signedArea} from './geometry';
+import {loopArea, signedArea} from './geometry';
 import {escapeXml} from '../format/svgEscape';
-import type {Loop} from '../format/types';
+import type {IconColors, Loop, Surface} from '../format/types';
+
+import {DEFAULT_INK, DEFAULT_SECONDARY} from '../format/core';
 
 export {DEFAULT_INK, DEFAULT_SECONDARY, svgOpen} from '../format/core';
 
@@ -123,39 +125,40 @@ export function loopsToD(loops: Array<Loop | null | undefined>): string {
   return d;
 }
 
-/**
- * The inner `<path>` elements: the wash under the ink. With `hasInkStroke`,
- * each ink path also names its fill as its stroke colour.
- */
-export function emitPaths(
-  master: Pick<RenderMaster, 'surfaces'>,
-  ink: string,
-  wash: string,
-  washOpacity: number,
-  washLoops: Loop[] | null,
-  secondary: string,
-  hasInkStroke = false,
+/** The wash `<path>`, which goes under the ink, or an empty string. */
+export function emitWash(loops: Loop[], colors: IconColors = {}): string {
+  const d = loopsToD(sameWinding(loops));
+  return d
+    ? '<path d="' +
+        d +
+        '" fill="' +
+        escapeXml(colors.wash || DEFAULT_WASH) +
+        '" fill-opacity="' +
+        (colors.washOpacity ?? DEFAULT_WASH_OPACITY) +
+        '" fill-rule="nonzero"/>'
+    : '';
+}
+
+/** Paints ink with a fill. */
+export const fillPaint = (color: string) => `fill="${color}"`;
+
+/** Paints ink with a fill and an outline in the same colour. */
+export const outlinePaint = (color: string) =>
+  `fill="${color}" stroke="${color}"`;
+
+/** The ink `<path>` elements: one per colour role and opacity. */
+export function emitInk(
+  surfaces: readonly Surface[],
+  colors: IconColors = {},
+  paint: (color: string) => string = fillPaint,
 ): string {
+  const ink = colors.ink || DEFAULT_INK;
+  const secondary = colors.secondary || DEFAULT_SECONDARY;
   const paths: string[] = [];
-  if (washLoops && washLoops.length) {
-    const wd = loopsToD(sameWinding(washLoops));
-    if (wd) {
-      paths.push(
-        '<path d="' +
-          wd +
-          '" fill="' +
-          escapeXml(wash) +
-          '" fill-opacity="' +
-          washOpacity +
-          '" fill-rule="nonzero"/>',
-      );
-    }
-  }
-  // Group the ink by colour role and opacity. Only animator frames carry an
-  // opacity. A master without roles emits one path.
+  // Only animator frames carry an opacity.
   const groups = new Map<string, Loop[]>();
   const order: string[] = [];
-  for (const s of master.surfaces) {
+  for (const s of surfaces) {
     const op = s.opacity === undefined ? 1 : s.opacity;
     const role = s.role === 'secondary' ? 'secondary' : 'primary';
     const key = role + '|' + op;
@@ -176,16 +179,9 @@ export function emitPaths(
     const [role, opText] = key.split('|');
     const op = parseFloat(opText);
     const extra = op === 1 ? '' : ' fill-opacity="' + op + '"';
-    const fill = role === 'secondary' ? secondary : ink;
+    const color = escapeXml(role === 'secondary' ? secondary : ink);
     paths.push(
-      '<path d="' +
-        d +
-        '" fill="' +
-        escapeXml(fill) +
-        '"' +
-        (hasInkStroke ? ' stroke="' + escapeXml(fill) + '"' : '') +
-        extra +
-        ' fill-rule="evenodd"/>',
+      '<path d="' + d + '" ' + paint(color) + extra + ' fill-rule="evenodd"/>',
     );
   }
   return paths.join('');

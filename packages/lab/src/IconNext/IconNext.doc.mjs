@@ -39,10 +39,9 @@ export const docs = {
     },
     {
       name: 'pixelGrid',
-      type: '0 | 8 | 10 | 12 | 16 | 24',
+      type: '8 | 10 | 12 | 16 | 24',
       description:
-        'Glyph only. Draws the glyph on square cells across the frame. 0 draws it smooth.',
-      default: '0',
+        'Glyph only. Draws the glyph on this many square cells across the frame. Omit it for a smooth drawing.',
     },
     {
       name: 'set',
@@ -140,9 +139,9 @@ export const docsZh = {
     },
     {
       name: 'pixelGrid',
-      type: '0 | 8 | 10 | 12 | 16 | 24',
-      description: '仅字形。在方形像素格上绘制字形。0 表示平滑绘制。',
-      default: '0',
+      type: '8 | 10 | 12 | 16 | 24',
+      description:
+        '仅字形。在边框内按此数量的方形像素格绘制字形。省略则平滑绘制。',
     },
     {
       name: 'set',
@@ -221,7 +220,7 @@ export const docsDense = {
     variant: "Name: theme artwork. Glyph: 'outline' | 'filled' | 'duotone'.",
     weight:
       "Glyph: 'inherit' (default, the surrounding text's font weight), a number, or a text type ('label', 'heading-1') for the theme's weight of that text. Draws 300-700. Pixel grid, other sets and glyphs without weight limits: a number is an axis value; else the set's default.",
-    pixelGrid: 'Glyph: 0 | 8 | 10 | 12 | 16 | 24 cells.',
+    pixelGrid: 'Glyph: 8 | 10 | 12 | 16 | 24 cells. Omitted: smooth.',
     set: 'Glyph: icon set that owns the axes.',
     axes: "Glyph: values of the glyph's own axes.",
     color: 'Colour role, as Icon.',

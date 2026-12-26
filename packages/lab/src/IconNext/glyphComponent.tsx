@@ -34,8 +34,6 @@ export interface GlyphDrawing {
   component: IconType;
   /** The accessible name the glyph's own axes give, such as "Battery 60%". */
   label: string | undefined;
-  /** CSS sets the weight: the ink follows the font weight of the `<svg>`. */
-  hasCssWeight: boolean;
 }
 
 /** Drawings kept per glyph and set. Past this count the oldest is dropped. */
@@ -70,7 +68,7 @@ function realmValue<T>(
  * draws is not drawn again by another copy.
  */
 const cache = realmValue(
-  Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v2'),
+  Symbol.for('@astryxdesign/lab/icon-next/glyph-drawings/v1'),
   (): DrawingCache => new WeakMap(),
   (value): value is DrawingCache => value instanceof WeakMap,
 );
@@ -169,7 +167,6 @@ function buildDrawing(
   return {
     component: svgComponent(glyph, attributes, style, children),
     label: title,
-    hasCssWeight: false,
   };
 }
 
@@ -195,7 +192,6 @@ function buildCssWeightDrawing(
   return {
     component: svgComponent(glyph, {viewBox: '0 0 24 24'}, style, [children]),
     label: label ?? undefined,
-    hasCssWeight: true,
   };
 }
 
