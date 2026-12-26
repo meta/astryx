@@ -182,6 +182,28 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
+### Props
+
+<!-- prettier-ignore -->
+| Prop | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `children` | content slot (`ReactNode` on the web) | none | What the tooltip explains | none | precedent: `HoverCard.children` |
+| `content` | content slot (`ReactNode` on the web) | required | What the tooltip says | none | precedent: `HoverCard.content` |
+| `placement` | `'above' \| 'below' \| 'start' \| 'end'` | `'above'` | The side it opens on | none | precedent: `HoverCard.placement`, same values and default |
+| `alignment` | `'start' \| 'center' \| 'end'` | `'center'` | How it lines up with the trigger | none | precedent: `HoverCard.alignment`, same values and default |
+| `delay` | `number` (ms) | `200` | How long a hover lasts before it opens | hover | precedent: `HoverCard.delay`, whose default is `300` |
+| `hideDelay` | `number` (ms) | `0` | How long it stays once a hover ends | hover | precedent: `HoverCard.hideDelay`, whose default is `200` |
+| `focusTrigger` | `'auto' \| 'always' \| 'never'` | `'auto'` | Whether keyboard focus opens it | keyboard | precedent: `HoverCard.focusTrigger`, same values and default. Gap: INV2, a prop that chooses a response to input is named `<thing>Behavior` |
+| `touchTrigger` | `'auto' \| 'tap' \| 'none'` | `'auto'` | Whether a tap may open it (DEC-1) | touch | precedent: `HoverCard.touchTrigger`, same values and default. Gap: INV2, as for `focusTrigger`, and its name holds an input word |
+| `isEnabled` | `boolean` | `true` | Whether input can open it (FR7) | none | precedent: `HoverCard.isEnabled`, same default |
+| `isOpen` | `boolean` | none | Whether it shows, when the app controls it (FR7) | none | precedent: `HoverCard.isOpen` |
+| `isDefaultOpen` | `boolean` | none | Whether it starts open | none | precedent: `HoverCard.isDefaultOpen`. Gap: API conventions, an uncontrolled default is named `defaultIsOpen` |
+| `onOpenChange` | `(isOpen: boolean) => void` | none | What to do when it shows or hides | none | precedent: `HoverCard.onOpenChange` |
+| `hasHoverIndication` | `'auto' \| boolean` | `'auto'` | Whether the trigger looks explainable | none | precedent: `HoverCard.hasHoverIndication`, same values and default |
+| `maxWidth` | `SizeValue` | `300` | How wide it grows before its text wraps (DEC-2) | none | precedent: `Stack.maxWidth`, which has no default |
+
+### Concepts
+
 | Concept       | Closed values or states                                                                                        | Meaning                                                                                                                                                                                                                    | Availability by variant/orientation/state                                                                                            | Default | Owner               | Stability        | Invalid-value behavior                                                                                                                                                                                                          |
 | ------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- | ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Focus trigger | `auto`, `always`, `never`                                                                                      | Whether keyboard focus opens the tooltip: on focusable triggers, judged when focus arrives (FR4), always, or never.                                                                                                        | Every trigger mode.                                                                                                                  | `auto`  | `component:Tooltip` | Stable           | TypeScript rejects other values.                                                                                                                                                                                                |
@@ -209,6 +231,40 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR14 | `useTooltip` returns `triggerProps`. Without `clickTrigger: 'toggle'`, or while the tooltip is disabled, it is `{ref, 'aria-describedby'}`; with it, it adds `'aria-expanded'` and `onClick`, which pins the tooltip when it is not pinned and closes it when it is (FR9, FR12). The click decides from the state before its press: a primary mouse or pen press on a showing preview holds it open until the click, and the click then pins it. On an element that is not a native button, it also adds `role: 'button'`, `tabIndex: 0`, and `onKeyDown` and `onKeyUp`, which make Enter and Space a click (FR9). `aria-describedby` is the tooltip's description ID and is present in server markup. `describedBy` stays on the return for components that merge it themselves.                                                                                                                                                                                                                                                                                                                                                                                              | DEC-3                                                                                                                                                 |
 | FR15 | `useTooltip` accepts `clickTrigger?: 'none' \| 'toggle'`, default `'none'`, beside `focusTrigger` and `touchTrigger`. With `'toggle'`, a click on the button that spreads `triggerProps` toggles the tooltip (FR14); hover and focus previews keep their behavior. `<Tooltip>` takes no `clickTrigger` (DEC-1).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | DEC-3                                                                                                                                                 |
 | FR16 | A host with no action of its own (a status dot, a badge, an icon-only info mark) is one focus stop whose focus shows the tooltip; it has no button role and passes every pointer click to its container. A pinning trigger is a host that is a button (FR9). Implementation gap: today a status dot or badge with a tooltip is not a focus stop (Current-state impact).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | DEC-4                                                                                                                                                 |
+
+### Structure
+
+<!-- prettier-ignore -->
+| Part | Inside | Present when | Layout it controls |
+| --- | --- | --- | --- |
+| Tooltip surface | the page's top layer, beside the trigger | the tooltip is open | the tooltip's width: it fits its content, up to `maxWidth` (FR1); the layer places it by `placement` and `alignment` |
+| Tooltip text | Tooltip surface | the tooltip is open | none; it wraps inside the surface |
+
+The trigger is the caller's and is not a part. Tooltip adds no layout around it: a
+string or number child sits in an inline span, and any other child keeps its own box
+(FR2).
+
+### Platforms
+
+- **PF1 — Every platform.** Each delivers, in its own way:
+  - assistive technology gets the words as the trigger's description, without opening anything (AR1);
+  - where the device has hover, hover opens it, and where it has keyboard focus, focus opens it as `focusTrigger` allows (FR3, FR4);
+  - under the default `touchTrigger`, a tap on a trigger with an action of its own performs only that action (FR5);
+  - when the trigger has no action of its own, a person can open it with whatever input the device has, touch included, unless `touchTrigger` is `none` for touch or `focusTrigger` is `never` for keyboard focus (FR3, FR4, FR5);
+  - while `isEnabled` is false, no input opens it; while `isOpen` is false, nothing shows, and keyboard focus that would open it reports the request (FR7);
+  - a person can dismiss an open tooltip without activating what is beneath it (FR6), and can move a hovering pointer onto it (AR2);
+  - `isOpen` decides whether it shows, and `onOpenChange` reports the change (FR7, FR8).
+- **PF2 — The web's own way.** A tap as the touch input that opens it by default (FR5), the `tooltip` role and `aria-describedby` (AR1, AR5), `:focus-visible` (FR4), Escape as the way to dismiss (FR6), and `useTooltip`'s returned props (FR12, FR14).
+
+Unsorted: FR1, FR2, FR9, FR10, FR11, FR13, FR15, FR16, ORD1, AR3, AR4, AR6.
+
+### Web platform
+
+<!-- prettier-ignore -->
+| Props | Part they reach | Basis or exception |
+| --- | --- | --- |
+| `anchorRef` (`RefObject<HTMLElement \| null>`) | the caller's own element, used as the trigger | precedent: `Popover.anchorRef`, whose type leaves out `\| null`; follows INV29 |
+| Base props, `ref`, and styling sets | none; Tooltip takes none, because the trigger is the caller's | the `tooltip` class is the only way to style the surface |
 
 ### Allowed variation
 
@@ -491,5 +547,5 @@ from the container around a badge.
 
 ## Content boundary
 
-This file does not duplicate consumer prop tables, examples, layer-system rules,
+This file does not duplicate consumer usage, examples, layer-system rules,
 implementation steps, or system rules. It links to their owners.
