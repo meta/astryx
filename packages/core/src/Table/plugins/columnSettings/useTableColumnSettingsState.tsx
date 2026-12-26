@@ -19,8 +19,9 @@
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useCallback, useMemo, useRef} from 'react';
-import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
+import {useCallback, useMemo} from 'react';
+import {useCommittedRef} from '../../../hooks/useCommittedRef';
+import {includeRequiredColumnKeys} from './includeRequiredColumnKeys';
 import type {ColumnSettingsOption} from './useTableColumnSettings';
 
 // =============================================================================
@@ -62,9 +63,8 @@ export interface UseTableColumnSettingsStateConfig<
   columns: ReadonlyArray<ColumnSettingsOption<TColumnKey>>;
 
   /**
-   * Currently active column keys, in display order.
-   * Only columns with keys in this array are shown in the table.
-   * The array order determines column display order.
+   * Controlled column keys in display order. An omitted always-visible
+   * column uses its metadata order without moving the other columns.
    */
   activeColumnKeys: ReadonlyArray<TColumnKey>;
 
@@ -103,7 +103,7 @@ export interface UseTableColumnSettingsStateReturn<
    */
   columnSettingsConfig: UseTableColumnSettingsStateConfig<TColumnKey>;
 
-  /** Currently active column keys (pass-through from config). */
+  /** Effective display order, including omitted always-visible keys. */
   activeColumnKeys: ReadonlyArray<TColumnKey>;
 
   /**
@@ -173,15 +173,13 @@ export interface UseTableColumnSettingsStateReturn<
 export function useTableColumnSettingsState<TColumnKey extends string = string>(
   config: UseTableColumnSettingsStateConfig<TColumnKey>,
 ): UseTableColumnSettingsStateReturn<TColumnKey> {
-  const {columns, activeColumnKeys} = config;
+  const {columns} = config;
+  const activeColumnKeys = useMemo(
+    () => includeRequiredColumnKeys(config.activeColumnKeys, columns),
+    [config.activeColumnKeys, columns],
+  );
 
-  // Keep config in a ref so callbacks always read the latest version.
-  const configRef = useRef(config);
-  // Syncs configRef with the committed render. A render that React discards,
-  // as a suspended transition does, must not leave its config behind.
-  useIsomorphicLayoutEffect(() => {
-    configRef.current = config;
-  });
+  const configRef = useCommittedRef(config);
 
   const activeSet = useMemo(
     () => new Set(activeColumnKeys),
@@ -193,23 +191,29 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     [columns],
   );
 
-  const toggleColumn = useCallback((key: TColumnKey) => {
-    const cfg = configRef.current;
-    const avSet = new Set(
-      cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
-    );
-    if (avSet.has(key)) {
-      return;
-    }
+  const toggleColumn = useCallback(
+    (key: TColumnKey) => {
+      const cfg = configRef.current;
+      const avSet = new Set(
+        cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
+      );
+      if (avSet.has(key)) {
+        return;
+      }
 
-    const currentKeys = cfg.activeColumnKeys;
-    const currentSet = new Set(currentKeys);
-    if (currentSet.has(key)) {
-      cfg.onChangeActiveColumnKeys(currentKeys.filter(k => k !== key));
-    } else {
-      cfg.onChangeActiveColumnKeys([...currentKeys, key]);
-    }
-  }, []);
+      const currentKeys = includeRequiredColumnKeys(
+        cfg.activeColumnKeys,
+        cfg.columns,
+      );
+      const currentSet = new Set(currentKeys);
+      if (currentSet.has(key)) {
+        cfg.onChangeActiveColumnKeys(currentKeys.filter(k => k !== key));
+      } else {
+        cfg.onChangeActiveColumnKeys([...currentKeys, key]);
+      }
+    },
+    [configRef],
+  );
 
   const isColumnActive = useCallback(
     (key: TColumnKey) => activeSet.has(key),
@@ -224,30 +228,29 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
   const showAllColumns = useCallback(() => {
     const cfg = configRef.current;
     cfg.onChangeActiveColumnKeys(cfg.columns.map(c => c.key));
-  }, []);
+  }, [configRef]);
 
   const resetToDefault = useCallback(() => {
     const cfg = configRef.current;
     if (cfg.defaultColumnKeys) {
-      cfg.onChangeActiveColumnKeys([...cfg.defaultColumnKeys]);
+      cfg.onChangeActiveColumnKeys(
+        includeRequiredColumnKeys([...cfg.defaultColumnKeys], cfg.columns),
+      );
     } else {
       cfg.onChangeActiveColumnKeys(cfg.columns.map(c => c.key));
     }
-  }, []);
+  }, [configRef]);
 
-  const setActiveColumnKeys = useCallback((value: string[]) => {
-    const cfg = configRef.current;
-    const avSet = new Set(
-      cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
-    );
-    const valueSet = new Set(value);
-    for (const key of avSet) {
-      valueSet.add(key);
-    }
-    cfg.onChangeActiveColumnKeys(
-      Array.from(valueSet) as unknown as TColumnKey[],
-    );
-  }, []);
+  const setActiveColumnKeys = useCallback(
+    (value: string[]) => {
+      const cfg = configRef.current;
+      const keys = Array.from(new Set(value)) as TColumnKey[];
+      cfg.onChangeActiveColumnKeys(
+        includeRequiredColumnKeys(keys, cfg.columns),
+      );
+    },
+    [configRef],
+  );
 
   return {
     columnSettingsConfig: config,
