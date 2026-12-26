@@ -45,6 +45,58 @@ export function valueAt(fraction: number, range: Range): number {
   );
 }
 
+/** One value, or a range's lower and upper value. */
+export type SliderValues = readonly number[];
+
+/**
+ * How far thumb `index` may travel (core `siblingLimit`): the whole track, and in a range only as far as the other
+ * thumb, less `minSteps` steps.
+ */
+export function boundsOf(
+  values: SliderValues,
+  index: number,
+  {min, max, step}: Range,
+  minSteps: number,
+): readonly [number, number] {
+  if (values.length < 2) {
+    return [min, max];
+  }
+  const other = values[1 - index]!;
+  const gap = Math.max(0, minSteps) * Math.max(0, step);
+  const precision = Math.max(decimals(other), decimals(gap), decimals(step));
+  const limit = Number(
+    (index === 0 ? other - gap : other + gap).toFixed(Math.min(precision, 20)),
+  );
+  const held = Math.min(max, Math.max(min, limit));
+  return index === 0 ? [min, held] : [held, max];
+}
+
+/** `values` with thumb `index` moved to `next`, or as near as its bounds allow. */
+export function moveThumb(
+  values: SliderValues,
+  index: number,
+  next: number,
+  range: Range,
+  minSteps: number,
+): SliderValues {
+  const [low, high] = boundsOf(values, index, range, minSteps);
+  const moved = [...values];
+  moved[index] = Math.min(high, Math.max(low, next));
+  return moved;
+}
+
+/** The thumb nearest a value; the lower one when both are as near (core `getClosestThumb`). */
+export function nearestThumb(values: SliderValues, value: number): number {
+  return values.length > 1 &&
+    Math.abs(value - values[1]!) < Math.abs(value - values[0]!)
+    ? 1
+    : 0;
+}
+
+export function sameValues(a: SliderValues, b: SliderValues): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
+
 /**
  * A slider with at most this many steps is a stepped slider: every step is a detent (a rating, a 0–10 scale). A finer
  * slider's detents are its marks only, so a continuous-feeling drag never buzzes on every value.

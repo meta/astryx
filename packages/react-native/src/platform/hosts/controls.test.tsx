@@ -23,7 +23,7 @@ import {TextInput} from '../../TextInput/TextInput';
 import {AstryxProvider} from '../../theme/AstryxProvider';
 import {iosDefaultTheme} from '../../themes/iosDefault/iosDefaultTheme';
 import {isNativeControlAvailable} from './controls';
-import {Slider} from '../../Slider/Slider';
+import {Slider, type SliderSingleProps} from '../../Slider/Slider';
 import {
   NATIVE_BUTTON_NAME,
   NATIVE_SEGMENTED_CONTROL_NAME,
@@ -489,7 +489,7 @@ describe('native Slider (iOS UISlider)', () => {
     sliderCommands.restoreValue.mockClear();
   });
 
-  function volume(props: Partial<React.ComponentProps<typeof Slider>> = {}) {
+  function volume(props: Partial<SliderSingleProps> = {}) {
     return (
       <AstryxCapabilitiesProvider nativePresentation={{Slider: 'native'}}>
         <Slider
@@ -535,8 +535,8 @@ describe('native Slider (iOS UISlider)', () => {
     act(() => host!.props.onValueChange({nativeEvent: {value: 45}}));
     expect(onChange).toHaveBeenLastCalledWith(45);
     act(() => host!.props.onValueCommit({nativeEvent: {value: 50}}));
-    expect(onChangeEnd).toHaveBeenCalledWith(50);
-    // The caller kept 30: the thumb goes back.
+    // The caller kept 30: the end reports it and the thumb goes back.
+    expect(onChangeEnd.mock.calls).toEqual([[30]]);
     expect(sliderCommands.restoreValue).toHaveBeenCalledTimes(1);
     expect(sliderCommands.restoreValue.mock.calls[0]![1]).toBe(30);
   });

@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **Slider takes a range, as on the web.** `value={[20, 60]}` draws two thumbs, `onChange` and `onChangeEnd` then carry
+  both values, and `minStepsBetweenThumbs` keeps the thumbs apart. A press moves the nearest thumb, and a thumb stops
+  against the other. Screen readers get two adjustable controls, "Minimum value" and "Maximum value", after the label.
+  `valueText` takes a pair for a range. A range is always drawn: `UISlider` has one thumb. New strings to translate:
+  `minimumThumb`, `maximumThumb` and `sliderRangeValue`. `SliderSingleProps` and `SliderRangeProps` name the two forms;
+  `SliderProps` is now either of them, so a wrapper that reads `value` as a number should take `SliderSingleProps`.
+- **Slider: a tap on the thumb no longer moves it.** A tap a little off the thumb's centre set a new value. It now
+  changes nothing within the thumb's touch target; a tap on the track past it still sets the value.
+- **Slider: `onChangeEnd` reports the value you render, as on the web.** It reported the last value the slider sent to
+  `onChange`, even when the app clamped or rejected it. It now fires after the app has answered `onChange` and carries
+  the value the slider shows, for a drag, a tap on the track, a screen-reader step and the native slider. A tap at the
+  value the slider already has no longer calls it. **Breaking:** an app that updates `value` only in `onChangeEnd` must
+  update it in `onChange` instead.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen

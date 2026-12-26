@@ -498,15 +498,17 @@ test("every prop whose React Native type differs from the web's has a reviewed e
   assert.deepEqual(propTypeReviewProblems(list), []);
   // Props a review found, as probes: each is on the list, and an entry for other types, or none, fails.
   const keys = new Map(list.map(item => [item.key, item]));
-  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);
+  for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);
   const reviewed = reviewedPropTypes();
-  assert.equal(propTypeReviewProblems([keys.get('Slider.value')], {'Slider.value': {...reviewed['Slider.value'], digest: '00000000'}}).length, 1);
-  assert.match(propTypeReviewProblems([keys.get('Slider.value')], {})[0], /no reviewed entry/);
+  assert.equal(propTypeReviewProblems([keys.get('Selector.options')], {'Selector.options': {...reviewed['Selector.options'], digest: '00000000'}}).length, 1);
+  assert.match(propTypeReviewProblems([keys.get('Selector.options')], {})[0], /no reviewed entry/);
   // A prop the component's own type restates shows that type, so its words may describe the wider form (Grid's
   // GridColumns, AppShell's mobileNav object).
   const grid = docs.find(({doc}) => doc.name === 'Grid').doc.props.find(prop => prop.name === 'columns');
   assert.equal(grid.type, 'number | GridColumns');
   assert.ok(!keys.has('Grid.columns'));
+  // Slider takes the web's number or pair.
+  assert.ok(!keys.has('Slider.value'));
 });
 
 test('a prop\'s words are its whole comment, past an @ inside the words', async () => {

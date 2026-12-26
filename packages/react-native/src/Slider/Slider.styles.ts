@@ -80,6 +80,17 @@ export const useSliderStyles = createStyles(a => {
     thumbDisabled: {backgroundColor: c.backgroundMuted},
     thumbOffsetCross: {top: (track - thumb) / 2},
     thumbOffsetCrossVertical: {left: (track - thumb) / 2},
+    /** A range thumb's own touch and screen-reader box, the platform floor across the track. */
+    targetHorizontal: {
+      position: 'absolute',
+      height: MIN_TOUCH_TARGET,
+      top: (track - MIN_TOUCH_TARGET) / 2,
+    },
+    targetVertical: {
+      position: 'absolute',
+      width: MIN_TOUCH_TARGET,
+      left: (track - MIN_TOUCH_TARGET) / 2,
+    },
     mark: {
       position: 'absolute',
       borderRadius: a.tokens.radius.full,

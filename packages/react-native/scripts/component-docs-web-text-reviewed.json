@@ -1208,7 +1208,7 @@
         "digest": "0c297c6a",
         "verdict": "native",
         "reason": "Both exported.",
-        "where": "src/index.ts:1048"
+        "where": "src/index.ts:1050"
       },
       "Size variant applied to all child tabs.": {
         "digest": "c2edc3d9",
@@ -1220,7 +1220,7 @@
         "digest": "b912d589",
         "verdict": "native",
         "reason": "children.",
-        "where": "src/index.ts:927"
+        "where": "src/index.ts:929"
       },
       "TabList is for navigation between views.": {
         "digest": "bac1ec6f",
@@ -1250,7 +1250,7 @@
         "digest": "bc7ee8bf",
         "verdict": "native",
         "reason": "TabMenu is exported.",
-        "where": "src/index.ts:927"
+        "where": "src/index.ts:929"
       },
       "Use it to let users switch between related views without leaving the page.": {
         "digest": "d2daf790",
@@ -1305,7 +1305,7 @@
         "digest": "f118ba0c",
         "verdict": "native",
         "reason": "The compound parts are exported.",
-        "where": "src/index.ts:960"
+        "where": "src/index.ts:962"
       },
       "Column definitions: each column has {key, header, width?, align?, renderCell?}.": {
         "digest": "6f7bb832",
@@ -1317,7 +1317,7 @@
         "digest": "a211736b",
         "verdict": "native",
         "reason": "Badge, StatusDot and Avatar are exported; renderCell takes content.",
-        "where": "src/index.ts:875"
+        "where": "src/index.ts:877"
       },
       "Divider style rendered between cells.": {
         "digest": "8e37ac38",
@@ -1364,7 +1364,7 @@
         "digest": "7b7d15a9",
         "verdict": "native",
         "reason": "TableHeader, TableBody and TableFooter are exported.",
-        "where": "src/index.ts:960"
+        "where": "src/index.ts:962"
       },
       "It supports rich cell content, sorting, selection, pagination, and column management through a composable plugin system.": {
         "digest": "55fa4314",

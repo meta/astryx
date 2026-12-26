@@ -6701,9 +6701,14 @@
       "examples": [
         "default",
         "marks-and-steps",
+        "range",
         "vertical"
       ],
       "stories": [
+        "range-min-steps",
+        "range-shared-value",
+        "range-vertical-marks",
+        "range-disabled",
         "description",
         "required",
         "optional",
@@ -6737,14 +6742,14 @@
         "vertical-long-label"
       ],
       "gaps": [
-        "Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).",
-        "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).",
+        "A range is always drawn, also where the platform's slider was asked for: UISlider has one thumb.",
+        "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (a pair for a range; shown and read in place of the number).",
         "A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.",
         "Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).",
         "disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus."
       ],
       "gapKinds": [
-        "missing",
+        "platform",
         "platform",
         "missing",
         "missing",

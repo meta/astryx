@@ -1,22 +1,23 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Slider — pick a number in a range by dragging a thumb (core Slider, single-thumb form).
- * @input label, value + onChange (during the drag) + onChangeEnd (on release), min, max, step, orientation, valueDisplay
+ * Slider — pick a number, or a lower and an upper number, by dragging thumbs (core Slider, single and range).
+ * @input label, value + onChange (during the drag) + onChangeEnd (on release, with the value the owner renders), min, max, step, orientation, valueDisplay
  *   (tooltip | text | none), valueText and accessibilityStep (library additions: the value's words; a screen reader's step), marks, description, isOptional/isRequired, isLabelHidden, labelTooltip, status,
  *   isDisabled + disabledMessage; id/isHidden on the control
  * @output the label block (with the value as text), a token-drawn track, fill, marks and thumb, the status below
- * @position volume, price, percentage; range mode (`[number, number]`) is web-only here (typeOverride, DECISIONS A5)
+ * @position volume, price, percentage, a price range (`value: [number, number]`, minStepsBetweenThumbs)
  * RN/system control: iOS's UISlider (platform AstryxNativeSlider) under a native opt-in (the theme's
  *   `native.presentation`, iOS Default; the provider's `nativePresentation`, e.g. `{Slider: 'adaptive-native'}`; MediaScrubber
- *   asks for it itself) for the shapes it has — horizontal, no marks, no disabled reason, and the tooltip value only under a
+ *   asks for it itself) for the shapes it has — one thumb, horizontal, no marks, no disabled reason, and the tooltip value only under a
  *   theme that prefers platform controls (UISlider shows no bubble; Android draws Material's value indicator): the thumb is
  *   UIKit's, `onChange` hears its value at most every 100 ms and `onChangeEnd` the release. Otherwise drawn with Views and
  *   the responder system (React Native core has no slider). Touch follows core: only the thumb drags (past 10 px),
- *   the value follows the finger's travel, a tap on the track or a mark sets the value; a swipe from the track is
- *   released to a scrolling parent.
+ *   the value follows the finger's travel, a tap on the track or a mark sets the value, a tap on a thumb sets nothing; a
+ *   swipe from the track is released to a scrolling parent. In a range the nearest thumb moves, and stops against the other.
  * Accessibility: one adjustable element with min/max/now and increment/decrement actions (A §4.1); an action moves by
- *   `accessibilityStep` when given (a playback position by its skip interval), else by `step`.
+ *   `accessibilityStep` when given (a playback position by its skip interval), else by `step`. A range is two such
+ *   elements, each named by the label and "Minimum value" or "Maximum value", with the other thumb as its limit.
  */
 import React from 'react';
 import {Text, View} from 'react-native';
@@ -30,8 +31,9 @@ import type {RNBaseProps} from '../contract/base';
 import {fieldAccessibility} from '../Field/internal/fieldA11y';
 import {useFormOptionality} from '../internal/formLayout';
 import {FieldShell} from '../Field/internal/FieldShell';
-import {useStrings} from '../i18n/strings';
+import {formatMessage, useStrings} from '../i18n/strings';
 import {formatNumber} from '../i18n/numbers';
+import {isAndroid} from '../platform/constants';
 import {useTargetAudit} from '../internal/a11y';
 import {baseTargetProps} from '../internal/base';
 import {useControlledWarning} from '../internal/controlled';
@@ -43,12 +45,17 @@ import {useHaptics} from '../platform/haptics';
 import {sliderOwns} from './internal/owns';
 import {useAstryx} from '../theme/useAstryx';
 import {
+  boundsOf,
   crossesDetent,
   fractionOf,
   hasDetents,
+  moveThumb,
+  nearestThumb,
+  sameValues,
   snap,
   valueAt,
   type Range,
+  type SliderValues,
 } from './internal/value';
 import type {SliderCoreProps} from './Slider.contract';
 import {
@@ -64,11 +71,33 @@ import {
 } from '../platform/presentation/usePresentation';
 import {useAstryxContextValue} from '../theme/internal/state';
 import {SliderPresentationContext} from './internal/presentation';
-import {isAndroid} from '../platform/constants';
 import {withInspectRef} from '../platform/inspect/registry';
 import {reportUnknownProps} from '../../platform/src/warnings';
 
-export type SliderProps = SliderCoreProps & RNBaseProps;
+type SliderSharedProps = Omit<
+  SliderCoreProps,
+  'value' | 'onChange' | 'onChangeEnd' | 'minStepsBetweenThumbs' | 'valueText'
+> &
+  RNBaseProps;
+
+/** A Slider with one thumb. */
+export type SliderSingleProps = SliderSharedProps & {
+  value: number;
+  onChange?: (value: number) => void;
+  onChangeEnd?: (value: number) => void;
+  valueText?: string;
+};
+
+/** A Slider with two thumbs. */
+export type SliderRangeProps = SliderSharedProps & {
+  value: [number, number];
+  onChange?: (value: [number, number]) => void;
+  onChangeEnd?: (value: [number, number]) => void;
+  minStepsBetweenThumbs?: number;
+  valueText?: [string, string];
+};
+
+export type SliderProps = SliderSingleProps | SliderRangeProps;
 
 const ACTIONS = [{name: 'increment'}, {name: 'decrement'}] as const;
 const PASS_THROUGH = {pointerEvents: 'none'} as const;
@@ -78,9 +107,12 @@ interface Gesture {
   readonly startFraction: number;
   readonly startValue: number;
   readonly onThumb: boolean;
+  /** The press began on two thumbs that share a value: the first movement picks one, and either can take the drag. */
+  readonly isShared: boolean;
+  thumb: number;
   moved: boolean;
   dragging: boolean;
-  last: number;
+  last: SliderValues;
 }
 
 /**
@@ -140,6 +172,10 @@ function MarkLabel({
   );
 }
 
+// One signature per form, so an inline `onChange` gets the type its `value` implies; the last takes either form.
+export function Slider(props: SliderSingleProps): React.JSX.Element;
+export function Slider(props: SliderRangeProps): React.JSX.Element;
+export function Slider(props: SliderProps): React.JSX.Element;
 export function Slider({
   label,
   value,
@@ -164,13 +200,16 @@ export function Slider({
   labelTooltip,
   id,
   isHidden,
-  ...unread
+  ...rest
 }: SliderProps): React.JSX.Element {
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
   };
   useInspectable('Slider', inspectBase);
+  // Only the range form types `minStepsBetweenThumbs`; without a second thumb it has nothing to keep apart.
+  const {minStepsBetweenThumbs = 0, ...unread} =
+    rest as Partial<SliderRangeProps>;
   if (__DEV__) {
     reportUnknownProps('Slider', unread);
   }
@@ -213,7 +252,9 @@ export function Slider({
     themePresentation !== undefined && themePresentation !== 'none';
   const tooltipNative =
     valueDisplay !== 'tooltip' || isAndroid() || prefersPlatform;
+  const isRange = Array.isArray(value);
   const nativeShape =
+    !isRange &&
     !vertical &&
     (marks === undefined || marks.length === 0) &&
     tooltipNative &&
@@ -230,7 +271,7 @@ export function Slider({
     ref,
   );
   const [length, setLength] = React.useState(0);
-  const [isDragging, setDragging] = React.useState(false);
+  const [draggedThumb, setDraggedThumb] = React.useState<number | null>(null);
   const gesture = React.useRef<Gesture | null>(null);
   const longPress = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   React.useEffect(
@@ -247,16 +288,67 @@ export function Slider({
   // a stepped slider (at most SLIDER_DETENT_MAX_STEPS steps), as a ticked UISlider and a picker tick. Taps on the track,
   // marks and accessibility steps play nothing.
   const haptics = useHaptics();
-  const current = snap(value, range);
-  const fraction = fractionOf(current, range);
-  const emit = (next: number) => {
+  const values: SliderValues = isRange
+    ? value.map(each => snap(each, range))
+    : [snap(value, range)];
+  const fractions = values.map(each => fractionOf(each, range));
+  // The callbacks take the form of `value`, which the props' union ties together and the destructured names do not.
+  const report = (
+    callback: SliderProps['onChange'],
+    [first, second]: SliderValues,
+  ) =>
+    (callback as ((next: number | [number, number]) => void) | undefined)?.(
+      isRange ? [first!, second!] : first!,
+    );
+  const emit = (next: SliderValues) => {
     form.markInteracted();
-    onChange?.(next);
+    report(onChange, next);
   };
+  const move = (from: SliderValues, thumb: number, next: number) =>
+    moveThumb(from, thumb, next, range, minStepsBetweenThumbs);
+  // `onChangeEnd` reports the value the owner renders once it has answered `onChange`. The end of
+  // an interaction asks for a render, which joins the owner's own update, and that commit reports its value once.
+  const hasEnded = React.useRef(false);
+  const [, renderEnd] = React.useReducer((count: number) => count + 1, 0);
+  const endInteraction = () => {
+    hasEnded.current = true;
+    renderEnd();
+  };
+  // Reports to the owner, which is outside this component. Only the commit knows the value the owner renders, so no event
+  // handler can report it.
+  React.useLayoutEffect(() => {
+    if (hasEnded.current) {
+      hasEnded.current = false;
+      report(onChangeEnd, values);
+    }
+  });
+  // How far (dp) a range thumb's own target reaches from its centre: the platform floor, less where the other is near.
+  const reach =
+    fractions.length > 1
+      ? Math.max(
+          metrics.thumb / 2,
+          Math.min(
+            metrics.grab,
+            (Math.abs(fractions[1]! - fractions[0]!) * length) / 2,
+          ),
+        )
+      : metrics.grab;
+  // The range thumb whose target the touch landed on: its touches are measured from that target, not from the track.
+  const touchedTarget = React.useRef<number | null>(null);
   const along = (event: GestureResponderEvent): number => {
     const {locationX, locationY} = event.nativeEvent;
     if (length <= 0) {
-      return fraction;
+      return fractions[0]!;
+    }
+    const target = touchedTarget.current;
+    if (target !== null) {
+      const from = vertical || a.isRTL ? reach : -reach;
+      const offset = vertical
+        ? from - locationY
+        : a.isRTL
+          ? from - locationX
+          : from + locationX;
+      return fractions[target]! + offset / length;
     }
     if (vertical) {
       return 1 - (locationY - metrics.thumb / 2) / length;
@@ -280,15 +372,23 @@ export function Slider({
       return;
     }
     const at = along(event);
-    const onThumb = Math.abs(at - fraction) * length <= metrics.grab;
+    const isCoincident = isRange && values[0] === values[1];
+    const thumb = isCoincident
+      ? at > fractions[0]!
+        ? 1
+        : 0
+      : nearestThumb(fractions, at);
+    const onThumb = Math.abs(at - fractions[thumb]!) * length <= metrics.grab;
     gesture.current = {
       startPage: pageOf(event),
       startFraction: at,
-      startValue: current,
+      startValue: values[thumb]!,
       onThumb,
+      isShared: isCoincident && onThumb,
+      thumb,
       moved: false,
       dragging: false,
-      last: current,
+      last: values,
     };
     if (onThumb) {
       haptics.prepare('edge');
@@ -299,7 +399,7 @@ export function Slider({
   };
   const onMove = (event: GestureResponderEvent) => {
     const g = gesture.current;
-    if (!g || length <= 0) {
+    if (!g || length <= 0 || g.last.length !== values.length) {
       return;
     }
     const travel = pageOf(event) - g.startPage;
@@ -307,7 +407,10 @@ export function Slider({
       g.moved = true;
       if (g.onThumb) {
         g.dragging = true;
-        setDragging(true);
+        if (g.isShared) {
+          g.thumb = travel > 0 ? 1 : 0;
+        }
+        setDraggedThumb(g.thumb);
       }
     }
     if (!g.dragging) {
@@ -317,14 +420,25 @@ export function Slider({
       fractionOf(g.startValue, range) + travel / length,
       range,
     );
-    if (next !== g.last) {
-      if (next === min || next === max) {
+    let from = values;
+    const other = 1 - g.thumb;
+    if (g.isShared && (g.thumb === 0 ? next > values[1]! : next < values[0]!)) {
+      // Past the other thumb: the dragged one stops against it, and the other follows the finger on.
+      from = [values[other]!, values[other]!];
+      g.thumb = other;
+      setDraggedThumb(other);
+    }
+    const moved = move(from, g.thumb, next);
+    if (!sameValues(moved, g.last)) {
+      const was = g.last[g.thumb]!;
+      const now = moved[g.thumb]!;
+      if (now !== was && (now === min || now === max)) {
         haptics.edge();
-      } else if (crossesDetent(g.last, next, range, marks)) {
+      } else if (crossesDetent(was, now, range, marks)) {
         haptics.select();
       }
-      g.last = next;
-      emit(next);
+      g.last = moved;
+      emit(moved);
     }
   };
   const onEnd = (isRelease: boolean) => {
@@ -339,20 +453,23 @@ export function Slider({
       return;
     }
     if (g.dragging) {
-      setDragging(false);
-      onChangeEnd?.(g.last);
+      setDraggedThumb(null);
+      endInteraction();
       return;
     }
-    if (isRelease && !g.moved) {
-      // A tap on the track or a mark: the value is set when the finger lifts.
-      const next = valueAt(g.startFraction, range);
-      if (next !== current) {
+    if (isRelease && !g.moved && !g.onThumb) {
+      // A tap on the track or a mark: the value is set when the finger lifts. A tap on a thumb changes nothing.
+      const next = move(values, g.thumb, valueAt(g.startFraction, range));
+      if (!sameValues(next, values)) {
         emit(next);
+        endInteraction();
       }
-      onChangeEnd?.(next);
     }
   };
-  const onAccessibilityAction = (event: AccessibilityActionEvent) => {
+  const onAccessibilityAction = (
+    thumb: number,
+    event: AccessibilityActionEvent,
+  ) => {
     if (isDisabled) {
       return;
     }
@@ -365,41 +482,80 @@ export function Slider({
     if (direction === 0) {
       return;
     }
-    const next = snap(
-      current +
+    const stepped = snap(
+      values[thumb]! +
         direction *
           (accessibilityStep !== undefined && accessibilityStep > 0
             ? accessibilityStep
             : step),
       range,
     );
-    if (next === current) {
+    const next = move(values, thumb, stepped);
+    if (sameValues(next, values)) {
       return;
     }
     emit(next);
-    onChangeEnd?.(next);
+    endInteraction();
   };
 
   // FormLayout `defaultOptionality: 'required'` makes every field not marked optional required (core).
   const optionality = useFormOptionality(isRequired, isOptional);
-  const a11y = fieldAccessibility(strings, {
-    label,
-    isRequired: optionality.isRequired,
-    status,
-    description,
-    disabledMessage,
-    isDisabled,
-  });
+  const nameOf = (thumbName?: string) =>
+    fieldAccessibility(strings, {
+      ...(thumbName !== undefined
+        ? {groupLabel: label, label: thumbName}
+        : {label}),
+      isRequired: optionality.isRequired,
+      status,
+      description,
+      disabledMessage,
+      isDisabled,
+    });
+  const a11y = nameOf();
   const hidden = isHidden !== undefined ? {isHidden} : null;
   const control = baseTargetProps(inspectBase);
   // The caller's words for the value (a time, a price), else the number in the locale's digits (every step digit kept).
-  const valueWords =
-    valueText !== undefined && valueText !== ''
-      ? valueText
-      : formatNumber(strings, current, {maximumFractionDigits: 20});
+  const givenWords = Array.isArray(valueText) ? valueText : [valueText];
+  const words = values.map((each, index) => {
+    const given = givenWords[index];
+    return given !== undefined && given !== ''
+      ? given
+      : formatNumber(strings, each, {maximumFractionDigits: 20});
+  });
+  /** What a screen reader gets for one thumb: the control itself, or each thumb of a range. */
+  const adjustable = (index: number) => {
+    const [low, high] = boundsOf(values, index, range, minStepsBetweenThumbs);
+    const name = isRange
+      ? nameOf(index === 0 ? strings.minimumThumb : strings.maximumThumb)
+      : a11y;
+    return {
+      accessible: true,
+      accessibilityRole: 'adjustable',
+      accessibilityLabel: name.accessibilityLabel,
+      ...(name.accessibilityHint !== undefined
+        ? {accessibilityHint: name.accessibilityHint}
+        : null),
+      accessibilityState: {disabled: isDisabled},
+      accessibilityValue: {
+        min: low,
+        max: high,
+        now: values[index]!,
+        text: words[index]!,
+      },
+      accessibilityActions: isDisabled ? [] : ACTIONS,
+      onAccessibilityAction: (event: AccessibilityActionEvent) =>
+        onAccessibilityAction(index, event),
+    } as const;
+  };
   const offset = (at: number, size: number) => at * length - size / 2;
   const along2d = (at: number, size: number) =>
     vertical ? {bottom: offset(at, size)} : {start: offset(at, size)};
+
+  const fillStart = isRange ? fractions[0]! * length : 0;
+  const fillLength = Math.max(
+    0,
+    fractions[fractions.length - 1]! * length - fillStart,
+  );
 
   const NativeTrackView = native;
   // The base props and the inspector's ref sit on a wrapper (the native control takes neither), so the inspector and the
@@ -411,20 +567,20 @@ export function Slider({
         ref={withInspectRef(control, ref)}
         style={[s.nativeTrack, control.style]}>
         <NativeTrackView
-          value={current}
+          value={values[0]!}
           min={min}
           max={max}
           step={step}
           onChange={next => {
-            if (next !== current) {
-              emit(next);
+            if (next !== values[0]) {
+              emit([next]);
             }
           }}
           onChangeEnd={next => {
-            if (next !== current) {
-              emit(next);
+            if (next !== values[0]) {
+              emit([next]);
             }
-            onChangeEnd?.(next);
+            endInteraction();
           }}
           isDisabled={isDisabled}
           isRTL={a.isRTL}
@@ -438,7 +594,7 @@ export function Slider({
           {...(a11y.accessibilityHint !== undefined
             ? {accessibilityHint: a11y.accessibilityHint}
             : null)}
-          accessibilityValueText={valueWords}
+          accessibilityValueText={words[0]!}
           accessibilityStep={
             accessibilityStep !== undefined && accessibilityStep > 0
               ? accessibilityStep
@@ -471,7 +627,12 @@ export function Slider({
             accessibilityElementsHidden
             importantForAccessibility="no"
             {...textRamp('label')}>
-            {valueWords}
+            {isRange
+              ? formatMessage(strings.sliderRangeValue, {
+                  start: words[0]!,
+                  end: words[1]!,
+                })
+              : words[0]}
           </Text>
         ) : null
       }>
@@ -480,17 +641,12 @@ export function Slider({
           {...drag.frameProps}
           {...control}
           ref={withInspectRef(control, ref)}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={a11y.accessibilityLabel}
-          {...(a11y.accessibilityHint !== undefined
-            ? {accessibilityHint: a11y.accessibilityHint}
-            : null)}
-          accessibilityState={{disabled: isDisabled}}
-          accessibilityValue={{min, max, now: current, text: valueWords}}
-          accessibilityActions={isDisabled ? [] : ACTIONS}
-          onAccessibilityAction={onAccessibilityAction}
+          {...(isRange ? null : adjustable(0))}
           {...drag.touchProps}
+          onStartShouldSetResponderCapture={() => {
+            touchedTarget.current = null;
+            return false;
+          }}
           onStartShouldSetResponder={() => true}
           onResponderTerminationRequest={() =>
             gesture.current?.dragging !== true
@@ -520,8 +676,8 @@ export function Slider({
                 s.fill,
                 isDisabled && s.fillDisabled,
                 vertical
-                  ? [s.fillVertical, {height: fraction * length}]
-                  : [s.fillHorizontal, {width: fraction * length}],
+                  ? [s.fillVertical, {bottom: fillStart, height: fillLength}]
+                  : [s.fillHorizontal, {start: fillStart, width: fillLength}],
               ]}
             />
             {(marks ?? []).map(mark => {
@@ -534,39 +690,63 @@ export function Slider({
                     s.mark,
                     vertical ? s.markCrossVertical : s.markCross,
                     along2d(at, metrics.mark),
-                    mark.value <= current &&
+                    mark.value <= values[values.length - 1]! &&
+                      (!isRange || mark.value >= values[0]!) &&
                       (isDisabled ? s.markFilledDisabled : s.markFilled),
                   ]}
                 />
               );
             })}
-            <View
-              {...PASS_THROUGH}
-              style={[
-                s.thumb,
-                isDisabled && s.thumbDisabled,
-                vertical ? s.thumbOffsetCrossVertical : s.thumbOffsetCross,
-                along2d(fraction, metrics.thumb),
-              ]}>
-              {valueDisplay === 'tooltip' && isDragging ? (
-                <View
-                  {...PASS_THROUGH}
-                  style={s.bubbleLane}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants">
+            {fractions.map((fraction, index) => (
+              <View
+                key={index === 0 ? 'thumb' : 'thumb-upper'}
+                {...PASS_THROUGH}
+                style={[
+                  s.thumb,
+                  isDisabled && s.thumbDisabled,
+                  vertical ? s.thumbOffsetCrossVertical : s.thumbOffsetCross,
+                  along2d(fraction, metrics.thumb),
+                ]}>
+                {valueDisplay === 'tooltip' && draggedThumb === index ? (
                   <View
-                    testID={id !== undefined ? `${id}-bubble` : undefined}
-                    style={s.bubble}>
-                    <Text
-                      style={s.bubbleWords}
-                      numberOfLines={1}
-                      {...textRamp('supporting')}>
-                      {valueWords}
-                    </Text>
+                    {...PASS_THROUGH}
+                    style={s.bubbleLane}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants">
+                    <View
+                      testID={id !== undefined ? `${id}-bubble` : undefined}
+                      style={s.bubble}>
+                      <Text
+                        style={s.bubbleWords}
+                        numberOfLines={1}
+                        {...textRamp('supporting')}>
+                        {words[index]}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              ) : null}
-            </View>
+                ) : null}
+              </View>
+            ))}
+            {isRange
+              ? fractions.map((fraction, index) => (
+                  <View
+                    key={index === 0 ? 'target' : 'target-upper'}
+                    {...(id !== undefined
+                      ? {testID: `${id}-${index === 0 ? 'minimum' : 'maximum'}`}
+                      : null)}
+                    {...adjustable(index)}
+                    onStartShouldSetResponder={() => {
+                      touchedTarget.current = index;
+                      return false;
+                    }}
+                    style={[
+                      vertical ? s.targetVertical : s.targetHorizontal,
+                      along2d(fraction, reach * 2),
+                      vertical ? {height: reach * 2} : {width: reach * 2},
+                    ]}
+                  />
+                ))
+              : null}
           </View>
         </OwnerView>
       )}
