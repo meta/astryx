@@ -899,11 +899,6 @@ Outside the classifier-routed workflows, the Internal Registry dependency check,
 the CLI smoke test and the hardening-issue opener run only when the paths they
 read change (FR14).
 
-FR15 gap: the review gate does not apply DEC-36 yet. A design owner's pull
-request clears without the review app's approval, and a design owner's change to
-code in a package other than Core, Lab and the themes, or an added, removed or
-renamed token, clears without an engineering owner's review.
-
 The nightly perf lane is the one scheduled measurement outside them (FR18).
 The daily minimum-Node run and the daily platform-only run, which runs path-safety's Windows drive-path case and the SF Symbols macOS case on their own runners (as DEC-24's weekly WebKit run does for WebKit), are scheduled test runs outside them.
 

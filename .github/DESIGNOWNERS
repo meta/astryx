@@ -7,9 +7,10 @@
 #   may approve every spec.
 # - A DESIGNOWNER approves with a review or `/approve-spec <sha>`, like every
 #   other owner; in a mixed PR every other applicable code or
-#   spec-owner group remains required. A classifier-proven appearance-only Core
-#   runtime change may bypass the engineering review gate only when no other
-#   code reason applies. The gate decides approval only; it never enables
+#   spec-owner group remains required. A change outside the safe spaces waits for
+#   the review app's approval of its exact head; code in a package other than
+#   Core, Lab and the themes, and the token files, wait for an ENGOWNER
+#   (spec:AST-030 DEC-36). The gate decides approval only; it never enables
 #   auto-merge.
 # - Review tooling may use the list to frame design-authored changes.
 #
