@@ -88,6 +88,7 @@ import {
   getSelectableOptions,
 } from '../Selector/utils';
 import {useMultiComboboxInternal} from './hooks';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
@@ -2130,9 +2131,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             createQuery != null
           ) {
             // Nothing highlighted and the typed text matches no option:
-            // Enter mints it, as it does in Tokenizer.
-            e.preventDefault();
-            commitCreate(createQuery);
+            // Enter mints it, as it does in Tokenizer. A held Enter mints
+            // once; its auto-repeats create nothing.
+            if (takeMenuActivationKey(e)) {
+              commitCreate(createQuery);
+            }
             return;
           }
           // Arrow keys navigate options; Enter toggles; Escape closes.
