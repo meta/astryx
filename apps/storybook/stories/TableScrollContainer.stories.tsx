@@ -82,64 +82,7 @@ const meta: Meta = {
 export default meta;
 
 /**
- * `scrollContainer="page"`: the page scrolls the rows and the header sticks
- * to the top of the window. The first column is pinned.
- */
-export const Page: StoryObj = {
-  render: function PageStory() {
-    const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
-    return (
-      <VStack gap={4}>
-        <div style={{padding: 16}}>
-          <Heading level={2}>Services</Heading>
-          <Text>Scroll the page: the header stays at the top.</Text>
-        </div>
-        <Table
-          aria-label="Services"
-          data={services}
-          columns={narrowColumns}
-          idKey="id"
-          scrollContainer="page"
-          plugins={{sticky}}
-        />
-        <div style={{height: 1200, padding: 16}}>
-          <Text>After the table, the header scrolls away with it.</Text>
-        </div>
-      </VStack>
-    );
-  },
-};
-
-/**
- * `scrollContainer="page"` with columns wider than the window. While the
- * columns scroll sideways, the header stays in flow.
- */
-export const PageWideColumns: StoryObj = {
-  render: function PageWideStory() {
-    const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
-    return (
-      <VStack gap={4}>
-        <div style={{padding: 16}}>
-          <Heading level={2}>Services, every column</Heading>
-          <Text>
-            These columns scroll sideways, so the header stays in flow.
-          </Text>
-        </div>
-        <Table
-          aria-label="Services, every column"
-          data={services}
-          columns={wideColumns}
-          idKey="id"
-          scrollContainer="page"
-          plugins={{sticky}}
-        />
-      </VStack>
-    );
-  },
-};
-
-/**
- * `scrollContainer="table"`: the Table scrolls its rows inside the space
+ * `isScrollable`: the Table scrolls its rows inside the space
  * its parent leaves it, so the toolbar above and the footer below stay in
  * view. The header sticks to the top of the Table; the first column is
  * pinned.
@@ -165,7 +108,7 @@ export const InPanel: StoryObj = {
             data={services}
             columns={wideColumns}
             idKey="id"
-            scrollContainer="table"
+            isScrollable
             plugins={{columnResize: resize, sticky}}
           />
           <Text>40 services</Text>
@@ -177,7 +120,7 @@ export const InPanel: StoryObj = {
 
 /**
  * A Table composed from parts scrolls the same way: with
- * `scrollContainer="table"` its header and footer stick to the panel.
+ * `isScrollable` its header and footer stick to the panel.
  */
 export const ComposedInPanel: StoryObj = {
   render: function ComposedInPanelStory() {
@@ -185,7 +128,7 @@ export const ComposedInPanel: StoryObj = {
       <div style={{padding: 16}}>
         <VStack gap={3} height={360}>
           <Heading level={2}>Composed</Heading>
-          <Table aria-label="Composed services" scrollContainer="table">
+          <Table aria-label="Composed services" isScrollable>
             <TableHeader>
               <TableRow>
                 <TableHeaderCell>Service</TableHeaderCell>
@@ -240,7 +183,7 @@ export const InDialog: StoryObj = {
               data={services}
               columns={narrowColumns}
               idKey="id"
-              scrollContainer="table"
+              isScrollable
             />
           </VStack>
         </Dialog>
