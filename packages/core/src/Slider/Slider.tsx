@@ -1578,15 +1578,18 @@ export function Slider({ref, ...props}: SliderProps) {
       e.preventDefault();
       const toBound = e.key === 'Home' || e.key === 'End';
       // The owner renders the step first, so onChangeEnd carries the value
-      // the owner rendered, after any clamp, snap or rejection.
+      // the owner rendered, after any clamp or snap. A rendered value that
+      // has not changed may still change later (a transition, a promise),
+      // so then the step reports the value it emitted.
       const track = trackRef.current;
+      const before = valuesRef.current;
       let emitted: ReadonlyArray<number> | undefined;
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads it
       flushSync(() => {
         emitted = updateValue(thumbIndex, newVal, !toBound);
       });
       if (trackRef.current != null) {
-        fireChangeEnd();
+        fireChangeEnd(valuesRef.current === before ? emitted : undefined);
       } else if (track?.isConnected === true && emitted != null) {
         // A hidden tree (Activity, or a suspended boundary) keeps its DOM but
         // detaches its refs, so its committed values cannot be read. It
@@ -1605,6 +1608,7 @@ export function Slider({ref, ...props}: SliderProps) {
       updateValue,
       fireChangeEnd,
       readModality,
+      valuesRef,
     ],
   );
 

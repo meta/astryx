@@ -1042,30 +1042,80 @@ describe('Slider', () => {
       },
     );
 
+    // FR5 gap: right after onChange a rejection looks like a later update,
+    // so a rejected key step reports the value the slider emitted.
     it.each([
-      '{ArrowRight}',
-      '{ArrowLeft}',
-      '{PageUp}',
-      '{PageDown}',
-      '{Home}',
-      '{End}',
-    ])('carries the unchanged value when the owner rejects %s', async key => {
-      const user = userEvent.setup();
-      const onChangeEnd = vi.fn();
-      render(
-        <ClampingOwner
-          respond={(_next, current) => current}
-          onChangeEnd={onChangeEnd}
-        />,
-      );
-      const slider = screen.getByRole('slider');
-      act(() => {
-        slider.focus();
-      });
-      await user.keyboard(key);
-      expect(onChangeEnd).toHaveBeenCalledOnce();
-      expect(onChangeEnd).toHaveBeenCalledWith(50);
-    });
+      ['{ArrowRight}', 55],
+      ['{ArrowLeft}', 45],
+      ['{PageUp}', 100],
+      ['{PageDown}', 0],
+      ['{Home}', 0],
+      ['{End}', 100],
+    ] as const)(
+      'reports the emitted value when the owner rejects %s',
+      async (key, emitted) => {
+        const user = userEvent.setup();
+        const onChangeEnd = vi.fn();
+        render(
+          <ClampingOwner
+            respond={(_next, current) => current}
+            onChangeEnd={onChangeEnd}
+          />,
+        );
+        const slider = screen.getByRole('slider');
+        act(() => {
+          slider.focus();
+        });
+        await user.keyboard(key);
+        expect(slider).toHaveAttribute('aria-valuenow', '50');
+        expect(onChangeEnd).toHaveBeenCalledOnce();
+        expect(onChangeEnd).toHaveBeenCalledWith(emitted);
+      },
+    );
+
+    it.each([
+      [
+        'in a transition',
+        (apply: () => void) => {
+          startTransition(apply);
+        },
+      ],
+      [
+        'after a promise',
+        (apply: () => void) => {
+          void Promise.resolve().then(apply);
+        },
+      ],
+    ] as const)(
+      'reports the step an owner that updates value %s takes',
+      async (_name, later) => {
+        const user = userEvent.setup();
+        const onChangeEnd = vi.fn();
+        function LateOwner() {
+          const [value, setValue] = useState(50);
+          return (
+            <Slider
+              label="Volume"
+              value={value}
+              onChange={(next: number) => later(() => setValue(next))}
+              onChangeEnd={onChangeEnd}
+            />
+          );
+        }
+        render(<LateOwner />);
+        const slider = screen.getByRole('slider');
+        act(() => {
+          slider.focus();
+        });
+        await user.keyboard('{ArrowRight}');
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(slider).toHaveAttribute('aria-valuenow', '51');
+        expect(onChangeEnd).toHaveBeenCalledOnce();
+        expect(onChangeEnd).toHaveBeenCalledWith(51);
+      },
+    );
 
     it('carries both values a range owner renders after it clamps a thumb', async () => {
       const user = userEvent.setup();
