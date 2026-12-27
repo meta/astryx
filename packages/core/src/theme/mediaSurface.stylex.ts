@@ -5,8 +5,8 @@
  * @input StyleX markers
  * @output Exports mediaSurfaceMarker
  * @position Internal marker that the media surface element carries
- *   (MediaThemeSurface, under MediaTheme and Toast), and a tooltip's content. A component
- *   inside a media surface styles itself for that surface with
+ *   (MediaThemeSurface, under MediaTheme and Toast), and a tooltip's content.
+ *   A component inside a media surface styles itself for that surface with
  *   `stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)`. A
  *   scoped marker, so no other `stylex.when` style inside the surface reacts
  *   to the surface's own hover, focus or press.
