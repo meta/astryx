@@ -9,7 +9,6 @@
 
 import {
   DOUBLE_QUOTED,
-  HASH_COMMENT,
   NUMBER,
   SINGLE_QUOTED,
   defineCodeLanguage,
@@ -26,7 +25,8 @@ export const dockerfile = /* @__PURE__ */ defineCodeLanguage(
   () => ({
     defaultType: 'variable',
     patterns: [
-      {type: 'comment', regex: HASH_COMMENT},
+      // A # inside a word, as in a Git ref (repo.git#main), starts no comment.
+      {type: 'comment', regex: /(?<!\S)#[^\n]*/},
       {
         type: 'keyword',
         regex:

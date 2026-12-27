@@ -16,7 +16,7 @@ export interface TableFooterProps extends BaseProps<HTMLTableSectionElement> {
   children: ReactNode;
 }
 
-// With a scroll container the footer sticks to its block-end edge, on an
+// With isScrollable the footer sticks to its block-end edge, on an
 // opaque surface above the body rows. Its top divider is a line in its own
 // background, since a collapsed border stays behind with the grid.
 const stickyFooterStyles = stylex.create({
@@ -45,7 +45,7 @@ export function TableFooter({
       {...mergeProps(
         themeProps('table-footer'),
         stylex.props(
-          use(TableOwnContext)?.scrollContainer != null &&
+          use(TableOwnContext)?.isScrollable === true &&
             stickyFooterStyles.section,
           xstyle,
         ),

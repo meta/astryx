@@ -278,6 +278,19 @@ export type UseTreeFocusInternalReturn<T extends HTMLElement = HTMLElement> =
     takeTabStop: (item: HTMLElement) => void;
   };
 
+/** The last owner in root query order is the innermost one. */
+function findFocusOwnerIndex(
+  items: ReadonlyArray<HTMLElement>,
+  target: Node | null,
+): number {
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (items[index].contains(target)) {
+      return index;
+    }
+  }
+  return -1;
+}
+
 /**
  * The implementation behind {@link useTreeFocus}. Not exported from the
  * package; the public hook calls it without the internal options.
@@ -496,12 +509,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
         return;
       }
 
-      const active = document.activeElement;
-      // Resolve the item that owns focus: the nearest `itemSelector` ancestor
-      // of the active element (never an outer item that merely contains it).
-      const activeItem =
-        active instanceof Element ? active.closest(itemSelector) : null;
-      const currentIndex = items.findIndex(item => item === activeItem);
+      const currentIndex = findFocusOwnerIndex(items, document.activeElement);
       const current = currentIndex >= 0 ? items[currentIndex] : undefined;
 
       if (
@@ -616,7 +624,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
     },
     [
       getItems,
-      itemSelector,
       typeahead,
       runTypeahead,
       focusEnabledFrom,
@@ -642,27 +649,15 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       if (!hasRovingTabIndex) {
         return;
       }
-      const owner =
-        e.target instanceof Element ? e.target.closest(itemSelector) : null;
       const items = getItems();
-      if (
-        owner instanceof HTMLElement &&
-        items.includes(owner) &&
-        !itemDisabled(owner)
-      ) {
+      const owner = items[findFocusOwnerIndex(items, e.target)];
+      if (owner != null && !itemDisabled(owner)) {
         moveTabStop(items, owner);
       } else {
         syncTabStops();
       }
     },
-    [
-      hasRovingTabIndex,
-      itemSelector,
-      getItems,
-      itemDisabled,
-      moveTabStop,
-      syncTabStops,
-    ],
+    [hasRovingTabIndex, getItems, itemDisabled, moveTabStop, syncTabStops],
   );
 
   const takeTabStop = useCallback(

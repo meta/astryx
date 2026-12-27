@@ -384,7 +384,23 @@ const styles = stylex.create({
   track: {
     position: 'absolute',
     backgroundColor: colorVars['--color-track'],
+    // Forced colors replace every fill with Canvas. The outline keeps the
+    // rail visible, and hollow beside the solid filled range. A theme that
+    // sets its own background keeps the outline.
+    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
+    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
     borderRadius: radiusVars['--radius-full'],
+  },
+  trackDisabled: {
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'GrayText',
+    },
   },
   trackHorizontal: {
     insetInlineStart: 0,
@@ -449,7 +465,10 @@ const styles = stylex.create({
   filledTrack: {
     position: 'absolute',
     inset: 0,
-    backgroundColor: colorVars['--color-accent'],
+    backgroundColor: {
+      default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+    },
   },
   // The fill's end is round too, under the thumb.
   filledTrackHorizontal: {
@@ -494,6 +513,15 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     outline: 'none',
+    // The thumb's edge in forced colors, as on the track. The focus ring
+    // replaces it.
+    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
+    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
     cursor: {
       default: 'grab',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -540,8 +568,10 @@ const styles = stylex.create({
   thumbHover: {
     backgroundColor: {
       default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+      // The tint is no system color, so forced colors would empty the thumb.
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': `color-mix(in srgb, ${colorVars['--color-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
+        '@media (hover: hover) and (forced-colors: none)': `color-mix(in srgb, ${colorVars['--color-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
       },
     },
   },
@@ -556,6 +586,10 @@ const styles = stylex.create({
   },
   thumbDisabled: {
     backgroundColor: colorVars['--color-background-muted'],
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'GrayText',
+    },
     cursor: 'default',
   },
   textValue: {
@@ -585,14 +619,20 @@ const styles = stylex.create({
   },
   mark: {
     position: 'absolute',
-    backgroundColor: colorVars['--color-track'],
+    backgroundColor: {
+      default: colorVars['--color-track'],
+      '@media (forced-colors: active)': 'CanvasText',
+    },
     borderRadius: radiusVars['--radius-full'],
   },
   // Marks over the filled region (at or behind the thumb in single mode,
   // between the thumbs in range mode) take the fill color so they read as
   // part of the filled track rather than the unfilled rail.
   markFilled: {
-    backgroundColor: colorVars['--color-accent'],
+    backgroundColor: {
+      default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+    },
   },
   markHorizontal: {
     width: 2,
@@ -1085,7 +1125,7 @@ export function Slider({ref, ...props}: SliderProps) {
       from: ReadonlyArray<number> = values,
     ) => {
       if (isDisabled) {
-        return;
+        return undefined;
       }
       // Home, End, and a pointer that selects `max` skip snapping.
       // The step grid starts at `min`, so `max` can fall between steps.
@@ -1118,9 +1158,10 @@ export function Slider({ref, ...props}: SliderProps) {
         currentValues[1] = clamp(currentValues[1], min, max);
 
         (onChange as SliderRangeProps['onChange'])?.(currentValues);
-      } else {
-        (onChange as SliderSingleProps['onChange'])?.(clamped);
+        return currentValues;
       }
+      (onChange as SliderSingleProps['onChange'])?.(clamped);
+      return [clamped];
     },
     [
       isDisabled,
@@ -1137,10 +1178,12 @@ export function Slider({ref, ...props}: SliderProps) {
   const onChangeEndRef = useCommittedRef(onChangeEnd);
 
   const fireChangeEnd = useCallback(
-    (newValues?: number[]) => {
+    (newValues?: ReadonlyArray<number>) => {
       const currentValues = newValues ?? valuesRef.current;
       const cb = onChangeEndRef.current;
-      if (isRange) {
+      // The committed values decide the shape: an owner can answer onChange by
+      // switching between a single and a range slider.
+      if (currentValues.length > 1) {
         (cb as SliderRangeProps['onChangeEnd'])?.(
           currentValues as unknown as [number, number],
         );
@@ -1148,7 +1191,7 @@ export function Slider({ref, ...props}: SliderProps) {
         (cb as SliderSingleProps['onChangeEnd'])?.(currentValues[0]);
       }
     },
-    [isRange, onChangeEndRef, valuesRef],
+    [onChangeEndRef, valuesRef],
   );
 
   // Pointer handlers
@@ -1574,48 +1617,42 @@ export function Slider({ref, ...props}: SliderProps) {
 
       e.preventDefault();
       const toBound = e.key === 'Home' || e.key === 'End';
-      const clamped = clamp(
-        toBound ? newVal : snapToStep(newVal, min, step),
-        min,
-        max,
-      );
-      updateValue(thumbIndex, newVal, !toBound);
-
-      // Compute exact post-update values so onChangeEnd reports the correct
-      // value even before React batches the state update.
-      if (isRange) {
-        const newValues = [...values] as [number, number];
-        newValues[thumbIndex] = clamped;
-        if (thumbIndex === 0) {
-          newValues[0] = Math.min(
-            newValues[0],
-            siblingLimit(newValues, 0, minStepsBetweenThumbs, step),
-          );
-        } else {
-          newValues[1] = Math.max(
-            newValues[1],
-            siblingLimit(newValues, 1, minStepsBetweenThumbs, step),
-          );
-        }
-        newValues[0] = clamp(newValues[0], min, max);
-        newValues[1] = clamp(newValues[1], min, max);
-        fireChangeEnd(newValues);
-      } else {
-        fireChangeEnd([clamped]);
+      // The owner renders the step first, so onChangeEnd carries the value
+      // the owner rendered, after any clamp or snap. A rendered value that
+      // has not changed may still change later (a transition, a promise),
+      // so then the step reports the value it emitted.
+      const track = trackRef.current;
+      const before = valuesRef.current;
+      let emitted: ReadonlyArray<number> | undefined;
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads it
+      flushSync(() => {
+        emitted = updateValue(thumbIndex, newVal, !toBound);
+      });
+      if (trackRef.current != null) {
+        const after = valuesRef.current;
+        const isUnchanged =
+          after.length === before.length &&
+          after.every((v, i) => v === before[i]);
+        fireChangeEnd(isUnchanged ? emitted : undefined);
+      } else if (track?.isConnected === true && emitted != null) {
+        // A hidden tree (Activity, or a suspended boundary) keeps its DOM but
+        // detaches its refs, so its committed values cannot be read. It
+        // reports the value the slider emitted. An unmounted slider reports
+        // nothing.
+        fireChangeEnd(emitted);
       }
     },
     [
       isDisabled,
       isHorizontal,
-      isRange,
       values,
       step,
       min,
       max,
-      minStepsBetweenThumbs,
       updateValue,
       fireChangeEnd,
       readModality,
+      valuesRef,
     ],
   );
 
@@ -1745,9 +1782,9 @@ export function Slider({ref, ...props}: SliderProps) {
             isHorizontal ? styles.thumbHorizontal : styles.thumbVertical,
             !isDisabled && styles.thumbHover,
             !isDisabled && draggingThumb === thumbIndex && styles.thumbPressed,
+            isDisabled && styles.thumbDisabled,
             keyboardFocusThumb === thumbIndex &&
               focusOutlineStyles.focusVisible,
-            isDisabled && styles.thumbDisabled,
             hasTouchTargets && styles.thumbHit,
           ),
           undefined,
@@ -1959,6 +1996,7 @@ export function Slider({ref, ...props}: SliderProps) {
                 themeProps('slider-track', {orientation}),
                 stylex.props(
                   styles.track,
+                  isDisabled && styles.trackDisabled,
                   isHorizontal
                     ? styles.trackHorizontal
                     : [styles.trackVertical, rtlStyles.centerInline('0px')],

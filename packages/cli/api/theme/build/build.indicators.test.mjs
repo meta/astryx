@@ -191,6 +191,43 @@ export const childTheme = defineTheme({name: 'child', extends: baseTheme});`,
   });
 
   it.each([
+    ['none', '', {check: 'own'}, false],
+    [
+      'some',
+      `, indicators: {radio: () => 'pkg-radio'}`,
+      {radio: 'pkg-radio', check: 'own'},
+      true,
+    ],
+  ])(
+    'keeps its own over a package base with %s, which it imports only then',
+    async (_, field, expected, importsBase) => {
+      write(
+        'node_modules/pkg-base/package.json',
+        '{"name": "pkg-base", "type": "module", "exports": "./index.js"}',
+      );
+      write(
+        'node_modules/pkg-base/index.js',
+        `import {defineTheme} from '@astryxdesign/core/theme';
+export const baseTheme = defineTheme({name: 'base', tokens: {}${field}});`,
+      );
+      writeComponents('parts.js', {Check: 'own'});
+      writeTheme(
+        'child.ts',
+        `import {baseTheme} from 'pkg-base';
+import {Check} from './parts.js';
+export const childTheme = defineTheme({name: 'child', extends: baseTheme, indicators: {check: Check}});`,
+      );
+      await build('child.ts');
+      expect(indicatorsOf('child')).toEqual(expected);
+      expect(
+        fs
+          .readFileSync(path.join(tmpDir, 'child.js'), 'utf8')
+          .includes('pkg-base'),
+      ).toBe(importsBase);
+    },
+  );
+
+  it.each([
     [
       'defined in the theme file',
       `const Check = () => 'local';

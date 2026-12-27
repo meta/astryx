@@ -39,6 +39,7 @@ import {
   loadProjectContext,
   warnIntegrationIssues,
   selectIntegrationCodemodsFor,
+  checkExtraIntegrationsInstalled,
   runIntegrationCodemodsStep,
   withCodemodOutcomes,
   upgradeAgentDocsVersion,
@@ -702,6 +703,17 @@ export async function run(options = {}, {cwd = process.cwd(), origin} = {}) {
       if (t.optional && !options.codemod) totalOptional++;
       else totalTransforms++;
     }
+  }
+
+  // An --integration package that is not installed stops the run before any
+  // write, with the error the integration load would give after Core wrote.
+  try {
+    await checkExtraIntegrationsInstalled(cwd, options.integration ?? []);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    logger.error(msg);
+    logger.log('Aborted\n');
+    throw new AstryxError(msg, undefined, ERROR_CODES.ERR_INVALID_ARGUMENT);
   }
 
   // A --skip-codemod name that is a likely typo of a codemod of this run, and

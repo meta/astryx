@@ -577,6 +577,26 @@ export async function loadLocalIntegration(packageDir, {fresh = false} = {}) {
 }
 
 /**
+ * An installed integration's directory and parsed package.json. Throws when
+ * the name is not a bare package name, or when the package is not installed
+ * or its package.json does not parse.
+ * @param {string} spec
+ * @param {string} cwd
+ * @returns {{packageDir: string, pkg: Record<string, any>}}
+ */
+export function readInstalledIntegrationPackage(spec, cwd) {
+  const packageDir = resolveInstalledIntegrationDir(spec, cwd);
+  const pkgPath = path.join(packageDir, 'package.json');
+  try {
+    return {packageDir, pkg: JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))};
+  } catch {
+    throw new Error(
+      `Could not find installed integration package "${spec}" at ${pkgPath}. Install it first.`,
+    );
+  }
+}
+
+/**
  * Load configured integrations.
  *
  * @param {string[]} [specs] package names
@@ -597,16 +617,7 @@ export async function loadIntegrations(
     if (!spec || seenSpecs.has(spec)) continue;
     seenSpecs.add(spec);
 
-    const packageDir = resolveInstalledIntegrationDir(spec, cwd);
-    const pkgPath = path.join(packageDir, 'package.json');
-    let pkg;
-    try {
-      pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-    } catch {
-      throw new Error(
-        `Could not find installed integration package "${spec}" at ${pkgPath}. Install it first.`,
-      );
-    }
+    const {packageDir, pkg} = readInstalledIntegrationPackage(spec, cwd);
 
     const packageProviderId = providerIdForPackage(pkg.name ?? spec);
     const manifestFile = resolveManifestPath(packageDir, spec);

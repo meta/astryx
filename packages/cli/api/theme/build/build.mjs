@@ -2762,7 +2762,8 @@ async function checkFamilyRegistries(
 }
 /**
  * Resolve inherited source with exactly the loader's extension precedence.
- * This reads module locations only; icon discovery never executes a second load.
+ * This reads module locations only. Icon discovery loads a package base only to
+ * check whether it has icons.
  * @param {string} specifier
  * @param {string} fromFile
  * @returns {string}
@@ -5245,6 +5246,7 @@ async function themeBuildInternal(
         ? themeSource
         : fs.readFileSync(file, 'utf8'),
     resolveModule: resolveThemeModule,
+    loadModule: loadBuiltThemeModule,
     reservedNames: [...reservedNames(functionEntries), ...componentIconNames],
     functionEntries,
     rawInput: 'extends' in themeDef,
