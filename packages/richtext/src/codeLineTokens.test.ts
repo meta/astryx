@@ -167,6 +167,30 @@ describe('CodeLineTokens', () => {
   });
 
   it.each([
+    ['bash', 'echo hello\n"$cmd" --flag\nls', 5, '"'],
+    [
+      'ts',
+      'const label = name\n`template`;\nrun();',
+      'const label = '.length,
+      '`',
+    ],
+  ])(
+    're-tokenizes all when a new %s opener closes on the next line',
+    (language, text, offset, inserted) => {
+      const lines = new CodeLineTokens(text, language);
+      expectWhole(lines, language);
+      charactersTokenized();
+      expect(lines.replace(offset, 0, inserted)).toBeNull();
+      expect(charactersTokenized()).toBeGreaterThanOrEqual(
+        text.length + inserted.length,
+      );
+      expectWhole(lines, language);
+      expect(lines.replace(offset, inserted.length, '')).toBeNull();
+      expectWhole(lines, language);
+    },
+  );
+
+  it.each([
     ['python', 'value = """closed"""'],
     ['bash', 'echo ${value};'],
     ['sh', 'cat <<-EOF'],

@@ -162,8 +162,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /`(?:[^`\\]|\\.)*`/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /@[\w]+/},
           {type: 'number', regex: /\b0[xX][0-9a-fA-F_]+\b/},
           {type: 'number', regex: /\b0[bB][01_]+\b/},
@@ -183,8 +183,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'punctuation',
         patterns: [
-          {type: 'property', regex: /"(?:[^"\\]|\\.)*"(?=\s*:)/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
+          {type: 'property', regex: /"(?:[^"\\\n]|\\.)*"(?=\s*:)/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
           {type: 'number', regex: /-?\b\d+\.?\d*(?:[eE][+-]?\d+)?\b/},
           {type: 'constant', regex: /\b(true|false|null)\b/},
           // eslint-disable-next-line no-useless-escape
@@ -203,8 +203,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'tag', regex: /<\/[a-zA-Z][\w-]*\s*>/},
           {type: 'tag', regex: /<[a-zA-Z][\w-]*/},
           {type: 'tag', regex: /\/?>/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'attribute', regex: /\b[a-zA-Z_:][\w:.-]*(?=\s*=)/},
           {type: 'operator', regex: /=/},
         ],
@@ -218,8 +218,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'variable', regex: /--[a-zA-Z_-][\w-]*/},
           {
             type: 'number',
@@ -246,11 +246,11 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'string', regex: /"""[\s\S]*?"""/},
           {type: 'string', regex: /'''[\s\S]*?'''/},
-          {type: 'string', regex: /f"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /f'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /f"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /f'(?:[^'\\\n]|\\.)*'/},
           {type: 'comment', regex: /#[^\n]*/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /@[\w.]+/},
           {type: 'number', regex: /\b0[xX][0-9a-fA-F_]+\b/},
           {type: 'number', regex: /\b0[bB][01_]+\b/},
@@ -341,8 +341,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           // A # inside a word, as in a URL fragment, starts no comment.
           {type: 'comment', regex: /(?<!\S)#[^\n]*/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          {type: 'string', regex: /"(?:[^"\\\n]|\\.)*"/},
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /\b(true|false|yes|no|on|off|null|~)\b/i},
           {type: 'variable', regex: /[&*][\w]+/},
           {type: 'type', regex: /!!\w+/},

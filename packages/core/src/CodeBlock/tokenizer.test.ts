@@ -125,6 +125,32 @@ describe('tokenize', () => {
     }
   });
 
+  it('keeps single-line quotes on their own line', () => {
+    const jsx = "<p>Don't worry</p>\n<Button onClick={save}>it's Save</Button>";
+    expect(
+      tokenize(jsx, 'tsx')
+        .flat()
+        .some(token => token.type === 'string'),
+    ).toBe(false);
+
+    const yaml = "description: Don't use this\nname: it's fine\nvalue: 1";
+    const yamlLines = tokenize(yaml, 'yaml');
+    expect(yamlLines.flat().some(token => token.type === 'string')).toBe(false);
+    expect(
+      yamlLines.map(line => line.find(t => t.type === 'property')?.start),
+    ).toEqual([0, 0, 0]);
+
+    const json = '{"a": "x\n"b": 1}';
+    const jsonLines = tokenize(json, 'json');
+    expect(jsonLines.flat().some(token => token.type === 'string')).toBe(false);
+    expect(jsonLines[1][0]).toEqual({type: 'property', start: 0, end: 3});
+
+    const python = 'x = "draft\nprint("ok")';
+    const pythonLines = tokenize(python, 'python');
+    expect(pythonLines[0].some(token => token.type === 'string')).toBe(false);
+    expect(pythonLines[1].some(token => token.type === 'string')).toBe(true);
+  });
+
   it('tokenizes CSS properties', () => {
     const code = 'color: red;';
     const result = tokenize(code, 'css');

@@ -75,12 +75,13 @@ function firstVisible(line: string): string {
 }
 
 /**
- * Whether a line's strings and comments all close on it. Their patterns
- * match line breaks, so an opener left open can run on to a later line.
- * Only a string or comment the tokenizer emitted shields an opener: one that
- * another token swallowed, such as `/*` in the operator `+/*`, still counts
- * as open. Python tries triple quotes first, so `"""` can pair with another
- * line even where its quotes close as single strings on this one.
+ * Whether a line's strings and comments all close on it. Some string and
+ * comment patterns match line breaks, so an opener left open can run on to
+ * a later line. Only a string or comment the tokenizer emitted shields an
+ * opener: one that another token swallowed, such as `/*` in the operator
+ * `+/*`, still counts as open. Python tries triple quotes first, so `"""` can
+ * pair with another line even where its quotes close as single strings on
+ * this one.
  */
 function standsAlone(text: string, tokens: TokenLine, family: Family): boolean {
   if (family === 'python' && /'''|"""/.test(text)) {
@@ -102,8 +103,12 @@ function standsAlone(text: string, tokens: TokenLine, family: Family): boolean {
   return !opener.test(text.slice(position));
 }
 
-/** Token types whose pattern can run past the end of a line. */
-const SPANNING_TYPES = new Set(['string', 'comment', 'variable', 'keyword']);
+/**
+ * Token types that can cross a line break: strings and comments. Shell
+ * variables can cross a line break too, but the line with `${` fails
+ * `standsAlone`, so the block never takes the line-only path.
+ */
+const SPANNING_TYPES = new Set(['string', 'comment']);
 
 /**
  * Whether a line's whole-code tokens can differ from tokens of the line on
@@ -234,10 +239,12 @@ export class CodeLineTokens {
    * A line's tokens as `tokenize` finds them in the whole code. A function
    * name is a name followed by `(` past any whitespace, line breaks
    * included, so when the line ends in a name, the code up to the next
-   * visible character is tokenized with it.
+   * visible character is tokenized with it. If that lookahead closes a
+   * string, the line is tokenized alone so the open delimiter stays visible.
    */
   private tokenizeLine(line: number): TokenLine {
-    let text = this.lines[line];
+    const lineText = this.lines[line];
+    let text = lineText;
     if (NAME_END.test(text)) {
       for (let next = line + 1; next < this.lines.length; next++) {
         const visible = /\S/.exec(this.lines[next]);
@@ -251,7 +258,18 @@ export class CodeLineTokens {
         }
       }
     }
-    return tokenize(text, this.language)[0] ?? [];
+    const tokens = tokenize(text, this.language)[0] ?? [];
+    // A string token that reaches the end of a line whose text ends in a
+    // name cannot close there: the closing delimiter came from the next
+    // line's lookahead character.
+    const closesOnNextLine =
+      text !== lineText &&
+      tokens.some(
+        token => token.type === 'string' && token.end === lineText.length,
+      );
+    return closesOnNextLine
+      ? (tokenize(lineText, this.language)[0] ?? [])
+      : tokens;
   }
 
   private tokenizeAll(text: string): void {
