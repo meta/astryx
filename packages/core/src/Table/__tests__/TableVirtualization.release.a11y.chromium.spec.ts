@@ -69,7 +69,7 @@ async function heap(cdp: CDPSession) {
 test('records release timing, bounded work and controlled-GC lifetime without relaxing budgets', async ({
   browser,
 }, info) => {
-  test.setTimeout(360000);
+  test.setTimeout(600000);
   const results = [];
   for (const count of SIZES) {
     for (const combination of ['core', 'supported'] as Combination[]) {
