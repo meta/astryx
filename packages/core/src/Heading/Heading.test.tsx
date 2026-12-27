@@ -646,3 +646,80 @@ describe('Heading without a valid level', () => {
     warn.mockRestore();
   });
 });
+
+describe('Heading cut by maxLines keeps the start of a one-script label', () => {
+  it.each([
+    {label: 'Quarterly planning overview', dir: 'ltr'},
+    {label: 'סקירת תכנון רבעונית', dir: 'rtl'},
+  ])('"$label" takes dir $dir', ({label, dir}) => {
+    render(
+      <div dir="rtl">
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          {label}
+        </Heading>
+      </div>,
+    );
+    expect(screen.getByRole('heading', {name: label})).toHaveAttribute(
+      'dir',
+      dir,
+    );
+  });
+
+  it('keeps the page direction without maxLines', () => {
+    render(<Heading level={2}>Uncut heading</Heading>);
+    expect(
+      screen.getByRole('heading', {name: 'Uncut heading'}),
+    ).not.toHaveAttribute('dir');
+  });
+
+  it('gives a cut heading with no letter no direction, so a number follows the page', () => {
+    render(
+      <div dir="rtl">
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          {'\u07C1\u07C2\u07C3'}
+        </Heading>
+      </div>,
+    );
+    expect(screen.getByRole('heading')).not.toHaveAttribute('dir');
+  });
+
+  it('keeps the cut direction when a wrapper forwards an unset dir', () => {
+    render(
+      <div dir="rtl">
+        <Heading
+          level={2}
+          maxLines={1}
+          dir={undefined}
+          hasTruncateTooltip={false}>
+          Forwarded heading
+        </Heading>
+      </div>,
+    );
+    expect(
+      screen.getByRole('heading', {name: 'Forwarded heading'}),
+    ).toHaveAttribute('dir', 'ltr');
+  });
+
+  it("lets the caller's dir win, with the caller's alignment", () => {
+    render(
+      <>
+        <Heading level={2} maxLines={1} dir="rtl" hasTruncateTooltip={false}>
+          Caller heading
+        </Heading>
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          Cut heading
+        </Heading>
+        <Heading level={2} maxLines={1} hasTruncateTooltip={false}>
+          <span>Rich heading</span>
+        </Heading>
+      </>,
+    );
+    const caller = screen.getByRole('heading', {name: 'Caller heading'});
+    expect(caller).toHaveAttribute('dir', 'rtl');
+    const rich = screen.getByRole('heading', {name: 'Rich heading'});
+    expect(caller.className).toBe(rich.className);
+    expect(caller.className).not.toBe(
+      screen.getByRole('heading', {name: 'Cut heading'}).className,
+    );
+  });
+});

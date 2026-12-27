@@ -50,7 +50,11 @@ import {
   useTruncationTooltipInterest,
 } from '../Text/TruncationTooltip';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
-import {resolveStyleColor} from '../Text/Text';
+import {
+  cutLabelDirection,
+  cutLabelStyles,
+  resolveStyleColor,
+} from '../Text/Text';
 import type {LayerPlacement} from '../Layer';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -307,6 +311,16 @@ export function Heading({
   // Build inline style for -webkit-line-clamp (dynamic value)
   const inlineStyle = maxLines > 1 ? {WebkitLineClamp: maxLines} : undefined;
 
+  // One line's ellipsis cuts at the element's end. Plain text in one script
+  // takes its own direction, so the cut keeps its start; a label with no
+  // letter takes none. A multi-line clamp
+  // keeps the start on any page. End-aligned text keeps the page's direction:
+  // its own would move it to the other edge. A caller's own dir wins.
+  const cutDirection =
+    maxLines === 1 && justify !== 'end' && props.dir == null
+      ? cutLabelDirection(children).dir
+      : undefined;
+
   return (
     <>
       <Component
@@ -336,6 +350,8 @@ export function Heading({
             // Text wrap
             textWrap && textWrapStyles[textWrap],
             // Justify (text alignment)
+            // The page's alignment, unless the text sets its own.
+            cutDirection != null && cutLabelStyles.pageAlign,
             justify !== 'start' && justifyStyles[justify],
             // Capsize
             hasCapsize && capsizeStyles.enabled,
@@ -349,6 +365,9 @@ export function Heading({
         )}
         {...ariaProps}
         {...props}
+        // After the caller's props, so a forwarded `dir={undefined}` keeps the
+        // cut direction. A caller's own `dir` still wins.
+        dir={props.dir ?? cutDirection}
         onPointerMove={composeEventHandlers(
           tooltipInterest.onPointerMove,
           props.onPointerMove,
