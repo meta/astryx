@@ -370,7 +370,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'keyword', regex: /^---$/m},
           {type: 'keyword', regex: /^\*\*\*$/m},
           {type: 'string', regex: /\*\*(?:[^*]|\*(?!\*))+\*\*/},
-          {type: 'string', regex: /\*(?:[^*])+\*/},
+          // Emphasis has no space inside its stars, so a * bullet is not one.
+          {type: 'string', regex: /\*(?!\s)[^*]+(?<!\s)\*/},
           {type: 'constant', regex: /`[^`]+`/},
           {type: 'function', regex: /\[(?:[^\]])+\]\([^)]+\)/},
           {type: 'comment', regex: /^>\s+.*/m},
