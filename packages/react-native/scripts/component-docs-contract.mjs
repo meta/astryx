@@ -821,6 +821,25 @@ export function webExports() {
   return new Set([...snapshot.core, ...snapshot.lab]);
 }
 
+/** A workspace package's build output: `packages/<name>/dist`, also as reached through `node_modules/@astryxdesign/<name>`. */
+const BUILT_PACKAGE = /[\\/](?:packages|node_modules[\\/]@astryxdesign)[\\/][^\\/]+[\\/]dist(?:[\\/]|$)/;
+
+/**
+ * A program over a web package's `src/index.ts` that never reads a workspace package's build output. CI checks out no
+ * build, so a package import such as `@astryxdesign/core/CodeBlock` resolves there to no file; a local build would
+ * resolve it to `dist` types and give other answers (a `type` re-export read as a type, not as a value).
+ */
+export function webSourceProgram(file, options) {
+  const host = ts.createCompilerHost(options);
+  const fileExists = host.fileExists.bind(host);
+  host.fileExists = name => !BUILT_PACKAGE.test(name) && fileExists(name);
+  if (host.directoryExists) {
+    const directoryExists = host.directoryExists.bind(host);
+    host.directoryExists = name => !BUILT_PACKAGE.test(name) && directoryExists(name);
+  }
+  return ts.createProgram([file], options, host);
+}
+
 /**
  * The capitalised value names `packages/core` and `packages/lab` export, read through the TypeScript checker from their
  * `src/index.ts` beside this package, or null where they are not there (outside the meta/astryx repository).
@@ -830,7 +849,7 @@ export function webExportsFromSources() {
   for (const name of ['core', 'lab']) {
     const file = path.join(PACKAGE_ROOT, '..', name, 'src/index.ts');
     if (!fs.existsSync(file)) return null;
-    const program = ts.createProgram([file], {noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
+    const program = webSourceProgram(file, {noEmit: true, skipLibCheck: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
     const checker = program.getTypeChecker();
     const values = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file))).filter(symbol => {
       const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
@@ -1010,7 +1029,7 @@ export function webPropTypesFromSources(propsByName) {
   for (const pkg of ['lab', 'core']) {
     const file = path.join(PACKAGE_ROOT, '..', pkg, 'src/index.ts');
     if (!fs.existsSync(file)) return null;
-    const program = ts.createProgram([file], {noEmit: true, skipLibCheck: true, strict: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
+    const program = webSourceProgram(file, {noEmit: true, skipLibCheck: true, strict: true, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, types: []});
     const checker = program.getTypeChecker();
     const list = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(file)));
     for (const name of names) {

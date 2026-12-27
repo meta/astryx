@@ -448,7 +448,7 @@ test('a doc says "this library only" exactly where neither core nor lab exports 
   const fromSources = webExportsFromSources();
   if (fromSources) {
     const snapshot = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'scripts/component-docs-web-exports.json'), 'utf8'));
-    assert.deepEqual({core: snapshot.core, lab: snapshot.lab}, fromSources, 'scripts/component-docs-web-exports.json is stale');
+    assert.deepEqual({core: snapshot.core, lab: snapshot.lab}, fromSources, 'scripts/component-docs-web-exports.json is stale: core or lab changed what it exports. In packages/react-native, run `node scripts/component-docs.mjs --update-web-exports` and commit the result.');
   }
   const web = webExports();
   const problems = [];
@@ -492,10 +492,10 @@ test("every prop whose React Native type differs from the web's has a reviewed e
   if (fromSources) {
     const snapshot = webPropTypes();
     const stale = Object.keys(fromSources).filter(name => JSON.stringify(fromSources[name]) !== JSON.stringify(snapshot[name] ?? {}));
-    assert.deepEqual(stale, [], 'scripts/component-docs-web-prop-types.json is stale for these components');
+    assert.deepEqual(stale, [], "scripts/component-docs-web-prop-types.json is stale for these components: core or lab changed a prop type their React Native docs document. In packages/react-native, run `node scripts/component-docs.mjs --update-web-prop-types` and commit the result; it lists any reviewed entry to read again.");
   }
   const list = propsWithOtherTypes(docs.map(({file, doc}) => ({file: path.join(PACKAGE_ROOT, file), doc})));
-  assert.deepEqual(propTypeReviewProblems(list), []);
+  assert.deepEqual(propTypeReviewProblems(list), [], "Each prop below needs a reviewed entry for its current types in scripts/component-docs-prop-types-reviewed.json: read its React Native doc against the web type, then set type, the digest shown, verdict ('fits' or 'rewritten') and reason.");
   // Props a review found, as probes: each is on the list, and an entry for other types, or none, fails.
   const keys = new Map(list.map(item => [item.key, item]));
   for (const key of ['Selector.options', 'MultiSelector.options', 'Banner.collapsible', 'Slider.value', 'SideNav.collapsible', 'DropdownMenu.items', 'LinkProvider.component', 'DateRangeInput.onChange', 'TimeInput.onChange', 'Button.width', 'PowerSearch.onChange', 'OverflowList.overflowRenderer', 'InternationalizationProvider.overrides']) assert.ok(keys.has(key), key);

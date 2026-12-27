@@ -2558,6 +2558,8 @@ jobs:
       js: ${{ steps.js.outputs.applies == 'true' || steps.js.outputs.rn_only == 'true' && steps.js.outputs.touches == 'true' }}
       ios: ${{ steps.ios.outputs.applies == 'true' || steps.ios.outputs.rn_only == 'true' && steps.ios.outputs.touches == 'true' }}
       android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
+      # A core or lab source change: test-react-native then runs the web-snapshot check alone.
+      web_snapshots: ${{ steps.web_snapshots.outputs.touches == 'true' }}
     steps:
       - *check-out-the-scope-action-3
 
@@ -2583,6 +2585,12 @@ jobs:
         uses: ./.test-scope/.github/actions/test-scope
         with:
           paths: '^packages/react-native/platform/(android|common|include|shell)/|^packages/react-native/(package\.json|react-native\.config\.js)$|^\.github/scripts/react-native\.sh$|^\.github/actions/test-scope/'
+
+      - name: Decide whether core or lab source changed
+        id: web_snapshots
+        uses: ./.test-scope/.github/actions/test-scope
+        with:
+          paths: '^packages/(core|lab)/src/'
 
   # Typecheck and Jest for the library and the platform layer, the
   # generated-file, contracts and source checks, the platform layer's Node
@@ -2612,12 +2620,12 @@ jobs:
           exit 1
 
       - name: Skip React Native work outside its scope
-        if: needs.react-native-runner.outputs.js != 'true'
+        if: needs.react-native-runner.outputs.js != 'true' && needs.react-native-runner.outputs.web_snapshots != 'true'
         run: echo "No React Native change in this scope."
 
       - name: Check out the repository
         id: checkout
-        if: needs.react-native-runner.outputs.js == 'true'
+        if: needs.react-native-runner.outputs.js == 'true' || needs.react-native-runner.outputs.web_snapshots == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 2
         continue-on-error: true
@@ -2625,20 +2633,26 @@ jobs:
       - *clear-workspace-after-checkout
       - name: Check out the repository (second try)
         id: checkout_again
-        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        if: (needs.react-native-runner.outputs.js == 'true' || needs.react-native-runner.outputs.web_snapshots == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
-        if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        if: (needs.react-native-runner.outputs.js == 'true' || needs.react-native-runner.outputs.web_snapshots == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Set up Node and pnpm
-        if: needs.react-native-runner.outputs.js == 'true'
+        if: needs.react-native-runner.outputs.js == 'true' || needs.react-native-runner.outputs.web_snapshots == 'true'
         uses: ./.github/actions/setup
+
+      # A core or lab change outside React Native runs only the check that compares React Native's docs with the
+      # web's prop types and exports; it fails with the command that updates the snapshots.
+      - name: Check React Native's copy of the web types
+        if: needs.react-native-runner.outputs.js != 'true' && needs.react-native-runner.outputs.web_snapshots == 'true'
+        run: bash .github/scripts/react-native.sh web-snapshots
 
       - name: Run the React Native JavaScript checks
         if: needs.react-native-runner.outputs.js == 'true'
