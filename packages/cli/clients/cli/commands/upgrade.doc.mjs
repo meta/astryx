@@ -70,7 +70,7 @@ export const doc = {
       flag: '--integration <package>',
       param: 'options.integration',
       description:
-        'Explicit integration specifier (repeatable). Resolved beneath node_modules; absolute paths and `.` or `..` segments are rejected.',
+        'Explicit integration specifier (repeatable). Resolved beneath node_modules; absolute paths and `.` or `..` segments are rejected. When the project is not already up to date, a package that is not installed exits 1 with ERR_INVALID_ARGUMENT before any file changes.',
       default: [],
     },
     {

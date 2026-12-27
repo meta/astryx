@@ -54,7 +54,10 @@ import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -136,7 +139,6 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    pointerEvents: 'none',
   },
   standalone: {
     fontSize: typeScaleVars['--text-body-size'],
@@ -384,6 +386,10 @@ export function Link({
   // document controller once, so the link's output stays a pure function of
   // its props.
   const pressable = usePressFeedback();
+  // A disabled Link runs no caller pointer or mouse handler, as a disabled
+  // Button runs none. Its key handler is passed on below, so other keys still
+  // reach it.
+  const callerProps = withholdCallerHandlers(props, isDisabled);
   const t = useComponentTranslator();
   const newTabLabel = newTabLabelFromProps ?? t('@astryx.link.newTab');
   const LinkComponent = useLinkComponent(as);
@@ -477,7 +483,7 @@ export function Link({
           className,
           style,
         )}
-        {...props}
+        {...callerProps}
         {...reflectedAttributes}
         {...(isDisabled ? disabledButtonProps(props.onKeyDown) : null)}>
         {hostedContent}
@@ -509,7 +515,7 @@ export function Link({
           className,
           style,
         )}
-        {...props}
+        {...callerProps}
         tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
