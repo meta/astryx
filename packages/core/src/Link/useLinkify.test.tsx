@@ -3,7 +3,7 @@
 import {describe, it, expect} from 'vitest';
 import {render} from '@testing-library/react';
 import {renderHook} from '@testing-library/react';
-import {parseInline} from '../Markdown';
+import {parseInline} from '../Markdown/parser';
 import {useLinkify, type UseLinkifyOptions} from './useLinkify';
 
 function renderedLinks(text: string, options?: UseLinkifyOptions) {
