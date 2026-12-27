@@ -64,7 +64,7 @@ export function parseHex(hex: string): RGBA | null {
   };
 }
 
-const CSS_CHANNEL = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?%?';
+const CSS_CHANNEL = '[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:e[+-]?\\d+)?%?';
 const RGB_COMMA_PATTERN = new RegExp(
   `^rgba?\\(\\s*(${CSS_CHANNEL})\\s*,\\s*(${CSS_CHANNEL})\\s*,\\s*(${CSS_CHANNEL})(?:\\s*,\\s*(${CSS_CHANNEL}))?\\s*\\)$`,
   'i',
