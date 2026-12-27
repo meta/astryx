@@ -1589,7 +1589,11 @@ export function Slider({ref, ...props}: SliderProps) {
         emitted = updateValue(thumbIndex, newVal, !toBound);
       });
       if (trackRef.current != null) {
-        fireChangeEnd(valuesRef.current === before ? emitted : undefined);
+        const after = valuesRef.current;
+        const isUnchanged =
+          after.length === before.length &&
+          after.every((v, i) => v === before[i]);
+        fireChangeEnd(isUnchanged ? emitted : undefined);
       } else if (track?.isConnected === true && emitted != null) {
         // A hidden tree (Activity, or a suspended boundary) keeps its DOM but
         // detaches its refs, so its committed values cannot be read. It

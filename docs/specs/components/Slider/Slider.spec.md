@@ -397,7 +397,7 @@ Rejected: keeping ArrowRight as "increase" under RTL; a Tab stop or arrow model 
 
 Rejected: reporting the last value Slider emitted through `onChange`.
 
-Amended 2026-12-26 (**Decider:** `cixzhang`, [review comment](https://github.com/meta/astryx/pull/14429#issuecomment-8114515548)): a keyboard step whose rendered value has not changed right after `onChange` reports the value it emitted, so an owner that updates `value` late receives the step the person took; a rejected keyboard step therefore still reports the emitted value (FR5 gap).
+Amended 2026-12-26 (**Decider:** `cixzhang`, `2026-12-26`): a keyboard step whose rendered value has not changed right after `onChange` reports the value it emitted, so an owner that updates `value` late receives the step the person took; a rejected keyboard step therefore still reports the emitted value (FR5 gap).
 
 ### DEC-4 — Every pointer tracks a thumb like UISlider
 

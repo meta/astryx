@@ -17,6 +17,7 @@ import {
   use,
   useState,
   type ReactNode,
+  useTransition,
 } from 'react';
 import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {render, screen, act, fireEvent, waitFor} from '@testing-library/react';
@@ -1072,6 +1073,112 @@ describe('Slider', () => {
         expect(onChangeEnd).toHaveBeenCalledWith(emitted);
       },
     );
+
+    // A synchronous re-render that keeps the same numbers (a pending flag, a
+    // saving state) gives an inline range a new array, which is no change.
+    it('reports the step a range owner that renders isPending and updates value in a transition takes', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function PendingRangeOwner() {
+        const [value, setValue] = useState<[number, number]>([20, 80]);
+        const [isPending, startPending] = useTransition();
+        return (
+          <>
+            <span>{isPending ? 'pending' : 'idle'}</span>
+            <Slider
+              label="Range"
+              value={[value[0], value[1]]}
+              onChange={(next: [number, number]) =>
+                startPending(() => setValue(next))
+              }
+              onChangeEnd={onChangeEnd}
+            />
+          </>
+        );
+      }
+      render(<PendingRangeOwner />);
+      const [start] = screen.getAllByRole('slider');
+      act(() => {
+        start.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(start).toHaveAttribute('aria-valuenow', '21');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith([21, 80]);
+    });
+
+    it('reports the step a range owner that sets a saving state and updates value after a promise takes', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function SavingRangeOwner() {
+        const [value, setValue] = useState<[number, number]>([20, 80]);
+        const [isSaving, setSaving] = useState(false);
+        return (
+          <>
+            <span>{isSaving ? 'saving' : 'saved'}</span>
+            <Slider
+              label="Range"
+              value={[value[0], value[1]]}
+              onChange={(next: [number, number]) => {
+                setSaving(true);
+                void Promise.resolve().then(() => {
+                  setValue(next);
+                  setSaving(false);
+                });
+              }}
+              onChangeEnd={onChangeEnd}
+            />
+          </>
+        );
+      }
+      render(<SavingRangeOwner />);
+      const [start] = screen.getAllByRole('slider');
+      act(() => {
+        start.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(start).toHaveAttribute('aria-valuenow', '21');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith([21, 80]);
+    });
+
+    it('reports the step a single owner that renders isPending and updates value in a transition takes', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      function PendingOwner() {
+        const [value, setValue] = useState(50);
+        const [isPending, startPending] = useTransition();
+        return (
+          <>
+            <span>{isPending ? 'pending' : 'idle'}</span>
+            <Slider
+              label="Volume"
+              value={value}
+              onChange={(next: number) => startPending(() => setValue(next))}
+              onChangeEnd={onChangeEnd}
+            />
+          </>
+        );
+      }
+      render(<PendingOwner />);
+      const slider = screen.getByRole('slider');
+      act(() => {
+        slider.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(slider).toHaveAttribute('aria-valuenow', '51');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      expect(onChangeEnd).toHaveBeenCalledWith(51);
+    });
 
     it.each([
       [
