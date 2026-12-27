@@ -141,31 +141,30 @@ export type ModulateParams = Record<ModulateParamName, number>;
 /** One override level: parameter names to values. Unknown names throw. */
 export type ParamLevel = Readonly<Record<string, unknown>>;
 
-const PARAM_NAMES = Object.keys(PARAMS) as ModulateParamName[];
-
-function isParamName(k: string): k is ModulateParamName {
-  return Object.prototype.hasOwnProperty.call(PARAMS, k);
-}
-
 /**
- * Merges parameter levels over the declared defaults. Later levels win
- * (set, then glyph, then theme). Values are clamped to the declared range.
+ * Merges parameter levels over the defaults of one parameter table. Later
+ * levels win (set, then glyph, then theme). Values are clamped to the
+ * declared range. `what` names the transform in the error for an unknown name.
  */
-export function resolveParams(
-  ...levels: Array<ParamLevel | null | undefined>
-): ModulateParams {
+export function resolveTable<K extends string>(
+  table: Readonly<Record<K, ParamSpec>>,
+  what: string,
+  levels: ReadonlyArray<ParamLevel | null | undefined>,
+): Record<K, number> {
+  const isName = (k: string): k is K =>
+    Object.prototype.hasOwnProperty.call(table, k);
   const out = Object.fromEntries(
-    PARAM_NAMES.map(k => [k, PARAMS[k].default]),
-  ) as ModulateParams;
+    (Object.keys(table) as K[]).map(k => [k, table[k].default]),
+  ) as Record<K, number>;
   for (const level of levels) {
     if (!level) {
       continue;
     }
     Object.keys(level).forEach(k => {
-      if (!isParamName(k)) {
-        throw new Error('unknown weight-modulation parameter: ' + k);
+      if (!isName(k)) {
+        throw new Error('unknown ' + what + ' parameter: ' + k);
       }
-      const spec = PARAMS[k];
+      const spec = table[k];
       const v = level[k];
       if (typeof v !== 'number' || !isFinite(v)) {
         throw new TypeError(k + ' must be a finite number');
@@ -174,6 +173,13 @@ export function resolveParams(
     });
   }
   return out;
+}
+
+/** Merges weight-modulation parameter levels over the declared defaults. */
+export function resolveParams(
+  ...levels: Array<ParamLevel | null | undefined>
+): ModulateParams {
+  return resolveTable(PARAMS, 'weight-modulation', levels);
 }
 
 /** Delta per side for a weight, from the declared stroke rate. */
@@ -425,7 +431,7 @@ function same(a: Point, b: Point): boolean {
 }
 
 /** SVG arc endpoint to centre parameterisation (SVG 1.1 F.6.5). */
-function arcCenter(p0: Point, s: ArcSegment): Point | null {
+export function arcCenter(p0: Point, s: ArcSegment): Point | null {
   const a = s.arc;
   const phi = (a.rot * Math.PI) / 180;
   const cos = Math.cos(phi);
@@ -436,7 +442,7 @@ function arcCenter(p0: Point, s: ArcSegment): Point | null {
   const y1 = -sin * dx + cos * dy;
   let rx = a.rx;
   let ry = a.ry;
-  if (rx < 1e-9 || ry < 1e-9) {
+  if (rx < 1e-9 || ry < 1e-9 || (!x1 && !y1)) {
     return null;
   }
   const lam = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
@@ -628,6 +634,7 @@ export interface Contour {
   hole: boolean;
   avgWidth: number;
   factor: number;
+  smallestArc: number;
   startMove?: Point;
   round?: RoundPart;
   /** The round part this contour moves with. */
@@ -726,7 +733,12 @@ export function prepare(
         const hole = sgn < 0 === area < 0;
         const avgWidth = perim > 0 ? (2 * Math.abs(area)) / perim : 0;
         const factor = hole ? P.holeFactor : P.outerFactor;
-        return {segs, sgn, hole, avgWidth, factor};
+        const smallestArc = Math.min(
+          ...segs.map(s =>
+            s.kind === 'A' ? Math.min(s.arc.rx, s.arc.ry) : Infinity,
+          ),
+        );
+        return {segs, sgn, hole, avgWidth, factor, smallestArc};
       });
       const out: PreparedPath = {rule: p.rule, segs: p.segs, contours};
       if (p.role !== undefined) {
@@ -1107,6 +1119,26 @@ function lockToFrame(pt: Point, mv: Point, P: ModulateParams): Point {
   return out;
 }
 
+/**
+ * Whether a straight side cuts so far inside the circle through its ends that
+ * the contour is not round. The ends alone do not show it: the corners of a
+ * rectangle are all equally far from its centre.
+ */
+function hasFlatSide(
+  segs: Segment[],
+  radiusAt: (pt: Point) => number,
+  maxDip: number,
+): boolean {
+  const isFlat = (a: Point, b: Point): boolean => {
+    const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    return (radiusAt(a) + radiusAt(b)) / 2 - radiusAt(middle) > maxDip;
+  };
+  return (
+    isFlat(segs[segs.length - 1].end, segs[0].end) ||
+    segs.some(s => (s.kind === 'L' || s.kind === 'Z') && isFlat(s.p0, s.end))
+  );
+}
+
 // Round parts: centre and radius of each round contour, and the contours
 // inside it, which move with it.
 function findRoundParts(prepared: Prepared): void {
@@ -1126,9 +1158,13 @@ function findRoundParts(prepared: Prepared): void {
     const ys = pts.map(q => q[1]);
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
     const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-    const rs = pts.map(q => Math.hypot(q[0] - cx, q[1] - cy));
-    const r = rs.reduce((a, b) => a + b, 0) / rs.length;
-    if (r < 0.5 || rs.some(x => Math.abs(x - r) > tol * r)) {
+    const radiusAt = (q: Point): number => Math.hypot(q[0] - cx, q[1] - cy);
+    const r = pts.reduce((sum, q) => sum + radiusAt(q), 0) / pts.length;
+    if (
+      r < 0.5 ||
+      pts.some(q => Math.abs(radiusAt(q) - r) > tol * r) ||
+      hasFlatSide(c.segs, radiusAt, tol * r)
+    ) {
       return;
     }
     // Does it grow (its points move away from the centre) for a heavier weight?
@@ -1194,6 +1230,163 @@ function roundShift(
     }
   });
   return out;
+}
+
+/** How far two lengths of a small arc may differ for a corner between tangent sides, SVG units. */
+const TANGENT_EPS = 0.02;
+/** The widest turn of a small arc, in radians. A wider one is a line end. */
+const MAX_CORNER_TURN = (170 * Math.PI) / 180;
+
+/** An arc with this radius is a straight line at icon size. */
+const STRAIGHT_RADIUS = 1000;
+
+function drawnIndices(segs: Segment[]): number[] {
+  return segs.flatMap((s, i) =>
+    i === 0 || (s.kind === 'Z' && same(s.p0, s.end)) ? [] : [i],
+  );
+}
+
+/** The moves, per unit delta, of a corner whose arc is smaller than the offset. */
+function smallCornerMoves(
+  before: Segment,
+  arc: ArcSegment,
+  after: Segment,
+  c: Contour,
+  delta: number,
+  miterCap: number,
+): {start: Point; end: Point; r: number} | null {
+  const offset = Math.abs(c.factor * delta);
+  const r = arc.arc.rx;
+  const isSmall = (s: Segment): boolean =>
+    s.kind === 'A' && Math.min(s.arc.rx, s.arc.ry) < offset;
+  const a = endTangent(before);
+  const b = startTangent(after);
+  if (
+    r !== arc.arc.ry ||
+    !isSmall(arc) ||
+    isSmall(before) ||
+    isSmall(after) ||
+    before.sliver ||
+    after.sliver ||
+    !a ||
+    !b
+  ) {
+    return null;
+  }
+  const sin = a[0] * b[1] - a[1] * b[0];
+  const turn = Math.atan2(sin, a[0] * b[0] + a[1] * b[1]);
+  if (
+    Math.abs(sin) < 1e-3 ||
+    Math.abs(turn) > MAX_CORNER_TURN ||
+    turn > 0 !== arc.arc.sweep > 0
+  ) {
+    return null;
+  }
+  // The sides, extended, meet `toTip` past the start of the arc.
+  const chord = sub(arc.end, arc.p0);
+  const toTip = (chord[0] * b[1] - chord[1] * b[0]) / sin;
+  const fromTip = (a[0] * chord[1] - a[1] * chord[0]) / sin;
+  const tan = Math.tan(Math.abs(turn) / 2);
+  if (
+    Math.abs(toTip - r * tan) > TANGENT_EPS ||
+    Math.abs(fromTip - r * tan) > TANGENT_EPS
+  ) {
+    return null;
+  }
+  // The new radius and the miter cap reach the plain offset where the radius
+  // equals it, so a corner that gets sharp does not jump there.
+  const share = r / offset;
+  const grows = (arc.mv?.r ?? 0) * delta > 0;
+  const radius = grows ? 2 * r : 0;
+  const na = normal(a, c.sgn);
+  const nb = normal(b, c.sgn);
+  const full = miterMove(na, nb, Infinity);
+  const capped = miterMove(na, nb, miterCap);
+  const tip = ([0, 1] as const).map(
+    i => (capped[i] + (full[i] - capped[i]) * share) * c.factor,
+  );
+  const along = (d: Point, k: number): Point => [
+    tip[0] + (d[0] * k) / delta,
+    tip[1] + (d[1] * k) / delta,
+  ];
+  return {
+    start: along(a, toTip - radius * tan),
+    end: along(b, radius * tan - fromTip),
+    r: (radius - r) / delta,
+  };
+}
+
+/**
+ * The segments of a contour with the moves for one delta. The offset of an arc
+ * is an arc only while its radius is larger than the offset. A smaller one
+ * would fold over, so it becomes the sharp corner of its two sides.
+ */
+function segmentsFor(c: Contour, delta: number, P: ModulateParams): Segment[] {
+  if (!delta || c.smallestArc >= Math.abs(c.factor * delta)) {
+    return c.segs;
+  }
+  const draw = drawnIndices(c.segs);
+  const n = draw.length;
+  const last = c.segs[draw[n - 1]];
+  if (n < 3 || !same(last.end, c.segs[0].end)) {
+    return c.segs;
+  }
+  const segs = c.segs.map((s): Segment => ({
+    ...s,
+    mv: s.mv && {...s.mv},
+    mvFree: s.mvFree && {...s.mvFree},
+  }));
+  const moveStart = (k: number, m: Point): void => {
+    const before = segs[draw[(k + n - 1) % n]];
+    const after = segs[draw[k % n]];
+    (['mv', 'mvFree'] as const).forEach(key => {
+      const from = before[key];
+      const to = after[key];
+      if (!from || !to) {
+        return;
+      }
+      const old = (before.mvFree ?? from).end;
+      const shift = (h: Point): Point => [
+        h[0] - old[0] + m[0],
+        h[1] - old[1] + m[1],
+      ];
+      if (before.kind === 'C' && from.c2) {
+        from.c2 = shift(from.c2);
+      }
+      if (after.kind === 'C' && to.c1) {
+        to.c1 = shift(to.c1);
+      }
+      from.end = key === 'mv' ? lockIf(P, before.end, m) : m;
+      const first = segs[0][key];
+      if (k % n === 0 && first) {
+        first.end = from.end;
+      }
+    });
+  };
+  draw.forEach((index, k) => {
+    const s = c.segs[index];
+    if (s.kind !== 'A') {
+      return;
+    }
+    const moves = smallCornerMoves(
+      c.segs[draw[(k + n - 1) % n]],
+      s,
+      c.segs[draw[(k + 1) % n]],
+      c,
+      delta,
+      P.miterCap,
+    );
+    if (moves) {
+      moveStart(k, moves.start);
+      moveStart(k + 1, moves.end);
+      [segs[index].mv, segs[index].mvFree].forEach(mv => {
+        if (mv) {
+          mv.r = moves.r;
+        }
+      });
+    }
+  });
+  return segs;
 }
 
 // ------------------------------------------------------------------ apply
@@ -1287,11 +1480,12 @@ export function apply(prepared: Prepared, delta: number): ExactPath[] {
               ? [pt[0] + m[0] * delta + sh[0], pt[1] + m[1] * delta + sh[1]]
               : [pt[0] + sh[0], pt[1] + sh[1]]
         : mvFramed;
-      c.segs.forEach((s0, si) => {
+      const segs = segmentsFor(c, delta, P);
+      segs.forEach((s0, si) => {
         // The frame lock holds frame points for heavier weights only: lighter drawings pull away from the frame.
         const s: Segment =
           (sh || delta < 0) && s0.mvFree ? {...s0, mv: s0.mvFree} : s0;
-        const next = sh ? null : c.segs[si + 1];
+        const next = sh ? null : segs[si + 1];
         const frameLockHere = P.frameLock && !sh;
         const U = s.letter.toUpperCase();
         const rel = s.letter !== U;
@@ -1380,6 +1574,11 @@ export function apply(prepared: Prepared, delta: number): ExactPath[] {
                 s.end[0] + (e0[0] - s.end[0]) * t,
                 s.end[1] + (e0[1] - s.end[1]) * t,
               ];
+            }
+            // An arc that still leaves the frame, such as a small corner with both ends on one frame edge, is drawn straight.
+            if (!s.arc.large && !arcInside(start, s.arc, dr, e, lo, hi)) {
+              dr = STRAIGHT_RADIUS;
+              e = e0;
             }
           }
           put(s.letter, [

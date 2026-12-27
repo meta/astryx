@@ -94,6 +94,7 @@ import {
 } from '../../internal/sheetTitle';
 import {useAccessibilityFocus} from '../../internal/a11y';
 import {OverMaterialContext} from '../../internal/overMaterial';
+import {PageScrollCleared} from '../../internal/pageScrollCleared';
 import {useDismissedReport} from '../../internal/dismissedReport';
 import {SheetFooterRow} from './footerRow';
 
@@ -388,144 +389,149 @@ export function NativeBottomSheet({
           style={[fits ? {maxHeight: budget} : styles.native.fill, base.style]}>
           {/* The sheet hosts its own layers: the platform presents it above the app's LayerProvider, so a picker, menu or
               tooltip opened inside it (a Typeahead's results, a Selector's list) would otherwise draw behind the sheet. */}
-          {/* While open it is the topmost layer: a toast raised on the page under it shows here. */}
+          {/* While open it is the topmost layer: a toast raised on the page under it shows here. Nothing in it scrolls
+              the page under it (PageScrollCleared). */}
           <PresentedLayerContext.Provider value={open && !isRetained}>
             <AnchorSettleContext.Provider value={anchorSettle.source}>
-              <LayerProvider toast={sheetToast}>
-                <OverMaterialContext.Provider value>
-                  <SurfaceContent
-                    inset={padding ?? DIALOG_CONTAINER_INSET}
-                    surface={styles.panel.cover.backgroundColor}>
-                    {/* The grabber strip: the system draws the grabber; the sheet's name is a heading over it. */}
-                    <View
-                      style={styles.native.strip}
-                      {...(hasName
-                        ? {
-                            accessible: true,
-                            accessibilityRole: 'header' as const,
-                            accessibilityLabel: label,
-                          }
-                        : {accessible: false})}
-                      {...(id !== undefined ? {testID: `${id}-name`} : null)}
-                    />
-                    {hasClose ? (
-                      <SheetCloseButton
-                        onPress={requestClose}
-                        inset={closeInset}
-                        isDrawn={isCloseDrawn}
-                        {...(id !== undefined ? {testID: `${id}-close`} : null)}
-                      />
-                    ) : null}
-                    {hasClose && isCloseDrawn ? (
+              <PageScrollCleared>
+                <LayerProvider toast={sheetToast}>
+                  <OverMaterialContext.Provider value>
+                    <SurfaceContent
+                      inset={padding ?? DIALOG_CONTAINER_INSET}
+                      surface={styles.panel.cover.backgroundColor}>
+                      {/* The grabber strip: the system draws the grabber; the sheet's name is a heading over it. */}
                       <View
-                        style={{
-                          height: closeClearance(
-                            closeInset,
-                            styles.native.strip.height,
-                            padding !== undefined
-                              ? spaceValue(a, padding)
-                              : a.tokens.space.s4,
-                            closeSize,
-                          ),
-                        }}
-                      />
-                    ) : null}
-                    {header !== undefined && header !== null ? (
-                      <View
-                        style={
-                          padding !== undefined
-                            ? {
-                                paddingHorizontal: spaceValue(a, padding),
-                                paddingTop: spaceValue(a, padding),
-                              }
-                            : styles.body.header
-                        }
-                        {...(id !== undefined
-                          ? {testID: `${id}-header`}
-                          : null)}>
-                        {header}
-                      </View>
-                    ) : null}
-                    {bodyLayout === 'fixed' && !fits ? (
-                      // Content that scrolls itself (a windowed list): no ScrollView around it, a body filling the sheet.
-                      <View
-                        style={[
-                          styles.body.fill,
-                          contentPadding,
-                          {
-                            paddingBottom:
-                              (padding !== undefined
-                                ? spaceValue(a, padding)
-                                : a.tokens.space.s4) +
-                              (hasFooter ? 0 : insets.bottom),
-                          },
-                        ]}
-                        collapsable={false}>
-                        <SheetOwnTitleContext.Provider value={false}>
-                          <SheetTitleReportContext.Provider
-                            value={ownsTitle ? reportTitle : null}>
-                            {children}
-                          </SheetTitleReportContext.Provider>
-                        </SheetOwnTitleContext.Provider>
-                      </View>
-                    ) : (
-                      <ScrollView
-                        style={fits ? styles.body.hug : styles.body.fill}
-                        automaticallyAdjustKeyboardInsets={!fits}
-                        keyboardShouldPersistTaps="handled"
-                        {...(fits
+                        style={styles.native.strip}
+                        {...(hasName
                           ? {
-                              onLayout: onViewportLayout,
-                              onContentSizeChange: onContentSize,
+                              accessible: true,
+                              accessibilityRole: 'header' as const,
+                              accessibilityLabel: label,
                             }
-                          : null)}
-                        contentContainerStyle={[
-                          contentPadding,
-                          !fits && styles.body.grow,
-                          {
-                            paddingBottom:
-                              (padding !== undefined
+                          : {accessible: false})}
+                        {...(id !== undefined ? {testID: `${id}-name`} : null)}
+                      />
+                      {hasClose ? (
+                        <SheetCloseButton
+                          onPress={requestClose}
+                          inset={closeInset}
+                          isDrawn={isCloseDrawn}
+                          {...(id !== undefined
+                            ? {testID: `${id}-close`}
+                            : null)}
+                        />
+                      ) : null}
+                      {hasClose && isCloseDrawn ? (
+                        <View
+                          style={{
+                            height: closeClearance(
+                              closeInset,
+                              styles.native.strip.height,
+                              padding !== undefined
                                 ? spaceValue(a, padding)
-                                : a.tokens.space.s4) +
-                              (hasFooter ? 0 : insets.bottom),
-                          },
-                        ]}>
-                        <SheetOwnTitleContext.Provider value={false}>
-                          <SheetTitleReportContext.Provider
-                            value={ownsTitle ? reportTitle : null}>
-                            {children}
-                          </SheetTitleReportContext.Provider>
-                        </SheetOwnTitleContext.Provider>
-                      </ScrollView>
-                    )}
-                    {hasFooter ? (
-                      // The footer rides the keyboard: the accessory pads by the keyboard's overlap (the sheet's mode: an iPhone
-                      // sheet UIKit does not lift counts the keyboard's height; a lifted hug sheet nothing) or, at rest, the bottom
-                      // inset; the footer keeps its own spacing. Its chrome report has no sink: a sheet's footer is not the screen's.
-                      <ChromeInsetReportProvider report={null}>
-                        <KeyboardOverlapModeProvider
-                          mode={nativeSheetKeyboardOverlapMode(fits)}>
-                          <KeyboardAccessoryView
-                            {...(id !== undefined
-                              ? {id: `${id}-footer-dock`}
-                              : null)}>
-                            <View
-                              style={[
-                                styles.body.footer,
-                                {paddingBottom: a.tokens.space.s3},
-                              ]}
+                                : a.tokens.space.s4,
+                              closeSize,
+                            ),
+                          }}
+                        />
+                      ) : null}
+                      {header !== undefined && header !== null ? (
+                        <View
+                          style={
+                            padding !== undefined
+                              ? {
+                                  paddingHorizontal: spaceValue(a, padding),
+                                  paddingTop: spaceValue(a, padding),
+                                }
+                              : styles.body.header
+                          }
+                          {...(id !== undefined
+                            ? {testID: `${id}-header`}
+                            : null)}>
+                          {header}
+                        </View>
+                      ) : null}
+                      {bodyLayout === 'fixed' && !fits ? (
+                        // Content that scrolls itself (a windowed list): no ScrollView around it, a body filling the sheet.
+                        <View
+                          style={[
+                            styles.body.fill,
+                            contentPadding,
+                            {
+                              paddingBottom:
+                                (padding !== undefined
+                                  ? spaceValue(a, padding)
+                                  : a.tokens.space.s4) +
+                                (hasFooter ? 0 : insets.bottom),
+                            },
+                          ]}
+                          collapsable={false}>
+                          <SheetOwnTitleContext.Provider value={false}>
+                            <SheetTitleReportContext.Provider
+                              value={ownsTitle ? reportTitle : null}>
+                              {children}
+                            </SheetTitleReportContext.Provider>
+                          </SheetOwnTitleContext.Provider>
+                        </View>
+                      ) : (
+                        <ScrollView
+                          style={fits ? styles.body.hug : styles.body.fill}
+                          automaticallyAdjustKeyboardInsets={!fits}
+                          keyboardShouldPersistTaps="handled"
+                          {...(fits
+                            ? {
+                                onLayout: onViewportLayout,
+                                onContentSizeChange: onContentSize,
+                              }
+                            : null)}
+                          contentContainerStyle={[
+                            contentPadding,
+                            !fits && styles.body.grow,
+                            {
+                              paddingBottom:
+                                (padding !== undefined
+                                  ? spaceValue(a, padding)
+                                  : a.tokens.space.s4) +
+                                (hasFooter ? 0 : insets.bottom),
+                            },
+                          ]}>
+                          <SheetOwnTitleContext.Provider value={false}>
+                            <SheetTitleReportContext.Provider
+                              value={ownsTitle ? reportTitle : null}>
+                              {children}
+                            </SheetTitleReportContext.Provider>
+                          </SheetOwnTitleContext.Provider>
+                        </ScrollView>
+                      )}
+                      {hasFooter ? (
+                        // The footer rides the keyboard: the accessory pads by the keyboard's overlap (the sheet's mode: an iPhone
+                        // sheet UIKit does not lift counts the keyboard's height; a lifted hug sheet nothing) or, at rest, the bottom
+                        // inset; the footer keeps its own spacing. Its chrome report has no sink: a sheet's footer is not the screen's.
+                        <ChromeInsetReportProvider report={null}>
+                          <KeyboardOverlapModeProvider
+                            mode={nativeSheetKeyboardOverlapMode(fits)}>
+                            <KeyboardAccessoryView
                               {...(id !== undefined
-                                ? {testID: `${id}-footer`}
+                                ? {id: `${id}-footer-dock`}
                                 : null)}>
-                              <SheetFooterRow>{footer}</SheetFooterRow>
-                            </View>
-                          </KeyboardAccessoryView>
-                        </KeyboardOverlapModeProvider>
-                      </ChromeInsetReportProvider>
-                    ) : null}
-                  </SurfaceContent>
-                </OverMaterialContext.Provider>
-              </LayerProvider>
+                              <View
+                                style={[
+                                  styles.body.footer,
+                                  {paddingBottom: a.tokens.space.s3},
+                                ]}
+                                {...(id !== undefined
+                                  ? {testID: `${id}-footer`}
+                                  : null)}>
+                                <SheetFooterRow>{footer}</SheetFooterRow>
+                              </View>
+                            </KeyboardAccessoryView>
+                          </KeyboardOverlapModeProvider>
+                        </ChromeInsetReportProvider>
+                      ) : null}
+                    </SurfaceContent>
+                  </OverMaterialContext.Provider>
+                </LayerProvider>
+              </PageScrollCleared>
             </AnchorSettleContext.Provider>
           </PresentedLayerContext.Provider>
         </View>

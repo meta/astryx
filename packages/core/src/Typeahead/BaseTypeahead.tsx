@@ -8,7 +8,8 @@
  * @output Exports BaseTypeahead. Empty feedback belongs to the current
  *   settled query. Focus bootstraps a replaced search source. A source shows
  *   partial lists through context.update, and later lists only append. A
- *   dismissed popup stays closed while pending work settles
+ *   dismissed popup stays closed while pending work settles. A show asked for
+ *   during a press on the field runs after the release
  * @position Core implementation; used by Typeahead and Tokenizer
  *
  * Pure combobox engine: input, search, keyboard navigation, dropdown.
@@ -81,6 +82,7 @@ import type {SearchContext, SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {deepActiveElement} from '../utils/flatTree';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -91,6 +93,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Typeahead/BaseTypeahead.generated';
 import {textEntryTraitAttributes} from '../Field/textEntryTraits';
+import {subscribeInput} from '../utils/inputStream';
 
 registerEnglishFallback(english);
 // =============================================================================
@@ -152,6 +155,14 @@ export interface BaseTypeaheadHandle {
   open(): void;
   /** Closes the menu. */
   close(): void;
+  /**
+   * Sets the typed text and reports it through `onChangeQuery`. It does not
+   * change the selection or move focus. A focused, enabled field searches the
+   * text at once; otherwise the next focus searches it. Called from
+   * `onChange`, it sets the text that stays after the pick in place of the
+   * empty text.
+   */
+  setQuery(text: string): void;
 }
 
 export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
@@ -253,7 +264,16 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
   hasAutoFocus?: boolean;
 
   /**
-   * Query change callback (for logging/external use).
+   * The typed text the input starts with. Read once, when the input mounts;
+   * the first focus searches it. Change the text later with
+   * `handleRef.setQuery`. A field that mounts with a selected value starts
+   * empty.
+   */
+  defaultQuery?: string;
+
+  /**
+   * Query change callback. Reports each change to the typed text: typing, a
+   * pick that empties it, and `handleRef.setQuery`.
    */
   onChangeQuery?: (query: string) => void;
 
@@ -582,6 +602,24 @@ function startsWithRows<T extends SearchableItem>(
 }
 
 /**
+ * Runs `onChange` for a pick. Returns the text a `setQuery` call in it set,
+ * or null when it set none.
+ */
+function runPick<T>(
+  onChange: (item: T) => void,
+  item: T,
+  pickQueryRef: {current: string | null | undefined},
+): string | null | undefined {
+  pickQueryRef.current = null;
+  try {
+    onChange(item);
+    return pickQueryRef.current;
+  } finally {
+    pickQueryRef.current = undefined;
+  }
+}
+
+/**
  * A query that has been typed but is still shorter than the caller's
  * threshold. An empty query is not "below the minimum" — it is the
  * untouched state, and `hasEntriesOnFocus` owns what happens there.
@@ -629,6 +667,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   isDisabled = false,
   isFocusableDisabled = false,
   hasAutoFocus = false,
+  defaultQuery,
   onChangeQuery,
   onOpenChange,
   menu,
@@ -692,12 +731,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // live region, so highlight/result changes were previously silent.
   const announce = useAnnounce();
 
-  // A Core owner can mount the input holding text. It is read once: a later
-  // change waits for the next mount. A field that mounts with a selected value
-  // (Typeahead's token) reads none.
+  // The caller's `defaultQuery`, or else a Core owner's opening text, is read
+  // once: a later change waits for the next mount. A field that mounts with a
+  // selected value (Typeahead's token) reads none.
   const openingQueryFromContext = use(OpeningQueryContext);
   const [openingQuery] = useState(
-    () => (value == null && openingQueryFromContext) || '',
+    () => (value == null && (defaultQuery ?? openingQueryFromContext)) || '',
   );
   const [query, setQuery] = useState(openingQuery);
   // Keep the rows and their query together. A new answer can be queued
@@ -872,10 +911,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     onLoadingChangeRef.current?.(next);
   }, []);
 
-  // Track active pointer to defer popover.show() past click events, so a
-  // list that opens during a press starts its outside-press watch after that
-  // press ends and never judges it.
-  const pointerActiveRef = useRef(false);
+  // A list that opens during a press on the field waits for the release. Its
+  // outside-press watch then never judges that press.
+  const pressRef = useRef<{
+    isShowPending: boolean;
+    unsubscribe: () => void;
+  } | null>(null);
+  const showFrameRef = useRef<number | null>(null);
 
   // Whether the input was ALREADY the active element the moment the current
   // click gesture began, captured at pointerdown -- before the browser's own
@@ -931,6 +973,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // The opening query waits for the first open, as text typed just before a
   // dismissal does.
   const droppedQueryRef = useRef<string | null>(openingQuery || null);
+  // True while a pick runs the caller's `onChange`. A `setQuery` call in that
+  // window sets the text the pick leaves, instead of the empty text.
+  // `undefined` outside a pick; `null` during one until `setQuery` sets text.
+  const pickQueryRef = useRef<string | null | undefined>(undefined);
 
   // The previous source is remembered in state, not a ref, so a render React
   // discards cannot consume the comparison without its state updates.
@@ -1008,7 +1054,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [searchSource, setLoading]);
 
   // True from the moment the list is asked to open until it closes, including
-  // a show deferred past the active click, so committed values that change in
+  // a show that waits for the press's release, so committed values that change in
   // the same event that opened the list still reload it.
   const isShowingRef = useRef(false);
 
@@ -1164,8 +1210,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   useIsomorphicLayoutEffect(() => {
     hideListRef.current = hideList;
   });
-  // Show the layer, deferring past the active click if a pointer is down
-  // (see pointerActiveRef).
+  // Show the layer, or during a press on the field, after its release (see
+  // pressRef).
   // Read at show time, so a search or bootstrap that settles after the field
   // became disabled does not open the list.
   const isDisabledRef = useRef(isDisabled);
@@ -1197,21 +1243,67 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       return;
     }
     isShowingRef.current = true;
-    if (pointerActiveRef.current) {
-      document.addEventListener(
-        'click',
-        () =>
-          requestAnimationFrame(() => {
-            if (!isDisabledRef.current) {
-              popover.show();
-            }
-          }),
-        {once: true},
-      );
+    if (pressRef.current != null) {
+      pressRef.current.isShowPending = true;
     } else {
       popover.show();
     }
   }, [popover]);
+
+  const trackPress = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      pressRef.current?.unsubscribe();
+      const view = event.currentTarget.ownerDocument.defaultView ?? window;
+      const {pointerId} = event;
+      const end = (isReleased: boolean) => {
+        const press = pressRef.current;
+        if (press !== thisPress) {
+          return;
+        }
+        press.unsubscribe();
+        pressRef.current = null;
+        if (!press.isShowPending) {
+          return;
+        }
+        if (!isReleased) {
+          isShowingRef.current = false;
+          return;
+        }
+        if (showFrameRef.current != null) {
+          cancelAnimationFrame(showFrameRef.current);
+        }
+        showFrameRef.current = requestAnimationFrame(() => {
+          showFrameRef.current = null;
+          if (
+            isShowingRef.current &&
+            !isDisabledRef.current &&
+            !isDialogMenuRef.current
+          ) {
+            popover.show();
+          }
+        });
+      };
+      const stopRelease = subscribeInput(view, 'pointerup', released => {
+        if (released.pointerId === pointerId) {
+          end(true);
+        }
+      });
+      const stopCancel = subscribeInput(view, 'pointercancel', cancelled => {
+        if (cancelled.pointerId === pointerId) {
+          end(false);
+        }
+      });
+      const thisPress = {
+        isShowPending: false,
+        unsubscribe: () => {
+          stopRelease();
+          stopCancel();
+        },
+      };
+      pressRef.current = thisPress;
+    },
+    [popover],
+  );
 
   // Set up anchor on the provided anchorRef or fall back to the input itself
   useEffect(() => {
@@ -1603,8 +1695,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [committedChoicesKey]);
 
   // Handle query change
+  // `isIdle`: text set on a field without focus, or a disabled one. It shows,
+  // drops the rows for the old text, abandons its search and closes an open
+  // list; the next open searches it, as text a dismissal left.
   const handleQueryChange = useCallback(
-    (newQuery: string) => {
+    (newQuery: string, isIdle = false) => {
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
       setQuery(newQuery);
@@ -1624,6 +1719,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // close the menu — showing the empty state for a query that was never
       // searched would report "no results" that nobody looked for.
       if (
+        isIdle ||
         (newQuery.length === 0 && !hasEntriesOnFocus) ||
         isBelowMinQueryLength(newQuery, minQueryLength)
       ) {
@@ -1632,7 +1728,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // A query too short to search can still carry entries derived from
         // the text itself. `hasSearched` stays false either way, so the menu
         // never reports "no results" for a query nobody looked for.
-        const derived = __queryEntries?.(newQuery, []) ?? [];
+        const derived = (!isIdle && __queryEntries?.(newQuery, [])) || [];
         resultsGenRef.current = searchGenRef.current;
         replaceResults(derived, derived.length, newQuery);
         setHeldHeight(null);
@@ -1643,6 +1739,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // the field spins forever. Backspacing below the threshold on a remote
         // source is the everyday way to hit that.
         setLoading(false);
+        if (isIdle) {
+          droppedQueryRef.current = newQuery || null;
+          hideList();
+          return;
+        }
         // Clear any lingering result-count / no-results announcement.
         announce('');
         if (derived.length > 0) {
@@ -1746,10 +1847,15 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         ]);
         isFocusListKeptRef.current = true;
         openRequestedRef.current = false;
-        onChange(item);
+        const keptQuery = runPick(onChange, item, pickQueryRef);
         openRequestedRef.current = false;
         setHighlightedIndex(nextIndex);
         inputRef.current?.focus();
+        // The list stays open on a focused field, so text set during the pick
+        // is searched at once.
+        if (keptQuery != null && keptQuery !== '') {
+          handleQueryChange(keptQuery);
+        }
         return;
       }
       keptFocusListPicksRef.current = null;
@@ -1763,16 +1869,19 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // A caller that opens the menu from `onChange` (to switch it to a
       // dialog, say) keeps it open through the pick, so it does not flicker.
       openRequestedRef.current = false;
-      onChange(item);
+      const keptQuery = runPick(onChange, item, pickQueryRef) ?? '';
       const keepsMenuOpen = openRequestedRef.current;
       openRequestedRef.current = false;
-      setQuery('');
-      queryRef.current = '';
-      // The pick empties the input, which is a change to the query like any
-      // typed one. A query that was already empty (a pick from the focus list)
-      // did not change.
-      if (query !== '') {
-        onChangeQuery?.('');
+      setQuery(keptQuery);
+      queryRef.current = keptQuery;
+      // Text set during the pick waits for the next open, as text a
+      // dismissal left.
+      droppedQueryRef.current = keptQuery || null;
+      // The pick empties the input, or sets the text the caller kept. That is
+      // a change to the query like a typed one. A query that is the same as
+      // before (a pick from the focus list) did not change.
+      if (query !== keptQuery) {
+        onChangeQuery?.(keptQuery);
       }
       replaceResults([]);
       setHeldHeight(null);
@@ -1797,6 +1906,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       isLoading,
       isDialogMenu,
       onChange,
+      handleQueryChange,
       onChangeQuery,
       query,
       popover,
@@ -2197,8 +2307,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       close() {
         popover.hide();
       },
+      // A focused, enabled field takes the text as typed text.
+      setQuery: (text: string) => {
+        const input = inputRef.current;
+        if (pickQueryRef.current !== undefined) {
+          pickQueryRef.current = text;
+        } else if (text !== queryRef.current) {
+          handleQueryChange(
+            text,
+            isDisabled || deepActiveElement(input?.ownerDocument) !== input,
+          );
+        }
+      },
     }),
-    [popover, pressedOpenerRef],
+    [popover, pressedOpenerRef, isDisabled, handleQueryChange],
   );
 
   const handledOpenRequestRef = useRef(openRequest);
@@ -2320,8 +2442,8 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
     [openingQuery],
   );
 
-  // Unmount: clear the pending debounce and cancel in-flight work, and stop
-  // announcing for a field that is gone. A flag rather than a generation bump,
+  // Unmount: clear the pending debounce, cancel in-flight work and a press's
+  // pending show, and stop announcing for a field that is gone. A flag rather than a generation bump,
   // so StrictMode's simulated unmount keeps a search or bootstrap started
   // during mount.
   useEffect(() => {
@@ -2332,6 +2454,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         clearTimeout(searchTimeoutRef.current);
       }
       prevSearchSourceRef.current.cancel?.();
+      pressRef.current?.unsubscribe();
+      pressRef.current = null;
+      if (showFrameRef.current != null) {
+        cancelAnimationFrame(showFrameRef.current);
+        showFrameRef.current = null;
+      }
     };
   }, []);
 
@@ -2479,20 +2607,14 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         tabIndex={resolvedInputTabIndex}
         value={query}
         onChange={handleInputChange}
-        onPointerDown={composeEventHandlers(() => {
+        onPointerDown={composeEventHandlers(event => {
           // Captured before the browser's own default action moves focus
           // onto the input as part of this same pointerdown — see
           // wasAlreadyFocusedRef above.
           wasAlreadyFocusedRef.current =
-            document.activeElement === inputRef.current;
-          pointerActiveRef.current = true;
-          document.addEventListener(
-            'click',
-            () => {
-              pointerActiveRef.current = false;
-            },
-            {once: true},
-          );
+            event.currentTarget.ownerDocument.activeElement ===
+            event.currentTarget;
+          trackPress(event);
         }, onPointerDownProp)}
         onFocus={composeEventHandlers(handleFocus, onFocusProp)}
         onClick={composeEventHandlers(handleClick, onClickProp)}

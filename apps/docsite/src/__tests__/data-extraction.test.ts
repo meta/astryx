@@ -261,6 +261,7 @@ describe('componentRegistry', () => {
         'RichTextEditor',
         'RichTextEditorAutoLinkPlugin',
         'RichTextEditorLinkPopoverPlugin',
+        'RichTextEditorSelectionToolbar',
         'RichTextEditorTablePlugin',
         'RichTextEditorToolbar',
         'RichTextView',

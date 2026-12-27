@@ -396,6 +396,30 @@ export const PinBothEdges: Story = {
 };
 
 /**
+ * Column dividers between pinned columns: each pinned cell draws its own
+ * divider, so a scrolled cell never shows through the line.
+ */
+export const PinnedColumnDividers: Story = {
+  render: () => {
+    const sticky = useTableStickyColumns<Employee>({
+      startKeys: ['name', 'email'],
+    });
+    return (
+      <div style={{maxWidth: 720}}>
+        <Table
+          aria-label="Employees with column dividers"
+          data={employees}
+          columns={columns}
+          idKey="id"
+          dividers="grid"
+          plugins={{stickyColumns: sticky}}
+        />
+      </div>
+    );
+  },
+};
+
+/**
  * Sticky columns composed with column resize. Resizing a pinned column keeps it
  * pinned; the plugin order (sticky after resize) ensures the sticky inline
  * offset wins over the resize handle's inline width.

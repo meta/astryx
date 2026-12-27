@@ -7,7 +7,9 @@
  * @output Tests that spaced text breaks only at spaces, hyphens never break,
  *   Chinese, Japanese and Thai text breaks at word boundaries for the locale,
  *   a Latin word inside unspaced text stays whole, and a platform without
- *   word segmentation breaks only unspaced text between characters
+ *   word segmentation breaks only unspaced text between characters: between
+ *   grapheme clusters when Core's splitter has a grapheme segmenter, else
+ *   between code points
  * @position Colocated test for internal/wordSegments.ts
  */
 
@@ -98,8 +100,8 @@ describe('breakUnits (FR6)', () => {
   });
 
   describe('without word segmentation', () => {
-    // A platform without Intl word segmentation; the module's grapheme
-    // segmenter was made when it loaded.
+    // A platform without Intl word segmentation. Core's grapheme segmenter
+    // was made when its module loaded, so it still splits graphemes.
     function stubWithoutSegmenter() {
       vi.stubGlobal('Intl', {});
     }
@@ -116,6 +118,36 @@ describe('breakUnits (FR6)', () => {
         'growth',
       ]);
       expect(texts('iPhone用', 'ja')).toEqual(['iPhone', '用']);
+    });
+
+    it('keeps a base character and its combining mark together', () => {
+      stubWithoutSegmenter();
+      // か and the combining voiced mark U+3099 are one character, が.
+      expect(texts('か\u3099き', 'ja')).toEqual(['か\u3099', 'き']);
+    });
+  });
+
+  describe('without Intl.Segmenter at all', () => {
+    // Core's splitter captures its segmenter when it loads, so each case
+    // loads a fresh copy of both modules under the stub.
+    async function loadWithoutSegmenter() {
+      vi.resetModules();
+      vi.stubGlobal('Intl', {});
+      return import('./wordSegments');
+    }
+
+    afterEach(() => {
+      vi.resetModules();
+    });
+
+    it('breaks unspaced text between code points', async () => {
+      const fallback = await loadWithoutSegmenter();
+      const pieces = (text: string) =>
+        fallback.breakUnits(text, 'ja').map(unit => unit.text);
+      expect(pieces('製品')).toEqual(['製', '品']);
+      // With no grapheme segmenter, the combining mark is its own piece.
+      expect(pieces('か\u3099き')).toEqual(['か', '\u3099', 'き']);
+      expect(pieces('iPhone用')).toEqual(['iPhone', '用']);
     });
   });
 });
