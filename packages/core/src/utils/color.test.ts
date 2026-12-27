@@ -111,7 +111,9 @@ describe('parseRgb', () => {
     expect(parseRgb('rgb(10 20 30 /)')).toBeNull();
     expect(parseRgb('rgb(10, 20, 30,)')).toBeNull();
     expect(parseRgb('rgb(1., 2, 3)')).toBeNull();
-    expect(parseRgb(`rgb(${'1'.repeat(200)} ${'2'.repeat(200)} ${'3'.repeat(200)}!`)).toBeNull();
+    expect(
+      parseRgb(`rgb(${'1'.repeat(200)} ${'2'.repeat(200)} ${'3'.repeat(200)}!`),
+    ).toBeNull();
   });
 
   it('accepts valid CSS Color 4 edge forms', () => {
