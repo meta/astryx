@@ -58,11 +58,14 @@ const wrapperStyles = stylex.create({
 
 /**
  * Focus that lands under a stuck header or footer scrolls until the focused
- * element sits clear of it. Browsers bring focus into view but do not know
- * that the section covers part of it. Only a section that is stuck, away
- * from its own place at the Table's edge, counts.
+ * element sits clear of it and of its offset. Browsers bring focus into view
+ * but do not know that the section covers part of it. Only a section that is
+ * stuck, away from its own place at the Table's edge, counts.
  */
-function keepClearOfStuckSections(event: FocusEvent<HTMLDivElement>): void {
+function keepClearOfStuckSections(
+  event: FocusEvent<HTMLDivElement>,
+  sections: TableStickySections,
+): void {
   const target = event.target as HTMLElement;
   const region = event.currentTarget;
   const table = region.querySelector('table');
@@ -76,9 +79,13 @@ function keepClearOfStuckSections(event: FocusEvent<HTMLDivElement>): void {
   const head = table.tHead?.getBoundingClientRect();
   const foot = table.tFoot?.getBoundingClientRect();
   const headMargin =
-    head != null && head.top > tableBox.top + 0.5 ? head.height : 0;
+    head != null && head.top > tableBox.top + 0.5
+      ? head.height + sections.headerOffset
+      : 0;
   const footMargin =
-    foot != null && foot.bottom < tableBox.bottom - 0.5 ? foot.height : 0;
+    foot != null && foot.bottom < tableBox.bottom - 0.5
+      ? foot.height + sections.footerOffset
+      : 0;
   if (headMargin === 0 && footMargin === 0) {
     return;
   }
@@ -131,7 +138,7 @@ export function useTableStickySections<
             ...props.htmlProps,
             onFocus: (event: FocusEvent<HTMLDivElement>) => {
               onFocus?.(event);
-              keepClearOfStuckSections(event);
+              keepClearOfStuckSections(event, sections);
             },
           },
           xstyle: [...props.xstyle, wrapperStyles.isolated],

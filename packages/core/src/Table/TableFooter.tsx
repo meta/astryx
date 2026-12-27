@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 'use client';
+import {scrollHostMarker} from '../Layout/scrollHost.stylex';
 import type React from 'react';
 import type {ReactNode} from 'react';
 import {use} from 'react';
@@ -36,8 +37,14 @@ const stickyFooterStyles = stylex.create({
     backgroundSize: `100% ${borderVars['--border-width']}`,
     backgroundRepeat: 'no-repeat',
   },
-  offset: (offset: number) => ({
-    bottom: `calc(${offset}px - var(--_container-bleed-block-end, 0px))`,
+  // Inside a padded host that scrolls itself, the footer sticks inside the
+  // host's padding, so the section moves back by that padding to the host's edge.
+  offset: (offset: string, bledOffset: string) => ({
+    bottom: {
+      default: offset,
+      [stylex.when.ancestor('[data-astryx-scroll-host]', scrollHostMarker)]:
+        bledOffset,
+    },
   }),
 });
 
@@ -58,7 +65,10 @@ export function TableFooter({
         stylex.props(
           sticky?.isFooterSticky === true && stickyFooterStyles.section,
           sticky?.isFooterSticky === true &&
-            stickyFooterStyles.offset(sticky.footerOffset),
+            stickyFooterStyles.offset(
+              `${sticky.footerOffset}px`,
+              `calc(${sticky.footerOffset}px - var(--container-padding-block-end, 0px))`,
+            ),
           xstyle,
         ),
         className,

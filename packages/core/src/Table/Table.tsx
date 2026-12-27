@@ -140,11 +140,13 @@ export interface TableProps<
   /**
    * Whether the Table keeps its own scroll area for wide columns. By default
    * wide columns scroll inside the Table, and its rows scroll with the page or
-   * pane around it. `false` makes the Table no scroll container on either
-   * axis: it adds no scroll area or tab stop, and the page or a scrolling pane
-   * around it scrolls its rows and its columns. In both cases the header and a
-   * TableFooter stick to the nearest scroll container. With `false` a rows
-   * capability has no viewport of its own, so every row renders.
+   * pane around it; with useTableStickySections, a Stack, flex or grid layout
+   * that gives the Table less height than its rows need also makes it scroll
+   * them. `false` makes the Table no scroll container on either axis: it adds
+   * no scroll area or tab stop, and the page or a scrolling pane around it
+   * scrolls its rows and its columns, so a wide Table's sticky header stays
+   * stuck to that scroller in every browser. With `false` a rows capability
+   * has no viewport of its own, so every row renders.
    * @default true
    */
   isScrollable?: boolean;
@@ -282,10 +284,14 @@ function TableScrollWrapper({
   const sticky = use(TableStickySectionsContext);
   const isScrollable = tableName?.isScrollable !== false;
   const hasBlockViewport = isScrollable && runtime?.isBlockViewport === true;
-  // Both axes are requested, but each scrolls only while it overflows; until
-  // then the region clips, so the header sticks to the scroller around it.
+  const hasStickySection =
+    sticky?.isHeaderSticky === true || sticky?.isFooterSticky === true;
+  // With sticky sections the Table also scrolls its rows when a layout
+  // squeezes it. Each axis scrolls only while it overflows; until then the
+  // region clips, so the header sticks to the scroller around it.
+  const squeezes = isScrollable && hasStickySection && !hasBlockViewport;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
-    axis: 'both',
+    axis: hasBlockViewport || squeezes ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
     overscroll: 'contain',
   });
@@ -348,9 +354,8 @@ function TableScrollWrapper({
         // theme restyles through the focus-outline tokens.
         focusOutlineStyles.focusVisible,
         scrollWrapperStyles.focusRingInset,
-        hasBlockViewport
-          ? scrollWrapperStyles.blockViewport
-          : scrollWrapperStyles.squeezable,
+        hasBlockViewport && scrollWrapperStyles.blockViewport,
+        squeezes && scrollWrapperStyles.squeezable,
         scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),
@@ -360,14 +365,16 @@ function TableScrollWrapper({
   });
 
   // At its block ends the region hands wheel scrolling on to the page.
-  viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
+  if (hasBlockViewport || squeezes) {
+    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
+  }
   // While only the columns scroll, a clipped block axis leaves the region no
   // block scroll container in browsers that keep `clip` beside `auto`
   // (Chromium), so a stuck header and footer stick to the scroller around
   // the Table. Other browsers compute it as `hidden`, and the sections stay
   // in flow there.
   if (
-    (sticky?.isHeaderSticky === true || sticky?.isFooterSticky === true) &&
+    hasStickySection &&
     state.inline.isScrollable &&
     !state.block.isScrollable
   ) {

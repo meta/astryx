@@ -261,3 +261,30 @@ test('inside a dialog, focus under the stuck header still scrolls clear of it', 
   );
   expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
 });
+
+test('focus walking up the rows lands clear of a stuck header and its offset', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-under-app-toolbar',
+    'Sticky services under a toolbar',
+  );
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  const buttons = table.getByRole('button');
+  await buttons.nth((await buttons.count()) - 1).focus();
+  for (let step = 0; step < 15; step++) {
+    await page.keyboard.press('Shift+Tab');
+    const {top, headerBottom} = await page.evaluate(() => {
+      const focused = document.activeElement as HTMLElement;
+      const header = focused.closest('table')?.tHead;
+      return {
+        top: focused.getBoundingClientRect().top,
+        headerBottom: header?.getBoundingClientRect().bottom ?? 0,
+      };
+    });
+    expect(top).toBeGreaterThanOrEqual(headerBottom - 1);
+  }
+});

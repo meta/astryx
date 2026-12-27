@@ -273,13 +273,7 @@ export const docs = {
       type: 'boolean',
       default: 'true',
       description:
-        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table, and its rows scroll inside it when a Stack, flex or grid layout gives it less height than its rows need (a Table with three or more rows keeps at least 96px); otherwise the rows scroll with the page or pane around it. false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers stick only with useTableStickySections.',
-    },
-    {
-      name: 'accessibility',
-      type: 'TableAccessibilityModule | null',
-      description:
-        "The table's accessibility mode. tableAccessibilityGrid makes a flat data table one grid: the body rows share one Tab stop, and the arrow keys move between rows and into a row's controls. A grid needs an aria-label or aria-labelledby and an idKey that gives every row a unique key. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. The module does nothing, and the table stays native, in children mode, without unique keys, with tree rows, row expansion, grouped rows, row windowing or a role of your own. Changing the module to another mode or runtime remounts the table.",
+        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it; with useTableStickySections, a Stack, flex or grid layout that gives the Table less height than its rows need also makes it scroll them (a Table with three or more rows keeps at least 96px). false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table whose sticky header must stay stuck to the page or pane in Safari and Firefox. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers and footers stick only with useTableStickySections.',
     },
     {
       name: 'rowIndexStart',

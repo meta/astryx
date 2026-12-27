@@ -92,14 +92,14 @@ describe('useTableStickySections', () => {
     render(<DataTable />);
     expect(cssDeclarationsOf(thead())).toContain('position: sticky');
     expect(thead().getAttribute('style') ?? '').toMatch(
-      /calc\(0px - var\(--_container-bleed-block-start, 0px\)\)/,
+      /calc\(0px - var\(--container-padding-block-start, 0px\)\)/,
     );
   });
 
   it('applies the header offset in pixels', () => {
     render(<DataTable headerOffset={48} />);
     expect(thead().getAttribute('style') ?? '').toMatch(
-      /calc\(48px - var\(--_container-bleed-block-start, 0px\)\)/,
+      /calc\(48px - var\(--container-padding-block-start, 0px\)\)/,
     );
   });
 
@@ -116,7 +116,7 @@ describe('useTableStickySections', () => {
     render(<PartsTable isFooterSticky footerOffset={8} />);
     expect(cssDeclarationsOf(tfoot())).toContain('position: sticky');
     expect(tfoot().getAttribute('style') ?? '').toMatch(
-      /calc\(8px - var\(--_container-bleed-block-end, 0px\)\)/,
+      /calc\(8px - var\(--container-padding-block-end, 0px\)\)/,
     );
   });
 

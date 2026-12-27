@@ -631,7 +631,10 @@ function createGridController() {
     row.focus();
   }
 
-  /** How many rows a Page key moves: the rows that fit on screen, at least one. */
+  /**
+   * How many rows a Page key moves: the rows that fit on screen, less a stuck
+   * header and footer, at least one.
+   */
   function pageSize(
     order: HTMLTableRowElement[],
     from: number,
@@ -653,7 +656,21 @@ function createGridController() {
         bottom = Math.min(bottom, rect.bottom);
       }
     }
-    const visible = Math.max(0, bottom - top);
+    let stuck = 0;
+    const table = row.closest('table');
+    for (const [section, edge] of [
+      [table?.tHead, 'top'],
+      [table?.tFoot, 'bottom'],
+    ] as const) {
+      const style = section == null ? null : view?.getComputedStyle(section);
+      if (section != null && style?.position === 'sticky') {
+        // The section's height plus its offset from the scroller's edge.
+        stuck +=
+          section.getBoundingClientRect().height +
+          Math.max(0, parseFloat(style[edge]) || 0);
+      }
+    }
+    const visible = Math.max(0, bottom - top - stuck);
     let used = 0;
     let count = 0;
     for (let i = from + step; i >= 0 && i < order.length; i += step) {

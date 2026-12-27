@@ -344,8 +344,9 @@ export const PlainPane: StoryObj = {
 
 /**
  * 4. In `<ScrollableArea axis="both">`, wide columns with
- * `isScrollable={false}`: the area scrolls both ways, and the header sticks to
- * its top.
+ * `isScrollable={false}`: the area scrolls both ways. A default Table in
+ * `axis="both"` has a known, separate width bug, which this story does not
+ * cover.
  */
 export const ScrollableAreaBothUnscrolled: StoryObj = {
   render: () => (
@@ -598,10 +599,13 @@ export const StickyUnderAppToolbar: StoryObj = {
   },
 };
 
-/** The plugin in an AppShell with `height="auto"`: the app bar stays above. */
+/**
+ * The plugin in an AppShell with `height="auto"`: the app bar stays above,
+ * and `headerOffset` keeps the header below it.
+ */
 export const StickyInAppShellAuto: StoryObj = {
   render: function StickyInAppShellAutoStory() {
-    const sticky = useTableStickySections<Service>();
+    const sticky = useTableStickySections<Service>({headerOffset: 48});
     return (
       <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
         <Heading level={2}>Services</Heading>
