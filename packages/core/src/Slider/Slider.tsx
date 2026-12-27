@@ -1085,7 +1085,7 @@ export function Slider({ref, ...props}: SliderProps) {
       from: ReadonlyArray<number> = values,
     ) => {
       if (isDisabled) {
-        return;
+        return undefined;
       }
       // Home, End, and a pointer that selects `max` skip snapping.
       // The step grid starts at `min`, so `max` can fall between steps.
@@ -1118,9 +1118,10 @@ export function Slider({ref, ...props}: SliderProps) {
         currentValues[1] = clamp(currentValues[1], min, max);
 
         (onChange as SliderRangeProps['onChange'])?.(currentValues);
-      } else {
-        (onChange as SliderSingleProps['onChange'])?.(clamped);
+        return currentValues;
       }
+      (onChange as SliderSingleProps['onChange'])?.(clamped);
+      return [clamped];
     },
     [
       isDisabled,
@@ -1137,10 +1138,12 @@ export function Slider({ref, ...props}: SliderProps) {
   const onChangeEndRef = useCommittedRef(onChangeEnd);
 
   const fireChangeEnd = useCallback(
-    (newValues?: number[]) => {
+    (newValues?: ReadonlyArray<number>) => {
       const currentValues = newValues ?? valuesRef.current;
       const cb = onChangeEndRef.current;
-      if (isRange) {
+      // The committed values decide the shape: an owner can answer onChange by
+      // switching between a single and a range slider.
+      if (currentValues.length > 1) {
         (cb as SliderRangeProps['onChangeEnd'])?.(
           currentValues as unknown as [number, number],
         );
@@ -1148,7 +1151,7 @@ export function Slider({ref, ...props}: SliderProps) {
         (cb as SliderSingleProps['onChangeEnd'])?.(currentValues[0]);
       }
     },
-    [isRange, onChangeEndRef, valuesRef],
+    [onChangeEndRef, valuesRef],
   );
 
   // Pointer handlers
@@ -1574,48 +1577,42 @@ export function Slider({ref, ...props}: SliderProps) {
 
       e.preventDefault();
       const toBound = e.key === 'Home' || e.key === 'End';
-      const clamped = clamp(
-        toBound ? newVal : snapToStep(newVal, min, step),
-        min,
-        max,
-      );
-      updateValue(thumbIndex, newVal, !toBound);
-
-      // Compute exact post-update values so onChangeEnd reports the correct
-      // value even before React batches the state update.
-      if (isRange) {
-        const newValues = [...values] as [number, number];
-        newValues[thumbIndex] = clamped;
-        if (thumbIndex === 0) {
-          newValues[0] = Math.min(
-            newValues[0],
-            siblingLimit(newValues, 0, minStepsBetweenThumbs, step),
-          );
-        } else {
-          newValues[1] = Math.max(
-            newValues[1],
-            siblingLimit(newValues, 1, minStepsBetweenThumbs, step),
-          );
-        }
-        newValues[0] = clamp(newValues[0], min, max);
-        newValues[1] = clamp(newValues[1], min, max);
-        fireChangeEnd(newValues);
-      } else {
-        fireChangeEnd([clamped]);
+      // The owner renders the step first, so onChangeEnd carries the value
+      // the owner rendered, after any clamp or snap. A rendered value that
+      // has not changed may still change later (a transition, a promise),
+      // so then the step reports the value it emitted.
+      const track = trackRef.current;
+      const before = valuesRef.current;
+      let emitted: ReadonlyArray<number> | undefined;
+      // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the owner must render the step before onChangeEnd reads it
+      flushSync(() => {
+        emitted = updateValue(thumbIndex, newVal, !toBound);
+      });
+      if (trackRef.current != null) {
+        const after = valuesRef.current;
+        const isUnchanged =
+          after.length === before.length &&
+          after.every((v, i) => v === before[i]);
+        fireChangeEnd(isUnchanged ? emitted : undefined);
+      } else if (track?.isConnected === true && emitted != null) {
+        // A hidden tree (Activity, or a suspended boundary) keeps its DOM but
+        // detaches its refs, so its committed values cannot be read. It
+        // reports the value the slider emitted. An unmounted slider reports
+        // nothing.
+        fireChangeEnd(emitted);
       }
     },
     [
       isDisabled,
       isHorizontal,
-      isRange,
       values,
       step,
       min,
       max,
-      minStepsBetweenThumbs,
       updateValue,
       fireChangeEnd,
       readModality,
+      valuesRef,
     ],
   );
 
