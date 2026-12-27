@@ -137,13 +137,14 @@ export interface TableProps<
    */
   virtualization?: BaseTableProps<T>['virtualization'];
   /**
-   * Makes the Table scroll its own rows inside the height its parent's layout
-   * gives it (a flex or grid child, or a parent with a definite height), so a
-   * toolbar or pager beside it stays in view. Its header (and a footer) stick
-   * to the Table's own scroll area while the rows scroll under them. Without a
-   * definite height from its parent, the Table grows with its rows, as
-   * without this prop.
-   * @default false
+   * Whether the Table keeps its own scroll area for wide columns. By default
+   * wide columns scroll inside the Table, and its rows scroll with the page or
+   * pane around it. `false` makes the Table no scroll container on either
+   * axis: it adds no scroll area or tab stop, and the page or a scrolling pane
+   * around it scrolls its rows and its columns. In both cases the header and a
+   * TableFooter stick to the nearest scroll container. With `false` a rows
+   * capability has no viewport of its own, so every row renders.
+   * @default true
    */
   isScrollable?: boolean;
 }
@@ -189,6 +190,20 @@ const scrollWrapperStyles = stylex.create({
   base: {
     overflowX: 'auto',
     WebkitOverflowScrolling: 'touch',
+  },
+  unscrolled: {
+    overflow: 'visible',
+  },
+  // A flex or grid layout that squeezes the Table below its rows' height
+  // makes the region scroll them. The floor keeps the Table usable beside
+  // content that cannot shrink; a block parent never squeezes it.
+  squeezable: {
+    minHeight: '96px',
+  },
+  // The header and pinned cells stack inside the Table, so a shell's bar and
+  // an app's own layers keep their place above it.
+  isolated: {
+    isolation: 'isolate',
   },
   containerBleed: {
     marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
@@ -263,10 +278,12 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const isScrollable = tableName?.isScrollable === true;
-  const hasBlockViewport = isScrollable || runtime?.isBlockViewport === true;
+  const isScrollable = tableName?.isScrollable !== false;
+  const hasBlockViewport = isScrollable && runtime?.isBlockViewport === true;
+  // Both axes are requested, but each scrolls only while it overflows; until
+  // then the region clips, so the header sticks to the scroller around it.
   const {getViewportProps, getContentProps, state} = useScrollableArea({
-    axis: hasBlockViewport ? 'both' : 'inline',
+    axis: 'both',
     keyboardAccess: {owner: 'content'},
     overscroll: 'contain',
   });
@@ -281,6 +298,37 @@ function TableScrollWrapper({
     () => mergeRefs(ref, runtime?.setViewport),
     [ref, runtime?.setViewport],
   );
+  if (!isScrollable) {
+    // No scroll container on either axis: the scroller around the Table owns
+    // both, and the header sticks to it.
+    return (
+      <div
+        {...restHtmlProps}
+        data-container-corner=""
+        onFocus={(event: React.FocusEvent<HTMLDivElement>) => {
+          restHtmlProps.onFocus?.(event);
+          keepClearOfStuckHeader(event);
+        }}
+        ref={wrapperRef}
+        {...mergeProps(
+          themeProps('table-scroll-wrapper'),
+          stylex.props(
+            scrollWrapperStyles.unscrolled,
+            scrollWrapperStyles.containerBleed,
+            scrollWrapperStyles.isolated,
+            ...(pluginStyles ?? []),
+          ),
+          pluginClassName,
+          pluginStyle,
+        )}>
+        <div style={CONTENT_STYLE}>
+          {beforeTable}
+          {children}
+          {afterTable}
+        </div>
+      </div>
+    );
+  }
   const viewportProps = getViewportProps<HTMLDivElement>({
     role: 'group',
     'aria-label': label,
@@ -303,11 +351,14 @@ function TableScrollWrapper({
       stylex.props(
         scrollWrapperStyles.base,
         scrollWrapperStyles.containerBleed,
+        scrollWrapperStyles.isolated,
         // A tab stop once the table scrolls inline: the shared ring, which a
         // theme restyles through the focus-outline tokens.
         focusOutlineStyles.focusVisible,
         scrollWrapperStyles.focusRingInset,
-        hasBlockViewport && scrollWrapperStyles.blockViewport,
+        hasBlockViewport
+          ? scrollWrapperStyles.blockViewport
+          : scrollWrapperStyles.squeezable,
         scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),
@@ -316,9 +367,8 @@ function TableScrollWrapper({
     ),
   });
 
-  if (hasBlockViewport) {
-    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
-  }
+  // At its block ends the region hands wheel scrolling on to the page.
+  viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   return (
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
@@ -345,8 +395,7 @@ function keepClearOfStuckHeader(event: React.FocusEvent<HTMLDivElement>): void {
   const owner = target.closest('thead, tfoot, dialog, [popover]');
   if (table && target !== region && owner?.contains(region) !== false) {
     const {style} = target;
-    // The header sticks below the offset a shell or an app's toolbar sets.
-    style.scrollMarginTop = `calc(${table.tHead?.offsetHeight ?? 0}px + var(--astryx-sticky-offset, 0px))`;
+    style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
     style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
     target.scrollIntoView({block: 'nearest', inline: 'nearest'});
     style.scrollMarginTop = style.scrollMarginBottom = '';

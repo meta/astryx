@@ -118,8 +118,8 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// The Header section sticks to the nearest scroller (TableHeader), so each
-// cell takes an opaque surface. Under collapsed borders a stuck cell's
+// With a scroll container the Header section sticks to it (TableHeader), so
+// each cell takes an opaque surface. Under collapsed borders a stuck cell's
 // border stays behind with the grid, so an inset shadow on the cell's own
 // surface draws the divider. The border keeps its width, so the layout does
 // not move. A pinned cell draws no second divider.

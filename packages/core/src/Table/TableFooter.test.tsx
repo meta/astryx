@@ -62,7 +62,7 @@ function cssDeclarationsOf(el: Element): string[] {
 }
 
 describe('TableFooter', () => {
-  it('adds no role or inline style, and sticks to the nearest scroller', () => {
+  it('adds no role or inline style, and sticks to the nearest scroll container', () => {
     render(<InTable />);
     const footer = screen.getByTestId('footer');
     expect(footer.tagName).toBe('TFOOT');

@@ -14,7 +14,7 @@ export interface TableFooterProps extends BaseProps<HTMLTableSectionElement> {
   children: ReactNode;
 }
 
-// The footer sticks to the nearest scroller's block-end edge, on an
+// The footer sticks to the nearest scroll container's block-end edge, on an
 // opaque surface above the body rows. Its top divider is a line in its own
 // background, since a collapsed border stays behind with the grid.
 const stickyFooterStyles = stylex.create({

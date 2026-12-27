@@ -13,13 +13,12 @@ export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
   children: ReactNode;
 }
 
-// Every header row sticks as one Header section to the nearest scroller, on
-// top of the body rows and pinned body cells, below the offset an AppShell's
-// header or an app's own sticky toolbar sets. A scroll region resets it.
+// Every header row sticks as one Header section to the nearest scroll
+// container, on top of the body rows and pinned body cells.
 const stickyHeaderStyles = stylex.create({
   section: {
     position: 'sticky',
-    top: 'var(--astryx-sticky-offset, 0px)',
+    top: 0,
     zIndex: 3,
   },
 });

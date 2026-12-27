@@ -63,7 +63,7 @@ function cssDeclarationsOf(el: Element): string[] {
 }
 
 describe('TableHeader', () => {
-  it('adds no role or inline style, and sticks to the nearest scroller', () => {
+  it('adds no role or inline style, and sticks to the nearest scroll container', () => {
     render(<InTable />);
     const header = screen.getByTestId('header');
     expect(header.tagName).toBe('THEAD');
@@ -72,7 +72,7 @@ describe('TableHeader', () => {
     expect(header.classList[0]).toBe('astryx-table-header');
     const declarations = cssDeclarationsOf(header);
     expect(declarations).toContain('position: sticky');
-    expect(declarations).toContain('top: var(--astryx-sticky-offset,0px)');
+    expect(declarations).toContain('top: 0px');
     expect(screen.getAllByRole('rowgroup')).toContain(header);
   });
 

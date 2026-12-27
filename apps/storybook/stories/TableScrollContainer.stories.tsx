@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState, type CSSProperties} from 'react';
+import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -14,13 +14,14 @@ import {
   useTableStickyColumns,
   pixel,
 } from '@astryxdesign/core/Table';
-import {AppShell} from '@astryxdesign/core/AppShell';
 import {Button} from '@astryxdesign/core/Button';
-import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
-import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
+import {AppShell} from '@astryxdesign/core/AppShell';
+import {Card} from '@astryxdesign/core/Card';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
+import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 
@@ -85,8 +86,8 @@ const meta: Meta = {
 export default meta;
 
 /**
- * `isScrollable`: the Table scrolls its rows inside the space
- * its parent leaves it, so the toolbar above and the footer below stay in
+ * A Stack with a set height squeezes the Table below its rows' height, so the
+ * Table scrolls its rows and the toolbar above and the footer below stay in
  * view. The header sticks to the top of the Table; the first column is
  * pinned.
  */
@@ -111,7 +112,6 @@ export const InPanel: StoryObj = {
             data={services}
             columns={wideColumns}
             idKey="id"
-            isScrollable
             plugins={{columnResize: resize, sticky}}
           />
           <Text>40 services</Text>
@@ -122,8 +122,8 @@ export const InPanel: StoryObj = {
 };
 
 /**
- * A Table composed from parts scrolls the same way: with
- * `isScrollable` its header and footer stick to the panel.
+ * A Table composed from parts scrolls the same way: its header and footer
+ * stick to the Table while its rows scroll.
  */
 export const ComposedInPanel: StoryObj = {
   render: function ComposedInPanelStory() {
@@ -131,7 +131,7 @@ export const ComposedInPanel: StoryObj = {
       <div style={{padding: 16}}>
         <VStack gap={3} height={360}>
           <Heading level={2}>Composed</Heading>
-          <Table aria-label="Composed services" isScrollable>
+          <Table aria-label="Composed services">
             <TableHeader>
               <TableRow>
                 <TableHeaderCell>Service</TableHeaderCell>
@@ -186,7 +186,6 @@ export const InDialog: StoryObj = {
               data={services}
               columns={narrowColumns}
               idKey="id"
-              isScrollable
             />
           </VStack>
         </Dialog>
@@ -195,23 +194,203 @@ export const InDialog: StoryObj = {
   },
 };
 
-const intro = (
-  <Text>
-    The header sticks to whatever scrolls around the Table, with no prop.
-  </Text>
-);
+const fortyRows = services;
+const oneRow = services.slice(0, 1);
+const noRows: Service[] = [];
 
-/** On a scrolling page, the header sticks to the top of the page. */
-export const StickyOnPage: StoryObj = {
+/** 1. On a page, narrow columns: the header sticks to the top of the page. */
+export const PageNarrow: StoryObj = {
   render: () => (
     <div style={{padding: 16}}>
-      {intro}
+      <Text>Scroll the page: the header sticks to its top.</Text>
       <Table
         aria-label="Services on the page"
-        data={services}
+        data={fortyRows}
         columns={narrowColumns}
         idKey="id"
       />
+    </div>
+  ),
+};
+
+/**
+ * 1. On a page, wide columns: the columns scroll inside the Table, which makes
+ * it the header's scroll container, so the header stays in flow.
+ */
+export const PageWide: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <Text>
+        The columns scroll inside the Table; the rows scroll with the page.
+      </Text>
+      <Table
+        aria-label="Wide services on the page"
+        data={fortyRows}
+        columns={wideColumns}
+        idKey="id"
+      />
+    </div>
+  ),
+};
+
+/**
+ * 1. On a page, wide columns with `isScrollable={false}`: the page scrolls
+ * both ways, and the header sticks to its top.
+ */
+export const PageWideUnscrolled: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <Text>The page scrolls both ways; the header sticks to its top.</Text>
+      <Table
+        aria-label="Wide services, page scrolls"
+        data={fortyRows}
+        columns={wideColumns}
+        idKey="id"
+        isScrollable={false}
+      />
+    </div>
+  ),
+};
+
+function StackWithText({
+  label,
+  data,
+  columns,
+}: {
+  label: string;
+  data: Service[];
+  columns: TableColumn<Service>[];
+}) {
+  return (
+    <div style={{padding: 16}}>
+      <VStack gap={3} height={400}>
+        <Text>Text above the Table, in a Stack 400px tall.</Text>
+        <Table aria-label={label} data={data} columns={columns} idKey="id" />
+        <Text>Text below the Table.</Text>
+      </VStack>
+    </div>
+  );
+}
+
+/** 2. In a Stack with a set height: the Table scrolls its rows. */
+export const StackNarrow: StoryObj = {
+  render: () => (
+    <StackWithText
+      label="Services in a Stack"
+      data={fortyRows}
+      columns={narrowColumns}
+    />
+  ),
+};
+
+/** 2. In a Stack with a set height, wide columns: both axes scroll. */
+export const StackWide: StoryObj = {
+  render: () => (
+    <StackWithText
+      label="Wide services in a Stack"
+      data={fortyRows}
+      columns={wideColumns}
+    />
+  ),
+};
+
+/** 2. In a Stack with a set height, one row: the Table keeps its own height. */
+export const StackOneRow: StoryObj = {
+  render: () => (
+    <StackWithText
+      label="One service in a Stack"
+      data={oneRow}
+      columns={narrowColumns}
+    />
+  ),
+};
+
+/** 2. In a Stack with a set height, no rows: the empty state shows. */
+export const StackNoRows: StoryObj = {
+  render: () => (
+    <StackWithText
+      label="No services in a Stack"
+      data={noRows}
+      columns={narrowColumns}
+    />
+  ),
+};
+
+/**
+ * 3. In a plain `overflow: auto` pane with a heading: the pane scrolls the
+ * rows, and the header sticks to the pane's top.
+ */
+export const PlainPane: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <div style={{height: 400, overflow: 'auto'}}>
+        <Heading level={2}>Services</Heading>
+        <Table
+          aria-label="Services in a pane"
+          data={fortyRows}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </div>
+    </div>
+  ),
+};
+
+/**
+ * 4. In `<ScrollableArea axis="both">`, wide columns with
+ * `isScrollable={false}`: the area scrolls both ways, and the header sticks to
+ * its top.
+ */
+export const ScrollableAreaBothUnscrolled: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <ScrollableArea axis="both" height={400} label="Wide services">
+        <Table
+          aria-label="Wide services in a scrollable area"
+          data={fortyRows}
+          columns={wideColumns}
+          idKey="id"
+          isScrollable={false}
+        />
+      </ScrollableArea>
+    </div>
+  ),
+};
+
+/** 5. In a Card with a set height: the Card scrolls, and the header sticks. */
+export const InCard: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <Card height={400}>
+        <Table
+          aria-label="Services in a card"
+          data={fortyRows}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </Card>
+    </div>
+  ),
+};
+
+/**
+ * 6. In a Stack with a set height, beside tall content that can't shrink: the
+ * Table keeps a minimum height and scrolls its rows.
+ */
+export const StackBesideTallContent: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <VStack gap={3} height={400}>
+        <div style={{height: 340, flexShrink: 0}}>
+          <Text>Content 340px tall that can't shrink.</Text>
+        </div>
+        <Table
+          aria-label="Services beside tall content"
+          data={fortyRows}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </VStack>
     </div>
   ),
 };
@@ -226,14 +405,14 @@ function AppBar() {
   );
 }
 
-/** In an AppShell with `height="auto"`, the header sticks below the app bar. */
-export const StickyInAppShell: StoryObj = {
+/** 7. In an AppShell with `height="fill"`: its content area scrolls. */
+export const AppShellFill: StoryObj = {
   render: () => (
-    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-      {intro}
+    <AppShell height="fill" topNav={<AppBar />} contentPadding={4}>
+      <Heading level={2}>Services</Heading>
       <Table
-        aria-label="Services in the shell"
-        data={services}
+        aria-label="Services in a fill shell"
+        data={fortyRows}
         columns={narrowColumns}
         idKey="id"
       />
@@ -241,117 +420,20 @@ export const StickyInAppShell: StoryObj = {
   ),
 };
 
-/** In a ScrollableArea inside the shell, the header sticks to the area's top. */
-export const StickyInScrollableArea: StoryObj = {
+/**
+ * 7. In an AppShell with `height="auto"`: the page scrolls, and the app bar
+ * paints above the stuck header.
+ */
+export const AppShellAuto: StoryObj = {
   render: () => (
     <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-      {intro}
-      <ScrollableArea height={320}>
-        <Table
-          aria-label="Services in a scrollable area"
-          data={services}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </ScrollableArea>
-    </AppShell>
-  ),
-};
-
-/**
- * In the app's own scrolling element inside the shell, the app resets the
- * offset on that element, so the header sticks to its top.
- */
-export const StickyInOwnScroller: StoryObj = {
-  render: () => (
-    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-      {intro}
-      <div
-        style={
-          {
-            height: 320,
-            overflow: 'auto',
-            '--astryx-sticky-offset': '0px',
-          } as CSSProperties
-        }>
-        <Table
-          aria-label="Services in the app's scroller"
-          data={services}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </div>
-    </AppShell>
-  ),
-};
-
-/**
- * An app with its own sticky toolbar sets `--astryx-sticky-offset` to the
- * toolbar's height, so the header sticks below the toolbar.
- */
-export const StickyBelowToolbar: StoryObj = {
-  render: () => (
-    <div style={{padding: 16}}>
-      {intro}
-      <div style={{'--astryx-sticky-offset': '48px'} as CSSProperties}>
-        <div
-          style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 4,
-            height: 48,
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--color-background-body)',
-          }}>
-          <Button label="Add service" size="sm" />
-        </div>
-        <Table
-          aria-label="Services below a toolbar"
-          data={services}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </div>
-    </div>
-  ),
-};
-
-/**
- * An app's own sticky toolbar directly under the AppShell header sticks at
- * the header's height, and sets the offset once to the header's height plus
- * its own, so the Table header sticks below both.
- */
-export const StickyBelowToolbarInAppShell: StoryObj = {
-  render: () => (
-    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-      {intro}
-      <div
-        style={
-          {
-            '--astryx-sticky-offset':
-              'calc(var(--astryx-app-shell-header-height, 0px) + 48px)',
-          } as CSSProperties
-        }>
-        <div
-          style={{
-            position: 'sticky',
-            top: 'var(--astryx-app-shell-header-height, 0px)',
-            zIndex: 4,
-            height: 48,
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--color-background-body)',
-          }}>
-          <Button label="Add service" size="sm" />
-        </div>
-        <Table
-          aria-label="Services below a toolbar in the shell"
-          data={services}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </div>
+      <Heading level={2}>Services</Heading>
+      <Table
+        aria-label="Services in an auto shell"
+        data={fortyRows}
+        columns={narrowColumns}
+        idKey="id"
+      />
     </AppShell>
   ),
 };

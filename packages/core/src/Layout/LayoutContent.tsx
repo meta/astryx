@@ -79,9 +79,6 @@ const styles = stylex.create({
   },
   scrollable: {
     overflow: 'auto',
-    // Sticky parts inside stick to this region's top (TableHeader).
-    '--astryx-sticky-offset': '0px',
-    '--astryx-app-shell-header-height': '0px',
   },
   // Keep LayoutContent as the scroll and padding owner. These styles only add
   // the gutter needed to align its direct children to contentWidth.

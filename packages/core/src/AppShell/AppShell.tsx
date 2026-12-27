@@ -1022,14 +1022,6 @@ export function AppShell({
     const updateHeight = () => {
       const height = headerEl.getBoundingClientRect().height;
       shellEl.style.setProperty('--_app-shell-header-height', `${height}px`);
-      // A sticky part inside the shell, such as a Table header, sticks below
-      // the header; a scroll region inside resets it.
-      shellEl.style.setProperty('--astryx-sticky-offset', `${height}px`);
-      // The same height, for an app's own sticky toolbar under the header.
-      shellEl.style.setProperty(
-        '--astryx-app-shell-header-height',
-        `${height}px`,
-      );
     };
 
     return observeResize(headerEl, () => updateHeight());

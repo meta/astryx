@@ -271,9 +271,9 @@ export const docs = {
     {
       name: 'isScrollable',
       type: 'boolean',
-      default: 'false',
+      default: 'true',
       description:
-        "Makes the Table scroll its own rows inside the height its parent's layout gives it (a flex or grid child, or a parent with a definite height), so a toolbar or pager beside it stays in view. The header sticks to the top of the Table's scroll area while the rows scroll and a composed Table's TableFooter sticks to its bottom. Focus that lands under the stuck header scrolls clear of it. Without a definite height from its parent, the Table grows with its rows, as without the prop. Like isScrollable on Section and StackItem, it is off by default.",
+        'Whether the Table keeps its own scroll area for wide columns. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table inside a scrolling pane, such as StackItem isScrollable or ScrollableArea axis="both", so the pane scrolls both ways and the header sticks to its top. In every case the header, and a composed Table\'s TableFooter, stick to the nearest scroll container, and focus that lands under them scrolls clear. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table.',
     },
     {
       name: 'plugins',
