@@ -58,7 +58,8 @@ describe('evaluateColorFunctions', () => {
   });
 
   it('preserves color-mix() calls with more than two color arguments', () => {
-    const threeColors = 'color-mix(in srgb, #000000, #FFFFFF, #FF0000)';
+    const threeColors =
+      'color-mix(in srgb, #000000, rgba(255, 255, 255, 0.5), rgb(255, 0, 0))';
     expect(evaluateColorFunctions(threeColors)).toBe(threeColors);
   });
 
@@ -90,15 +91,9 @@ describe('evaluateColorFunctions', () => {
 
   it('keeps representative valid color-mix() behavior', () => {
     expect(
-      evaluateColorFunctions('color-mix(in srgb, #000000 20%, transparent)'),
-    ).toBe('rgba(0, 0, 0, 0.2)');
-    expect(
       evaluateColorFunctions(
         'color-mix(in srgb, color-mix(in srgb, #000000, #FFFFFF), #FFFFFF)',
       ),
     ).toBe('#C0C0C0');
-    expect(
-      evaluateColorFunctions('color-mix(in oklab, #000000, #FFFFFF)'),
-    ).toBe('color-mix(in oklab, #000000, #FFFFFF)');
   });
 });

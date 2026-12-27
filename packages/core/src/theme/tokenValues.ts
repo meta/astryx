@@ -17,6 +17,7 @@ import {tokenDefaults} from './tokenDefaults';
 import {
   findMatchingParen,
   resolveTokenReferences,
+  scanOutsideQuotes,
   splitTopLevelComma,
 } from './tokenReferences';
 
@@ -121,32 +122,18 @@ function parseMixComponent(
 /** Index of the first standalone `color-mix(` call outside quoted strings, or -1. */
 function findColorMixCall(input: string): number {
   const token = 'color-mix(';
-  let quote: '"' | "'" | null = null;
-  let isEscaped = false;
-  for (let i = 0; i < input.length; i++) {
-    const char = input[i];
-    if (quote !== null) {
-      if (isEscaped) {
-        isEscaped = false;
-      } else if (char === '\\') {
-        isEscaped = true;
-      } else if (char === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      continue;
-    }
+  let found = -1;
+  scanOutsideQuotes(input, i => {
     if (
       input.slice(i, i + token.length).toLowerCase() === token &&
       (i === 0 || !/[a-zA-Z0-9_-]/.test(input[i - 1]))
     ) {
-      return i;
+      found = i;
+      return true;
     }
-  }
-  return -1;
+    return false;
+  });
+  return found;
 }
 
 /**
