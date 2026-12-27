@@ -18,7 +18,7 @@
  * component's disabled colours stay (core dims a disabled control with opacity over the themed colours; this library
  * draws disabled with tokens, never opacity). Shape (radius, border width and colour, padding) still applies.
  *
- * Every state a component supports is in its selection, also at rest (`pressed: false`): in development, a rule on a
+ * A component's selection names every state it supports, also at rest (`pressed: false`). In development, a rule on a
  * member the selection leaves out warns once, since it never applies.
  */
 import React from 'react';
@@ -42,6 +42,7 @@ import type {
   OverrideColor,
   ThemeComponentOverrides,
 } from './componentOverrideTypes';
+import {layersOf} from './internal/overrideLayers';
 import {
   AstryxContext,
   deepMerge,
@@ -321,16 +322,6 @@ export function withoutPadding(style: ViewStyle): ViewStyle {
   ) as ViewStyle;
 }
 
-function layersOf(
-  value: AstryxContextValue,
-): readonly (ThemeComponentOverrides | undefined)[] {
-  return [
-    value.inputs.theme.components,
-    value.inputs.nativeTheme?.components,
-    value.inputs.components,
-  ];
-}
-
 /** A resolver for components that draw several parts with different selections (ProgressBar's marks). */
 export function useComponentOverrideResolver(
   name: ComponentOverrideTarget | undefined,
@@ -378,41 +369,6 @@ export function useComponentOverrides(
     () => resolve(selection), // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the selection's values, not the object identity
     [resolve, key],
   );
-}
-
-/**
- * useComponentOverrides for a press control whose animated style cannot be a function of the press state: `pressed` is
- * true while a finger is down and the control is not `isInactive`. A press re-renders the control only when a rule reads
- * `pressed`.
- */
-export function usePressableOverrides(
-  name: ComponentOverrideTarget,
-  selection: OverrideSelection,
-  options: ComponentOverrideOptions,
-  isInactive: boolean,
-): {
-  readonly styles: ComponentOverrideStyles;
-  readonly onPressIn: () => void;
-  readonly onPressOut: () => void;
-} {
-  const value = useAstryxContextValue();
-  const readsPressed = React.useMemo(
-    () =>
-      overrideRules(name, layersOf(value)).some(rule => 'pressed' in rule.when),
-    [name, value],
-  );
-  const [isDown, setDown] = React.useState(false);
-  const styles = useComponentOverrides(
-    name,
-    {...selection, pressed: isDown && !isInactive},
-    options,
-  );
-  const onPressIn = React.useCallback(
-    () => setDown(readsPressed),
-    [readsPressed],
-  );
-  const onPressOut = React.useCallback(() => setDown(false), []);
-  return {styles, onPressIn, onPressOut};
 }
 
 /** Patched values per parent Astryx value and patch: the same object for the same side, as the provider's own value is. */

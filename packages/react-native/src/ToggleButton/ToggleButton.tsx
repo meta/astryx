@@ -60,10 +60,8 @@ import {usePressScale} from '../platform/usePressScale';
 import {Spinner} from '../Spinner/Spinner';
 import {StackContext, useParentStack} from '../Stack/internal/StackFrame';
 import {parentStretches} from '../Stack/internal/selfAlign';
-import {
-  usePressableOverrides,
-  withoutPadding,
-} from '../theme/componentOverrides';
+import {withoutPadding} from '../theme/componentOverrides';
+import {usePressableOverrides} from '../theme/internal/usePressableOverrides';
 import {textRamp} from '../theme/typography';
 import {useAstryx} from '../theme/useAstryx';
 import {ToggleButtonGroupContext} from './internal/group';
@@ -144,8 +142,8 @@ export function ToggleButton({
     typeof words === 'string' && !iconOnly ? words : undefined,
   );
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
-  // Theme component overrides (DECISIONS I13): core renders ToggleButton as a ghost Button, so it reads Button's rules
-  // (`pressed` is a finger down, not the toggle's on state).
+  // Theme component overrides (DECISIONS I13): core renders ToggleButton as a ghost Button, so it reads Button's rules.
+  // `pressed` means a finger is down, not the toggle's on state.
   const pressable = usePressableOverrides(
     'Button',
     {variant: 'ghost', size: resolvedSize, disabled: isDisabled},

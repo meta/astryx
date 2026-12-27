@@ -90,26 +90,13 @@ export function NavItemFrame({
   const resolveThemed = useComponentOverrideResolver(
     overrideTargetOf(component),
   );
-  const o = resolveThemed({
-    selected: isSelected,
-    disabled: isDisabled,
-    pressed: false,
-  });
-  const wordsStyle = [
-    s.words,
-    isExpanded === true && s.wordsExpanded,
-    isSelected && s.wordsSelected,
-    o.text,
-    isDisabled && s.wordsDisabled,
-  ];
-  const ink = isDisabled
-    ? s.wordsDisabled.color
-    : (o.text?.color ??
-      (isSelected
-        ? s.wordsSelected.color
-        : isExpanded === true
-          ? s.wordsExpanded.color
-          : s.words.color));
+  const themedAt = (pressed: boolean) =>
+    resolveThemed({selected: isSelected, disabled: isDisabled, pressed});
+  const ownInk = isSelected
+    ? s.wordsSelected.color
+    : isExpanded === true
+      ? s.wordsExpanded.color
+      : s.words.color;
   const state: {disabled: boolean; selected: boolean; expanded?: boolean} = {
     disabled: isDisabled,
     selected: isSelected,
@@ -145,46 +132,53 @@ export function NavItemFrame({
         isStretched && s.drawer,
         isExpanded === true && s.expanded,
         isSelected && s.selected,
-        o.root,
-        pressed &&
-          resolveThemed({
-            selected: isSelected,
-            disabled: isDisabled,
-            pressed: true,
-          }).root,
+        themedAt(pressed).root,
         isFocused && s.focusRing,
         baseProps.style,
       ]}>
-      {pressState => (
-        <SlotSizeContext.Provider value={NAV_ITEM_ICON_SLOT}>
-          <SurroundingText
-            color={ink ?? a.tokens.color.textSecondary}
-            textStyle={s.words}>
-            {icon !== undefined ? (
-              <View style={s.slot}>
-                <Icon icon={icon} color="inherit" />
-              </View>
-            ) : null}
-            {isIconOnly ? null : hasCustom ? (
-              children
-            ) : (
-              <RNText
-                style={wordsStyle}
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                {...textRamp('label')}>
-                {label}
-              </RNText>
-            )}
-            {isExpanded !== undefined ? (
-              <View style={s.slot}>
-                <Icon icon="chevronDown" color="inherit" />
-              </View>
-            ) : null}
-            {isDisabled ? null : feedback.overlay(pressState)}
-          </SurroundingText>
-        </SlotSizeContext.Provider>
-      )}
+      {pressState => {
+        const {text} = themedAt(pressState.pressed);
+        return (
+          <SlotSizeContext.Provider value={NAV_ITEM_ICON_SLOT}>
+            <SurroundingText
+              color={
+                (isDisabled
+                  ? s.wordsDisabled.color
+                  : (text?.color ?? ownInk)) ?? a.tokens.color.textSecondary
+              }
+              textStyle={s.words}>
+              {icon !== undefined ? (
+                <View style={s.slot}>
+                  <Icon icon={icon} color="inherit" />
+                </View>
+              ) : null}
+              {isIconOnly ? null : hasCustom ? (
+                children
+              ) : (
+                <RNText
+                  style={[
+                    s.words,
+                    isExpanded === true && s.wordsExpanded,
+                    isSelected && s.wordsSelected,
+                    text,
+                    isDisabled && s.wordsDisabled,
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  {...textRamp('label')}>
+                  {label}
+                </RNText>
+              )}
+              {isExpanded !== undefined ? (
+                <View style={s.slot}>
+                  <Icon icon="chevronDown" color="inherit" />
+                </View>
+              ) : null}
+              {isDisabled ? null : feedback.overlay(pressState)}
+            </SurroundingText>
+          </SlotSizeContext.Provider>
+        );
+      }}
     </Pressable>
   );
 }

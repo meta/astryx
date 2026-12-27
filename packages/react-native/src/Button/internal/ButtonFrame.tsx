@@ -78,10 +78,8 @@ import {ButtonCapsuleContext, CAPSULE_RADIUS} from './capsule';
 import {StackContext, useParentStack} from '../../Stack/internal/StackFrame';
 import {parentStretches} from '../../Stack/internal/selfAlign';
 import {SurroundingText} from '../../internal/surroundingText';
-import {
-  usePressableOverrides,
-  withoutPadding,
-} from '../../theme/componentOverrides';
+import {withoutPadding} from '../../theme/componentOverrides';
+import {usePressableOverrides} from '../../theme/internal/usePressableOverrides';
 import {textRamp} from '../../theme/typography';
 import {useAstryx} from '../../theme/useAstryx';
 import {useToggleButtonStyles} from '../../ToggleButton/ToggleButton.styles';

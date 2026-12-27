@@ -14,6 +14,7 @@ import {Button} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
 import {MediaTheme} from './MediaTheme';
 import {AstryxProvider} from './AstryxProvider';
+import {usePressableOverrides} from './internal/usePressableOverrides';
 import {
   ComponentTokenScope,
   NO_OVERRIDES,
@@ -21,7 +22,6 @@ import {
   resolveOverrides,
   ruleMatches,
   useComponentOverrides,
-  usePressableOverrides,
   type ComponentOverrideStyles,
   type OverrideSelection,
 } from './componentOverrides';
@@ -472,6 +472,24 @@ describe('pressed rules on the press controls', () => {
     expect(view.look().radius).toBe(9);
     view.release();
     expect(view.look().radius).toBe(3);
+    view.unmount();
+  });
+
+  it('TopNavItem swaps its resting rule for its pressed one', () => {
+    const view = mount(<TopNavItem id="b" label="Home" href="/" />, {
+      TopNavItem: [
+        {
+          when: {pressed: 'false'},
+          root: {borderRadius: 7},
+          text: {color: '#111111ff'},
+        },
+        {when: {pressed: 'true'}, text: {color: '#222222ff'}},
+      ],
+    });
+    expect(view.look()).toEqual({radius: 7, ink: '#111111ff'});
+    view.press();
+    expect(view.look().radius).not.toBe(7);
+    expect(view.look().ink).toBe('#222222ff');
     view.unmount();
   });
 
