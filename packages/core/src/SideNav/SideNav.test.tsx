@@ -580,6 +580,34 @@ describe('SideNavHeading', () => {
       }
     });
 
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <SideNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
+
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();
@@ -876,6 +904,39 @@ describe('SideNavHeading collapsed', () => {
     for (const button of Array.from(document.querySelectorAll('button'))) {
       expect(menu!.contains(button)).toBe(false);
     }
+  });
+
+  it('opens on the first enabled item on ArrowDown from the collapsed menu button, and Escape returns focus to it', () => {
+    const handleKeyDown = vi.fn();
+    render(
+      <CollapsedWrapper>
+        <SideNavHeading
+          heading="My App"
+          icon={<span data-testid="app-icon">🏠</span>}
+          onKeyDown={handleKeyDown}
+          menu={
+            <NavHeadingMenu>
+              <NavHeadingMenuItem label="Zero" isDisabled />
+              <NavHeadingMenuItem label="One" onClick={() => {}} />
+              <NavHeadingMenuItem label="Two" onClick={() => {}} />
+            </NavHeadingMenu>
+          }
+        />
+      </CollapsedWrapper>,
+    );
+    const trigger = screen.getByRole('button', {name: 'My App'});
+    trigger.focus();
+    fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getByRole('menuitem', {name: 'One', hidden: true}),
+    ).toHaveFocus();
+    // The caller's own handler still runs.
+    expect(handleKeyDown).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document.activeElement!, {key: 'Escape'});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
   });
 
   it('anchors the collapsed icon-only trigger so the popover positions against it', () => {
@@ -3967,6 +4028,71 @@ describe('SideNavHeading hover/click guard', () => {
       </>,
     );
     expect(container.querySelector('[popovertarget]')).toBeNull();
+  });
+
+  it('stays closed when layout moves SideNavHeading under a stationary pointer', () => {
+    vi.useFakeTimers();
+    render(<SideNavHeading heading="My App" menu={menuItems} />);
+    const trigger = screen.getByRole('button', {name: /Open menu/});
+
+    // Pointer was parked before the layout shift.
+    fireEvent.pointerMove(window, {
+      clientX: 154,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+
+    // The layout change places the heading under the stationary pointer.
+    fireEvent.mouseEnter(trigger, {clientX: 154, clientY: 134});
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Deliberate movement over the heading opens the menu after its delay.
+    fireEvent.pointerMove(trigger, {
+      clientX: 155,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
+  });
+
+  it('opens when the mouse moves over the heading text after layout moved the heading under it', () => {
+    vi.useFakeTimers();
+    render(<SideNavHeading heading="My App" menu={menuItems} />);
+    const trigger = screen.getByRole('button', {name: /Open menu/});
+    const [headingText] = screen.getAllByText('My App');
+
+    fireEvent.pointerMove(window, {
+      clientX: 40,
+      clientY: 20,
+      pointerType: 'mouse',
+    });
+    // The layout change places the heading text under the still mouse.
+    fireEvent.mouseEnter(headingText, {clientX: 40, clientY: 20});
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // The first move over the text is not on the chevron, and it opens the menu.
+    fireEvent.pointerMove(headingText, {
+      clientX: 41,
+      clientY: 20,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    vi.useRealTimers();
   });
 });
 

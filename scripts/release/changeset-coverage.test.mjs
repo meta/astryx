@@ -1824,7 +1824,9 @@ describe('rule 4 — CI reads the latest release surface', () => {
 
   it('passes the released delta to the gate, which skips only for an out-of-scope change or an interaction check', () => {
     const gate = ci.jobs['breaking-changeset'];
-    const step = gate.steps.at(-1);
+    const step = gate.steps.find(({name}) =>
+      name?.startsWith('Require a [breaking] Changeset'),
+    );
     expect(step.env.RELEASED_OUTCOME).toBe(
       '${{ needs.build-storybook.outputs.api_released_outcome }}',
     );

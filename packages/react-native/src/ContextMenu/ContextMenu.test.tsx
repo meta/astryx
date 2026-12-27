@@ -29,6 +29,10 @@ import {DropdownMenuRadioGroup} from '../DropdownMenu/DropdownMenuRadioGroup';
 import {DropdownMenuRadioItem} from '../DropdownMenu/DropdownMenuRadioItem';
 import {DropdownMenuSubMenu} from '../DropdownMenu/DropdownMenuSubMenu';
 import {LayerProvider} from '../Layer/LayerProvider';
+import {
+  AnchorSettleContext,
+  useAnchorSettleSource,
+} from '../internal/anchorSettle';
 import {Text} from '../Text/Text';
 import {TOOLTIP_LONG_PRESS_MS} from '../Tooltip/Tooltip.styles';
 import * as aliases from './aliases';
@@ -169,6 +173,58 @@ describe('ContextMenu', () => {
         node => node.props.testID === 'c-menu' && typeof node.type === 'string',
       ),
     ).toHaveLength(1);
+  });
+
+  it('in a LayerProvider an open menu follows its area when the scroll container around it settles: the menu moves by what the area moved (opened at the touch point or against the area)', () => {
+    let notify = () => {};
+    function Scroller({children}: {children: React.ReactNode}) {
+      const settle = useAnchorSettleSource();
+      notify = settle.notify;
+      return (
+        <AnchorSettleContext.Provider value={settle.source}>
+          {children}
+        </AnchorSettleContext.Provider>
+      );
+    }
+    const at = {y: 300};
+    const tree = mount(
+      <LayerProvider id="layers">
+        <Scroller>
+          <ContextMenu id="c" items={ITEMS}>
+            <Text>Long-press here</Text>
+          </ContextMenu>
+        </Scroller>
+      </LayerProvider>,
+    );
+    const stub = () => {
+      const node = area(tree);
+      const owner = node.instance ? node : node.parent;
+      (
+        owner?.instance as {
+          measureInWindow: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        }
+      ).measureInWindow = callback => callback(0, at.y, 320, 60);
+    };
+    stub();
+    hold(area(tree));
+    const surface = () => findByTestID(tree.root, 'c-menu-surface');
+    act(() =>
+      surface().props.onLayout({
+        nativeEvent: {layout: {x: 0, y: 0, width: 180, height: 120}},
+      }),
+    );
+    const top = () => flattenedStyle(surface()).top as number;
+    const opened = top();
+    expect(typeof opened).toBe('number');
+    // The container scrolled the area up 100 and came to rest: the menu moves up 100 with it.
+    at.y = 200;
+    act(() => notify());
+    expect(top()).toBe(opened - 100);
+    // No move, no change.
+    act(() => notify());
+    expect(top()).toBe(opened - 100);
   });
 
   it('in a LayerProvider an open menu swallows its dismiss tap: the dismiss shield under it takes outside touches (M1, R13)', () => {

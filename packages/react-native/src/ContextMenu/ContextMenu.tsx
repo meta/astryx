@@ -78,6 +78,7 @@ import {
 } from '../platform/pressController';
 import {useSystemMenuHost} from '../platform/systemMenu';
 import {useScreenReaderEnabled} from '../platform/useSystemSettings';
+import {useAnchorSettle} from '../internal/anchorSettle';
 import {useOutsideDismiss} from '../Popover/internal/anchored';
 import type {Rect} from '../Tooltip/internal/place';
 import {
@@ -586,29 +587,54 @@ function ContextMenuSurface({
   const layer = useLayerContext();
   const key = `astryx-context-menu-${React.useId()}`;
   const kind = useSurfaceKind(open, presentation);
-  const [windowAnchor, setWindowAnchor] = React.useState<Rect | null>(null);
+  // The area in the window: where it was when the menu opened, and where it is now. A scroll container the area sits in
+  // (a ChatMessageList) sends a settle notice when its scroll comes to rest, and the area is measured again, so the menu
+  // follows its message.
+  const [anchor, setAnchor] = React.useState<{
+    opened: Rect;
+    now: Rect;
+  } | null>(null);
   const [localSize, setLocalSize] = React.useState({width: 0, height: 0});
-  React.useEffect(() => {
-    if (!open) {
-      return;
-    }
+  const measure = React.useCallback(() => {
     area.current?.measureInWindow((x, y, width, height) => {
-      setWindowAnchor(previous =>
-        previous &&
-        previous.x === x &&
-        previous.y === y &&
-        previous.width === width &&
-        previous.height === height
-          ? previous
-          : {x, y, width, height},
-      );
+      setAnchor(previous => {
+        if (
+          previous &&
+          previous.now.x === x &&
+          previous.now.y === y &&
+          previous.now.width === width &&
+          previous.now.height === height
+        ) {
+          return previous;
+        }
+        const now = {x, y, width, height};
+        return {opened: previous?.opened ?? now, now};
+      });
       setLocalSize(previous =>
         previous.width === width && previous.height === height
           ? previous
           : {width, height},
       );
     });
-  }, [open, area]);
+  }, [area]);
+  React.useEffect(() => {
+    if (!open) {
+      setAnchor(previous => (previous === null ? previous : null));
+      return;
+    }
+    measure();
+  }, [open, measure]);
+  useAnchorSettle(open && kind === 'popover', measure);
+  const windowAnchor = anchor?.now ?? null;
+  // A long press opens at the touch point: it moves with the area.
+  const openedPoint =
+    point && anchor
+      ? {
+          ...point,
+          x: point.x + anchor.now.x - anchor.opened.x,
+          y: point.y + anchor.now.y - anchor.opened.y,
+        }
+      : point;
   // The touch that dismisses the menu reaches nothing under it: useOutsideDismiss holds the layer's dismiss shield (R13).
   const outside = useOutsideDismiss(open && kind === 'popover', close);
   markInside.current = outside.markInside;
@@ -622,7 +648,7 @@ function ContextMenuSurface({
       component="ContextMenu"
       layer={layer}
       layerKey={key}
-      windowAnchor={point ?? windowAnchor}
+      windowAnchor={openedPoint ?? windowAnchor}
       localAnchor={{x: 0, y: 0, ...localSize}}
       placement="below"
       alignment="start"

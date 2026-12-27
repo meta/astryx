@@ -12,14 +12,16 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const OUTPUT = path.resolve('nav-heading-menu-audit-evidence');
 
@@ -86,30 +88,6 @@ async function pageSensors(page: Page) {
       document.querySelector('.sb-show-errordisplay') != null ||
       document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.length > 0, 'axe checked nothing');
 }
 
 /**
@@ -297,8 +275,7 @@ for (const mode of ['light', 'dark'] as const) {
             check(false, `${row.name}: icon or label not measured`);
           }
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: result});
 
         const rows = page.getByRole('menuitem');
@@ -368,8 +345,7 @@ for (const mode of ['light', 'dark'] as const) {
             names.every((name, i) => rest.rows[i]?.name.startsWith(name)),
           `rows ${rest.rows.map(row => row.name).join(', ')}`,
         );
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: result});
       },
     });
@@ -419,8 +395,7 @@ for (const mode of ['light', 'dark'] as const) {
       await page.keyboard.press('ArrowDown');
       const reached = focusedRow(await readMenu(page, '#storybook-root'));
       check(reached === 'Analytics', `ArrowDown reached ${reached}`);
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('focus-disabled', {rest, reached, axe: result});
     },
   });
@@ -436,8 +411,7 @@ for (const mode of ['light', 'dark'] as const) {
     run: async (page, check, frame) => {
       const trigger = page.getByRole('button', {name: /Acme Suite/});
       check((await trigger.count()) === 1, 'no Acme Suite heading button');
-      const restAxe = await axe(page);
-      checkAxe(check, restAxe);
+      const restAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {restAxe});
       await trigger.focus();
       await page.keyboard.press('Enter');
@@ -453,8 +427,7 @@ for (const mode of ['light', 'dark'] as const) {
         `host menu name ${open.hostMenuName}`,
       );
       check(open.innerMenus === 0, `${open.innerMenus} menus inside`);
-      const openAxe = await axe(page);
-      checkAxe(check, openAxe);
+      const openAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('open', {
         open,
         focus: focusedRow(open),

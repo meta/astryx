@@ -168,9 +168,10 @@ export interface UseTreeFocusReturn<T extends HTMLElement = HTMLElement> {
   handleKeyDown: (e: React.KeyboardEvent) => void;
 
   /**
-   * Focus handler to attach to the container's `onFocus`. Keeps the roving tab
-   * stop in sync when `hasRovingTabIndex` is enabled; a no-op otherwise, so it
-   * is always safe to attach.
+   * Focus handler to attach to the container's `onFocus`. When
+   * `hasRovingTabIndex` is enabled it moves the roving tab stop to the enabled
+   * item that owns the focus target (a click or programmatic focus included);
+   * a no-op otherwise, so it is always safe to attach.
    */
   handleFocus: (e: React.FocusEvent) => void;
 
@@ -276,6 +277,19 @@ export type UseTreeFocusInternalReturn<T extends HTMLElement = HTMLElement> =
      */
     takeTabStop: (item: HTMLElement) => void;
   };
+
+/** The last owner in root query order is the innermost one. */
+function findFocusOwnerIndex(
+  items: ReadonlyArray<HTMLElement>,
+  target: Node | null,
+): number {
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (items[index].contains(target)) {
+      return index;
+    }
+  }
+  return -1;
+}
 
 /**
  * The implementation behind {@link useTreeFocus}. Not exported from the
@@ -495,12 +509,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
         return;
       }
 
-      const active = document.activeElement;
-      // Resolve the treeitem that owns focus: the nearest treeitem ancestor of
-      // the active element (never an outer treeitem that merely contains it).
-      const activeItem =
-        active instanceof Element ? active.closest('[role="treeitem"]') : null;
-      const currentIndex = items.findIndex(item => item === activeItem);
+      const currentIndex = findFocusOwnerIndex(items, document.activeElement);
       const current = currentIndex >= 0 ? items[currentIndex] : undefined;
 
       if (
@@ -630,15 +639,26 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
   );
 
   /**
-   * Keep the roving stop pointing at whatever ended up focused (e.g. a click
-   * or programmatic focus) so the next Tab behaves correctly. No-op unless
-   * roving tabindex is enabled.
+   * Move the roving stop to the enabled item that owns the focus target (a
+   * click or programmatic focus included), so the next Tab leaves from there.
+   * Focus outside every item only repairs the stop. No-op unless roving
+   * tabindex is enabled.
    */
-  const handleFocus = useCallback(() => {
-    if (hasRovingTabIndex) {
-      syncTabStops();
-    }
-  }, [hasRovingTabIndex, syncTabStops]);
+  const handleFocus = useCallback(
+    (e: React.FocusEvent) => {
+      if (!hasRovingTabIndex) {
+        return;
+      }
+      const items = getItems();
+      const owner = items[findFocusOwnerIndex(items, e.target)];
+      if (owner != null && !itemDisabled(owner)) {
+        moveTabStop(items, owner);
+      } else {
+        syncTabStops();
+      }
+    },
+    [hasRovingTabIndex, getItems, itemDisabled, moveTabStop, syncTabStops],
+  );
 
   const takeTabStop = useCallback(
     (item: HTMLElement) => {

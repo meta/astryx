@@ -361,7 +361,12 @@ const treeStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     transitionProperty: 'color, background-color',
     transitionDuration: '150ms',
     padding: 0,
@@ -372,9 +377,6 @@ const treeStyles = stylex.create({
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
-    },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
     },
   },
   chevronIcon: {

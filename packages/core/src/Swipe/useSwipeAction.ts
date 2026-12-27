@@ -572,8 +572,8 @@ function focusRowContent(root: HTMLElement): void {
  *
  * Under Reduce Motion the drag itself is direct manipulation and follows one
  * for one. But what a release, a confirm or a close starts never travels or
- * springs. After a finger, the row lands at the bottom of an opacity dip. A
- * pen's or a trackpad's lands at once on a fine primary pointer.
+ * springs. After any pointer, the row lands at the bottom of an opacity
+ * dip.
  *
  * Directions are logical: `leading` is uncovered by a drag toward the inline
  * end, and sits at the inline start. `trailing` is the reverse. Both are read

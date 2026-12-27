@@ -219,7 +219,7 @@ describe('DropdownMenuCheckboxItem', () => {
     ['sm', '--spacing-1'],
     ['md', '--spacing-1-5'],
   ] as const)(
-    'keeps the menu-size checkbox marker and matches the action row padding (%s)',
+    'keeps the sm checkbox marker at every menu size and matches the action row padding (%s)',
     async (size, expectedToken) => {
       const user = userEvent.setup();
       render(
@@ -247,12 +247,11 @@ describe('DropdownMenuCheckboxItem', () => {
       expect(checkboxRow).toHaveAttribute('aria-checked', 'true');
       expect(checkboxRow).toHaveClass('astryx-dropdown-menu-item');
       expect(checkboxRow).toHaveAttribute('data-size', size);
-      const controlSize = size === 'sm' ? 'sm' : 'md';
       const checkbox = checkboxRow.querySelector('.astryx-checkbox-indicator');
-      expect(checkbox).toHaveAttribute('data-size', controlSize);
-      // The marker keeps its size and fits the label's line.
+      expect(checkbox).toHaveAttribute('data-size', 'sm');
+      // The marker is sm at every menu size and fits the label's line.
       expect(checkbox?.className).toContain(
-        `menuRowSize__menuRowIndicatorFit.${controlSize}`,
+        'menuRowSize__menuRowIndicatorFit.indicator',
       );
 
       const actionPadding = rowPaddingBlockDeclarations(actionRow);
@@ -342,7 +341,7 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
     // never has to reach through a wrapper.
     const box = checked.querySelector('.astryx-dropdown-menu-radio');
     expect(box).toHaveClass('astryx-radio-indicator');
-    expect(box).toHaveAttribute('data-size', 'md');
+    expect(box).toHaveAttribute('data-size', 'sm');
     expect(box).toHaveAttribute('data-checked', 'checked');
     expect(
       box?.querySelector('.astryx-radio-indicator-dot'),
@@ -363,8 +362,11 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
     ).not.toBeInTheDocument();
   });
 
-  it.each([['sm', '--spacing-1']] as const)(
-    'keeps the menu-size radio marker and matches the action row padding (%s)',
+  it.each([
+    ['sm', '--spacing-1'],
+    ['md', '--spacing-1-5'],
+  ] as const)(
+    'keeps the sm radio marker at every menu size and matches the action row padding (%s)',
     async (size, expectedToken) => {
       const user = userEvent.setup();
       render(
@@ -392,10 +394,9 @@ describe('DropdownMenuRadioGroup / RadioItem', () => {
 
       const marker = radioRow.querySelector('.astryx-dropdown-menu-radio');
       expect(marker).toHaveClass('astryx-radio-indicator');
-      const controlSize = size === 'sm' ? 'sm' : 'md';
-      expect(marker).toHaveAttribute('data-size', controlSize);
+      expect(marker).toHaveAttribute('data-size', 'sm');
       expect(marker?.className).toContain(
-        `menuRowSize__menuRowIndicatorFit.${controlSize}`,
+        'menuRowSize__menuRowIndicatorFit.indicator',
       );
 
       const actionPadding = rowPaddingBlockDeclarations(actionRow);

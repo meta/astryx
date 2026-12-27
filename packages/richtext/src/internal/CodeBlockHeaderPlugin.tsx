@@ -5,9 +5,9 @@
 /**
  * @file CodeBlockHeaderPlugin.tsx
  * @input Uses @lexical/react (composer context), @lexical/code (CodeNode),
- *   lexical, core IconButton, Icon, useClipboard, useTranslator and
- *   observeResize, which watches the editor root and each header and only
- *   schedules the measure frame.
+ *   lexical, core IconButton, Icon, useClipboard, useTranslator, the shared
+ *   reposition scheduler (editorReposition), and observeResize, which watches
+ *   each header and only schedules the measure frame.
  * @output Exports CodeBlockHeaderPlugin, which draws core CodeBlock's header
  *   over every fenced code block: the language label and a copy button, or
  *   just the copy button in the corner when the block names no language.
@@ -37,6 +37,7 @@ import {
   typeScaleVars,
   typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import {registerEditorReposition} from '../editorReposition';
 
 /** Where one code block's header goes, in the container's coordinates. */
 interface HeaderPlacement {
@@ -315,10 +316,10 @@ export function CodeBlockHeaderPlugin({
     [editor],
   );
 
+  // Syncs the placements with the editor's layout through the shared
+  // reposition scheduler.
   useEffect(() => {
-    let frame = 0;
     const measure = () => {
-      frame = 0;
       const root = editor.getRootElement();
       const container = root?.parentElement;
       if (root == null || container == null) {
@@ -386,28 +387,11 @@ export function CodeBlockHeaderPlugin({
         samePlacements(current, next) ? current : next,
       );
     };
-    const schedule = () => {
-      if (frame === 0) {
-        frame = requestAnimationFrame(measure);
-      }
-    };
-    scheduleRef.current = schedule;
-    let unobserveRoot: (() => void) | null = null;
-    const unregisterRoot = editor.registerRootListener(root => {
-      unobserveRoot?.();
-      unobserveRoot = root == null ? null : observeResize(root, schedule);
-      schedule();
-    });
-    const unregisterUpdate = editor.registerUpdateListener(schedule);
-    window.addEventListener('resize', schedule);
-    schedule();
+    const reposition = registerEditorReposition(editor, measure);
+    scheduleRef.current = reposition.schedule;
     return () => {
-      cancelAnimationFrame(frame);
-      unobserveRoot?.();
       scheduleRef.current = null;
-      unregisterRoot();
-      unregisterUpdate();
-      window.removeEventListener('resize', schedule);
+      reposition.unregister();
     };
   }, [editor]);
 

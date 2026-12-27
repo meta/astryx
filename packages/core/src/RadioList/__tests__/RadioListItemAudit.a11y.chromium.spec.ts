@@ -16,8 +16,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -25,6 +25,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/radio-list-item-audit-evidence');
 let OUTPUT = EVIDENCE;
@@ -92,30 +94,6 @@ async function pageSensors(page: Page) {
       document.querySelector('.sb-show-errordisplay') != null ||
       document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.length > 0, 'axe checked nothing');
 }
 
 /**
@@ -369,8 +347,7 @@ for (const mode of ['light', 'dark'] as const) {
             `${row.label}: radio box ${JSON.stringify(row.radioBox)}`,
           );
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: result});
 
         // Hover tints the indicator; the row keeps its bare background.
@@ -462,8 +439,7 @@ for (const mode of ['light', 'dark'] as const) {
       );
       // An item-disabled radio is natively disabled, so it leaves the Tab
       // order. The receipt records that state and does not fail on it.
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {
         rest,
         nativeDisabled: sms.nativeDisabled,
@@ -539,8 +515,7 @@ for (const mode of ['light', 'dark'] as const) {
           `${row.label}: label ${JSON.stringify(row.labelBox)}, end ${JSON.stringify(end)}`,
         );
       }
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
     },
   });
@@ -567,8 +542,7 @@ for (const mode of ['light', 'dark'] as const) {
         proEnd?.text === '$12/mo' && proEnd.contrast >= MIN_TEXT_CONTRAST,
         `Pro end content "${proEnd?.text}" contrast ${proEnd?.contrast}`,
       );
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
       // A link in a description keeps its own behavior and selects nothing.
       await page.getByRole('link', {name: 'Compare plans'}).click();
@@ -644,8 +618,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           );
         }
       }
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
     },
   });
@@ -679,8 +652,7 @@ cases.push({
       rest[1]?.checked === true && (rest[1]?.dotBox?.width ?? 0) > 0,
       `sm selected dot ${JSON.stringify(rest[1]?.dotBox)}`,
     );
-    const result = await axe(page);
-    checkAxe(check, result);
+    const result = await checkAxe(page, check, AXE_OPTIONS);
     await frame('sm', {rest, axe: result});
   },
 });
@@ -726,8 +698,7 @@ cases.push({
       direction: 'ltr',
       names: DEFAULT_NAMES,
     });
-    const result = await axe(page);
-    checkAxe(check, result);
+    const result = await checkAxe(page, check, AXE_OPTIONS);
     await frame('rest', {rest, axe: result});
   },
 });

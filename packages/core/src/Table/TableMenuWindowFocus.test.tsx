@@ -9,8 +9,11 @@ import {
 } from '@testing-library/react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
 import {warmMenuBottomSheet} from '../DropdownMenu/__tests__/warmMenuBottomSheet';
+import {warmContextMenuSurface} from '../ContextMenu/__tests__/warmContextMenuSurface';
 import {beforeAll} from 'vitest';
 beforeAll(warmMenuBottomSheet, 20000);
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 import {Table} from './Table';
 import type {BodyCellRenderProps, BodyRowRenderProps} from './types';
 import {useTableRowsVirtualization} from './plugins/virtualization/useTableRowsVirtualization';

@@ -50,6 +50,11 @@ import {
 } from './internal/context';
 import {RowGap} from './internal/rowGap';
 import {
+  AnchorSettleContext,
+  useAnchorSettle,
+  useAnchorSettleSource,
+} from '../internal/anchorSettle';
+import {
   CHAT_LIST_FITS_REVEAL_CAP_MS,
   CHAT_LIST_FRAME_SETTLE_MS,
   CHAT_LIST_INITIAL_TAIL,
@@ -393,6 +398,44 @@ describe('ChatMessageList', () => {
     contentSized(list(), 1300);
     expect(calls.slice(afterDrag)).toEqual([]);
     timing.mockRestore();
+  });
+
+  it("sends one settle notice to anchored surfaces on its rows once a scroll comes to rest (a wheel scroll has no drag or momentum end), and passes an outer container's notices through", () => {
+    const settled = jest.fn();
+    function Anchored() {
+      useAnchorSettle(true, settled);
+      return null;
+    }
+    let outerNotify = () => {};
+    function Outer({children}: {children: React.ReactNode}) {
+      const settle = useAnchorSettleSource();
+      outerNotify = settle.notify;
+      return (
+        <AnchorSettleContext.Provider value={settle.source}>
+          {children}
+        </AnchorSettleContext.Provider>
+      );
+    }
+    const {list} = mountList(
+      <Outer>
+        <ChatMessageList>
+          <Row key="a" id="a" text="x" />
+          <Anchored key="b" />
+        </ChatMessageList>
+      </Outer>,
+    );
+    reveal(list);
+    settled.mockClear();
+    // Wheel steps a frame apart: no notice while they come.
+    for (const y of [480, 440, 400, 360]) {
+      ownScroll(list(), y);
+      act(() => jest.advanceTimersByTime(16));
+    }
+    expect(settled).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(CHAT_LIST_REST_QUIET_MS + 1));
+    expect(settled).toHaveBeenCalledTimes(1);
+    act(() => outerNotify());
+    expect(settled).toHaveBeenCalledTimes(2);
   });
 
   it("a short thread never scrolls and is shown once UIKit's rest is known (the adjustment's scroll event sizes the container to the visible height) or at the short cap; a thread whose end no scroll event confirms is shown at the cap", () => {

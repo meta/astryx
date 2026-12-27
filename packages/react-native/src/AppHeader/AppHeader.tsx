@@ -98,6 +98,7 @@ import {
   MATERIALIZE_FROM,
   m3BarFills,
   timedDuration,
+  useCrossing,
   useLeaving,
   useOnChange,
   useTimed,
@@ -140,6 +141,7 @@ import {
 } from './AppHeader.styles';
 import {HeaderScrollEdge} from './internal/edge';
 import {HeaderHeightReportContext} from './internal/heightReport';
+import {HeaderCollapseReportContext} from '../internal/headerCollapse';
 import {sameProps} from './internal/sameProps';
 import {barTitlePlacement} from './internal/barSides';
 import {requiredPress} from '../internal/pressProps';
@@ -861,6 +863,26 @@ function BarVariant({
       sink?.(top + rows.rest);
     }
   }, [sink, isScreen, top, rows.rest]);
+  // Android: the container's lower edge rises with the collapse, so the collapsed rows cover nothing. The slot's screen
+  // hears the travel once the collapse is whole (from the offset at mount too) and 0 when the rows start to return; its
+  // inset keeps the room.
+  const reportCollapse = React.useContext(HeaderCollapseReportContext);
+  const collapseSink =
+    isScreen && sink !== null && !ios && rows.travel > 0
+      ? reportCollapse
+      : null;
+  const wholeCollapse = useCrossing(
+    scrollY,
+    rows.travel,
+    collapseSink !== null,
+  );
+  React.useEffect(() => {
+    if (collapseSink === null) {
+      return undefined;
+    }
+    collapseSink(wholeCollapse ? rows.travel : 0);
+    return () => collapseSink(0);
+  }, [collapseSink, wholeCollapse, rows.travel]);
 
   // Scroll-linked values on the native driver; under Reduce Motion each swaps at its midpoint instead of moving. Built
   // once per offset, rows and motion setting (a new interpolation each render re-attaches the animated node).

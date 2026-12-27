@@ -48,6 +48,7 @@ import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
+import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -75,6 +76,12 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    * dev-time warning.
    */
   alt?: string;
+  /**
+   * The image's native `loading` attribute. Use `'lazy'` for thumbnails
+   * outside the first viewport, such as in a long list. Left out, the image
+   * has no `loading` attribute.
+   */
+  htmlLoading?: 'eager' | 'lazy';
   /**
    * Accessible label for the thumbnail (e.g. file name).
    * Not rendered visually — shown in a tooltip on hover and on keyboard
@@ -201,19 +208,34 @@ const styles = stylex.create({
     // stylesheet and a flat one alike. A custom property's attribute arm
     // does not: a layered build emits the property's default outside the
     // priority layers its attribute arms land in, and the default wins.
+    // A press that starts on Remove sets `--_nested-press-paint` on the
+    // container (useClickableContainer). The container then paints its rest
+    // overlay, not a mouse press.
+    '--_nested-press-paint': 'initial',
+    '--_nested-press-rest': {
+      default: 'transparent',
+      ':where(:not(:disabled,[aria-disabled="true"]))': {
+        default: null,
+        '@media (hover: hover)': {
+          default: null,
+          ':hover:where(:not(:disabled,[aria-disabled="true"]))':
+            colorVars['--color-overlay-hover'],
+        },
+      },
+    },
     '--_press-overlay': {
       default: 'transparent',
       ':where(:not(:disabled,[aria-disabled="true"]))': {
         default: null,
         ':active': {
-          default: colorVars['--color-overlay-pressed'],
+          default: `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
           '@media (pointer: coarse)': 'transparent',
         },
         '@media (hover: hover)': {
           default: null,
           ':hover:where(:not(:disabled,[aria-disabled="true"]))':
             colorVars['--color-overlay-hover'],
-          ':active': colorVars['--color-overlay-pressed'],
+          ':active': `var(--_nested-press-paint, ${colorVars['--color-overlay-pressed']})`,
         },
       },
     },
@@ -232,25 +254,21 @@ const styles = stylex.create({
         [PRESSED_ON]: 'none',
         [PRESSED_FADING]: 'none',
         // Under reduced motion a colour changes at once. Only opacity may
-        // still fade on a touch screen.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          'opacity',
+        // still fade, on every pointer.
+        '@media (prefers-reduced-motion: reduce)': 'opacity',
       },
       transitionDuration: {
         default: durationVars['--duration-fast'],
-        // Under reduced motion a fine pointer gets no transition. A touch
-        // screen's fade keeps the exit tokens, within 200 ms.
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          '0s',
+        // Under reduced motion the fade keeps the exit tokens, within 200 ms,
+        // on every pointer.
         // The 200 ms bound copies reducedMotionFadeConsts.duration. That
         // module is internal, and a swizzled component imports only exported
         // paths. reducedMotionValues.test.ts keeps the copies equal.
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': `min(${durationVars['--duration-exit']}, 200ms)`,
+        '@media (prefers-reduced-motion: reduce)': `min(${durationVars['--duration-exit']}, 200ms)`,
       },
       transitionTimingFunction: {
         default: easeVars['--ease-standard'],
-        '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-          easeVars['--ease-exit'],
+        '@media (prefers-reduced-motion: reduce)': easeVars['--ease-exit'],
       },
       // While the controller paints, the colour yields to the image: a
       // touchscreen beside a fine pointer still matches `:active` under a
@@ -375,6 +393,7 @@ function ImagePlaceholder() {
 export function Thumbnail({
   src,
   alt,
+  htmlLoading,
   label,
   onRemove,
   onClick,
@@ -414,6 +433,11 @@ export function Thumbnail({
   // disabled, so a focused one keeps focus.
   const hasOpen = onClick != null;
   const hasRemove = onRemove != null;
+  const openRef = useRef<HTMLButtonElement>(null);
+  // A press on Remove does not open the thumbnail, so the image container
+  // shows no press for it. A press on Open, its own action, does.
+  const onImagePointerDown = (event: React.PointerEvent<HTMLDivElement>) =>
+    cancelNestedPress(event, event.currentTarget, openRef.current);
   const isHoverReveal = hasRemove && showRemoveOn === 'hover';
   const {getContainerProps, getContentRevealProps} = useContainerReveal({
     isEnabled: isHoverReveal,
@@ -453,6 +477,7 @@ export function Thumbnail({
         <img
           src={src}
           alt={alt ?? ''}
+          loading={htmlLoading}
           role={isImageDecorative ? 'presentation' : undefined}
           aria-hidden={isImageDecorative || undefined}
           onError={() => setErroredSrc(src)}
@@ -513,6 +538,7 @@ export function Thumbnail({
       role="group">
       <div
         {...(isInteractive ? pressable : undefined)}
+        onPointerDown={isInteractive ? onImagePointerDown : undefined}
         {...mergeProps(
           focusOutlineProps.focusWithin(
             styles.imageContainer,
@@ -526,6 +552,7 @@ export function Thumbnail({
         )}>
         {hasOpen ? (
           <button
+            ref={openRef}
             type="button"
             onClick={isInteractive ? onClick : stopInertPress}
             onKeyDown={isInteractive ? undefined : suppressActivationKeys}
