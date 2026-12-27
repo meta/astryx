@@ -198,6 +198,20 @@ describe('parseTimeInput', () => {
     expect(parseTimeInput('2 p.m.')).toBe('14:00');
   });
 
+  it.each([
+    '9:00 AM - 5:00 PM',
+    '10:00 AM to 2:00 PM',
+    '2:30 PM,',
+    '2:30 PM EST',
+    '14:30:15extra',
+  ])('rejects trailing text in %s', (input) => {
+    expect(parseTimeInput(input)).toBeNull();
+  });
+
+  it('still accepts a single time with fractional seconds and a meridiem', () => {
+    expect(parseTimeInput('2:30:15.250 p.m.', true)).toBe('14:30:15');
+  });
+
   it('returns null for invalid input', () => {
     expect(parseTimeInput('')).toBeNull();
     expect(parseTimeInput('abc')).toBeNull();
