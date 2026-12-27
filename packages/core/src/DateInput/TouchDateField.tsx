@@ -368,7 +368,6 @@ const styles = stylex.create({
     display: 'inline-flex',
     flexShrink: 0,
   },
-  titleChevronOpen: {},
   weekdays: {
     display: 'grid',
     gridTemplateColumns: 'repeat(7, 1fr)',
@@ -1267,10 +1266,9 @@ export function TouchDateField({
           inert={isWheelOpen ? true : undefined}
           {...stylex.props(
             styles.panel,
+            // The calendar stays drawn beneath the opaque wheels; `inert`
+            // keeps it out of reach.
             toggleStyles.visibilityFollow,
-            // Under a finger the calendar stays drawn beneath the opaque
-            // wheels; `inert` keeps it out of reach.
-            isWheelOpen && !isTouch && styles.panelBeneathHidden,
           )}>
           <MonthGrid
             key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}

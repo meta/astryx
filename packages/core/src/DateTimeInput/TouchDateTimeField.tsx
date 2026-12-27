@@ -191,13 +191,11 @@ const sizeStyles = inputRowSizeStyles;
 const HORIZONTAL_SEGMENT_BASIS = 196;
 
 /**
- * The month/year toggle under a finger, as in DateInput: the theme duration
- * token nearest UIDatePicker's measured 0.25 s in the Storybook theme. A part
- * that arrives eases on the entrance curve, and the hidden styles carry the
- * exit curve. The chevron's turn takes the move curve. The toggle's fades play
- * these tokens under a finger, and with a mouse the swap stays instant. Under
- * Reduced Motion a touch screen gets the policy's cross-fade and a mouse the
- * instant swap.
+ * The month/year toggle, as in DateInput, under every pointer: the theme
+ * duration token nearest UIDatePicker's measured 0.25 s in the Storybook
+ * theme. A part that arrives eases on the entrance curve, and the hidden styles
+ * carry the exit curve. The chevron's turn takes the move curve. Under Reduced
+ * Motion the toggle cross-fades on the policy's fade.
  */
 const styles = stylex.create({
   iconButton: {
@@ -398,11 +396,6 @@ const styles = stylex.create({
   touchWheelsSurface: {
     backgroundColor: colorVars['--color-background-surface'],
     isolation: 'isolate',
-  },
-  // The calendar never fades: the wheels' plate covers it. With a mouse it
-  // takes `hidden` when the wheels show.
-  touchCalendarSurfaceHidden: {
-    visibility: 'hidden',
   },
   touchWeekdays: {
     display: 'grid',
@@ -1098,8 +1091,8 @@ export function TouchDateTimeField({
                 // condition, so the styles are cast; they compile as written.
                 xstyle={
                   [
-                    toggleStyles.chevronTouchOnly,
-                    isWheelOpen && toggleStyles.chevronTouchOnlyOpen,
+                    toggleStyles.chevron,
+                    isWheelOpen && toggleStyles.chevronOpen,
                   ] as StyleXStyles
                 }
               />
@@ -1108,7 +1101,7 @@ export function TouchDateTimeField({
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchHeaderActions,
-                toggleStyles.fadeTouchOnly,
+                toggleStyles.fade,
                 isWheelOpen && styles.touchHeaderActionsHidden,
                 isWheelOpen && toggleStyles.fadeHidden,
               )}>
@@ -1162,11 +1155,9 @@ export function TouchDateTimeField({
               aria-hidden={isWheelOpen ? 'true' : undefined}
               inert={isWheelOpen ? true : undefined}
               {...stylex.props(
-                styles.touchDateSurface,
-                toggleStyles.fadeTouchOnly,
-                // Under a finger the calendar stays drawn beneath the opaque
+                // The calendar never fades: it stays drawn beneath the opaque
                 // wheels; `aria-hidden` and `inert` keep it out of reach.
-                isWheelOpen && !isTouch && styles.touchCalendarSurfaceHidden,
+                styles.touchDateSurface,
               )}>
               <div aria-hidden="true" {...stylex.props(styles.touchWeekdays)}>
                 {weekdayHeaders.map(({dayOfWeek, name}) => (
@@ -1218,7 +1209,7 @@ export function TouchDateTimeField({
               inert={!isWheelOpen ? true : undefined}
               {...stylex.props(
                 styles.touchDateSurface,
-                toggleStyles.fadeTouchOnly,
+                toggleStyles.fade,
                 styles.touchWheelsSurface,
                 !isWheelOpen && styles.touchDateSurfaceHidden,
                 !isWheelOpen && toggleStyles.fadeHidden,

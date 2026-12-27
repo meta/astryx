@@ -3844,7 +3844,7 @@ describe('DateInput — scroll CSS (definition-level)', () => {
     expect(declarations(toggle, 'fade')).toContain(
       "transitionProperty: 'opacity, visibility'",
     );
-    expect(declarations(toggle, 'fade')).toContain('default: SWAP_DURATION');
+    expect(declarations(toggle, 'fade')).toContain('default: TOGGLE_DURATION');
     expect(declarations(source, 'panelOverlayHidden')).toContain('opacity: 0');
 
     // And it is opaque while it does, in the token the sheet paints itself
@@ -3947,17 +3947,18 @@ describe('DateInput — scroll CSS (definition-level)', () => {
    * The title chevron is the exception and keeps the token: it rotates, and
    * rotation is travel.
    */
-  it('fades linearly, and eases only the thing that travels', () => {
+  it('eases each part of the toggle on its own curve, under every pointer', () => {
     const toggle = read('monthYearToggle.stylex.ts');
     const chevron = declarations(toggle, 'chevron');
     expect(chevron).toContain("transitionProperty: 'transform'");
-    expect(chevron).toContain("default: easeVars['--ease-standard']");
-    // The chevron is the only eased transition; every fade is linear with a
-    // mouse, in its shown and its hidden style.
-    expect(
-      toggle.match(/default: easeVars\['--ease-standard'\]/g),
-    ).toHaveLength(1);
-    expect(toggle.match(/default: 'linear'/g)).toHaveLength(3);
+    expect(chevron).toContain('transitionTimingFunction: TOGGLE_TURN');
+    // A part that arrives eases in; its hidden style carries the exit curve.
+    expect(declarations(toggle, 'fade')).toContain('default: TOGGLE_ENTRANCE');
+    expect(declarations(toggle, 'fadeHidden')).toContain(
+      'default: TOGGLE_EXIT',
+    );
+    // The motion follows the sheet, not the pointer.
+    expect(toggle).not.toContain('(pointer');
     // The fields keep no toggle timing of their own.
     for (const file of [
       'TouchDateField.tsx',
@@ -3968,46 +3969,33 @@ describe('DateInput — scroll CSS (definition-level)', () => {
   });
 
   /**
-   * Under a finger the title chevron is UIDatePicker's: it points along the
-   * reading direction for the calendar and turns a quarter turn down for the
-   * wheels, mirrored under right-to-left. With a mouse DateInput's flips over
-   * and DateTimeInput's stays put. Under Reduced Motion it lands at once.
+   * The bottom-sheet calendar's title chevron is UIDatePicker's under every
+   * pointer: it points along the reading direction for the calendar and turns
+   * a quarter turn down for the wheels, mirrored under right-to-left. Under
+   * Reduced Motion it lands at once.
    */
-  it('turns the title chevron a quarter turn under a finger, mirrored right to left', () => {
+  it('turns the title chevron a quarter turn under every pointer, mirrored right to left', () => {
     const toggle = read('monthYearToggle.stylex.ts');
     const turn = datePicker.calendar.monthYearToggle.chevronTurnDegrees;
     expect(turn).toBe(90);
-    for (const [closed, open] of [
-      ['chevron', 'chevronOpen'],
-      ['chevronTouchOnly', 'chevronTouchOnlyOpen'],
+    const shut = declarations(toggle, 'chevron');
+    const shown = declarations(toggle, 'chevronOpen');
+    expect(shut).toContain(`default: 'rotate(-${turn}deg)'`);
+    expect(shut).toContain(
+      `':is([dir="rtl"] *)': 'scaleX(-1) rotate(-${turn}deg)'`,
+    );
+    expect(shown).toContain("default: 'rotate(0deg)'");
+    expect(shown).toContain(`':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)'`);
+    expect(shut).toContain("'@media (prefers-reduced-motion: reduce)': '0s'");
+    // Both fields apply the same pair.
+    for (const file of [
+      'TouchDateField.tsx',
+      '../DateTimeInput/TouchDateTimeField.tsx',
     ]) {
-      const shut = declarations(toggle, closed);
-      const shown = declarations(toggle, open);
-      expect(shut).toContain(`default: 'rotate(-${turn}deg)'`);
-      expect(shut).toContain(
-        `':is([dir="rtl"] *)': 'scaleX(-1) rotate(-${turn}deg)'`,
-      );
-      expect(shown).toContain("default: 'rotate(0deg)'");
-      expect(shown).toContain(
-        `':is([dir="rtl"] *)': 'scaleX(-1) rotate(0deg)'`,
-      );
-      expect(shut).toContain(
-        "'@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s'",
+      expect(read(file)).toMatch(
+        /toggleStyles\.chevron,\s+isWheelOpen && toggleStyles\.chevronOpen,/,
       );
     }
-    expect(declarations(toggle, 'chevronOpen')).toContain(
-      "default: 'rotate(180deg)'",
-    );
-    expect(declarations(toggle, 'chevronTouchOnlyOpen')).toContain(
-      "default: 'none'",
-    );
-    // Each field applies its pair.
-    expect(read('TouchDateField.tsx')).toMatch(
-      /toggleStyles\.chevron,\s+isWheelOpen && toggleStyles\.chevronOpen,/,
-    );
-    expect(read('../DateTimeInput/TouchDateTimeField.tsx')).toMatch(
-      /toggleStyles\.chevronTouchOnly,\s+isWheelOpen && toggleStyles\.chevronTouchOnlyOpen,/,
-    );
   });
 
   /**
@@ -4023,22 +4011,16 @@ describe('DateInput — scroll CSS (definition-level)', () => {
   it('runs the whole swap on one duration', () => {
     const toggle = read('monthYearToggle.stylex.ts');
     const styles = toggle.slice(toggle.indexOf('stylex.create('));
-    // With a mouse: DateInput's fade, the layer beneath, and the chevron
-    // (whose turn also reads the reduced-motion factor).
-    expect(
-      styles.match(/default: (?:SWAP_DURATION|`calc\(\$\{SWAP_DURATION\})/g),
-    ).toHaveLength(3);
-    // Under a finger: both fields' fades, the layer beneath and both chevrons.
+    // The fade, the layer beneath and the chevron (whose turn also reads the
+    // reduced-motion factor), in both fields.
     expect(
       styles.match(
-        /'@media \(pointer: coarse\)': (?:TOGGLE_DURATION|`calc\(\$\{TOGGLE_DURATION\})/g,
+        /default: (?:TOGGLE_DURATION|`calc\(\$\{TOGGLE_DURATION\})/g,
       ),
-    ).toHaveLength(5);
+    ).toHaveLength(3);
     // And no leftover hand-rolled timing beside them.
     expect(read('TouchDateField.tsx')).not.toContain('PANEL_FADE_MS');
-    expect(toggle).toContain(
-      "const SWAP_DURATION = durationVars['--duration-fast']",
-    );
+    expect(toggle).not.toContain('SWAP_DURATION');
     expect(toggle).toContain(
       "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
     );
