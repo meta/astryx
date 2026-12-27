@@ -1808,7 +1808,7 @@ cannot place the text cursor where the finger landed, and it cannot start a
 text selection or the long-press menu. The rule above holds in every other
 respect.
 
-**Amended (pending the owner's decision):** the pressed control's own
+**Amended:** `cixzhang`, `2026-12-27`: the pressed control's own
 box is read when the press begins. When the press began on its band, its box
 and its neighbors' boxes are read again at the click. So a
 control that moves between the press and the click and still gets the click,
