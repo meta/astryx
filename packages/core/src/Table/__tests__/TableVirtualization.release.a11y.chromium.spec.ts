@@ -352,7 +352,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       .toBeGreaterThanOrEqual(SAMPLES * 0.9);
     expectTiming(
       result.rangeCommitMs.p95,
-      TIMING_BUDGETS.rangeCommitP95Ms,
+      TIMING_BUDGETS.rowRangeCommitP95Ms,
       `${label} range-plus-commit`,
     );
     expectTiming(
