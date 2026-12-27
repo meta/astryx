@@ -45,7 +45,6 @@ import {
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
 import {collapsedBottom} from '../../rowDivider';
-import {watchInlineScroller} from '../../inlineScroller';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 
@@ -631,8 +630,9 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
       }
     };
-    // What scrolls the columns: the wrapper, or the caller's element the
-    // Table hands them to (a `scrollContainer` ref that scrolls inline).
+    // What scrolls the columns: the wrapper, or, while the wrapper passes
+    // inline scrolling through (a Table `scrollContainer` ref that scrolls
+    // inline), the nearest element around it that scrolls inline.
     let scroller: Element = el;
     const update = () => {
       maxScroll = scroller.scrollWidth - scroller.clientWidth;
@@ -646,12 +646,34 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
-    const watcher = watchInlineScroller(el, () => {
-      scroller.removeEventListener('scroll', update);
-      scroller = watcher.scroller ?? el;
-      scroller.addEventListener('scroll', update, {passive: true});
-      update();
-    });
+    // The wrapper's class list changes when the Table switches it to pass
+    // its inline scrolling through, or back.
+    const follow = () => {
+      let next: Element | null = el;
+      if (getComputedStyle(el).overflowX === 'visible') {
+        next = el.parentElement;
+        while (
+          next &&
+          !/auto|scroll|hidden/.test(getComputedStyle(next).overflowX)
+        ) {
+          next = next.parentElement;
+        }
+      }
+      if ((next ?? el) !== scroller) {
+        scroller.removeEventListener('scroll', update);
+        scroller = next ?? el;
+        scroller.addEventListener('scroll', update, {passive: true});
+        update();
+      }
+    };
+    const classObserver =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(follow)
+        : null;
+    classObserver?.observe(el, {attributeFilter: ['class']});
+    // A ref change re-attaches this in the commit that switched the wrapper,
+    // after its class changed.
+    follow();
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
@@ -666,6 +688,9 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // shadows again, as without an observer.
     let isMeasuredInCommit = false;
     const refresh = () => {
+      // Also picks up a wrapper that already passed its inline scrolling
+      // through when this attached.
+      follow();
       if (el.querySelector('table') !== observedTable) {
         isMeasuredInCommit = true;
       }
@@ -753,7 +778,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     refreshRef.current = refresh;
     detachRef.current = () => {
       scroller.removeEventListener('scroll', update);
-      watcher.stop();
+      classObserver?.disconnect();
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }

@@ -229,7 +229,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 <!-- prettier-ignore -->
 | Prop | Type | Default | The caller decides | Needs | Basis |
 | --- | --- | --- | --- | --- | --- |
-| `scrollContainer` | `'table' \| 'page'`, or on the web a `RefObject<HTMLElement \| null>` | none (scrolls as FR1 and FR19 say) | Where the rows scroll on the block axis, and where the header and footer stick (FR36, FR38, FR39) | none | new pattern: DEC-16 |
+| `scrollContainer` | `'table' \| 'page'`, or on the web a `RefObject<HTMLElement \| null>` | none (scrolls as FR1 and FR19 say) | Where the rows scroll on the block axis, and where the header and footer stick (FR36, FR38, FR39) | none | new pattern: DEC-16; name and type: architecture:public-component-api INV29's named exception |
 
 Not listed: the other props; the consumer docs stay the reference for them.
 

@@ -179,7 +179,10 @@ those contracts, and one user-facing rule that no component owns: how a
   remove rows; `useHiddenRegionMotion`, AppShell's one hook for its hidden regions, which uses
   one layout Effect to play the edge motion of the region that changed after the
   commit, put back a shown region's scroll offsets, and pause a hidden region
-  once its motion ends. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
+  once its motion ends; `useScrollContainerElement`, Table's one hook for a `scrollContainer` ref,
+  which only a Table given a ref calls and which uses one Effect after each commit to read the
+  caller's element: whether it contains the Table, whether it is the document's scrolling
+  element, and its computed inline overflow. The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
   hooks and other modules lack the comment;

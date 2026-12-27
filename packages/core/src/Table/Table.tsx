@@ -19,17 +19,16 @@
 
 import {
   use,
-  useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type ReactElement,
   type Ref,
   type RefObject,
 } from 'react';
-import {warnOnce} from '../utils/devWarning';
 import {TableRuntimeContext, registerTableScrollWrapper} from './tableRuntime';
-import {setInlineScroller} from './inlineScroller';
+import {useScrollContainerElement} from './useScrollContainerElement';
 import {mergeRefs} from '../utils/mergeRefs';
 import * as stylex from '@stylexjs/stylex';
 import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
@@ -170,10 +169,6 @@ const tableStyles = stylex.create({
   },
 });
 
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
-
 // The table's direct parent never scrolls: the wrapper is the one viewport.
 // Some page hosts give every table's parent `overflow-x: auto` (or the
 // `overflow` shorthand) in a rule outside any cascade layer. Such a rule
@@ -284,13 +279,7 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const configured = tableName?.scrollContainer;
-  const [refMode, setRefMode] = useState<'page' | 'ref'>();
-  const scrollContainer = typeof configured === 'object' ? refMode : configured;
-  const ownValue = useMemo(
-    () => ({...tableName, scrollContainer}),
-    [tableName, scrollContainer],
-  );
+  const scrollContainer = tableName?.scrollContainer;
   // With 'page' or a ref, the page or the element scrolls the rows, so a rows
   // capability measures no viewport of its own and renders every row.
   const hasBlockViewport =
@@ -372,73 +361,27 @@ function TableScrollWrapper({
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
         {beforeTable}
-        <TableOwnContext value={ownValue}>{children}</TableOwnContext>
+        {children}
         {afterTable}
-        {typeof configured === 'object' && runtime && (
-          <ScrollContainerReader
-            container={configured}
-            regionRef={runtime.viewport}
-            onRead={setRefMode}
-          />
-        )}
       </div>
     </div>
   );
 }
 
 /**
- * Reads a `scrollContainer` ref's element after each commit of its Table's
- * Scroll region, and reports how it scrolls the Table: `'page'` for the rows
- * only, `'ref'` for the columns too, or none while it holds no element around
- * the Table. A Table without a ref renders none, so it runs no read.
+ * Renders nothing: it runs the ref reader, so only a Table given a
+ * `scrollContainer` ref runs it.
  */
 function ScrollContainerReader({
   container,
-  regionRef,
+  tableRef,
   onRead,
 }: {
   container: RefObject<HTMLElement | null>;
-  regionRef: RefObject<HTMLDivElement | null>;
+  tableRef: RefObject<HTMLTableElement | null>;
   onRead: (mode: 'page' | 'ref' | undefined) => void;
 }): null {
-  // Effect: reads the caller's element after each commit. A ref is the
-  // caller's: no callback of the Table runs when it attaches, and an ancestor
-  // attaches it after the Table's own layout effects. Its overflow is a
-  // computed style no event reports. The state changes only when the element
-  // starts or stops scrolling the Table, so an unchanged read commits nothing.
-  useEffect(() => {
-    const region = regionRef.current;
-    const element = container.current;
-    let mode: 'page' | 'ref' | undefined;
-    if (element && region && element.contains(region)) {
-      // The document's scrolling element is the page, whatever its overflow.
-      mode =
-        element !== element.ownerDocument.scrollingElement &&
-        /auto|scroll/.test(getComputedStyle(element).overflowX)
-          ? 'ref'
-          : 'page';
-    } else if (process.env.NODE_ENV !== 'production' && element) {
-      warnOnce(
-        'table-scroll-container-outside',
-        'Table',
-        'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
-      );
-    }
-    if (region) {
-      setInlineScroller(region, mode === 'ref' && element ? element : null);
-    }
-    onRead(mode);
-  });
-  // Effect: hands the columns back to the region when the ref goes away.
-  useEffect(
-    () => () => {
-      const region = regionRef.current;
-      if (region) {
-        setInlineScroller(region, null);
-      }
-    },
-    [regionRef],
-  );
+  useScrollContainerElement(container, tableRef, onRead);
   return null;
 }
 
@@ -526,9 +469,19 @@ function TableInner<T extends Record<string, unknown>>({
   );
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
+  const tableRef = useRef<HTMLTableElement>(null);
+  const tableRefs = useMemo(() => mergeRefs(ref, tableRef), [ref]);
+  const [refMode, setRefMode] = useState<'page' | 'ref'>();
+  // A ref resolves after commits to how its element scrolls the Table.
+  const resolved =
+    typeof scrollContainer === 'object' ? refMode : scrollContainer;
   const tableName = useMemo(
-    () => ({label: tableLabel, labelledBy: tableLabelledBy, scrollContainer}),
-    [tableLabel, tableLabelledBy, scrollContainer],
+    () => ({
+      label: tableLabel,
+      labelledBy: tableLabelledBy,
+      scrollContainer: resolved,
+    }),
+    [tableLabel, tableLabelledBy, resolved],
   );
 
   return (
@@ -537,7 +490,7 @@ function TableInner<T extends Record<string, unknown>>({
       <TableRowPlacementContext value={NOT_BODY_ROW}>
         <TableOwnContext value={tableName}>
           <BaseTable<T>
-            ref={ref}
+            ref={tableRefs}
             data={data}
             columns={columns}
             plugins={mergedPlugins}
@@ -546,6 +499,13 @@ function TableInner<T extends Record<string, unknown>>({
             scrollWrapper={TableScrollWrapper}
             {...rest}
           />
+          {typeof scrollContainer === 'object' && (
+            <ScrollContainerReader
+              container={scrollContainer}
+              tableRef={tableRef}
+              onRead={setRefMode}
+            />
+          )}
         </TableOwnContext>
       </TableRowPlacementContext>
     </TableContext>
