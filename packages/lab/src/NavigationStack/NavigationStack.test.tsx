@@ -326,6 +326,65 @@ describe('NavigationStack', () => {
     await waitFor(() => expect(about).toHaveFocus(), {timeout: 3000});
   });
 
+  it('moves focus to the title after Back when the app replaced the screen the control pushed', async () => {
+    function ReplacingHarness() {
+      const [path, setPath] = useState<string[]>([]);
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              setPath(current => (current.length > 0 ? ['Display'] : current))
+            }>
+            Replace
+          </button>
+          <NavigationStack
+            label="Settings"
+            root={
+              <NavigationScreen title="Settings">
+                <Root />
+              </NavigationScreen>
+            }
+            path={path}
+            onPathChange={setPath}
+            getKey={entry => entry}
+            renderScreen={entry => (
+              <NavigationScreen title={entry}>
+                <Detail entry={entry} />
+              </NavigationScreen>
+            )}
+          />
+        </>
+      );
+    }
+    render(<ReplacingHarness />);
+    const general = screen.getByRole('button', {name: 'General'});
+    general.focus();
+    fireEvent.click(general);
+    await waitFor(
+      () =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', {name: 'General'}),
+        ),
+      {timeout: 3000},
+    );
+    fireEvent.click(screen.getByRole('button', {name: 'Replace'}));
+    await waitFor(() =>
+      expect(screen.getByRole('heading', {name: 'Display'})).toBeDefined(),
+    );
+    const back = backButton('Settings') as HTMLElement;
+    back.focus();
+    fireEvent.click(back);
+    await waitFor(
+      () =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', {name: 'Settings'}),
+        ),
+      {timeout: 3000},
+    );
+    expect(general).not.toHaveFocus();
+  });
+
   it('keeps focus a person moved into the new screen before the push settles', async () => {
     function Composer() {
       return <input aria-label="Message" />;

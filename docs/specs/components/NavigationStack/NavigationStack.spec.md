@@ -69,7 +69,9 @@ lives in `NavigationStack.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`. Every behavior this record adds needs an
-  option; FR13's defaults and FR20 state the released stack's behavior.
+  option; FR13's defaults and FR20 state the released stack's behavior, except
+  that a pop of several screens returns focus to the control that started the
+  path, where the released stack moved it to the title.
 - Compatibility class: additive API. Every new prop, option, method and hook is
   new.
 - Controlled/uncontrolled behavior: unchanged. The app owns `path`; a cut, a
