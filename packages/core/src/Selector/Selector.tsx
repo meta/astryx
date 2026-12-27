@@ -2231,15 +2231,15 @@ export function Selector<T extends SelectorOptionType>(
   // padding sizes it to whatever that draws.
   const rowLayout = inputGroup ? 'inline' : 'stacked';
 
-  // What the closed trigger shows for the current selection: the option's icon
-  // and label. `startIcon` wins over the option's own icon so a caller who
-  // pins a field icon does not get two.
   // The trigger cuts its text with an ellipsis. Text in one script takes its
-  // own direction, so a Latin placeholder keeps its order and its start on a
+  // own direction, so Latin text keeps its order and its start on a
   // right-to-left page.
   const triggerTextDirection = cutTextDirection(
     selectedItem?.label ?? placeholder,
   );
+  // What the closed trigger shows for the current selection: the option's icon
+  // and label. `startIcon` wins over the option's own icon so a caller who
+  // pins a field icon does not get two.
   const valueContent =
     selectedItem && renderValue ? (
       <SelectorRowLayoutContext value={rowLayout}>

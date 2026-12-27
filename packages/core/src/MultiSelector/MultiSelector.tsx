@@ -32,12 +32,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {
-  cutTextDirection,
-  isolatedText,
-  truncatedTextStyles,
-  withTextDirection,
-} from '../utils/textDirection';
+import {cutText, isolatedText, withTextDirection} from '../utils/textDirection';
 import {
   fieldBoxProps,
   fieldEditorProps,
@@ -1995,19 +1990,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   const renderTriggerContent = useCallback(() => {
     if (optimisticValue.length === 0) {
-      // A placeholder in one script takes its own direction, as a cut
-      // Selector placeholder does.
-      const {dir} = cutTextDirection(placeholder);
-      return (
-        <span
-          dir={dir}
-          {...stylex.props(
-            styles.triggerText,
-            dir != null && truncatedTextStyles.pageAlign,
-          )}>
-          {placeholder}
-        </span>
-      );
+      return cutText(placeholder, styles.triggerText);
     }
 
     switch (triggerDisplay) {
