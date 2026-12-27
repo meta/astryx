@@ -646,8 +646,9 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
-    // The wrapper's class list changes when the Table switches it to pass
-    // its inline scrolling through, or back.
+    // Finds what scrolls the columns. The Table switches its Scroll region to
+    // pass inline scrolling through, or back, with another ref on it, so this
+    // attaches again then and follows the switch.
     const follow = () => {
       let next: Element | null = el;
       if (getComputedStyle(el).overflowX === 'visible') {
@@ -666,13 +667,6 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         update();
       }
     };
-    const classObserver =
-      typeof MutationObserver !== 'undefined'
-        ? new MutationObserver(follow)
-        : null;
-    classObserver?.observe(el, {attributeFilter: ['class']});
-    // A ref change re-attaches this in the commit that switched the wrapper,
-    // after its class changed.
     follow();
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
@@ -778,7 +772,6 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     refreshRef.current = refresh;
     detachRef.current = () => {
       scroller.removeEventListener('scroll', update);
-      classObserver?.disconnect();
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }

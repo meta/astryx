@@ -11,6 +11,7 @@ import {
   TableHeaderCell,
   TableRow,
   useTableColumnResize,
+  useTableColumnsVirtualization,
   useTableStickyColumns,
   pixel,
 } from '@astryxdesign/core/Table';
@@ -304,6 +305,61 @@ export const InScrollableAreaBothAxes: StoryObj = {
             idKey="id"
             scrollContainer={scrollerRef}
             plugins={{sticky}}
+          />
+        </ScrollableArea>
+      </div>
+    );
+  },
+};
+
+/**
+ * The same two-way pane with column windowing on: the element scrolls the
+ * columns, so every column renders.
+ */
+// Twenty-four columns of plain values, enough that a columns capability
+// would window them.
+const manyColumns: TableColumn<Record<string, unknown>>[] = Array.from(
+  {length: 24},
+  (_, i) => ({
+    key: `field${i}`,
+    header: i === 0 ? 'Service' : `Field ${i}`,
+    width: pixel(i === 0 ? 160 : 120),
+  }),
+);
+const manyRows = services.map(service => {
+  const row: Record<string, unknown> = {id: service.id};
+  for (let i = 0; i < 24; i++) {
+    row[`field${i}`] = i === 0 ? service.name : `${service.name} ${i}`;
+  }
+  return row;
+});
+
+export const InScrollableAreaBothAxesWindowed: StoryObj = {
+  render: function InScrollableAreaBothAxesWindowedStory() {
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    const sticky = useTableStickyColumns<Record<string, unknown>>({
+      startKeys: ['field0'],
+    });
+    const columnsWindow = useTableColumnsVirtualization({
+      initialViewportWidth: 560,
+    });
+    return (
+      <div style={{padding: 16}}>
+        <ScrollableArea
+          ref={scrollerRef}
+          axis="both"
+          stickyContainment="always"
+          height={360}
+          width={560}
+          label="Services, windowed columns">
+          <Table
+            aria-label="Services with windowed columns"
+            data={manyRows}
+            columns={manyColumns}
+            idKey="id"
+            scrollContainer={scrollerRef}
+            plugins={{sticky}}
+            virtualization={columnsWindow}
           />
         </ScrollableArea>
       </div>

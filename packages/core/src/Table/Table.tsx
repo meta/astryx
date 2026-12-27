@@ -34,6 +34,7 @@ import * as stylex from '@stylexjs/stylex';
 import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
+import {resolveTableVirtualization} from './tableColumnWindowing';
 import {TableContext} from './TableContext';
 import {TableOwnContext} from './TableOwnContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
@@ -342,7 +343,8 @@ function TableScrollWrapper({
   };
   // Passing inline scrolling through, the region takes none of the scroll
   // area's props: the element scrolls, and the region is no scroll container
-  // and no tab stop.
+  // and no tab stop. It also takes another ref, so the sticky-columns
+  // plugin's ref callback attaches again and finds the element.
   const viewportProps = isPassThrough
     ? regionProps
     : getViewportProps<HTMLDivElement>({
@@ -475,6 +477,16 @@ function TableInner<T extends Record<string, unknown>>({
   // A ref resolves after commits to how its element scrolls the Table.
   const resolved =
     typeof scrollContainer === 'object' ? refMode : scrollContainer;
+  // An element that scrolls the columns renders every column:
+  // a columns capability measures the Table's own region, which no longer
+  // scrolls them.
+  const effectiveVirtualization = useMemo(
+    () =>
+      resolved === 'ref'
+        ? resolveTableVirtualization(virtualization).rows
+        : virtualization,
+    [resolved, virtualization],
+  );
   const tableName = useMemo(
     () => ({
       label: tableLabel,
@@ -495,7 +507,7 @@ function TableInner<T extends Record<string, unknown>>({
             columns={columns}
             plugins={mergedPlugins}
             textOverflow={textOverflowProp}
-            virtualization={virtualization}
+            virtualization={effectiveVirtualization}
             scrollWrapper={TableScrollWrapper}
             {...rest}
           />

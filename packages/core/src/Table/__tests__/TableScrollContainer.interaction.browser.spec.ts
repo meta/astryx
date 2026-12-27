@@ -269,6 +269,21 @@ test('with a ref that scrolls both ways, it scrolls the columns and pinned edges
   ).toBe('0');
 });
 
+test('with a ref that scrolls both ways, a columns capability renders every column', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--in-scrollable-area-both-axes-windowed',
+    'Services with windowed columns',
+  );
+  const pane = page.getByRole('group', {name: 'Services, windowed columns'});
+  await pane.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+  });
+  await expect(table.getByRole('columnheader')).toHaveCount(24);
+});
+
 test('a ref to the page root is the page, also with a root that always shows its scrollbar', async ({
   page,
 }) => {
