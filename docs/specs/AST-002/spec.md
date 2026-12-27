@@ -221,8 +221,9 @@ A public API proposal is admitted only when it passes both gates:
   owning record commits that decision as `current`.
 - Component specs own component-local semantic API contracts, including public
   hooks and utilities they explicitly co-own. Family, architecture, and system
-  records own their respective shared semantics. The component's `.doc.mjs`
-  remains the consumer syntax and reference authority.
+  records own their respective shared semantics. The component's record
+  decides its props (`architecture:public-component-api` INV34), and its
+  `.doc.mjs` explains them to consumers.
 - `module:Markdown/headingLinks` applies FR18 and DEC-8 to one admitted public
   module: its factory returns an opaque entry for the existing plugin list rather
   than adding a broad Markdown prop. The module record owns the API and behavior;

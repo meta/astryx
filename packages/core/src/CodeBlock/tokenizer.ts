@@ -163,7 +163,9 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /`(?:[^`\\]|\\.)*`/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A single-quoted string ends on its line, so an apostrophe in JSX
+          // text does not reach the next one.
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /@[\w]+/},
           {type: 'number', regex: /\b0[xX][0-9a-fA-F_]+\b/},
           {type: 'number', regex: /\b0[bB][01_]+\b/},
@@ -244,8 +246,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          {type: 'string', regex: /"""[\s\S]*?"""/},
-          {type: 'string', regex: /'''[\s\S]*?'''/},
+          {type: 'string', regex: /f?"""[\s\S]*?"""/},
+          {type: 'string', regex: /f?'''[\s\S]*?'''/},
           {type: 'string', regex: /f"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /f'(?:[^'\\]|\\.)*'/},
           {type: 'comment', regex: /#[^\n]*/},
@@ -273,7 +275,9 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          {type: 'comment', regex: /#[^\n]*/},
+          // A # inside a word, as in a URL fragment, starts no comment. An
+          // operator such as ; or & ends the word before it.
+          {type: 'comment', regex: /(?<![^\s;&|<>(])#[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'[^']*'/},
           {type: 'variable', regex: /\$\{[^}]+\}/},
@@ -294,7 +298,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
-          {type: 'comment', regex: /#[^\n]*/},
+          // #[ opens an attribute, not a comment.
+          {type: 'comment', regex: /#(?!\[)[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
           {type: 'variable', regex: /\$[a-zA-Z_][\w]*/},
@@ -337,7 +342,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          {type: 'comment', regex: /#[^\n]*/},
+          // A # inside a word, as in a URL fragment, starts no comment.
+          {type: 'comment', regex: /(?<!\S)#[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
           {type: 'constant', regex: /\b(true|false|yes|no|on|off|null|~)\b/i},
@@ -364,7 +370,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'keyword', regex: /^---$/m},
           {type: 'keyword', regex: /^\*\*\*$/m},
           {type: 'string', regex: /\*\*(?:[^*]|\*(?!\*))+\*\*/},
-          {type: 'string', regex: /\*(?:[^*])+\*/},
+          // Emphasis has no space inside its stars, so a * bullet is not one.
+          {type: 'string', regex: /\*(?!\s)[^*]+(?<!\s)\*/},
           {type: 'constant', regex: /`[^`]+`/},
           {type: 'function', regex: /\[(?:[^\]])+\]\([^)]+\)/},
           {type: 'comment', regex: /^>\s+.*/m},

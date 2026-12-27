@@ -102,6 +102,19 @@ describe('neutral theme test contrast helpers', () => {
 const lightDark = (light: string, dark: string) =>
   `light-dark(${light}, ${dark})`;
 
+describe('neutral current page', () => {
+  it('uses semibold only on the selected Pagination item target', () => {
+    const {component} = generateThemeCSS(neutralTheme);
+    expect(
+      component
+        .match(/\.astryx-pagination-item[^{}]*\{[^{}]*\}/g)
+        ?.map(rule => rule.replace(/\s+/g, ' ')),
+    ).toEqual([
+      '.astryx-pagination-item[data-selected="selected"] { font-weight: var(--font-weight-semibold); }',
+    ]);
+  });
+});
+
 describe('neutral theme palette mappings', () => {
   it('keeps semantic and categorical tokens aligned with reviewed stops', () => {
     const mappings = {

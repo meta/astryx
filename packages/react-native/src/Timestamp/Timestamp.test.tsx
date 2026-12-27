@@ -18,7 +18,12 @@ import {expectTwoThemes} from '../../test/themes';
 import {findByTestID, findByText, textContent} from '../../test/tree';
 import {textStyle} from '../theme/typography';
 import {useAstryx, type Astryx} from '../theme/useAstryx';
-import {englishRelative, formatAbsolute, parseInstant} from './internal/format';
+import {
+  englishRelative,
+  formatAbsolute,
+  formatTimestamp,
+  parseInstant,
+} from './internal/format';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {Timestamp} from './Timestamp';
 import {TIMESTAMP_CONTRACT} from './Timestamp.contract';
@@ -231,6 +236,48 @@ describe('Timestamp', () => {
         }).root,
       ),
     ).toBe(dt({month: 'short', day: 'numeric', year: 'numeric'}, 'de-DE'));
+  });
+
+  it('relative: months and years are calendar months, as in core; shorter spans step through weeks', () => {
+    // Local-time constructors keep the calendar dates fixed in any zone.
+    const at = (y: number, m: number, d: number) =>
+      new Date(y, m - 1, d, 12).getTime();
+    const words = (
+      ms: number,
+      now: number,
+      format: 'relative' | 'relative_short' = 'relative',
+    ) =>
+      formatTimestamp(ms, format, 'en-US', {
+        now,
+        autoThreshold: 0,
+        showZone: false,
+      });
+    const cases: Array<[number, number, string]> = [
+      [at(2026, 6, 25), at(2026, 12, 22), '5 months ago'],
+      [at(2025, 12, 27), at(2026, 12, 22), '11 months ago'],
+      [at(2025, 12, 23), at(2026, 12, 22), '11 months ago'],
+      [at(2025, 12, 22), at(2026, 12, 22), '1 year ago'],
+      [at(2027, 1, 31), at(2027, 2, 28), '1 month ago'],
+      [at(2027, 1, 31), at(2027, 2, 27), '3 weeks ago'],
+      [at(2028, 2, 29), at(2029, 2, 28), '1 year ago'],
+      [at(2028, 1, 1), at(2028, 12, 31), '11 months ago'],
+      [at(2026, 3, 1), at(2026, 3, 31), '4 weeks ago'],
+      [at(2026, 12, 22), at(2026, 6, 25), 'in 5 months'],
+      [at(2027, 6, 25), at(2026, 6, 25), 'in 1 year'],
+    ];
+    for (const [ms, now, expected] of cases) {
+      expect([new Date(ms).toDateString(), words(ms, now)]).toEqual([
+        new Date(ms).toDateString(),
+        expected,
+      ]);
+    }
+    expect(words(at(2025, 12, 23), at(2026, 12, 22), 'relative_short')).toBe(
+      '11mo ago',
+    );
+    const now = at(2026, 12, 22);
+    for (let days = 330; days <= 366; days++) {
+      expect(words(now - days * 86400000, now)).not.toBe('12 months ago');
+    }
   });
 
   it("without Intl.RelativeTimeFormat (Hermes): English words from CLDR's English patterns, other locales absolute", () => {

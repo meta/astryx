@@ -13,6 +13,17 @@ import {
 import type {TokenLine} from './tokenizer';
 
 describe('tokenize', () => {
+  it('starts no Markdown emphasis at a * bullet', () => {
+    const code = '* one\n* two *em*\n* three';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'markdown').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['*em*'], []]);
+  });
+
   it('returns per-line tokens with line-relative offsets', () => {
     const code = 'const x = 1;\nlet y = 2;';
     const result = tokenize(code, 'typescript');
@@ -44,8 +55,30 @@ describe('tokenize', () => {
     expect(variableTokens).toEqual([]);
   });
 
+  it('ends a single-quoted JavaScript string on its line', () => {
+    const code = "<p>Don't</p>\nconst s = 'x';\n<p>It's</p>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'tsx').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ["'x'"], []]);
+  });
+
   it('returns empty array for unknown languages', () => {
     expect(tokenize('hello', 'unknown')).toEqual([]);
+  });
+
+  it('reads a triple-quoted Python f-string as one string', () => {
+    const code = 'q = f"""a "b" # c"""\nn = 1';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'python').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([['f"""a "b" # c"""'], []]);
   });
 
   it('tokenizes JSON correctly', () => {
@@ -65,6 +98,17 @@ describe('tokenize', () => {
     const num = line.find(t => t.type === 'number');
     expect(num).toBeDefined();
     expect(code.slice(num!.start, num!.end)).toBe('42');
+  });
+
+  it('starts no PHP comment at an attribute', () => {
+    const code = '#[Route("/x")]\nf(); # c';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'php').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'comment')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['# c']]);
   });
 
   it('handles empty lines', () => {
@@ -92,6 +136,26 @@ describe('tokenize', () => {
     const prop = line.find(t => t.type === 'property');
     expect(prop).toBeDefined();
   });
+
+  it.each([
+    ['bash', 'curl https://example.com/#top # fetch', 30],
+    ['bash', 'make build;# then deploy', 11],
+    ['bash', 'sleep 10 &# in the background', 10],
+    ['yaml', 'url: https://example.com/#top # docs', 30],
+  ])(
+    'starts a %s comment only at a # that begins a word',
+    (language, code, commentStart) => {
+      const comments = tokenize(code, language)[0].filter(
+        t => t.type === 'comment',
+      );
+      expect(comments).toEqual([
+        {type: 'comment', start: commentStart, end: code.length},
+      ]);
+      expect(tokenize('# note', language)[0]).toEqual([
+        {type: 'comment', start: 0, end: 6},
+      ]);
+    },
+  );
 
   it('handles trailing newline', () => {
     const code = 'const x = 1;\n';
