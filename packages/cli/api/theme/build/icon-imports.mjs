@@ -119,7 +119,7 @@ function registryFailure(name, reason = '', field = 'icons') {
     return new AstryxError(
       `Theme sets ${value} but the build cannot carry it. ` +
         (reason ? `${reason} ` : '') +
-        'Import the indicators from their own module into the theme file.',
+        'Set indicators to a registry imported from its own module, or to an object of imported components.',
       undefined,
       ERROR_CODES.ERR_THEME_INVALID,
     );

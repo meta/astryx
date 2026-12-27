@@ -49,16 +49,16 @@ function writeTheme(file, body) {
   );
 }
 
-const build = file => themeBuild(file, {}, {cwd: tmpDir});
+const build = (file, options = {}) => themeBuild(file, options, {cwd: tmpDir});
 
 /** What each of the built theme's indicators renders, in plain Node. */
-function indicatorsOf(name) {
+function indicatorsOf(name, dir = '.') {
   const output = execFileSync(
     process.execPath,
     [
       '--input-type=module',
       '--eval',
-      `const {${name}Theme: theme} = await import('./${name}.js');
+      `const {${name}Theme: theme} = await import('./${dir}/${name}.js');
 const rendered = Object.entries(theme.indicators ?? {}).map(([key, Part]) => [key, Part()]);
 console.log(JSON.stringify(Object.fromEntries(rendered)));`,
     ],
@@ -95,6 +95,40 @@ export const zzTheme = defineTheme({name: 'zz', tokens: {}, indicators: zzIndica
     );
     await build('zz.ts');
     expect(indicatorsOf('zz')).toEqual({check: 'tsx-check'});
+  });
+
+  describe('built into another folder', () => {
+    /** @param {string} file */
+    const buildInto = async file => {
+      write(file, `export const zzIndicators = {check: () => 'zz-check'};\n`);
+      writeTheme(
+        'src/zz.ts',
+        `import {zzIndicators} from './indicators${path.extname(file) === '.js' ? '.js' : ''}';
+export const zzTheme = defineTheme({name: 'zz', tokens: {}, indicators: zzIndicators});`,
+      );
+      return (await build('src/zz.ts', {out: 'dist/zz.css'})).data.warnings;
+    };
+
+    it('leaves out ones in a JavaScript module that is not there, so the module loads', async () => {
+      const warnings = (await buildInto('src/indicators.js')).join('\n');
+      expect(warnings).toMatch(/leaves out the theme's indicators/);
+      expect(warnings).toContain("imports './indicators.js'");
+      expect(indicatorsOf('zz', 'dist')).toEqual({});
+    });
+
+    it('keeps ones in a JavaScript module that is there too', async () => {
+      write(
+        'dist/indicators.js',
+        `export const zzIndicators = {check: () => 'dist-check'};\n`,
+      );
+      expect(await buildInto('src/indicators.js')).toEqual([]);
+      expect(indicatorsOf('zz', 'dist')).toEqual({check: 'dist-check'});
+    });
+
+    it('keeps ones it compiles', async () => {
+      expect(await buildInto('src/indicators.tsx')).toEqual([]);
+      expect(indicatorsOf('zz', 'dist')).toEqual({check: 'zz-check'});
+    });
   });
 
   it('keeps an inline object of imported components', async () => {
