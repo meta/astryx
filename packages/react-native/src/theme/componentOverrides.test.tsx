@@ -11,8 +11,10 @@ import {Text as RNText, View} from 'react-native';
 import {act} from 'react-test-renderer';
 import renderer from 'react-test-renderer';
 import {Button} from '../Button/Button';
+import {IconButton} from '../IconButton/IconButton';
 import {MediaTheme} from './MediaTheme';
 import {AstryxProvider} from './AstryxProvider';
+import {usePressableOverrides} from './internal/usePressableOverrides';
 import {
   ComponentTokenScope,
   NO_OVERRIDES,
@@ -33,6 +35,9 @@ import {neutralTheme} from './generated/neutralTheme';
 import {stoneTheme} from './generated/stoneTheme';
 import type {ThemeDefinition} from './generated/Tokens';
 import {useAstryx} from './useAstryx';
+import {ToggleButton} from '../ToggleButton/ToggleButton';
+import {TopNavItem} from '../TopNav/TopNavItem';
+import {y2kTheme} from './generated/y2kTheme';
 import {flattenedStyle} from '../../test/render';
 
 const context = (mode: 'light' | 'dark' = 'light', registry = {}) => ({
@@ -373,5 +378,179 @@ describe('merge order inside a component (Button)', () => {
         Button: [{when: {}, root: {borderRadius: 5}}],
       }).borderRadius,
     ).toBe(5);
+  });
+});
+
+describe('pressed rules on the press controls', () => {
+  const components: ThemeComponentOverrides = {
+    Button: [
+      {when: {}, root: {borderRadius: 3}, text: {color: '#111111ff'}},
+      {
+        when: {pressed: 'true'},
+        root: {borderRadius: 9},
+        text: {color: '#222222ff'},
+      },
+    ],
+  };
+  const touch = () => ({
+    nativeEvent: {
+      changedTouches: [],
+      touches: [],
+      identifier: 1,
+      pageX: 4,
+      pageY: 4,
+      target: 1,
+      timestamp: 0,
+    },
+    currentTarget: {measure: () => {}},
+    target: 1,
+    persist: () => {},
+  });
+
+  function mount(
+    element: React.ReactElement,
+    overrides: ThemeComponentOverrides = components,
+    theme: ThemeDefinition = defaultTheme,
+  ) {
+    const wrap = (child: React.ReactElement) => (
+      <AstryxProvider theme={theme} mode="light" components={overrides}>
+        {child}
+      </AstryxProvider>
+    );
+    let tree!: renderer.ReactTestRenderer;
+    act(() => {
+      tree = renderer.create(wrap(element));
+    });
+    const host = () =>
+      tree.root.findAll(
+        node => typeof node.type === 'string' && node.props.testID === 'b',
+      )[0]!;
+    return {
+      look: () => ({
+        radius: flattenedStyle(host()).borderRadius,
+        ink: tree.root
+          .findAllByType(RNText)
+          .map(node => flattenedStyle(node).color)[0],
+      }),
+      press: () => act(() => host().props.onResponderGrant(touch())),
+      release: () =>
+        act(() => {
+          host().props.onResponderRelease(touch());
+          jest.runOnlyPendingTimers();
+        }),
+      update: (next: React.ReactElement) => act(() => tree.update(wrap(next))),
+      unmount: () => act(() => tree.unmount()),
+    };
+  }
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const rest = {radius: 3, ink: '#111111ff'};
+  const down = {radius: 9, ink: '#222222ff'};
+
+  it.each([
+    ['Button', <Button key="b" id="b" label="Save" />],
+    ['ToggleButton', <ToggleButton key="t" id="b" label="Bold" />],
+    [
+      'ToggleButton that is on',
+      <ToggleButton key="o" id="b" label="Bold" isPressed />,
+    ],
+  ])('%s draws them while a finger is down', (_, element) => {
+    const view = mount(element);
+    expect(view.look()).toEqual(rest);
+    view.press();
+    expect(view.look()).toEqual(down);
+    view.release();
+    expect(view.look()).toEqual(rest);
+    view.unmount();
+  });
+
+  it('IconButton draws them while a finger is down', () => {
+    const view = mount(<IconButton id="b" label="Close" icon="close" />);
+    view.press();
+    expect(view.look().radius).toBe(9);
+    view.release();
+    expect(view.look().radius).toBe(3);
+    view.unmount();
+  });
+
+  it('TopNavItem swaps its resting rule for its pressed one', () => {
+    const view = mount(<TopNavItem id="b" label="Home" href="/" />, {
+      TopNavItem: [
+        {
+          when: {pressed: 'false'},
+          root: {borderRadius: 7},
+          text: {color: '#111111ff'},
+        },
+        {when: {pressed: 'true'}, text: {color: '#222222ff'}},
+      ],
+    });
+    expect(view.look()).toEqual({radius: 7, ink: '#111111ff'});
+    view.press();
+    expect(view.look().radius).not.toBe(7);
+    expect(view.look().ink).toBe('#222222ff');
+    view.unmount();
+  });
+
+  it('a button that turns busy or disabled while pressed goes back to rest', () => {
+    const view = mount(<Button id="b" label="Save" />);
+    view.press();
+    view.update(<Button id="b" label="Save" isLoading />);
+    expect(view.look().radius).toBe(3);
+    view.update(<Button id="b" label="Save" isDisabled />);
+    expect(view.look().radius).toBe(3);
+    view.unmount();
+  });
+
+  it('a press re-renders the control only when a rule reads `pressed`', () => {
+    const pressRenders = (overrides: ThemeComponentOverrides) => {
+      let renders = 0;
+      let pressIn = () => {};
+      function Probe() {
+        renders += 1;
+        pressIn = usePressableOverrides('Button', {}, {}, false).onPressIn;
+        return null;
+      }
+      const view = mount(<Probe />, overrides);
+      const before = renders;
+      act(() => pressIn());
+      view.unmount();
+      return renders - before;
+    };
+    expect(pressRenders({Button: [{when: {}, root: {borderRadius: 3}}]})).toBe(
+      0,
+    );
+    expect(pressRenders(components)).toBe(1);
+  });
+
+  describe('the development warning', () => {
+    let warn: jest.SpyInstance;
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => warn.mockRestore());
+
+    it('names a member the component never gives, once', () => {
+      const overrides: ThemeComponentOverrides = {
+        Button: [{when: {hovered: 'true'}, root: {borderRadius: 1}}],
+      };
+      mount(<Button id="b" label="Save" />, overrides).unmount();
+      mount(<Button id="b" label="Save" />, overrides).unmount();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toBe(
+        "Button: a theme component override has `when: {hovered: 'true'}`, which never applies: Button rules can match variant, size, disabled, pressed.",
+      );
+    });
+
+    it('says nothing for `pressed` rules on a Button or a TopNavItem', () => {
+      mount(<Button id="b" label="Save" />).unmount();
+      mount(
+        <TopNavItem id="b" label="Home" href="/" isSelected />,
+        {},
+        y2kTheme,
+      ).unmount();
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 });
