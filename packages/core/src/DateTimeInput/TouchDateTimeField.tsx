@@ -744,7 +744,7 @@ export function TouchDateTimeField({
         setIsSheetOpen(true);
       }
     },
-    [isEffectivelyDisabled, selectedDate, today, monthModel],
+    [isEffectivelyDisabled, selectedDate, today, monthModel, setMonthIndex],
   );
 
   const closeSheet = useCallback(() => {

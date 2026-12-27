@@ -843,7 +843,7 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled, value, today, monthModel]);
+  }, [isEffectivelyDisabled, value, today, monthModel, setMonthIndex]);
 
   // An open the sheet reports goes through openSheet, so it starts on the
   // same month as any other open.

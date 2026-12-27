@@ -42,17 +42,15 @@ export function useBrowsedMonth(
     null,
     openingMonthIndex,
   );
-  const clampedMonthIndex =
-    draftMonthIndex == null
-      ? null
-      : clampIndex(draftMonthIndex, minMonthIndex, maxMonthIndex);
+  // Each open resets the draft to null, the opening month. An opening month
+  // out of range is stored at its clamp too, so a range that widens again
+  // keeps the month the sheet moved to.
+  const shownMonthIndex = draftMonthIndex ?? anchorMonthIndex;
+  const monthIndex = clampIndex(shownMonthIndex, minMonthIndex, maxMonthIndex);
   // Object.is: a NaN index would otherwise never compare equal and render
   // again without end.
-  if (!Object.is(clampedMonthIndex, draftMonthIndex)) {
-    setMonthIndex(clampedMonthIndex);
+  if (!Object.is(monthIndex, shownMonthIndex)) {
+    setMonthIndex(monthIndex);
   }
-  const monthIndex =
-    clampedMonthIndex ??
-    clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
   return [monthIndex, setMonthIndex];
 }
