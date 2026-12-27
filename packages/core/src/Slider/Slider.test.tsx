@@ -1076,6 +1076,27 @@ describe('Slider', () => {
 
     // A synchronous re-render that keeps the same numbers (a pending flag, a
     // saving state) gives an inline range a new array, which is no change.
+    it('reports the emitted value when the owner clamps a step at its limit back to the value shown', async () => {
+      const user = userEvent.setup();
+      const onChangeEnd = vi.fn();
+      render(
+        <ClampingOwner
+          respond={next => Math.min(next, 52)}
+          onChangeEnd={onChangeEnd}
+          initial={52}
+        />,
+      );
+      const slider = screen.getByRole('slider');
+      act(() => {
+        slider.focus();
+      });
+      await user.keyboard('{ArrowRight}');
+      expect(slider).toHaveAttribute('aria-valuenow', '52');
+      expect(onChangeEnd).toHaveBeenCalledOnce();
+      // The step snaps to the grid of 5 from 52 and emits 55.
+      expect(onChangeEnd).toHaveBeenCalledWith(55);
+    });
+
     it('reports the step a range owner that renders isPending and updates value in a transition takes', async () => {
       const user = userEvent.setup();
       const onChangeEnd = vi.fn();
