@@ -29,6 +29,7 @@ import {
   type RefObject,
 } from 'react';
 import {warnOnce} from '../utils/devWarning';
+import {setInlineScroller} from './inlineScroller';
 import {TableRuntimeContext, registerTableScrollWrapper} from './tableRuntime';
 import {mergeRefs} from '../utils/mergeRefs';
 import * as stylex from '@stylexjs/stylex';
@@ -170,6 +171,10 @@ const tableStyles = stylex.create({
   },
 });
 
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 // The table's direct parent never scrolls: the wrapper is the one viewport.
 // Some page hosts give every table's parent `overflow-x: auto` (or the
 // `overflow` shorthand) in a rule outside any cascade layer. Such a rule
@@ -177,13 +182,15 @@ const tableStyles = stylex.create({
 // inner box from scrolling. Both axes stay visible: one visible axis beside
 // a scrolling one computes to `auto`. If the inner box scrolled, the wrapper
 // would lose its overflow state, its named region, and its focus ring.
-// Bundlers replace this value at build time. The declaration lets a product
-// without Node's types type-check this file.
-declare const process: {readonly env: {readonly NODE_ENV?: string}};
-
 const CONTENT_STYLE: CSSProperties = {overflow: 'visible'};
 
 const scrollWrapperStyles = stylex.create({
+  // The table keeps its columns' width inside an element that sizes its
+  // content to the content's width (a two-way ScrollableArea): a table's
+  // full width there would be unbounded.
+  passThrough: {
+    contain: 'inline-size',
+  },
   // A data-mode Table with a valid rows capability scrolls inside its parent's
   // height, whether its rows window or fall back. Where a padding host
   // publishes block bleed to the region (containerBleed), its height adds that
@@ -281,37 +288,41 @@ function TableScrollWrapper({
   const configured = tableName?.scrollContainer;
   const regionRef = useRef<HTMLDivElement | null>(null);
   const [refMode, setRefMode] = useState<'page' | 'ref'>();
+  // The element the region last handed its columns to.
+  const inlineScrollerRef = useRef<Element | null>(null);
   // Effect: reads the caller's element after each commit. A ref is the
   // caller's: no callback of the Table runs when it attaches, and an ancestor
   // attaches it after the Table's own layout effects. Its overflow is a
-  // computed style no event reports. Only a ref is read, and the state
-  // changes only when the element starts or stops scrolling the Table, so an
-  // unchanged read commits nothing.
+  // computed style no event reports. Only a ref's element is read, and the
+  // state changes only when the element starts or stops scrolling the Table,
+  // so an unchanged read commits nothing.
   // eslint-disable-next-line @eslint-react/exhaustive-deps -- reads the ref after every commit; an unchanged value bails out
   useEffect(() => {
-    if (typeof configured !== 'object') {
-      return;
-    }
-    const element = configured?.current;
-    const contains =
-      element != null &&
-      regionRef.current != null &&
-      element.contains(regionRef.current);
-    if (process.env.NODE_ENV !== 'production' && element && !contains) {
+    const region = regionRef.current;
+    const element =
+      typeof configured === 'object' ? configured?.current : undefined;
+    let mode: 'page' | 'ref' | undefined;
+    if (element && region && element.contains(region)) {
+      // The document's scrolling element is the page, whatever its overflow.
+      mode =
+        element !== element.ownerDocument.scrollingElement &&
+        /auto|scroll/.test(getComputedStyle(element).overflowX)
+          ? 'ref'
+          : 'page';
+    } else if (process.env.NODE_ENV !== 'production' && element) {
       warnOnce(
         'table-scroll-container-outside',
         'Table',
         'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
       );
     }
+    const scroller = mode === 'ref' && element ? element : null;
+    if (region && inlineScrollerRef.current !== scroller) {
+      inlineScrollerRef.current = scroller;
+      setInlineScroller(region, scroller);
+    }
     // eslint-disable-next-line @eslint-react/set-state-in-effect -- the caller's element is known only after the commit
-    setRefMode(
-      contains
-        ? /auto|scroll/.test(getComputedStyle(element).overflowX)
-          ? 'ref'
-          : 'page'
-        : undefined,
-    );
+    setRefMode(mode);
   });
   const scrollContainer = typeof configured === 'object' ? refMode : configured;
   const ownValue = useMemo(
@@ -342,18 +353,12 @@ function TableScrollWrapper({
     () => mergeRefs(ref, runtime?.setViewport, regionRef),
     [ref, runtime?.setViewport],
   );
-  const viewportProps = getViewportProps<HTMLDivElement>({
+  const regionProps = {
     role: 'group',
     'aria-label': label,
     // A plugin's explicit name stays authoritative.
     'aria-labelledby':
       restHtmlProps['aria-label'] == null ? labelledBy : undefined,
-    ...(!isPassThrough &&
-    (state.inline.isScrollable || state.block.isScrollable)
-      ? {tabIndex: 0}
-      : {}),
-    // Reads the corner its container publishes (scrollWrapperStyles).
-    'data-container-corner': '',
     ...restHtmlProps,
     onFocus:
       scrollContainer == null
@@ -366,26 +371,40 @@ function TableScrollWrapper({
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
       stylex.props(
-        scrollWrapperStyles.base,
-        scrollWrapperStyles.containerBleed,
-        // A tab stop once the table scrolls inline: the shared ring, which a
-        // theme restyles through the focus-outline tokens.
-        focusOutlineStyles.focusVisible,
-        scrollWrapperStyles.focusRingInset,
-        hasBlockViewport && scrollWrapperStyles.blockViewport,
-        !isPassThrough && scrollEdgeFadeStyles(state.inline),
+        isPassThrough
+          ? scrollWrapperStyles.passThrough
+          : [
+              scrollWrapperStyles.base,
+              scrollWrapperStyles.containerBleed,
+              // A tab stop once the table scrolls inline: the shared ring,
+              // which a theme restyles through the focus-outline tokens.
+              focusOutlineStyles.focusVisible,
+              scrollWrapperStyles.focusRingInset,
+              hasBlockViewport && scrollWrapperStyles.blockViewport,
+              scrollEdgeFadeStyles(state.inline),
+            ],
         ...(pluginStyles ?? []),
       ),
       pluginClassName,
       pluginStyle,
     ),
-  });
+  };
+  // Passing inline scrolling through, the region takes none of the scroll
+  // area's props: the element scrolls, and the region is no scroll container
+  // and no tab stop.
+  const viewportProps = isPassThrough
+    ? regionProps
+    : getViewportProps<HTMLDivElement>({
+        ...(state.inline.isScrollable || state.block.isScrollable
+          ? {tabIndex: 0}
+          : {}),
+        // Reads the corner its container publishes (scrollWrapperStyles).
+        'data-container-corner': '',
+        ...regionProps,
+      });
 
-  if (hasBlockViewport || isPassThrough) {
-    viewportProps.style = {
-      ...viewportProps.style,
-      ...(isPassThrough ? CONTENT_STYLE : {overscrollBehaviorY: 'auto'}),
-    };
+  if (hasBlockViewport) {
+    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
   return (
     <div {...viewportProps}>

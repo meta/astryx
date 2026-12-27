@@ -45,6 +45,7 @@ import {
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
 import {collapsedBottom} from '../../rowDivider';
+import {getInlineScroller, watchInlineScroller} from '../../inlineScroller';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 
@@ -630,14 +631,10 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
       }
     };
-    // What scrolls the columns: the wrapper, or the caller's element when
-    // the wrapper passes inline scrolling through to it (a Table
-    // `scrollContainer` ref whose element scrolls inline).
-    let scroller: Element = el;
+    // What scrolls the columns: the wrapper, or the caller's element the
+    // Table hands them to (a `scrollContainer` ref that scrolls inline).
+    let scroller = getInlineScroller(el);
     const update = () => {
-      if (el.style.overflow !== 'visible') {
-        scroller = el;
-      }
       maxScroll = scroller.scrollWidth - scroller.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
@@ -649,25 +646,11 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
-    // A scroll of an element around the wrapper while the wrapper passes its
-    // inline scrolling through. The nearest such element is the one that
-    // scrolls the columns; an outer pane scrolling the page does not take it.
-    const onOuterScroll = (event: Event) => {
-      const {target} = event;
-      if (
-        el.style.overflow === 'visible' &&
-        target instanceof Element &&
-        target !== el &&
-        target.contains(el) &&
-        (scroller === el || scroller.contains(target))
-      ) {
-        scroller = target;
-        update();
-      }
-    };
-    el.ownerDocument.addEventListener('scroll', onOuterScroll, {
-      capture: true,
-      passive: true,
+    const stopWatching = watchInlineScroller(el, () => {
+      scroller.removeEventListener('scroll', update);
+      scroller = getInlineScroller(el);
+      scroller.addEventListener('scroll', update, {passive: true});
+      update();
     });
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
@@ -708,7 +691,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       hasObserved = true;
       update();
     };
-    el.addEventListener('scroll', update, {passive: true});
+    scroller.addEventListener('scroll', update, {passive: true});
     // A row border can change by CSS state alone (`tr:hover`,
     // `:focus-within`): on pointer and focus changes, the rows they touch
     // (and the row above each, whose divider a row's top border joins) are
@@ -769,10 +752,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     }
     refreshRef.current = refresh;
     detachRef.current = () => {
-      el.removeEventListener('scroll', update);
-      el.ownerDocument.removeEventListener('scroll', onOuterScroll, {
-        capture: true,
-      });
+      scroller.removeEventListener('scroll', update);
+      stopWatching();
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }

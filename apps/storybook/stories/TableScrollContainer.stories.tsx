@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -329,6 +329,36 @@ export const RefOutsideTable: StoryObj = {
           columns={narrowColumns}
           idKey="id"
           scrollContainer={asideRef}
+        />
+      </div>
+    );
+  },
+};
+
+/**
+ * A ref to the page root is the page: the header sticks to the window, also
+ * when the root always shows its scrollbar (`overflow-y: scroll`).
+ */
+export const RefToPageRoot: StoryObj = {
+  render: function RefToPageRootStory() {
+    const rootRef = useMemo(
+      () => ({
+        current:
+          typeof document === 'undefined'
+            ? null
+            : (document.scrollingElement as HTMLElement | null),
+      }),
+      [],
+    );
+    return (
+      <div style={{padding: 16}}>
+        <style>{'html { overflow-y: scroll; }'}</style>
+        <Table
+          aria-label="Services under the page root"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+          scrollContainer={rootRef}
         />
       </div>
     );

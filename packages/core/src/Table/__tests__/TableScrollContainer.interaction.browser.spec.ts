@@ -225,6 +225,16 @@ test('with a ref that scrolls both ways, it scrolls the columns and pinned edges
       element.tabIndex,
     ]),
   ).toEqual(['visible', -1]);
+  // The table is as wide as its columns (1,300 px), and the pane scrolls just
+  // that far: not the unbounded width a percentage table takes inside
+  // content sized to its content.
+  const [tableWidth, paneScrollWidth] = await pane.evaluate(element => [
+    element.querySelector('table')?.getBoundingClientRect().width ?? 0,
+    element.scrollWidth,
+  ]);
+  expect(tableWidth).toBeGreaterThan(1250);
+  expect(tableWidth).toBeLessThan(1350);
+  expect(Math.abs(paneScrollWidth - tableWidth)).toBeLessThan(40);
   const paneBox = await pane.boundingBox();
   if (paneBox == null) {
     throw new Error('The pane has no box');
@@ -257,4 +267,37 @@ test('with a ref that scrolls both ways, it scrolls the columns and pinned edges
       element.style.getPropertyValue('--table-sticky-shadow-start'),
     ),
   ).toBe('0');
+});
+
+test('a ref to the page root is the page, also with a root that always shows its scrollbar', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--ref-to-page-root',
+    'Services under the page root',
+  );
+  // `overflow-y: scroll` on the root makes its `overflow-x` compute to
+  // `auto`; the Table still keeps its columns in its own region.
+  expect(
+    await page.evaluate(
+      () => getComputedStyle(document.documentElement).overflowX,
+    ),
+  ).toBe('auto');
+  const region = page.getByRole('group', {
+    name: 'Services under the page root',
+  });
+  expect(
+    await region.evaluate(element => getComputedStyle(element).overflowX),
+  ).not.toBe('visible');
+  const table = page.getByRole('table', {name: 'Services under the page root'});
+  const tableTop = await table.evaluate(
+    element => element.getBoundingClientRect().top + window.scrollY,
+  );
+  await page.evaluate(top => {
+    window.scrollTo(0, top + 300);
+  }, tableTop);
+  await expect
+    .poll(async () => headerTop(page, 'Services under the page root'))
+    .toBeCloseTo(0, 0);
 });
