@@ -288,3 +288,45 @@ test('focus walking up the rows lands clear of a stuck header and its offset', a
     expect(top).toBeGreaterThanOrEqual(headerBottom - 1);
   }
 });
+
+for (const [story, name] of [
+  ['sticky-in-muted-card', 'Sticky services in a muted card'],
+  ['sticky-in-card-wrapped', 'Sticky services wrapped in a card'],
+  ['sticky-virtualized-in-card', 'Sticky windowed services in a card'],
+  ['sticky-squeezed-in-card', 'Sticky squeezed services in a card'],
+] as const) {
+  test(`in a Card with a set height (${story}), the stuck header sits at its scroller's edge`, async ({
+    page,
+  }) => {
+    const table = await openStory(
+      page,
+      `core-tablescrollcontainer--${story}`,
+      name,
+    );
+    const offset = await table.evaluate(async element => {
+      let scroller = element.parentElement;
+      while (
+        scroller != null &&
+        !(
+          /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+          scroller.scrollHeight > scroller.clientHeight
+        )
+      ) {
+        scroller = scroller.parentElement;
+      }
+      if (scroller == null) {
+        return null;
+      }
+      scroller.scrollTop = 300;
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const edge = scroller.getBoundingClientRect().top + scroller.clientTop;
+      return Math.round(
+        (element as HTMLTableElement).tHead!.getBoundingClientRect().top - edge,
+      );
+    });
+    expect(offset).not.toBeNull();
+    expect(Math.abs(offset ?? 99)).toBeLessThanOrEqual(1);
+  });
+}

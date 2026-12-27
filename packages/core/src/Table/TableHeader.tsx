@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 'use client';
+import {colorVars} from '../theme/tokens.stylex';
 import {scrollHostMarker} from '../Layout/scrollHost.stylex';
 import type React from 'react';
 import type {ReactNode} from 'react';
@@ -17,13 +18,20 @@ export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
 }
 
 // With useTableStickySections every header row sticks as one Header section,
-// on top of the body rows and pinned body cells. Its cells blur what passes
-// under them (TableHeaderCell): WebKit draws no backdrop filter on a table
-// section.
+// on top of the body rows and pinned body cells. The section is translucent
+// and blurs what passes under it as one band, so it matches any surface;
+// forced colors and reduced transparency get a solid one.
 const stickyHeaderStyles = stylex.create({
   section: {
     position: 'sticky',
     zIndex: 3,
+    backgroundColor: {
+      default: 'transparent',
+      '@media (prefers-reduced-transparency: reduce)': `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+      '@media (forced-colors: active)': 'Canvas',
+    },
+    backdropFilter: 'blur(16px)',
+    WebkitBackdropFilter: 'blur(16px)',
   },
   // Inside a padded host that scrolls itself, the header sticks inside the
   // host's padding, so the section moves back by that padding to the host's edge.

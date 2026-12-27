@@ -119,21 +119,13 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a sticky Header section (TableHeader), each cell is translucent and
-// blurs what passes under it, so it matches any surface; forced colors and
-// reduced transparency get a solid one. Under collapsed borders a stuck
-// cell's border stays behind with the grid, so an inset shadow on the cell
-// draws the divider. The border keeps its width, so the layout does not move.
-// A pinned cell draws no second divider.
+// With a sticky Header section (TableHeader), the section's blurred surface
+// shows through each cell. Under collapsed borders a stuck cell's border
+// stays behind with the grid, so an inset shadow on the cell draws the
+// divider. The border keeps its width, so the layout does not move. A pinned
+// cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
   cell: {
-    backgroundColor: {
-      default: 'transparent',
-      '@media (prefers-reduced-transparency: reduce)': `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
-      '@media (forced-colors: active)': 'Canvas',
-    },
-    backdropFilter: 'blur(16px)',
-    WebkitBackdropFilter: 'blur(16px)',
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
     '--_table-row-divider-width': '0px',

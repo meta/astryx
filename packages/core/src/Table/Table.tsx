@@ -202,6 +202,12 @@ const scrollWrapperStyles = stylex.create({
   // content that cannot shrink. A Table with fewer than three body rows is
   // shorter than the floor in every density, so it takes none and keeps its
   // own height.
+  // While the region scrolls the rows, it is the stuck header's nearest
+  // scroller, so a padded host around it no longer moves the header.
+  rowScroller: {
+    '--container-padding-block-start': '0px',
+    '--container-padding-block-end': '0px',
+  },
   squeezable: {
     minHeight: {
       default: null,
@@ -356,6 +362,9 @@ function TableScrollWrapper({
         scrollWrapperStyles.focusRingInset,
         hasBlockViewport && scrollWrapperStyles.blockViewport,
         squeezes && scrollWrapperStyles.squeezable,
+        hasStickySection &&
+          (hasBlockViewport || state.block.isScrollable) &&
+          scrollWrapperStyles.rowScroller,
         scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),

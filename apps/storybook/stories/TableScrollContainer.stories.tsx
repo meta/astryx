@@ -757,3 +757,73 @@ export const StickyVirtualizedInStack: StoryObj = {
     );
   },
 };
+
+/** The plugin in a Card with a set height, the Table wrapped in a div. */
+export const StickyInCardWrapped: StoryObj = {
+  render: function StickyInCardWrappedStory() {
+    const sticky = useTableStickySections<Service>();
+    return (
+      <div style={{padding: 16}}>
+        <Card height={400}>
+          <div>
+            <Table
+              aria-label="Sticky services wrapped in a card"
+              data={fortyRows}
+              columns={narrowColumns}
+              idKey="id"
+              plugins={{sticky}}
+            />
+          </div>
+        </Card>
+      </div>
+    );
+  },
+};
+
+/** The plugin with windowed rows in a Card with a set height. */
+export const StickyVirtualizedInCard: StoryObj = {
+  render: function StickyVirtualizedInCardStory() {
+    const sticky = useTableStickySections<Service>();
+    const virtualization = useTableRowsVirtualization({
+      rowHeight: 48,
+      initialViewportHeight: 360,
+    });
+    return (
+      <div style={{padding: 16}}>
+        <Card height={400}>
+          <Table
+            aria-label="Sticky windowed services in a card"
+            data={manyRows}
+            columns={narrowColumns}
+            idKey="id"
+            virtualization={virtualization}
+            plugins={{sticky}}
+          />
+        </Card>
+      </div>
+    );
+  },
+};
+
+/** The plugin in a Card with a set height whose Stack squeezes the Table. */
+export const StickySqueezedInCard: StoryObj = {
+  render: function StickySqueezedInCardStory() {
+    const sticky = useTableStickySections<Service>();
+    return (
+      <div style={{padding: 16}}>
+        <Card height={400}>
+          <VStack gap={3} height="100%">
+            <Text>Text above the Table.</Text>
+            <Table
+              aria-label="Sticky squeezed services in a card"
+              data={fortyRows}
+              columns={narrowColumns}
+              idKey="id"
+              plugins={{sticky}}
+            />
+          </VStack>
+        </Card>
+      </div>
+    );
+  },
+};
