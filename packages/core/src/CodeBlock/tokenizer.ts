@@ -298,7 +298,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
-          {type: 'comment', regex: /#[^\n]*/},
+          // #[ opens an attribute, not a comment.
+          {type: 'comment', regex: /#(?!\[)[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
           {type: 'variable', regex: /\$[a-zA-Z_][\w]*/},
