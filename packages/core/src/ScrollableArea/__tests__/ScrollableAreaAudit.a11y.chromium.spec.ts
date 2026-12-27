@@ -16,8 +16,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -25,6 +25,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/scrollable-area-audit-evidence');
 const CONDITIONAL_STORY = 'core-scrollablearea--conditional-keyboard-access';
@@ -97,22 +99,6 @@ async function pageSensors(page: Page) {
   });
 }
 
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
-}
-
 /** One viewport's keyboard, overflow and presentation state. */
 async function readViewport(page: Page, selector: string) {
   return page.locator(selector).evaluate(element => {
@@ -156,7 +142,7 @@ for (const mode of ['light', 'dark'] as const) {
           fitting.overflowX === 'clip' && fitting.overflowY === 'clip',
           `fitting overflow ${fitting.overflowX} ${fitting.overflowY}`,
         );
-        const fittingAxe = await checkAxe(page, check);
+        const fittingAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('fitting', {fitting, axe: fittingAxe});
 
         await page.getByRole('button', {name: 'Make content overflow'}).click();
@@ -182,7 +168,7 @@ for (const mode of ['light', 'dark'] as const) {
           focused.outlineStyle !== 'none' && focused.outlineWidth >= 2,
           `focus ring ${focused.outline}`,
         );
-        const focusedAxe = await checkAxe(page, check);
+        const focusedAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('overflowing-focused', {focused, axe: focusedAxe});
       },
     });
@@ -239,7 +225,7 @@ for (const mode of ['light', 'dark'] as const) {
         thumb === neutral && track === 'rgba(0, 0, 0, 0)',
         `scrollbar-color ${viewport.scrollbarColor}; neutral ${neutral}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {viewport, neutral, axe});
     },
   });
@@ -292,7 +278,7 @@ cases.push({
       allowOverflowing.overscrollY !== 'contain',
       `allow overflowing ${allowOverflowing.overscrollY}`,
     );
-    const axe = await checkAxe(page, check);
+    const axe = await checkAxe(page, check, AXE_OPTIONS);
     await frame('rest', {
       containOverflowing,
       containFitting,
@@ -326,7 +312,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
         `page scrolls sideways by ${pageOverflow}`,
       );
       check(viewport.tabIndex === '0', `narrow tabindex ${viewport.tabIndex}`);
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {viewport, pageOverflow, axe});
     },
   });
@@ -366,7 +352,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           Math.abs(geometry.viewport.right - geometry.hostInner.right) <= 1,
         `full bleed ${JSON.stringify(geometry)}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {geometry, axe});
     },
   });

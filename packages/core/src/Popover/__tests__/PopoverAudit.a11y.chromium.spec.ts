@@ -12,8 +12,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
@@ -21,6 +21,9 @@ import {
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+// axe reads the whole document: the open popover renders in the top layer.
+const AXE_OPTIONS: CheckAxeOptions = {include: 'html'};
 
 const EVIDENCE = path.resolve('popover-audit-evidence');
 // This copy's evidence folder, set in beforeAll (one per --repeat-each copy).
@@ -87,29 +90,6 @@ async function pageSensors(page: Page) {
       document.querySelector('.sb-show-errordisplay') != null ||
       document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.length,
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes > 0, 'axe checked nothing');
 }
 
 /**
@@ -401,8 +381,7 @@ for (const mode of ['light', 'dark'] as const) {
             !open.active.outline?.startsWith('none'),
           `keyboard entry shows no focus ring ${JSON.stringify(open.active)}`,
         );
-        const openAxe = await axe(page);
-        checkAxe(check, openAxe);
+        const openAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('open-keyboard', {open, axe: openAxe});
 
         const order: (string | null | undefined)[] = [];
@@ -504,8 +483,7 @@ for (const mode of ['light', 'dark'] as const) {
         open.active?.inSurface === true,
         `focus entry ${JSON.stringify(open.active)}`,
       );
-      const openAxe = await axe(page);
-      checkAxe(check, openAxe);
+      const openAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('open', {open, axe: openAxe});
     },
   });

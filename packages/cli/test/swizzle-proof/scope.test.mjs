@@ -15,6 +15,7 @@ import {afterEach, describe, expect, it} from 'vitest';
 
 import {
   docTargets,
+  isProvenSource,
   proofPackages,
   proofScope,
   runScope,
@@ -78,6 +79,19 @@ describe('which targets the swizzle proof checks', () => {
     ]) {
       expect(toolchainChange([test], 'HEAD'), test).toBeUndefined();
     }
+  });
+
+  it("checks no target for a change to Lab's source or manifest", () => {
+    expect(isProvenSource('packages/lab/src/Carousel/Carousel.tsx')).toBe(
+      false,
+    );
+    expect(
+      toolchainChange(['packages/lab/package.json'], 'HEAD'),
+    ).toBeUndefined();
+    expect(isProvenSource('packages/core/src/Button/Button.tsx')).toBe(true);
+    expect(toolchainChange(['packages/core/package.json'], 'HEAD')).toBe(
+      'packages/core/package.json',
+    );
   });
 
   it('checks every target of a pull request whose change git cannot read', () => {
@@ -154,13 +168,7 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
 
   it('proves every component package by default, and only the named ones when set', () => {
     delete process.env.SWIZZLE_PROOF_PACKAGES;
-    expect(proofPackages()).toEqual([
-      'core',
-      'lab',
-      'charts',
-      'richtext',
-      'vega',
-    ]);
+    expect(proofPackages()).toEqual(['core', 'charts', 'richtext', 'vega']);
     process.env.SWIZZLE_PROOF_PACKAGES = 'core, nonsense';
     expect(proofPackages()).toEqual(['core']);
   });
@@ -184,15 +192,15 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     ]);
   });
 
-  it("counts a hook target's doc in another package: the proof renders its hooks (lab__useTableInfinityMeasuredRows)", () => {
+  it("counts no Lab hook target's doc: the proof does not cover Lab (lab__useTableInfinityMeasuredRows)", () => {
     const doc = [
       'packages/lab/src/TableInfinity/useTableInfinityMeasuredRows.doc.mjs',
     ];
     expect([...docTargets(doc)]).toEqual([
       '@astryxdesign/lab:useTableInfinityMeasuredRows',
     ]);
-    // Every package's targets with the label; Lab is outside Core-only scope.
-    expect(scopeOf(doc, undefined).scope.mode).toBe('affected');
+    // Lab is outside every scope, with the label too.
+    expect(scopeOf(doc, undefined).scope.mode).toBe('none');
     expect(scopeOf(doc, 'core').scope.mode).toBe('none');
   });
 
@@ -225,7 +233,7 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
       'all',
     );
     expect(scopeOf(['packages/lab/package.json'], undefined).scope.mode).toBe(
-      'all',
+      'none',
     );
   });
 
@@ -253,10 +261,10 @@ describe('the packages a run proves (SWIZZLE_PROOF_PACKAGES)', () => {
     expect(scopeOf(['docs/README.md'], 'core').scope.mode).toBe('none');
   });
 
-  it('proves nothing for a Lab-only change under Core-only scope, and the Lab change with every package', () => {
+  it('proves nothing for a Lab-only change, under Core-only scope or with every package', () => {
     const lab = ['packages/lab/src/Pill/Pill.tsx'];
     expect(scopeOf(lab, 'core').scope.mode).toBe('none');
-    expect(scopeOf(lab, undefined).scope.mode).toBe('affected');
+    expect(scopeOf(lab, undefined).scope.mode).toBe('none');
   });
 
   it('still proves every target for a toolchain change, whatever the packages', () => {

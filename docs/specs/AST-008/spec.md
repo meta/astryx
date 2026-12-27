@@ -278,9 +278,9 @@ TypeScript declaration metadata is not executable runtime behavior.
   mapping have one source, in Core. The CLI runs a copy generated from that
   source, so `astryx theme palette generate` keeps working with no Core
   installed or with an older one. The theme editor runs the same generated
-  mapping. A test fails when the copy differs from what the source generates
-  by one byte, and when the copy and Core give different output for the same
-  request.
+  mapping. Install and the CLI's pack step generate the copy from that source;
+  it is never committed. A test fails when the copy and Core give different
+  output for the same request.
 
 ## Deprecation lifecycle
 
@@ -519,8 +519,8 @@ The pure `generateTonalPalette()` API enables programmatic authoring without
 filesystem effects; `astryx theme palette generate` adds preview and explicit
 file output. The engine's source is in Core, in its own entry
 `@astryxdesign/core/palette`, which also serves the palette input (DEC-16). The
-CLI runs a copy generated from that source and checked byte for byte, so the
-CLI does not depend on the installed Core version.
+CLI runs a copy generated from that source at install and pack, never
+committed, so the CLI does not depend on the installed Core version.
 
 Rejected: the CLI importing the engine from the installed Core, because the
 palette command would then fail with no Core or an older one.

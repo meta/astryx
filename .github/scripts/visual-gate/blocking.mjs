@@ -4,7 +4,10 @@
  * @file Decides which of a pull request's changed visual shots block it.
  * @input `--verdict` and `--manifest` (this run), `--base-baseline`,
  *   `--head-baseline` and `--main-baseline` (the merge base's, the head's and
- *   the base branch tip's baseline manifests), `--main-report` (a folder
+ *   the base branch tip's baseline manifests), `--main-history` (a folder of
+ *   the baseline manifests of `main`'s commits after the merge base that
+ *   changed it; an `.unreadable` file in it marks it incomplete),
+ *   `--main-report` (a folder
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
  *   missing or unreadable reads as no report), `--base-config` (the base's
  *   `visual-gate.config.json`; `prBlocksOwnChanges: true` makes an own change
@@ -104,6 +107,18 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const headBaseline = readJson(arg('head-baseline'));
   const manifest = readJson(arg('manifest'));
   const mainBaseline = readJson(arg('main-baseline'));
+  const historyDir = arg('main-history');
+  const mainHistory =
+    historyDir && fs.existsSync(historyDir)
+      ? fs
+          .readdirSync(historyDir)
+          .filter(name => name.endsWith('.json'))
+          .map(name => readJson(path.join(historyDir, name)))
+          .filter(Boolean)
+      : [];
+  const mainHistoryUnreadable = Boolean(
+    historyDir && fs.existsSync(path.join(historyDir, '.unreadable')),
+  );
   const decision = decideBlocking({
     verdict,
     manifest,
@@ -111,6 +126,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     mainReport,
     mainBaseline,
     baseBaseline,
+    mainHistory,
   });
   const failures = readFailures({
     captureOutcome,
@@ -121,6 +137,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     baseBaseline,
     mainBaseline,
     mainReport,
+    mainHistoryUnreadable,
   });
   const {enforced, unreadable: switchUnreadable} = readBlockingSwitch(
     arg('base-config'),

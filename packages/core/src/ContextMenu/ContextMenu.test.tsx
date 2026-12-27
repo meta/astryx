@@ -10,7 +10,7 @@
 
 import {useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
-import {describe, it, expect, vi, beforeAll, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   render,
   screen,
@@ -37,6 +37,10 @@ import {Divider} from '../Divider';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {warmMenuBottomSheet} from '../DropdownMenu/__tests__/warmMenuBottomSheet';
 import {COMPACT_TOUCH_PRESENTATION_QUERY} from '../hooks/useAdaptivePresentation';
+import {warmContextMenuSurface} from './__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // The touch sheet is loaded lazily; resolve its modules once up front, so
 // ContextMenu's own lazy sheet renders within the cases' waitFor.
@@ -938,10 +942,10 @@ describe('ContextMenu', () => {
     expect(source).toMatch(
       /trigger:[\s\S]*?WebkitUserSelect: 'none',[\s\S]*?userSelect: 'none'/,
     );
-    // The iOS callout stays off, except after a failed sheet hands one long
+    // The iOS callout stays off, except after a failed load hands one long
     // press to the browser.
     expect(source).toMatch(/noCallout: \{\s*WebkitTouchCallout: 'none',/);
-    expect(source).toMatch(/!isSheetUnavailable && styles\.noCallout/);
+    expect(source).toMatch(/!isMenuUnavailable && styles\.noCallout/);
   });
 
   it('cancels the long-press when the finger moves past the threshold', () => {

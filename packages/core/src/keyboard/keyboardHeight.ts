@@ -8,7 +8,7 @@
  *   resize, scroll and touch), and the layout viewport's height
  * @output The on-screen keyboard module: measureKeyboardHeight,
  *   isKeyboardMeasurable, hasVirtualKeyboard, subscribeKeyboardHeight,
- *   getKeyboardHeight, isTextEntryControl, findTextEntryControl,
+ *   getKeyboardHeight, isTextEntryControl, takesTyping, findTextEntryControl,
  *   refuseFocusReveal, watchRevealPan, panVisualViewportTo and
  *   NON_TEXT_INPUT_TYPES
  * @position Core's one source for the on-screen keyboard. It is internal to
@@ -350,6 +350,45 @@ export function isTextEntryControl(
     );
   }
   return element.matches('[contenteditable]:not([contenteditable="false"])');
+}
+
+/**
+ * Whether `element` takes typing, so its keys go to the text: a text input of
+ * any kind or a text area, read-only or with no on-screen keyboard included,
+ * or editable content. `isTextEntryControl` answers the narrower question of
+ * whether focus brings up a keyboard.
+ */
+export function takesTyping(element: Element | null): element is HTMLElement {
+  if (!isHTMLElement(element)) {
+    return false;
+  }
+  if (element.localName === 'textarea') {
+    return true;
+  }
+  if (element.localName === 'input') {
+    return !NON_TEXT_INPUT_TYPES.has(
+      (element.getAttribute('type') ?? 'text').toLowerCase(),
+    );
+  }
+  if (element.isContentEditable === true) {
+    return true;
+  }
+  // jsdom does not implement `isContentEditable`. Read what the browser
+  // reads: the document's `designMode`, then the nearest valid
+  // `contenteditable` value, which an invalid value inherits past.
+  if (element.ownerDocument.designMode === 'on') {
+    return true;
+  }
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    const value = node.getAttribute('contenteditable')?.toLowerCase();
+    if (value === '' || value === 'true' || value === 'plaintext-only') {
+      return true;
+    }
+    if (value === 'false') {
+      return false;
+    }
+  }
+  return false;
 }
 
 /** The text-entry control inside `container` that `target` is or labels. */

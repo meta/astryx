@@ -8,8 +8,8 @@
  *   hasClear; id/isHidden on the date field; ref → InputHandle (the date field)
  *   presentation (+ core's legacy nativePicker), calendar, pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
- *   the default only where a theme or the provider opts in to native — with the platform package's engine: one iOS UIDatePicker in date-and-time mode — the system
- *   draws its two pills — or, on Android, the Material date picker then the time picker opened from the Astryx field)
+ *   the default only where a theme or the provider opts in to native — with the platform package's engine: one iOS UIDatePicker in date-and-time mode in a native
+ *   sheet, or, on Android, the Material date picker then the time picker; both opened from the Astryx field)
  *   or an unbordered row of two bordered segments — the date (on touch one press target, the calendar glyph and the
  *   date, that opens the calendar in a BottomSheet from a tap anywhere on it, no virtual keyboard; with a mouse or
  *   trackpad a leading calendar toggle + typed, the calendar in a Popover) and the time (clock glyph, typed) — that

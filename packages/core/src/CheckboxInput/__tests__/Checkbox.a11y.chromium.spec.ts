@@ -62,6 +62,8 @@ async function runState(
   cdp: CDPSession,
   state: CheckboxBindingRow,
 ): Promise<BindingResult> {
+  // One page load per state; each later check gets a fresh mount of the story.
+  let loaded = false;
   return checkAccessibilitySpec({
     spec: CHECKBOX_PATTERN,
     binding: state.binding,
@@ -69,7 +71,8 @@ async function runState(
     facts: state.facts,
     knownFailures: CHECKBOX_KNOWN_FAILURES,
     mount: async () => {
-      await mountState(page, storybook.origin, state);
+      await mountState(page, storybook.origin, state, {remount: loaded});
+      loaded = true;
       const harness = createChromiumHarness({
         page,
         subject: subjectFor(page, state),

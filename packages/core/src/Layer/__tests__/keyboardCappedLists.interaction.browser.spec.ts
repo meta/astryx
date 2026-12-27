@@ -9,7 +9,8 @@
  *   keyboard caps its layer. A list or menu that is its layer's only content
  *   folds the layer's block-size cap into its own height limit. A panel with
  *   a search field is capped as a whole, and its list takes what the field's
- *   row leaves.
+ *   row leaves. With the page panned, each uses the room down to the
+ *   keyboard's top, which the pan has moved down.
  * @position Layer runtime: browser proof of the keyboard cap inside the
  *   composing components; the cap itself is proven by the Popover keyboard
  *   spec
@@ -56,22 +57,31 @@ async function installKeyboard(page: Page) {
       configurable: true,
       get: () => viewport,
     });
-    (window as unknown as {__keyboard: (cover: number) => void}).__keyboard =
-      cover => {
-        viewport.height = window.innerHeight - cover;
-        viewport.dispatchEvent(new Event('resize'));
-      };
+    (
+      window as unknown as {
+        __keyboard: (cover: number, offsetTop?: number) => void;
+      }
+    ).__keyboard = (cover, offsetTop = 0) => {
+      viewport.offsetTop = offsetTop;
+      viewport.height = window.innerHeight - cover;
+      viewport.dispatchEvent(new Event('resize'));
+    };
   });
 }
 
-/** Raises the stand-in keyboard to `cover` and waits until it has arrived. */
-async function raiseKeyboard(page: Page, cover: number) {
+/**
+ * Raises the stand-in keyboard to `cover`, with the page panned `offsetTop`
+ * px when given, and waits until it has arrived.
+ */
+async function raiseKeyboard(page: Page, cover: number, offsetTop = 0) {
   await page.evaluate(
-    value =>
-      (window as unknown as {__keyboard: (cover: number) => void}).__keyboard(
-        value,
-      ),
-    cover,
+    ({cover: nextCover, offsetTop: nextOffsetTop}) =>
+      (
+        window as unknown as {
+          __keyboard: (cover: number, offsetTop: number) => void;
+        }
+      ).__keyboard(nextCover, nextOffsetTop),
+    {cover, offsetTop},
   );
   await page.waitForTimeout(timing.keyboardNotificationMs + 100);
 }
@@ -93,11 +103,16 @@ const visibleEnd = async (list: Locator) =>
     return element.getBoundingClientRect().bottom;
   });
 
-/** The line the list must end above: the keyboard's top, less the clearance. */
+/**
+ * The line the list must end above: the keyboard's top, less the clearance.
+ * A page pan moves the keyboard's top down the layout viewport.
+ */
 const limitOf = async (page: Page) =>
   page.evaluate(
     clearance =>
-      (window.visualViewport?.height ?? window.innerHeight) - clearance,
+      (window.visualViewport?.offsetTop ?? 0) +
+      (window.visualViewport?.height ?? window.innerHeight) -
+      clearance,
     LAYER_KEYBOARD_CLEARANCE_PX,
   );
 
@@ -190,5 +205,37 @@ for (const {name, story, open} of cases) {
     expect(await visibleEnd(list)).toBeLessThanOrEqual(
       (await limitOf(page)) + 1,
     );
+  });
+}
+
+// A phone on its side with the keyboard up: the browser has panned the page
+// `PAN` px to keep the field in view, so the keyboard's top sits that much
+// further down the layout viewport. The cap uses the room down to it.
+const PAN = 80;
+
+// Selector's default list is post-adjusted: its clamp reads the keyboard inset
+// alone and holds the list above the unpanned line, so the cap never reaches
+// it. Its panned case comes with that clamp reading the pan.
+for (const {name, story, open} of cases.filter(c => c.name !== 'Selector')) {
+  test(`${name}: in a panned page, its list ends ${LAYER_KEYBOARD_CLEARANCE_PX} px above the keyboard's top, using the room the pan leaves`, async ({
+    page,
+  }) => {
+    await installKeyboard(page);
+    await openStory(page, storybook(), story);
+    const list = await open(page);
+    await expect(list).toBeVisible();
+    const layer = page.locator('[popover]').filter({has: list}).first();
+    await waitForRest(layer);
+    const before = await visibleEnd(list);
+    const innerHeight = await page.evaluate(() => window.innerHeight);
+    // The keyboard's top, panned, comes UNDER px above the open list's end.
+    const keyboardTop = Math.min(before, innerHeight) - UNDER;
+    await raiseKeyboard(page, innerHeight - (keyboardTop - PAN), PAN);
+    await waitForRest(layer);
+    const limit = await limitOf(page);
+    const end = await visibleEnd(list);
+    const detail = JSON.stringify({before, keyboardTop, limit, end});
+    expect(end, detail).toBeLessThanOrEqual(limit + 1);
+    expect(end, detail).toBeGreaterThan(limit - 2);
   });
 }

@@ -89,7 +89,7 @@ describe('the Firefox hover specs', () => {
     ]);
     const config = read('playwright.config.ts');
     expect(config).toMatch(
-      /\{\s*name: 'firefox',\s*testMatch: \[\.\.\.FIREFOX_A11Y_SPECS\],\s*use: \{\.\.\.devices\['Desktop Firefox'\]\},?\s*\}/,
+      /\{\s*name: 'firefox',\s*testMatch: \[\.\.\.FIREFOX_A11Y_SPECS\],\s*use: \{\.\.\.devices\['Desktop Firefox'\][^}]*\},?\s*\}/,
     );
     expect(config).toMatch(
       /import \{[^}]*\bFIREFOX_A11Y_SPECS\b[^}]*\} from '\.\/\.github\/scripts\/lib\/a11y-spec-files\.mjs'/s,

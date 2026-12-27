@@ -344,6 +344,25 @@ function RemovableRow({
   );
 }
 
+/** Clickable tokens with the same label, told apart by `aria-label`. */
+export const RepeatedLabels: Story = {
+  render: () => (
+    <div style={{display: 'flex', gap: '8px'}}>
+      <Token
+        label="Invoice"
+        aria-label="Invoice for Project A"
+        onClick={() => {}}
+        onRemove={() => {}}
+      />
+      <Token
+        label="Invoice"
+        aria-label="Invoice for Project B"
+        onClick={() => {}}
+      />
+    </div>
+  ),
+};
+
 /**
  * Long end content in a narrow space: the value shrinks with the label, so
  * the Remove button stays inside the token at any text size.

@@ -31,7 +31,10 @@ import type {NavigatorCore} from '../core/useNavigator';
 import type {Descriptor} from '../core/types';
 import type {TabsOptions} from './options';
 import {ScreenInsetsProvider} from '../core/insets';
-import {FootBarReportContext} from '../../TabBar/internal/footBarReport';
+import {
+  FootBarAwayContext,
+  FootBarReportContext,
+} from '../../TabBar/internal/footBarReport';
 import {BottomAccessoryClaimContext} from '../../TabBar/internal/bottomAccessoryClaim';
 import {useAstryx} from '../../theme/useAstryx';
 import {DrawnTabAccessory} from './DrawnTabAccessory';
@@ -192,6 +195,8 @@ export function TabsView({
   // reports its own height: positioned absolutely, its wrapper measures 0. A bar in flow is measured by its wrapper.
   const [barHeight, setBarHeight] = useState(0);
   const [footReport, setFootReport] = useState<number | null>(null);
+  // Hide-on-scroll has slid the floating bar wholly away (Android): the insets keep its room.
+  const [barAway, setBarAway] = useState(false);
   const measured = footReport ?? barHeight;
   const showBar = tabBar !== undefined && options?.tabBarHidden !== true;
   // The keyboard dock reports each IME animation's start and end. An older binary has no dock, so the shared keyboard
@@ -222,6 +227,10 @@ export function TabsView({
     () => (covered > 0 ? {bottom: covered} : undefined),
     [covered],
   );
+  // The screens may take the bar's room only while nothing stays above it: an accessory this view docks over the bar
+  // keeps its place while the bar is away.
+  const onScreenWhileAway =
+    barAway && showBar && !imeCoversBar && !docked ? 0 : undefined;
   const accessoryPosition = useMemo(
     () => ({bottom: showBar ? measured : 0}),
     [showBar, measured],
@@ -249,7 +258,10 @@ export function TabsView({
               style={[StyleSheet.absoluteFill, !focused && styles.unfocused]}
               nativeID={LAUNCH_CONTENT_NATIVE_ID}
               onLayout={() => screenContentLaidOut(store, route, 'tabs')}>
-              <ScreenInsetsProvider drawnBars={drawnBars} isFocused={focused}>
+              <ScreenInsetsProvider
+                drawnBars={drawnBars}
+                bottomBarOnScreen={onScreenWhileAway}
+                isFocused={focused}>
                 <TopScreenAppearanceContext.Provider
                   value={slots.publisherFor(route.key)}>
                   {descriptor.render()}
@@ -288,7 +300,9 @@ export function TabsView({
             onLayout={event => setBarHeight(event.nativeEvent.layout.height)}>
             <BottomAccessoryClaimContext.Provider value={setClaimed}>
               <FootBarReportContext.Provider value={setFootReport}>
-                {tabBar({state, descriptors, navigation})}
+                <FootBarAwayContext.Provider value={setBarAway}>
+                  {tabBar({state, descriptors, navigation})}
+                </FootBarAwayContext.Provider>
               </FootBarReportContext.Provider>
             </BottomAccessoryClaimContext.Provider>
           </View>

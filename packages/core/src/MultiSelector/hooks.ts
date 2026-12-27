@@ -433,6 +433,11 @@ export function useMultiComboboxInternal(
             break;
           }
           e.preventDefault();
+          if (e.repeat) {
+            // A held key acts once. Its auto-repeat neither toggles an option
+            // again nor fires an option action again.
+            break;
+          }
           if (isOpen && !isListShown) {
             // The held open stays, and nothing unseen is toggled.
             break;

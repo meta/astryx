@@ -170,6 +170,7 @@ export type {
   InputStatus as DateTimeInputStatus,
   InputStatusType as DateTimeInputStatusType,
 } from '../Field';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 
 // Two 196px segments plus the 8px gap fit at exactly 400px. Below that,
 // flex wrapping moves each growing segment onto its own full-width row.
@@ -1255,7 +1256,7 @@ function PointerDateTimeField({
 
   // Defer a show that happens during a press past that press's click, so the
   // list's outside-press watch starts after the press ends and never judges
-  // it, as BaseTypeahead does.
+  // it.
   const timePointerActiveRef = useRef(false);
   const timeShowFrameRef = useRef<number | null>(null);
 
@@ -1789,6 +1790,7 @@ function PointerDateTimeField({
         {/* Date input */}
         <div
           {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={usesNativePicker ? undefined : popover.triggerRef}
           {...mergeProps(
             themeProps('date-time-input-date-segment', {
@@ -1950,6 +1952,7 @@ function PointerDateTimeField({
         {/* Time input */}
         <div
           {...fieldBoxProps}
+          {...fieldFrameProps}
           ref={timeContainerRef}
           onClick={usesNativeTimePicker ? undefined : handleTimeWrapperClick}
           onMouseUp={

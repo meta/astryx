@@ -20,6 +20,7 @@ import {
   RECORDED_NATIVE_DATE_RANGE_PICKER,
   restoreControlsPackage,
 } from '../../../test/nativeControls';
+import {fakeAccessibilityInfo} from '../../../test/fakeAccessibilityInfo';
 import {installedCapabilityPackage} from '../../../test/platformPackages';
 import {renderWithTheme} from '../../../test/render';
 import {findAllByRole, press} from '../../../test/tree';
@@ -826,7 +827,7 @@ describe('host props (core names and ISO values kept)', () => {
     });
   });
 
-  it('an attached status sits below the iOS pill (no strip reaching under it); Android’s Astryx field keeps the overlap', () => {
+  it('an attached status slides under the native picker’s Astryx field on iOS and Android, as under the drawn field', () => {
     const status = {type: 'error', message: 'Outside office hours'} as const;
     const strips = (root: ReactTestInstance) =>
       root.findAll(
@@ -861,7 +862,7 @@ describe('host props (core names and ISO values kept)', () => {
             />,
           ).root,
         ),
-      ).toHaveLength(0);
+      ).toHaveLength(1);
       expect(
         strips(
           withEngine(
@@ -873,7 +874,7 @@ describe('host props (core names and ISO values kept)', () => {
             />,
           ).root,
         ),
-      ).toHaveLength(0);
+      ).toHaveLength(1);
       expect(
         strips(
           withEngine(
@@ -885,8 +886,8 @@ describe('host props (core names and ISO values kept)', () => {
             />,
           ).root,
         ),
-      ).toHaveLength(0);
-      // The typed field is an opaque bordered box: the status still slides under its lower half.
+      ).toHaveLength(1);
+      // The typed field is an opaque bordered box too: the status slides under its lower half.
       expect(
         strips(
           withEngine(
@@ -1073,6 +1074,37 @@ describe('value events and the haptic rule', () => {
     const picker = pickers(tree.root)[0]!;
     // The double's open reports the dialog through onOpenChange; the field then draws its focused look.
     expect(typeof hostProps(picker).onOpenChange).toBe('function');
+    rec.state.rendersField = false;
+  });
+
+  it('focus returns to the Astryx field once the native picker closes (the iOS sheet, the Android dialog)', () => {
+    const {Provider, rec} = haptic();
+    rec.state.rendersField = true;
+    jest.useFakeTimers();
+    const tree = withEngine(
+      <DateInput id="due" label="Due" value="2026-03-21" onChange={noop} />,
+      {Provider},
+    );
+    const trigger = findAllByRole(tree.root, 'button').find(
+      node => node.props.accessibilityLabel === 'Due',
+    )!;
+    press(trigger);
+    fakeAccessibilityInfo.focused.length = 0;
+    act(() =>
+      (
+        hostProps(pickers(tree.root)[0]!).onOpenChange as (event: {
+          isOpen: boolean;
+        }) => void
+      )({isOpen: false}),
+    );
+    act(() => {
+      jest.runOnlyPendingTimers();
+    });
+    const focused = fakeAccessibilityInfo.focused as Array<{
+      props?: {testID?: string};
+    }>;
+    expect(focused[focused.length - 1]?.props?.testID).toBe('due');
+    jest.useRealTimers();
     rec.state.rendersField = false;
   });
 });

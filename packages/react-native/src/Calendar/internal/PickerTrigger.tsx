@@ -6,7 +6,7 @@
  *   accessible name/hint, open state and the open action
  * @output The Astryx control box holding one press target (role button, the words as its value): a leading glyph and
  *   the words, then the clear button
- * @position The field an engine draws when it opens a dialog from the Astryx field (Android's Material pickers, through
+ * @position The field an engine draws to open its picker (the iOS sheet and Android's Material pickers, through
  *   NativeDatePickerProps.renderField), and the drawn date field on touch (DateSegment: the calendar opens from a tap
  *   anywhere on it). Not typed into: the picker has its own entry. The one press target is the element screen readers
  *   reach; Enter or Space on a hardware keyboard and a screen reader's activation run its press, like a tap.
@@ -20,7 +20,7 @@ import type {FieldStatusValue} from '../../Field/internal/fieldA11y';
 import type {FieldSize} from '../../Field/Field.styles';
 import {Icon} from '../../Icon/Icon';
 import type {IconName} from '../../icons/registry';
-import {useTargetAudit} from '../../internal/a11y';
+import {noteActivation, useTargetAudit} from '../../internal/a11y';
 import type {BaseTargetProps} from '../../internal/base';
 import {SurroundingText} from '../../internal/surroundingText';
 import {useHitSlopLayout} from '../../platform/hitTarget';
@@ -124,6 +124,8 @@ export function PickerTrigger(props: PickerTriggerProps): React.JSX.Element {
   const editable = !isDisabled && !isLoading;
   const open = () => {
     if (editable) {
+      // The surface it opens (the date sheet) returns focus to the control activated last: this field.
+      noteActivation(ref.current);
       onOpen();
     }
   };

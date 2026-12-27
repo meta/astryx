@@ -15,6 +15,7 @@ applies_to:
     packages/core/locales/,
     packages/core/src/i18n/generated-locales/,
     packages/core/src/i18n/generated-english/,
+    packages/charts/src/i18n/generated-english/,
     scripts/generate-i18n-runtime.mjs,
     scripts/i18n-english-fallback.mjs,
     packages/build/src/vite.ts,
@@ -25,6 +26,7 @@ applies_to:
     packages/core/src/Timestamp/tooltipEntries.ts,
     packages/core/src/utils/characters.ts,
     packages/core/src/internal/characters.ts,
+    packages/core/src/internal/component-translator.ts,
     packages/core/src/hooks/useStreamingText.ts,
     packages/core/src/utils/typeaheadMatch.ts,
     packages/core/src/utils/textDirection.ts,
@@ -45,6 +47,8 @@ verified_by:
     packages/core/src/utils/characters.test.ts,
     packages/core/src/i18n/useTranslator.test.tsx,
     packages/core/src/i18n/__tests__/englishFallback.test.ts,
+    packages/charts/src/i18n/englishFallback.test.ts,
+    packages/charts/src/i18n/chartEnglish.test.tsx,
     scripts/i18n-english-fallback.test.mjs,
     scripts/check-i18n-catalog.test.mjs,
     scripts/generate-i18n-runtime.test.mjs,
@@ -173,8 +177,8 @@ Astryx-owned string
   → exact locale
   → parent locale(s)
   → shipped English fallback
-      → each Core module's derived English map for the keys it names
-        (packages/core/src/i18n/generated-english/, ignored; scripts/i18n-english-fallback.mjs)
+      → each Core or Charts module's derived English map for the keys it names
+        (packages/{core,charts}/src/i18n/generated-english/, ignored; scripts/i18n-english-fallback.mjs)
       → the whole generated English catalog on public paths that resolve any Astryx key
 
 Locale-sensitive formatting or comparison
@@ -406,7 +410,7 @@ for all 31 shipped locales plus `pseudo`.
   queues another pass rather than being missed. A rich entry without a string
   `defaultMessage` fails generation; runtime maps carry no `description` or
   other metadata. The built-in English fallback reads English derived from the
-  generated English module: each Core module that names catalog keys registers
+  generated English module: each Core or Charts module that names catalog keys registers
   a derived map of exactly those keys, and public paths that resolve any Astryx
   key register the whole module. Neither path, shape, nor export of the rich
   catalogs changes because generated modules exist.
@@ -507,12 +511,22 @@ inferred from an implementation pull request.
 - `scripts/i18n-english-fallback.mjs`,
   `packages/core/src/i18n/englishFallback.ts`,
   `packages/core/src/i18n/fullEnglishFallback.ts` — derive each Core module's
-  English map into `packages/core/src/i18n/generated-english/` (ignored,
+  English map into `packages/core/src/i18n/generated-english/` and each Charts
+  module's into `packages/charts/src/i18n/generated-english/` (ignored,
   internal, not exported), check that every module naming catalog keys
   registers its own map, and name the public paths that register the whole
   catalog: the public `useTranslator`, the public `InternationalizationContext`
   export, and PowerSearch operator labels. No other Core module imports the
-  public `useTranslator` or the public context export.
+  public `useTranslator` or the public context export. The internal entry
+  `@astryxdesign/core/internal/component-translator` gives Astryx's own
+  packages `useComponentTranslator` and `registerEnglishFallback`, the
+  translator and English registration Core modules use, so a package can
+  register the English of only the keys it names rather than the whole
+  catalog; it stays internal under `spec:AST-017` FR21. Charts modules
+  translate through it and register their own maps, so a chart page carries
+  the English of the keys Charts names rather than the whole catalog. No
+  Charts module imports the public `useTranslator`, the public context export,
+  or the whole catalog.
 - `packages/core/package.json` `exports` — publishes both `./locales/*.json` and
   `./locales/*.generated.js`.
 - `packages/build/src/vite.ts` — resolves both catalog import forms in source
@@ -582,7 +596,7 @@ callers remain conformance work and do not relax INV1a, INV8, INV9, or INV10.
 | INV3a              | factory unit tests: a flat option or `labels` key replaces its message, including under a provider, and outside a provider its absence announces or shows shipped English; wrapper tests: under a non-English provider its absence gives the translation. Evidence gap: no factory test covers a `labels` key, or a flat option under a provider, yet                                                                                                                                                                                                                                                                                                                                          | a factory announces or shows Astryx text that no option or `labels` key can replace, groups more than one string outside one `labels` object, takes a translator, ignores a given string, or gives something other than the catalog message when it is absent                                                                                                                                                                                                                                                 |
 | INV3b              | component tests: a given prop replaces its catalog message, and its absence gives the catalog message, translated under a non-English provider; public-API review of each new Astryx-owned string a caller rewords, and of component docs and examples. Evidence gap: a provider-backed test of the absent prop covers only Selector, MultiSelector, Banner and the chat trigger's `emptySearchText`; Popover `closeButtonLabel`, AlertDialog `cancelLabel`, CommandPalette `emptySearchText` and the chat trigger's `menuLabel` and `loadingText` have none                                                                                                                                   | A string callers reword that is offered only through provider `overrides`, a `labels` object on a component, a given prop that does not replace the message, or an absent prop that shows anything but the catalog message                                                                                                                                                                                                                                                                                    |
 | INV6               | `check:i18n-catalog`, key-format lint, and focused mutation tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | stale/malformed keys, malformed ICU, or source/translation runtime-contract drift passes CI                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| INV15              | generator tests, `check:i18n-runtime`, package-export drift check, provider/resolver runtime-catalog tests; per-module English resolution-parity test (every key each Core module names, in every shipped locale’s fallback path, its own map versus the whole catalog); import-cost check (component bundles carry only the English they name; public paths keep the whole catalog)                                                                                                                                                                                                                                                                                                           | a generated module carries descriptions or is committed, a malformed entry projects instead of failing, a rich export path changes, or a `RuntimeCatalog` input is rejected or leaks a non-rich context shape, a key a module names resolves differently from the whole catalog, a component bundle carries the whole catalog, or a public path stops resolving a shipped key                                                                                                                                 |
+| INV15              | generator tests, `check:i18n-runtime`, package-export drift check, provider/resolver runtime-catalog tests; per-module English resolution-parity test (every key each Core or Charts module names, in every shipped locale’s fallback path, its own map versus the whole catalog); import-cost check (component bundles carry only the English they name; public paths keep the whole catalog)                                                                                                                                                                                                                                                                                                 | a generated module carries descriptions or is committed, a malformed entry projects instead of failing, a rich export path changes, or a `RuntimeCatalog` input is rejected or leaks a non-rich context shape, a key a module names resolves differently from the whole catalog, a component bundle carries the whole catalog, or a public path stops resolving a shipped key                                                                                                                                 |
 | INV16              | build-plugin unit and real-build tests                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | a rich or generated locale import fails to resolve through the standard plugin                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | INV8, INV9         | raw-Intl-locale lint (module allowlist plus date-helper locale-argument check) and provider-locale regression tests, including a server/client render pair                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Astryx output follows the host locale, raw `Intl` appears outside a named formatter module, an owned call omits the locale argument, or server and client output differ for the same provider locale                                                                                                                                                                                                                                                                                                          |
 | INV10              | PlainDate and built-in date formatter tests, including locales with non-Gregorian defaults; calendar resolution and calendar-system tests (`calendarSystem.test.tsx`, `calendarSystem.test.ts`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | a locale, with or without `-u-ca-`, selects a non-Gregorian calendar, a value or constraint leaves Gregorian ISO, a calendar that needs `Temporal` breaks where it is missing, or the explicit low-level display override is lost                                                                                                                                                                                                                                                                             |

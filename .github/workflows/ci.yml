@@ -63,12 +63,11 @@ permissions: {}
 # dispatches keep longer limits; macOS-only `test-native-swift` keeps 30). Split
 # a job that nears the limit (shard, scope, cache); do not raise it.
 #
-# A git fetch can hang in actions/checkout. A shallow checkout therefore stops
-# after five minutes (four in a job of ten minutes), runs once more when its
-# first try failed, and the job stops with "checkout failed twice" when both
-# tries failed. A checkout in a job of eight minutes or less, and a
-# full-history checkout, keep one try: their jobs have no time for a second
-# (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# A git fetch can hang in actions/checkout, and a hung fetch never finishes by
+# itself. A shallow checkout therefore stops after two minutes (one in a job of
+# eight minutes or less), runs once more when its first try failed, and the job
+# stops with "checkout failed twice" when both tries failed. A full-history
+# checkout keeps one try (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
 # clears the folder the first try left, the workspace included
 # (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
 # earlier step put in the workspace (ci-workspace-clear.test.mjs).
@@ -173,7 +172,7 @@ env:
     find "$dir" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 
 jobs:
-  # Admit the whole run under CI's ceiling of about 120 concurrent jobs
+  # Admit the whole run under the CI ceiling DEC-16 sets (about 140 concurrent jobs)
   # (spec:AST-030 FR16, DEC-16), in two jobs: `room` waits until the
   # Storybook build has room and starts it, and `admission` waits for the rest
   # of the run unless it already fit. Every job here but build-storybook,
@@ -224,7 +223,7 @@ jobs:
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # scripts/lib brings the scripts/ files beside it too: the Node leg
@@ -248,7 +247,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -288,18 +287,26 @@ jobs:
 
       - name: Stop for a superseded head
         if: steps.head.outputs.superseded == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
+          else
+            echo "::error title=Superseded head::A newer run of this pull request is for another head, so this run stops. The newest run reports the checks."
+            exit 1
+          fi
 
       # The one Node leg count (scripts/vitest-node-legs.mjs): test-node's
       # matrix, its full width and the jobs this run adds at full width all
       # read it. A Node suite that does not fit its budget even at the most
       # legs fails this step with the reason, and every test-node leg stops
       # with it; the run still waits for room and starts.
+      # A superseded run takes no room: it stops above, and nothing after
+      # this point runs for it.
       - name: Plan the Node legs
         id: node-legs
-        if: github.event_name != 'workflow_dispatch'
+        if: steps.head.outputs.superseded != 'true' && github.event_name != 'workflow_dispatch'
         continue-on-error: true
         working-directory: .ci-admission
         run: |
@@ -317,7 +324,7 @@ jobs:
       # them too (spec:AST-030 DEC-16); a step that fails counts every leg.
       - name: Plan the swizzle legs
         id: swizzle-legs
-        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
+        if: steps.head.outputs.superseded != 'true' && github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:run-swizzle')
         continue-on-error: true
         timeout-minutes: 3
         working-directory: .ci-admission
@@ -334,6 +341,7 @@ jobs:
 
       - name: Wait for room under the CI ceiling
         id: room
+        if: steps.head.outputs.superseded != 'true'
         uses: ./.ci-admission/.github/actions/ci-admission
         continue-on-error: true
         timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 125 || 13 }}
@@ -348,17 +356,26 @@ jobs:
           # A dispatch runs neither widening matrix.
           leg-widths: ${{ github.event_name == 'workflow_dispatch' && '{}' || steps.node-legs.outputs.leg-widths }}
 
-      # A run stopped for no room fails here, so a re-run of its failed jobs
-      # waits again from this job, not from this look's result.
+      # A pull-request run stopped for no room fails no job (spec:AST-030
+      # FR7): it says why and stops, and a re-run of all jobs waits again.
+      # Another event's run fails here, so a re-run of its failed jobs waits
+      # again from this job, not from this look's result.
       - name: Stop when CI is full
         if: steps.room.outputs.full == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          else
+            echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+            exit 1
+          fi
 
   admission:
     needs: [room]
-    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run')))
+    # A run room stopped, for no room or a superseded head, waits no further.
+    if: (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (needs.room.outputs.full != 'true' && needs.room.outputs.superseded != 'true')
     # A dispatch (a main or release check) may wait longer than a pull
     # request's fifteen minutes, up to two hours (spec:AST-030 DEC-16).
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
@@ -372,17 +389,15 @@ jobs:
       full: ${{ steps.rest.outputs.full }}
       # How many legs of each widening matrix run at once (ci-admission).
       widths: ${{ steps.rest.outputs.widths }}
+      # 'true' only for a run admitted to start its work. Every job behind
+      # admission reads it, so a run that stopped, or whose admission failed
+      # or skipped, starts none.
+      go: ${{ steps.go.outputs.go }}
     steps:
-      - name: Stop when CI is full
-        if: needs.room.outputs.full == 'true'
-        run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
-
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
@@ -398,7 +413,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -443,20 +458,31 @@ jobs:
 
       # A pull-request run that waited its longest while another started at
       # its longest wait is turned away (spec:AST-030 DEC-16): ci-full stops
-      # the run, and the jobs behind admission skip.
+      # the run, and the jobs behind admission skip, since `go` stays empty.
       - name: Stop when CI is full at the longest wait
         if: steps.rest.outputs.full == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
-          exit 1
+          if [ "$EVENT" = pull_request ]; then
+            echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          else
+            echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+            exit 1
+          fi
+
+      - name: Admit the run
+        id: go
+        if: steps.rest.outputs.full != 'true'
+        run: echo "go=true" >> "$GITHUB_OUTPUT"
 
   # Stops a pull-request run that CI is full for, with the reason, so it builds
   # nothing: the run waited its longest while another started at its longest
   # wait, or a run that waited longer still waits. It cancels the run when its
-  # token can. A fork's read-only token cannot; then
-  # admission fails, the jobs behind it skip or stop, and build, test and
-  # docsite-test report under their waiting names, so they neither skip
-  # nor pass.
+  # token can. A fork's read-only token cannot; then the run goes on, the
+  # jobs behind admission skip, since `go` stays empty, and build, test and
+  # docsite-test report under their waiting names, so they neither skip nor
+  # pass. No job fails (spec:AST-030 FR7).
   ci-full:
     needs: [room, admission]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (github.event_name == 'pull_request' && !cancelled() && (needs.room.outputs.full == 'true' || needs.admission.outputs.full == 'true')) }}
@@ -470,9 +496,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "::error title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
+          echo "::notice title=CI is full::CI is full: re-run all jobs or push later. The run found no room under the CI ceiling."
           gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
-          exit 1
 
   # Cancels this pull request's older unfinished runs for another head, or
   # this run when a newer run for another head supersedes it
@@ -496,12 +521,36 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out the superseded-runs action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
           path: .superseded-runs
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
+
+      - name: Check out the superseded-runs action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/superseded-runs
+          path: .superseded-runs
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-8
+        name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Cancel runs for a superseded head
         uses: ./.superseded-runs/.github/actions/superseded-runs
@@ -851,8 +900,10 @@ jobs:
       held_reason: ${{ steps.caps.outputs.reason }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
           # ones the release-critical label check reads (run-labels.cjs and
@@ -863,6 +914,29 @@ jobs:
             .github/scripts/lib
           path: .test-scope
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # .github/scripts/lib brings the .github/scripts files beside it, the
+          # ones the release-critical label check reads (run-labels.cjs and
+          # review-signal-decision.cjs).
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/actions/heavy-caps
+            .github/scripts/lib
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this push's scope
         id: scope
@@ -918,7 +992,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -935,7 +1009,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -963,7 +1037,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout-2
@@ -975,7 +1049,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1115,7 +1189,7 @@ jobs:
         name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout
@@ -1128,7 +1202,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice
@@ -1207,7 +1281,7 @@ jobs:
         id: checkout
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1224,7 +1298,7 @@ jobs:
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1305,7 +1379,7 @@ jobs:
   # legs, behind the same admission.
   ui-test-list:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1348,7 +1422,7 @@ jobs:
         id: checkout_3
         if: steps.mode.outputs.mode == 'list'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1360,7 +1434,7 @@ jobs:
         id: checkout_3_again
         if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1403,7 +1477,7 @@ jobs:
   # — no assertion output, so nothing said which suite was at fault. `main` was
   # already at ~19m15, so the budget, not any one test, was the defect.
   #
-  # The projects are independent by construction (see vitest.config.ts: `ui` is
+  # The projects are independent by construction (see vitest.config.mts: `ui` is
   # jsdom + StyleX, `node` is everything else), so running them as two jobs
   # costs no duplicate execution. They do NOT carry half the work each: on this
   # CI, `ui` is ~5x the heavier lane, so it takes the larger runner.
@@ -1421,7 +1495,7 @@ jobs:
   test-ui:
     name: test-ui (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci, ui-test-list]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the whole UI project in ~16 minutes and set the PR's wall
     # time. Each leg runs files chosen by their recorded time
     # (scripts/vitest-ui-durations.json, scripts/vitest-shard-sequencer.mjs),
@@ -1482,7 +1556,7 @@ jobs:
         id: checkout_2
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1493,7 +1567,7 @@ jobs:
         id: checkout_2_again
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1536,7 +1610,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1550,7 +1624,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1661,7 +1735,7 @@ jobs:
   # `test` requires this job (ci-test-join.mjs), as it requires test-ui.
   repo-checks:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1682,7 +1756,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -1690,7 +1764,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1739,7 +1813,7 @@ jobs:
   # nothing and uploads nothing, as its legs skip their work.
   build-core:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -1755,7 +1829,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -1763,7 +1837,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &stop-when-the-checkout-failed-twice-4
@@ -1802,7 +1876,7 @@ jobs:
   test-node:
     name: test-node (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [room, admission, heavy-ci, build-core]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     # One runner ran the Node project in ~12 minutes. Vitest's --shard splits
     # the files across the legs; `test` joins them.
     strategy:
@@ -1899,7 +1973,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1909,7 +1983,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2008,7 +2082,7 @@ jobs:
   # as the Node tests; `test` requires it.
   node-browser-contracts:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -2024,7 +2098,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2034,7 +2108,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2156,7 +2230,7 @@ jobs:
   # this job, and the legs whenever the scope is not `none`.
   swizzle-proof-scope:
     needs: [admission, heavy-ci, run-labels]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
@@ -2169,7 +2243,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2182,7 +2256,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2195,7 +2269,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2205,7 +2279,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2230,7 +2304,7 @@ jobs:
   swizzle-proof:
     name: swizzle-proof (${{ matrix.slice }}/${{ strategy.job-total }})
     needs: [admission, heavy-ci, run-labels, swizzle-proof-scope]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' && (needs.swizzle-proof-scope.outputs.mode == 'affected' || needs.swizzle-proof-scope.outputs.mode == 'all')))) }}
     strategy:
       fail-fast: false
       # One leg per swizzle-proof.<n>.test.mjs file. The ci:run-swizzle label
@@ -2246,7 +2320,7 @@ jobs:
       - name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2256,7 +2330,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2332,7 +2406,7 @@ jobs:
   # every test job; anything undecidable picks macOS.
   native-swift-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2343,12 +2417,33 @@ jobs:
     steps:
       - &check-out-the-scope-action-3
         name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
           path: .test-scope
           persist-credentials: false
+
+      - &check-out-the-scope-action-3-clear
+        name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - &check-out-the-scope-action-3-second-try
+        name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/test-scope
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide whether native Swift changed
         id: scope
@@ -2357,7 +2452,7 @@ jobs:
           paths: '^packages/native/.*(\.swift|/Package\.swift)$|^\.github/scripts/native-swift\.sh$|^\.github/actions/test-scope/'
 
   test-native-swift:
-    needs: [admission, heavy-ci, native-swift-runner]
+    needs: [room, admission, heavy-ci, native-swift-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.native-swift-runner.outputs.applies == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that Swift is out of scope, inside the
@@ -2366,18 +2461,26 @@ jobs:
     permissions:
       contents: read
     steps:
-      # A run CI admission turned away decides no runner either; say so, so the
-      # required check fails with the true reason. Admission skips when the
-      # first wait (room) stopped the run.
+      # A run CI admission did not admit decides no runner either. A
+      # pull-request run that stopped for a full CI or a superseded head says
+      # why and fails nothing (spec:AST-030 FR7); any other says why and fails
+      # with the true reason.
       - &stop-when-ci-admission-refused-the-run
         name: Stop when CI admission refused the run
-        if: needs.admission.result == 'failure' || needs.admission.result == 'skipped'
+        if: needs.admission.outputs.go != 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          STOPPED: ${{ needs.room.outputs.full == 'true' || needs.room.outputs.superseded == 'true' || needs.admission.outputs.full == 'true' }}
         run: |
-          echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
-          exit 1
+          if [ "$EVENT" = pull_request ] && [ "$STOPPED" = true ]; then
+            echo "::notice title=CI is full::This run stopped for a full CI or a newer head; it decides no runner. Re-run all jobs or push later."
+          else
+            echo "::error title=CI is full::CI admission refused this run (CI full); re-run all jobs."
+            exit 1
+          fi
 
       - name: Require a decided Swift runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.native-swift-runner.result != 'success'
+        if: needs.admission.outputs.go == 'true' && needs.native-swift-runner.result != 'success'
         run: |
           echo "The Swift runner could not be decided; refusing to skip required work."
           exit 1
@@ -2390,7 +2493,7 @@ jobs:
         id: checkout
         if: needs.native-swift-runner.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2398,7 +2501,7 @@ jobs:
         id: checkout_again
         if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2443,7 +2546,7 @@ jobs:
   # device.
   react-native-runner:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -2457,6 +2560,12 @@ jobs:
       android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide whether React Native changed
         id: js
         uses: ./.test-scope/.github/actions/test-scope
@@ -2482,7 +2591,7 @@ jobs:
   # the runner could not be decided, and passes without work when its leg is
   # out of scope.
   test-react-native:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that; in scope or not, it stops at
@@ -2497,7 +2606,7 @@ jobs:
       - *stop-when-ci-admission-refused-the-run
       - &require-a-decided-react-native-runner
         name: Require a decided React Native runner
-        if: needs.admission.result != 'failure' && needs.admission.result != 'skipped' && needs.react-native-runner.result != 'success'
+        if: needs.admission.outputs.go == 'true' && needs.react-native-runner.result != 'success'
         run: |
           echo "The React Native runner could not be decided; refusing to skip required work."
           exit 1
@@ -2510,7 +2619,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.js == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2518,7 +2627,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2539,7 +2648,7 @@ jobs:
   # running a simulator, of a shell written by `create`, including the
   # platform's XCTest targets.
   test-react-native-ios:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ${{ needs.react-native-runner.outputs.ios == 'true' && 'macos-15' || 'ubuntu-latest' }}
     # The Linux branch only reports that the leg is out of scope, inside the
@@ -2561,7 +2670,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.ios == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2569,7 +2678,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2591,7 +2700,7 @@ jobs:
   # install leaves the test sources out). The shell's Gradle wrapper is
   # validated against Gradle's published checksums first.
   test-react-native-android:
-    needs: [admission, heavy-ci, react-native-runner]
+    needs: [room, admission, heavy-ci, react-native-runner]
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (github.event_name != 'workflow_dispatch' && always() && !cancelled())) }}
     runs-on: ubuntu-latest
     # Out of scope, the leg only reports that, inside the fifteen-minute job
@@ -2613,7 +2722,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.android == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2621,7 +2730,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2724,19 +2833,38 @@ jobs:
   # own copy. The test join fails when it fails.
   no-new-effects:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.result == 'success' && github.event_name == 'pull_request') }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.admission.outputs.go == 'true' && github.event_name == 'pull_request') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: read
     steps:
       - name: Check out the base
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the base (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -2869,7 +2997,7 @@ jobs:
         if: env.WITHHELD == ''
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2884,7 +3012,7 @@ jobs:
         id: checkout_2_again
         if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2923,7 +3051,7 @@ jobs:
         id: checkout_3
         if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -2931,7 +3059,7 @@ jobs:
         id: checkout_3_again
         if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -3004,7 +3132,7 @@ jobs:
         env:
           RESULT: ${{ needs.breaking-changeset.result }}
         run: |
-          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, or its API delta was unavailable. Its log names each item and what to do (spec:AST-017 FR7, DEC-36)."
+          echo "::error title=Breaking Changeset::breaking-changeset ended '$RESULT': this pull request removes released public API or makes a prop required with no [breaking] Changeset naming the package, its API delta was unavailable, or a new Core component or hook page shows no docsite example. Its log names each item and what to do (spec:AST-017 FR7, DEC-36; architecture:knowledge-contracts INV34)."
           exit 1
 
       - name: Require expected test-owner outcomes
@@ -3051,7 +3179,7 @@ jobs:
   # sparse checkout, and a lookup that fails denies the suite.
   run-labels:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))) }}
     runs-on: ${{ (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'chore/merge-v') && endsWith(github.head_ref, '-to-main')) && '4-core-ubuntu' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
@@ -3064,8 +3192,10 @@ jobs:
       swizzle: ${{ steps.decide.outputs.swizzle }}
     steps:
       - name: Check out the decision script
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/scripts/run-labels.cjs
@@ -3073,6 +3203,26 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .run-labels
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .run-labels || true
+
+      - name: Check out the decision script (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/scripts/run-labels.cjs
+            .github/scripts/review-signal-decision.cjs
+          sparse-checkout-cone-mode: false
+          path: .run-labels
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide which suites run
         id: decide
@@ -3148,7 +3298,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # Component evidence artifacts are named for and reviewed at the PR
@@ -3165,7 +3315,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3741,6 +3891,17 @@ jobs:
             --base-surface .api-surface-released --base-record "$record" --out .api-released
           cp .api-released/api-changes.json api-changes-released.json
 
+      # What each docsite page shows, for breaking-changeset's check that a new
+      # Core component or hook has a docsite example. It writes only the
+      # example index and the registries it reads.
+      - name: Write the docsite example index
+        if: steps.scope.outputs.tooling_only != 'true' && steps.api-report.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          node apps/docsite/scripts/generate-data.mjs --example-index-only
+          cp apps/docsite/src/generated/docsite-example-index.json .
+
       - name: Upload analysis artifact
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && (github.event_name == 'pull_request' || inputs.operation == 'release-check')
         uses: actions/upload-artifact@v7
@@ -3753,6 +3914,7 @@ jobs:
             api-changes.json
             api-changes-released.json
             api-changes.md
+            docsite-example-index.json
           # merge-guard reads this run's api-changes.json up to a day after the
           # run, so the artifact outlives that.
           retention-days: 3
@@ -3787,7 +3949,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3797,7 +3959,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3950,7 +4112,7 @@ jobs:
   breaking-changeset:
     name: Breaking Changeset for removed or newly required API
     needs: [admission, build-storybook]
-    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
+    if: github.event_name == 'pull_request' && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success' && needs.build-storybook.outputs.api_scope == 'true' && needs.build-storybook.outputs.interaction_check_base != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -3961,7 +4123,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -3971,7 +4133,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -4002,6 +4164,15 @@ jobs:
             --changes api-changes.json --report-outcome "$REPORT_OUTCOME" \
             --released-changes api-changes-released.json --released-outcome "$RELEASED_OUTCOME"
 
+      # A Core component or hook page whose docs file this pull request adds
+      # needs an example (knowledge-contracts INV34). HEAD^1 is the base of the
+      # merge commit this job checks out, and HEAD^2 the pull request's head.
+      # With no example index, this step fails, unless the head's docsite
+      # generator predates the index: then it passes with a notice.
+      - name: Require a docsite example for a new Core component or hook
+        timeout-minutes: 1
+        run: node scripts/check-new-export-examples.mjs --base HEAD^1 --head HEAD^2 --index docsite-example-index.json
+
   # CI keeps Storybook's static artifact for visual, accessibility, and RTL
   # checks. Vercel independently hosts both human Storybook and Sandbox
   # previews; the PR report links them through the branch's alias.
@@ -4018,7 +4189,7 @@ jobs:
     needs: [admission, build-storybook]
     # A status check: heavy-ci, which skips on every run but an agent push,
     # is an ancestor (spec:AST-030 FR20); its skip must not skip this job.
-    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -4034,7 +4205,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4045,7 +4216,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4163,7 +4334,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4174,7 +4345,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4319,7 +4490,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.has_components == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4329,7 +4500,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4402,7 +4573,7 @@ jobs:
         id: checkout
         if: env.RUNS == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4412,7 +4583,7 @@ jobs:
         id: checkout_again
         if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4524,11 +4695,12 @@ jobs:
     needs: [admission, build-storybook]
     # A status check: heavy-ci, which skips on every run but an agent push,
     # is an ancestor (spec:AST-030 FR20); its skip must not skip this job.
-    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.result == 'success' && needs.build-storybook.result == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.operation == 'release-check') && !cancelled() && needs.admission.outputs.go == 'true' && needs.build-storybook.result == 'success'
     # Seven legs: at three, the slowest leg took ~20 minutes, held by its longest
     # spec file; files longer than a leg's share are now cut across legs
-    # (spec:AST-030 FR23). One leg is the isolated Table virtualization spec;
-    # the other six plan at about 8 minutes of tests each, leaving room under
+    # (spec:AST-030 FR23). One leg holds both isolated Table virtualization
+    # specs, on one worker; the other six plan at about 8 minutes of tests
+    # each, leaving room under
     # the 15-minute job for setup and a slow runner.
     # a11y-contract-shard.yml splits the same number of ways.
     strategy:
@@ -4568,8 +4740,9 @@ jobs:
         # Playwright's count-based --shard; every listed test runs in one leg.
         run: |
           set -euo pipefail
-          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt
-          pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
+          node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --workers-file contract-workers.txt > contract-tests.txt
+          # The timing proofs' leg runs on one worker, one proof at a time.
+          A11Y_CONTRACT_WORKERS="$(cat contract-workers.txt)" pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium
 
       # The JSON reporter keeps each spec's attached accessibility report, and
       # the Schedule specs write their receipts beside it. Every leg uploads
@@ -4687,8 +4860,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -4699,12 +4873,16 @@ jobs:
       chromium: ${{ steps.matrix.outputs.chromium }}
       webkit: ${{ steps.matrix.outputs.webkit }}
       chromium_specs: ${{ steps.select-chromium.outputs.specs }}
+      # The one WebKit selection every WebKit leg plans from (a JSON list).
+      webkit_specs: ${{ steps.count-webkit.outputs.specs }}
       # Whether pr-firefox-hover runs (true when the scope cannot be decided).
       firefox: ${{ steps.scope-firefox.outputs.applies }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
           # spec, so the leg count reads the specs from this checkout's one
@@ -4726,6 +4904,38 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide the Chromium proofs' scope
         id: scope-chromium
@@ -4895,12 +5105,26 @@ jobs:
           if [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
+            # A motion change also runs the specs of the components whose code
+            # reaches it, which the import graph finds in the packages' sources.
+            ROOT=()
+            if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
+              mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
+              if git -C .test-scope sparse-checkout add "${SOURCES[@]}"; then
+                ROOT=(--root .test-scope)
+              else
+                echo "::warning title=Motion specs not planned::The package sources could not be fetched, so a motion change runs only this lane's own paths here."
+              fi
+            fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
-              "${CHANGED[@]}" \
+              "${CHANGED[@]}" "${ROOT[@]}" \
               --shared "$WEBKIT_SHARED_PATHS" \
               -- "${SPEC_PATHS[@]}" > "$selected"
           fi
+          # Every WebKit leg plans from this one list, so the legs split the
+          # same proofs whatever each leg's own checkout could fetch.
+          printf 'specs=%s\n' "$(node -e 'console.log(JSON.stringify(require("node:fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean)))' "$selected")" >> "$GITHUB_OUTPUT"
           if [ ! -s "$selected" ]; then
             echo "No WebKit interaction proof covers this change: it touches no shared touch code, no interaction spec, and no component folder that holds one."
             printf 'count=0\nruns=false\nleg=%s\n' "1" >> "$GITHUB_OUTPUT"
@@ -4982,7 +5206,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5012,7 +5236,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5146,7 +5370,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5157,7 +5381,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5349,8 +5573,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -5426,6 +5651,7 @@ jobs:
         env:
           CHANGED_FILES: ${{ steps.scope.outputs.changed_files_path }}
           LAB_SPECS: ${{ steps.scope.outputs.lab_specs_path }}
+          WEBKIT_SPECS: ${{ needs.interaction-legs.outputs.webkit_specs }}
         run: |
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then SPEC_PATHS=(packages/ internal/); else read -ra SPEC_PATHS <<< "$WEBKIT_SPEC_PATHS"; fi
           # With every spec planned, the changed files add nothing. Leave them
@@ -5434,8 +5660,14 @@ jobs:
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then CHANGED=(); fi
           git -C .test-scope ls-tree -r --name-only HEAD > "$RUNNER_TEMP/interaction-legs/listed.txt"
           selected="$RUNNER_TEMP/interaction-legs/selected.txt"
+          # Every leg plans the one selection interaction-legs made, so the
+          # legs split the same proofs. Without it (its count failed, or a
+          # workflow run without that output), each leg selects the lane's own
+          # paths as before; no leg fetches sources or reads the import graph.
+          if [ -n "${WEBKIT_SPECS:-}" ] && node -e 'for (const file of JSON.parse(process.env.WEBKIT_SPECS)) console.log(file)' > "$selected"; then
+            echo "WebKit selection from interaction-legs: $(wc -l < "$selected" | tr -d ' ') entries."
           # A Lab-only change runs only the interaction specs it edits.
-          if [ -n "${LAB_SPECS:-}" ]; then
+          elif [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
@@ -5616,7 +5848,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5628,7 +5860,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5776,7 +6008,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5787,7 +6019,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5871,7 +6103,7 @@ jobs:
   # contracts, and the vibe-tests fixtures that need the same Playwright setup.
   test-build:
     needs: [admission, heavy-ci]
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch'))) }}
+    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft && (github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'ci:run'))) && (!cancelled() && needs.heavy-ci.outputs.held != 'true' && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch'))) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     strategy:
@@ -5918,7 +6150,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -5926,7 +6158,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -6005,7 +6237,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -6014,7 +6246,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice-6
@@ -6050,7 +6282,7 @@ jobs:
         id: checkout_3
         if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6067,7 +6299,7 @@ jobs:
         id: checkout_3_again
         if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6189,7 +6421,7 @@ jobs:
         id: checkout_3
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6202,7 +6434,7 @@ jobs:
         id: checkout_3_again
         if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6422,8 +6654,9 @@ jobs:
       # A changed shot fails as the pull request's own change unless the pull
       # request updates its baseline. One whose baseline it leaves alone is
       # main's, reported only, when main's latest green release report lists it
-      # with the same new image or main re-baselined it to that image after the
-      # branch point (spec:AST-030 FR12).
+      # with the same new image or main accepted that image for it after the
+      # branch point, as its current baseline or one a later update replaced
+      # (spec:AST-030 FR12).
       # `test` fails on it only while the base's visual-gate.config.json sets
       # prBlocksOwnChanges; the pull request cannot flip that switch.
       - name: Decide which visual changes block
@@ -6478,8 +6711,27 @@ jobs:
           fi
           # The baseline the branch started from: a refresh on main after the branch point is not this pull request's.
           # Without the merge base the base baseline is unknown, and no baseline update is credited.
-          MERGE_BASE=$(api "compare/$BASE_SHA...$HEAD_SHA" | jq -r '.merge_base_commit.sha // empty' 2>/dev/null)
+          COMPARE=$(api "compare/$BASE_SHA...$HEAD_SHA" 2>/dev/null) || COMPARE=
+          MERGE_BASE=$(jq -r '.merge_base_commit.sha // empty' <<<"$COMPARE" 2>/dev/null)
           rm -f .base-visual-baseline.json
+          # Every baseline main held after the branch point, so a shot captured as an image main accepted and
+          # later replaced is still main's. main merges by squash, so the date bounds the commits after the merge base.
+          # A list or manifest that cannot be read leaves an .unreadable mark: the gate then reports only.
+          rm -rf .main-visual-history && mkdir -p .main-visual-history
+          SINCE=$(jq -r '.merge_base_commit.commit.committer.date // empty' <<<"$COMPARE" 2>/dev/null)
+          if [ -n "$MERGE_BASE" ] && [ -n "$SINCE" ]; then
+            page=1
+            while :; do
+              if ! list=$(api "commits?sha=$BASE_REF&path=.github/visual-baseline/manifest.json&since=$SINCE&per_page=100&page=$page") || ! shas=$(jq -r --arg base "$MERGE_BASE" '.[].sha | select(. != $base)' <<<"$list" 2>/dev/null); then
+                touch .main-visual-history/.unreadable; break
+              fi
+              for sha in $shas; do
+                api "contents/.github/visual-baseline/manifest.json?ref=$sha" 'Accept: application/vnd.github.raw' > ".main-visual-history/$sha.json" 2>/dev/null || { rm -f ".main-visual-history/$sha.json"; touch .main-visual-history/.unreadable; }
+              done
+              [ "$(jq 'length' <<<"$list")" -lt 100 ] && break
+              page=$((page + 1))
+            done
+          fi
           [ -z "$MERGE_BASE" ] || api "contents/.github/visual-baseline/manifest.json?ref=$MERGE_BASE" 'Accept: application/vnd.github.raw' > .base-visual-baseline.json 2>/dev/null || rm -f .base-visual-baseline.json
           # The base branch's current baseline (its tip, not the event's base sha, which can predate a refresh): a shot
           # this pull request leaves alone and captures as the image main re-baselined it to is main's.
@@ -6510,6 +6762,7 @@ jobs:
             --base-baseline .base-visual-baseline.json \
             --head-baseline .head-visual-baseline/.github/visual-baseline/manifest.json \
             --main-baseline .main-visual-baseline.json \
+            --main-history .main-visual-history \
             --main-report .main-visual-report \
             --base-config .base-visual-config.json \
             --capture-outcome "$capture" \
@@ -6954,9 +7207,34 @@ jobs:
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - *decide-this-job-s-component-scope
       - uses: actions/checkout@v7
-        timeout-minutes: 3
+        id: checkout_2
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - uses: actions/checkout@v7
+        id: checkout_2_again
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        name: Checkout (second try)
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Download applicable RTL shard reports
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
@@ -7015,7 +7293,7 @@ jobs:
       - name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7025,7 +7303,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7037,7 +7315,7 @@ jobs:
       - name: Check out the head's accessibility baseline
         id: checkout_3
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7056,7 +7334,7 @@ jobs:
         id: checkout_3_again
         if: steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7271,7 +7549,7 @@ jobs:
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7285,7 +7563,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7329,7 +7607,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7339,7 +7617,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7437,7 +7715,7 @@ jobs:
         id: checkout_3
         if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7448,7 +7726,7 @@ jobs:
         id: checkout_3_again
         if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7556,14 +7834,33 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/actions/test-scope
             .github/scripts
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/scripts
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this job's scope
         id: scope
@@ -7582,9 +7879,11 @@ jobs:
       # The merge commit's package and harness sources for the import graph,
       # its stories for the visits, and the visit map and recorded times.
       - name: Check out the merge commit's sources
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github
@@ -7594,6 +7893,33 @@ jobs:
             apps/storybook/stories
           path: .plan
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .plan || true
+
+      - name: Check out the merge commit's sources (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github
+            scripts/lib
+            packages
+            internal
+            apps/storybook/stories
+          path: .plan
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-10
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Plan the release specs
         id: plan
@@ -7645,7 +7971,7 @@ jobs:
       - name: Check out the workflow's scripts
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7657,7 +7983,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7687,7 +8013,7 @@ jobs:
       - name: Check out the head that built the Storybook
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7698,7 +8024,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7749,7 +8075,8 @@ jobs:
             process.exitCode = outside.length > 0 ? 1 : 0;
           ' "${RUN[@]}"
           # One worker: a release spec judges timing alone, as the release
-          # check gives an isolated timing proof a contract leg of its own.
+          # check runs its isolated timing proofs on one worker, one file after
+          # another.
           pnpm exec playwright test "${RUN[@]}" --config playwright.config.ts --project chromium --workers=1
 
       # The JSON reporter keeps each spec's attached accessibility report, and
@@ -7833,6 +8160,12 @@ jobs:
       complete: ${{ steps.plan.outputs.complete || 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -7856,11 +8189,28 @@ jobs:
       # The planner, the primitive list, the import graph and the recorded
       # times all come from the merge commit.
       - name: Check out the planner
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the planner (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-10
 
       # Without the list a changed primitive would go unseen and its
       # dependents' audits would not run.
@@ -7967,7 +8317,7 @@ jobs:
         id: checkout
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7981,7 +8331,7 @@ jobs:
         id: checkout_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -8007,7 +8357,7 @@ jobs:
         id: checkout_2
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -8018,7 +8368,7 @@ jobs:
         id: checkout_2_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -30,7 +30,8 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import {useTooltip, type TooltipOptions} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipOptions} from './useTooltip';
 import type * as UseAnnounceModule from '../hooks/useAnnounce';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 
