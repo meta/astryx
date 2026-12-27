@@ -155,6 +155,25 @@ describe('tokenize', () => {
     },
   );
 
+  it.each([
+    ["const a = url.replace(/\\/*$/, '');", 'string'],
+    ['const a = url.split(/[/*]/);', 'string'],
+    ['const a = s.replace(/`/g, "");', 'string'],
+    ['<p>All of src/*.ts here</p>', null],
+    ['const a = b / c / d;', null],
+    ['<p><A b={x} /><B c={y} /></p>', null],
+    ['  /></p>', null],
+    ['<p>{a} / {b} / {c}</p>', null],
+  ])('starts no multi-line token in %s', (line, regexType) => {
+    const next = 'const x = 1;';
+    const code = `${line}\n${next}\n/** doc */ const t = \`\`;`;
+    const [first, second] = tokenize(code, 'tsx');
+    expect(second).toEqual(tokenize(next, 'tsx')[0]);
+    expect(first.some(t => t.type === 'comment')).toBe(false);
+    const regex = first.find(t => t.type === 'string' && line[t.start] === '/');
+    expect(regex?.type ?? null).toBe(regexType);
+  });
+
   it('keeps a plain quoted string on its line', () => {
     expect(tokenize('x = "a\nfor\nb"', 'python')[1]).toEqual([
       {type: 'keyword', start: 0, end: 3},
