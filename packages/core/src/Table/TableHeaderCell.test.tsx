@@ -298,10 +298,20 @@ describe('TableHeaderCell', () => {
       <Table data={users} columns={columns} dividers="none" />,
     );
     const declarations = headerCellDeclarations(container);
-    // The header/body separator is unconditional inside a table.
+    // The header/body separator is unconditional inside a table. The header
+    // sticks, so the stuck cell draws it on its own surface: the border keeps
+    // its width (no layout shift) and an inset shadow draws the line.
     expect(declarations).toContain('border-bottom-width: var(--border-width)');
     expect(declarations).toContain('border-bottom-style: solid');
-    expect(declarations).toContain('border-bottom-color: var(--color-border)');
+    expect(declarations).toContain('border-bottom-color: transparent');
+    expect(
+      declarations.some(
+        d =>
+          d.startsWith(
+            'box-shadow: inset 0 calc(-1 * var(--border-width)) 0',
+          ) && d.includes('var(--color-border)'),
+      ),
+    ).toBe(true);
     // …but the column divider is not.
     expect(declarations.filter(d => d.includes('border-inline-end'))).toEqual(
       [],

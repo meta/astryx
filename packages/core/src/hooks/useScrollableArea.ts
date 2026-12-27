@@ -136,6 +136,11 @@ const styles = stylex.create({
     overflowX: 'auto' | 'hidden' | 'clip',
     overflowY: 'auto' | 'hidden' | 'clip',
   ) => ({overflowX, overflowY}),
+  // A scroller is the top a sticky part inside it sticks to: a shell's bar
+  // and an app's toolbar sit outside it.
+  stickyReset: {
+    '--astryx-sticky-offset': '0px',
+  },
 });
 
 /**
@@ -834,6 +839,7 @@ export function useScrollableArea({
             containsSticky ? (scrollsOnX ? 'auto' : 'hidden') : 'clip',
             containsSticky ? (scrollsOnY ? 'auto' : 'hidden') : 'clip',
           ),
+          containsSticky && styles.stickyReset,
         ),
       ) as ScrollableElementProps<E>;
       // Focus state is stale while an axis scrolls, so until an axis change is

@@ -6,7 +6,9 @@
  * @input The Table "ScrollContainer" stories in a built Storybook, and the
  *   default Table story
  * @output Real-browser evidence for `component:Table` FR36, FR38 and FR39:
- *   a Table without `isScrollable` keeps its header in flow; with
+ *   every Table's header sticks to the nearest scroller: the page, below an
+ *   AppShell's header, a ScrollableArea, an app's own scroller that resets
+ *   the offset, and below an app's toolbar at the offset it sets; with
  *   `isScrollable` the rows scroll inside
  *   the parent's space, the header sticks to the Table's top, and the pinned
  *   header cell stays above the pinned body cells, resizable columns'
@@ -52,21 +54,114 @@ async function headerTop(page: Page, tableName: string) {
     .evaluate(cell => cell.getBoundingClientRect().top);
 }
 
-test('a Table without isScrollable keeps its header in flow', async ({
+/** Scrolls `scroller` (the page when null) so the table's middle rows pass. */
+async function headerOffsetAfterScroll(
+  page: Page,
+  tableName: string,
+  scrollerSelector: string | null,
+) {
+  const table = page.getByRole('table', {name: tableName});
+  return table.evaluate(async (element, selector) => {
+    const header = (element as HTMLTableElement).tHead!;
+    const scroller =
+      selector == null ? null : element.closest<HTMLElement>(selector);
+    if (scroller == null) {
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY + 400);
+    } else {
+      scroller.scrollTop = 400;
+    }
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    const top = scroller == null ? 0 : scroller.getBoundingClientRect().top;
+    const bar = document.querySelector('.astryx-app-shell-header');
+    return {
+      fromScrollerTop: Math.round(header.getBoundingClientRect().top - top),
+      barBottom:
+        bar == null ? null : Math.round(bar.getBoundingClientRect().bottom),
+    };
+  }, scrollerSelector);
+}
+
+test('on a scrolling page, the header sticks to the top of the page', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 1024, height: 600});
-  await page.goto(
-    `${storybook?.origin ?? ''}/iframe.html?id=core-table--default&viewMode=story`,
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-on-page',
+    'Services on the page',
   );
-  await expect(page.getByRole('table').first()).toBeVisible();
-  const position = await page
-    .getByRole('table')
-    .first()
-    .evaluate(
-      table => getComputedStyle((table as HTMLTableElement).tHead!).position,
-    );
-  expect(position).toBe('static');
+  const {fromScrollerTop} = await headerOffsetAfterScroll(
+    page,
+    'Services on the page',
+    null,
+  );
+  expect(fromScrollerTop).toBe(0);
+});
+
+test('in an AppShell with height="auto", the header sticks below the app bar', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-in-app-shell',
+    'Services in the shell',
+  );
+  const {fromScrollerTop, barBottom} = await headerOffsetAfterScroll(
+    page,
+    'Services in the shell',
+    null,
+  );
+  expect(barBottom).toBeGreaterThan(0);
+  expect(fromScrollerTop).toBe(barBottom);
+});
+
+test("in a ScrollableArea inside the shell, the header sticks to the area's top", async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-in-scrollable-area',
+    'Services in a scrollable area',
+  );
+  const {fromScrollerTop} = await headerOffsetAfterScroll(
+    page,
+    'Services in a scrollable area',
+    '[data-scrollable-block="true"]:not(table *):not([role="group"][aria-label^="Services"])',
+  );
+  expect(fromScrollerTop).toBe(0);
+});
+
+test("in the app's own scroller with the offset reset, the header sticks to its top", async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-in-own-scroller',
+    "Services in the app's scroller",
+  );
+  const {fromScrollerTop} = await headerOffsetAfterScroll(
+    page,
+    "Services in the app's scroller",
+    'div[style*="overflow"]',
+  );
+  expect(fromScrollerTop).toBe(0);
+});
+
+test("below an app's own sticky toolbar, the header sticks at the offset the app sets", async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-below-toolbar',
+    'Services below a toolbar',
+  );
+  const {fromScrollerTop} = await headerOffsetAfterScroll(
+    page,
+    'Services below a toolbar',
+    null,
+  );
+  expect(fromScrollerTop).toBe(48);
 });
 
 test('with isScrollable, the rows scroll inside the panel under a stuck header', async ({

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useState, type CSSProperties} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -14,7 +14,10 @@ import {
   useTableStickyColumns,
   pixel,
 } from '@astryxdesign/core/Table';
+import {AppShell} from '@astryxdesign/core/AppShell';
 import {Button} from '@astryxdesign/core/Button';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
+import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -190,4 +193,126 @@ export const InDialog: StoryObj = {
       </div>
     );
   },
+};
+
+const intro = (
+  <Text>
+    The header sticks to whatever scrolls around the Table, with no prop.
+  </Text>
+);
+
+/** On a scrolling page, the header sticks to the top of the page. */
+export const StickyOnPage: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      {intro}
+      <Table
+        aria-label="Services on the page"
+        data={services}
+        columns={narrowColumns}
+        idKey="id"
+      />
+    </div>
+  ),
+};
+
+function AppBar() {
+  return (
+    <TopNav
+      label="Main navigation"
+      heading={<TopNavHeading heading="Acme Ops" />}
+      startContent={<TopNavItem label="Services" href="#" isSelected />}
+    />
+  );
+}
+
+/** In an AppShell with `height="auto"`, the header sticks below the app bar. */
+export const StickyInAppShell: StoryObj = {
+  render: () => (
+    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
+      {intro}
+      <Table
+        aria-label="Services in the shell"
+        data={services}
+        columns={narrowColumns}
+        idKey="id"
+      />
+    </AppShell>
+  ),
+};
+
+/** In a ScrollableArea inside the shell, the header sticks to the area's top. */
+export const StickyInScrollableArea: StoryObj = {
+  render: () => (
+    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
+      {intro}
+      <ScrollableArea height={320}>
+        <Table
+          aria-label="Services in a scrollable area"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </ScrollableArea>
+    </AppShell>
+  ),
+};
+
+/**
+ * In the app's own scrolling element inside the shell, the app resets the
+ * offset on that element, so the header sticks to its top.
+ */
+export const StickyInOwnScroller: StoryObj = {
+  render: () => (
+    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
+      {intro}
+      <div
+        style={
+          {
+            height: 320,
+            overflow: 'auto',
+            '--astryx-sticky-offset': '0px',
+          } as CSSProperties
+        }>
+        <Table
+          aria-label="Services in the app's scroller"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </div>
+    </AppShell>
+  ),
+};
+
+/**
+ * An app with its own sticky toolbar sets `--astryx-sticky-offset` to the
+ * toolbar's height, so the header sticks below the toolbar.
+ */
+export const StickyBelowToolbar: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      {intro}
+      <div style={{'--astryx-sticky-offset': '48px'} as CSSProperties}>
+        <div
+          style={{
+            position: 'sticky',
+            top: 0,
+            zIndex: 4,
+            height: 48,
+            display: 'flex',
+            alignItems: 'center',
+            background: 'var(--color-background-body)',
+          }}>
+          <Button label="Add service" size="sm" />
+        </div>
+        <Table
+          aria-label="Services below a toolbar"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </div>
+    </div>
+  ),
 };

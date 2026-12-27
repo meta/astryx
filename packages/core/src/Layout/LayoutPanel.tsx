@@ -94,6 +94,8 @@ const styles = stylex.create({
   },
   scrollable: {
     overflow: 'auto',
+    // Sticky parts inside stick to this region's top (TableHeader).
+    '--astryx-sticky-offset': '0px',
   },
   // At width 0 the padding box is 0 too, so the clip hides every child.
   zeroWidth: {

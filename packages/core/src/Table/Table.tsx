@@ -293,12 +293,10 @@ function TableScrollWrapper({
     // Reads the corner its container publishes (scrollWrapperStyles).
     'data-container-corner': '',
     ...restHtmlProps,
-    onFocus: !isScrollable
-      ? restHtmlProps.onFocus
-      : (event: React.FocusEvent<HTMLDivElement>) => {
-          restHtmlProps.onFocus?.(event);
-          keepClearOfStuckHeader(event);
-        },
+    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
+      restHtmlProps.onFocus?.(event);
+      keepClearOfStuckHeader(event);
+    },
     ref: wrapperRef,
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
@@ -347,7 +345,8 @@ function keepClearOfStuckHeader(event: React.FocusEvent<HTMLDivElement>): void {
   const owner = target.closest('thead, tfoot, dialog, [popover]');
   if (table && target !== region && owner?.contains(region) !== false) {
     const {style} = target;
-    style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
+    // The header sticks below the offset a shell or an app's toolbar sets.
+    style.scrollMarginTop = `calc(${table.tHead?.offsetHeight ?? 0}px + var(--astryx-sticky-offset, 0px))`;
     style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
     target.scrollIntoView({block: 'nearest', inline: 'nearest'});
     style.scrollMarginTop = style.scrollMarginBottom = '';

@@ -29,6 +29,8 @@ import {StackItemScrollRegion} from '../hooks/StackItemScrollRegion';
 const overflowStyles = stylex.create({
   scrollable: {
     overflow: 'auto',
+    // Sticky parts inside stick to this region's top (TableHeader).
+    '--astryx-sticky-offset': '0px',
   },
 });
 
