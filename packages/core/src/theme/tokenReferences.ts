@@ -202,15 +202,13 @@ export function resolveTokenReferences(
       return {value: '', cyclic: false};
     }
     seen.add(name);
-    let value = rawValue;
-    let cyclic = false;
+    let substituted: {value: string; cyclic: boolean};
     try {
-      const substituted = substitute(rawValue, seen);
-      value = substituted.value;
-      cyclic = substituted.cyclic;
+      substituted = substitute(rawValue, seen);
     } finally {
       seen.delete(name);
     }
+    const {value, cyclic} = substituted;
     const resolved = evaluate(value);
     if (!cyclic) {
       acyclicCache.set(name, resolved);
