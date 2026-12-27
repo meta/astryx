@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] `resolveTokenReferences` and `findMatchingParen` avoid duplicating cyclic prefixes or poisoning the cache, ignore `Object.prototype` keys, respect quoted strings and escaped quotes, and match only standalone case-insensitive `var(` calls
+[fix] `resolveThemeTokens()`, `resolveThemeToken()` and `useTheme().token()` no longer repeat text around a reference cycle or read `Object.prototype` names such as `toString` as tokens, keep a quoted fallback that contains `)` whole, leave `var(` inside quoted text or after an identifier such as `my-var(` unresolved, and resolve uppercase `VAR(`.
 
 @KRISHNA-MANOHAR123

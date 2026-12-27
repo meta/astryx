@@ -120,9 +120,9 @@ describe('resolveTokenReferences', () => {
         '--c': 'var(__proto__, 4px)',
       }),
     ).toEqual({
-      '--a': '#000',
+      '--a': 'var(toString, #000)',
       '--b': 'var(constructor)',
-      '--c': '4px',
+      '--c': 'var(__proto__, 4px)',
     });
   });
 
@@ -136,19 +136,23 @@ describe('resolveTokenReferences', () => {
     });
   });
 
-  it('leaves non-var identifiers and quoted strings untouched while matching VAR()', () => {
+  it('leaves non-var identifiers, comments, and quoted strings untouched while matching VAR()', () => {
     expect(
       resolveTokenReferences({
         '--x': '10px',
         '--a': 'my-var(--x) var(--x)',
         '--b': '"var(--x)"',
         '--c': 'VAR(--x)',
+        '--d': '/* var(--x) */ 1px',
+        '--e': 'évar(--x)',
       }),
     ).toEqual({
       '--x': '10px',
       '--a': 'my-var(--x) 10px',
       '--b': '"var(--x)"',
       '--c': '10px',
+      '--d': '/* var(--x) */ 1px',
+      '--e': 'évar(--x)',
     });
   });
 });

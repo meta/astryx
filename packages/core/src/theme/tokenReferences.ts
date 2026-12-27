@@ -6,16 +6,18 @@
  * @output `resolveTokenReferences`, which follows `var(--name[, fallback])`
  *   references through the map, and the CSS parsing helpers it shares
  *   (`splitTopLevelComma`, `splitTopLevelWhitespace`, `findMatchingParen`)
- * @position Theme utility with no imports: tokens.ts resolves a theme's token
- *   graph on it (evaluating color functions as it goes), and themeMotion.ts
- *   resolves motion tokens written as references on it. Pure; safe on the
- *   server.
+ * @position Theme utility built on `declarationBoundary.ts`: tokens.ts
+ *   resolves a theme's token graph on it (evaluating color functions as it
+ *   goes), and themeMotion.ts resolves motion tokens written as references on
+ *   it. Pure; safe on the server.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/tokens.ts
  * - /packages/core/src/theme/themeMotion.ts
  * - /packages/core/src/theme/generateThemeRules.ts (padding shorthands)
  */
+
+import {substituteVarReferences} from './declarationBoundary';
 
 /**
  * Call `visit` for each top-level character of a CSS value. A top-level
@@ -139,37 +141,6 @@ export function findMatchingParen(input: string, openIndex: number): number {
   return -1;
 }
 
-/** Index of the first standalone `var(` call outside quoted strings, or -1. */
-function findVarCall(input: string, fromIndex = 0): number {
-  let quote: '"' | "'" | null = null;
-  let isEscaped = false;
-  for (let i = 0; i < input.length; i++) {
-    const char = input[i];
-    if (quote !== null) {
-      if (isEscaped) {
-        isEscaped = false;
-      } else if (char === '\\') {
-        isEscaped = true;
-      } else if (char === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      continue;
-    }
-    if (
-      i >= fromIndex &&
-      input.slice(i, i + 4).toLowerCase() === 'var(' &&
-      (i === 0 || !/[a-zA-Z0-9_-]/.test(input[i - 1]))
-    ) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 /**
  * Resolves every value in `raw` to a concrete one: each `var(--name[,
  * fallback])` is replaced by `name`'s resolved value, or by its fallback when
@@ -181,8 +152,8 @@ export function resolveTokenReferences(
   raw: Readonly<Record<string, string>>,
   evaluate: (expr: string) => string = expr => expr,
 ): Record<string, string> {
-  // Only acyclic resolutions are safe to cache across callers; a cyclic result
-  // depends on the active `seen` chain and would poison later lookups.
+  // Cache only acyclic results. A cyclic result depends on the active `seen`
+  // chain, so a later root would read a wrong value.
   const acyclicCache = new Map<string, string>();
   const result: Record<string, string> = {};
 
@@ -190,43 +161,32 @@ export function resolveTokenReferences(
     expr: string,
     seen: Set<string>,
   ): {value: string; cyclic: boolean} => {
-    const start = findVarCall(expr);
-    if (start === -1) {
-      return {value: expr, cyclic: false};
-    }
-    const openIndex = start + 'var'.length;
-    const closeIndex = findMatchingParen(expr, openIndex);
-    if (closeIndex === -1) {
-      return {value: expr, cyclic: false};
-    }
-
-    const inner = expr.slice(openIndex + 1, closeIndex);
-    const commaSplit = splitTopLevelComma(inner);
-    const name = (commaSplit ? commaSplit[0] : inner).trim();
-    const fallback = commaSplit ? commaSplit[1] : null;
-
-    let replacement: string;
     let cyclic = false;
-    if (seen.has(name)) {
-      replacement = expr.slice(start, closeIndex + 1);
-      cyclic = true;
-    } else if (Object.hasOwn(raw, name)) {
-      const resolved = resolveRef(name, seen);
-      replacement = resolved.value;
-      cyclic = resolved.cyclic;
-    } else if (fallback !== null) {
-      const resolved = substitute(fallback.trim(), seen);
-      replacement = resolved.value;
-      cyclic = resolved.cyclic;
-    } else {
-      replacement = expr.slice(start, closeIndex + 1);
-    }
-
-    const rest = substitute(expr.slice(closeIndex + 1), seen);
-    return {
-      value: expr.slice(0, start) + replacement + rest.value,
-      cyclic: cyclic || rest.cyclic,
-    };
+    const value = substituteVarReferences(expr, (name, call, nameEnd) => {
+      if (seen.has(name)) {
+        cyclic = true;
+        return call;
+      }
+      if (Object.hasOwn(raw, name)) {
+        const resolved = resolveRef(name, seen);
+        if (resolved.cyclic) {
+          cyclic = true;
+        }
+        return resolved.value;
+      }
+      const afterName = call.slice(nameEnd, -1);
+      const commaIndex = afterName.indexOf(',');
+      if (commaIndex !== -1) {
+        const fallback = afterName.slice(commaIndex + 1).trim();
+        const resolved = substitute(fallback, seen);
+        if (resolved.cyclic) {
+          cyclic = true;
+        }
+        return resolved.value;
+      }
+      return null;
+    });
+    return {value, cyclic};
   };
 
   const resolveRef = (
@@ -245,11 +205,9 @@ export function resolveTokenReferences(
     let value = rawValue;
     let cyclic = false;
     try {
-      if (findVarCall(rawValue) !== -1) {
-        const substituted = substitute(rawValue, seen);
-        value = substituted.value;
-        cyclic = substituted.cyclic;
-      }
+      const substituted = substitute(rawValue, seen);
+      value = substituted.value;
+      cyclic = substituted.cyclic;
     } finally {
       seen.delete(name);
     }
