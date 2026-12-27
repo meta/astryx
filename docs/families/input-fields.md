@@ -691,7 +691,7 @@ focused border, which left the other members with two indicators.
 
 ### DEC-12 — One family target styles every input box
 
-**Decider:** pending `cixzhang`
+**Decider:** `cixzhang`, `2026-12-27`
 
 A theme treats inputs as one material: one fill, one edge, one depth. Naming
 each member's target repeats that rule for every input and misses any member
