@@ -544,11 +544,12 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
       );
       const counts = () => reads.map(read => read.mock.calls.length);
       const [onGroup, onEachToggle, onLink] = atStart;
-      // A press that lands on a toggle reads that toggle once more, to check
-      // that its band lies over no control outside the group.
+      // A press that lands on a toggle reads that toggle twice more: once to
+      // check that its band lies over no control outside the group, and once
+      // for the toggle's own press check.
       const expected = [
         onGroup,
-        landsOn === 'toggle' ? onEachToggle + 1 : onEachToggle,
+        landsOn === 'toggle' ? onEachToggle + 2 : onEachToggle,
         onEachToggle,
         onEachToggle,
         onLink,

@@ -15,7 +15,7 @@ export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
   children: ReactNode;
 }
 
-// With a scroll container every header row sticks as one Header section, on
+// With isScrollable every header row sticks as one Header section, on
 // top of the body rows and pinned body cells.
 const stickyHeaderStyles = stylex.create({
   section: {
@@ -39,7 +39,7 @@ export function TableHeader({
       {...mergeProps(
         themeProps('table-header'),
         stylex.props(
-          use(TableOwnContext)?.scrollContainer != null &&
+          use(TableOwnContext)?.isScrollable === true &&
             stickyHeaderStyles.section,
           xstyle,
         ),
