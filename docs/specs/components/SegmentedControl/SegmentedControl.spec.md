@@ -134,6 +134,17 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Disabled  | off, on, on with reason              | Blocks selection on every segment.                                                                | A reason applies only with `isDisabled`.  | off                       | `component:SegmentedControl` | Stable    | A reason without `isDisabled` renders nothing.                                                                           |
 | Clearable | off, on                              | Whether a click, a tap, or Space on the selected segment clears the control (`spec:AST-144` FR1). | Always.                                   | off                       | `spec:AST-144`               | Stable    | TypeScript types `value` and `onChange` by it.                                                                           |
 
+### Props
+
+<!-- prettier-ignore -->
+| Prop | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `isClearable` | `boolean` | `false` | Whether pressing the selected segment again clears the choice (FR15; `spec:AST-144` FR1–FR4) | none | convention: `spec:AST-144`; precedent: `RadioList.isClearable`, same type and default |
+| `value` | `string`; `string \| null` with `isClearable` | required | The selected segment; `null` for none only with `isClearable` | none | precedent: `RadioList.value`, the same split on `isClearable` |
+| `onChange` | `(value: string) => void`; with `isClearable`, `(value: string \| null) => void` | required | How to answer a choice, or a clear | none | convention: API conventions, `on<Verb>`; the same split as `RadioList.onChange` |
+
+Not listed: the other props; the consumer docs stay the reference for them.
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                                                                                                                                                                                                                                                                      |
