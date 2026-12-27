@@ -180,13 +180,19 @@ const RAW_PRESSABLE_ALLOWED: Readonly<Record<string, string>> = {
   },
 );
 
-/** Hosts carrying Pressability's handlers: Pressable's View, and a pressable Text. */
+/**
+ * Hosts carrying Pressability's handlers: Pressable's View, and a pressable Text. Pressability always sets its focus pair
+ * with its responder handlers and `onClick`; a drag frame that also answers a keyboard's click (the drawn Switch's
+ * track) has the responder handlers and `onClick` but no focus pair, and is no press target.
+ */
 function pressResponders(root: ReactTestInstance): ReactTestInstance[] {
   return root.findAll(
     node =>
       isHost(node) &&
       typeof node.props.onResponderGrant === 'function' &&
       typeof node.props.onClick === 'function' &&
+      typeof node.props.onFocus === 'function' &&
+      typeof node.props.onBlur === 'function' &&
       typeof node.props.onResponderTerminationRequest === 'function',
   );
 }

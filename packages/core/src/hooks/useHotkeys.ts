@@ -7,16 +7,20 @@
  * @input React effects and refs
  * @output useHotkeys hook and Hotkey interface for global keyboard shortcuts
  * @position Core hook for app-level keyboard shortcuts. `mod` uses the same
- *   isApplePlatform util as Kbd, so shown and handled shortcuts agree.
+ *   isApplePlatform util as Kbd, so shown and handled shortcuts agree. Reads
+ *   the layer stack so page shortcuts stand down under a modal layer.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/hooks/index.ts
  * - /packages/core/src/hooks/useHotkeys.doc.mjs
  */
 
-import {useEffect, useRef} from 'react';
+import {use, useEffect, useRef} from 'react';
+import {topModalLayerContainer} from '../Layer/layerStack';
 import {isApplePlatform} from '../utils/isApplePlatform';
 import {isImeKeyEvent} from '../utils/ime';
+import {isDialogShown} from '../utils/nodeType';
+import {ModalAnnounceContext, type ModalAnnounceScope} from './useAnnounce';
 
 /**
  * A single keyboard shortcut registration.
@@ -127,6 +131,27 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether `modal` holds the caller. A scrimless Drawer or BottomSheet is shown
+ * but not modal, so the walk goes on to the layers that hold it. A closed
+ * layer's content holds no live shortcut.
+ */
+function isInsideModal(
+  scope: ModalAnnounceScope | null,
+  modal: Element,
+): boolean {
+  for (let s = scope; s != null; s = s.parent) {
+    const dialog = s.dialogRef.current;
+    if (dialog === modal) {
+      return true;
+    }
+    if (dialog == null || !isDialogShown(dialog)) {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
  * Whether a keydown event matches a '+'-separated combo string.
  */
 function matchesCombo(
@@ -195,6 +220,12 @@ function matchesCombo(
  * definitions live in a ref, so re-renders update behavior without
  * re-subscribing. First matching hotkey wins per event.
  *
+ * While a modal layer is open (a `<dialog>` shown with `showModal()`, such as
+ * Dialog, a scrim Drawer or BottomSheet, Lightbox, MobileNav, or a menu or
+ * popover shown as a bottom sheet), only the shortcuts registered inside the
+ * topmost one fire. Anchored menus and popovers, tooltips and other non-modal
+ * layers leave page shortcuts working.
+ *
  * Accessibility (WCAG 2.1.4 — Character Key Shortcuts): a shortcut whose
  * combo is a single unmodified character (letter, digit, punctuation or
  * symbol — e.g. 'c' or '/') is easily triggered by accident by speech-input
@@ -211,16 +242,20 @@ function matchesCombo(
  * useHotkeys([
  *   { keys: 'mod+k', onPress: () => openCommandPalette() },
  *   { keys: 'escape', onPress: () => closePanel(), allowInInputs: true },
- *   { keys: 'c', onPress: () => compose(), isDisabled: isModalOpen },
+ *   { keys: 'c', onPress: () => compose(), isDisabled: !isComposeOn },
  * ]);
  * ```
  */
 export function useHotkeys(hotkeys: Hotkey[]): void {
   const hotkeysRef = useRef(hotkeys);
+  // The modal layer this hook sits in: each one provides its dialog here.
+  const modalScope = use(ModalAnnounceContext);
+  const modalScopeRef = useRef(modalScope);
 
   // Keep the latest definitions available to the stable listener.
   useEffect(() => {
     hotkeysRef.current = hotkeys;
+    modalScopeRef.current = modalScope;
   });
 
   // Syncs a window keydown listener with this mount. The listener runs the
@@ -233,6 +268,12 @@ export function useHotkeys(hotkeys: Hotkey[]): void {
         event.defaultPrevented ||
         (isImeKeyEvent(event) && !isOptionDeadKey(event))
       ) {
+        return;
+      }
+      // Under a modal layer, only that layer's own shortcuts fire.
+      const target = event.target as Node | null;
+      const modal = topModalLayerContainer(target?.ownerDocument ?? document);
+      if (modal != null && !isInsideModal(modalScopeRef.current, modal)) {
         return;
       }
       const isTyping = isTypingTarget(event.target);

@@ -4,21 +4,19 @@
 
 /**
  * @file tooltipPresentInterest.ts
- * @input createSharedContext
- * @output Exports `TooltipPresentInterestContext` and its value types: the
- *   interaction on a tooltip's anchor that mounted the tooltip; and
- *   `TooltipDescribesContext`: whether the tooltip describes its anchor; and
- *   `TooltipDescriptionIdContext`: the id that description takes; and
- *   `tooltipIdOf`, which reads those ids
+ * @input createSharedContext and sharedWeakMap
+ * @output The shared contexts a Core tooltip reads (the interaction that
+ *   mounted it, whether it describes its anchor, its description id),
+ *   `tooltipIdOf`, and the trigger record (`registerTooltipTrigger`,
+ *   `hasTooltipTrigger`, `recordedTooltipDescriptionIds`)
  * @position Internal to Core, not exported from the Tooltip entry. A
- *   truncated Text or Heading mounts its tooltip on the first hover, tap or
- *   focus, and provides that interaction here, so the tooltip answers it when
- *   its trigger attaches, as its own listeners would have. A tooltip whose
- *   text is its anchor's own content (a cut label) describes nothing.
+ *   truncated Text or Heading mounts its tooltip on first interaction; a cut
+ *   Button label yields to a caller tooltip recorded here.
  */
 
 import type {RefObject} from 'react';
 import {createSharedContext} from '../utils/sharedContext';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * The interaction on the anchor that mounted the tooltip: a hover from a
@@ -36,6 +34,28 @@ export interface TooltipPresentInterestState {
   /** The `click` that completed the tap, for the touch trigger's rules. */
   tapEvent: Event | null;
   isRead: boolean;
+  /**
+   * Whether a mouse or pen arrived on the trigger and has not moved over it
+   * yet, so the tooltip's next move over the trigger starts a hover.
+   */
+  isArrivalUnmoved?: boolean;
+  /**
+   * When the recorded hover started (`performance.now()`), so the tooltip's
+   * show delay counts from the pointer's first move over the trigger.
+   */
+  hoverStartedAt?: number;
+  /**
+   * Whether the last pointer on the trigger was a finger or a pen, so the
+   * tooltip reads a later focus as it would had it seen that pointer.
+   */
+  isTouchPointer?: boolean;
+  /**
+   * Set by the first move of a hover until the pointer leaves, so the
+   * trigger's recorder records a hover once, not on every move.
+   */
+  isHoverStarted?: boolean;
+  /** Set by a mouse press until the pointer leaves: the press ends the hover. */
+  isHoverEnded?: boolean;
 }
 
 export const TooltipPresentInterestContext =
@@ -87,4 +107,55 @@ export function tooltipIdOf(describedBy: string): string {
   return describedBy.endsWith(DESCRIPTION_SUFFIX)
     ? describedBy.slice(0, -DESCRIPTION_SUFFIX.length)
     : describedBy;
+}
+
+/** One Astryx tooltip's record on its trigger. */
+interface TooltipTriggerEntry {
+  /** Whether the tooltip can open on keyboard focus now. */
+  opensOnFocus: () => boolean;
+  /** The id the trigger's `aria-describedby` names for this tooltip. */
+  descriptionId: string;
+}
+
+/**
+ * The elements a caller's tooltip opens from. A Core component's own tooltip
+ * of its text (under `TooltipDescribesContext` `false`) is not recorded.
+ */
+const tooltipTriggers = sharedWeakMap<Element, Set<TooltipTriggerEntry>>(
+  'tooltip/tooltip-present-interest/tooltip-triggers',
+  1,
+);
+
+/** Records `element` as a tooltip's trigger until the returned call. */
+export function registerTooltipTrigger(
+  element: Element,
+  opensOnFocus: () => boolean,
+  descriptionId: string,
+): () => void {
+  let entries = tooltipTriggers.get(element);
+  if (entries == null) {
+    entries = new Set();
+    tooltipTriggers.set(element, entries);
+  }
+  const entry = {opensOnFocus, descriptionId};
+  entries.add(entry);
+  return () => {
+    entries.delete(entry);
+  };
+}
+
+/**
+ * Whether a caller's tooltip that can open on keyboard focus opens from
+ * `element`, also one that repeats the element's name and so adds no
+ * `aria-describedby`.
+ */
+export function hasTooltipTrigger(element: Element): boolean {
+  const entries = tooltipTriggers.get(element);
+  return entries != null && [...entries].some(entry => entry.opensOnFocus());
+}
+
+/** The description ids of the Astryx tooltips recorded on `element`. */
+export function recordedTooltipDescriptionIds(element: Element): Set<string> {
+  const entries = tooltipTriggers.get(element);
+  return new Set(entries == null ? [] : [...entries].map(e => e.descriptionId));
 }

@@ -118,8 +118,7 @@ import {spokenWords} from './internal/spokenWords';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {
   AnchorSettleContext,
-  useAnchorSettleSource,
-  type AnchorSettleSource,
+  useScrollSettleSource,
 } from '../internal/anchorSettle';
 import {KEYBOARD_PERSIST_TAPS} from '../internal/scroll/keyboardTaps';
 
@@ -263,41 +262,13 @@ export function ChatMessageList({
     null,
   );
   // Settle notices for anchored surfaces on the rows (an open message menu): one once a scroll has come to rest, so the
-  // surface measures its row again and follows it. A scroll with no drag and no momentum events (a mouse wheel, a
-  // focus scroll) ends when no scroll event came for a quiet interval. An outer container's notices pass through.
-  const outerSettle = React.useContext(AnchorSettleContext);
-  const ownSettle = useAnchorSettleSource();
-  const settleTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const settleSource = React.useMemo<AnchorSettleSource>(
-    () => ({
-      subscribe: listener => {
-        const own = ownSettle.source.subscribe(listener);
-        const outer = outerSettle?.subscribe(listener);
-        return () => {
-          own();
-          outer?.();
-        };
-      },
-      isEntered: () => outerSettle?.isEntered() ?? true,
-    }),
-    [outerSettle, ownSettle.source],
-  );
-  const settleAfterQuiet = React.useCallback(() => {
-    if (settleTimer.current !== null) {
-      clearTimeout(settleTimer.current);
-    }
-    settleTimer.current = setTimeout(() => {
-      settleTimer.current = null;
-      ownSettle.notify();
-    }, CHAT_LIST_REST_QUIET_MS);
-  }, [ownSettle]);
+  // surface measures its row again and follows it; an outer container's notices pass through.
+  const settle = useScrollSettleSource(CHAT_LIST_REST_QUIET_MS);
+  const settleOnScroll = settle.onScroll;
   React.useEffect(
     () => () => {
       if (candidateTimer.current !== null) {
         clearTimeout(candidateTimer.current);
-      }
-      if (settleTimer.current !== null) {
-        clearTimeout(settleTimer.current);
       }
     },
     [],
@@ -602,7 +573,7 @@ export function ChatMessageList({
   const lastInsetBottom = React.useRef(0);
   const onScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      settleAfterQuiet();
+      settleOnScroll();
       const y = event.nativeEvent.contentOffset.y;
       lastOffset.current = y;
       lastScroll.current = event.nativeEvent;
@@ -668,7 +639,7 @@ export function ChatMessageList({
       ownScrollInFlight,
       reveal,
       setAtLatest,
-      settleAfterQuiet,
+      settleOnScroll,
       updateVisibleHeight,
     ],
   );
@@ -1255,7 +1226,7 @@ export function ChatMessageList({
         </View>
       ) : null}
       <ChatListContext.Provider value={listValue}>
-        <AnchorSettleContext.Provider value={settleSource}>
+        <AnchorSettleContext.Provider value={settle.source}>
           <RowMetricsContext.Provider value={recordRow}>
             <RowFocusContext.Provider value={onRowFocus}>
               <RowGapContext.Provider value={rowGap}>

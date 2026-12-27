@@ -26,11 +26,8 @@ import * as stylex from '@stylexjs/stylex';
 import type {SizeValue} from '../utils/types';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {visibleText} from '../utils/accessibleName';
-import {
-  useTooltip,
-  type TooltipFocusTrigger,
-  type TooltipTouchTrigger,
-} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipFocusTrigger, TooltipTouchTrigger} from './useTooltip';
 import {TooltipDescribesContext} from './tooltipPresentInterest';
 import type {LayerAlignment, LayerPlacement} from '../Layer/useLayer';
 import {colorVars} from '../theme/tokens.stylex';
@@ -296,7 +293,8 @@ export function Tooltip({
     isOpen,
     isDefaultOpen,
     maxWidth,
-    onShow: handleShow,
+    // Without `onOpenChange`, a held-closed Tooltip cannot ask to open.
+    onShow: onOpenChange == null ? undefined : handleShow,
     onHide: handleHide,
   });
 

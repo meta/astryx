@@ -5,11 +5,13 @@
 /**
  * @file ToolbarLinkPopover.tsx
  * @input Uses React, @lexical/link, the lexical selection API, core Popover,
- *   useTranslator, linkEditing's toLinkHref, and linkForm's LinkForm.
+ *   useTranslator, linkEditing's $linkOf and toLinkHref, and linkForm's
+ *   LinkForm.
  * @output Exports useToolbarLink, the link popover's state and actions for
  *   an editor, which include the mark over the text being linked,
- *   ToolbarLinkPopover, the non-modal popover that holds the URL form, and
- *   isInsertLink, the Cmd/Ctrl+K test.
+ *   ToolbarLinkPopover, the non-modal popover that holds the URL form,
+ *   isInsertLink, the Cmd/Ctrl+K test, and registerAltF10Entry, the Alt+F10
+ *   step from the text into a toolbar or popover.
  * @position Internal to @astryxdesign/richtext; the package entry exports
  *   none of it. A toolbar holds one link popover, anchored to its own Link
  *   button, so every Link button opens the same form with the same rules.
@@ -21,13 +23,21 @@
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
 import {mergeRegister} from '@lexical/utils';
-import {TOGGLE_LINK_COMMAND, $isLinkNode, $createLinkNode} from '@lexical/link';
+import {
+  TOGGLE_LINK_COMMAND,
+  $isAutoLinkNode,
+  $isLinkNode,
+  $createLinkNode,
+  type AutoLinkNode,
+} from '@lexical/link';
 import {Popover} from '@astryxdesign/core/Popover';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {showLinkSelectionHighlight} from './linkSelectionHighlight';
 import {
   SELECTION_CHANGE_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_HIGH,
+  KEY_DOWN_COMMAND,
   IS_APPLE,
   isExactShortcutMatch,
   $createTextNode,
@@ -37,7 +47,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {toLinkHref} from '../linkEditing';
+import {$linkOf, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -55,6 +65,50 @@ const CONTROL_OR_META = {ctrlKey: !IS_APPLE, metaKey: IS_APPLE};
  */
 export function isInsertLink(event: KeyboardEvent): boolean {
   return isExactShortcutMatch(event, 'k', CONTROL_OR_META);
+}
+
+/** Whether `event` is Alt+F10 (Option+F10 on a Mac) with no other modifier. */
+export function isAltF10(event: KeyboardEvent): boolean {
+  return (
+    event.key === 'F10' &&
+    event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  );
+}
+
+/**
+ * Registers Alt+F10 in the editor's text, the ARIA key into a toolbar or
+ * popover. It runs `onEnter`, moves focus to `firstControl()` with a focus
+ * ring, and claims the key. With no control, the key stays the editor's.
+ * Returns the function that unregisters it.
+ */
+export function registerAltF10Entry(
+  editor: LexicalEditor,
+  firstControl: () => HTMLElement | null,
+  onEnter?: () => void,
+): () => void {
+  return editor.registerCommand(
+    KEY_DOWN_COMMAND,
+    event => {
+      if (!isAltF10(event)) {
+        return false;
+      }
+      const control = firstControl();
+      if (control == null) {
+        return false;
+      }
+      onEnter?.();
+      event.preventDefault();
+      // A key with Alt held is no keyboard navigation to Chromium's focus
+      // heuristic, so the focus ring is asked for.
+      const options: FocusOptions = {focusVisible: true};
+      control.focus(options);
+      return true;
+    },
+    COMMAND_PRIORITY_HIGH,
+  );
 }
 
 interface LinkContext {
@@ -129,13 +183,7 @@ export function useToolbarLink(
     if (!$isRangeSelection(selection)) {
       return null;
     }
-    const node = selection.anchor.getNode();
-    const parent = node.getParent();
-    const linkNode = $isLinkNode(node)
-      ? node
-      : $isLinkNode(parent)
-        ? parent
-        : null;
+    const linkNode = $linkOf(selection.anchor.getNode());
     savedSelectionRef.current = selection.clone();
     lastLinkContextRef.current = {
       selectedText: selection.getTextContent(),
@@ -226,6 +274,32 @@ export function useToolbarLink(
           $setSelection(savedSelection.clone());
         }
         const selection = $getSelection();
+        if ($isRangeSelection(selection)) {
+          // An unlinked auto-link stays unlinked when its URL changes. At a
+          // caret, an applied address makes it a link in its place, children
+          // kept. Over a range, each one the range touches becomes plain text
+          // first, so the whole range is linked below.
+          const unlinkedAutoLinks = new Set<AutoLinkNode>();
+          for (const node of selection.getNodes()) {
+            const autoLink = $isAutoLinkNode(node) ? node : node.getParent();
+            if ($isAutoLinkNode(autoLink) && autoLink.getIsUnlinked()) {
+              unlinkedAutoLinks.add(autoLink);
+            }
+          }
+          if (selection.isCollapsed()) {
+            const [autoLink] = unlinkedAutoLinks;
+            if (autoLink != null) {
+              autoLink.replace($createLinkNode(href, linkAttributes), true);
+              return;
+            }
+          }
+          for (const autoLink of unlinkedAutoLinks) {
+            for (const child of autoLink.getChildren()) {
+              autoLink.insertBefore(child);
+            }
+            autoLink.remove();
+          }
+        }
         if ($isRangeSelection(selection) && selection.isCollapsed()) {
           const node = selection.anchor.getNode();
           const isInLink = $isLinkNode(node) || $isLinkNode(node.getParent());

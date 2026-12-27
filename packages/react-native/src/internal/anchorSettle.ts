@@ -82,6 +82,85 @@ export function useAnchorSettle(active: boolean, onSettle: () => void): void {
 }
 
 /**
+ * A settle source for a container whose own notices come from `subscribe` (a scroll view's rest), with the notices of
+ * the container around it passed through, so a surface inside both measures again after either moves. The entrance
+ * state is the outer container's (a container that is no sheet has no entrance of its own).
+ */
+export function composeSettleSource(
+  outer: AnchorSettleSource | null,
+  subscribe: (listener: () => void) => () => void,
+): AnchorSettleSource {
+  return {
+    subscribe: listener => {
+      const own = subscribe(listener);
+      const fromOuter = outer?.subscribe(listener);
+      return () => {
+        own();
+        fromOuter?.();
+      };
+    },
+    isEntered: () => outer?.isEntered() ?? true,
+  };
+}
+
+/**
+ * Settle notices for a scroll view: one once its scroll has come to rest, that is, when no scroll event came for
+ * `quietMs`. A scroll with no drag and no momentum end (a mouse wheel, a focus scroll) rests the same way. The caller
+ * calls `onScroll` on each of its scroll events. `isWatched` is true while a surface inside listens, so a scroll view
+ * that has no scroll handler of its own needs one only then. The quiet timer stops when the last listener leaves.
+ */
+export function useScrollSettleSource(quietMs: number): {
+  source: AnchorSettleSource;
+  onScroll: () => void;
+  isWatched: boolean;
+  cancel: () => void;
+} {
+  const outer = React.useContext(AnchorSettleContext);
+  const [isWatched, setWatched] = React.useState(false);
+  const own = React.useMemo(() => {
+    const listeners = new Set<() => void>();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const cancel = () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
+    return {
+      cancel,
+      onScroll: () => {
+        if (listeners.size === 0) {
+          return;
+        }
+        cancel();
+        timer = setTimeout(() => {
+          timer = null;
+          for (const listener of [...listeners]) {
+            listener();
+          }
+        }, quietMs);
+      },
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        setWatched(true);
+        return () => {
+          listeners.delete(listener);
+          if (listeners.size === 0) {
+            cancel();
+            setWatched(false);
+          }
+        };
+      },
+    };
+  }, [quietMs]);
+  const source = React.useMemo(
+    () => composeSettleSource(outer, own.subscribe),
+    [outer, own],
+  );
+  return {source, onScroll: own.onScroll, isWatched, cancel: own.cancel};
+}
+
+/**
  * A field's `autoFocus` inside a container still entering (Android): the field keeps its own `autoFocus` (it takes focus
  * as it mounts), and once the entrance has finished and the window has focus `showKeyboard()` asks for the keyboard
  * again. The first request, made as the field attached to the new window, is dropped: the window's first input start

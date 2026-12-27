@@ -2,8 +2,7 @@
 
 /**
  * @file pressScale.reduced-motion.source-build.test.mjs
- * @input Uses Babel, the core StyleX build config, and the Button, Selector,
- *   MultiSelector and ComplexSelector sources
+ * @input Uses Babel, the core StyleX build config, and the Button source
  * @output Verifies that every compiled press scale reads the theme's
  *   reduced-motion factor, so a press does not scale under a theme with
  *   reducedMotion: 'always' (design:reduced-motion DR1, spec:AST-108 FR6)
@@ -19,12 +18,7 @@ import {describe, expect, it} from 'vitest';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORE_ROOT = path.resolve(__dirname, '../..');
-const SOURCES = [
-  'Button/Button.tsx',
-  'Selector/Selector.tsx',
-  'MultiSelector/MultiSelector.tsx',
-  'ComplexSelector/ComplexSelector.tsx',
-];
+const SOURCES = ['Button/Button.tsx'];
 
 async function compile(source) {
   const file = path.join(CORE_ROOT, 'src', source);

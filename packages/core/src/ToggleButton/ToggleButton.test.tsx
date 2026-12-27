@@ -13,6 +13,9 @@ import {describe, it, expect, vi} from 'vitest';
 import {render, screen, act, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {useState, type MouseEvent} from 'react';
+import {Button} from '../Button/Button';
+import {ButtonGroup} from '../ButtonGroup/ButtonGroup';
+import {Toolbar} from '../Toolbar/Toolbar';
 import {ToggleButton} from './ToggleButton';
 import {ToggleButtonGroup} from './ToggleButtonGroup';
 import {
@@ -35,6 +38,109 @@ describe('ToggleButton held Enter', () => {
 });
 
 describe('ToggleButton', () => {
+  it('inherits the size from a Toolbar', () => {
+    render(
+      <Toolbar
+        label="Formatting"
+        size="sm"
+        startContent={
+          <>
+            <Button label="Undo" />
+            <ToggleButton label="Bold" />
+          </>
+        }
+      />,
+    );
+
+    expect(screen.getByRole('button', {name: 'Undo'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+    expect(screen.getByRole('button', {name: 'Bold'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+  });
+
+  it('inherits the size from a ButtonGroup', () => {
+    render(
+      <ButtonGroup label="View" size="sm">
+        <Button label="Refresh" />
+        <ToggleButton label="Pin" />
+      </ButtonGroup>,
+    );
+
+    expect(screen.getByRole('button', {name: 'Refresh'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+    expect(screen.getByRole('button', {name: 'Pin'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+  });
+
+  describe('size inside a sized Toolbar', () => {
+    function sizeOf(name: string) {
+      return screen.getByRole('button', {name}).getAttribute('data-size');
+    }
+
+    it('gives the members of a group without size the toolbar size', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={
+            <ToggleButtonGroup
+              type="multiple"
+              label="Style"
+              value={[]}
+              onChange={() => {}}>
+              <ToggleButton value="bold" label="Bold" />
+              <ToggleButton value="italic" label="Italic" />
+            </ToggleButtonGroup>
+          }
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('sm');
+      expect(sizeOf('Italic')).toBe('sm');
+    });
+
+    it('gives the members of a group with its own size the group size', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={
+            <ToggleButtonGroup
+              type="multiple"
+              label="Style"
+              size="lg"
+              value={[]}
+              onChange={() => {}}>
+              <ToggleButton value="bold" label="Bold" />
+            </ToggleButtonGroup>
+          }
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('lg');
+    });
+
+    it('keeps a toggle with size="md" at md', () => {
+      render(
+        <Toolbar
+          label="Formatting"
+          size="sm"
+          startContent={<ToggleButton label="Bold" size="md" />}
+        />,
+      );
+
+      expect(sizeOf('Bold')).toBe('md');
+    });
+  });
+
   describe('elevation', () => {
     it('reflects the elevation prop as a theme attribute', () => {
       const attrFor = (elevation: 'none' | 'low' | 'med' | 'high') => {
@@ -578,6 +684,60 @@ describe('ToggleButton', () => {
         expect.anything(),
       );
     });
+  });
+
+  describe('size', () => {
+    it('is md for a standalone toggle with no size', () => {
+      render(<ToggleButton label="Bold" />);
+      expect(screen.getByRole('button', {name: 'Bold'})).toHaveAttribute(
+        'data-size',
+        'md',
+      );
+    });
+
+    it("takes its group's size when it sets none", () => {
+      render(
+        <ToggleButtonGroup
+          label="View"
+          value={null}
+          onChange={() => {}}
+          size="lg">
+          <ToggleButton label="List" value="list" />
+        </ToggleButtonGroup>,
+      );
+      expect(screen.getByRole('button', {name: 'List'})).toHaveAttribute(
+        'data-size',
+        'lg',
+      );
+    });
+
+    it("keeps its own size over its group's", () => {
+      render(
+        <ToggleButtonGroup
+          label="View"
+          value={null}
+          onChange={() => {}}
+          size="lg">
+          <ToggleButton label="List" value="list" size="sm" />
+        </ToggleButtonGroup>,
+      );
+      expect(screen.getByRole('button', {name: 'List'})).toHaveAttribute(
+        'data-size',
+        'sm',
+      );
+    });
+  });
+
+  it('is named by its label when children supply the visible content', () => {
+    render(
+      <ToggleButton label="Toggle bold" isPressed={false}>
+        Custom content
+      </ToggleButton>,
+    );
+    expect(screen.getByRole('button', {name: 'Toggle bold'})).toHaveAttribute(
+      'aria-label',
+      'Toggle bold',
+    );
   });
 });
 

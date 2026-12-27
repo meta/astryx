@@ -125,6 +125,28 @@ export function changedFolderMembers(sources, repoRoot = process.cwd()) {
   return members;
 }
 
+/**
+ * Chart parts with no stories of their own: each renders only inside the named
+ * stories, so a change to the part audits those. A folder entry covers its
+ * parts; a part entry overrides it, and `null` names a part no story renders,
+ * which keeps the scope failing closed for it.
+ */
+export const PART_HOSTS = Object.freeze({
+  'lab/Radial': 'lab/RadialChart',
+  'lab/RadialTooltip': null,
+  'lab/Sankey': 'lab/SankeyChart',
+  'lab/ThreeD': 'lab/ThreeDChart',
+  // Only the Lab/3DChart/PopArt stories render the WebGL scatter.
+  'lab/ThreeDScatterGL': 'lab/3dchart-popart',
+});
+
+/** The stories' owner that renders a chart part, or null. */
+export function partHost(owner, umbrella) {
+  return Object.hasOwn(PART_HOSTS, owner)
+    ? PART_HOSTS[owner]
+    : (PART_HOSTS[umbrella] ?? null);
+}
+
 export function resolvePrA11yComponents(
   analysis,
   repoRoot = process.cwd(),
@@ -169,14 +191,23 @@ export function resolvePrA11yComponents(
   )) {
     routes ??= readPrA11yRoutes(repoRoot);
     const umbrella = `${packageName}/${directory}`;
-    if (componentRoutesForFilters(routes, [owner]).length > 0) {
+    const routed = filter =>
+      componentRoutesForFilters(routes, [filter]).length > 0;
+    if (routed(owner)) {
       owners.add(owner);
-    } else if (componentRoutesForFilters(routes, [umbrella]).length > 0) {
+      continue;
+    }
+    if (routed(umbrella)) {
       // Some grouped exports are exercised only by their family's stories.
       owners.add(umbrella);
-    } else {
-      throw new Error(`No scoped Storybook route for ${owner} or ${umbrella}`);
+      continue;
     }
+    const host = partHost(owner, umbrella);
+    if (host && routed(host)) {
+      owners.add(host);
+      continue;
+    }
+    throw new Error(`No scoped Storybook route for ${owner} or ${umbrella}`);
   }
   return [...owners].sort();
 }

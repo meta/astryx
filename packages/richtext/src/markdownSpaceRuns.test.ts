@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, expect, it} from 'vitest';
-import {createEditor} from 'lexical';
+import {describe, expect, it, vi} from 'vitest';
+import {createEditor, ParagraphNode, TextNode, type ElementNode} from 'lexical';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {$getRoot, $isTextNode} from 'lexical';
 import {$convertToMarkdownKeepingTimeLinear} from './markdownSpaceRuns';
@@ -57,28 +57,6 @@ function leastCpuTime(run: () => void): number {
     least = Math.min(least, cpuTime(run));
   }
   return least;
-}
-
-/**
- * The least CPU time of each of two runs, measured in alternating rounds after
- * three warm-up rounds. Alternating keeps a slow stretch of a loaded machine —
- * a collection, another process on the core — from landing on only one side.
- */
-function leastCpuTimes(
-  first: () => void,
-  second: () => void,
-): [number, number] {
-  let leastFirst = Number.POSITIVE_INFINITY;
-  let leastSecond = Number.POSITIVE_INFINITY;
-  for (let round = 0; round < 10; round++) {
-    const firstTime = cpuTime(first);
-    const secondTime = cpuTime(second);
-    if (round >= 3) {
-      leastFirst = Math.min(leastFirst, firstTime);
-      leastSecond = Math.min(leastSecond, secondTime);
-    }
-  }
-  return [leastFirst, leastSecond];
 }
 
 const RUN = ' '.repeat(40_000);
@@ -171,34 +149,67 @@ describe('stand-ins never touch what the export writes besides text', () => {
   });
 });
 
+/** Imports `markdown`, then runs `check` with its root inside a read. */
+function withRoot(markdown: string, check: (root: ElementNode) => void) {
+  const editor = createEditor({
+    nodes: [...DEFAULT_NODES],
+    onError(error) {
+      throw error;
+    },
+  });
+  importMarkdownKeepingSource(editor, markdown, [...DEFAULT_TRANSFORMERS]);
+  editor.getEditorState().read(() => check($getRoot()));
+}
+
+/**
+ * Runs `run` and returns how many paragraph and text nodes it serialized. The
+ * stand-in path serializes every node to find characters the text does not
+ * use; Lexical's direct export serializes none.
+ */
+function serializedNodes(run: () => void): number {
+  const spies = [
+    vi.spyOn(ParagraphNode.prototype, 'exportJSON'),
+    vi.spyOn(TextNode.prototype, 'exportJSON'),
+  ];
+  try {
+    run();
+    return spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+  } finally {
+    for (const spy of spies) {
+      spy.mockRestore();
+    }
+  }
+}
+
 describe('ordinary text exports as directly as before', () => {
-  it('exports 3,000 paragraphs with double spaces at the direct export time', () => {
-    const editor = createEditor({
-      nodes: [...DEFAULT_NODES],
-      onError(error) {
-        throw error;
-      },
-    });
-    importMarkdownKeepingSource(
-      editor,
+  const transformers = [...DEFAULT_TRANSFORMERS];
+
+  it('exports 3,000 paragraphs with double spaces through the direct export, with no stand-in pass', () => {
+    withRoot(
       Array.from(
         {length: 3000},
         (_, index) => `Word  ${index}  more  words.`,
       ).join('\n\n'),
-      [...DEFAULT_TRANSFORMERS],
+      root => {
+        const direct = $convertToMarkdownString(transformers, root);
+        let linear = '';
+        expect(
+          serializedNodes(() => {
+            linear = $convertToMarkdownKeepingTimeLinear(transformers, root);
+          }),
+        ).toBe(0);
+        expect(linear).toBe(direct);
+      },
     );
-    editor.getEditorState().read(() => {
-      const root = $getRoot();
-      const transformers = [...DEFAULT_TRANSFORMERS];
-      const [direct, linear] = leastCpuTimes(
-        () => $convertToMarkdownString(transformers, root),
-        () => $convertToMarkdownKeepingTimeLinear(transformers, root),
-      );
-      // Ordinary text costs about 1.2 to 1.3 times the direct export on this
-      // path; running every text through the stand-in path costs about five
-      // times. Twice the direct time, plus timer noise, tells the two apart
-      // on a loaded machine.
-      expect(linear).toBeLessThan(direct * 2 + 5);
+  });
+
+  it('takes the stand-in pass only for a text with a long run of spaces', () => {
+    withRoot(`Word  0  more  words.\n\na${LONG}b\n`, root => {
+      expect(
+        serializedNodes(() =>
+          $convertToMarkdownKeepingTimeLinear(transformers, root),
+        ),
+      ).toBeGreaterThan(0);
     });
   });
 });
