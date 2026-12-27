@@ -41,7 +41,6 @@ import type {ButtonVariant} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {
@@ -59,8 +58,6 @@ import {alertController} from '../motion/uikit/alert';
 import {useAlertMotion} from './useAlertMotion';
 
 registerEnglishFallback(english);
-
-const SMALL_SCREEN_QUERY = '(max-width: 640px)';
 
 /** iOS's alert is 320 px wide on a phone, in every theme. */
 const PHONE_WIDTH = 320;
@@ -86,22 +83,19 @@ const styles = stylex.create({
     maxWidth: '100%',
     minWidth: 0,
   },
-  stackedAction: {
-    width: '100%',
-  },
-  // Under a finger on a compact window, the action comes first in the DOM and
-  // the row reverses it, so Cancel leads. The row wraps when one label is
-  // wider than its half, and the action then sits above Cancel. Where the
+  // On a compact window, under every pointer, the action comes first in the
+  // DOM and the row reverses it, so Cancel leads. The row wraps when one label
+  // is wider than its half, and the action then sits above Cancel. Where the
   // browser supports it, tab and reading order follow the screen.
-  compactTouchRow: {
+  compactRow: {
     flexDirection: 'row-reverse',
     flexWrap: 'wrap',
     alignItems: 'stretch',
     readingFlow: 'flex-visual',
   },
   // Half the row, or the label's width when it is wider, up to the whole row.
-  // An automatic minimum keeps the label whole and is clamped by the maximum.
-  compactTouchAction: {
+  // The automatic minimum keeps the label whole. The maximum caps it at the row.
+  compactAction: {
     flexGrow: 1,
     flexShrink: 0,
     flexBasis: `calc((100% - ${spacingVars['--spacing-2']}) / 2)`,
@@ -229,19 +223,11 @@ export function AlertDialog({
   const cancelLabel = cancelLabelFromProps ?? t('@astryx.alertDialog.cancel');
   const titleId = useId();
   const descriptionId = useId();
-  // Width stays delegated to Dialog. This query exists only so AlertDialog can
-  // keep narrow visual, DOM and tab order aligned for its destructive/cancel
-  // semantics. With a mouse the actions stack at 640px and below.
-  const isSmallScreen = useMediaQuery(SMALL_SCREEN_QUERY);
-
   // Only under the touch presentation does a press slide across the
   // actions, and does the alert scale in and fade out. A desktop press stays
   // the native button's, and a mouse keeps the theme's entrance.
   const {isTouch, isCompact} = useTouchPresentation();
-  const isCompactTouch = isTouch && isCompact;
-  const width = widthProp ?? (isCompactTouch ? PHONE_WIDTH : 400);
-  // The action leads the DOM where the layout can put it above Cancel.
-  const isActionFirst = isCompactTouch || isSmallScreen;
+  const width = widthProp ?? (isTouch && isCompact ? PHONE_WIDTH : 400);
   const motion = useAlertMotion({
     isOpen,
     isEnabled: isTouch && isInline !== true,
@@ -281,12 +267,7 @@ export function AlertDialog({
     isEnabled: isTracking,
   });
 
-  const buttonActionStyle = [
-    styles.action,
-    isCompactTouch
-      ? styles.compactTouchAction
-      : isSmallScreen && styles.stackedAction,
-  ];
+  const buttonActionStyle = [styles.action, isCompact && styles.compactAction];
   const cancelButton = (
     <Button
       key="cancel"
@@ -375,17 +356,17 @@ export function AlertDialog({
               ref={actionsRef}
               xstyle={[
                 isTracking && styles.trackingRow,
-                isCompactTouch && styles.compactTouchRow,
+                isCompact && styles.compactRow,
               ]}
-              direction={
-                isSmallScreen && !isCompactTouch ? 'vertical' : 'horizontal'
-              }
+              direction="horizontal"
               gap={2}
-              hAlign={isSmallScreen || isCompactTouch ? 'stretch' : 'end'}
-              wrap={isSmallScreen && !isCompactTouch ? 'nowrap' : 'wrap'}>
+              hAlign={isCompact ? 'stretch' : 'end'}
+              wrap="wrap">
               <PressGroupContext
                 value={isTracking ? GROUP_PRESS_POINTERS : null}>
-                {isActionFirst
+                {/* The action leads the DOM where the layout can put it above
+                    Cancel. */}
+                {isCompact
                   ? [actionButton, cancelButton]
                   : [cancelButton, actionButton]}
               </PressGroupContext>

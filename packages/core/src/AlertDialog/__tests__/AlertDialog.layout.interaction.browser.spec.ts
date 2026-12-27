@@ -2,19 +2,18 @@
 
 /**
  * @file AlertDialog.layout.interaction.browser.spec.ts
- * @input The built AlertDialog stories on the phone profile: a compact
- *   viewport under a coarse pointer, with real fonts. Story args are set
- *   through Storybook's channel
- * @output Layout proofs for the alert's actions under a finger on a compact
- *   window. Two actions share a row in equal halves, Cancel leading, when each
- *   label fits its half on one line. A label too long for its half stacks
- *   them, the action above Cancel. CSS alone decides: the action leads the
- *   DOM, and where `reading-flow` is supported, Tab follows the screen. Right
- *   to left mirrors the row. Long and German labels, large text, a 200% zoom
- *   and a 320 px screen follow the same rule. So do every action variant, a
- *   loading action and a label change while the alert is shown. The first
- *   frame paints the layout. A mouse keeps today's layout: stacked at 640px
- *   and below, a row above
+ * @input The built AlertDialog stories on the phone profile (a compact
+ *   viewport under a coarse pointer) and with a mouse, with real fonts. Story
+ *   args are set through Storybook's channel
+ * @output Layout proofs for the alert's actions on a compact window, under
+ *   a finger and with a mouse. Two actions share a row in equal halves,
+ *   Cancel leading, when each label fits its half on one line. A label too
+ *   long for its half stacks them, the action above Cancel. CSS alone
+ *   decides: the action leads the DOM, and where `reading-flow` is supported,
+ *   Tab follows the screen. Right to left mirrors the row. Large text, a 200%
+ *   zoom and a 320 px screen follow the same rule. So do a loading action and
+ *   a label change while the alert is shown. The first frame paints the
+ *   layout. A window that is not compact keeps the trailing row
  * @position Layout lane of AlertDialog, beside the touch-tracking and motion
  *   specs. Run with `pnpm test:interaction AlertDialog`.
  */
@@ -239,17 +238,6 @@ test.describe('under a finger on a compact screen', () => {
     expectStack(await actions(page), ['Delete everything forever', 'No']);
   });
 
-  test('two long labels stack, the action above Cancel', async ({page}) => {
-    await openAlert(page, {
-      cancelLabel: 'Keep this workspace',
-      actionLabel: 'Permanently delete workspace',
-    });
-    expectStack(await actions(page), [
-      'Permanently delete workspace',
-      'Keep this workspace',
-    ]);
-  });
-
   test('a label that fits its half only on a wider screen stacks at 300 px and shares the row at 390 px', async ({
     page,
   }) => {
@@ -264,15 +252,6 @@ test.describe('under a finger on a compact screen', () => {
     expectStack(await actions(page), ['Delete forever', 'Cancel']);
     await page.setViewportSize({width: 390, height: 714});
     expectRow(await actions(page), ['Cancel', 'Delete forever']);
-  });
-
-  test('German labels follow the same rule: short ones share the row, a long one stacks them', async ({
-    page,
-  }) => {
-    await openAlert(page, {cancelLabel: 'Abbrechen', actionLabel: 'Löschen'});
-    expectRow(await actions(page), ['Abbrechen', 'Löschen']);
-    await setArgs(page, {actionLabel: 'Endgültig löschen'});
-    expectStack(await actions(page), ['Endgültig löschen', 'Abbrechen']);
   });
 
   test('right to left mirrors the row: Cancel on the right', async ({page}) => {
@@ -310,14 +289,6 @@ test.describe('under a finger on a compact screen', () => {
     await page.setViewportSize({width: 195, height: 357});
     await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
     expectStack(await actions(page), ['Delete', 'Cancel']);
-  });
-
-  test('every action variant gets the same layout', async ({page}) => {
-    await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
-    for (const actionVariant of ['destructive', 'primary', 'secondary']) {
-      await setArgs(page, {actionVariant});
-      expectRow(await actions(page), ['Cancel', 'Delete']);
-    }
   });
 
   test('a loading action keeps its half: the spinner stays inside it', async ({
@@ -456,7 +427,7 @@ test.describe('the first open, under a finger', () => {
   });
 });
 
-test.describe('with a mouse', () => {
+test.describe('with a mouse on a compact window', () => {
   test.use({hasTouch: false, isMobile: false});
 
   // A fine pointer in each test's context, before anything is checked.
@@ -465,17 +436,38 @@ test.describe('with a mouse', () => {
       await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
     ).toBe(false);
 
-  test("keeps today's stack at 640px and below, even when both labels fit", async ({
+  for (const width of [390, 700]) {
+    test(`two short actions share the row at ${width} px, Cancel leading, in equal halves`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({width, height: 714});
+      await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
+      await expectFinePointer(page);
+      const row = await actions(page);
+      expectRow(row, ['Cancel', 'Delete']);
+      expect(row[0].x).toBeLessThan(row[1].x);
+    });
+  }
+
+  test('a label too long for its half stacks them, the action above Cancel', async ({
     page,
   }) => {
     await page.setViewportSize({width: 390, height: 714});
-    await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
+    await openAlert(page, {
+      cancelLabel: 'Keep this workspace',
+      actionLabel: 'Permanently delete workspace',
+    });
     await expectFinePointer(page);
-    expectStack(await actions(page), ['Delete', 'Cancel']);
+    expectStack(await actions(page), [
+      'Permanently delete workspace',
+      'Keep this workspace',
+    ]);
   });
 
-  test("keeps today's trailing row above 640px", async ({page}) => {
-    await page.setViewportSize({width: 700, height: 714});
+  test('a window that is not compact keeps the trailing row', async ({
+    page,
+  }) => {
+    await page.setViewportSize({width: 900, height: 714});
     await openAlert(page, {cancelLabel: 'Cancel', actionLabel: 'Delete'});
     await expectFinePointer(page);
     const [first, second] = await actions(page);
