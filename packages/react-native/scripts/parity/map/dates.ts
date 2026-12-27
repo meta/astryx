@@ -283,7 +283,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     variant: 'rest',
     core: [`${CS}.header`],
     rn: [`${CAL}.header`],
-    deliberate: {height: 'touchHeight'},
+    deliberate: {height: 'arrowRow'},
     fixed: {gap: '$space.s1'},
   },
   {
@@ -303,7 +303,7 @@ export const DATES_ENTRIES: readonly ParityEntry[] = [
     rn: [`${CAL}.weekdayCell`, `${CAL}.weekday`],
     equivalent: {
       height:
-        'Both are size.elementMd + space.s1: core calc(), React Native a.scaled(size.elementMd) + space.s1 (text scale 1).',
+        'Both are size.elementMd + space.s1: core calc(), React Native size.elementMd + space.s1 as a minimum (not text-scaled; larger words grow the row).',
     },
     fixed: {paddingTop: '$space.s1', fontWeight: '$font.supporting.weight'},
   },

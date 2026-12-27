@@ -546,14 +546,16 @@ describe('the selection slide', () => {
     expectOwnSurface(ctx.segments.table);
   });
 
-  it('Reduced Motion with any other pointer: a change completes at once, with no fade and no leaving surface (DR3)', () => {
+  it('Reduced Motion with any other pointer: the same cross-fade, with no travel and no scale (DR3)', async () => {
     reduceMotion = true;
     const ctx = setup('grid', {coarse: false});
+    const start = clock;
     select(ctx, 'grid', 'table');
+    expectReducedMotionCrossFade(ctx, start, 'grid');
+    await advance(1000);
     expect(isLeaving(ctx)).toBe(false);
-    expect(ctx.animator.get('x')).toBe(0);
-    expect(ctx.animator.get('opacity')).toBe(1);
-    expect(ctx.animator.get('scaleX')).toBe(1);
+    expect(ctx.motion.isSliding).toBe(false);
+    expectOwnSurface(ctx.segments.table);
   });
 
   it('Reduced Motion off again: the next change slides at full size and opacity', async () => {
@@ -1369,7 +1371,7 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     ).toBe('color');
   });
 
-  it('Reduced Motion: a mouse drag still carries the lens on the pointer, and its release lands it at once, with no fade (DR3)', async () => {
+  it('Reduced Motion: a mouse drag still carries the lens on the pointer, and its release cross-fades (DR3)', async () => {
     reduceMotion = true;
     const ctx = setupFine('grid');
     begin(ctx, clientCenterOf('grid'), false);
@@ -1384,16 +1386,18 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     ctx.motion.clicked(ctx.track, 'table', false);
     await Promise.resolve();
     select(ctx, 'grid', 'table');
-    // No fade: no leaving surface, and the lens is at rest and opaque.
-    expect(isLeaving(ctx)).toBe(false);
-    expect(ctx.animator.get('opacity', start)).toBeCloseTo(1, 6);
+    // The lens lands where it is, with no travel, and cross-fades there.
     expect(ctx.animator.get('x', start)).toBeCloseTo(0, 6);
+    expectReducedMotionCrossFade(ctx, start, {
+      left: centerOf('table') - SEGMENTS.grid.width / 2,
+      width: SEGMENTS.grid.width,
+    });
     await advance(3000);
     expect(ctx.motion.isSliding).toBe(false);
     expectOwnSurface(ctx.segments.table);
   });
 
-  it('Reduced Motion: a click and a key change move no lens; the theme’s transition shows them', async () => {
+  it('Reduced Motion: a click and a key change cross-fade, as under a finger (DR3)', async () => {
     reduceMotion = true;
     const ctx = setupFine('grid');
     themeTiming(ctx);
@@ -1401,13 +1405,12 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     expect(release(ctx, clientCenterOf('table'))).toBe('table');
     ctx.motion.clicked(ctx.track, 'table', false);
     await Promise.resolve();
+    const start = clock;
     select(ctx, 'grid', 'table');
+    expectReducedMotionCrossFade(ctx, start, 'grid');
+    await advance(1000);
     expect(ctx.motion.isSliding).toBe(false);
-    expect(ctx.layer('lens', 'visibility')).toBe('');
-    expectNoOverride(ctx.segments.table);
-    select(ctx, 'table', 'list');
-    expect(ctx.motion.isSliding).toBe(false);
-    expect(ctx.layer('lens', 'visibility')).toBe('');
+    expectOwnSurface(ctx.segments.table);
   });
 
   it('back under a finger (a touchscreen laptop flips its primary pointer), changes slide again', () => {

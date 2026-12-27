@@ -72,7 +72,7 @@ export const docs = {
         category: 'Content',
         criterion: '2.3.3 Animation from Interactions',
         description:
-          'When the person asks for reduced motion, every call is planned for them. On a touch screen a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. With a mouse it lands at once. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
+          'When the person asks for reduced motion, every call is planned for them. On every pointer a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
       },
     ],
   },
@@ -94,7 +94,7 @@ export const docsDense = {
   },
   usage: {
     description:
-      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on touch, at once with a mouse; decay keeps its momentum.',
+      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on every pointer; decay keeps its momentum.',
     bestPractices: [
       {
         guidance: true,

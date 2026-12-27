@@ -150,7 +150,7 @@ export default function BaseTypeaheadMenu() {
       <HStack ref={fieldRef} gap={2} vAlign="center" xstyle={styles.field}>
         <Icon icon={FunnelIcon} size="sm" color="secondary" />
         <BaseTypeahead<Field>
-          aria-label="Add a filter"
+          label="Add a filter"
           searchSource={source}
           value={null}
           onChange={field => {

@@ -10,7 +10,7 @@
  *   the policy itself is described in its header (design:reduced-motion
  *   DR1–DR4).
  *
- * With `fade` (a coarse primary pointer, or a touch drag's release), a call
+ * With `fade` (the animator passes it on every call), a call
  * becomes an opacity-only cross-fade whose travel lands while the element is
  * transparent: an entrance from 0 lands at once and fades in, an exit to 0
  * fades out in place and then lands, and any other call that moves dips

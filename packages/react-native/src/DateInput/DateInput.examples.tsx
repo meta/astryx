@@ -40,11 +40,11 @@ export const examples = defineExamples<DateInputProps>({
   gaps: [
     {
       kind: 'platform',
-      text: 'The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native controls, which every app links with the platform (iOS UIDatePicker’s compact pill, Android’s Material date picker), and without the native platform (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.',
+      text: 'The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native controls, which every app links with the platform (iOS UIDatePicker in a native sheet, Android’s Material date picker, each opened from the Astryx field), and without the native platform (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.',
     },
     {
       kind: 'platform',
-      text: 'iOS native: the system pill shows the system’s date style, not `format`; an empty field shows a pill drawn like it that opens the full picker in the native sheet (UIDatePicker cannot be empty); `pickerStyle` (a library prop) picks compact, inline or wheels. Android native: Material 3 colours, not the Astryx accent.',
+      text: 'iOS native: the Astryx field (it shows `format`) opens a real UIDatePicker in a native sheet with Cancel and Done: the inline calendar by default, the wheels with `pickerStyle="wheels"` (a library prop); the calendar draws the system’s own styles and the field never shows the system’s compact pill. Android native: Material 3 colours, not the Astryx accent.',
     },
     {
       kind: 'missing',
@@ -60,7 +60,7 @@ export const examples = defineExamples<DateInputProps>({
     },
     {
       kind: 'missing',
-      text: 'Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
+      text: 'On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core’s field takes typed text where it opens the popover, on every pointer, and none where it opens the bottom sheet). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.',
     },
     {
       kind: 'platform',
@@ -68,11 +68,11 @@ export const examples = defineExamples<DateInputProps>({
     },
     {
       kind: 'missing',
-      text: 'Tapping the label does not focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
+      text: 'Tapping the label does not open or focus the field (React Native has no label-for relation); a tap anywhere on the box does.',
     },
     {
       kind: 'missing',
-      text: 'The calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
+      text: 'The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
     },
   ],
   nativeAdditions: ['native OS picker'],
@@ -182,7 +182,7 @@ export const examples = defineExamples<DateInputProps>({
       id: 'formats',
       title: 'Display formats',
       description:
-        'The Astryx field shows the format; the iOS system pill keeps the system’s style.',
+        'The Astryx field shows the format, with the native presentation too.',
       props: {presentation: 'bottom-sheet'},
       source: [
         '<VStack',

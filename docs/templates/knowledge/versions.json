@@ -1,10 +1,10 @@
 {
   "architecture": 3,
-  "component": 7,
+  "component": 8,
   "design": 2,
   "family": 2,
   "implementation-plan": 1,
-  "module": 4,
+  "module": 5,
   "system-spec": 2,
   "theme": 2
 }

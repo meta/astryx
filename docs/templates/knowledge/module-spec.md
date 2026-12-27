@@ -1,6 +1,6 @@
 ---
 schema_version: 3
-template_version: 4
+template_version: 5
 kind: module
 id: module:<ParentComponent>/<PublicName>
 authority: draft
@@ -60,7 +60,38 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public API and concepts
 
-<!-- Concepts, not a duplicated parameter table. Consumer signatures/defaults remain in the module's .doc.mjs. -->
+### Inputs
+
+<!--
+The record decides the module's shape; exported types and its .doc.mjs follow
+(architecture:public-component-api INV36). One row per parameter and option.
+Basis is one of:
+convention: <family rule, claim, or API conventions section>
+precedent: <module or component>.<member>, with every difference
+new pattern: <DEC>, for an added input; the DEC names the closest inputs found and
+why each does not fit
+no precedent: <closest, or none>, for a shipped input, recorded as it is
+Whatever the basis, the input follows the API rules of the owner's families, then
+docs/contributing/api-conventions.md. The last two bases name the rule they
+follow. A shipped input that breaks a rule adds: Gap: <rule and how>. An added
+input breaks none. Needs: none, or needs from the list in spec:AST-082 FR21.
+-->
+
+| Input      | Type     | Default                        | The caller decides                               | Needs              | Basis                   |
+| ---------- | -------- | ------------------------------ | ------------------------------------------------ | ------------------ | ----------------------- |
+| `<option>` | `<type>` | `<default, none, or required>` | `<what the caller knows that the module cannot>` | `<none, or needs>` | `<basis; then any Gap>` |
+
+### Returns
+
+| Member                   | Type     | Meaning                         |
+| ------------------------ | -------- | ------------------------------- |
+| `<member, or the value>` | `<type>` | `<what the caller may rely on>` |
+
+Effects: `<listeners, shared state, or storage, and their cleanup, or none>`.
+
+### Concepts
+
+<!-- Concepts that span inputs or have rules of their own. Inputs and returns are listed above. -->
 
 | Concept     | Closed values or states | Meaning     | Default     | Owner                                   | Stability                  |
 | ----------- | ----------------------- | ----------- | ----------- | --------------------------------------- | -------------------------- |
@@ -147,6 +178,6 @@ anatomy-theming:v1 format documented by the component template.
 
 ## Content boundary
 
-This record does not duplicate consumer signatures/examples, parent aggregate
+This record does not duplicate consumer usage or examples, parent aggregate
 protocol or ordering, current audit results, implementation steps, or
 family/design/system rules. It links to their canonical owners.

@@ -23,6 +23,8 @@ verified_by:
   [
     packages/core/src/CheckboxInput/CheckboxInput.test.tsx,
     packages/core/src/DropdownMenu/DropdownMenu.test.tsx,
+    packages/core/src/Button/Button.test.tsx,
+    packages/core/src/DropdownMenu/MenuBottomSheetActionList.test.tsx,
     packages/core/src/Selector/Selector.test.tsx,
     packages/core/src/Slider/Slider.test.tsx,
     packages/core/src/Tooltip/hoverIntent.test.ts,
@@ -38,7 +40,16 @@ deciding_specs: [spec:AST-100/DEC-1, spec:AST-094/DEC-17, spec:AST-020/DEC-6]
 {
   "scope": "global",
   "triggers": {
-    "interaction": ["INV1", "INV2", "INV3", "INV4", "INV7", "INV8", "INV11"]
+    "interaction": [
+      "INV1",
+      "INV2",
+      "INV3",
+      "INV4",
+      "INV7",
+      "INV8",
+      "INV11",
+      "INV15"
+    ]
   },
   "concerns": {
     "modality-tracking": {
@@ -265,6 +276,12 @@ work.
   browser takes the pointer (`pointercancel`), or the person presses Escape.
   The highlight then returns at once. SegmentedControl, the family's named
   exception, is the one such group (`spec:AST-020` DEC-6).
+- **INV15 — A held activation key is one press.** A held activation key
+  (Enter, or Space where a component activates on keydown) is one press: the
+  first keydown acts, and the keydowns the keyboard repeats while it stays down
+  do not act again. Arrow keys and typing still repeat. `family:buttons` FR13
+  is the buttons family's form of this rule, and a pointer menu's rows and its
+  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: SelectableCard (a checkbox card toggles), TreeList rows, CodeBlock's collapse header, Chat's tool-call rows and composer drawer toggle, Lightbox zoom, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
 
 ## Allowed variation
 
@@ -335,8 +352,8 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 - `architecture:react-component-runtime` owns shared lifecycle and resource
   mechanisms. This record owns only the cross-cutting modality-path,
   no-stale-interaction-outcome, gesture-velocity-source, hover-intent
-  (INV11), scroll-progress-source (INV12), and group press-tracking (INV13,
-  INV14) requirements.
+  (INV11), scroll-progress-source (INV12), group press-tracking (INV13,
+  INV14), and held-activation-key (INV15) requirements.
 - The Core velocity tracker and its release filter (INV10) — the one source of
   gesture velocity for Core components; not exported.
 - The hover recognizer, `HoverGestureRecognizer`, and its `intent` setting
@@ -357,7 +374,7 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 
 `spec:AST-100/DEC-1` decides one release velocity per kind of surface (INV10),
 and `spec:AST-094/DEC-17` decides one press tracking for every action group
-(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). Otherwise no separate specification changes this record. The last-input rule was approved as
+(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). The held-key rule (INV15) is the owner's decision of 2026-12-23. Otherwise no separate specification changes this record. The last-input rule was approved as
 a system architecture decision by `cixzhang` on 2026-08-30. Essential-action
 reachability, newer-intent precedence, and the evidence/scope guard were approved by
 `cixzhang` on 2026-09-10.
@@ -379,6 +396,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 | INV12      | Unit tests of native scroll's progress and real-browser proofs of its adopters                                                                                                                                                                                                                                                             | Progress routed through React state, a missing edge, travel under Reduce Motion, use where native scroll-driven animation is supported, or a public export fails                                                                                                                                            |
 | INV13      | Source boundary check over Core and each family member's pointer-stream tests                                                                                                                                                                                                                                                              | A member outside menus and Selector's and MultiSelector's options that tracks a held pointer across its actions with its own code, or a public export of the tracker, fails                                                                                                                                 |
 | INV14      | `actionGroupTracker.test.ts` one-axis cases and SegmentedControl's drift, past-the-end, cancel and Escape browser cases                                                                                                                                                                                                                    | A one-axis group that cancels a press on a drift off it, loses its end action past an end, or keeps its highlight after a cancel or Escape, fails                                                                                                                                                           |
+| INV15      | `Button.test.tsx` "cancels the auto-repeated keydowns and leaves the first one alone"; `MenuBottomSheetActionList.test.tsx` "a held Enter is one press"                                                                                                                                                                                    | Button; a bottom-sheet menu row                                                                                                                                                                                                                                                                             | A repeated keydown of a held activation key that acts again fails |
 
 Real-browser evidence is required when the behavior depends on
 `:focus-visible`, pointer capability, touch or pen synthesis, rendered focus

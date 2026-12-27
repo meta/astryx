@@ -164,7 +164,7 @@ function buildCorePackage(ref, sideDir) {
     path.join(distDir, 'package.json'),
     path.join(packageDir, 'package.json'),
   );
-  // The built modules import Core's own dependencies (intl-messageformat).
+  // A base built before Core dropped intl-messageformat still imports it.
   fs.symlinkSync(
     path.join(REPO, 'packages/core/node_modules'),
     path.join(packageDir, 'node_modules'),

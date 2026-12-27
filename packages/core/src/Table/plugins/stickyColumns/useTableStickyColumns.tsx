@@ -281,6 +281,9 @@ const PINNED_DIVIDER_STYLE = '--_table-row-divider-app-style';
 const PINNED_DIVIDER_COLOR = '--_table-row-divider-app-color';
 const PINNED_BASE = `var(--table-sticky-background, ${colorVars['--color-background-card']})`;
 const DIVIDER_WIDTH = `var(${PINNED_DIVIDER_WIDTH}, var(--_table-row-divider-width, 0px))`;
+// The column divider at the cell's inline end (TableCell.tsx): the table
+// paints it at the cell's static place too.
+const COLUMN_DIVIDER_WIDTH = 'var(--_table-column-divider-width, 0px)';
 // The row's divider, carried on the row while it glides (glidingDivider.ts):
 // it outranks the cell's own carry, which it would otherwise inherit under.
 const GLIDE_WIDTH = `var(--_table-row-glide-width, ${DIVIDER_WIDTH})`;
@@ -310,6 +313,11 @@ const stickyStyles = stylex.create({
         [CELL_GLIDING]: `calc(-1 * ${GLIDE_WIDTH})`,
       },
       borderBottomWidth: {default: DIVIDER_WIDTH, [CELL_GLIDING]: GLIDE_WIDTH},
+      // The same at the inline end, for the column divider.
+      marginInlineEnd: `calc(-1 * ${COLUMN_DIVIDER_WIDTH})`,
+      borderInlineEndWidth: COLUMN_DIVIDER_WIDTH,
+      borderInlineEndStyle: 'inherit',
+      borderInlineEndColor: 'inherit',
       // While its row glides the cell's own border is transparent: the
       // divider is the row's, carried for the glide (glidingDivider.ts).
       borderBottomStyle: {
@@ -322,12 +330,15 @@ const stickyStyles = stylex.create({
         [CARRYING]: `var(${PINNED_DIVIDER_COLOR}, ${colorVars['--color-border']})`,
         [CELL_GLIDING]: `var(--_table-row-glide-color, ${colorVars['--color-border']})`,
       },
-      backgroundImage: `linear-gradient(${PINNED_BASE}, ${PINNED_BASE})`,
+      backgroundImage: `linear-gradient(${PINNED_BASE}, ${PINNED_BASE}), linear-gradient(${PINNED_BASE}, ${PINNED_BASE})`,
       backgroundSize: {
-        default: `100% ${DIVIDER_WIDTH}`,
-        [CELL_GLIDING]: `100% ${GLIDE_WIDTH}`,
+        default: `100% ${DIVIDER_WIDTH}, ${COLUMN_DIVIDER_WIDTH} 100%`,
+        [CELL_GLIDING]: `100% ${GLIDE_WIDTH}, ${COLUMN_DIVIDER_WIDTH} 100%`,
       },
-      backgroundPosition: 'bottom',
+      backgroundPosition: {
+        default: 'bottom, right',
+        ':is([dir="rtl"] *)': 'bottom, left',
+      },
       backgroundRepeat: 'no-repeat',
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
@@ -379,12 +390,9 @@ const shadowStyles = stylex.create({
       },
       pointerEvents: 'none',
       transitionProperty: 'opacity',
-      // On a coarse pointer the shadow keeps its short cross-fade.
-      transitionDuration: {
-        default: '150ms',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          '0s',
-      },
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
       transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
@@ -412,12 +420,9 @@ const shadowStyles = stylex.create({
       },
       pointerEvents: 'none',
       transitionProperty: 'opacity',
-      // On a coarse pointer the shadow keeps its short cross-fade.
-      transitionDuration: {
-        default: '150ms',
-        '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-          '0s',
-      },
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
       transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {

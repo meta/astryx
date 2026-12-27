@@ -14,6 +14,7 @@ import {lockSelection} from '../utils/selectionLock';
 import {sharedWeakSet} from '../utils/sharedRealm';
 import {getGestureHost, type GestureHost} from './GestureHost';
 import {LongPressGestureRecognizer} from './LongPressGestureRecognizer';
+import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import type {PointerKind} from './types';
 
 /** What a context request reports. */
@@ -49,12 +50,6 @@ export interface ContextRequestOptions {
    */
   onHold?: (phase: 'committed' | 'ended' | 'cancelled') => void;
 }
-
-/**
- * How long after a request key's last keydown, or a pen's lift, the browser's
- * own context menu event is that input's echo, ms.
- */
-const MENU_ECHO_MS = 500;
 
 /**
  * Menu events and keys a request already answered: one inside nested
@@ -171,8 +166,7 @@ export function attachContextRequest(
 
   const onKeyDown = (event: Event): void => {
     const key = event as KeyboardEvent;
-    const isRequestKey =
-      (key.key === 'F10' && key.shiftKey) || key.key === 'ContextMenu';
+    const isRequestKey = isContextRequestKey(key);
     // A hold-repeat control inside owns only its hold: Shift+F10 on it
     // reaches this request.
     if (!isRequestKey || !isEnabled() || answered.has(key)) {

@@ -7,8 +7,8 @@
  *   isLabelHidden, labelTooltip, status + statusVariant, isDisabled + disabledMessage, isLoading, hasClear;
  *   presentation (RN extension, DateInput's vocabulary), calendar; id/isHidden on the trigger
  * @output with presentation `native` (or `adaptive-native`, the default only where a theme or the provider opts in to native, with the platform package's engine): the native
- *   range picker — Android's Material date range picker opened from the Astryx field; on iOS a pill that opens a native
- *   sheet with Starts/Ends rows of system date pickers. Otherwise: label block, a bordered box holding the range trigger (a leading calendar glyph, as core's toggle button
+ *   range picker opened from the Astryx field — Android's Material date range picker; on iOS a native sheet with
+ *   Starts/Ends rows of system date pickers. Otherwise: label block, a bordered box holding the range trigger (a leading calendar glyph, as core's toggle button
  *   before the field, then the formatted range or the placeholder) and the clear button, the status; the trigger opens a BottomSheet (B09) with the presets above a
  *   range calendar (Calendar's body)
  * @position filters, reports, bookings; inside an InputGroup it joins the group's border
@@ -37,13 +37,16 @@ import {
   useDatePresentation,
 } from '../Calendar/internal/presentation';
 import {Popover} from '../Popover/Popover';
+import {SwitchesWhileOpenContext} from '../internal/floatingReserve';
 import {
+  clampISO,
   compareISO,
   formatInterval,
   isOutOfBounds,
   parseInterval,
   parseISODate,
   rangeSpan,
+  todayISO,
 } from '../Calendar/internal/dates';
 import {formatDateRange} from '../Calendar/internal/intl';
 import type {RNBaseProps} from '../contract/base';
@@ -172,6 +175,12 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
   });
   const resolvedSize = useSlotSize(size ?? group?.size, 'md');
   const [isOpen, setOpen] = React.useState(false);
+  // The first month the open calendar shows, kept here: when the popover switches to the bottom sheet (its room shrank)
+  // the calendar mounts again there on the same month. Each opening starts at the range's month (else today's).
+  const [shownMonth, setShownMonth] = React.useState<string | null>(null);
+  if (!isOpen && shownMonth !== null) {
+    setShownMonth(null);
+  }
   const trigger = React.useRef<HostInstance>(null);
   const {hitSlop, onLayout} = useHitSlopLayout();
   useTargetAudit(trigger, {
@@ -333,6 +342,13 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
         }}
         numberOfMonths={numberOfMonths}
         weekStartsOn={weekStartsOn}
+        focusDate={shownMonth ?? range?.start ?? clampISO(todayISO(), min, max)}
+        onFocusDateChange={setShownMonth}
+        // The popover sizes to the months it shows (four to six week rows each) and is placed for six rows per line of
+        // months (the surface's reserve: side by side the taller month counts, stacked each one). The sheet keeps six
+        // rows.
+        hasVariableRowCount={surface === 'popover'}
+        hasArrowSlopInset={surface === 'popover'}
         {...(min !== undefined ? {min} : null)}
         {...(max !== undefined ? {max} : null)}
         {...(minRangeSpan !== undefined ? {minRangeSpan} : null)}
@@ -353,17 +369,21 @@ export function DateRangeInput(props: DateRangeInputProps): React.JSX.Element {
     ) : null;
   const field =
     surface === 'popover' ? (
-      <Popover
-        label={label}
-        presentation="popover"
-        placement="below"
-        alignment="start"
-        isOpen={isOpen && editable}
-        onOpenChange={next => setOpen(next && editable)}
-        isEnabled={editable}
-        content={content}>
-        {box}
-      </Popover>
+      <SwitchesWhileOpenContext.Provider value>
+        <Popover
+          label={label}
+          presentation="popover"
+          placement="below"
+          alignment="start"
+          isOpen={isOpen && editable}
+          onOpenChange={next => setOpen(next && editable)}
+          isEnabled={editable}
+          // The field keeps the row's width, as it does without the popover (the Popover's trigger hugs by default).
+          triggerWidth="fill"
+          content={content}>
+          {box}
+        </Popover>
+      </SwitchesWhileOpenContext.Provider>
     ) : (
       box
     );

@@ -61,6 +61,8 @@ export interface ControlBoxProps {
   /** Pointer events on the box (the date family tells a mouse or trackpad from touch). */
   readonly onPointerDown?:
     ((event: {nativeEvent: {pointerType?: string}}) => void) | undefined;
+  /** Receives the box's host node (a date field anchors its popover to the whole box, as core anchors it to the field). */
+  readonly boxRef?: React.RefObject<HostInstance | null> | undefined;
   readonly children: React.ReactNode;
 }
 
@@ -87,10 +89,20 @@ export function ControlBox(props: ControlBoxProps): React.JSX.Element {
     end,
     onBoxTap,
     onPointerDown,
+    boxRef,
     children,
   } = props;
   const s = useFieldStyles();
   const ref = React.useRef<HostInstance>(null);
+  const setRef = React.useCallback(
+    (node: HostInstance | null) => {
+      ref.current = node;
+      if (boxRef) {
+        boxRef.current = node;
+      }
+    },
+    [boxRef],
+  );
   const hitSlop = useHitSlop(ref);
   useTargetAudit(ref, {component, part: 'control', hitSlop});
   const trigger = useTooltipTrigger(
@@ -115,7 +127,7 @@ export function ControlBox(props: ControlBoxProps): React.JSX.Element {
 
   return (
     <Pressable
-      ref={ref}
+      ref={setRef}
       accessible={false}
       focusable={false}
       hitSlop={hitSlop}

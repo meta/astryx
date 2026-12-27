@@ -63,9 +63,8 @@ export function usePowerSearchSource(
     const pending: ValueOnlyPending = {query: null, loading: null};
     const hasOptIn = hasValueOnlyOptIn(config);
     const allItems = buildFieldItems(config);
-    // Resolver stays inline — `t()` internally memoizes both catalog
-    // lookups and parsed IntlMessageFormat instances, so calling it
-    // per keystroke is already O(1).
+    // Resolver stays inline — `t()` memoizes catalog lookups and parsed
+    // messages, so calling it per keystroke is already O(1).
     const opLabel = (op: PowerSearchOperator): string =>
       resolveOperatorLabel(op, t);
 

@@ -211,9 +211,8 @@ const GRIP = reorderHandle.grip;
 const TARGET_REACH = reorderHandle.targetReach;
 const HANDLE_ROOM = `calc(${GRIP} + ${TARGET_REACH})`;
 const TOUCH_HANDLE_ROOM = `calc(${GRIP} + ${reorderHandle.touchReach})`;
-// Core's handle stays clear of the record's start by a finger's reach, less
-// the inset it reads. Half that reach as the inset centres the handle in its
-// track under a coarse pointer.
+// The group reserves half the start handle's reach outside the record. The
+// handle's start margin only needs to reserve the other half.
 const TOUCH_HANDLE_CENTRE = `calc(${reorderHandle.touchReach} / 2)`;
 // A centred handle's finger target reaches that far before the record. The
 // group takes the room, as much of it as its container's padding holds.
@@ -226,7 +225,10 @@ const HANG_ROOM = `calc(${GRIP} + 2 * ${TARGET_REACH})`;
 const HANG_REACH = `min(${HANG_ROOM}, var(--container-padding-inline-start, 0px))`;
 // Past a handle's track at the record's start, and the cell's gap.
 const PAST_HANDLE = `calc(${HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
-const PAST_TOUCH_HANDLE = `calc(${TOUCH_HANDLE_ROOM} + ${spacingVars['--spacing-1']})`;
+// The first field's box takes precedence over the touch band. Keep the
+// field past the band's inner edge even when the column gap is small.
+const TOUCH_START_HANDLE_TRACK = `max(${TOUCH_HANDLE_ROOM}, calc(${TOUCH_HANDLE_ROOM} + ${TOUCH_HANDLE_CENTRE} - ${spacingVars['--spacing-1']}))`;
+const PAST_TOUCH_HANDLE = `calc(${TOUCH_START_HANDLE_TRACK} + ${spacingVars['--spacing-1']})`;
 
 // The width under which a record stacks its fields.
 const NARROW = '@container list-input (max-width: 640px)';
@@ -329,14 +331,13 @@ const styles = stylex.create({
   // always or under a coarse pointer, it has a track of its own, and the
   // record's content lines up past it. A record without a handle fills the
   // track with its `::before`, so every first field starts in one column.
-  // Under a coarse pointer, the track centres the handle. Its finger target
-  // then reaches as far toward the first field as an end handle's target
-  // reaches toward Remove.
+  // Under a coarse pointer, the track and gap keep the first field clear of
+  // the handle's touch band.
   handleControls: {
     display: 'grid',
     gridTemplateColumns: {
       default: '0px minmax(0, 1fr)',
-      '@media (pointer: coarse)': `${TOUCH_HANDLE_ROOM} minmax(0, 1fr)`,
+      '@media (pointer: coarse)': `${TOUCH_START_HANDLE_TRACK} minmax(0, 1fr)`,
     },
     alignItems: 'center',
     columnGap: {
@@ -352,7 +353,7 @@ const styles = stylex.create({
     display: 'grid',
     gridTemplateColumns: {
       default: `${HANDLE_ROOM} minmax(0, 1fr)`,
-      '@media (pointer: coarse)': `${TOUCH_HANDLE_ROOM} minmax(0, 1fr)`,
+      '@media (pointer: coarse)': `${TOUCH_START_HANDLE_TRACK} minmax(0, 1fr)`,
     },
     alignItems: 'center',
     columnGap: spacingVars['--spacing-1'],

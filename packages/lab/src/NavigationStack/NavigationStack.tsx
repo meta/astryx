@@ -919,11 +919,10 @@ function usePlatformAnimatedTraversal(): {
  * home-screen web app (`navigator.standalone`). The content swipe ignores
  * touches that start in that edge band.
  *
- * Reduced Motion is the animator's. Under a finger the incoming screen fades
- * in where it lands, and the outgoing one fades out in 200 ms. Nothing
- * travels and nothing dims. Under a mouse the change is immediate. A finger's
- * back swipe still tracks it, and what its release starts fades on any
- * pointer.
+ * Reduced Motion is the animator's. On every pointer the incoming screen
+ * fades in where it lands, and the outgoing one fades out in 200 ms. Nothing
+ * travels and nothing dims. A finger's back swipe still tracks it, and what
+ * its release starts fades too.
  *
  * Accessibility: covered screens are `inert`. A push moves focus to the new
  * screen's title, unless focus is already in that screen; a pop returns it

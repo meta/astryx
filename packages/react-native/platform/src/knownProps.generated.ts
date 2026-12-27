@@ -228,6 +228,7 @@ export const KNOWN_PROPS: Readonly<Record<string, readonly string[] | null>> = {
     'dayMarks',
     'defaultValue',
     'focusDate',
+    'hasArrowSlopInset',
     'hasOutsideDays',
     'hasSwipeNavigation',
     'hasVariableRowCount',

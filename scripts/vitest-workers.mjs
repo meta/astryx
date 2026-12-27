@@ -5,8 +5,8 @@
  * @input The machine's cores and memory (os, and the process's memory limit
  *   in a container), the CI variable and the command line, or stubs for a
  *   test.
- * @output `testWorkers()`, the root `test.maxWorkers` in vitest.config.ts.
- * @position vitest.config.ts reads it for every project. It reads CI with
+ * @output `testWorkers()`, the root `test.maxWorkers` in vitest.config.mts.
+ * @position vitest.config.mts reads it for every project. It reads CI with
  *   the CLI's own rule (packages/cli/foundation/release/update-notice-env.mjs).
  */
 

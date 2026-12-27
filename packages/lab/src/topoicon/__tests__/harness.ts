@@ -4,7 +4,8 @@
  * @file harness.ts
  * @input The test model fixtures in ../__fixtures__
  * @output Exports the renderer and decoder namespaces, cached fixture
- *   models, masterOf, FIXTURES, loopsOfD, render, bounds and frameOverflow
+ *   models, masterOf, exactPathsOf, FIXTURES, loopsOfD, render, bounds and
+ *   frameOverflow
  * @position Internal to Lab tests; shared by the topoicon rule tests
  *
  * render() renders an icon and parses the emitted path data back into
@@ -22,7 +23,14 @@ import type {
   RenderResult,
   SourceIcon,
 } from '../generate/renderer';
-import type {Loop, Master, Variant} from '../format/types';
+import type {
+  ExactPath,
+  Loop,
+  Master,
+  Model,
+  Point,
+  Variant,
+} from '../format/types';
 
 export {R, V3};
 
@@ -84,6 +92,45 @@ export function masterOf(
     throw new Error('no ' + variant + ' master');
   }
   return v;
+}
+
+const packedModels = new Map<string, Model>();
+
+/**
+ * Every drawing of one variant of a fixture model as exact paths, with the
+ * stored curves. The even-odd rule gives the holes.
+ */
+export function exactPathsOf(
+  file: string,
+  variant: string,
+): Array<{name: string; paths: ExactPath[]; parts: number; holes: number}> {
+  const model = packedModels.get(file) ?? V3.parse(fixtureBytes(file));
+  packedModels.set(file, model);
+  const pt = (p: Point): string => p.map(v => v / model.quant).join(' ');
+  return Object.entries(model.icons).flatMap(([name, icon]) => {
+    const v = icon.variants[variant];
+    if (!v || !('surfaces' in v) || !v.surfaces.length) {
+      return [];
+    }
+    const refs = v.surfaces.flatMap(s => [s.outer, ...s.holes]);
+    const d = refs
+      .map(ref => {
+        const {start, segments} = model.loops[ref];
+        const body = segments.map(
+          ([, pts]) => 'LQC'[pts.length - 1] + pts.map(pt).join(' '),
+        );
+        return 'M' + pt(start) + body.join('') + 'Z';
+      })
+      .join('');
+    return [
+      {
+        name,
+        paths: [{rule: 'evenodd', d}],
+        parts: v.surfaces.length,
+        holes: refs.length - v.surfaces.length,
+      },
+    ];
+  });
 }
 
 const NUMBER = /-?(?:\d+\.?\d*|\.\d+)/g;

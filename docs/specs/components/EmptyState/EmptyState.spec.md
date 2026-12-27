@@ -37,15 +37,15 @@ system_specs:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Public contract         | `EmptyState` renders a required title plus optional description, decorative icon, and caller-owned actions in one root without a live role; callers choose heading level and compact layout.     |
-| Behavior                | Null, undefined, boolean, and empty-string optional values create no slot wrapper. Rendered content follows icon, text, then actions order; compact layout reduces spacing and stacks actions.   |
-| End-user impact         | A person reaches a named empty-content message and any next action without blank gaps from shallow-empty optional values; the title fits the surrounding document outline.                       |
-| Builder impact          | None; the record describes shipped behavior.                                                                                                                                                     |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes.                                                                                                                       |
-| Review checks           | Reject a missing heading, an informative icon hidden as decorative, a shallow-empty optional scalar that still changes layout, a dropped root prop/ref/style, or a theme target without anatomy. |
-| Governing rules         | `architecture:public-component-api` INV1 and INV5–INV9; `architecture:component-theming-surface` INV2–INV6; `architecture:component-test-sufficiency` INV1–INV7, INV10–INV11; WCAG 2.2.          |
+| Area                    | Contract                                                                                                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `EmptyState` renders a required title plus an optional description (text that may hold inline links or emphasis), decorative icon, and caller-owned actions in one root without a live role; callers choose heading level and compact layout. |
+| Behavior                | Null, undefined, boolean, and empty-string optional values create no slot wrapper. Rendered content follows icon, text, then actions order; compact layout reduces spacing and stacks actions.                                                |
+| End-user impact         | A person reaches a named empty-content message and any next action without blank gaps from shallow-empty optional values; the title fits the surrounding document outline.                                                                    |
+| Builder impact          | None; the record describes shipped behavior.                                                                                                                                                                                                  |
+| Compatibility/readiness | `description` widens from a string to a `ReactNode` (patch `[feat]` in 0.x); no default changes.                                                                                                                                              |
+| Review checks           | Reject a missing heading, an informative icon hidden as decorative, a shallow-empty optional scalar that still changes layout, a dropped root prop/ref/style, or a theme target without anatomy.                                              |
+| Governing rules         | `architecture:public-component-api` INV1 and INV5–INV9; `architecture:component-theming-surface` INV2–INV6; `architecture:component-test-sufficiency` INV1–INV7, INV10–INV11; WCAG 2.2.                                                       |
 
 This table is a review projection; the body below is authoritative.
 
@@ -58,8 +58,9 @@ context, optional decorative visual, and optional caller-owned next actions.
 
 - Released default preserved: `yes` — heading level 3, default layout, no
   live role on the root.
-- Compatibility class: records shipped behavior; no public prop, default, DOM,
-  target, or styling output changes.
+- Compatibility class: patch; `description` widens from a string to a
+  `ReactNode` (`[feat]` in 0.x; FR7, DEC-1). No default, DOM, target, or
+  styling output changes.
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -81,25 +82,26 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept        | Closed values or states | Meaning                                                                   | Availability by variant/orientation/state | Default  | Owner                  | Stability | Invalid-value behavior                                  |
-| -------------- | ----------------------- | ------------------------------------------------------------------------- | ----------------------------------------- | -------- | ---------------------- | --------- | ------------------------------------------------------- |
-| title          | string                  | The empty region's heading content.                                       | all                                       | required | `component:EmptyState` | stable    | type rejection                                          |
-| description    | string or absent        | Optional supporting context below the title.                              | all                                       | absent   | `component:EmptyState` | stable    | nullish and empty-string values omit the part           |
-| icon           | React node or absent    | Optional caller visual, exposed as decorative beside the textual message. | all                                       | absent   | product callsite       | stable    | nullish, boolean, and empty-string values omit the slot |
-| actions        | React node or absent    | Optional caller-owned next actions below the message.                     | all                                       | absent   | product callsite       | stable    | nullish, boolean, and empty-string values omit the slot |
-| heading level  | `1` through `6`         | The title's HTML heading level in the surrounding document outline.       | all                                       | `3`      | product callsite       | stable    | type rejection                                          |
-| layout variant | default, compact        | Compact reduces spacing and stacks the action slot vertically.            | all                                       | default  | `component:EmptyState` | stable    | type rejection                                          |
+| Concept        | Closed values or states                                                     | Meaning                                                                                      | Availability by variant/orientation/state | Default  | Owner                  | Stability | Invalid-value behavior                                  |
+| -------------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------- | -------- | ---------------------- | --------- | ------------------------------------------------------- |
+| title          | string                                                                      | The empty region's heading content.                                                          | all                                       | required | `component:EmptyState` | stable    | type rejection                                          |
+| description    | a string or a node (text that may hold inline links or emphasis), or absent | Optional supporting context below the title. Buttons and other controls belong in `actions`. | all                                       | absent   | `component:EmptyState` | stable    | nullish and empty-string values omit the part           |
+| icon           | React node or absent                                                        | Optional caller visual, exposed as decorative beside the textual message.                    | all                                       | absent   | product callsite       | stable    | nullish, boolean, and empty-string values omit the slot |
+| actions        | React node or absent                                                        | Optional caller-owned next actions below the message.                                        | all                                       | absent   | product callsite       | stable    | nullish, boolean, and empty-string values omit the slot |
+| heading level  | `1` through `6`                                                             | The title's HTML heading level in the surrounding document outline.                          | all                                       | `3`      | product callsite       | stable    | type rejection                                          |
+| layout variant | default, compact                                                            | Compact reduces spacing and stacks the action slot vertically.                               | all                                       | default  | `component:EmptyState` | stable    | type rejection                                          |
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                               | Basis                                                                                |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| FR1 | The component MUST render one root containing the icon, text group, and actions in that reading order when present. The component MUST NOT add a live role or `aria-live` to the root.  | Current implementation and consumer docs; `spec:AST-086` FR2; WCAG 2.2 SC 1.3.2      |
-| FR2 | The required title MUST render at the caller-selected heading level without changing the component's visual type role.                                                                  | Current implementation, tests, and consumer docs; WCAG 2.2 SC 1.3.1 and SC 2.4.6     |
-| FR3 | Null, undefined, boolean, and empty-string optional values MUST NOT create a wrapper, layout gap, or assistive-technology node; containers that are shallowly non-empty remain wrapped. | React's direct-child rendering semantics; established public optional-slot interface |
-| FR4 | The decorative icon wrapper MUST be absent when the slot is absent and hidden from assistive technology when rendered.                                                                  | Current implementation and tests; WCAG 2.2 SC 1.1.1                                  |
-| FR5 | Root DOM/data/ARIA/event props, ref, `className`, `style`, and `xstyle` MUST reach and compose on the root.                                                                             | `architecture:public-component-api` INV5–INV8                                        |
-| FR6 | Compact layout MUST reduce component spacing and stack the actions slot while preserving content order and root semantics.                                                              | Current implementation, tests, and consumer docs                                     |
+| ID  | Invariant                                                                                                                                                                                                                | Basis                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| FR1 | The component MUST render one root containing the icon, text group, and actions in that reading order when present. The component MUST NOT add a live role or `aria-live` to the root.                                   | Current implementation and consumer docs; `spec:AST-086` FR2; WCAG 2.2 SC 1.3.2      |
+| FR2 | The required title MUST render at the caller-selected heading level without changing the component's visual type role.                                                                                                   | Current implementation, tests, and consumer docs; WCAG 2.2 SC 1.3.1 and SC 2.4.6     |
+| FR3 | Null, undefined, boolean, and empty-string optional values MUST NOT create a wrapper, layout gap, or assistive-technology node; containers that are shallowly non-empty remain wrapped.                                  | React's direct-child rendering semantics; established public optional-slot interface |
+| FR4 | The decorative icon wrapper MUST be absent when the slot is absent and hidden from assistive technology when rendered.                                                                                                   | Current implementation and tests; WCAG 2.2 SC 1.1.1                                  |
+| FR5 | Root DOM/data/ARIA/event props, ref, `className`, `style`, and `xstyle` MUST reach and compose on the root.                                                                                                              | `architecture:public-component-api` INV5–INV8                                        |
+| FR6 | Compact layout MUST reduce component spacing and stack the actions slot while preserving content order and root semantics.                                                                                               | Current implementation, tests, and consumer docs                                     |
+| FR7 | `description` takes a `ReactNode`: text that may include inline links or emphasis, rendered in the description part after the title. Buttons and other controls belong in the actions slot, not the description (DEC-1). | DEC-1                                                                                |
 
 ### Allowed variation
 
@@ -145,7 +147,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   Inside an element that is already a live region, it announces nothing: that
   region speaks its content (`spec:AST-086` FR4).
   The message is the title and description, without content hidden from
-  assistive technology; action labels are not part of it. Action controls keep
+  assistive technology; action labels are not part of it. Inline links in the
+  description keep their own name and role, and their text is part of the
+  message. Action controls keep
   their own names, roles, and behavior.
 
 ## Design relationships
@@ -188,12 +192,20 @@ No current family record owns EmptyState-specific behavior.
 | AR3                 | `EmptyState.announce.test.tsx`                                                                                                         | Render with the page; appear later; iframe; inside a live container; message change; server render and hydration; hidden and revealed | An announcement during load or hydration, a missing or repeated announcement when it appears or changes later, hidden text in the message, or an announcement inside a live container fails. Gap: no test asserts that focus stays where it was when EmptyState appears.                                  | `audit:EmptyState/a11y`    |
 | FR5, ORD1           | `EmptyState.test.tsx` ref, `data-testid`, and root-composition tests                                                                   | DOM, data, event, style inputs; caller role; ref                                                                                      | A dropped input, a replaced caller role, or a ref that is not a `div` fails. Gap: the ref test checks only that the ref is a `div`, not that it is the root. No test asserts that caller `xstyle` follows the component styles.                                                                           | `audit:EmptyState/api`     |
 | FR6                 | `EmptyState.test.tsx` compact and theming-target tests                                                                                 | Default and compact                                                                                                                   | A compact layout that is not reflected on the root, title, and description, or that changes slot order, fails. Gap: the reduced spacing and stacked actions have no automated check.                                                                                                                      | `audit:EmptyState/layout`  |
+| FR7                 | `EmptyState.test.tsx` description-with-link case                                                                                       | A description holding a link                                                                                                          | A link that doesn't render inside the description part, loses its role or name, or can't take focus, fails.                                                                                                                                                                                               | `audit:EmptyState/api`     |
 | PR1                 | Source review                                                                                                                          | Every render path                                                                                                                     | Gap: no automated check fails if EmptyState adds state, a listener, or a timer of its own.                                                                                                                                                                                                                | `audit:EmptyState/code`    |
 | Theming anatomy map | `scripts/check-knowledge.mjs`; `themingTargets.test.ts`                                                                                | Consumer anatomy and current targets                                                                                                  | Missing, extra, or stale mappings fail repository validation.                                                                                                                                                                                                                                             | `audit:EmptyState/theming` |
 
 ## Decision log
 
-None recorded. The record describes shipped behavior.
+### DEC-1 — The description takes inline links and emphasis
+
+**Reference:** `component:EmptyState/DEC-1`
+**Decider:** `cixzhang`, `2026-12-25` (review of this pull request)
+
+`description` takes a `ReactNode` so a caller can put an inline link or
+emphasis in the supporting text. Buttons and other controls still go in
+`actions`, the one place for an empty state's actions.
 
 ## Open questions
 

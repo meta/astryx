@@ -122,7 +122,7 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       'core-a--x__l',
     ]);
     expect(blockingSummary(refreshed, {enforced: true})).toContain(
-      '`main` has already updated these baselines to this image; merge `main` to pick them up (1):',
+      '`main` accepted this image for these shots after the branch point; merge `main` to pick up its current baselines (1):',
     );
     // A different image from main's new baseline is the pull request's own.
     expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
@@ -138,6 +138,40 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(decide(7, {base: null}).own).toHaveLength(1);
     for (const main of [null, manifestOf()])
       expect(decide(7, {main}).own).toHaveLength(1);
+  });
+
+  it('reports a shot captured as an image main accepted after the branch point and then replaced, but blocks one the branch already moved past', () => {
+    // main accepted image 7 after the branch point, then replaced it with 9.
+    // A branch that has not merged main still renders 7.
+    const decide = (image, {base = manifestOf(shot('core-a--x__l', 1))} = {}) =>
+      decideBlocking({
+        verdict: verdictOf('core-a--x__l'),
+        manifest: manifestOf(shot('core-a--x__l', image)),
+        updatedBaselines: new Set(),
+        mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+        mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+        baseBaseline: base,
+        mainHistory: [manifestOf(shot('core-a--x__l', 7))],
+      });
+    expect(decide(7).blocks).toBe(false);
+    expect(decide(7).mainBaselined.map(entry => entry.key)).toEqual([
+      'core-a--x__l',
+    ]);
+    // An image main never accepted is the pull request's own.
+    expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // A branch that already holds main's newest image and renders the middle
+    // one has regressed: main's history after its branch point has no 7.
+    const regressed = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 7)),
+      updatedBaselines: new Set(),
+      mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+      mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+      baseBaseline: manifestOf(shot('core-a--x__l', 9)),
+      mainHistory: [],
+    });
+    expect(regressed.blocks).toBe(true);
+    expect(regressed.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
   });
 
   it("counts a shot main did not change as the pull request's own, and, without a report, every shot main did not re-baseline after the branch point", () => {
@@ -254,6 +288,9 @@ describe('blocking.mjs', () => {
       if (!drop.includes('head'))
         write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
+      fs.mkdirSync(path.join(dir, 'history'));
+      if (drop.includes('history'))
+        fs.writeFileSync(path.join(dir, 'history', '.unreadable'), '');
       if (config !== undefined) write('config.json', config);
       if (!drop.includes('main-baseline'))
         write(
@@ -289,6 +326,8 @@ describe('blocking.mjs', () => {
           path.join(dir, 'main'),
           '--main-baseline',
           path.join(dir, 'main-baseline.json'),
+          '--main-history',
+          path.join(dir, 'history'),
           '--base-config',
           path.join(dir, 'config.json'),
           ...(capture === undefined ? [] : ['--capture-outcome', capture]),
@@ -321,8 +360,8 @@ describe('blocking.mjs', () => {
     }
   };
 
-  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline or main's report", () => {
-    for (const input of ['base', 'main-baseline', 'report']) {
+  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline, main's baseline history or main's report", () => {
+    for (const input of ['base', 'main-baseline', 'history', 'report']) {
       const r = run({prBlocksOwnChanges: true}, {drop: [input]});
       expect(r.output, input).toBe('blocks=false\n');
       // test reads the reason too: a run that decides nothing names none.

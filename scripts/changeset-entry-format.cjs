@@ -91,6 +91,8 @@ function parseEntry(summary) {
   const extra = [];
 
   let consumedHeadline = false;
+  // A bare "Reported by:" line, and whether handle lines still extend it.
+  let reporters = null;
 
   for (const rawLine of lines) {
     const line = rawLine.trimEnd();
@@ -110,13 +112,33 @@ function parseEntry(summary) {
 
     // After the headline: a line that is only @handles is a contributor line.
     if (CONTRIB_LINE.test(line.trim()) && line.trim().startsWith('@')) {
+      const handles = [];
       let mm;
       const re = new RegExp(HANDLE.source, 'g');
       while ((mm = re.exec(line)) !== null) {
+        handles.push(`@${mm[1]}`);
         if (!contributors.includes(mm[1])) contributors.push(mm[1]);
+      }
+      // Handle lines right under a bare "Reported by:" name the reporters:
+      // write them on that line, so the changelog never shows the label alone.
+      const last = extra.findLastIndex(l => l.trim() !== '');
+      if (
+        reporters === null &&
+        last !== -1 &&
+        /^\s*Reported by:\s*$/i.test(extra[last])
+      ) {
+        extra.splice(last + 1);
+        reporters = {index: last, handles: [], open: true};
+      }
+      if (reporters?.open) {
+        reporters.handles.push(...handles);
+        const indent = extra[reporters.index].match(/^\s*/)[0];
+        extra[reporters.index] =
+          `${indent}Reported by ${reporters.handles.join(' and ')}.`;
       }
       continue;
     }
+    if (reporters) reporters.open = false;
     extra.push(rawLine);
   }
 
