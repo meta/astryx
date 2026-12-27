@@ -77,6 +77,12 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    */
   alt?: string;
   /**
+   * The image's native `loading` attribute. Use `'lazy'` for thumbnails
+   * outside the first viewport, such as in a long list. Left out, the image
+   * has no `loading` attribute.
+   */
+  htmlLoading?: 'eager' | 'lazy';
+  /**
    * Accessible label for the thumbnail (e.g. file name).
    * Not rendered visually — shown in a tooltip on hover and on keyboard
    * focus of the open or remove button, exposed as the accessible name of
@@ -387,6 +393,7 @@ function ImagePlaceholder() {
 export function Thumbnail({
   src,
   alt,
+  htmlLoading,
   label,
   onRemove,
   onClick,
@@ -470,6 +477,7 @@ export function Thumbnail({
         <img
           src={src}
           alt={alt ?? ''}
+          loading={htmlLoading}
           role={isImageDecorative ? 'presentation' : undefined}
           aria-hidden={isImageDecorative || undefined}
           onError={() => setErroredSrc(src)}

@@ -2,7 +2,7 @@
 
 /**
  * @file vitest-shard-sequencer.d.mts
- * @output Types for vitest-shard-sequencer.mjs, for vitest.config.ts, which
+ * @output Types for vitest-shard-sequencer.mjs, for vitest.config.mts, which
  *   imports it
  */
 

@@ -17,8 +17,10 @@ import * as stylex from '@stylexjs/stylex';
 import {
   spacingVars,
   colorVars,
+  focusVars,
   fontWeightVars,
 } from '../../../theme/tokens.stylex';
+import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
 import type {TablePlugin} from '../../types';
 import {
@@ -179,6 +181,14 @@ const styles = stylex.create({
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
         '@media (hover: hover)': colorVars['--color-icon-primary'],
       },
+    },
+  },
+  // The table's scroll region clips at its start edge, so the ring draws inside
+  // the box.
+  chevronFocusInset: {
+    outlineOffset: {
+      default: null,
+      ':focus-visible': `calc(-1 * ${focusVars['--focus-outline-width']})`,
     },
   },
   chevronIcon: {
@@ -401,8 +411,9 @@ export function useTableGroupedRows<T extends Record<string, unknown>>(
                     edge (no heavy button chrome) — the keyboard control. */}
                 <button
                   type="button"
-                  {...stylex.props(
+                  {...focusOutlineProps.focusVisible(
                     styles.chevron,
+                    styles.chevronFocusInset,
                     renderGroupHeader && styles.customHeaderChevronPinned,
                   )}
                   onClick={e => {

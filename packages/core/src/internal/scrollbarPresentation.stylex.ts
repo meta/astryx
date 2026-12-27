@@ -1,0 +1,42 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+/**
+ * @file scrollbarPresentation.stylex.ts
+ * @input Uses StyleX and the theme color tokens
+ * @output Exports `scrollbarPresentationStyles`: `native`, the colors of a
+ *   native scrollbar, and `drawnTrack` and `drawnThumb`, the presentation
+ *   for a scrollbar that a component draws itself
+ * @position The one place the scrollbar presentation lives. ScrollableArea's
+ *   viewport takes `native`. Lab's InfinityScrollbar takes the drawn styles.
+ */
+
+import * as stylex from '@stylexjs/stylex';
+import {colorVars} from '../theme/tokens.stylex';
+
+// Keep each media query a literal key. An app's own Babel config can turn a
+// computed key into a helper call, and StyleX cannot evaluate that call.
+export const scrollbarPresentationStyles = stylex.create({
+  native: {
+    scrollbarColor: {
+      default: `${colorVars['--color-neutral']} transparent`,
+      // Touch screens keep the platform's own scroll indicator, which iOS
+      // shows only while scrolling, as UIScrollView does. A custom colour
+      // turns it into a faint bar that also shows in the gap a pull opens.
+      '@media (pointer: coarse)': 'auto',
+      '@media (forced-colors: active)': 'auto',
+    },
+  },
+  drawnTrack: {
+    backgroundColor: colorVars['--color-background-surface'],
+  },
+  drawnThumb: {
+    backgroundColor: {
+      default: colorVars['--color-text-secondary'],
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    forcedColorAdjust: {
+      default: null,
+      '@media (forced-colors: active)': 'none',
+    },
+  },
+});

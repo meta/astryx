@@ -39,7 +39,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Declare how values read once: formatValue on each series and formatXValue on Chart. The tooltip and the hidden data table then show the same text, so pointer and screen reader users read the same values. Two exceptions: when two series read the same data key, the table column follows the first of them, and the table appears only for datasets of up to 100 data cells.',
+          'Declare how values read once: formatValue on each series and formatXValue on Chart. The tooltip and the hidden data table then show the same text, so pointer and screen reader users read the same values. Two exceptions: when two series read the same data key, the table column follows the first of them, and above 100 data cells a summary of each column replaces the table.',
       },
       {
         guidance: true,
@@ -78,13 +78,13 @@ export const docs = {
           'Provide title when a product-specific name is available. Without it, Chart derives a localized name from the primary series labels and xKey.',
       },
       {
-        name: 'Small-data table',
+        name: 'Data table or summary',
         category: 'Content',
         criterion: '1.1.1 Non-text Content',
-        requirement: 'Required for supported small datasets',
-        states: ['1–100 row × series cells'],
+        requirement: 'Required for every dataset with value columns',
+        states: ['1–100 row × series cells', 'more than 100 cells'],
         description:
-          'Chart mirrors small datasets into a visually hidden table. For larger datasets, provide an equivalent nearby summary or data view because the built-in table is intentionally omitted.',
+          'Chart mirrors small datasets into a visually hidden table. Above 100 cells, a visually hidden summary replaces it: for each column, the number of points, the lowest and highest values with where they occur, and the number of missing values. Individual values are then not reachable as text, so provide a nearby data view when people need them.',
       },
       {
         name: 'Meaningful chart graphics',
@@ -140,7 +140,7 @@ export const docs = {
         name: 'Data table',
         required: false,
         description:
-          'Visually hidden tabular alternative rendered for small datasets. Row headers show the x text from formatXValue, and each cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
+          'Visually hidden tabular alternative rendered for datasets of up to 100 cells, and a visually hidden summary of each column above that. Row headers show the x text from formatXValue, and each cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
       },
     ],
   },

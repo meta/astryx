@@ -46,7 +46,9 @@ references:
     "packages/charts/src/categoryLabelFit.ts",
     "packages/charts/src/labelRoom.ts",
     "packages/charts/src/categoryLabelTargets.tsx",
-    "packages/charts/src/internal/wordSegments.ts"
+    "packages/charts/src/internal/wordSegments.ts",
+    "packages/charts/src/probeMetric.ts",
+    "packages/charts/src/labelMetrics.ts"
   ]
 }
 ```
@@ -182,6 +184,22 @@ Consumer migration instructions belong in consumer docs and release notes.
 - `architecture:internationalization` INV8 owns locale-sensitive word segmentation, which FR6 uses through the provider locale.
 - `architecture:public-component-api` INV21: `maxLabelLines` is the only spelling of the line limit.
 - `spec:AST-002` FR9 and FR10: the fit and the label room depend only on the axis's own props and Chart's context, so every composition of `axes` gets the same result.
+
+## Implementation notes
+
+Non-normative. The contract above does not depend on these choices; they name
+the internal seam that this record's approval covers.
+
+- `probeMetric.ts` holds `useProbeMetric`, the hook through which a chart part
+  reads a theme value from a small hidden probe of its own, again each time
+  one of the probe's children changes size, through Core's shared resize
+  observer.
+  `labelMetrics.ts` reads label metrics (font size, line height and a gap)
+  from such a probe. The axis reads its labels' metrics this way, with
+  `--spacing-2`, from the probe it draws only when it draws category label
+  text. Other chart parts can reuse the hook and the read with a probe of
+  their own, so a chart loads and draws a probe only for the parts that read
+  one.
 
 ## Verification map
 

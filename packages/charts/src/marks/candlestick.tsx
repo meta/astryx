@@ -12,7 +12,7 @@ import type {
   SeriesContext,
   ChartValueFormat,
 } from '../types';
-import {xPixel, isBandScale} from '../utils';
+import {xPixel, isBandScale, smallestPositiveGap} from '../utils';
 
 export interface CandlestickOptions {
   open: string;
@@ -50,14 +50,7 @@ function candleSlot(resolved: ResolvedPoint[], ctx: SeriesContext): number {
     .map(p => p.px)
     .filter(x => Number.isFinite(x))
     .sort((a, b) => a - b);
-  let minGap = Infinity;
-  for (let i = 1; i < xs.length; i++) {
-    const gap = xs[i] - xs[i - 1];
-    if (gap > 0 && gap < minGap) {
-      minGap = gap;
-    }
-  }
-  return Number.isFinite(minGap) ? minGap : Math.min(width, 40);
+  return smallestPositiveGap(xs) ?? Math.min(width, 40);
 }
 
 export function candlestick(options: CandlestickOptions): SeriesDef {
