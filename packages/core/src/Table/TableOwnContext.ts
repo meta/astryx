@@ -17,9 +17,6 @@ import {createSharedContext} from '../utils/sharedContext';
 export const TableOwnContext = createSharedContext<{
   label?: string;
   labelledBy?: string;
-  // A ref resolves to `'page'` for an element that scrolls the rows only,
-  // `'ref'` for one that scrolls the columns too, or none while it holds no
-  // element that contains the Table.
-  scrollContainer?: 'table' | 'page' | 'ref';
+  scrollContainer?: 'table' | 'page';
 } | null>('TableNameContext', 1, null);
 TableOwnContext.displayName = 'TableOwnContext';

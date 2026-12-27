@@ -34,7 +34,6 @@ import * as stylex from '@stylexjs/stylex';
 import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
-import {resolveTableVirtualization} from './tableColumnWindowing';
 import {TableContext} from './TableContext';
 import {TableOwnContext} from './TableOwnContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
@@ -148,11 +147,10 @@ export interface TableProps<
    * scrolls the rows; a Table with a rows capability then renders every row.
    * With either, the header (and a footer) sticks to that container while it
    * scrolls. A ref: the element it holds, such as a ScrollableArea's
-   * viewport, scrolls the rows, and its sideways scrolling, when it has any,
-   * moves the columns and pinned columns stick to its edges. While the ref
-   * holds no element that contains the Table, the Table scrolls as without
-   * the prop. With `'page'`, or a ref whose element does not scroll
-   * sideways, while the columns overflow sideways, the header and footer stay
+   * viewport, scrolls the rows, as `'page'` does with the page; the Table
+   * keeps scrolling its own columns. While the ref holds no element that
+   * contains the Table, the Table scrolls as without the prop. With `'page'`
+   * or a ref, while the columns overflow sideways, the header and footer stay
    * in flow.
    * @default undefined
    */
@@ -180,12 +178,6 @@ const tableStyles = stylex.create({
 const CONTENT_STYLE: CSSProperties = {overflow: 'visible'};
 
 const scrollWrapperStyles = stylex.create({
-  // The table keeps its columns' width inside an element that sizes its
-  // content to the content's width (a two-way ScrollableArea): a table's
-  // full width there would be unbounded.
-  passThrough: {
-    contain: 'inline-size',
-  },
   // A data-mode Table with a valid rows capability scrolls inside its parent's
   // height, whether its rows window or fall back. Where a padding host
   // publishes block bleed to the region (containerBleed), its height adds that
@@ -281,14 +273,11 @@ function TableScrollWrapper({
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
   const scrollContainer = tableName?.scrollContainer;
-  // With 'page' or a ref, the page or the element scrolls the rows, so a rows
-  // capability measures no viewport of its own and renders every row.
+  // With 'page' the page scrolls the rows, so a rows capability measures no
+  // viewport of its own and renders every row.
   const hasBlockViewport =
     scrollContainer === 'table' ||
-    (runtime?.isBlockViewport === true && !scrollContainer);
-  // An element that scrolls the columns too takes the inline axis, so the
-  // Scroll region is no scroll container.
-  const isPassThrough = scrollContainer === 'ref';
+    (runtime?.isBlockViewport === true && scrollContainer !== 'page');
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -305,12 +294,17 @@ function TableScrollWrapper({
     () => mergeRefs(ref, runtime?.setViewport),
     [ref, runtime?.setViewport],
   );
-  const regionProps = {
+  const viewportProps = getViewportProps<HTMLDivElement>({
     role: 'group',
     'aria-label': label,
     // A plugin's explicit name stays authoritative.
     'aria-labelledby':
       restHtmlProps['aria-label'] == null ? labelledBy : undefined,
+    ...(state.inline.isScrollable || state.block.isScrollable
+      ? {tabIndex: 0}
+      : {}),
+    // Reads the corner its container publishes (scrollWrapperStyles).
+    'data-container-corner': '',
     ...restHtmlProps,
     onFocus:
       scrollContainer == null
@@ -323,38 +317,20 @@ function TableScrollWrapper({
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
       stylex.props(
-        isPassThrough
-          ? scrollWrapperStyles.passThrough
-          : [
-              scrollWrapperStyles.base,
-              scrollWrapperStyles.containerBleed,
-              // A tab stop once the table scrolls inline: the shared ring,
-              // which a theme restyles through the focus-outline tokens.
-              focusOutlineStyles.focusVisible,
-              scrollWrapperStyles.focusRingInset,
-              hasBlockViewport && scrollWrapperStyles.blockViewport,
-              scrollEdgeFadeStyles(state.inline),
-            ],
+        scrollWrapperStyles.base,
+        scrollWrapperStyles.containerBleed,
+        // A tab stop once the table scrolls inline: the shared ring, which a
+        // theme restyles through the focus-outline tokens.
+        focusOutlineStyles.focusVisible,
+        scrollWrapperStyles.focusRingInset,
+        hasBlockViewport && scrollWrapperStyles.blockViewport,
+        scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),
       pluginClassName,
       pluginStyle,
     ),
-  };
-  // Passing inline scrolling through, the region takes none of the scroll
-  // area's props: the element scrolls, and the region is no scroll container
-  // and no tab stop. It also takes another ref, so the sticky-columns
-  // plugin's ref callback attaches again and finds the element.
-  const viewportProps = isPassThrough
-    ? regionProps
-    : getViewportProps<HTMLDivElement>({
-        ...(state.inline.isScrollable || state.block.isScrollable
-          ? {tabIndex: 0}
-          : {}),
-        // Reads the corner its container publishes (scrollWrapperStyles).
-        'data-container-corner': '',
-        ...regionProps,
-      });
+  });
 
   if (hasBlockViewport) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
@@ -381,7 +357,7 @@ function ScrollContainerReader({
 }: {
   container: RefObject<HTMLElement | null>;
   tableRef: RefObject<HTMLTableElement | null>;
-  onRead: (mode: 'page' | 'ref' | undefined) => void;
+  onRead: (mode: 'page' | undefined) => void;
 }): null {
   useScrollContainerElement(container, tableRef, onRead);
   return null;
@@ -473,17 +449,11 @@ function TableInner<T extends Record<string, unknown>>({
   const tableLabelledBy = rest['aria-labelledby'];
   const tableRef = useRef<HTMLTableElement>(null);
   const tableRefs = useMemo(() => mergeRefs(ref, tableRef), [ref]);
-  const [refMode, setRefMode] = useState<'page' | 'ref'>();
-  // A ref resolves after commits to how its element scrolls the Table.
+  const [refMode, setRefMode] = useState<'page'>();
+  // A ref resolves after commits: its element scrolls the rows as the page
+  // does, or, while it holds none around the Table, nothing changes.
   const resolved =
     typeof scrollContainer === 'object' ? refMode : scrollContainer;
-  // An element that scrolls the columns renders every column: a columns
-  // window would measure the Table's own region, which no longer scrolls
-  // them. The columns capability keeps its other effect, the truncated
-  // default text.
-  const resolvedVirtualization = resolveTableVirtualization(virtualization);
-  const dropsColumns =
-    resolved === 'ref' && resolvedVirtualization.columns != null;
   const tableName = useMemo(
     () => ({
       label: tableLabel,
@@ -503,12 +473,8 @@ function TableInner<T extends Record<string, unknown>>({
             data={data}
             columns={columns}
             plugins={mergedPlugins}
-            textOverflow={
-              textOverflowProp ?? (dropsColumns ? 'truncate' : undefined)
-            }
-            virtualization={
-              dropsColumns ? resolvedVirtualization.rows : virtualization
-            }
+            textOverflow={textOverflowProp}
+            virtualization={virtualization}
             scrollWrapper={TableScrollWrapper}
             {...rest}
           />

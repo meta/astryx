@@ -630,19 +630,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
       }
     };
-    // Finds what scrolls the columns: the wrapper, or, while it passes
-    // inline scrolling through, the nearest element around it whose inline
-    // overflow is not visible. The Table switches its Scroll region with
-    // another ref on it, so this attaches again then and follows the switch.
-    let scroller: Element = el;
-    while (
-      getComputedStyle(scroller).overflowX === 'visible' &&
-      scroller.parentElement
-    ) {
-      scroller = scroller.parentElement;
-    }
     const update = () => {
-      maxScroll = scroller.scrollWidth - scroller.clientWidth;
+      maxScroll = el.scrollWidth - el.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
       // inline-end edge), so a raw `scrollLeft > 1` start test would never fire
@@ -650,7 +639,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       // conventions to a distance-from-inline-start, matching the repo's own
       // useScrollOverflow (overflowStart/overflowEnd use Math.abs, tolerance 1).
       // No-op under LTR where scrollLeft is already >= 0.
-      pos = Math.abs(scroller.scrollLeft);
+      pos = Math.abs(el.scrollLeft);
       writeShadows();
     };
     // Whether the pinned dividers were read since this attach.
@@ -692,7 +681,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       hasObserved = true;
       update();
     };
-    scroller.addEventListener('scroll', update, {passive: true});
+    el.addEventListener('scroll', update, {passive: true});
     // A row border can change by CSS state alone (`tr:hover`,
     // `:focus-within`): on pointer and focus changes, the rows they touch
     // (and the row above each, whose divider a row's top border joins) are
@@ -753,7 +742,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     }
     refreshRef.current = refresh;
     detachRef.current = () => {
-      scroller.removeEventListener('scroll', update);
+      el.removeEventListener('scroll', update);
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }

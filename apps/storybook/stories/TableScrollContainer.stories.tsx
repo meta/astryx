@@ -11,7 +11,6 @@ import {
   TableHeaderCell,
   TableRow,
   useTableColumnResize,
-  useTableColumnsVirtualization,
   useTableStickyColumns,
   pixel,
 } from '@astryxdesign/core/Table';
@@ -281,87 +280,30 @@ export const InScrollableArea: StoryObj = {
 };
 
 /**
- * A ref to an element that scrolls both ways: it scrolls the columns too, the
- * header sticks to its top, and the pinned first column sticks to its start
- * edge, with its shadow while the columns are scrolled.
+ * A ref to an element that scrolls both ways, with columns wider than it:
+ * the element scrolls the rows, and the Table keeps scrolling its own
+ * columns.
  */
-export const InScrollableAreaBothAxes: StoryObj = {
-  render: function InScrollableAreaBothAxesStory() {
-    const scrollerRef = useRef<HTMLDivElement>(null);
+export const InScrollingPaneWideColumns: StoryObj = {
+  render: function InScrollingPaneWideColumnsStory() {
+    const paneRef = useRef<HTMLDivElement>(null);
     const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
     return (
       <div style={{padding: 16}}>
-        <ScrollableArea
-          ref={scrollerRef}
-          axis="both"
-          stickyContainment="always"
-          height={360}
-          width={560}
-          label="Services, every column">
+        <div
+          ref={paneRef}
+          role="group"
+          aria-label="Services pane, both ways"
+          style={{height: 360, width: 560, overflow: 'auto'}}>
           <Table
-            aria-label="Services in a two-way pane"
+            aria-label="Wide services in a pane"
             data={services}
             columns={wideColumns}
             idKey="id"
-            scrollContainer={scrollerRef}
+            scrollContainer={paneRef}
             plugins={{sticky}}
           />
-        </ScrollableArea>
-      </div>
-    );
-  },
-};
-
-/**
- * The same two-way pane with column windowing on: the element scrolls the
- * columns, so every column renders.
- */
-// Twenty-four columns of plain values, enough that a columns capability
-// would window them.
-const manyColumns: TableColumn<Record<string, unknown>>[] = Array.from(
-  {length: 24},
-  (_, i) => ({
-    key: `field${i}`,
-    header: i === 0 ? 'Service' : `Field ${i}`,
-    width: pixel(i === 0 ? 160 : 120),
-  }),
-);
-const manyRows = services.map(service => {
-  const row: Record<string, unknown> = {id: service.id};
-  for (let i = 0; i < 24; i++) {
-    row[`field${i}`] = i === 0 ? service.name : `${service.name} ${i}`;
-  }
-  return row;
-});
-
-export const InScrollableAreaBothAxesWindowed: StoryObj = {
-  render: function InScrollableAreaBothAxesWindowedStory() {
-    const scrollerRef = useRef<HTMLDivElement>(null);
-    const sticky = useTableStickyColumns<Record<string, unknown>>({
-      startKeys: ['field0'],
-    });
-    const columnsWindow = useTableColumnsVirtualization({
-      initialViewportWidth: 560,
-    });
-    return (
-      <div style={{padding: 16}}>
-        <ScrollableArea
-          ref={scrollerRef}
-          axis="both"
-          stickyContainment="always"
-          height={360}
-          width={560}
-          label="Services, windowed columns">
-          <Table
-            aria-label="Services with windowed columns"
-            data={manyRows}
-            columns={manyColumns}
-            idKey="id"
-            scrollContainer={scrollerRef}
-            plugins={{sticky}}
-            virtualization={columnsWindow}
-          />
-        </ScrollableArea>
+        </div>
       </div>
     );
   },

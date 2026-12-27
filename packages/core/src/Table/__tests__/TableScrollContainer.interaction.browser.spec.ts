@@ -5,10 +5,9 @@
  * @input The Table "ScrollContainer" stories in a built Storybook
  * @output Proof, in Chromium and WebKit, that the header and footer stick to
  *   the configured container: the window with `"page"`, the Table's own
- *   region with `"table"`, and the referenced element with a ref, also one
- *   that scrolls both ways and carries the pinned columns and their edge
- *   shadows; and that focus that lands under the stuck header or footer
- *   scrolls clear of it
+ *   region with `"table"`, and the referenced element with a ref, the page
+ *   root counting as the page; and that focus that lands under the stuck
+ *   header or footer scrolls clear of it
  * @position Engine-sensitive half of `component:Table` FR38 and FR39 (sticky
  *   placement and focus scrolling differ between engines); the
  *   accessibility file beside it holds the rest. Run with
@@ -208,94 +207,34 @@ test('with a ref, the header sticks to the referenced element', async ({
   ).toBeGreaterThanOrEqual(headerBottom - 1);
 });
 
-test('with a ref that scrolls both ways, it scrolls the columns and pinned edges follow it', async ({
-  page,
-}) => {
-  await openStory(
-    page,
-    'core-tablescrollcontainer--in-scrollable-area-both-axes',
-    'Services in a two-way pane',
-  );
-  const pane = page.getByRole('group', {name: 'Services, every column'});
-  const region = page.getByRole('group', {name: 'Services in a two-way pane'});
-  // The Table's own region is no scroll container and no tab stop.
-  expect(
-    await region.evaluate(element => [
-      getComputedStyle(element).overflowX,
-      element.tabIndex,
-    ]),
-  ).toEqual(['visible', -1]);
-  // The table is as wide as its columns (1,300 px), and the pane scrolls just
-  // that far: not the unbounded width a percentage table takes inside
-  // content sized to its content.
-  const [tableWidth, paneScrollWidth] = await pane.evaluate(element => [
-    element.querySelector('table')?.getBoundingClientRect().width ?? 0,
-    element.scrollWidth,
-  ]);
-  expect(tableWidth).toBeGreaterThan(1250);
-  expect(tableWidth).toBeLessThan(1350);
-  expect(Math.abs(paneScrollWidth - tableWidth)).toBeLessThan(40);
-  const paneBox = await pane.boundingBox();
-  if (paneBox == null) {
-    throw new Error('The pane has no box');
-  }
-  await pane.evaluate(element => {
-    element.scrollTop = 300;
-    element.scrollLeft = 200;
-  });
-  await page.waitForTimeout(100);
-  expect(await headerTop(page, 'Services in a two-way pane')).toBeCloseTo(
-    paneBox.y,
-    0,
-  );
-  const pinned = page.getByRole('columnheader', {name: 'Service'});
-  expect(
-    await pinned.evaluate(cell => cell.getBoundingClientRect().left),
-  ).toBeCloseTo(paneBox.x, 0);
-  // The pinned edge's shadow shows while the columns are scrolled.
-  expect(
-    await region.evaluate(element =>
-      element.style.getPropertyValue('--table-sticky-shadow-start'),
-    ),
-  ).toBe('1');
-  await pane.evaluate(element => {
-    element.scrollLeft = 0;
-  });
-  await page.waitForTimeout(100);
-  expect(
-    await region.evaluate(element =>
-      element.style.getPropertyValue('--table-sticky-shadow-start'),
-    ),
-  ).toBe('0');
-});
-
-test('with a ref that scrolls both ways, a columns capability renders every column and keeps truncated text', async ({
+test('with a ref that scrolls both ways, the Table keeps scrolling its own columns', async ({
   page,
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--in-scrollable-area-both-axes-windowed',
-    'Services with windowed columns',
+    'core-tablescrollcontainer--in-scrolling-pane-wide-columns',
+    'Wide services in a pane',
   );
-  const pane = page.getByRole('group', {name: 'Services, windowed columns'});
-  await pane.evaluate(element => {
+  const region = page.getByRole('group', {name: 'Wide services in a pane'});
+  expect(
+    await region.evaluate(element => getComputedStyle(element).overflowX),
+  ).toBe('auto');
+  // The region scrolls to the last column, which then sits inside the pane.
+  await region.evaluate(element => {
     element.scrollLeft = element.scrollWidth;
   });
-  await expect(table.getByRole('columnheader')).toHaveCount(24);
-  // The columns capability still sets the default text: one truncated line,
-  // with no native tooltip on the headers.
-  expect(
-    await table
-      .getByRole('cell')
-      .first()
-      .evaluate(cell => getComputedStyle(cell).whiteSpace),
-  ).toBe('nowrap');
-  expect(
-    await table
+  const pane = page.getByRole('group', {name: 'Services pane, both ways'});
+  const [lastRight, paneRight] = await Promise.all([
+    table
       .getByRole('columnheader')
-      .first()
-      .evaluate(header => header.hasAttribute('title')),
-  ).toBe(false);
+      .last()
+      .evaluate(cell => cell.getBoundingClientRect().right),
+    pane.evaluate(element => element.getBoundingClientRect().right),
+  ]);
+  expect(lastRight).toBeLessThanOrEqual(paneRight + 1);
+  expect(
+    await pane.evaluate(element => element.scrollWidth - element.clientWidth),
+  ).toBeLessThan(2);
 });
 
 test('a ref to the page root is the page, also with a root that always shows its scrollbar', async ({
