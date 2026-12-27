@@ -61,8 +61,8 @@ const complex = {
   ...shared,
   value: 'Apple',
   onChange: noop,
-  children: () => <p>Pick</p>,
 };
+const pick = () => <p>Pick</p>;
 const tokens = {...shared, searchSource: source, value: [], onChange: noop};
 const search = {
   ...shared,
@@ -71,58 +71,70 @@ const search = {
   onChange: noop,
 };
 
-const BOXES: [name: string, target: string, element: ReactElement][] = [
+const BOXES: [name: string, target: string, box: () => ReactElement][] = [
   [
     'TextInput',
     'text-input',
-    <TextInput {...shared} value="" onChange={noop} />,
+    () => <TextInput {...shared} value="" onChange={noop} />,
   ],
-  ['TextArea', 'text-area', <TextArea {...shared} value="" onChange={noop} />],
+  [
+    'TextArea',
+    'text-area',
+    () => <TextArea {...shared} value="" onChange={noop} />,
+  ],
   [
     'NumberInput',
     'number-input',
-    <NumberInput {...shared} value={1} onChange={noop} />,
+    () => <NumberInput {...shared} value={1} onChange={noop} />,
   ],
   [
     'FileInput',
     'file-input',
-    <FileInput {...shared} value={null} onChange={noop} />,
+    () => <FileInput {...shared} value={null} onChange={noop} />,
   ],
   [
     'FileInput dropzone',
     'file-input',
-    <FileInput {...shared} mode="dropzone" value={null} onChange={noop} />,
+    () => (
+      <FileInput {...shared} mode="dropzone" value={null} onChange={noop} />
+    ),
   ],
   [
     'Typeahead',
     'typeahead',
-    <Typeahead
-      {...shared}
-      searchSource={source}
-      value={null}
-      onChange={noop}
-    />,
+    () => (
+      <Typeahead
+        {...shared}
+        searchSource={source}
+        value={null}
+        onChange={noop}
+      />
+    ),
   ],
   [
     'DateRangeInput',
     'date-range-input',
-    <DateRangeInput {...date} value={null} />,
+    () => <DateRangeInput {...date} value={null} />,
   ],
-  ['ComplexSelector', 'complex-selector', <ComplexSelector {...complex} />],
+  [
+    'ComplexSelector',
+    'complex-selector',
+    () => <ComplexSelector {...complex}>{pick}</ComplexSelector>,
+  ],
   ...(['popover', 'bottom-sheet', 'native'] as const).flatMap(
     presentation =>
       [
         [
           `DateInput ${presentation}`,
           'date-input',
-          <DateInput {...date} presentation={presentation} />,
+          () => <DateInput {...date} presentation={presentation} />,
         ],
         [
           `TimeInput ${presentation}`,
           'time-input',
-          <TimeInput {...date} presentation={presentation} />,
+          () => <TimeInput {...date} presentation={presentation} />,
         ],
-      ] as [string, string, ReactElement][],
+      ] as [string, string, () => ReactElement][],
   ),
   ...(['popover', 'bottom-sheet'] as const).flatMap(
     presentation =>
@@ -130,24 +142,24 @@ const BOXES: [name: string, target: string, element: ReactElement][] = [
         [
           `Selector ${presentation}`,
           'selector',
-          <Selector {...list} presentation={presentation} />,
+          () => <Selector {...list} presentation={presentation} />,
         ],
         [
           `MultiSelector ${presentation}`,
           'multi-selector',
-          <MultiSelector {...multi} presentation={presentation} />,
+          () => <MultiSelector {...multi} presentation={presentation} />,
         ],
         [
           `Tokenizer ${presentation}`,
           'tokenizer',
-          <Tokenizer {...tokens} presentation={presentation} />,
+          () => <Tokenizer {...tokens} presentation={presentation} />,
         ],
         [
           `PowerSearch ${presentation}`,
           presentation === 'popover' ? 'tokenizer' : 'field-box',
-          <PowerSearch {...search} presentation={presentation} />,
+          () => <PowerSearch {...search} presentation={presentation} />,
         ],
-      ] as [string, string, ReactElement][],
+      ] as [string, string, () => ReactElement][],
   ),
 ];
 
@@ -158,8 +170,8 @@ const boxes = (container: HTMLElement) => [
 describe('the field-box target', () => {
   it.each(BOXES)(
     '%s carries it on its box, with size and status',
-    (_name, target, element) => {
-      const {container} = render(element);
+    (_name, target, box) => {
+      const {container} = render(box());
       const found = boxes(container);
       expect(found).toHaveLength(1);
       expect(found[0]).toHaveClass(`astryx-${target}`);
@@ -205,7 +217,9 @@ describe('the field-box target', () => {
         <>
           <Selector {...list} variant={variant} />
           <MultiSelector {...multi} variant={variant} />
-          <ComplexSelector {...complex} variant={variant} />
+          <ComplexSelector {...complex} variant={variant}>
+            {pick}
+          </ComplexSelector>
         </>,
       );
       expect(
@@ -221,19 +235,23 @@ describe('the field-box target', () => {
     const {container} = render(
       <Selector
         {...list}
-        renderTrigger={props => <button {...props}>Pick</button>}
+        renderTrigger={props => (
+          <button type="button" {...props}>
+            Pick
+          </button>
+        )}
       />,
     );
     expect(boxes(container)).toEqual([]);
   });
 
   it.each([
-    ['TextInput', <TextInput label="Other" value="" onChange={noop} />],
-    ['TextArea', <TextArea label="Other" value="" onChange={noop} />],
+    ['TextInput', () => <TextInput label="Other" value="" onChange={noop} />],
+    ['TextArea', () => <TextArea label="Other" value="" onChange={noop} />],
   ])('leaves out a %s inside a labelField', (_name, field) => {
     const {container} = render(
       <SelectableCardGroup label="Queue" value="other" onChange={noop}>
-        <SelectableCard value="other" label="Other" labelField={field} />
+        <SelectableCard value="other" label="Other" labelField={field()} />
       </SelectableCardGroup>,
     );
     expect(

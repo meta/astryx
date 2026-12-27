@@ -82,13 +82,16 @@ async function open(page: Page, story: Story) {
   await page.locator('[data-testid^="status-field:"]').first().waitFor();
 }
 
-/** The fields as Core draws them, and under themes that style `field-box`. */
-const STORIES = [
-  'all-status-fields',
+/** The fields under themes that style `field-box`. */
+const THEMED_STORIES = [
   'themed-status-fields',
   'borderless-status-fields',
 ] as const;
-type Story = (typeof STORIES)[number] | 'borderless-boxes' | 'every-property';
+type Story =
+  | 'all-status-fields'
+  | (typeof THEMED_STORIES)[number]
+  | 'borderless-boxes'
+  | 'every-property';
 
 /** Boxes without a status, under the theme that removes the border. */
 const BORDERLESS_BOXES = [
@@ -325,93 +328,130 @@ async function paintAtEachStop(
   );
 }
 
-for (const story of STORIES) {
-  for (const field of FIELDS) {
-    test(`${story}: ${field}: only its editor draws the status field's focus ring`, async ({
-      page,
-    }) => {
-      await open(page, story);
-      const stops = await paintAtEachStop(page, field);
-      const editors = stops.filter(stop => stop.isEditor);
-      const others = stops.filter(stop => !stop.isEditor);
+/** Only the field's editor draws its ring, and every stop has an indicator. */
+async function expectEditorRing(page: Page, field: string) {
+  const stops = await paintAtEachStop(page, field);
+  const editors = stops.filter(stop => stop.isEditor);
+  const others = stops.filter(stop => !stop.isEditor);
 
-      expect(editors.length, 'editors in the field').toBeGreaterThan(0);
-      expect(
-        others.length,
-        'clear, calendar or status buttons',
-      ).toBeGreaterThan(0);
-      for (const stop of editors) {
-        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-          true,
-        );
-      }
-      for (const stop of others) {
-        expect(stop.kept, `focus stays on ${stop.focused}`).toBe(true);
-        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-          false,
-        );
-      }
-      for (const stop of stops) {
-        expect(
-          stop.indicated,
-          `indicator while ${stop.focused} has focus`,
-        ).toBe(true);
-      }
-    });
-
-    test(`${story}: ${field}: in forced colors, only its editor changes the field's edge`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({forcedColors: 'active'});
-      await open(page, story);
-      const stops = await paintAtEachStop(page, field);
-
-      for (const stop of stops.filter(each => each.isEditor)) {
-        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-          true,
-        );
-      }
-      for (const stop of stops.filter(each => !each.isEditor)) {
-        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-          false,
-        );
-      }
-    });
+  expect.soft(editors.length, `${field}: editors`).toBeGreaterThan(0);
+  expect
+    .soft(others.length, `${field}: clear, calendar or status buttons`)
+    .toBeGreaterThan(0);
+  for (const stop of others) {
+    expect
+      .soft(stop.kept, `${field}: focus stays on ${stop.focused}`)
+      .toBe(true);
   }
-
-  for (const field of UNMARKED_FIELDS) {
-    test(`${story}: ${field}: a field that marks no box paints for any focus inside it`, async ({
-      page,
-    }) => {
-      await open(page, story);
-      const stops = await paintAtEachStop(page, field, true);
-
-      expect(stops.filter(stop => stop.isEditor).length, 'its text').toBe(1);
-      for (const stop of stops) {
-        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-          true,
-        );
-        expect(
-          stop.indicated,
-          `indicator while ${stop.focused} has focus`,
-        ).toBe(true);
-      }
-    });
-
-    test(`${story}: ${field}: in forced colors, any focus inside it changes the field's edge`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({forcedColors: 'active'});
-      await open(page, story);
-      const stops = await paintAtEachStop(page, field, true);
-
-      for (const stop of stops) {
-        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-          true,
-        );
-      }
-    });
+  for (const stop of stops) {
+    expect
+      .soft(stop.shadowChanged, `${field}: ring while on ${stop.focused}`)
+      .toBe(stop.isEditor);
+    expect
+      .soft(stop.indicated, `${field}: indicator while on ${stop.focused}`)
+      .toBe(true);
   }
+}
+
+/** In forced colors, only the field's editor changes its edge. */
+async function expectEditorEdge(page: Page, field: string) {
+  const stops = await paintAtEachStop(page, field);
+  expect
+    .soft(stops.filter(stop => stop.isEditor).length, `${field}: editors`)
+    .toBeGreaterThan(0);
+  for (const stop of stops) {
+    expect
+      .soft(stop.edgeChanged, `${field}: edge while on ${stop.focused}`)
+      .toBe(stop.isEditor);
+  }
+}
+
+/** A field that marks no box draws its ring for any focus inside it. */
+async function expectUnmarkedRing(page: Page, field: string) {
+  const stops = await paintAtEachStop(page, field, true);
+  expect
+    .soft(stops.filter(stop => stop.isEditor).length, `${field}: its text`)
+    .toBe(1);
+  for (const stop of stops) {
+    expect
+      .soft(stop.shadowChanged, `${field}: ring while on ${stop.focused}`)
+      .toBe(true);
+    expect
+      .soft(stop.indicated, `${field}: indicator while on ${stop.focused}`)
+      .toBe(true);
+  }
+}
+
+/** In forced colors, such a field changes its edge for any focus inside it. */
+async function expectUnmarkedEdge(page: Page, field: string) {
+  const stops = await paintAtEachStop(page, field, true);
+  expect.soft(stops.length, `${field}: stops`).toBeGreaterThan(0);
+  for (const stop of stops) {
+    expect
+      .soft(stop.edgeChanged, `${field}: edge while on ${stop.focused}`)
+      .toBe(true);
+  }
+}
+
+for (const field of FIELDS) {
+  test(`${field}: only its editor draws the status field's focus ring`, async ({
+    page,
+  }) => {
+    await open(page, 'all-status-fields');
+    await expectEditorRing(page, field);
+  });
+
+  test(`${field}: in forced colors, only its editor changes the field's edge`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({forcedColors: 'active'});
+    await open(page, 'all-status-fields');
+    await expectEditorEdge(page, field);
+  });
+}
+
+for (const field of UNMARKED_FIELDS) {
+  test(`${field}: a field that marks no box paints for any focus inside it`, async ({
+    page,
+  }) => {
+    await open(page, 'all-status-fields');
+    await expectUnmarkedRing(page, field);
+  });
+
+  test(`${field}: in forced colors, any focus inside it changes the field's edge`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({forcedColors: 'active'});
+    await open(page, 'all-status-fields');
+    await expectUnmarkedEdge(page, field);
+  });
+}
+
+// Loading the story takes most of a test's time, so each themed story loads
+// once per color mode and checks every field on that page.
+for (const story of THEMED_STORIES) {
+  test(`${story}: every field draws the same focus ring`, async ({page}) => {
+    await open(page, story);
+    for (const field of FIELDS) {
+      await expectEditorRing(page, field);
+    }
+    for (const field of UNMARKED_FIELDS) {
+      await expectUnmarkedRing(page, field);
+    }
+  });
+
+  test(`${story}: in forced colors, every field changes the same edge`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({forcedColors: 'active'});
+    await open(page, story);
+    for (const field of FIELDS) {
+      await expectEditorEdge(page, field);
+    }
+    for (const field of UNMARKED_FIELDS) {
+      await expectUnmarkedEdge(page, field);
+    }
+  });
 }
 
 for (const field of BORDERLESS_BOXES) {
