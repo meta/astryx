@@ -630,8 +630,15 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
       }
     };
+    // What scrolls the columns: the wrapper, or the caller's element when
+    // the wrapper passes inline scrolling through to it (a Table
+    // `scrollContainer` ref whose element scrolls inline).
+    let scroller: Element = el;
     const update = () => {
-      maxScroll = el.scrollWidth - el.clientWidth;
+      if (el.style.overflow !== 'visible') {
+        scroller = el;
+      }
+      maxScroll = scroller.scrollWidth - scroller.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
       // inline-end edge), so a raw `scrollLeft > 1` start test would never fire
@@ -639,9 +646,29 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       // conventions to a distance-from-inline-start, matching the repo's own
       // useScrollOverflow (overflowStart/overflowEnd use Math.abs, tolerance 1).
       // No-op under LTR where scrollLeft is already >= 0.
-      pos = Math.abs(el.scrollLeft);
+      pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
+    // A scroll of an element around the wrapper while the wrapper passes its
+    // inline scrolling through. The nearest such element is the one that
+    // scrolls the columns; an outer pane scrolling the page does not take it.
+    const onOuterScroll = (event: Event) => {
+      const {target} = event;
+      if (
+        el.style.overflow === 'visible' &&
+        target instanceof Element &&
+        target !== el &&
+        target.contains(el) &&
+        (scroller === el || scroller.contains(target))
+      ) {
+        scroller = target;
+        update();
+      }
+    };
+    el.ownerDocument.addEventListener('scroll', onOuterScroll, {
+      capture: true,
+      passive: true,
+    });
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
@@ -743,6 +770,9 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     refreshRef.current = refresh;
     detachRef.current = () => {
       el.removeEventListener('scroll', update);
+      el.ownerDocument.removeEventListener('scroll', onOuterScroll, {
+        capture: true,
+      });
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }

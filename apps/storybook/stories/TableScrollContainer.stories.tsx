@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -18,6 +18,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
 
@@ -244,6 +245,91 @@ export const InDialog: StoryObj = {
             />
           </VStack>
         </Dialog>
+      </div>
+    );
+  },
+};
+
+/**
+ * A ref: the app's own scroller, a ScrollableArea viewport, scrolls the rows,
+ * and the header sticks to its top.
+ */
+export const InScrollableArea: StoryObj = {
+  render: function InScrollableAreaStory() {
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    return (
+      <div style={{padding: 16}}>
+        <Heading level={2}>Services</Heading>
+        <ScrollableArea
+          ref={scrollerRef}
+          axis="block"
+          height={360}
+          label="Services pane">
+          <Text>Each service and who owns it.</Text>
+          <Table
+            aria-label="Services in a pane"
+            data={services}
+            columns={narrowColumns}
+            idKey="id"
+            scrollContainer={scrollerRef}
+          />
+        </ScrollableArea>
+      </div>
+    );
+  },
+};
+
+/**
+ * A ref to an element that scrolls both ways: it scrolls the columns too, the
+ * header sticks to its top, and the pinned first column sticks to its start
+ * edge, with its shadow while the columns are scrolled.
+ */
+export const InScrollableAreaBothAxes: StoryObj = {
+  render: function InScrollableAreaBothAxesStory() {
+    const scrollerRef = useRef<HTMLDivElement>(null);
+    const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
+    return (
+      <div style={{padding: 16}}>
+        <ScrollableArea
+          ref={scrollerRef}
+          axis="both"
+          stickyContainment="always"
+          height={360}
+          width={560}
+          label="Services, every column">
+          <Table
+            aria-label="Services in a two-way pane"
+            data={services}
+            columns={wideColumns}
+            idKey="id"
+            scrollContainer={scrollerRef}
+            plugins={{sticky}}
+          />
+        </ScrollableArea>
+      </div>
+    );
+  },
+};
+
+/**
+ * A ref to an element beside the Table, not around it: the Table scrolls as
+ * without the prop, and its header stays in flow.
+ */
+export const RefOutsideTable: StoryObj = {
+  render: function RefOutsideTableStory() {
+    const asideRef = useRef<HTMLDivElement>(null);
+    return (
+      <div style={{padding: 16}}>
+        <div ref={asideRef}>
+          <Text>A note beside the table.</Text>
+        </div>
+        <Table
+          aria-label="Services beside a note"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+          scrollContainer={asideRef}
+        />
       </div>
     );
   },

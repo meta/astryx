@@ -270,9 +270,9 @@ export const docs = {
     },
     {
       name: 'scrollContainer',
-      type: "'table' | 'page'",
+      type: "'table' | 'page' | RefObject<HTMLElement | null>",
       description:
-        "Where the rows scroll on the block axis, and where the header and a footer stick. Omit it and the Table scrolls as before, with its header in flow. 'table': the Table scrolls its rows inside the height its parent's layout gives it (a flex or grid child, or a parent with a definite height), so a toolbar or pager beside it stays in view. 'page': the page scrolls the rows; a Table with a rows capability then renders every row. With either, the header sticks to the top of that container while it scrolls and leaves with the Table's last row, and a composed Table's TableFooter sticks to its bottom. Focus that lands under the stuck header scrolls clear of it. With 'page', while the columns are wider than the Table and scroll sideways, the header stays in flow.",
+        "Where the rows scroll on the block axis, and where the header and a footer stick. Omit it and the Table scrolls as before, with its header in flow. 'table': the Table scrolls its rows inside the height its parent's layout gives it (a flex or grid child, or a parent with a definite height), so a toolbar or pager beside it stays in view. 'page': the page scrolls the rows; a Table with a rows capability then renders every row. With either, the header sticks to the top of that container while it scrolls and leaves with the Table's last row, and a composed Table's TableFooter sticks to its bottom. Focus that lands under the stuck header scrolls clear of it. A ref: the element it holds scrolls the rows, such as a ScrollableArea's viewport (pass ScrollableArea a ref), and the header sticks to its top. When that element scrolls sideways too (overflow-x auto or scroll, such as ScrollableArea with axis=\"both\" and stickyContainment=\"always\"), it also scrolls the columns, and pinned columns stick to its edges. While the ref holds no element around the Table, the Table scrolls as without the prop. With 'page', or a ref whose element does not scroll sideways, while the columns are wider than the Table and scroll sideways, the header stays in flow.",
     },
     {
       name: 'plugins',

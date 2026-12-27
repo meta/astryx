@@ -14,7 +14,9 @@
  *   headers stick too, the region still hands wheel scrolling on to the
  *   page at its ends, a composed Table's header and footer stick, and focus
  *   that lands under the stuck header or footer scrolls clear of it, also in
- *   a Table inside a dialog
+ *   a Table inside a dialog; with a ref, the header sticks to the referenced
+ *   element, an element that scrolls both ways scrolls the columns with the
+ *   pinned edges and their shadows, and a ref outside the Table counts as none
  * @position Testing; runs in Chromium and WebKit
  */
 
@@ -305,4 +307,112 @@ test('with "table" inside a dialog, focus under the stuck header still scrolls c
     element => element.getBoundingClientRect().top,
   );
   expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
+});
+
+test('with a ref, the header sticks to the referenced element', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--in-scrollable-area',
+    'Services in a pane',
+  );
+  const pane = page.getByRole('group', {name: 'Services pane'});
+  const paneTop = await pane.evaluate(
+    element => element.getBoundingClientRect().top,
+  );
+  await pane.evaluate(element => {
+    element.scrollTop = 300;
+  });
+  expect(await headerTop(page, 'Services in a pane')).toBeCloseTo(paneTop, 0);
+  // Focus under the stuck header scrolls clear of it in the element too.
+  const target = page.getByRole('button', {name: 'Open Service 10'});
+  await target.evaluate(element => {
+    const scroller = element.closest('[aria-label="Services pane"]');
+    if (scroller == null) {
+      throw new Error('No pane');
+    }
+    scroller.scrollTop +=
+      element.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      8;
+  });
+  await page.getByRole('button', {name: 'Open Service 11'}).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(target).toBeFocused();
+  const headerBottom = await page
+    .getByRole('table', {name: 'Services in a pane'})
+    .getByRole('columnheader')
+    .first()
+    .evaluate(cell => cell.getBoundingClientRect().bottom);
+  expect(
+    await target.evaluate(element => element.getBoundingClientRect().top),
+  ).toBeGreaterThanOrEqual(headerBottom - 1);
+});
+
+test('with a ref that scrolls both ways, it scrolls the columns and pinned edges follow it', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--in-scrollable-area-both-axes',
+    'Services in a two-way pane',
+  );
+  const pane = page.getByRole('group', {name: 'Services, every column'});
+  const region = page.getByRole('group', {name: 'Services in a two-way pane'});
+  // The Table's own region is no scroll container and no tab stop.
+  expect(
+    await region.evaluate(element => [
+      getComputedStyle(element).overflowX,
+      element.tabIndex,
+    ]),
+  ).toEqual(['visible', -1]);
+  const paneBox = await pane.boundingBox();
+  if (paneBox == null) {
+    throw new Error('The pane has no box');
+  }
+  await pane.evaluate(element => {
+    element.scrollTop = 300;
+    element.scrollLeft = 200;
+  });
+  await page.waitForTimeout(100);
+  expect(await headerTop(page, 'Services in a two-way pane')).toBeCloseTo(
+    paneBox.y,
+    0,
+  );
+  const pinned = page.getByRole('columnheader', {name: 'Service'});
+  expect(
+    await pinned.evaluate(cell => cell.getBoundingClientRect().left),
+  ).toBeCloseTo(paneBox.x, 0);
+  // The pinned edge's shadow shows while the columns are scrolled.
+  expect(
+    await region.evaluate(element =>
+      element.style.getPropertyValue('--table-sticky-shadow-start'),
+    ),
+  ).toBe('1');
+  await pane.evaluate(element => {
+    element.scrollLeft = 0;
+  });
+  await page.waitForTimeout(100);
+  expect(
+    await region.evaluate(element =>
+      element.style.getPropertyValue('--table-sticky-shadow-start'),
+    ),
+  ).toBe('0');
+});
+
+test('a ref to an element outside the Table leaves the header in flow', async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--ref-outside-table',
+    'Services beside a note',
+  );
+  const position = await page
+    .getByRole('table', {name: 'Services beside a note'})
+    .evaluate(
+      table => getComputedStyle((table as HTMLTableElement).tHead!).position,
+    );
+  expect(position).toBe('static');
 });

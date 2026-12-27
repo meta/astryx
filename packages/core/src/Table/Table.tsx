@@ -19,11 +19,16 @@
 
 import {
   use,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
   type CSSProperties,
   type ReactElement,
   type Ref,
+  type RefObject,
 } from 'react';
+import {warnOnce} from '../utils/devWarning';
 import {TableRuntimeContext, registerTableScrollWrapper} from './tableRuntime';
 import {mergeRefs} from '../utils/mergeRefs';
 import * as stylex from '@stylexjs/stylex';
@@ -142,11 +147,16 @@ export interface TableProps<
    * inside the height its parent's layout gives it. `'page'`: the page
    * scrolls the rows; a Table with a rows capability then renders every row.
    * With either, the header (and a footer) sticks to that container while it
-   * scrolls. With `'page'`, while the columns overflow sideways, the header
-   * and footer stay in flow.
+   * scrolls. A ref: the element it holds, such as a ScrollableArea's
+   * viewport, scrolls the rows, and its sideways scrolling, when it has any,
+   * moves the columns and pinned columns stick to its edges. While the ref
+   * holds no element that contains the Table, the Table scrolls as without
+   * the prop. With `'page'`, or a ref whose element does not scroll
+   * sideways, while the columns overflow sideways, the header and footer stay
+   * in flow.
    * @default undefined
    */
-  scrollContainer?: 'table' | 'page';
+  scrollContainer?: 'table' | 'page' | RefObject<HTMLElement | null>;
 }
 
 // =============================================================================
@@ -167,6 +177,10 @@ const tableStyles = stylex.create({
 // inner box from scrolling. Both axes stay visible: one visible axis beside
 // a scrolling one computes to `auto`. If the inner box scrolled, the wrapper
 // would lose its overflow state, its named region, and its focus ring.
+// Bundlers replace this value at build time. The declaration lets a product
+// without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 const CONTENT_STYLE: CSSProperties = {overflow: 'visible'};
 
 const scrollWrapperStyles = stylex.create({
@@ -264,12 +278,54 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const scrollContainer = tableName?.scrollContainer;
-  // With 'page' the page scrolls the rows, so a rows capability measures no
-  // viewport of its own and renders every row.
+  const configured = tableName?.scrollContainer;
+  const regionRef = useRef<HTMLDivElement | null>(null);
+  const [refMode, setRefMode] = useState<'page' | 'ref'>();
+  // Effect: reads the caller's element after each commit. A ref is the
+  // caller's: no callback of the Table runs when it attaches, and an ancestor
+  // attaches it after the Table's own layout effects. Its overflow is a
+  // computed style no event reports. Only a ref is read, and the state
+  // changes only when the element starts or stops scrolling the Table, so an
+  // unchanged read commits nothing.
+  // eslint-disable-next-line @eslint-react/exhaustive-deps -- reads the ref after every commit; an unchanged value bails out
+  useEffect(() => {
+    if (typeof configured !== 'object') {
+      return;
+    }
+    const element = configured?.current;
+    const contains =
+      element != null &&
+      regionRef.current != null &&
+      element.contains(regionRef.current);
+    if (process.env.NODE_ENV !== 'production' && element && !contains) {
+      warnOnce(
+        'table-scroll-container-outside',
+        'Table',
+        'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
+      );
+    }
+    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the caller's element is known only after the commit
+    setRefMode(
+      contains
+        ? /auto|scroll/.test(getComputedStyle(element).overflowX)
+          ? 'ref'
+          : 'page'
+        : undefined,
+    );
+  });
+  const scrollContainer = typeof configured === 'object' ? refMode : configured;
+  const ownValue = useMemo(
+    () => ({...tableName, scrollContainer}),
+    [tableName, scrollContainer],
+  );
+  // With 'page' or a ref, the page or the element scrolls the rows, so a rows
+  // capability measures no viewport of its own and renders every row.
   const hasBlockViewport =
     scrollContainer === 'table' ||
-    (runtime?.isBlockViewport === true && scrollContainer !== 'page');
+    (runtime?.isBlockViewport === true && !scrollContainer);
+  // An element that scrolls the columns too takes the inline axis, so the
+  // Scroll region is no scroll container.
+  const isPassThrough = scrollContainer === 'ref';
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -283,7 +339,7 @@ function TableScrollWrapper({
     ...restHtmlProps
   } = htmlProps ?? {};
   const wrapperRef = useMemo(
-    () => mergeRefs(ref, runtime?.setViewport),
+    () => mergeRefs(ref, runtime?.setViewport, regionRef),
     [ref, runtime?.setViewport],
   );
   const viewportProps = getViewportProps<HTMLDivElement>({
@@ -292,7 +348,8 @@ function TableScrollWrapper({
     // A plugin's explicit name stays authoritative.
     'aria-labelledby':
       restHtmlProps['aria-label'] == null ? labelledBy : undefined,
-    ...(state.inline.isScrollable || state.block.isScrollable
+    ...(!isPassThrough &&
+    (state.inline.isScrollable || state.block.isScrollable)
       ? {tabIndex: 0}
       : {}),
     // Reads the corner its container publishes (scrollWrapperStyles).
@@ -316,7 +373,7 @@ function TableScrollWrapper({
         focusOutlineStyles.focusVisible,
         scrollWrapperStyles.focusRingInset,
         hasBlockViewport && scrollWrapperStyles.blockViewport,
-        scrollEdgeFadeStyles(state.inline),
+        !isPassThrough && scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),
       pluginClassName,
@@ -324,14 +381,17 @@ function TableScrollWrapper({
     ),
   });
 
-  if (hasBlockViewport) {
-    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
+  if (hasBlockViewport || isPassThrough) {
+    viewportProps.style = {
+      ...viewportProps.style,
+      ...(isPassThrough ? CONTENT_STYLE : {overscrollBehaviorY: 'auto'}),
+    };
   }
   return (
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
         {beforeTable}
-        {children}
+        <TableOwnContext value={ownValue}>{children}</TableOwnContext>
         {afterTable}
       </div>
     </div>
