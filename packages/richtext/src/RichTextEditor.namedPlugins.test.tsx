@@ -460,18 +460,18 @@ describe('RichTextEditor named built-in plugins', () => {
     expect(await indentAfterTab({tabIndentation: <span />})).toBe(0);
   });
 
-  it('splits merged cells with the built-in table plugin', async () => {
+  it('keeps merged cells with the built-in table plugin', async () => {
     const editor = await mount();
     insertTableAndMergeFirstCell(editor);
-    expect(firstCellColSpan(editor)).toBe(1);
+    expect(firstCellColSpan(editor)).toBe(2);
   });
 
-  it('keeps merged cells with RichTextEditorTablePlugin hasCellMerge', async () => {
+  it('splits merged cells with RichTextEditorTablePlugin hasCellMerge off', async () => {
     const editor = await mount({
-      table: <RichTextEditorTablePlugin hasCellMerge />,
+      table: <RichTextEditorTablePlugin hasCellMerge={false} />,
     });
     insertTableAndMergeFirstCell(editor);
-    expect(firstCellColSpan(editor)).toBe(2);
+    expect(firstCellColSpan(editor)).toBe(1);
   });
 });
 
@@ -603,7 +603,9 @@ describe('RichTextView named built-in plugins', () => {
     expect(insertTableInView()).toBe(true);
     expect(insertTableInView({table: <span />})).toBe(false);
     expect(
-      insertTableInView({table: <RichTextEditorTablePlugin hasCellMerge />}),
+      insertTableInView({
+        table: <RichTextEditorTablePlugin hasCellMerge={false} />,
+      }),
     ).toBe(true);
   });
 });

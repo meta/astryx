@@ -99,12 +99,14 @@ describe('layer viewport inset stylesheet (spec:AST-059)', () => {
       value.replace(/\s/g, '').includes(`var(${LAYER_LIFT_PROPERTY},0px)`);
     expect(declarations(css, 'top').some(readsLift)).toBe(true);
     expect(declarations(css, 'bottom').some(readsLift)).toBe(true);
-    // The aligned inset holds the resolved gutter, not a constant reference.
+    // The aligned inset holds the resolved gutter, not a constant reference,
+    // and follows the anchor's far edge once the anchor is fully out of view.
     expect(
-      declarations(css, 'inset-inline-start').some(value =>
-        /^max\(calc\(max\(var\(--spacing-4\), env\(safe-area-inset-left/.test(
-          value,
-        ),
+      declarations(css, 'inset-inline-start').some(
+        value =>
+          /^max\(anchor\(inside\),\s*min\(calc\(max\(var\(--spacing-4\), env\(safe-area-inset-left/.test(
+            value,
+          ) && value.includes('anchor(outside)'),
       ),
     ).toBe(true);
   });

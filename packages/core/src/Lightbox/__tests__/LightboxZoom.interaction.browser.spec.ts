@@ -472,55 +472,184 @@ for (const theme of SHIPPED_THEMES) {
   });
 }
 
-test("with zoom, a theme's button and Text colours reach neither the controls' icons nor the counter's text", async ({
-  page,
-}) => {
-  await page.goto(
-    `${storybook()}/iframe.html?id=core-lightbox--gallery-with-zoom&viewMode=story`,
-  );
-  await page.locator('#storybook-root > *').first().waitFor();
-  // Rules shaped as a theme writes them: the component's class and its
-  // reflected prop, more specific than a component's own styles.
-  await page.addStyleTag({
-    content:
-      '.astryx-button[data-variant="ghost"] { color: rgb(17, 17, 17); } .astryx-text[data-color="primary"] { color: rgb(17, 17, 17); }',
-  });
-  const driver = await touchDriver(page);
-  const trigger = await page
-    .getByRole('button', {name: 'Open gallery with zoom'})
-    .boundingBox();
-  if (trigger == null) {
-    throw new Error('no trigger');
-  }
-  await driver.tap({
-    x: trigger.x + trigger.width / 2,
-    y: trigger.y + trigger.height / 2,
-  });
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  // The on-dark colour as this theme resolves it, inside the viewer.
-  const onDark = await dialog.evaluate(element => {
-    const probe = element.ownerDocument.createElement('span');
-    probe.style.color = 'var(--color-on-dark)';
-    element.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-  });
-  for (const name of ['Close', 'Previous', 'Next']) {
-    const icon = await dialog
-      .getByRole('button', {name})
-      .evaluate(
-        element =>
-          getComputedStyle(element.querySelector('svg') ?? element).color,
+// Without zoom the controls sit on the same backing. A white photo the shape
+// of the screen fills the stage, so it lies under each control.
+for (const theme of SHIPPED_THEMES) {
+  for (const {story, open} of [
+    {story: 'gallery', open: ['img', 'Forest path']},
+    {story: 'default', open: ['button', 'Open lightbox']},
+  ] as const) {
+    test(`without zoom, over a white photo, Close, Previous, Next and the counter keep their contrast (${story}, ${theme})`, async ({
+      page,
+    }) => {
+      const screen = page.viewportSize() ?? {width: 0, height: 0};
+      await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
+        route.fulfill({
+          contentType: 'image/svg+xml',
+          body: `<svg xmlns="http://www.w3.org/2000/svg" width="${screen.width * 3}" height="${screen.height * 3}"><rect width="100%" height="100%" fill="#fff"/></svg>`,
+        }),
       );
-    expect(icon, name).toBe(onDark);
+      await page.goto(
+        `${storybook()}/iframe.html?id=core-lightbox--${story}&viewMode=story&globals=astryxTheme:${theme}`,
+      );
+      await page.locator('#storybook-root > *').first().waitFor();
+      await frames(page, 2);
+      const driver = await touchDriver(page);
+      const tapOn = async (locator: Locator) => {
+        const b = await locator.boundingBox();
+        if (b == null) {
+          throw new Error('nothing to tap');
+        }
+        await driver.tap({x: b.x + b.width / 2, y: b.y + b.height / 2});
+      };
+      await tapOn(page.getByRole(open[0], {name: open[1]}).first());
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
+      const isGallery = story === 'gallery';
+      if (isGallery) {
+        // The second photo, so both Previous and Next show. The tap leaves
+        // Next hovered, as a phone does.
+        await tapOn(dialog.getByRole('button', {name: 'Next'}));
+        await expect(dialog.getByText('2 / 4')).toBeVisible();
+        // The viewport, and whatever moved inside it to show the second
+        // photo, rests.
+        await waitForRest(
+          dialog.locator('[data-lightbox-media] > :first-child'),
+        );
+      }
+      const img = dialog.locator('[data-current] img');
+      await expect
+        .poll(async () => (await img.boundingBox())?.width ?? 0)
+        .toBeGreaterThan(0);
+      await waitForRest(img);
+      const photo = await img.boundingBox();
+      const controls = (
+        isGallery ? ['Close', 'Previous', 'Next'] : ['Close']
+      ).map(name => ({name, locator: dialog.getByRole('button', {name})}));
+      const counter = dialog.getByText('2 / 4');
+      const boxes = await Promise.all(
+        [...controls.map(c => c.locator), ...(isGallery ? [counter] : [])].map(
+          async l => l.boundingBox(),
+        ),
+      );
+      // Present, painted and over the photo. Without zoom the fitted photo
+      // can stop short of the screen's edge, so each control's centre lies
+      // on it; the sampled ring then crosses the white photo under it.
+      for (const box of boxes) {
+        expect(box).not.toBeNull();
+        expect(photo).not.toBeNull();
+        if (box == null || photo == null) {
+          return;
+        }
+        expect(box.width * box.height).toBeGreaterThan(0);
+        const centre = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+        expect(centre.x).toBeGreaterThanOrEqual(photo.x);
+        expect(centre.x).toBeLessThanOrEqual(photo.x + photo.width);
+        expect(centre.y).toBeGreaterThanOrEqual(photo.y);
+        expect(centre.y).toBeLessThanOrEqual(photo.y + photo.height);
+      }
+      const shot = PNG.sync.read(await page.screenshot());
+      const scale = shot.width / (screen.width || shot.width);
+      for (const [i, {name, locator}] of controls.entries()) {
+        const box = boxes[i];
+        if (box == null) {
+          return;
+        }
+        // The icon's own colour: a theme may restyle the button around it.
+        const fg = parseRgb(
+          await locator.evaluate(
+            el => getComputedStyle(el.querySelector('svg') ?? el).color,
+          ),
+        );
+        // A ring between the icon and the button's edge: what the icon sits on.
+        const centre = {x: box.x + box.width / 2, y: box.y + box.height / 2};
+        const radius = Math.min(box.width, box.height) * 0.34;
+        const ring = Array.from({length: 8}, (_, k) => ({
+          x: centre.x + radius * Math.cos((k * Math.PI) / 4),
+          y: centre.y + radius * Math.sin((k * Math.PI) / 4),
+        }));
+        expect(
+          contrast(fg, lightestAt(shot, scale, ring)),
+          name,
+        ).toBeGreaterThanOrEqual(3);
+      }
+      const counterBox = boxes[controls.length];
+      if (counterBox != null) {
+        const counterFg = parseRgb(
+          await counter.evaluate(el => getComputedStyle(el).color),
+        );
+        // Just inside the counter's box, beside its text.
+        const beside = [
+          {x: counterBox.x + 2, y: counterBox.y + counterBox.height / 2},
+          {
+            x: counterBox.x + counterBox.width - 2,
+            y: counterBox.y + counterBox.height / 2,
+          },
+        ];
+        expect(
+          contrast(counterFg, lightestAt(shot, scale, beside)),
+          'counter',
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    });
   }
-  const counter = await dialog
-    .getByText('1 / 4')
-    .evaluate(element => getComputedStyle(element).color);
-  expect(counter).toBe(onDark);
-});
+}
+
+for (const {story, open} of [
+  {story: 'gallery-with-zoom', open: ['button', 'Open gallery with zoom']},
+  {story: 'gallery', open: ['img', 'Forest path']},
+] as const) {
+  test(`a theme's button and Text colours reach neither the controls' icons nor the counter's text (${story})`, async ({
+    page,
+  }) => {
+    await page.goto(
+      `${storybook()}/iframe.html?id=core-lightbox--${story}&viewMode=story`,
+    );
+    await page.locator('#storybook-root > *').first().waitFor();
+    // Rules shaped as a theme writes them: the component's class and its
+    // reflected prop, more specific than a component's own styles.
+    await page.addStyleTag({
+      content:
+        '.astryx-button[data-variant="ghost"] { color: rgb(17, 17, 17); } .astryx-text[data-color="primary"] { color: rgb(17, 17, 17); }',
+    });
+    const driver = await touchDriver(page);
+    const trigger = await page
+      .getByRole(open[0], {name: open[1]})
+      .first()
+      .boundingBox();
+    if (trigger == null) {
+      throw new Error('no trigger');
+    }
+    await driver.tap({
+      x: trigger.x + trigger.width / 2,
+      y: trigger.y + trigger.height / 2,
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    // The on-dark colour as this theme resolves it, inside the viewer.
+    const onDark = await dialog.evaluate(element => {
+      const probe = element.ownerDocument.createElement('span');
+      probe.style.color = 'var(--color-on-dark)';
+      element.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    });
+    for (const name of ['Close', 'Previous', 'Next']) {
+      const icon = await dialog
+        .getByRole('button', {name})
+        .evaluate(
+          element =>
+            getComputedStyle(element.querySelector('svg') ?? element).color,
+        );
+      expect(icon, name).toBe(onDark);
+    }
+    const counter = await dialog
+      .getByText('1 / 4')
+      .evaluate(element => getComputedStyle(element).color);
+    expect(counter).toBe(onDark);
+  });
+}
 
 for (const [photo, fill] of [
   ['mid-grey', '#7f7f7f'],

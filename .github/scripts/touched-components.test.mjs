@@ -155,6 +155,44 @@ describe('touched scope', () => {
     expect(report.componentCount).toBe(1);
   });
 
+  it("gives a chart part its chart's audit result", () => {
+    const scope = resolveTouchedScope({
+      unresolvedComponentSources: ['lab/Sankey'],
+    });
+    const a11yReport = {
+      auditedStories: [
+        {owner: 'lab/SankeyChart', storyId: 'lab-sankeychart--default'},
+      ],
+      components: {
+        SankeyChart: {
+          storiesAudited: 1,
+          violations: [],
+          storyDetails: [
+            {
+              story: 'Default',
+              storyId: 'lab-sankeychart--default',
+              violations: [{id: 'svg-img-alt', impact: 'serious', nodes: [{}]}],
+            },
+          ],
+        },
+      },
+    };
+    const report = buildTouchedReport({
+      headSha: 'a'.repeat(40),
+      scope,
+      verdict: null,
+      a11yReport,
+      a11yBaseline: {},
+      rtlReports: [],
+    });
+    const byKey = Object.fromEntries(
+      report.components.map(component => [component.key, component]),
+    );
+    // The part's row reads the chart's audit, not not-run.
+    expect(byKey['lab/SankeyLink'].results.a11y).toBe('fail');
+    expect(byKey['lab/SankeyLink'].detail).toContain('svg-img-alt');
+  });
+
   it('compares only visual components that have an accepted baseline shot', () => {
     const scope = withVisualBaseline(
       resolveTouchedScope({

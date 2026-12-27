@@ -35,11 +35,18 @@ const SCHEMA_RE = /schema\/([\w-]+)\/([\w.-]+)\.json$/;
  */
 export function parseSchema(schema: unknown): SchemaResult {
   if (schema === undefined || schema === null) {
-    return {ok: false, error: 'Spec is missing a $schema field. Add "$schema": "https://vega.github.io/schema/vega/v5.json" or the vega-lite equivalent.'};
+    return {
+      ok: false,
+      error:
+        'Spec is missing a $schema field. Add "$schema": "https://vega.github.io/schema/vega/v5.json" or the vega-lite equivalent.',
+    };
   }
 
   if (typeof schema !== 'string') {
-    return {ok: false, error: `$schema must be a string, got ${typeof schema}.`};
+    return {
+      ok: false,
+      error: `$schema must be a string, got ${typeof schema}.`,
+    };
   }
 
   const match = SCHEMA_RE.exec(schema);

@@ -3105,10 +3105,10 @@ describe('knowledge validation', () => {
     fs.mkdirSync(directory);
     fs.writeFileSync(
       recordPath(path.join(directory, 'Button.spec.md')),
-      componentRecord({template_version: '8'}),
+      componentRecord({template_version: '9'}),
     );
     expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(
-      /template_version 8 is newer than 7/,
+      /template_version 9 is newer than 8/,
     );
   });
 

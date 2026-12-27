@@ -322,6 +322,78 @@ describe('Text custom types', () => {
       'secondary',
     );
   });
+
+  it('gives a custom type the size, line height and weight of body', () => {
+    render(
+      <>
+        <Text type={'hero' as TextType}>Custom</Text>
+        <Text type="body">Body</Text>
+        <Text type="large">Large</Text>
+      </>,
+    );
+    const typography = (text: string) => {
+      const {fontSize, lineHeight, fontWeight} = getComputedStyle(
+        screen.getByText(text),
+      );
+      return {fontSize, lineHeight, fontWeight};
+    };
+    expect(typography('Custom')).toEqual(typography('Body'));
+    expect(typography('Large')).not.toEqual(typography('Body'));
+  });
+});
+
+describe('Text element semantics and passthrough', () => {
+  it('adds no role, so the element keeps the semantics of its tag', () => {
+    render(
+      <>
+        <Text>Inline</Text>
+        <Text as="p">Paragraph</Text>
+        <Text as="div">Block</Text>
+        <Text as="label">Caption</Text>
+      </>,
+    );
+    for (const text of ['Inline', 'Paragraph', 'Block', 'Caption']) {
+      expect(screen.getByText(text)).not.toHaveAttribute('role');
+    }
+    expect(screen.getByRole('paragraph')).toHaveTextContent('Paragraph');
+  });
+
+  it('passes DOM, ARIA and event props to the element', async () => {
+    const onClick = vi.fn();
+    render(
+      <Text id="note" dir="rtl" aria-label="Note" onClick={onClick}>
+        Bonjour
+      </Text>,
+    );
+    const element = screen.getByText('Bonjour');
+    expect(element).toHaveAttribute('id', 'note');
+    expect(element).toHaveAttribute('dir', 'rtl');
+    expect(element).toHaveAttribute('aria-label', 'Note');
+    await userEvent.click(element);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its own target beside a caller className and style', () => {
+    render(
+      <Text className="caller" style={{color: 'rgb(1, 2, 3)'}}>
+        Styled
+      </Text>,
+    );
+    const element = screen.getByText('Styled');
+    expect(element).toHaveClass('astryx-text', 'caller');
+    expect(element.style.color).toBe('rgb(1, 2, 3)');
+  });
+
+  it('applies the line clamp after a caller style', () => {
+    render(
+      <Text maxLines={2} style={{WebkitLineClamp: 5, color: 'rgb(1, 2, 3)'}}>
+        Clamped
+      </Text>,
+    );
+    const element = screen.getByText('Clamped');
+    expect(element.style.webkitLineClamp).toBe('2');
+    expect(element.style.color).toBe('rgb(1, 2, 3)');
+  });
 });
 
 describe('Text custom colors', () => {

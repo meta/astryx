@@ -35,6 +35,7 @@ const SAMPLES = 100;
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
 const SIZES = [1000, 10000, 100000];
+const round = (ms: number) => Math.round(ms * 100) / 100;
 let fixture: Awaited<ReturnType<typeof startRowFixture>>;
 test.beforeAll(async () => {
   fixture = await startRowFixture(test.info().parallelIndex);
@@ -96,7 +97,9 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         }));
         const changed: number[] = [],
           noop: number[] = [];
-        await page.evaluate(() => window.__rowRelease.startRangeProbe());
+        await page.evaluate(() =>
+          window.__rowRelease.startRangeProbe({includesLayout: true}),
+        );
         let noOpCells = 0,
           scrollIdentity = 0,
           maxMountedRows = 0,
@@ -312,7 +315,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     limitations: [
       'The timing proof owns its contract shard; other shards retain parallel workers.',
       'Cadence records 1800 intervals over 200 row pitches in both directions; every scheduling gap enters the unchanged 1% missed-frame bound.',
-      'Range-plus-commit spans run from the viewport scroll event to the end of the React commit that it causes, including layout effects; they exclude style, layout and paint after the commit.',
+      'Range-plus-commit spans run from the viewport scroll event to the end of the style and layout of the React commit that it causes, including layout effects; they exclude paint.',
       'TaskDuration is an inclusive main-thread work bound for each scroll step and its frames, not a compositor/GPU measurement.',
       'Before the final heap sample, one click on the empty root releases the last event target that React DOM keeps; without it one scrolled viewport stays reachable through React DOM until the next event.',
       'Frame intervals report Chromium requestAnimationFrame cadence at 60 Hz, not assistive-technology speech.',
@@ -333,6 +336,17 @@ test('records release timing, bounded work and controlled-GC lifetime without re
   });
   for (const result of results) {
     const label = `${result.count}/${result.combination}`;
+    const core = results.find(
+      other => other.count === result.count && other.combination === 'core',
+    );
+    const {p50, p95} = result.rangeCommitMs;
+    const increment =
+      result.combination === 'supported' && core != null
+        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}`
+        : '';
+    process.stdout.write(
+      `${label} rangeCommitMs p50 ${round(p50)}, p95 ${round(p95)}${increment}\n`,
+    );
     expect
       .soft(result.rangeCommitSamples, `${label} range-plus-commit samples`)
       .toBeGreaterThanOrEqual(SAMPLES * 0.9);
@@ -417,9 +431,6 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       .soft(result.final.jsEventListeners, `${label} retained listeners`)
       .toBeLessThanOrEqual(result.baseline.jsEventListeners);
     if (result.combination === 'supported') {
-      const core = results.find(
-        other => other.count === result.count && other.combination === 'core',
-      );
       if (core == null) {
         throw new Error(`No core result at ${result.count} rows`);
       }

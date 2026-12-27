@@ -9,7 +9,7 @@
  * @output Frame evidence that the collapse's copy of the expanded rail paints at
  *   the rail's own level (a later positioned sibling covers it, as it would
  *   the rail), that the motion's frames are unchanged, and that Reduce Motion
- *   stays instant
+ *   cross-fades on every pointer
  * @position Real-engine proof for component:SideNav FR6; jsdom cannot paint
  */
 
@@ -127,7 +127,7 @@ test("the leaving copy paints at the rail's level: a later positioned sibling co
   expect(zIndexes.every(z => z === '')).toBe(true);
 });
 
-test('the collapse keeps its frames and timing, and Reduce Motion stays instant', async ({
+test('the collapse keeps its frames and timing, and Reduce Motion only cross-fades', async ({
   page,
 }) => {
   await mount(page);
@@ -155,5 +155,30 @@ test('the collapse keeps its frames and timing, and Reduce Motion stays instant'
   await page.emulateMedia({reducedMotion: 'reduce'});
   await mount(page);
   await page.getByRole('button', {name: /collapse/i}).click();
-  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  // Whatever runs changes opacity only, in 200 ms or less.
+  const reduced = await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(animation => !(animation instanceof CSSTransition))
+      .map(animation => ({
+        keys: (animation.effect as KeyframeEffect)
+          .getKeyframes()
+          .flatMap(frame => Object.keys(frame))
+          .filter(
+            key =>
+              !['offset', 'computedOffset', 'easing', 'composite'].includes(
+                key,
+              ),
+          ),
+        ms: Number(animation.effect?.getComputedTiming().duration),
+      })),
+  );
+  expect(reduced.length).toBeGreaterThan(0);
+  for (const {keys, ms} of reduced) {
+    expect(
+      keys.every(key => key === 'opacity'),
+      String(keys),
+    ).toBe(true);
+    expect(ms).toBeLessThanOrEqual(200);
+  }
 });

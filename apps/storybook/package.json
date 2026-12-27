@@ -25,7 +25,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
-    "unplugin": "^3.7.0",
+    "unplugin": "^3.8.0",
     "vega": "^6.4.2",
     "vega-datasets": "^3.3.1",
     "vega-lite": "^6.5.0"
@@ -34,7 +34,6 @@
     "@astryxdesign/build": "*",
     "@heroicons/react": "^2.2.0",
     "@lexical/extension": "^0.52.0",
-    "@lexical/headless": "^0.52.0",
     "@lexical/markdown": "^0.52.0",
     "@lexical/react": "^0.52.0",
     "@lexical/table": "^0.52.0",

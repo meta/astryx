@@ -17,10 +17,13 @@
 // row. The menu is the outermost new view around that row, below a host that is always there (a LayerProvider's layer
 // host); a drilled-in sub-menu's rows replace its rows inside it, and a flyout sub-menu the focus enters counts as part
 // of it. When the menu closes and the focus was still in it (the window then has no focus, or gives it to its first
-// focusable view), the control the key opened it from takes the focus back, if it is still on screen. Focus that a
-// person moved out of the open menu stays where they put it, and the menu then closes without taking it back. Touch mode is left alone. Back closes the menu through the
-// back path the menu already listens to, and so does Escape where Escape reaches that path: in the generated shell's
-// activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window (AstryxDialogBack).
+// focusable view), the control the key opened it from takes the focus back, if it is still on screen. The window's own
+// first pick, as the menu's focused row leaves with the focus, is blocked: the window keeps no focus until then, so no
+// other view (a list's first row, whose focus scrolls the list) takes it on the way. Focus that a person moved out of
+// the open menu stays where they put it, and the menu then closes without taking it back. Touch mode is left alone.
+// Back closes the menu through the back path the menu already listens to, and so does Escape where Escape reaches that
+// path: in the generated shell's activity (AstryxDialogBack.MainWindowEscape) and in a Modal's window
+// (AstryxDialogBack).
 //
 // Keys inside the open menu: the menu is a layer in the screen's window, so the window's focus search from its end rows
 // finds the screen under it. Up and Down stay in the focused row's level: Up on its first row goes to its last row,
@@ -37,6 +40,8 @@
 // evidence only.
 package org.astryx.platform.focus
 
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.KeyEvent
@@ -264,7 +269,7 @@ internal object ContextMenuKey {
       private var before: Set<View>?,
       /** The view groups in the window before the key (dropped once the menu's layer is known). */
       private var groupsBefore: Set<View>?,
-  ) : Choreographer.FrameCallback, ViewTreeObserver.OnGlobalFocusChangeListener {
+  ) : Choreographer.FrameCallback, ViewTreeObserver.OnGlobalFocusChangeListener, View.OnAttachStateChangeListener {
     private val deadline = SystemClock.uptimeMillis() + MENU_WAIT_MS
     /**
      * The menu's layers: the outermost new view around its first row (a drilled-in sub-menu's rows replace that row
@@ -308,7 +313,7 @@ internal object ContextMenuKey {
       hostBefore = host?.let { h -> (0 until h.childCount).map { h.getChildAt(it) }.filterTo(identitySet()) { it !== layer } }.orEmpty()
       drop()
       if (!first.requestFocus()) return
-      lastInMenu = WeakReference(first)
+      inMenu(first)
       root.viewTreeObserver.addOnGlobalFocusChangeListener(this)
       openMenus[root] = WeakReference(this)
     }
@@ -426,7 +431,52 @@ internal object ContextMenuKey {
       return if (direction == View.FOCUS_DOWN || direction == View.FOCUS_FORWARD) rows.firstOrNull() else rows.lastOrNull()
     }
 
+    /** The window root's own descendant focusability while a leaving layer's fallback is blocked; null if none is. */
+    private var blockedFocusability: Int? = null
+
+    /** The menu's row with the focus, watched for leaving the window (a closing menu removes its rows first). */
+    private var watchedRow: View? = null
+
+    private fun inMenu(row: View) {
+      lastInMenu = WeakReference(row)
+      if (watchedRow === row) return
+      watchedRow?.removeOnAttachStateChangeListener(this)
+      row.addOnAttachStateChangeListener(this)
+      watchedRow = row
+    }
+
+    override fun onViewAttachedToWindow(view: View) = Unit
+
+    /**
+     * The menu's focused row leaves the window (its menu or its level closes) while it holds the focus. Android then gives the focus to the window's first
+     * focusable view, before this hand-off hears of it: often a row of a list, whose focus scrolls the list and tells
+     * its owner a row was focused (a chat list stopped following and moved). So that first pick is blocked: the window
+     * keeps no focus until the hand-off gives it back (to the row a sub-menu opened from, or to the control).
+     */
+    override fun onViewDetachedFromWindow(view: View) {
+      val root = window.get() as? ViewGroup ?: return
+      if (view !== watchedRow || view.isInTouchMode) return
+      val focus = root.findFocus()
+      if (focus != null && focus !== view) return
+      if (blockedFocusability == null) {
+        blockedFocusability = root.descendantFocusability
+        root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        // Released by the focus-cleared event that follows; this is the backstop for any path without one (the window
+        // itself going away). On the main looper, not the root: a detached root runs no posted work.
+        mainHandler.post { unblockFallback() }
+      }
+    }
+
+    private fun unblockFallback() {
+      val before = blockedFocusability ?: return
+      blockedFocusability = null
+      (window.get() as? ViewGroup)?.descendantFocusability = before
+    }
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     override fun onGlobalFocusChanged(oldFocus: View?, newFocus: View?) {
+      unblockFallback()
       if (layers.isEmpty()) return
       // The menu closed while the focus was outside it (no focus change then): this hand-off ends here, before a later
       // surface in the same host could be taken for it.
@@ -440,7 +490,7 @@ internal object ContextMenuKey {
           // Into a flyout sub-menu (another layer) from a row: that row takes the focus back when the flyout goes.
           val from = oldFocus ?: lastInMenu?.get()
           if (from != null && layers.firstOrNull { isInside(from, it) }.let { it != null && it !== into }) openedFrom.add(WeakReference(from))
-          lastInMenu = WeakReference(newFocus)
+          inMenu(newFocus)
           movedOut = false
           return
         }
@@ -458,6 +508,8 @@ internal object ContextMenuKey {
         // then only scroll containers are left, so the trigger takes it.
         if (last != null && last.isAttachedToWindow && !last.isShown) openedFrom.add(WeakReference(last))
         root?.post {
+          // A Tab's close may have closed the whole menu, and given the focus back, before this runs.
+          if (ended) return@post
           val row = nextRow()
           if (row == null || !row.requestFocus()) {
             stop(window.get())
@@ -502,7 +554,14 @@ internal object ContextMenuKey {
       return layers.asReversed().filter { shown(it) }.firstNotNullOfOrNull { firstShownRow(it) }
     }
 
+    /** Whether this hand-off has ended (the menu closed and the focus went back, or was left where the person put it). */
+    private var ended = false
+
     private fun stop(root: View?) {
+      ended = true
+      watchedRow?.removeOnAttachStateChangeListener(this)
+      watchedRow = null
+      unblockFallback()
       root?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalFocusChangeListener(this)
       (root ?: window.get())?.let { if (openMenus[it]?.get() === this) openMenus.remove(it) }
       layers.clear()

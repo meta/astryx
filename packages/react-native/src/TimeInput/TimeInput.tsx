@@ -7,8 +7,8 @@
  *   statusVariant, isDisabled + disabledMessage, isLoading, hasClear; id/isHidden on the control; ref → InputHandle
  *   presentation (+ core's legacy nativePicker), pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
- *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker's compact time pill, Android's Material
- *   time picker opened from the Astryx field) or the typed field: a bordered box with the clock glyph, an RN TextInput
+ *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker in a native sheet, Android's Material
+ *   time picker; both opened from the Astryx field) or the typed field: a bordered box with the clock glyph, an RN TextInput
  *   (numbers-and-punctuation keyboard) and the clear button
  * @position forms and scheduling flows; inside an InputGroup it joins the group's border (always the typed field)
  * RN/system control: React Native core has no OS time picker; the native one comes from the engine set

@@ -44,6 +44,7 @@ import type {ISODateString} from '../utils';
 import {InputGroup} from '../InputGroup';
 import {InternationalizationProvider} from '../i18n';
 import {DateInput} from './DateInput';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {
   toMonthIndex,
   monthIndexOf,
@@ -371,6 +372,77 @@ describe('DateInput — open-sheet disablement', () => {
       expect(onChange).toHaveBeenCalledExactlyOnceWith(undefined);
       expect(changeAction).toHaveBeenCalledExactlyOnceWith(undefined);
       expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+});
+
+describe('DateInput — the whole control box opens the sheet', () => {
+  /** The bordered box around the input and calendar button. */
+  const controlBox = (): HTMLElement => field().parentElement as HTMLElement;
+
+  it('opens from a press on the box itself, outside the input and the button', () => {
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" />);
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  it('keeps the clear button its own: a press clears and opens nothing', () => {
+    const onChange = vi.fn();
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" hasClear onChange={onChange} />);
+      fireEvent.click(screen.getByRole('button', {name: /Clear/}));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(undefined);
+      expect(field()).toHaveAttribute('aria-expanded', 'false');
+    });
+  });
+
+  it('opens from a press on a non-interactive part of the box, inside a dialog too', () => {
+    withLayout(() => {
+      render(
+        <dialog open>
+          <Controlled
+            initial="2026-02-21"
+            status={{type: 'error', message: 'Pick a date'}}
+          />
+        </dialog>,
+      );
+      // A part of the box that is not the input or a button, such as the
+      // status glyph.
+      const part = Array.from(controlBox().querySelectorAll('*')).find(
+        el =>
+          el !== field() &&
+          el.closest('button') == null &&
+          el.querySelector('input, button') == null,
+      );
+      expect(part).toBeDefined();
+      fireEvent.pointerDown(part as Element);
+      fireEvent.click(part as Element);
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+    });
+  });
+
+  it('opens from a press on the box inside a ClickableCard without running the card', () => {
+    const onCardClick = vi.fn();
+    withLayout(() => {
+      render(
+        <ClickableCard onClick={onCardClick} label="Trip">
+          <Controlled initial="2026-02-21" />
+        </ClickableCard>,
+      );
+      fireEvent.pointerDown(controlBox());
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+      expect(onCardClick).not.toHaveBeenCalled();
+    });
+  });
+
+  it('opens nothing from the box of a disabled field', () => {
+    withLayout(() => {
+      render(<Controlled initial="2026-02-21" isDisabled />);
+      fireEvent.click(controlBox());
+      expect(field()).toHaveAttribute('aria-expanded', 'false');
     });
   });
 });

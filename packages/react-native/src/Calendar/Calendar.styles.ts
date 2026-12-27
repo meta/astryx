@@ -84,12 +84,23 @@ export const useCalendarStyles = createStyles(a => {
     monthSingleWeekNumbers: {
       minWidth: DAYS_PER_WEEK * column + MIN_TOUCH_TARGET * WEEK_NUMBER_COLUMN,
     },
+    /**
+     * As tall as a month arrow (core's `size.elementMd` header). The arrows reach the touch floor through their own hit
+     * slop. A touch area never reaches past a clipping parent, so where nothing sits above the row inside one,
+     * `headerSlopInset` keeps that room.
+     */
     header: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH_TARGET,
+      minHeight: a.scaled(a.tokens.size.elementMd),
       gap: sp.s2,
       marginBottom: sp.s2,
+    },
+    /** The arrows' top hit slop, as room above the header row (none once the text-scaled arrow meets the floor). */
+    headerSlopInset: {
+      paddingTop: Math.ceil(
+        Math.max(0, MIN_TOUCH_TARGET - a.scaled(a.tokens.size.elementMd)) / 2,
+      ),
     },
     title: {
       ...textStyle(a, 'label'),
@@ -108,12 +119,15 @@ export const useCalendarStyles = createStyles(a => {
     /** Holds the place of a month arrow (an IconButton `md` square) so every title is centred over its own grid. */
     navSpacer: {width: a.scaled(a.tokens.size.elementMd)},
     row: {flexDirection: 'row', alignItems: 'stretch'},
-    /** Core monthGridStyles.dayName: `size.elementMd` + `space.s1` tall, the extra step as bottom padding. */
+    /**
+     * Core monthGridStyles.dayName: `size.elementMd` + `space.s1` tall, the extra step as bottom padding. The minimum
+     * does not grow with the text size, because the heads are not press targets. Larger words still grow the row.
+     */
     weekdayCell: {
       flexGrow: 1,
       flexBasis: 0,
       minWidth: MIN_TOUCH_TARGET,
-      minHeight: a.scaled(a.tokens.size.elementMd) + sp.s1,
+      minHeight: a.tokens.size.elementMd + sp.s1,
       alignItems: 'center',
       justifyContent: 'center',
       paddingBottom: sp.s1,

@@ -35,10 +35,13 @@ const styles = stylex.create({
   base: {
     flexShrink: 0,
   },
+  // The 8px square sits in the same 10px box as the line key, so labels in
+  // one legend start at the same offset. The fallback is the token's Core
+  // value, for a theme that does not define it.
   square: {
     width: 8,
     height: 8,
-    borderRadius: 2,
+    borderRadius: 'var(--radius-data-key, 2px)',
     marginInline: 1,
   },
   line: {

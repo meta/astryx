@@ -452,7 +452,8 @@ for (const item of cases) {
       .filter(row => row.checked === 'true')
       .map(row => row.name);
     const active = expectedActive(item);
-    const markerSize = item.size === 'sm' ? 'sm' : 'md';
+    // The marker is the sm indicator at every menu size.
+    const markerSize = 'sm';
     const checks = {
       build: storybookSha === checkoutSha,
       noPageErrors: pageErrors.length === 0,

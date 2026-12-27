@@ -62,13 +62,11 @@ export function DimensionTable({byPrompt}: DimensionTableProps) {
       header: 'Prompt',
       renderCell: row => <Text type="body">{row.promptId}</Text>,
     },
-    ...ALL_DIMENSIONS.map(
-      (dim): TableColumn<RowData> => ({
-        key: dim,
-        header: DIMENSION_LABELS[dim],
-        renderCell: row => <ScoreCell score={row[dim] as number} />,
-      }),
-    ),
+    ...ALL_DIMENSIONS.map((dim): TableColumn<RowData> => ({
+      key: dim,
+      header: DIMENSION_LABELS[dim],
+      renderCell: row => <ScoreCell score={row[dim] as number} />,
+    })),
     {
       key: 'overall',
       header: 'Overall',

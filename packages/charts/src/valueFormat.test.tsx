@@ -407,16 +407,12 @@ describe('value formats in the tooltip', () => {
   });
 
   it('formats no heading for a custom render, which still gets row text', () => {
-    const formatX = vi.fn<ChartValueFormat>(() => {
-      throw new Error('x format failed');
-    });
+    const formatX = vi.fn<ChartValueFormat>(value => `x ${String(value)}`);
     const renderRows = vi.fn((xValue: unknown, rows: TooltipSeriesValue[]) => (
       <span>
         {String(xValue)}: {rows.map(row => row.formattedValue).join(', ')}
       </span>
     ));
-    // 101 cells: Chart omits the data table, so only the tooltip could call
-    // the x format.
     const rows = Array.from({length: 101}, (_, i) => ({month: `m${i}`, v: i}));
     render(
       <Chart
@@ -429,7 +425,9 @@ describe('value formats in the tooltip', () => {
       </Chart>,
     );
     reportWidth(600);
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    // The data summary formats its places when it renders; the hover alone
+    // must call the x format no more.
+    formatX.mockClear();
     hover(3);
     expect(formatX).not.toHaveBeenCalled();
     expect(card().textContent).toBe('m3: #3');
@@ -506,7 +504,7 @@ describe('value formats in the hidden data table', () => {
     ]);
   });
 
-  it('keeps the 100-cell limit and calls no format without a table', () => {
+  it('keeps the 100-cell limit, and above it formats only the extremes', () => {
     const format = vi.fn<ChartValueFormat>(value => `#${String(value)}`);
     const rows = (count: number) =>
       Array.from({length: count}, (_, i) => ({month: `m${i}`, a: i, b: i}));
@@ -527,7 +525,9 @@ describe('value formats in the hidden data table', () => {
     render(<Chart data={rows(51)} xKey="month" series={series()} />);
     reportWidth(600);
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(format).not.toHaveBeenCalled();
+    // The summary reads each column's lowest and highest value, 0 and 50, and
+    // formats nothing else.
+    expect(format.mock.calls.map(([value]) => value)).toEqual([0, 50, 0, 50]);
   });
 });
 

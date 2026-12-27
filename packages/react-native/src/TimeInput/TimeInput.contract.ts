@@ -12,7 +12,7 @@
 // diverges from upstream:
 //   presentation (library default (drawn defaults): Astryx draws unless a theme (`native.presentation`, iOS Default) or the provider's `nativePresentation` opts in to native, so an omitted presentation is 'adaptive-bottom-sheet', not core's 'adaptive-native')
 //   nativePicker (core's legacy alias: unset has no value of its own (presentation decides: the library default, a theme's or the provider's opt-in), so the contract drops core's documented 'touch' default)
-//   pickerStyle (RN, iOS only: UIDatePicker style for the native presentation (compact pill, or wheels / inline in a native sheet); core has no prop for it and `presentation` is not overloaded)
+//   pickerStyle (RN, iOS only: which UIDatePicker the native presentation opens from the Astryx field (the wheels or a time list, in a native sheet); core has no prop for it and `presentation` is not overloaded)
 // library additions (core does not document them; offered on iOS and Android): pickerStyle
 // type overrides:
 //   value (doc type replaced by `string`, DECISIONS A5)
@@ -78,7 +78,7 @@ export interface TimeInputCoreProps extends AstryxSharedBaseProps {
   statusVariant?: 'attached' | 'detached' | 'tooltip';
   /** Tooltip text rendered as an info icon at the end of the label row. */
   labelTooltip?: string;
-  /** iOS only (ignored on Android): how the native picker (presentation 'native', or 'adaptive-native' with the platform host) draws. 'compact' (default) is UIDatePicker's system pill in the field row; 'inline' (a calendar, or a time list) and 'wheels' show a pill that opens that picker in a native sheet with Cancel and Done. An empty value always shows a placeholder pill that opens the full picker in the sheet (UIDatePicker cannot be empty). */
+  /** iOS only (ignored on Android): which UIDatePicker the native presentation (presentation 'native', or 'adaptive-native' with the platform host) opens. The Astryx field opens it in a native sheet with Cancel and Done: 'compact' (default) the inline calendar for a date or a date and time and the wheels for a time; 'inline' the inline calendar, or a time list for a time; 'wheels' the wheels. The field never shows the system's compact pill. */
   pickerStyle?: 'compact' | 'inline' | 'wheels';
 }
 

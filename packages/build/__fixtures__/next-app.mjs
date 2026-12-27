@@ -66,7 +66,6 @@ const DEPENDENCIES = {
     ...[
       'code',
       'extension',
-      'headless',
       'html',
       'link',
       'list',

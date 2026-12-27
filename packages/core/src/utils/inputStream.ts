@@ -8,7 +8,9 @@
  *   pointer's type; getLastMousePoint, the latest mouse point; getDownPresses,
  *   each finger and pen press that is down; getTouches, the fingers on the
  *   screen and how many touches started. holdMouseMoves and isMouseMove: a
- *   still mouse's repeated point told from a move.
+ *   still mouse's repeated point told from a move. isContextRequestKey and
+ *   MENU_ECHO_MS: the keys that request a context menu, and how long the
+ *   browser's own `contextmenu` event after them is their echo.
  * @position The one entry for document-wide input listeners in core: one
  *   native listener per event type on the window's capture phase, shared by
  *   every subscriber
@@ -67,15 +69,8 @@ export interface InputSubscriptionOptions {
   readonly first?: boolean;
 }
 
-/**
- * The events a window's capture phase sees: its own, the document's, and an
- * element's `content-visibility` render-state change, which no DOM event map
- * lists.
- */
-export type InputEventMap = WindowEventMap &
-  DocumentEventMap & {
-    contentvisibilityautostatechange: ContentVisibilityAutoStateChangeEvent;
-  };
+/** The events a window's capture phase sees: its own, and the document's. */
+export type InputEventMap = WindowEventMap & DocumentEventMap;
 
 /**
  * Registered, so a swizzled copy's subscribers join the package's window
@@ -193,7 +188,9 @@ export function isMouseMove(event: MouseEvent): boolean {
   const before = event.isTrusted
     ? mouseMoves.get(event.view ?? window)?.before
     : undefined;
-  return before?.x !== event.clientX || before.y !== event.clientY;
+  return (
+    before == null || before.x !== event.clientX || before.y !== event.clientY
+  );
 }
 
 /**
@@ -317,7 +314,12 @@ function register(view: Window, type: string, channel: Channel): void {
 
 function dispatch(view: Window, channel: Channel, event: Event): void {
   // Recorded before any subscriber runs, so each reads the pointer at hand.
-  const {pointerType, clientX, clientY} = event as Partial<PointerEvent>;
+  // Only the pointer events are recorded. A click also carries a pointer
+  // type, but WebKit gives the click of a finger's tap the type "mouse".
+  const isPointerEvent = event.type.startsWith('pointer');
+  const {pointerType, clientX, clientY} = isPointerEvent
+    ? (event as Partial<PointerEvent>)
+    : {};
   if (typeof pointerType === 'string' && pointerType !== '') {
     lastPointerTypes.set(view, pointerType);
   }
@@ -416,4 +418,18 @@ function report(error: unknown): void {
   queueMicrotask(() => {
     throw error;
   });
+}
+
+/**
+ * How long after a request key's last keydown, or a pen's lift, the browser's
+ * own context menu event is that input's echo, ms.
+ */
+export const MENU_ECHO_MS = 500;
+
+/** Whether a keydown is Shift+F10 or the context-menu key. */
+export function isContextRequestKey(key: {
+  readonly key: string;
+  readonly shiftKey: boolean;
+}): boolean {
+  return (key.key === 'F10' && key.shiftKey) || key.key === 'ContextMenu';
 }

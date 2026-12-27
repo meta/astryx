@@ -34,6 +34,7 @@ import {
 } from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
+  remountStory,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
@@ -67,9 +68,14 @@ function subjectFor(page: Page): Locator {
 async function mountState(
   page: Page,
   state: TextInputBindingRow,
+  {remount = false}: {remount?: boolean} = {},
 ): Promise<void> {
-  await page.goto(storyUrl(state.storyId), {waitUntil: 'load'});
-  await holdMotionStill(page);
+  if (remount) {
+    await remountStory(page, state.storyId);
+  } else {
+    await page.goto(storyUrl(state.storyId), {waitUntil: 'load'});
+    await holdMotionStill(page);
+  }
   await subjectFor(page).waitFor({state: 'attached'});
 }
 
@@ -78,6 +84,8 @@ async function runState(
   cdp: CDPSession,
   state: TextInputBindingRow,
 ): Promise<BindingResult> {
+  // One page load per state; each later check gets a fresh mount of the story.
+  let loaded = false;
   return checkAccessibilitySpec({
     spec: TEXT_INPUT_PATTERN,
     binding: state.binding,
@@ -85,7 +93,8 @@ async function runState(
     facts: state.facts,
     knownFailures: TEXT_INPUT_KNOWN_FAILURES,
     mount: async () => {
-      await mountState(page, state);
+      await mountState(page, state, {remount: loaded});
+      loaded = true;
       return createChromiumHarness({page, subject: subjectFor(page), cdp});
     },
   });

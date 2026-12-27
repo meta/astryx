@@ -10,4 +10,6 @@ export const DATE_TOGGLE_ICON = 'calendar' as const;
 
 export const useDateInputStyles = createStyles(() => ({
   grouped: {flexGrow: 1, flexShrink: 1, minWidth: 0, alignSelf: 'stretch'},
+  /** The popover form's calendar toggle: centred in the field row like the bare toggle (Popover's wrapper hugs the top). */
+  popoverToggle: {alignSelf: 'center'},
 }));

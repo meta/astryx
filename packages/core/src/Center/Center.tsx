@@ -24,6 +24,7 @@ import {
   paddingBlockStartStyles,
   paddingBlockEndStyles,
 } from '../Layout/padding.stylex';
+import {paddedEdgeReset} from '../Layout/paddedEdgeReset.stylex';
 import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 
@@ -222,6 +223,10 @@ export function Center({
         paddingBlockStartStyles[resolvedPaddingBlockStart],
       resolvedPaddingBlockEnd != null &&
         paddingBlockEndStyles[resolvedPaddingBlockEnd],
+      (resolvedPaddingInlineStart ?? 0) !== 0 && paddedEdgeReset.inlineStart,
+      (resolvedPaddingInlineEnd ?? 0) !== 0 && paddedEdgeReset.inlineEnd,
+      (resolvedPaddingBlockStart ?? 0) !== 0 && paddedEdgeReset.blockStart,
+      (resolvedPaddingBlockEnd ?? 0) !== 0 && paddedEdgeReset.blockEnd,
       xstyle,
     ),
     className,

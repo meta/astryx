@@ -162,14 +162,17 @@ clicks.
   nothing.
 - **FR10 — Caret keys stay in the input.** In the `labelField` input, ← and →,
   Home and End, and ↑ and ↓ between lines move the caret. ↑ with the caret at
-  the very start returns focus to the member's control and changes nothing.
+  the very start returns focus to the member's control and changes nothing. An
+  email field reports no caret, so there ↑ returns focus only while the field
+  is empty.
   Tab moves on in DOM order, to a card's `children` controls, a later member's
   controls, or past the group or the standalone card, and Shift+Tab returns to
   the member's control.
 - **FR11 — The member's control reads what was typed.** The member's radio or
   checkbox is described by its input's text, so moving onto a radio member
   reads "Something else, radio button, checked, 4 of 4, Use Pulsar", and onto a
-  checkbox card "Something else, checkbox, checked, Use Pulsar".
+  checkbox card "Something else, checkbox, checked, Use Pulsar". A password
+  field's text never describes the control.
 - **FR12 — Both submit.** A picked or checked, enabled member's value submits
   under the group's form name (`component:RadioList` FR2's `htmlName`,
   `component:SelectableCard` FR1). An enabled member's input submits its text

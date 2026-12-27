@@ -6,7 +6,7 @@
  * import from one place. Each leaf is also importable directly. `theme` has real
  * subcommands, so there is no flag dispatch here. The build, add, eject and
  * targets leaves load on their first call, so a read that resolves only the
- * recorded theme (clients/cli/lib/resolve-theme.mjs) does not load them.
+ * recorded theme (api/component/_theme.mjs) does not load them.
  */
 
 export {importSpecifier} from './build/import-specifier.mjs';
