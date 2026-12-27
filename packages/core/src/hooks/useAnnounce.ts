@@ -535,9 +535,11 @@ export function modalRegion(
 /**
  * The dialog's own live region for one urgency, created empty on first use
  * and kept as a direct child of the dialog so it survives the dialog's
- * content re-rendering.
+ * content re-rendering. A caller that announces in the dialog at once, such
+ * as on its first key move, creates the region when the dialog mounts:
+ * iOS VoiceOver can miss text written into a live region it has not seen.
  */
-function ensureModalRegion(
+export function ensureModalRegion(
   dialog: HTMLDialogElement,
   politeness: AnnouncePoliteness,
 ): HTMLElement {

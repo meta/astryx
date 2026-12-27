@@ -4,7 +4,8 @@
 /**
  * @file CommandPalette.tsx
  * @input Uses React, Dialog, Layout, CommandPaletteContext, SearchSource,
- *   useCombobox, useAnnounce, useAnnounceRenderedText
+ *   useComboboxInternal and useActiveOptionAnnouncement (Selector/hooks),
+ *   useAnnounce, ensureModalRegion, useAnnounceRenderedText
  * @output Exports CommandPalette root component and props
  * @position Core root component; dialog shell with searchSource-driven items
  *
@@ -27,7 +28,13 @@ import {
 import {Dialog} from '../Dialog';
 import {Layout, LayoutHeader, LayoutContent, LayoutFooter} from '../Layout';
 import type {SearchSource, SearchableItem} from '../Typeahead';
-import {useCombobox} from '../Selector';
+import {
+  announcesActiveOption,
+  useActiveOptionAnnouncement,
+  useComboboxInternal,
+} from '../Selector/hooks';
+import {ensureModalRegion} from '../hooks/useAnnounce';
+import {mergeRefs} from '../utils/mergeRefs';
 import type {SelectorOptionData} from '../Selector';
 import {CommandPaletteContext} from './CommandPaletteContext';
 import {BusyStartSettleContext} from './busyStartSettle';
@@ -458,18 +465,45 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
   // We treat the palette as always "open" from the combobox's perspective
   // (since the dialog itself handles open/close), and use onClose as a no-op
   // for the combobox — the palette's own close is handled by handleClose.
-  const combobox = useCombobox({
+  // On iOS each move by a key also names the active command politely: iOS
+  // VoiceOver does not follow aria-activedescendant.
+  const isSelectedItem = useCallback(
+    (item: SelectorOptionData) => item.value === value,
+    [value],
+  );
+  const onKeyboardHighlight = useActiveOptionAnnouncement(
     selectableItems,
-    value,
-    isOpen: true, // Always "open" from combobox POV — the dialog handles visibility
-    onOpen: () => {}, // Dialog handles open
-    onClose: () => {}, // We handle close via handleClose
-    onSelect: (itemValue: string) => {
-      selectItem(itemValue);
-      handleClose();
+    isSelectedItem,
+  );
+  const combobox = useComboboxInternal(
+    {
+      selectableItems,
+      value,
+      isOpen: true, // Always "open" from combobox POV — the dialog handles visibility
+      onOpen: () => {}, // Dialog handles open
+      onClose: () => {}, // We handle close via handleClose
+      onSelect: (itemValue: string) => {
+        selectItem(itemValue);
+        handleClose();
+      },
+      listboxId: listId,
     },
-    listboxId: listId,
-  });
+    onKeyboardHighlight,
+  );
+  // The modal dialog's polite live region exists before the first move
+  // writes to it.
+  const prepareAnnouncementRegion = useCallback(
+    (dialog: HTMLDialogElement | null) => {
+      if (dialog != null && !isInline && announcesActiveOption()) {
+        ensureModalRegion(dialog, 'polite');
+      }
+    },
+    [isInline],
+  );
+  const dialogRef = useMemo(
+    () => mergeRefs(ref, prepareAnnouncementRegion),
+    [ref, prepareAnnouncementRegion],
+  );
 
   // Run a search for the given query and commit results.
   // Called directly when the user types — no effect needed.
@@ -779,7 +813,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
 
   return (
     <Dialog
-      ref={ref}
+      ref={dialogRef}
       isOpen={isOpen}
       isInline={isInline}
       onOpenChange={open => {
