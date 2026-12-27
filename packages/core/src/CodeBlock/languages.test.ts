@@ -349,6 +349,11 @@ describe('language values (FR13)', () => {
     expect(languageKey(objectiveC)).toBe('objective-c');
   });
 
+  it('starts a Dockerfile comment only at a # that begins a word', () => {
+    const code = '# c\nADD https://github.com/a/b.git#main /src';
+    expect(painted(code, dockerfile).get('comment')).toEqual(new Set(['# c']));
+  });
+
   it('makes a custom language from a tokenize function', () => {
     const seen: string[] = [];
     const zig = createCodeLanguage({

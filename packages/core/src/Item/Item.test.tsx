@@ -4375,3 +4375,48 @@ describe('Item — a held Enter', () => {
     expect(fireEvent.keyDown(input, {key: 'Enter', repeat: true})).toBe(true);
   });
 });
+
+describe('Item caller handlers while disabled (spec:AST-085 FR2)', () => {
+  it('a disabled row with an action runs no caller pointer or mouse handler', () => {
+    const handlers = {
+      onPointerDown: vi.fn(),
+      onPointerUp: vi.fn(),
+      onMouseDown: vi.fn(),
+      onMouseEnter: vi.fn(),
+      onPointerDownCapture: vi.fn(),
+    };
+    const {container} = render(
+      <Item label="Row" onClick={() => {}} {...handlers} isDisabled />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      fireEvent.pointerDown(element);
+      fireEvent.mouseDown(element);
+      fireEvent.pointerUp(element);
+      fireEvent.mouseEnter(element);
+    }
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
+
+  it('a disabled row with no action is not a control and keeps the caller handlers', () => {
+    const onPointerDown = vi.fn();
+    const {container} = render(
+      <Item label="Row" onPointerDown={onPointerDown} isDisabled />,
+    );
+    fireEvent.pointerDown(container.firstElementChild as HTMLElement);
+    expect(onPointerDown).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes a key to the caller of a disabled row with an action', () => {
+    const onKeyDown = vi.fn();
+    const {container} = render(
+      <Item label="Row" onClick={() => {}} onKeyDown={onKeyDown} isDisabled />,
+    );
+    fireEvent.keyDown(container.firstElementChild as HTMLElement, {
+      key: 'ArrowDown',
+    });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+});

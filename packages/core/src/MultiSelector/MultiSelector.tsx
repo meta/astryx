@@ -32,7 +32,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {cutText, isolatedText, withTextDirection} from '../utils/textDirection';
 import {
   fieldBoxProps,
   fieldEditorProps,
@@ -1990,7 +1990,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   const renderTriggerContent = useCallback(() => {
     if (optimisticValue.length === 0) {
-      return <span {...stylex.props(styles.triggerText)}>{placeholder}</span>;
+      return cutText(placeholder, styles.triggerText);
     }
 
     switch (triggerDisplay) {

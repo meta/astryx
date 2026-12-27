@@ -544,7 +544,7 @@ const spinnerReveal = stylex.keyframes({
 
 const contentHide = stylex.keyframes({
   from: {color: 'inherit'},
-  to: {color: 'transparent'},
+  to: {color: 'transparent', textShadow: 'none'},
 });
 
 // Hold the loading swap for a short delay so a fast action (e.g. clickAction)
@@ -559,6 +559,7 @@ const loadingStyles = stylex.create({
   // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
+    textShadow: 'none',
   },
   // Delayed variant: keep content visible, then hide it in lockstep with the
   // spinner reveal once the delay elapses.

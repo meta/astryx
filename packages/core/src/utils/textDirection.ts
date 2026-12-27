@@ -38,19 +38,28 @@ export function textDirectionProps(content: ReactNode): {dir?: 'ltr'} {
  * right-to-left letter takes `ltr`, so a Latin label keeps its start on a
  * right-to-left page ("Mon…"). Text whose letters are all right-to-left takes
  * `rtl`, so a Hebrew or Arabic label keeps its start on a left-to-right page.
- * Text that mixes both scripts, and a rich node, take no direction and follow
- * the page.
+ * A label that is one number in Arabic-Indic digits takes `ltr`, so it keeps
+ * its first digits. Text that mixes both scripts, and a rich node, take no
+ * direction and follow the page.
  */
 export function cutTextDirection(content: ReactNode): {dir?: 'ltr' | 'rtl'} {
   if (typeof content !== 'string' && typeof content !== 'number') {
     return {};
   }
   const text = String(content);
-  if (!hasStrongRightToLeft(text)) {
+  if (!hasStrongRightToLeft(text) || ONE_ARABIC_INDIC_NUMBER.test(text)) {
     return {dir: 'ltr'};
   }
   return hasStrongLeftToRight(text) ? {} : {dir: 'rtl'};
 }
+
+// One number in Arabic-Indic or extended Arabic-Indic digits. The decimal,
+// thousands, date and time separators keep the digits one run, which reads
+// left to right, so a cut keeps its first digits. A space, a hyphen or a sign
+// splits the run or moves on a right-to-left page, so that text keeps the
+// rule above.
+const ONE_ARABIC_INDIC_NUMBER =
+  /^[\u0660-\u0669\u06F0-\u06F9][\u0660-\u0669\u06F0-\u06F9\u066B\u066C.,/:]*$/;
 
 // Built at runtime, as the shared classifier builds its own: a source build
 // may rewrite a regular expression literal with a Unicode property escape.
