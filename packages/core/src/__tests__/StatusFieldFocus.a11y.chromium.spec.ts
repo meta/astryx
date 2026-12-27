@@ -11,7 +11,7 @@
  *   own wrapper changes its paint (the inset ring, or in forced colors its
  *   edge) while its editor has focus, and never while its clear, calendar or
  *   status button, or a token inside it, has focus; and every one of those
- *   controls keeps a visible indicator of its own; and for FR16, that all of
+ *   controls keeps a visible indicator of its own; and that all of
  *   it holds under a theme that sets a border and shadow on `field-box`, and
  *   under one that removes the border, which boxes without a status keep too;
  *   and that each property `field-box` guarantees reaches every box at rest

@@ -2,11 +2,11 @@
 
 /**
  * @file fieldBox.test.tsx
- * @input Every member of family:input-fields and PowerSearch, rendered in each
+ * @input Every input field and PowerSearch, rendered in each
  *   presentation; themes built with defineTheme()
  * @output Tests that every painted input box carries `astryx-field-box` with
  *   its size and status, that other controls do not, and that an input's own
- *   theme rule follows the shared one (family:input-fields FR16)
+ *   theme rule follows the shared one
  */
 
 import {render} from '@testing-library/react';
@@ -155,7 +155,7 @@ const boxes = (container: HTMLElement) => [
   ...container.querySelectorAll<HTMLElement>('.astryx-field-box'),
 ];
 
-describe('the field-box target (FR16)', () => {
+describe('the field-box target', () => {
   it.each(BOXES)(
     '%s carries it on its box, with size and status',
     (_name, target, element) => {
@@ -248,7 +248,7 @@ describe('the field-box target (FR16)', () => {
   });
 });
 
-describe('field-box rule order (FR16)', () => {
+describe('field-box rule order', () => {
   const own = {base: {backgroundColor: 'red'}};
   const box = {
     base: {backgroundColor: 'blue'},
@@ -280,7 +280,7 @@ describe('field-box rule order (FR16)', () => {
   });
 });
 
-describe('field-box rule order across blocks (INV24)', () => {
+describe('field-box rule order across blocks', () => {
   const own = {'text-input': {base: {backgroundColor: 'red'}}};
 
   it("puts a shared color-mode rule before an input's own resting rule", () => {
@@ -323,7 +323,7 @@ describe('field-box rule order across blocks (INV24)', () => {
   });
 });
 
-describe('field-box focus paint (FR16)', () => {
+describe('field-box focus paint', () => {
   const css = generateThemeCSS(
     defineTheme({
       name: 'a',

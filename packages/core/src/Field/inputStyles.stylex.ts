@@ -74,7 +74,7 @@ export const inputWrapperStyles = stylex.create({
     },
     // The focus paint above, again. The theme compiler writes a `field-box`
     // border color and shadow as fallbacks of these, so a theme cannot cover
-    // it (family:input-fields FR16). Each style that changes the paint sets
+    // it. Each style that changes the paint sets
     // them too.
     '--_field-focus-border': {
       default: 'initial',

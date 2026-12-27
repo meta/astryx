@@ -769,6 +769,7 @@ export const RichTextEditor = function RichTextEditor({
         {...mergeProps(
           {
             ...ownThemeProps,
+            // Repeats Core's internal `withFieldBox`, which this package cannot import.
             className: `${ownThemeProps.className} ${themeProps('field-box').className}`,
           },
           stylex.props(
