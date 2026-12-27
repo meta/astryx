@@ -161,6 +161,9 @@ const tableStyles = stylex.create({
     fontFamily: 'inherit',
     color: colorVars['--color-text-primary'],
   },
+  columnsWidth: {
+    width: 'max-content',
+  },
 });
 
 // The table's direct parent never scrolls: the wrapper is the one viewport.
@@ -376,7 +379,9 @@ function TableScrollWrapper({
     ),
   });
 
-  // At its block ends the region hands wheel scrolling on to the page.
+  // At its block ends the region hands wheel scrolling on to the page. The
+  // scroll hook owns the region's overflow and overscroll classes, which a
+  // caller's class cannot outrank, so these overrides are inline styles.
   if (isScrollable) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
@@ -423,17 +428,19 @@ function buildTableStylePlugin<T extends Record<string, unknown>>(
         // table takes its columns' width instead, and still fills the space
         // while they fit; BaseTable takes the larger of this min-width and
         // the column floors.
+        // BaseTable sets the table's min-width inline from the one it is
+        // given and the column floors, so the 100% floor goes in as a style.
         htmlProps: isUnscrolled
           ? {
               ...props.htmlProps,
-              style: {
-                width: 'max-content',
-                minWidth: '100%',
-                ...props.htmlProps.style,
-              },
+              style: {minWidth: '100%', ...props.htmlProps.style},
             }
           : props.htmlProps,
-        xstyle: [...props.xstyle, tableStyles.base],
+        xstyle: [
+          ...props.xstyle,
+          tableStyles.base,
+          ...(isUnscrolled ? [tableStyles.columnsWidth] : []),
+        ],
       };
     },
   };

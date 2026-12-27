@@ -14,6 +14,7 @@ import {
   useTableStickyColumns,
   useTableStickySections,
   useTableRowsVirtualization,
+  tableAccessibilityGrid,
   pixel,
 } from '@astryxdesign/core/Table';
 import {Button} from '@astryxdesign/core/Button';
@@ -906,6 +907,30 @@ export const StickyThemedHeaderWithPinnedColumn: StoryObj = {
           </VStack>
         </div>
       </Theme>
+    );
+  },
+};
+
+/**
+ * The plugin with grid keyboard access in a Stack: Page Up and Page Down move
+ * by the rows the stuck header and footer leave visible.
+ */
+export const StickyGridInStack: StoryObj = {
+  render: function StickyGridInStackStory() {
+    const sticky = useTableStickySections<Service>();
+    return (
+      <div style={{padding: 16}}>
+        <VStack gap={3} height={400}>
+          <Table
+            aria-label="Sticky services in a grid"
+            data={fortyRows}
+            columns={narrowColumns}
+            idKey="id"
+            accessibility={tableAccessibilityGrid}
+            plugins={{sticky}}
+          />
+        </VStack>
+      </div>
     );
   },
 };

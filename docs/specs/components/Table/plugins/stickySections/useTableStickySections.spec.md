@@ -20,6 +20,7 @@ verified_by:
 parent_component: component:Table
 references:
   [
+    architecture:container-padding,
     architecture:public-component-api,
     architecture:react-component-runtime,
     component:TableHeader,
@@ -101,8 +102,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 | --- | --- | --- | --- | --- | --- |
 | `isHeaderSticky` | `boolean` | `true` | Whether the Header section sticks | none | convention: API conventions, `is<State>` booleans; `component:Table` FR38 |
 | `isFooterSticky` | `boolean` | `false` | Whether a Footer section sticks | none | convention: API conventions, `is<State>` booleans; `component:Table` FR38 |
-| `headerOffset` | `number` (px) | `0` | How far below the scroll container's block-start edge the header sticks, such as an app toolbar's height | none | no precedent: no Core part takes a sticky offset. Follows API conventions, numbers as pixels |
-| `footerOffset` | `number` (px) | `0` | How far above the scroll container's block-end edge the footer sticks | none | no precedent: as `headerOffset` |
+| `headerOffset` | `number` (px) | `0` | How far below the scroll container's block-start edge the header sticks, such as an app toolbar's height | none | owner-named (DEC-1); an exception to `architecture:public-component-api` INV2, which calls an edge distance an `inset`. Follows API conventions, numbers as pixels |
+| `footerOffset` | `number` (px) | `0` | How far above the scroll container's block-end edge the footer sticks | none | as `headerOffset` |
 
 Not listed: none; these are the whole configuration.
 
@@ -192,6 +193,8 @@ matches pinned columns; a theme restyles it through the public targets.
 
 Rejected: every Table's header sticking by default, because it changes how
 existing tables look and layer.
+
+The options keep the names `headerOffset` and `footerOffset`, the owner's own, as an exception to the `inset` naming rule.
 
 Rejected: a see-through, blurred surface by default, because of its rendering
 cost.

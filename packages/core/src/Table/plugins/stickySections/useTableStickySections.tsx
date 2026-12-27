@@ -107,7 +107,13 @@ const sectionStyles = stylex.create({
       position: 'absolute',
       insetInline: 0,
       insetBlockStart: 0,
-      insetBlockEnd: `calc(-2 * ${borderVars['--border-width']})`,
+      // Only between header rows: in the last row a pinned cell's own layer
+      // keeps its place, so nothing reaches below the header.
+      insetBlockEnd: {
+        default: null,
+        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]:
+          `calc(-2 * ${borderVars['--border-width']})`,
+      },
       zIndex: -1,
       backgroundColor: 'inherit',
       pointerEvents: 'none',

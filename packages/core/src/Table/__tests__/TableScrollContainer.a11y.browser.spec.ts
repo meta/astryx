@@ -393,6 +393,7 @@ for (const deviceScaleFactor of [1, 2]) {
       name: 'Sticky services with a themed header',
     });
     await expect(table).toBeVisible();
+    // Row text sits right under the header edge, where a stray layer shows.
     const strip = await table.evaluate(async element => {
       const head = (element as HTMLTableElement).tHead!;
       let scroller = element.parentElement;
@@ -406,7 +407,10 @@ for (const deviceScaleFactor of [1, 2]) {
         scroller = scroller.parentElement;
       }
       if (scroller != null) {
-        scroller.scrollTop = 150;
+        // Puts a row's text a few pixels under the header's edge.
+        const firstRow = (element as HTMLTableElement).tBodies[0].rows[0];
+        const rowHeight = firstRow.getBoundingClientRect().height;
+        scroller.scrollTop = rowHeight * 3 + rowHeight / 3;
       }
       await new Promise(resolve =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -418,11 +422,11 @@ for (const deviceScaleFactor of [1, 2]) {
         width: Math.floor(box.width),
       };
     });
-    // With the body hidden, the strip right under the header's edge, across
-    // the whole width and the pinned cell, looks the same with and without
-    // the header: the header paints nothing below its edge.
-    const clip = {x: strip.x, y: strip.y, width: strip.width, height: 2};
-    await page.addStyleTag({content: 'tbody{visibility:hidden!important}'});
+    // The rows right under the header's edge, across the whole width and the
+    // pinned cell, look the same with and without the header: the header and
+    // its cells paint nothing below its edge, neither its color nor a pinned
+    // layer over the row text.
+    const clip = {x: strip.x, y: strip.y, width: strip.width, height: 4};
     const withHeader = await page.screenshot({clip});
     await page.addStyleTag({content: 'thead{visibility:hidden!important}'});
     const withoutHeader = await page.screenshot({clip});
@@ -452,4 +456,66 @@ test('a wide Table with isScrollable={false} in a scrolling pane keeps its heade
     );
   });
   expect(offset).toBe(0);
+});
+
+test('in grid mode, Page Down lands each focused row clear of the stuck header', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 1024, height: 600});
+  await page.goto(
+    `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-grid-in-stack&viewMode=story`,
+  );
+  const grid = page.getByRole('grid', {name: 'Sticky services in a grid'});
+  await expect(grid).toBeVisible();
+  await grid.getByRole('row').nth(1).focus();
+  for (let step = 0; step < 4; step++) {
+    await page.keyboard.press('PageDown');
+    const {top, headerBottom, regionBottom} = await page.evaluate(() => {
+      const row = document.activeElement!.closest('tr')!;
+      const element = row.closest('table')!;
+      const region = element.closest('[data-container-corner]')!;
+      return {
+        top: row.getBoundingClientRect().top,
+        headerBottom: element.tHead!.getBoundingClientRect().bottom,
+        regionBottom: region.getBoundingClientRect().bottom,
+      };
+    });
+    expect(top).toBeGreaterThanOrEqual(headerBottom - 1);
+    expect(top).toBeLessThan(regionBottom);
+  }
+});
+
+test('with the plugin, a narrow Table sticks to the page in every engine and a wide one in Chromium only', async ({
+  page,
+  browserName,
+}) => {
+  const offsetAfterScroll = async (story: string, name: string) => {
+    const table = await openStory(page, story, name);
+    return table.evaluate(async element => {
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY + 400);
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return Math.round(
+        (element as HTMLTableElement).tHead!.getBoundingClientRect().top,
+      );
+    });
+  };
+  expect(
+    await offsetAfterScroll(
+      'core-tablescrollcontainer--sticky-on-page',
+      'Sticky services on the page',
+    ),
+  ).toBe(0);
+  const wide = await offsetAfterScroll(
+    'core-tablescrollcontainer--sticky-wide-on-page',
+    'Sticky wide services on the page',
+  );
+  if (browserName === 'chromium') {
+    expect(wide).toBe(0);
+  } else {
+    // WebKit and Firefox compute `overflow: auto clip` as `auto hidden`, so the
+    // header stays in flow while the columns scroll.
+    expect(wide).toBeLessThan(0);
+  }
 });
