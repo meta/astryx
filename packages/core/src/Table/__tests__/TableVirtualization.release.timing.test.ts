@@ -130,13 +130,13 @@ describe('the row release proof incremental gate', () => {
     );
   });
 
-  it('fails the range-plus-commit target when every series is 2 ms slower', () => {
-    const RANGE_BUDGET_MS = 4;
-    // Supported spans near today's release-runner level.
-    expect(medianSeriesP95(rowRun(3.1))).toBeLessThanOrEqual(RANGE_BUDGET_MS);
-    expect(medianSeriesP95(rowRun(3.1, () => 2))).toBeGreaterThan(
-      RANGE_BUDGET_MS,
-    );
+  it('fails the supported-plugin overhead when every supported step is 2 ms slower', () => {
+    expect(
+      medianSeriesIncrement(
+        rowRun(2, () => 2),
+        rowRun(1),
+      ),
+    ).toBeGreaterThan(INCREMENT_BUDGET_MS);
   });
 
   it('passes a healthy run', () => {

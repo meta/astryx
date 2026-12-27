@@ -136,9 +136,9 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         const rangeCommit = await page.evaluate(() =>
           window.__rowRelease.stopRangeProbe(),
         );
-        // Both range-plus-commit gates read series that each start from a
-        // fresh mount and time the same rows, so every series pays each row's
-        // first render, and the median removes only runner noise.
+        // The supported-plugin gate reads series that each start from a fresh
+        // mount and time the same rows, so every series pays each row's first
+        // render, and the median removes only runner noise.
         const timedRows = rowTimingSteps();
         const rangeSeries: number[][] = [];
         for (let run = 0; run < ROW_TIMING.series; run++) {
@@ -354,7 +354,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         eachSeries:
           'a fresh mount, then a jump to the row before the timed rows',
         gatedOn:
-          "range-plus-commit: the median of the series' p95s; supported-plugin overhead: the supported median minus the core median",
+          'supported-plugin overhead: the supported median series p95 minus the core one; range-plus-commit stays on the pooled check-loop p95',
       },
     },
     limitations: [
@@ -367,7 +367,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       'Mounted heap increment includes all Table allocations; it upper-bounds identity bookkeeping but does not attribute individual allocations.',
       'Public remount replaces the viewport; no private viewport-ref mutation is used.',
       'Cold mount has one fresh-context sample per corpus; the 20 lifecycle remounts are separately labelled warm remounts.',
-      'Per-step checks cover logical rows 10 through 208; both range-plus-commit gates time rows 60 through 158 in seven series, each from a fresh mount; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
+      'Per-step checks and the range-plus-commit target cover logical rows 10 through 208; the supported-plugin overhead target times rows 60 through 158 in seven series, each from a fresh mount; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
     ],
     results,
   };
@@ -404,7 +404,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         ROW_TIMING.series * ROW_TIMING.stepsPerSeries * 0.9,
       );
     expectTiming(
-      result.rangeCommitMedianSeriesP95Ms,
+      result.rangeCommitMs.p95,
       TIMING_BUDGETS.rangeCommitP95Ms,
       `${label} range-plus-commit`,
     );
