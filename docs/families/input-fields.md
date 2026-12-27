@@ -67,6 +67,7 @@ deciding_specs:
 ```json
 {
   "paths": [
+    "packages/core/src/Chat/ChatComposer.tsx",
     "packages/core/src/PowerSearch/PowerSearch.tsx",
     "packages/richtext/src/RichTextEditor.tsx"
   ]
@@ -378,13 +379,13 @@ another implementation helper.
      The InputGroup row, InputGroupText, FieldLabel, search rows inside a menu
      or popover, and ChatComposer do not carry it.
   3. `field-box` MUST reflect the field's `size` and, while one is shown, its
-     status type as `status`. Other props and states stay on the member's own
+     status type as `status`. Other props and states stay on the component's own
      target.
   4. On each box, `field-box` guarantees `backgroundColor`, `borderColor`,
      `borderStyle`, `borderWidth`, `borderRadius`, and `boxShadow`. While the
      box draws its focus paint (its focus border and inset ring, under FR8a in a
      field with status), that paint MUST stay over these properties.
-  5. A theme styles one input apart from the rest through the member's own
+  5. A theme styles one input apart from the rest through that input's own
      target. `architecture:theme-compilation` INV24 states which rule wins.
 
 ## Allowed component variation

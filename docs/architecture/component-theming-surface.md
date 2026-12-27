@@ -261,9 +261,9 @@ but acceptance alone is best effort, not a compatibility promise.
   of each component that carries it, on one element, when the family record
   defines the painted part they share and names the elements that carry the
   target and those that do not.
-  `architecture:theme-compilation` INV24 states which rule wins. The member's
-  anatomy entry keeps mapping to the member's own target. `family:input-fields`
-  FR16 owns `field-box`.
+  `architecture:theme-compilation` INV24 states which rule wins. Each such
+  component's anatomy entry keeps mapping to its own target.
+  `family:input-fields` FR16 owns `field-box`.
 - **INV14 — Extensible axes need a theme-independent fallback.** A prop axis may
   be theme-extensible only when it is visual and an unavailable custom value has
   one safe, deterministic baseline that does not depend on the active theme.
