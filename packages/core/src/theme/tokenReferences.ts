@@ -6,18 +6,16 @@
  * @output `resolveTokenReferences`, which follows `var(--name[, fallback])`
  *   references through the map, and the CSS parsing helpers it shares
  *   (`splitTopLevelComma`, `splitTopLevelWhitespace`, `findMatchingParen`)
- * @position Theme utility built on `declarationBoundary.ts`: tokens.ts
- *   resolves a theme's token graph on it (evaluating color functions as it
- *   goes), and themeMotion.ts resolves motion tokens written as references on
- *   it. Pure; safe on the server.
+ * @position Theme utility with no imports: tokens.ts resolves a theme's token
+ *   graph on it (evaluating color functions as it goes), and themeMotion.ts
+ *   resolves motion tokens written as references on it. Pure; safe on the
+ *   server.
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/tokens.ts
  * - /packages/core/src/theme/themeMotion.ts
  * - /packages/core/src/theme/generateThemeRules.ts (padding shorthands)
  */
-
-import {substituteVarReferences} from './declarationBoundary';
 
 /**
  * Call `visit` for each character of a CSS value outside quoted strings,
@@ -121,28 +119,9 @@ export function splitTopLevelWhitespace(input: string): string[] {
 
 /** Index of the `)` matching the `(` at `openIndex`, or -1 when unbalanced. */
 export function findMatchingParen(input: string, openIndex: number): number {
-  if (openIndex < 0 || openIndex >= input.length || input[openIndex] !== '(') {
-    return -1;
-  }
   let depth = 0;
-  let quote: '"' | "'" | null = null;
-  let isEscaped = false;
   for (let i = openIndex; i < input.length; i++) {
     const char = input[i];
-    if (quote !== null) {
-      if (isEscaped) {
-        isEscaped = false;
-      } else if (char === '\\') {
-        isEscaped = true;
-      } else if (char === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      continue;
-    }
     if (char === '(') {
       depth++;
     } else if (char === ')') {
@@ -166,72 +145,73 @@ export function resolveTokenReferences(
   raw: Readonly<Record<string, string>>,
   evaluate: (expr: string) => string = expr => expr,
 ): Record<string, string> {
-  // Cache only acyclic results. A cyclic result depends on the active `seen`
-  // chain, so a later root would read a wrong value.
-  const acyclicCache = new Map<string, string>();
-  const result: Record<string, string> = {};
+  const cache = new Map<string, string>();
+  // A result that met a cycle depends on the chain that reached it, so it is
+  // not cached.
+  let cycleCount = 0;
 
-  const substitute = (
-    expr: string,
-    seen: Set<string>,
-  ): {value: string; cyclic: boolean} => {
-    let cyclic = false;
-    const value = substituteVarReferences(expr, (name, call, nameEnd) => {
-      if (seen.has(name)) {
-        cyclic = true;
-        return call;
-      }
-      if (Object.hasOwn(raw, name)) {
-        const resolved = resolveRef(name, seen);
-        if (resolved.cyclic) {
-          cyclic = true;
-        }
-        return resolved.value;
-      }
-      const afterName = call.slice(nameEnd, -1);
-      const commaIndex = afterName.indexOf(',');
-      if (commaIndex !== -1) {
-        const fallback = afterName.slice(commaIndex + 1).trim();
-        const resolved = substitute(fallback, seen);
-        if (resolved.cyclic) {
-          cyclic = true;
-        }
-        return resolved.value;
-      }
-      return null;
-    });
-    return {value, cyclic};
-  };
+  // `seen` tracks the reference chain, so a cycle resolves to the literal
+  // reference instead of recursing forever.
+  const substitute = (expr: string, seen: Set<string>): string => {
+    // The theme's CSS tokenizer (`substituteVarReferences`) reads `var()`
+    // exactly as CSS does, but every page loads this file, and the tokenizer
+    // would add about 2.3 KB gzip to each one. Token values do not hold the
+    // comments, `url()` or escaped names where the two readings differ.
+    const start = expr.indexOf('var(');
+    if (start === -1) {
+      return expr;
+    }
+    const openIndex = start + 'var'.length;
+    const closeIndex = findMatchingParen(expr, openIndex);
+    if (closeIndex === -1) {
+      return expr;
+    }
 
-  const resolveRef = (
-    name: string,
-    seen: Set<string>,
-  ): {value: string; cyclic: boolean} => {
-    const cached = acyclicCache.get(name);
-    if (cached !== undefined) {
-      return {value: cached, cyclic: false};
-    }
-    const rawValue = raw[name];
-    if (rawValue === undefined) {
-      return {value: '', cyclic: false};
-    }
-    seen.add(name);
-    let substituted: {value: string; cyclic: boolean};
-    try {
-      substituted = substitute(rawValue, seen);
-    } finally {
+    const inner = expr.slice(openIndex + 1, closeIndex);
+    const commaSplit = splitTopLevelComma(inner);
+    const name = (commaSplit ? commaSplit[0] : inner).trim();
+    const fallback = commaSplit ? commaSplit[1] : null;
+
+    let replacement: string;
+    if (seen.has(name)) {
+      cycleCount++;
+      replacement = expr.slice(start, closeIndex + 1);
+    } else if (Object.hasOwn(raw, name)) {
+      seen.add(name);
+      replacement = reference(name, seen);
       seen.delete(name);
+    } else if (fallback !== null) {
+      replacement = substitute(fallback.trim(), seen);
+    } else {
+      replacement = expr.slice(start, closeIndex + 1);
     }
-    const {value, cyclic} = substituted;
-    const resolved = evaluate(value);
-    if (!cyclic) {
-      acyclicCache.set(name, resolved);
-    }
-    return {value: resolved, cyclic};
+
+    const rest = substitute(expr.slice(closeIndex + 1), seen);
+    return expr.slice(0, start) + replacement + rest;
   };
 
+  const reference = (name: string, seen: Set<string>): string => {
+    const cached = cache.get(name);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const value = raw[name];
+    if (value === undefined) {
+      return '';
+    }
+    const cyclesBefore = cycleCount;
+    const resolved = evaluate(
+      value.includes('var(') ? substitute(value, seen) : value,
+    );
+    if (cycleCount === cyclesBefore) {
+      cache.set(name, resolved);
+    }
+    return resolved;
+  };
+
+  const result: Record<string, string> = {};
   for (const name of Object.keys(raw)) {
-    result[name] = resolveRef(name, new Set<string>()).value;
+    result[name] = reference(name, new Set([name]));
   }
   return result;
 }
