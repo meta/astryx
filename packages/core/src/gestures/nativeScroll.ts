@@ -244,3 +244,19 @@ export function createNativeScrollProbe(
     },
   };
 }
+
+/**
+ * Whether an uncancelable move is the browser's claim on a finger: the
+ * browser could pan along the finger's main axis since touch-down. Chromium
+ * also stops asking after one unconsumed move when `touch-action` keeps it
+ * from panning that way, and that move claims nothing.
+ */
+export function couldPanAlongMainAxis(
+  scroll: Pick<NativeScrollProbe, 'canScroll'>,
+  dx: number,
+  dy: number,
+): boolean {
+  return Math.abs(dx) >= Math.abs(dy)
+    ? scroll.canScroll(dx, 0)
+    : scroll.canScroll(0, dy);
+}

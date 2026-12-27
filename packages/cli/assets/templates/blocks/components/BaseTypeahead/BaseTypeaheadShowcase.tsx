@@ -59,9 +59,9 @@ export default function BaseTypeaheadCustomResults() {
 
   return (
     <VStack gap={3} xstyle={styles.root}>
-      <div ref={wrapperRef} {...stylex.props(styles.field)}>
+      <VStack ref={wrapperRef} gap={0} xstyle={styles.field}>
         <BaseTypeahead
-          aria-label="Search frameworks"
+          label="Search frameworks"
           searchSource={source}
           value={value}
           onChange={setValue}
@@ -81,7 +81,7 @@ export default function BaseTypeaheadCustomResults() {
             </VStack>
           )}
         />
-      </div>
+      </VStack>
     </VStack>
   );
 }

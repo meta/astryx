@@ -6,8 +6,9 @@
  * @input `--shard <i>/<n>`; the contract suite as `playwright test --list`
  *   reports it; recorded seconds per test and per file
  *   (.github/a11y-contract-durations.json).
- * @output A Playwright `--test-list` file on stdout; with `record <log>…`, a
- *   fresh durations file from contract leg logs.
+ * @output A Playwright `--test-list` file on stdout and, with
+ *   `--workers-file <path>`, the leg's worker count in that file; with
+ *   `record <log>…`, a fresh durations file from contract leg logs.
  * @position The a11y-contracts-shard legs in ci.yml. Playwright's own `--shard`
  *   splits files in path order by test count, but per-test cost differs by
  *   orders of magnitude (fixture checks take milliseconds, binding states
@@ -23,8 +24,9 @@
  *   longest file no longer sets the release check's wall-clock. A leg still
  *   runs its part of a file in declaration order on one worker. A file is
  *   never cut when its titles cannot be named exactly in a test list, or when
- *   it runs serially. A file marked `@a11y-isolated` owns a whole leg, so its
- *   timing samples do not include contention from sibling workers and builds.
+ *   it runs serially. Files marked `@a11y-isolated` share one leg that runs
+ *   on one worker, one file after another, so their timing samples do not
+ *   include contention from sibling workers and builds.
  */
 
 import {execFileSync} from 'node:child_process';
@@ -162,7 +164,7 @@ export function partitionTests(tests, count, recorded, readSource = () => '') {
   if (isolated.length > 0) {
     const isolatedFiles = new Set(isolated);
     const shared = tests.filter(test => !isolatedFiles.has(test.file));
-    const sharedCount = count - isolated.length;
+    const sharedCount = count - 1;
     if (sharedCount < 0 || (shared.length > 0 && sharedCount === 0)) {
       throw new Error('Not enough contract shards to isolate timing proofs.');
     }
@@ -172,17 +174,14 @@ export function partitionTests(tests, count, recorded, readSource = () => '') {
         : [];
     return [
       ...legs,
-      ...isolated.map(file => [
-        {
-          file,
-          part: 1,
-          parts: 1,
-          tests: byFile.get(file),
-          seconds: byFile
-            .get(file)
-            .reduce((sum, test) => sum + seconds(test), 0),
-        },
-      ]),
+      isolated.sort().map(file => ({
+        file,
+        part: 1,
+        parts: 1,
+        isolated: true,
+        tests: byFile.get(file),
+        seconds: byFile.get(file).reduce((sum, test) => sum + seconds(test), 0),
+      })),
     ];
   }
   const total = tests.reduce((sum, test) => sum + seconds(test), 0);
@@ -275,6 +274,15 @@ export function testListLines(leg) {
       [`[${PROJECT}]`, test.file, ...test.titles].join(DELIMITER),
     );
   });
+}
+
+/**
+ * Workers a leg runs on: WORKERS, except the timing proofs' leg, which must
+ * stay on one worker running its files one after another, so nothing runs
+ * beside a proof while it measures.
+ */
+export function legWorkers(leg, workers = WORKERS) {
+  return leg.some(unit => unit.isolated) ? 1 : workers;
 }
 
 /** Wall time of a leg's units in path order, each run by the first free worker. */
@@ -406,8 +414,16 @@ if (
         (cut.length > 0
           ? ` (${cut.map(unit => `${path.basename(unit.file)} part ${unit.part}/${unit.parts}`).join(', ')})`
           : '') +
-        `; estimated ${Math.round(unitsWall(mine))} s on ${WORKERS} workers`,
+        `; estimated ${Math.round(unitsWall(mine, legWorkers(mine)))} s on ${legWorkers(mine)} workers`,
     );
+    const workersFile = args.includes('--workers-file')
+      ? args[args.indexOf('--workers-file') + 1]
+      : null;
+    if (workersFile)
+      fs.writeFileSync(
+        workersFile,
+        `${legWorkers(mine, Number(process.env.A11Y_CONTRACT_WORKERS) || WORKERS)}\n`,
+      );
     process.stdout.write(`${testListLines(mine).join('\n')}\n`);
   }
 }

@@ -3,9 +3,9 @@
 /**
  * @file Which files are the Vitest `node` project's tests.
  * @input Repository-relative paths (for example `git ls-files`).
- * @output The include and exclude globs vitest.config.ts gives the `node`
+ * @output The include and exclude globs vitest.config.mts gives the `node`
  *   project, and the paths among a list that the project collects.
- * @position vitest.config.ts reads the globs from here, and the Node leg
+ * @position vitest.config.mts reads the globs from here, and the Node leg
  *   planner (scripts/vitest-node-legs.mjs) lists the project's files with
  *   them where Vitest is not installed, so both see the same files. It
  *   matches them with the repository's one glob matcher

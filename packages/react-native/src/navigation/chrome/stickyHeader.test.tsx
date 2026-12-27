@@ -5,14 +5,19 @@
  * hosts and a scripted chrome scroll source — not what a device draws.
  */
 import React from 'react';
-import {Animated, StyleSheet, Text, View} from 'react-native';
+import {Animated, FlatList, StyleSheet, Text, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {themedElement} from '../../../test/render';
 import {peekKeyedChromeScroll} from '../../platform/chromeScroll';
-import {NavigationRoot, ScreenScroll, createStack} from '../index';
+import {
+  NavigationRoot,
+  ScreenScroll,
+  createStack,
+  useScreenScrollProps,
+} from '../index';
 import type {StackOptions} from '../index';
 import {LARGE_TITLE_TRAVEL} from '../stack/HeaderSearchField';
 import {ScreenStickyHeader, stickyTranslateRange} from './stickyHeader';
@@ -207,3 +212,114 @@ describe('ScreenStickyHeader', () => {
 });
 
 describe('a stack screen without a header search row', () => {});
+
+describe('a screen whose scroll target moves between two lists', () => {
+  // Two feeds on one screen, as a feed switch draws them: only the shown list carries the screen's scroll target.
+  const ROWS = Array.from({length: 40}, (_, i) => ({id: String(i)}));
+  let setShown: (feed: 'a' | 'b' | 'none') => void = () => undefined;
+  function Feeds() {
+    const [shown, set] = React.useState<'a' | 'b' | 'none'>('a');
+    setShown = set;
+    const scroll = useScreenScrollProps();
+    const target = {
+      nativeID: scroll.nativeID,
+      ref: scroll.ref,
+      onLayout: scroll.onLayout,
+      onContentSizeChange: scroll.onContentSizeChange,
+    };
+    const list = (feed: 'a' | 'b') => (
+      <FlatList
+        testID={`feed-${feed}`}
+        data={ROWS}
+        keyExtractor={row => `${feed}-${row.id}`}
+        renderItem={({item}) => <Text>{item.id}</Text>}
+        stickyHeaderIndices={[0]}
+        {...(shown === feed ? target : null)}
+      />
+    );
+    return (
+      <>
+        {list('a')}
+        {list('b')}
+      </>
+    );
+  }
+  const host = (tree: ReactTestRenderer, feed: 'a' | 'b') =>
+    tree.root
+      .findAll(
+        n =>
+          n.props.testID === `feed-${feed}` &&
+          typeof n.props.onScroll === 'function',
+      )
+      .at(-1)!;
+  const scrollTo = (tree: ReactTestRenderer, feed: 'a' | 'b', y: number) =>
+    act(() =>
+      host(tree, feed).props.onScroll({
+        nativeEvent: {
+          contentOffset: {x: 0, y},
+          contentSize: {width: 390, height: 6000},
+          layoutMeasurement: {width: 390, height: 700},
+          zoomScale: 1,
+        },
+        timeStamp: Date.now(),
+      }),
+    );
+
+  it("the screen's sticky value and the chrome follow a list that comes back where it was, at once, and a list at its top starts at 0", () => {
+    const sticky: {value: StickyScroll | null} = {value: null};
+    function Page() {
+      sticky.value = React.useContext(StickyScrollContext);
+      return <Feeds />;
+    }
+    const S = createStack<{Page: undefined}>();
+    const tree = mount(
+      themedElement(
+        <NavigationRoot>
+          <S.Navigator render="system">
+            <S.Screen name="Page" component={Page} />
+          </S.Navigator>
+        </NavigationRoot>,
+      ),
+    );
+    const key = tree.root
+      .findAll(
+        n =>
+          typeof n.props.testID === 'string' &&
+          n.props.testID.startsWith('astryx-stack-screen:'),
+      )[0]!
+      .props.testID.split(':')[1];
+    act(() =>
+      hosts.screenInsets(key, {top: 116, right: 0, bottom: 34, left: 0}),
+    );
+    for (const feed of ['a', 'b'] as const) {
+      act(() =>
+        host(tree, feed).props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 700}},
+        }),
+      );
+    }
+    const source = peekKeyedChromeScroll(key);
+    // Header chrome reads the direction and top state while it subscribes.
+    const off = source.subscribe(() => undefined);
+    // Feed A deep: the list reports its offset, and the native mapping writes the same offset into the source.
+    scrollTo(tree, 'a', 3100);
+    act(() => source.scrollY.setValue(3100));
+    const deep = valueOf(sticky.value);
+    expect(valueOf(source.scrollY)).toBe(3100);
+    // B is shown (at its top): the source starts at B's offset, 0.
+    act(() => setShown('b'));
+    expect(valueOf(source.scrollY)).toBe(0);
+    expect(source.getState().isAtTop).toBe(true);
+    // A comes back: the source and the sticky value are where A is, before A scrolls again.
+    act(() => setShown('a'));
+    expect(valueOf(source.scrollY)).toBe(3100);
+    expect(valueOf(sticky.value)).toBe(deep);
+    expect(source.getState().isAtTop).toBe(false);
+    // A moment with no list feeding the source, then A again: the value is A's at once.
+    act(() => setShown('none'));
+    act(() => setShown('a'));
+    expect(valueOf(source.scrollY)).toBe(3100);
+    expect(valueOf(sticky.value)).toBe(deep);
+    off();
+  });
+});

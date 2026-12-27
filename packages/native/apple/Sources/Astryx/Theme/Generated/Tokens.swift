@@ -1035,6 +1035,8 @@ public struct RadiusTokens: Equatable, Sendable {
   public var chat: CGFloat
   /// `--radius-container`
   public var container: CGFloat
+  /// `--radius-data-key`
+  public var dataKey: CGFloat
   /// `--radius-element`
   public var element: CGFloat
   /// `--radius-full`
@@ -1049,6 +1051,7 @@ public struct RadiusTokens: Equatable, Sendable {
   public init(
     chat: CGFloat,
     container: CGFloat,
+    dataKey: CGFloat,
     element: CGFloat,
     full: CGFloat,
     inner: CGFloat,
@@ -1057,6 +1060,7 @@ public struct RadiusTokens: Equatable, Sendable {
   ) {
     self.chat = chat
     self.container = container
+    self.dataKey = dataKey
     self.element = element
     self.full = full
     self.inner = inner
@@ -1070,6 +1074,7 @@ public struct RadiusTokens: Equatable, Sendable {
     switch token {
     case "radius-chat": chat
     case "radius-container": container
+    case "radius-data-key": dataKey
     case "radius-element": element
     case "radius-full": full
     case "radius-inner": inner
