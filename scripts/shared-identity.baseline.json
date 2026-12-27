@@ -405,6 +405,10 @@
       "status": "allowed",
       "reason": "Per-run state of one call (a parse, a transform or a render pass) that never outlives the call; a run never crosses copies."
     },
+    "packages/core/src/theme/generateThemeRules.ts:invertedSides": {
+      "status": "allowed",
+      "reason": "Per-run state of one call (a parse, a transform or a render pass) that never outlives the call; a run never crosses copies."
+    },
     "packages/core/src/theme/statusRoleDefaults.ts:REACHABLE_MATCH_SET_CACHE": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
