@@ -184,10 +184,23 @@ describe('React Native routing', () => {
       'docs/specs/components/Table/Table.spec.md',
     ])
       expect(filter.test(file), file).toBe(false);
+    // A core or lab source change alone runs neither the whole JavaScript leg nor a compile.
+    for (const [, leg] of LEGS) {
+      const legFilter = new RegExp(
+        runner.steps.find(s => s.id === leg).with.paths,
+      );
+      for (const file of [
+        'packages/core/src/Lightbox/Lightbox.tsx',
+        'packages/lab/src/Rating/Rating.tsx',
+      ])
+        expect(legFilter.test(file), `${leg} ${file}`).toBe(false);
+    }
     const job = ci.jobs['test-react-native'];
     const alone = step(job, "Check React Native's copy of the web types");
     expect(alone.if).toBe(WEB_SNAPSHOTS_ALONE);
-    expect(alone.run).toBe('bash .github/scripts/react-native.sh web-snapshots');
+    expect(alone.run).toBe(
+      'bash .github/scripts/react-native.sh web-snapshots',
+    );
     const full = step(job, 'Run the React Native JavaScript checks');
     expect(full.if).toBe("needs.react-native-runner.outputs.js == 'true'");
     const script = fs.readFileSync(
@@ -207,9 +220,28 @@ describe('React Native routing', () => {
         'utf8',
       ),
     );
-    expect(scripts['check:web-snapshots']).toMatch(
-      /^node --test --test-name-pattern=".+" scripts\/component-docs\.test\.mjs$/,
-    );
+    const pattern =
+      /^node --test --test-name-pattern="(.+)" scripts\/component-docs\.test\.mjs$/.exec(
+        scripts['check:web-snapshots'],
+      )?.[1];
+    expect(pattern).toBeDefined();
+    // node --test passes when its pattern selects no case, so the pattern must select exactly the two comparisons.
+    const cases = [
+      ...fs
+        .readFileSync(
+          path.join(
+            root,
+            'packages/react-native/scripts/component-docs.test.mjs',
+          ),
+          'utf8',
+        )
+        .matchAll(/^test\((['"])((?:\\.|(?!\1).)*)\1/gm),
+    ].map(match => match[2].replace(/\\(.)/g, '$1'));
+    expect(cases.length).toBeGreaterThan(10);
+    expect(cases.filter(name => new RegExp(pattern).test(name))).toEqual([
+      'a doc says "this library only" exactly where neither core nor lab exports the component',
+      "every prop whose React Native type differs from the web's has a reviewed entry for its current types",
+    ]);
     expect(scripts['check:generated']).toContain(
       'node --test scripts/component-docs.test.mjs',
     );
@@ -218,7 +250,9 @@ describe('React Native routing', () => {
   for (const [id, leg, runsOn] of LEGS) {
     const job = ci.jobs[id];
     const applies =
-      leg === 'js' ? JS_WORK : `needs.react-native-runner.outputs.${leg} == 'true'`;
+      leg === 'js'
+        ? JS_WORK
+        : `needs.react-native-runner.outputs.${leg} == 'true'`;
     // The conditions a leg's work step may take: in scope, or in scope after a
     // failed checkout try. Anything else (always(), none) fails.
     const scoped = condition =>
@@ -318,7 +352,7 @@ describe('React Native routing', () => {
     );
     const js = script.slice(
       script.indexOf('\n  js)'),
-      script.indexOf('\n  ios)'),
+      script.indexOf('\n  web-snapshots)'),
     );
     const steps = [...js.matchAll(/^\s+rn (\S+)/gm)].map(match => match[1]);
     const {scripts} = JSON.parse(

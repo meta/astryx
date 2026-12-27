@@ -707,6 +707,7 @@ they are separately named.
   the change touches. A component in a family folder keeps the full suite.
   The classifier reads those files' diffs as data and never runs them; a diff
   it cannot read, or a line naming anything else, makes the change mixed. A
+  Lab source change also runs React Native's comparison with Lab's types (FR33). A
   Lab-only change also runs, on the first Node leg, the check that the CLI's
   official package list (spec:AST-051 FR11) still builds from the repository,
   and, when its route lock differs from the merge base (or the merge base
@@ -832,13 +833,14 @@ they are separately named.
   pull-request job budget (DEC-16, DEC-33).
 
   A pull request into `main` that changes `packages/core/src/` or
-  `packages/lab/src/` and no React Native package runs the JavaScript job's two
+  `packages/lab/src/` and no other path that runs a React Native job (below)
+  runs the JavaScript job's two
   component-docs checks that compare React Native with Core and Lab, its props
   with their reviewed entries and its exports, and nothing else of the React
   Native jobs; the compiles do not run (DEC-37). A React Native change runs the
   whole lane, as above.
 
-  Such a pull request runs no docsite build, docsite tests or docsite browser
+  A React Native-only pull request runs no docsite build, docsite tests or docsite browser
   contracts, no full typecheck, no Build-package contracts and no isolated
   Markdown benchmark. No path-scoped job applies to it, so the interaction
   proofs and the touched-components check do no work. It still runs what
@@ -865,7 +867,8 @@ they are separately named.
   action runs all three, and so does a merge-queue entry, a non-generated
   release-branch candidate (FR30) or a scope that cannot be decided; the
   generated version pull request runs none. A pull request into
-  `main` that touches none of these paths runs none of them (FR13), and
+  `main` that touches none of these paths, or Core's or Lab's source (above),
+  runs none of them (FR13), and
   neither do `main`'s full runs or the release-check. A change beside any other path than a Changeset, a rename into or out
   of the two packages, an incomplete file list, or a base whose classifier has
   no React Native-only lane runs CI as for any pull request. In such a change
@@ -1797,6 +1800,9 @@ them meets the failure.
 Rejected: full CI for every React Native change (it spends the web suites on
 packages that no web check reads); React Native jobs outside the required
 join (a failing React Native check would not block a merge).
+
+Amended by DEC-37: a pull request into `main` that changes Core's or Lab's
+source also runs the JavaScript job's two comparison cases (FR33).
 
 ### DEC-34 — CI runs on every push; review is the review gate
 
