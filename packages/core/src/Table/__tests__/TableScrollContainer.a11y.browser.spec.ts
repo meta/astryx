@@ -458,7 +458,7 @@ test('a wide Table with isScrollable={false} in a scrolling pane keeps its heade
   expect(offset).toBe(0);
 });
 
-test('in grid mode, Page Down lands each focused row clear of the stuck header', async ({
+test('in grid mode, Page Down moves by the rows the stuck header leaves visible', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1024, height: 600});
@@ -467,22 +467,38 @@ test('in grid mode, Page Down lands each focused row clear of the stuck header',
   );
   const grid = page.getByRole('grid', {name: 'Sticky services in a grid'});
   await expect(grid).toBeVisible();
-  await grid.getByRole('row').nth(1).focus();
-  for (let step = 0; step < 4; step++) {
-    await page.keyboard.press('PageDown');
-    const {top, headerBottom, regionBottom} = await page.evaluate(() => {
-      const row = document.activeElement!.closest('tr')!;
-      const element = row.closest('table')!;
-      const region = element.closest('[data-container-corner]')!;
-      return {
-        top: row.getBoundingClientRect().top,
-        headerBottom: element.tHead!.getBoundingClientRect().bottom,
-        regionBottom: region.getBoundingClientRect().bottom,
-      };
-    });
-    expect(top).toBeGreaterThanOrEqual(headerBottom - 1);
-    expect(top).toBeLessThan(regionBottom);
-  }
+  const rows = grid.locator('tbody > tr');
+  await rows.first().focus();
+  // The rows that fit in the region below the stuck header, and the larger
+  // count a page size that ignored the header would give.
+  const {withHeader, withoutHeader} = await grid.evaluate(element => {
+    const region = element.closest('[data-container-corner]')!;
+    const visible = region.getBoundingClientRect().height;
+    const header = (element as HTMLTableElement).tHead!.getBoundingClientRect()
+      .height;
+    const heights = Array.from(
+      (element as HTMLTableElement).tBodies[0].rows,
+    ).map(row => row.getBoundingClientRect().height);
+    const fit = (space: number) => {
+      let used = 0;
+      let count = 0;
+      for (const height of heights.slice(1)) {
+        if (count > 0 && used + height > space) {
+          break;
+        }
+        used += height;
+        count++;
+      }
+      return count;
+    };
+    return {withHeader: fit(visible - header), withoutHeader: fit(visible)};
+  });
+  expect(withHeader).toBeLessThan(withoutHeader);
+  await page.keyboard.press('PageDown');
+  const index = await rows.evaluateAll(all =>
+    all.findIndex(row => row.contains(document.activeElement)),
+  );
+  expect(index).toBe(withHeader);
 });
 
 test('with the plugin, a narrow Table sticks to the page in every engine and a wide one in Chromium only', async ({

@@ -920,7 +920,7 @@ export const StickyGridInStack: StoryObj = {
     const sticky = useTableStickySections<Service>();
     return (
       <div style={{padding: 16}}>
-        <VStack gap={3} height={400}>
+        <VStack gap={3} height={380}>
           <Table
             aria-label="Sticky services in a grid"
             data={fortyRows}

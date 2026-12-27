@@ -90,6 +90,13 @@ const sectionStyles = stylex.create({
     backgroundColor: 'inherit',
   },
   headerCell: {
+    // The seam layer below is placed against the cell, not the sticky
+    // section (Firefox places it against the nearest positioned ancestor).
+    // A pinned cell's own sticky position comes later and wins.
+    position: {
+      default: null,
+      [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: 'relative',
+    },
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
     '--_table-row-divider-width': '0px',

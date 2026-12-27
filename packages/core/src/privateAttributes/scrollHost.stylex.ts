@@ -2,17 +2,21 @@
 
 /**
  * @file privateAttributes/scrollHost.stylex.ts
- * @input StyleX and the scroll host marker
- * @output scrollHostProps, which a padded container sets while it scrolls
- *   its own content, and stickyEdgeStyles, which place a sticky Table
- *   section at that container's edge instead of inside its padding
+ * @input StyleX
+ * @output scrollHostProps and scrollHostMarker, which a padded container
+ *   sets while it scrolls its own content, and stickyEdgeStyles, which place
+ *   a sticky Table section at that container's edge instead of inside its
+ *   padding
  * @position Owner module of the private scroll host attribute. Card sets it
  *   with a set height; TableHeader and TableFooter read it. No package entry
  *   exports it.
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {scrollHostMarker} from '../Layout/scrollHost.stylex';
+
+/** The marker a scroll host carries beside its attribute. */
+export const scrollHostMarker: ReturnType<typeof stylex.defineMarker> =
+  stylex.defineMarker();
 
 /** Marks a padded container that scrolls its own content. */
 export const scrollHostProps = {'data-astryx-scroll-host': ''} as const;

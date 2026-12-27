@@ -13,8 +13,10 @@
  * - /packages/cli/assets/templates/blocks/components/Card/ (showcase blocks)
  */
 
-import {scrollHostMarker} from '../Layout/scrollHost.stylex';
-import {scrollHostProps} from '../privateAttributes/scrollHost.stylex';
+import {
+  scrollHostMarker,
+  scrollHostProps,
+} from '../privateAttributes/scrollHost.stylex';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
