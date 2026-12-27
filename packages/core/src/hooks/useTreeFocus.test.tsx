@@ -411,12 +411,25 @@ describe('useTreeFocus activation + typeahead', () => {
  * `itemSelector`. Exercises the hook's DOM contract when the focus owner is
  * not `role="treeitem"`.
  */
-function RowGrid({nodes}: {nodes: Node[]}) {
-  const {treeRef, handleKeyDown} = useTreeFocus<HTMLTableElement>({
-    itemSelector: 'tr[data-tree-id]',
+function RowGrid({
+  nodes,
+  itemSelector = 'tr[data-tree-id]',
+  hasRovingTabIndex = false,
+}: {
+  nodes: Node[];
+  itemSelector?: string;
+  hasRovingTabIndex?: boolean;
+}) {
+  const {treeRef, handleKeyDown, handleFocus} = useTreeFocus<HTMLTableElement>({
+    itemSelector,
+    hasRovingTabIndex,
   });
   return (
-    <table ref={treeRef} role="treegrid" onKeyDown={handleKeyDown}>
+    <table
+      ref={treeRef}
+      role="treegrid"
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}>
       <tbody>
         {nodes.map(n => (
           <tr
@@ -426,7 +439,11 @@ function RowGrid({nodes}: {nodes: Node[]}) {
             data-tree-id={n.id}
             tabIndex={-1}
             data-testid={n.id}>
-            <td>{n.label}</td>
+            <td>
+              <button type="button" tabIndex={-1}>
+                {n.label}
+              </button>
+            </td>
           </tr>
         ))}
       </tbody>
@@ -446,6 +463,39 @@ describe('useTreeFocus custom itemSelector', () => {
     expect(screen.getByTestId('c')).toHaveFocus();
     fireEvent.keyDown(grid, {key: 'ArrowUp'});
     expect(screen.getByTestId('b')).toHaveFocus();
+  });
+
+  it('moves from the active row and stops at the end with a root-scoped selector', () => {
+    render(<RowGrid nodes={FLAT} itemSelector=":scope > tbody > tr" />);
+    const middle = screen.getByRole('row', {name: 'Banana'});
+    const last = screen.getByRole('row', {name: 'Cherry'});
+    middle.focus();
+
+    fireEvent.keyDown(middle, {key: 'ArrowDown'});
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last, {key: 'ArrowDown'});
+    expect(last).toHaveFocus();
+  });
+
+  it('moves the tab stop to the root-scoped row that owns a focused button', () => {
+    render(
+      <RowGrid
+        nodes={FLAT}
+        itemSelector=":scope > tbody > tr"
+        hasRovingTabIndex
+      />,
+    );
+    const first = screen.getByRole('row', {name: 'Apple'});
+    const middle = screen.getByRole('row', {name: 'Banana'});
+    const button = screen.getByRole('button', {name: 'Banana'});
+    expect(first).toHaveAttribute('tabindex', '0');
+
+    act(() => button.focus());
+
+    expect(middle).toHaveAttribute('tabindex', '0');
+    expect(first).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(button, {key: 'ArrowUp'});
+    expect(first).toHaveFocus();
   });
 
   it('Home / End work from a non-treeitem focus owner', () => {

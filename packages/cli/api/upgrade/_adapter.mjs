@@ -52,7 +52,10 @@ import {
   findProjectPackageOf,
 } from '../../foundation/fs/paths.mjs';
 import {Project, providerLedgerOf} from '../../foundation/config/project.mjs';
-import {loadIntegrations} from '../../foundation/integrations/integrations.mjs';
+import {
+  loadIntegrations,
+  readInstalledIntegrationPackage,
+} from '../../foundation/integrations/integrations.mjs';
 import {iconFeatureGate} from '../../foundation/integrations/icon-features.mjs';
 import {resolveProviders} from '../../foundation/integrations/provider-resolution.mjs';
 import {warnOnIntegrationIssues} from '../../foundation/integrations/integration-warnings.mjs';
@@ -1079,6 +1082,32 @@ export async function runCoreCodemods(
     optionalCommand,
     reportsUpToDate,
   });
+}
+
+/**
+ * Throws the integration load's own error for an `--integration` package that
+ * is not installed, before anything is written. A package astryx.config lists
+ * is left to the project load, which reports it as an issue; while the config
+ * loads only after a Core config codemod repairs it, nothing is checked. An
+ * empty name is skipped, as the load skips it.
+ * @param {string} cwd
+ * @param {string[]} specs
+ */
+export async function checkExtraIntegrationsInstalled(cwd, specs) {
+  const named = [...new Set(specs)].filter(Boolean);
+  if (named.length === 0) return;
+  let configured;
+  try {
+    configured = new Set(
+      (await Project.load(cwd, {fresh: true, core: 'project'})).integrations ??
+        [],
+    );
+  } catch {
+    return;
+  }
+  for (const spec of named) {
+    if (!configured.has(spec)) readInstalledIntegrationPackage(spec, cwd);
+  }
 }
 
 /**

@@ -124,8 +124,45 @@ connection between the closed trigger and its selection surface.
 
 ## Public concepts
 
-This table names semantic concepts reviewers need. Prop syntax, complete defaults,
-and examples remain in `Selector.doc.mjs`.
+### Props
+
+<!-- prettier-ignore -->
+| Prop | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `label` | `string` | required | The control's name | none | precedent: `TextInput.label` |
+| `options` | `SelectorOptionType[]` | required | What a person can choose from, with dividers and sections | none | precedent: `MultiSelector.options`, with its own option type |
+| `value` | `string`; with `hasClear`, `string \| null` | none; required with `hasClear` | The selected option | none | precedent: `MultiSelector.value`, which is required, but one value; `hasClear` adds `null` for none |
+| `onChange` | `(value: string) => void`; with `hasClear`, the value is `string \| null` | none | How to answer a choice | none | convention: API conventions, `on<Verb>` |
+| `changeAction` | `(value: string) => void \| Promise<void>`; with `hasClear`, the value is `string \| null` | none | Work to run in a transition after a choice | returning callback | convention: `family:input-fields` FR6 |
+| `hasClear` | `boolean` | `false` | Whether a person can remove the choice | none | precedent: `TextInput.hasClear`, same default |
+| `hasSearch` | `boolean` | `false` | Whether the list can be searched | text entry | precedent: `MultiSelector.hasSearch`, same default |
+| `searchPlaceholder` | `string` | `'Search…'` | The hint in the search field | text entry | precedent: `MultiSelector.searchPlaceholder`, same default |
+| `emptyText` | text slot (`ReactNode` on the web) | `'No options'` | What an empty list says | none | precedent: `MultiSelector.emptyText`, same default |
+| `emptySearchText` | text slot (`ReactNode` on the web) | `'No results found'` | What a search with no match says | text entry | precedent: `MultiSelector.emptySearchText`, same default |
+| `placeholder` | `string` | `'Select…'` | What the trigger says with nothing chosen | none | precedent: `MultiSelector.placeholder`, same default |
+| `size` | `'sm' \| 'md' \| 'lg'` | `'md'` | The density of the trigger and rows | none | precedent: `MultiSelector.size`, same values and default |
+| `variant` | `'input' \| 'secondary' \| 'ghost'` | `'input'` | Whether it reads as a field or a toolbar button | none | precedent: `MultiSelector.variant`, same values and default |
+| `isDisabled` | `boolean` | `false` | Whether the value can change | none | convention: API conventions, `is<Name>` |
+| `disabledMessage` | `string` | none | Why it is disabled | none | convention: `family:input-fields` FR4 |
+| `isReadOnly` | `boolean` | `false` | Whether the value shows but cannot change (FR6) | none | precedent: `TextInput.isReadOnly`, same default |
+| `isRequired` | `boolean` | `false` | Whether a value is required | none | precedent: `TextInput.isRequired`, same default |
+| `isOptional` | `boolean` | `false` | Whether to mark the field optional | none | precedent: `TextInput.isOptional`, same default |
+| `isLabelHidden` | `boolean` | `false` | Whether the label shows | none | precedent: `TextInput.isLabelHidden`, same default |
+| `description` | `string` | none | Help text for the field | none | precedent: `TextInput.description` |
+| `labelTooltip` | `string` | none | More about the label | none | precedent: `TextInput.labelTooltip` |
+| `status` | `{type: 'error' \| 'warning' \| 'success', message?: string}` | none | The validation result | none | precedent: `TextInput.status`, same type |
+| `statusVariant` | `'attached' \| 'detached' \| 'tooltip'` | `'attached'` for `input`; `'detached'` for `secondary` and `ghost` | Where the status shows | none | convention: `family:input-fields` FR8 |
+| `isLoading` | `boolean` | `false` | Whether the value is resolving or being saved | none | convention: `family:input-fields` FR5 |
+| `startIcon` | icon slot (`ReactNode \| IconType` on the web) | none | What marks the field | none | precedent: `TextInput.startIcon`; follows logical directions |
+| `indicatorPosition` | `'start' \| 'end'` | `'end'` | Which edge holds the selected mark | none | precedent: `MultiSelector.indicatorPosition`, whose default is `'start'`. Gap: INV2, `Stepper.indicatorPosition` has another meaning |
+| `placement` | `'above' \| 'below' \| 'start' \| 'end'` | none; the list lines up with the selected row (FR2) | The side the list opens on | none | precedent: `Popover.placement`, whose default is `'below'` |
+| `isDefaultOpen` | `boolean` | `false` | Whether the list starts open | none | precedent: `MultiSelector.isDefaultOpen`, same default. Gap: API conventions, an uncontrolled default is named `defaultIsOpen` |
+| `width` | `SizeValue` | none | The field's inline size | none | convention: `family:input-fields` FR1 |
+
+### Concepts
+
+This table names semantic concepts reviewers need. Examples are in
+`Selector.doc.mjs`.
 
 <!-- prettier-ignore -->
 | Concept                | Closed values or states                | Meaning                                                                                                                                                                 | Availability by variant/orientation/state | Default    | Owner    | Stability                      | Invalid-value behavior          |
@@ -156,6 +193,62 @@ and examples remain in `Selector.doc.mjs`.
 | FR9  | In a search list, each change to the query clears the highlight, so `aria-activedescendant` never names an option of the previous list; ArrowDown then starts at the first enabled option, and Enter with nothing highlighted selects nothing.                                                                                                                                                                                                                                         | WAI-ARIA combobox pattern; `Selector.searchHighlight.test.tsx`                        |
 | FR10 | The highlight follows its option by value: when options move or reload, the highlighted option stays highlighted while it remains in the list; if it leaves, the highlight moves to the next remaining option after it in list order, or the previous remaining option when none remains after it. A disabled option is never highlighted this way, and with no enabled option left nothing is highlighted.                                                                            | WAI-ARIA listbox pattern; `Selector.highlightFollowsValue.test.tsx`                   |
 | FR11 | With `renderTrigger`, Selector MUST render the caller's control unwrapped as the only opener, in place of the Field shell and the built-in trigger. Selector calls it with `SelectorRenderTriggerProps`: the anchor `ref`, `id`, `onClick`, `onKeyDown` and `onFocus`, plus every role and state attribute the built-in trigger carries in the same state, by the same rules (AR1, AR4, FR7, FR9, `family:input-fields` FR6): whatever the presentation, search, read-only, loading, pending or status state, the handed props carry exactly what the built-in trigger would, except that in the bottom sheet the handed `aria-controls` names the sheet's dialog, the element the handed `aria-haspopup` announces (`spec:AST-055` AR1), where the built-in trigger names the listbox inside it. A combobox takes no name from its content, so the handed props name the control as AR1 names the built-in trigger in the same state: `label` for the combobox shape (as `component:ComplexSelector` AR2 does), and `label` followed by the selected value's text or the placeholder for the editable search trigger, with a caller `aria-label` in the label's place and a caller `aria-labelledby` after the label, as on the built-in trigger. The handed `aria-describedby` keeps the disabled reason, AR4's read-only text, AR1's required text and a caller `aria-describedby`. `description` and `status.message` belong to the Field, which does not render, so they render nowhere and the handed props reference neither; an error `status` still sets `aria-invalid`. The caller's other BaseProps pass through. The popup anchors to the control, focus returns to it as `spec:AST-055` AR3 says, and options, typeahead, search, sections, the empty state, read-only state and every presentation behave as with the built-in trigger. With `isDisabled` and a `disabledMessage`, the reason reveals and describes on the caller's control through the handed ref and `aria-describedby`. `container*` and `control*` have no effect and warn, because the Field shell and control box they style do not render (`family:input-fields` FR10), and `htmlName` still submits the selected value. No Field, status message, clear action, spinner or chevron renders. | `spec:AST-055` FR1–FR7, AR1–AR4, DEC-1; `family:input-fields` FR10 |
+
+### Structure
+
+The open list is the Pointer popup or the Touch sheet, whichever `presentation`
+resolves to (FR4). With `renderTrigger`, the caller's control replaces Field and
+Trigger (FR11).
+
+<!-- prettier-ignore -->
+| Part | Inside | Present when | Layout it controls |
+| --- | --- | --- | --- |
+| Field | none | always, except inside InputGroup | the label, description, and status around the trigger, and the field's `width` |
+| Trigger | Field | always | the row: fills the field, spaces its icons, and gives the value the room that is left |
+| Icon-rendered start icon | Trigger | `startIcon` is an icon, or the selected option has one | none |
+| Caller-rendered start content | Trigger | `startIcon` is other content | none; its own size takes room from the value |
+| Trigger clear button | Trigger | `hasClear` is set, a value is chosen, and the value can change | none |
+| Status icon | Trigger | `status` shows as attached or tooltip | none; it replaces the Indicator icon |
+| Indicator icon | Trigger | no Status icon, and not read-only | none |
+| Pointer popup | the page's top layer, at the trigger | open as a popover | the list's width, at least the trigger's |
+| Touch sheet | the page's top layer, at the bottom | open as a bottom sheet | the list's width and height |
+| Touch sheet heading | Touch sheet | always | none |
+| Search row | the open list, above the options | `hasSearch` is set | its own row, which keeps its height while the options scroll |
+| Search icon | Search row | always | none |
+| Search clear button | Search row | a query is present | none |
+| Option row | the open list | one per option shown | the row: spaces the content and the mark, and gives the content the room that is left |
+| SelectorOption-rendered content | Option row | the default, or `renderOption` returns `SelectorOption` | the option's icon, label, and description |
+| Bare caller-rendered option content | Option row | `renderOption` returns other content | none; the caller lays it out |
+| Option selection indicator | Option row, at `indicatorPosition` | the resolved indicator draws something | its own column (FR3) |
+| Option divider | the open list | `options` has a divider | none |
+| Section heading | the open list, above its options | a section has a title | none |
+| Empty state | the open list | there is no option or no match, and it is not loading (FR5) | none |
+
+### Platforms
+
+- **PF1 — Every platform.** Each delivers, in its own way:
+  - choosing an enabled option sets the one value and closes the list (FR1);
+  - assistive technology gets the field's label, then the selected option's text or the placeholder (AR1);
+  - a read-only value can be reached and read, is announced as read-only, and cannot change (FR6, AR4);
+  - while options load, the field reports that it is busy and shows no empty or no-results message (FR5);
+  - with search, what is shown and what can be chosen come from the same filter (AR3).
+- **PF2 — The web's own way.** The `combobox` and `listbox` roles and ARIA attributes (AR1, AR4), keyboard navigation (AR3), Popover or BottomSheet as the surface (FR4), and list placement (FR2).
+
+Unsorted: FR3, FR7, FR8, FR9, FR10, FR11, ORD1, ORD2, AR2, AR5, AR6, AR7.
+
+### Web platform
+
+<!-- prettier-ignore -->
+| Props | Part they reach | Basis or exception |
+| --- | --- | --- |
+| Base props, `ref`, `onClick`, `onFocus`, and `onKeyDown` | the button inside Trigger | convention: `family:input-fields` FR10 |
+| `containerXstyle`, `containerClassName`, `containerStyle` | Field | convention: `family:input-fields` FR10 |
+| `controlXstyle`, `controlClassName`, `controlStyle` | Trigger | convention: `family:input-fields` FR10 |
+| `htmlName` (`string`) | a hidden input inside Trigger | convention: API conventions, `html` prefix. A disabled selector submits nothing |
+| `presentation` (`'popover' \| 'bottom-sheet' \| 'adaptive'`, default `'popover'`) | Pointer popup or Touch sheet | precedent: `MultiSelector.presentation`, same values and default (DEC-2); web-only because a native platform uses its own control (`spec:AST-082` FR11). Gap: API conventions, string values are camelCase |
+| `renderOption` (`(option) => ReactNode`) | Option row | precedent: `MultiSelector.renderOption`; web-only by `spec:AST-082` FR4 |
+| `renderValue` (`(option) => ReactNode`) | the value inside Trigger | no precedent: `renderOption` draws a row, not the value. Follows API conventions, slots and composition; web-only by `spec:AST-082` FR4 |
+| `renderTrigger` (`(props) => ReactNode`) | replaces Field and Trigger (FR11) | precedent: `MultiSelector.renderTrigger`; web-only by `spec:AST-082` FR4 |
 
 ### Allowed variation
 
@@ -438,6 +531,6 @@ None.
 
 ## Content boundary
 
-This file does not copy the full prop reference, examples, current audit score,
+This file does not copy usage, examples, current audit score,
 family proposals, or future implementation steps. Those remain with their
 existing owners.
