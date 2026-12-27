@@ -150,7 +150,9 @@ export interface TableProps<
    * viewport, scrolls the rows, as `'page'` does with the page; the Table
    * keeps scrolling its own columns. While the ref holds no element that
    * contains the Table and scrolls on the block axis, such as a plain wrapper
-   * or a Card, the Table scrolls as without the prop. With `'page'`
+   * or a Card, the Table scrolls as without the prop; in a ScrollableArea
+   * whose rows fit, the header sticks where any sticky element in it sticks.
+   * With `'page'`
    * or a ref, while the columns overflow sideways, the header and footer stay
    * in flow.
    * @default undefined
@@ -451,8 +453,8 @@ function TableInner<T extends Record<string, unknown>>({
   const tableRef = useRef<HTMLTableElement>(null);
   const tableRefs = useMemo(() => mergeRefs(ref, tableRef), [ref]);
   const [refMode, setRefMode] = useState<'page'>();
-  // A ref resolves after commits: its element scrolls the rows as the page
-  // does, or, while it holds none around the Table, nothing changes.
+  // A ref resolves after commits: an element around the Table that scrolls
+  // its rows acts as the page; any other element, or none, changes nothing.
   const resolved =
     typeof scrollContainer === 'object' ? refMode : scrollContainer;
   const tableName = useMemo(
