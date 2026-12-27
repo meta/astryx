@@ -20,14 +20,19 @@ declare const process: {readonly env: {readonly NODE_ENV?: string}};
 
 /**
  * Reads `container`'s element after each commit and reports `'page'` while it
- * holds an element around the Table, which then scrolls the rows, or none.
+ * holds an element around the Table that scrolls on the block axis, or none.
+ * That element is the document's scrolling element, a ScrollableArea viewport
+ * that scrolls on the block axis (it says so from its first render, before it
+ * measures itself and while it still clips), or a scroll container on the
+ * block axis. A box that does not scroll, such as a plain wrapper or a Card,
+ * counts as none: the header would stick to a scroller outside it.
  */
 export function useScrollContainerElement(
   container: RefObject<HTMLElement | null>,
   tableRef: RefObject<HTMLTableElement | null>,
   onRead: (mode: 'page' | undefined) => void,
 ): void {
-  // Effect: synchronizes the Table with the caller's scroll element. Not a callback, ref callback or CSS because the ref is the caller's, so no callback of the Table runs when it attaches; an ancestor attaches it after the Table's own layout effects; and whether it holds the Table is known only after the commit.
+  // Effect: synchronizes the Table with the caller's scroll element. Not a callback, ref callback or CSS because the ref is the caller's, so no callback of the Table runs when it attaches; an ancestor attaches it after the Table's own layout effects; and whether it holds the Table and can scroll its rows is known only after the commit.
   useEffect(() => {
     const table = tableRef.current;
     const element = container.current;
@@ -39,6 +44,16 @@ export function useScrollContainerElement(
         'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
       );
     }
-    onRead(holds ? 'page' : undefined);
+    const axis = element?.getAttribute('data-scroll-axis');
+    onRead(
+      holds &&
+        element &&
+        (element === element.ownerDocument.scrollingElement ||
+          (axis != null
+            ? axis !== 'inline'
+            : !/visible|clip/.test(getComputedStyle(element).overflowY)))
+        ? 'page'
+        : undefined,
+    );
   });
 }

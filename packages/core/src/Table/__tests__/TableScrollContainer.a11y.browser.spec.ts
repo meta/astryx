@@ -176,6 +176,50 @@ test('with "table" inside a dialog, focus under the stuck header still scrolls c
   expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
 });
 
+for (const name of ['Services in a wrapper', 'Services in a card']) {
+  test(`a ref to a box that does not scroll leaves the header in flow: ${name}`, async ({
+    page,
+  }) => {
+    const table = await openStory(
+      page,
+      'core-tablescrollcontainer--ref-to-box-that-does-not-scroll',
+      name,
+    );
+    expect(
+      await table.evaluate(element => {
+        const head = (element as HTMLTableElement).tHead;
+        return head == null ? null : getComputedStyle(head).position;
+      }),
+    ).toBe('static');
+  });
+}
+
+test('a ref to a ScrollableArea the rows fit sticks the header where any sticky element in it sticks', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--ref-to-box-that-does-not-scroll',
+    'Services in a pane they fit',
+  );
+  const marker = page.getByTestId('sticky-in-fitting-pane');
+  await table.evaluate(element => {
+    window.scrollTo(
+      0,
+      window.scrollY + element.getBoundingClientRect().top + 40,
+    );
+  });
+  const [markerTop, headerTop] = await Promise.all([
+    marker.evaluate(element => element.getBoundingClientRect().top),
+    table.evaluate(
+      element =>
+        (element as HTMLTableElement).tHead?.getBoundingClientRect().top ?? NaN,
+    ),
+  ]);
+  expect(markerTop).toBeCloseTo(0, 0);
+  expect(headerTop).toBeCloseTo(0, 0);
+});
+
 test('a ref to an element outside the Table leaves the header in flow', async ({
   page,
 }) => {

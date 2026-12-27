@@ -15,6 +15,7 @@ import {
   pixel,
 } from '@astryxdesign/core/Table';
 import {Button} from '@astryxdesign/core/Button';
+import {Card} from '@astryxdesign/core/Card';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
@@ -304,6 +305,59 @@ export const InScrollingPaneWideColumns: StoryObj = {
             plugins={{sticky}}
           />
         </div>
+      </div>
+    );
+  },
+};
+
+/**
+ * A ref to boxes that do not scroll, a plain wrapper and a Card: the header
+ * stays in flow as the page scrolls. A ScrollableArea the rows fit passes
+ * sticky through to the page, as it does for every sticky element in it, so
+ * there the header sticks to the window.
+ */
+export const RefToBoxThatDoesNotScroll: StoryObj = {
+  render: function RefToBoxThatDoesNotScrollStory() {
+    const wrapperRef = useRef<HTMLDivElement>(null);
+    const cardRef = useRef<HTMLDivElement>(null);
+    const fitsRef = useRef<HTMLDivElement>(null);
+    return (
+      <div style={{padding: 16}}>
+        <div ref={wrapperRef}>
+          <Table
+            aria-label="Services in a wrapper"
+            data={services}
+            columns={narrowColumns}
+            idKey="id"
+            scrollContainer={wrapperRef}
+          />
+        </div>
+        <ScrollableArea
+          ref={fitsRef}
+          axis="block"
+          height={360}
+          label="A pane the rows fit">
+          <div
+            data-testid="sticky-in-fitting-pane"
+            style={{position: 'sticky', top: 0, height: 1}}
+          />
+          <Table
+            aria-label="Services in a pane they fit"
+            data={services.slice(0, 3)}
+            columns={narrowColumns}
+            idKey="id"
+            scrollContainer={fitsRef}
+          />
+        </ScrollableArea>
+        <Card ref={cardRef}>
+          <Table
+            aria-label="Services in a card"
+            data={services}
+            columns={narrowColumns}
+            idKey="id"
+            scrollContainer={cardRef}
+          />
+        </Card>
       </div>
     );
   },

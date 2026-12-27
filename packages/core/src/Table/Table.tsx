@@ -149,7 +149,8 @@ export interface TableProps<
    * scrolls. A ref: the element it holds, such as a ScrollableArea's
    * viewport, scrolls the rows, as `'page'` does with the page; the Table
    * keeps scrolling its own columns. While the ref holds no element that
-   * contains the Table, the Table scrolls as without the prop. With `'page'`
+   * contains the Table and scrolls on the block axis, such as a plain wrapper
+   * or a Card, the Table scrolls as without the prop. With `'page'`
    * or a ref, while the columns overflow sideways, the header and footer stay
    * in flow.
    * @default undefined
