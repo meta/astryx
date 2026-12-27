@@ -899,6 +899,10 @@ Outside the classifier-routed workflows, the Internal Registry dependency check,
 the CLI smoke test and the hardening-issue opener run only when the paths they
 read change (FR14).
 
+FR15 gap: a design owner's change to the value of an existing token in a file
+that defines tokens waits for an engineering owner, as an added, removed or
+renamed token does; DEC-36 needs only the review app's approval for it.
+
 The nightly perf lane is the one scheduled measurement outside them (FR18).
 The daily minimum-Node run and the daily platform-only run, which runs path-safety's Windows drive-path case and the SF Symbols macOS case on their own runners (as DEC-24's weekly WebKit run does for WebKit), are scheduled test runs outside them.
 

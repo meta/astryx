@@ -17,7 +17,7 @@ neutral yellow "waiting" signal, not a red failure).
 
 - **A design owner's pull request** clears with the review app's approval of
   its exact head, or with no review when every changed path is in a safe space
-  (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package other than Core, Lab and the themes, in any language (docs, text files, images, fonts, license and changelog files and templates excepted), and the files that define tokens (Core's token files and the syntax token vocabulary), need an engineering owner (`spec:AST-030` DEC-36).
+  (`packages/lab/`, `apps/sandbox/`, `apps/storybook/`). Their code in a package other than Core, Lab and the themes, in any language (docs, text files, images, fonts, license and changelog files and templates excepted), and an added, removed or renamed token, need an engineering owner (`spec:AST-030` DEC-36). The gate reads any change to a file that defines tokens (Core's token files and the syntax token vocabulary) as one, so a change to a token's value waits for an engineering owner too (an FR15 gap).
 - **The review app's own pull requests** need a trainer pass: an engineering
   owner's approval of the exact head. The app cannot approve its own work.
 - **Code review is the only hard gate.** It shows up as the `review-required`
@@ -133,7 +133,7 @@ canary staging, so new components there are expected and never gate.
   `package.json`)
 - any change in React Native lab (below), a bot's included
 - **plus:** _any_ PR from a contributor (see policy note below)
-- **plus:** a design owner's change outside the safe spaces (the review app's exact-head approval clears it, except their code in a package other than Core, Lab and the themes and the token files, which need an engineering owner)
+- **plus:** a design owner's change outside the safe spaces (the review app's exact-head approval clears it, except their code in a package other than Core, Lab and the themes and any change to a token file, which need an engineering owner)
 
 **Design-affecting** (drives the advisory design label):
 
