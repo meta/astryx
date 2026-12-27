@@ -62,6 +62,17 @@ deciding_specs:
 
 # Input field family contract
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/PowerSearch/PowerSearch.tsx",
+    "packages/richtext/src/RichTextEditor.tsx"
+  ]
+}
+```
+
 ## Intent
 
 A person should encounter one coherent input system: state display, behavior,
@@ -372,9 +383,7 @@ another implementation helper.
   4. On each box, `field-box` guarantees `backgroundColor`, `borderColor`,
      `borderStyle`, `borderWidth`, `borderRadius`, and `boxShadow`. While the
      box draws its focus paint (its focus border and inset ring, under FR8a in a
-     field with status), that paint MUST stay over these properties. A
-     `field-box` rule for a focus pseudo-class, such as `:focus-within`, may
-     replace it.
+     field with status), that paint MUST stay over these properties.
   5. A theme styles one input apart from the rest through the member's own
      target. `architecture:theme-compilation` INV24 states which rule wins.
 
