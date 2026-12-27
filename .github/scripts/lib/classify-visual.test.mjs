@@ -194,7 +194,7 @@ describe('classifyVisualDiff', () => {
       makeDiff('.github/scripts/test-pr-enrichment.js', [
         "{ file: 'packages/core/src/Button/Button.tsx', line: 'paddingBlock: spacingVars.sm,' },",
       ]),
-      makeDiff('vitest.config.ts', ["fontSize: '14px',"]),
+      makeDiff('vitest.config.mts', ["fontSize: '14px',"]),
       makeDiff('scripts/build-css.mjs', ['padding: spacingVars.md,']),
     ].join('\n');
     const result = classifyVisualDiff(diff);

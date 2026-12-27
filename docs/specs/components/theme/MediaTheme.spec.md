@@ -69,7 +69,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - The wrapper, its surface marker, and resolving `auto` with `fallback`
   (FR1–FR3).
-- The StyleX marker its element carries (`theme/mediaSurface.stylex.ts`,
+- `packages/core/src/theme/MediaThemeSurface.tsx`: fixed-mode theme
+  application, used by MediaTheme and Toast. It applies one side's
+  surface marker, dark-page side and text color, and measures nothing. It is
+  internal and not exported.
+- The StyleX marker that `MediaThemeSurface`'s element carries
+  (`theme/mediaSurface.stylex.ts`,
   internal to Core and not exported), which inline code reads: inline code
   inside a media surface styles itself for it with `stylex.when.ancestor`
   (`component:Code` FR2). It

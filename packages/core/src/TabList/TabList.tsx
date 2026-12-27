@@ -58,6 +58,7 @@ import {Icon} from '../Icon';
 import {EDGE_COMP_ATTR} from '../Layout/edgeCompensation.stylex';
 import {tabListEdge} from '../Layout/edgeCompensation.internal.stylex';
 import {themeProps} from '../utils/themeProps';
+import {observeMutations} from '../utils/sharedMutationObserver';
 import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {createDevWarnings} from '../utils/devWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
@@ -80,6 +81,30 @@ registerEnglishFallback(english);
  * in DOM order. Disabled stops are filtered out by the handler.
  */
 const TAB_STOP_SELECTOR = '[data-tab-value],[data-tab-menu]';
+
+/**
+ * Under `role="tablist"` the strip carries the widget role, so the caller's
+ * ARIA attributes go to it. `aria-hidden` stays on the root, so it still
+ * hides the whole TabList. The caller's `aria-orientation` never arrives here:
+ * the tablist is horizontal.
+ */
+function splitWidgetAria<P extends object>(
+  props: P,
+): {rootProps: Partial<P>; widgetAria: Partial<P>} {
+  const rootProps: Record<string, unknown> = {};
+  const widgetAria: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props)) {
+    if (name.startsWith('aria-') && name !== 'aria-hidden') {
+      widgetAria[name] = value;
+    } else {
+      rootProps[name] = value;
+    }
+  }
+  return {
+    rootProps: rootProps as Partial<P>,
+    widgetAria: widgetAria as Partial<P>,
+  };
+}
 
 function preventFocus(e: React.MouseEvent) {
   e.preventDefault();
@@ -204,7 +229,10 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * `"tablist"` asks for the WAI-ARIA tabs pattern: `role="tablist"` /
    * `role="tab"` and `aria-selected`, with each tab pointing at the panel it
    * controls via its `panelId`. Only tabs may live in a tablist strip, and a
-   * tab does not navigate — an `href` is ignored there.
+   * tab does not navigate — an `href` is ignored there. Every `aria-*`
+   * attribute goes to the tablist element, except `aria-hidden`, which stays
+   * on the root, and `aria-orientation`, which TabList drops because the
+   * tablist is horizontal.
    *
    * Left unset, the strip is a `<nav>` landmark marking the current tab with
    * `aria-current`. Any other value is passed through to the element
@@ -215,8 +243,8 @@ export interface TabListProps extends Omit<BaseProps<HTMLElement>, 'onChange'> {
    * What happens when the tabs are wider than the strip.
    *
    * `'auto'` lets the component choose; today it always scrolls. `'scroll'`
-   * scrolls the tabs horizontally, with edge fades and — for pointers that
-   * can hover — arrow affordances. `'visible'` turns overflow handling off and
+   * scrolls the tabs horizontally, with edge fades and arrow buttons.
+   * `'visible'` turns overflow handling off and
    * lets the tabs spill out of the strip.
    *
    * The selected tab is always scrolled back into view.
@@ -361,13 +389,9 @@ const styles = stylex.create({
   arrow: {
     position: 'absolute',
     insetBlockStart: 0,
-    // A pointer-only affordance: keyboard and assistive-technology users move
-    // through the strip with the arrow keys, which scrolls the focused tab
-    // into view on its own.
-    display: {
-      default: 'none',
-      '@media (hover: hover)': 'flex',
-    },
+    // Keyboard and assistive-technology users do not need these buttons: the
+    // arrow keys move focus, and focus scrolls the tab into view.
+    display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 0,
@@ -380,8 +404,9 @@ const styles = stylex.create({
     boxShadow: shadowVars['--shadow-low'],
     color: {
       default: colorVars['--color-text-secondary'],
-      ':hover:where(:not(:disabled,[aria-disabled="true"]))':
-        colorVars['--color-text-primary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-text-primary'],
+      },
     },
     cursor: {
       default: 'pointer',
@@ -447,7 +472,6 @@ export function TabList({
   onFocus: onFocusProp,
   onBlur: onBlurProp,
   'aria-label': ariaLabelFromProps,
-  'aria-labelledby': ariaLabelledBy,
   'aria-orientation': _ariaOrientation,
   [EDGE_COMP_ATTR]: _edgeCompAttr,
   ...restProps
@@ -669,9 +693,6 @@ export function TabList({
     [onBlurProp, onHintBlur],
   );
 
-  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
-  // markup. Dev-only, and only under the asserted role — nothing else in the
-  // component reads the rendered DOM.
   const [warn] = useState(createDevWarnings);
   // The both-props conflict depends only on props, so it is checked during
   // render. A production build drops the check.
@@ -687,25 +708,40 @@ export function TabList({
       'edge',
     );
   }
-  useEffect(() => {
-    const strip = stripRef.current;
-    if (process.env.NODE_ENV === 'production' || !isTabList || !strip) {
-      return;
-    }
-    const stranger = Array.from(strip.children).find(
-      child => child.getAttribute('role') !== 'tab',
-    );
-    if (stranger) {
-      warn(
-        'TabList',
-        `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
-          'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
-        'content',
+  // `role="tablist"` owns only tabs, so anything else in the strip is invalid
+  // markup. A child can change the strip without a TabList render.
+  const checkStripHoldsOnlyTabs = useCallback(
+    (strip: HTMLDivElement | null) => {
+      if (
+        process.env.NODE_ENV === 'production' ||
+        !isTabList ||
+        strip == null
+      ) {
+        return undefined;
+      }
+      const check = () => {
+        const stranger = Array.from(strip.children).find(
+          child => child.getAttribute('role') !== 'tab',
+        );
+        if (stranger) {
+          warn(
+            'TabList',
+            `role="tablist" owns only tabs, but the strip contains a <${stranger.tagName.toLowerCase()}> that is not one. ` +
+              'Render menus and other controls outside the strip, or drop the role for the navigation pattern.',
+            'content',
+          );
+        }
+      };
+      check();
+      return observeMutations(
+        strip,
+        {childList: true, subtree: true, attributeFilter: ['role']},
+        check,
       );
-    }
-    // No dependency list: the check is on rendered DOM, which can change
-    // without any prop this component could watch.
-  });
+    },
+    [isTabList, warn],
+  );
+  const stripRefs = useMergedRefs(attachStrip, checkStripHoldsOnlyTabs);
 
   const fadeStyle = !hasScroll
     ? null
@@ -717,6 +753,10 @@ export function TabList({
           ? styles.fadeEnd
           : null;
 
+  const {rootProps, widgetAria} = isTabList
+    ? splitWidgetAria(restProps)
+    : {rootProps: restProps, widgetAria: null};
+
   // A tablist is not navigation, so the landmark element is only right under
   // the navigation pattern. The role is fixed by a prop rather than by what
   // the strip happens to hold, so this is settled once at the callsite.
@@ -726,10 +766,9 @@ export function TabList({
     <TabListContext value={contextValue}>
       <Wrapper
         ref={useMergedRefs(ref, listRef)}
-        {...restProps}
+        {...rootProps}
         role={isTabList ? undefined : role}
         aria-label={isTabList ? undefined : ariaLabel}
-        aria-labelledby={isTabList ? undefined : ariaLabelledBy}
         onKeyDown={handleRootKeyDown}
         onFocus={handleRootFocus}
         onBlur={handleRootBlur}
@@ -750,11 +789,10 @@ export function TabList({
           style,
         )}>
         <div
-          ref={attachStrip}
+          ref={stripRefs}
           role={isTabList ? 'tablist' : undefined}
           aria-label={isTabList ? ariaLabel : undefined}
-          // The name belongs to whichever element carries the widget role.
-          aria-labelledby={isTabList ? ariaLabelledBy : undefined}
+          {...widgetAria}
           {...mergeProps(
             themeProps('tab-strip'),
             stylex.props(

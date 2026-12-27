@@ -43,7 +43,7 @@ minimumReleaseAgeExclude:
 # ranges in packages/* stay loose on purpose; those are consumer contracts,
 # not workspace pins.
 catalog:
-  vite: ^8.4.2
+  vite: ^8.4.4
   '@stylexjs/stylex': ^0.19.2
   '@stylexjs/babel-plugin': ^0.19.2
   '@stylexjs/postcss-plugin': ^0.19.2
@@ -57,7 +57,7 @@ catalog:
   '@babel/preset-typescript': ^7.29.7
   '@testing-library/react': ^16.3.3
   '@testing-library/jest-dom': ^6.6.0
-  prettier: ^3.10.2
+  prettier: ^3.10.3
   esbuild: ^0.28.2
   # The CLI's `experimental export` builds with a native esbuild in this
   # range, the project's own or one beside the CLI, else with this one, which
@@ -100,6 +100,10 @@ overrides:
   # one: drop the line, run `pnpm install --lockfile-only`, then `pnpm audit`.
   # Entries the graph now reaches on its own get pruned — no alignment or dedup
   # forces.
+  # monaco-editor 0.58 pins dompurify exactly at 3.4.17, below the 3.5.0
+  # security fix; the docsite's code editor ships it to visitors. Drop when
+  # monaco-editor pins 3.5.0 or later.
+  'monaco-editor>dompurify': 3.5.1
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
   postcss: ^8.5.35
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
@@ -114,7 +118,7 @@ overrides:
   # minimizer-webpack-plugin 5.14 and vite's terser peer keep terser 5.51.2.
   # Drop when a lockfile refresh resolves them to 5.51.3 or later on its own.
   terser: ^5.51.3
-  # happy-dom 20.14 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
+  # happy-dom 21.0 keeps ws 8.22.0 beside the fix, inside its own ^8.21.0. Drop
   # when a lockfile refresh resolves it to 8.23.0 or later on its own.
   ws: ^8.23.0
   # semver 7.8.5 has GHSA-rfgr-cjwv-66j6. The @expo/* config and CLI packages,

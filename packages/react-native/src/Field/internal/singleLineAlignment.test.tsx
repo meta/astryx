@@ -11,6 +11,7 @@ import React from 'react';
 import {Platform} from 'react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {flattenedStyle, renderWithTheme} from '../../../test/render';
+import {pointWithMouse} from '../../../test/tree';
 import {DateInput} from '../../DateInput/DateInput';
 import {NumberInput} from '../../NumberInput/NumberInput';
 import {TextArea} from '../../TextArea/TextArea';
@@ -67,6 +68,16 @@ const singleLine: Array<[string, (value: string) => React.ReactElement]> = [
   ],
 ];
 
+/** The typed field (a mouse or trackpad seen on the field): the date family's touch field holds no TextInput. */
+const typed = (
+  element: React.ReactElement,
+  options?: Parameters<typeof renderWithTheme>[1],
+) => {
+  const tree = renderWithTheme(element, options);
+  pointWithMouse(tree.root);
+  return tree;
+};
+
 describe('D1: single-line inputs are vertically centred on iOS', () => {
   it.each(singleLine)(
     '%s: no lineHeight on iOS with a value and with the placeholder showing, at 1× and a large text size',
@@ -81,9 +92,7 @@ describe('D1: single-line inputs are vertically centred on iOS', () => {
           '',
         ]) {
           for (const textScale of [1, 1.6]) {
-            const [input] = textInputs(
-              renderWithTheme(field(value), {textScale}).root,
-            );
+            const [input] = textInputs(typed(field(value), {textScale}).root);
             const style = flattenedStyle(input!);
             expect(style.lineHeight).toBeUndefined();
             expect(style.fontSize).toBeGreaterThan(0);
@@ -95,7 +104,7 @@ describe('D1: single-line inputs are vertically centred on iOS', () => {
 
   it.each(singleLine)('%s: Android keeps the body leading', (_name, field) => {
     withOS('android', () => {
-      const [input] = textInputs(renderWithTheme(field('')).root);
+      const [input] = textInputs(typed(field('')).root);
       expect(flattenedStyle(input!).lineHeight).toBeGreaterThan(0);
     });
   });

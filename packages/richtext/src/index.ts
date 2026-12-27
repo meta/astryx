@@ -4,7 +4,8 @@
 
 /**
  * @file index.ts
- * @input Imports RichTextEditor and RichTextView components and their types
+ * @input Imports RichTextEditor, RichTextView, the toolbars, and the
+ *   Markdown and link helpers, with their types
  * @output Public API surface for @astryxdesign/richtext
  * @position Package entry point (barrel) for @astryxdesign/richtext — the
  *   Lexical-based rich text editor and viewer, promoted out of
@@ -21,6 +22,7 @@
 // `publicSurface.test.ts` holds the runtime list.
 export {RichTextEditor} from './RichTextEditor';
 export type {
+  RichTextEditorPlugins,
   RichTextEditorProps,
   RichTextEditorRef,
   RichTextEditorStatus,
@@ -29,7 +31,7 @@ export type {
 } from './RichTextEditor';
 
 export {RichTextView} from './RichTextView';
-export type {RichTextViewProps} from './RichTextView';
+export type {RichTextViewPlugins, RichTextViewProps} from './RichTextView';
 
 export {
   markdownToEditorStateJSON,
@@ -48,11 +50,19 @@ export {
 } from './RichTextEditorToolbar';
 export type {RichTextEditorToolbarProps} from './RichTextEditorToolbar';
 
+export {RichTextEditorSelectionToolbar} from './RichTextEditorSelectionToolbar';
+export type {RichTextEditorSelectionToolbarProps} from './RichTextEditorSelectionToolbar';
+
 export {
   RichTextEditorAutoLinkPlugin,
   DEFAULT_LINK_MATCHERS,
   NEW_TAB_LINK_ATTRIBUTES,
 } from './RichTextEditorAutoLinkPlugin';
 export type {RichTextEditorAutoLinkPluginProps} from './RichTextEditorAutoLinkPlugin';
+
+export {RichTextEditorLinkPopoverPlugin} from './RichTextEditorLinkPopoverPlugin';
+export type {RichTextEditorLinkPopoverPluginProps} from './RichTextEditorLinkPopoverPlugin';
+export {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
+export type {RichTextEditorTablePluginProps} from './RichTextEditorTablePlugin';
 
 export {sanitizeUrl, validateUrl} from './linkUtils';

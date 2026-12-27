@@ -393,6 +393,9 @@ describe('the canonical component predicate', () => {
     expect(byPackage.get('richtext')).toEqual([
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
+      'RichTextEditorLinkPopoverPlugin',
+      'RichTextEditorSelectionToolbar',
+      'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
     ]);
@@ -408,6 +411,9 @@ describe('the flat-package component predicate', () => {
     expect(names).toEqual([
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
+      'RichTextEditorLinkPopoverPlugin',
+      'RichTextEditorSelectionToolbar',
+      'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
     ]);

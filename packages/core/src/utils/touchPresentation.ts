@@ -98,10 +98,11 @@ export interface TouchPresentation {
 
 /**
  * The active theme's compact definition: width below the
- * theme's effective `md` point, or height below 500.
+ * theme's effective `md` point, or height below 500. With `enabled` false it
+ * reads no theme and gives the default definition.
  */
-export function useCompactDefinition(): CompactDefinition {
-  const points = useThemeDefinition()?.__adaptations?.widthBreakpoints;
+export function useCompactDefinition(enabled = true): CompactDefinition {
+  const points = useThemeDefinition(enabled)?.__adaptations?.widthBreakpoints;
   return useMemo(
     () =>
       points == null ? DEFAULT_COMPACT_DEFINITION : compactDefinition(points),

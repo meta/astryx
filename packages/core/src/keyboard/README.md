@@ -239,8 +239,8 @@ that curve. It lands the element at once when the transition is not animated,
 or when its slide has ended by the call. Hand the translate back to the layout
 once the ride ends (BottomSheet's hook does, in one commit at rest). Under Reduce Motion
 nothing travels with the keyboard
-(design:reduced-motion): the animator's default cross-fades on a touch screen
-and moves at once otherwise. `presentation(time)` gives the height presented
+(design:reduced-motion): the animator's default cross-fades, on every
+pointer. `presentation(time)` gives the height presented
 at any time, for something that appears while the keyboard moves.
 
 ## What the page sees

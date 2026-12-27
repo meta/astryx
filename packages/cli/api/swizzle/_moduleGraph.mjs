@@ -448,16 +448,18 @@ function keptPublicSurfaceOf(packageDir, srcRoot) {
 
 /**
  * Follow a component's module graph from its entry files and decide what the
- * copy holds. A module inside the component folder is copied. A module
- * outside it is reached through the owner package's public exports when every
- * name taken from it is public there; otherwise the module that defines the
- * name is copied, and imported by relative path. Tests, stories and docs are
- * never reached, so they are never copied.
+ * copy holds. The component's own files are copied. Any other module is
+ * reached through the owner package's public exports when every name taken
+ * from it is public there; otherwise the module that defines the name is
+ * copied, and imported by relative path. Tests, stories and docs are never
+ * reached, so they are never copied.
  *
  * @param {object} options
  * @param {string} options.packageDir the owner package root
  * @param {string} options.srcRoot its source root
- * @param {string} options.componentDir
+ * @param {(file: string) => boolean} options.isComponentFile whether a module
+ *   is one of the component's own files, which keep their relative imports of
+ *   each other
  * @param {string} options.ownerPackage
  * @param {string[]} options.entries absolute entry files of the component
  * @returns {CopyPlan}
@@ -465,7 +467,7 @@ function keptPublicSurfaceOf(packageDir, srcRoot) {
 export function planCopy({
   packageDir,
   srcRoot,
-  componentDir,
+  isComponentFile,
   ownerPackage,
   entries,
 }) {
@@ -508,8 +510,6 @@ export function planCopy({
       queue.push(file);
     }
   };
-  /** @param {string} file */
-  const inComponent = file => file.startsWith(componentDir + path.sep);
 
   /**
    * @typedef {ReturnType<typeof makeContext>} PackageContext
@@ -712,9 +712,9 @@ export function planCopy({
       const target = resolveRelative(file, ref.source, resolutions);
       // A dangling import is left for the build to report.
       if (!target) continue;
-      if (inComponent(target)) {
+      if (isComponentFile(target)) {
         // Files of the component keep their relative imports of each other.
-        if (inComponent(file)) enqueue(target);
+        if (isComponentFile(file)) enqueue(target);
         else edits.push(sourceEdit(parsed.code, ref, carry(file, target)));
         continue;
       }

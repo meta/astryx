@@ -376,12 +376,23 @@ that RichText and `Markdown` share.
 ### DEC-8 — RichText's public surface is Lexical's, kept small
 
 **Reference:** `spec:AST-061/DEC-8`
-**Decider:** cixzhang, 2026-10-14
+**Decider:** cixzhang, 2026-10-14; amended `2026-12-21` (built-ins replaced by key)
 
 RichText is built on Lexical and says so: `nodes` and `transformers` take
-Lexical types, `plugins` takes Lexical React plugins, and `onChange(editorState,
-editor)` and the editor ref's `getEditorState()` report Lexical types, so a
-caller extends the editor with Lexical directly.
+Lexical types, `plugins` takes Lexical React plugins, as JSX or as an object of
+named plugins. A named entry whose key names a built-in plugin takes that
+built-in's place: `history` (undo history), `list`, `link`, `markdownShortcuts`
+(the Markdown shortcut plugins), `table` and `tabIndentation` in
+`RichTextEditor`, and `table` in `RichTextView`; the exported
+`RichTextEditorTablePlugin` is the built-in table plugin. An absent, `null` or
+`false` entry is not an entry, and the built-in plugin stays. Any element is an
+entry and replaces the built-in, so an element that renders nothing, such as an
+empty fragment, turns that plugin off. `hasMarkdownShortcuts` is deprecated:
+shortcuts are on by default, and the `markdownShortcuts` key replaces the
+built-in shortcut plugins. Every other entry renders after the built-in plugins,
+in the object's key order. The editor picks the entries as it renders and keeps no React state for them; its existing editor bridge remembers the history slot's last component and key in a ref, so it can turn Undo and Redo off when either changes. `onChange(editorState, editor)` and the editor ref's
+`getEditorState()` report Lexical types, so a caller extends the editor with
+Lexical directly.
 The package supports one Lexical minor and declares it in its Lexical peer
 ranges; `spec:AST-017` classifies a change to that minor. The package exports
 only what a caller builds with: the generated editor theme classes, the
@@ -390,8 +401,14 @@ are internal, and `Transformer` comes from `@lexical/markdown`.
 `RichTextEditorToolbar` takes `BaseProps` and a `ref` and passes them to the
 core `Toolbar` it renders, which places them as it places its own: the `ref`
 and styling on its root, and other base props on its `role="toolbar"`
-element. Its option for links that open in a new tab is `hasNewTabLinks`. `RichTextEditorAutoLinkPlugin` renders no element of
-its own, so it takes no `BaseProps`.
+element. Its option for links that open in a new tab is `hasNewTabLinks`. `RichTextEditorAutoLinkPlugin` and
+`RichTextEditorTablePlugin` render no element of their own, so they take no
+`BaseProps`.
+`packages/richtext/src/internal/namedPlugins.tsx` (owner: `spec:AST-061/DEC-8`)
+reads the named-plugin form of `plugins` for RichTextEditor and RichTextView, so
+both read it the same way: whether `plugins` is named plugins, whether a
+built-in key keeps its built-in plugin (only a React element is an entry), the
+entry that replaces it, and the added entries in the object's key order.
 Rejected: Astryx document, node, and plugin types over Lexical's, because they
 would duplicate Lexical's extension model with no gain for a caller.
 

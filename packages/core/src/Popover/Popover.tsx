@@ -38,7 +38,6 @@
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -52,14 +51,11 @@ import type {
   AdaptivePresentation,
   ResolvedAdaptivePresentation,
 } from '../hooks/useAdaptivePresentation';
-import {
-  compactDefinition,
-  DEFAULT_COMPACT_DEFINITION,
-} from '../theme/breakpoints';
-import {useThemeDefinition} from '../theme/useTheme';
+import {useCompactDefinition} from '../utils/touchPresentation';
 import * as stylex from '@stylexjs/stylex';
 import {devWarn} from '../utils/devWarning';
 import {matchesMediaQuery, watchMediaQuery} from '../utils/coarsePointer';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 import type {BaseProps} from '../BaseProps';
 import {FALLBACK_CLOSE_SELECTOR, usePopoverInternal} from './usePopover';
 import {usePresentationHold} from '../Layer/presentationHold';
@@ -102,23 +98,18 @@ const notCompactTouch = () => false;
 /**
  * The surface `presentation` resolves to now. `adaptive` takes the sheet on a
  * compact screen with a coarse pointer, compact as the active theme defines it
- * (narrower than its `md` point or shorter than 500). Only an adaptive popover
- * reads the theme and subscribes to that query, so a default popover holds no
- * viewport or document listener. The theme is the nearest Theme provider's;
- * without one, the registered root theme's, as AppShell reads it.
+ * (narrower than its `md` point or shorter than 500), as `compactTouchQuery`
+ * gives it. Only an adaptive popover subscribes to that query, so a default
+ * popover holds no viewport or document listener. The theme is the nearest
+ * Theme provider's; without one, the registered root theme's, as AppShell
+ * reads it.
  */
 function usePresentationSurface(
   presentation: AdaptivePresentation,
+  compactTouchQuery: string,
 ): ResolvedAdaptivePresentation {
   const isAdaptive = presentation === 'adaptive';
-  const points =
-    useThemeDefinition(isAdaptive)?.__adaptations?.widthBreakpoints;
-  const query = useMemo(
-    () =>
-      (points == null ? DEFAULT_COMPACT_DEFINITION : compactDefinition(points))
-        .coarsePointerQuery,
-    [points],
-  );
+  const query = compactTouchQuery;
   const subscribe = useCallback(
     (onStoreChange: () => void) =>
       watchMediaQuery(window, query, onStoreChange),
@@ -557,7 +548,14 @@ export function Popover({
   const presentSurfaceRef = useRef<() => void>(() => {});
   // The bottom-sheet presentation: the surface it resolves to now, and
   // whether the sheet is the surface that is open.
-  const resolvedPresentation = usePresentationSurface(presentation);
+  // A popover that never shows the sheet reads no theme for it.
+  const compactTouchQuery = useCompactDefinition(
+    presentation !== 'popover',
+  ).coarsePointerQuery;
+  const resolvedPresentation = usePresentationSurface(
+    presentation,
+    compactTouchQuery,
+  );
   const [isSheetOpenState, setIsSheetOpenState] = useState(false);
 
   // Read when the open state changes, so an inline `onOpenChange` does not
@@ -746,13 +744,57 @@ export function Popover({
     dialog.addEventListener('close', releaseSheet);
     return () => dialog.removeEventListener('close', releaseSheet);
   }, [hasSheetBeenOpen, isSheetOpen, releaseSheet]);
-  // An open on a compact touch screen shows the sheet at once: its module
-  // loads as soon as the sheet can be the surface, with nothing rendered.
-  useEffect(() => {
+  // The sheet loads at the trigger's first intent: a mouse or pen entering it,
+  // any pointer down, focus, or an open. On a compact touch screen it also
+  // loads once the page has loaded and gone idle. Before either, nothing of
+  // the sheet renders or loads, except under a render-prop trigger. React
+  // drops a repeated state update, and the import keeps a loaded module, so
+  // each later intent costs nothing.
+  const [hasSheetIntent, setHasSheetIntent] = useState(false);
+  if (isSheetOpen && !hasSheetIntent) {
+    setHasSheetIntent(true);
+  }
+  const startSheetLoad = useCallback(() => {
     if (resolvedPresentation === 'bottom-sheet') {
+      setHasSheetIntent(true);
       preloadPopoverBottomSheet();
     }
   }, [resolvedPresentation]);
+  // A render-prop trigger's `aria-controls` always names the sheet, so that
+  // sheet stays mounted at rest and loads at render.
+  const isSheetMountedAtRest = typeof children === 'function';
+  // The trigger can be the caller's element, which gets no pointer props, so
+  // the intent listeners go on the element itself. A touch reports its own
+  // pointer down, which starts the load. The trigger attaches after mount,
+  // never in the server or hydrating render, so the idle load starts here.
+  const listenForSheetIntent = useCallback(
+    (trigger: HTMLElement) => {
+      const startOnPointerEnter = (event: PointerEvent) => {
+        if (event.pointerType !== 'touch') {
+          startSheetLoad();
+        }
+      };
+      trigger.addEventListener('pointerenter', startOnPointerEnter);
+      trigger.addEventListener('pointerdown', startSheetLoad);
+      trigger.addEventListener('focus', startSheetLoad);
+      // An adaptive popover resolves to the sheet only on a compact touch
+      // screen; a forced sheet checks the theme's compact screen here.
+      const isSheetOnCompactTouch =
+        resolvedPresentation === 'bottom-sheet' &&
+        (presentation === 'adaptive' ||
+          matchesMediaQuery(window, compactTouchQuery));
+      const cancelIdleLoad = isSheetOnCompactTouch
+        ? lazyLoadWhenIdle(startSheetLoad)
+        : () => {};
+      return () => {
+        cancelIdleLoad();
+        trigger.removeEventListener('pointerenter', startOnPointerEnter);
+        trigger.removeEventListener('pointerdown', startSheetLoad);
+        trigger.removeEventListener('focus', startSheetLoad);
+      };
+    },
+    [compactTouchQuery, presentation, resolvedPresentation, startSheetLoad],
+  );
   const isAnySurfaceOpen = popover.isOpen || isSheetOpen;
   const sheetId = `${popover.id}-sheet`;
 
@@ -953,8 +995,12 @@ export function Popover({
       if (needsKeyDown) {
         button.addEventListener('keydown', handleTriggerKeyDown);
       }
+      // A popover that never shows the sheet needs no intent listeners.
+      const stopSheetIntent =
+        presentation === 'popover' ? () => {} : listenForSheetIntent(button);
 
       return () => {
+        stopSheetIntent();
         button.removeAttribute('aria-haspopup');
         button.removeAttribute('aria-expanded');
         button.removeAttribute('aria-controls');
@@ -972,6 +1018,8 @@ export function Popover({
       sheetId,
       handleTriggerClick,
       handleTriggerKeyDown,
+      listenForSheetIntent,
+      presentation,
     ],
   );
 
@@ -1100,38 +1148,41 @@ export function Popover({
       {isContentInSheet ? null : content}
     </div>
   );
-  // The sheet renders while it is the open surface and through its exit. It
-  // always light-dismisses: a tap outside it or a swipe down closes it,
-  // whatever `hasLightDismiss` says, so a finger always has a way out
-  // (DEC-8). Escape follows `hasEscapeDismiss`, and the fallback close stays
+  // The sheet renders from the trigger's first intent, or the idle load on a
+  // compact touch screen, while an opening would choose it. Under a
+  // render-prop trigger it renders from render. It stays while open and
+  // through its exit. It always light-dismisses: a tap outside it or a swipe
+  // down closes it, whatever `hasLightDismiss` says, so a finger always has a
+  // way out. Escape follows `hasEscapeDismiss`, and the fallback close stays
   // hidden until it is reached, as on the anchored surface.
-  const sheet = isSheetMounted ? (
-    <BottomSheetEscapeContext value={hasEscapeDismiss}>
-      <PopoverBottomSheet
-        ref={attachSheetPanel}
-        id={sheetId}
-        isOpen={isSheetOpen}
-        onOpenChange={setSheetOpen}
-        label={label ?? triggerText}
-        height="tall"
-        padding={padding}
-        xstyle={xstyle}
-        className={className}
-        style={style}
-        data-testid={isContentInSheet ? testId : undefined}>
-        {isContentInSheet ? content : null}
-        {isContentInSheet && hasCloseButton !== false ? (
-          <Button
-            data-astryx-popover-fallback-close=""
-            variant="secondary"
-            label={closeButtonLabel ?? t('@astryx.popover.close')}
-            onClick={() => setSheetOpen(false)}
-            xstyle={styles.sheetFallbackClose}
-          />
-        ) : null}
-      </PopoverBottomSheet>
-    </BottomSheetEscapeContext>
-  ) : null;
+  const sheet =
+    isSheetMounted && (hasSheetIntent || isSheetMountedAtRest) ? (
+      <BottomSheetEscapeContext value={hasEscapeDismiss}>
+        <PopoverBottomSheet
+          ref={attachSheetPanel}
+          id={sheetId}
+          isOpen={isSheetOpen}
+          onOpenChange={setSheetOpen}
+          label={label ?? triggerText}
+          height="tall"
+          padding={padding}
+          xstyle={xstyle}
+          className={className}
+          style={style}
+          data-testid={isContentInSheet ? testId : undefined}>
+          {isContentInSheet ? content : null}
+          {isContentInSheet && hasCloseButton !== false ? (
+            <Button
+              data-astryx-popover-fallback-close=""
+              variant="secondary"
+              label={closeButtonLabel ?? t('@astryx.popover.close')}
+              onClick={() => setSheetOpen(false)}
+              xstyle={styles.sheetFallbackClose}
+            />
+          ) : null}
+        </PopoverBottomSheet>
+      </BottomSheetEscapeContext>
+    ) : null;
 
   // The anchored layer, unless the sheet is the presentation that is mounted.
   const anchoredLayer = isSheetMounted

@@ -8,7 +8,7 @@
  * @output Browser proofs: a mouse press on a checkbox, a CheckboxList row, a
  *   RadioList row or a mapped circle paints at `pointerdown`. The press
  *   controller paints it, and it fades on release. It paints once. Under Reduce
- *   Motion the release ends at once. A right click paints nothing, and a
+ *   Motion the release fades as a finger's does. A right click paints nothing, and a
  *   read-only row paints no row press. A press on a select in a RadioList row
  *   leaves its circle at rest. A pen presses a checkbox the same way
  * @position Fine-pointer half of the selection marks' press; the finger half
@@ -213,7 +213,7 @@ test.describe('with a mouse', () => {
   }
 
   for (const surface of SURFACES.slice(0, 3)) {
-    test(`under Reduce Motion a mouse release on ${surface.name} ends the press at once`, async ({
+    test(`under Reduce Motion a mouse release on ${surface.name} fades as a finger's does`, async ({
       page,
     }) => {
       await page.emulateMedia({reducedMotion: 'reduce'});
@@ -228,10 +228,11 @@ test.describe('with a mouse', () => {
         .poll(async () => owner.getAttribute('data-astryx-press'))
         .toBe('on');
       await page.mouse.up();
-      // A fine pointer's release under Reduce Motion changes at once: no
-      // fade.
-      expect(await owner.getAttribute('data-astryx-press')).toBeNull();
-      expect(await seen()).toEqual(['on', '']);
+      // Under Reduce Motion every pointer's release fades in 200 ms or less.
+      await expect
+        .poll(async () => owner.getAttribute('data-astryx-press'))
+        .toBeNull();
+      expect(await seen()).toEqual(expect.arrayContaining(['on', 'fading']));
     });
   }
 

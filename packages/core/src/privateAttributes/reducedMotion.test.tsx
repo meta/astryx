@@ -71,11 +71,10 @@ describe('reducedMotionFade under the mark', () => {
     );
   });
 
-  it('completes at once on a fine pointer', () => {
+  it('fades the same way on a fine pointer', () => {
     settings(false);
-    expect(reducedMotionFade(inTheme(true))).toEqual({
-      duration: 0,
-      easing: 'linear',
-    });
+    expect(reducedMotionFade(inTheme(true))?.duration).toBe(
+      timing.reducedMotionCrossFadeMs,
+    );
   });
 });

@@ -779,6 +779,33 @@
     "dims": []
   },
   {
+    "component": "richtext/RichTextEditorLinkPopoverPlugin",
+    "storyId": "richtext-richtexteditor--with-link-popover-plugin",
+    "dims": ["D4"],
+    "setup": {
+      "click": "[contenteditable=\"true\"] a:has-text(\"the release notes\")"
+    },
+    "selectors": {
+      "overlay": "[role=\"group\"][aria-label=\"Link\"]",
+      "overlayRoot": "[contenteditable=\"true\"] a:has-text(\"the release notes\")"
+    }
+  },
+  {
+    "component": "richtext/RichTextEditorLinkPopoverPlugin",
+    "storyId": "richtext-richtexteditor--with-link-popover-plugin-in-wide-table",
+    "dims": []
+  },
+  {
+    "component": "richtext/RichTextEditorSelectionToolbar",
+    "storyId": "richtext-richtexteditor--with-selection-toolbar",
+    "dims": []
+  },
+  {
+    "component": "richtext/RichTextEditorTablePlugin",
+    "storyId": "richtext-richtexteditor--with-table",
+    "dims": []
+  },
+  {
     "component": "richtext/RichTextEditorToolbar",
     "storyId": "richtext-richtexteditor--with-toolbar",
     "dims": ["D2"],

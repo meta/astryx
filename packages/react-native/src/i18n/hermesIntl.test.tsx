@@ -11,6 +11,7 @@ import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {describeWithHermesIntl, installHermesIntl} from '../../test/hermesIntl';
 import {renderWithTheme} from '../../test/render';
+import {pointWithMouse} from '../../test/tree';
 import {renderEveryExample} from '../../test/renderEveryExample';
 import {examples as avatar} from '../Avatar/Avatar.examples';
 import {examples as calendar} from '../Calendar/Calendar.examples';
@@ -127,6 +128,8 @@ describeWithHermesIntl('the library', () => {
         />
       </>,
     );
+    // The typed date fields (a mouse or trackpad seen on them); on touch the date opens its calendar instead.
+    pointWithMouse(tree.root);
     const type = (index: number, text: string) => {
       act(() =>
         inputs(tree.root)[index]!.props.onFocus({nativeEvent: {target: index}}),

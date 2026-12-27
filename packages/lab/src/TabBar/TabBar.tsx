@@ -366,12 +366,11 @@ const styles = stylex.create({
     transitionProperty: 'translate',
     transitionDuration: {
       default: durationVars['--duration-medium'],
-      // Under a finger the animator moves it (TabBarTouch.ts); under Reduce
-      // Motion a touch screen cross-fades it there and a mouse jumps.
+      // Under a finger the animator moves it (TabBarTouch.ts), and
+      // cross-fades it under Reduce Motion. Otherwise Reduce Motion moves it
+      // at once.
       '@media (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },

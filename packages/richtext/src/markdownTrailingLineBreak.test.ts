@@ -11,7 +11,7 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$createListItemNode, $createListNode} from '@lexical/list';
 import {
   $createLineBreakNode,
@@ -29,7 +29,7 @@ type Json = {type: string; text?: string; children?: Json[]};
 
 /** The Markdown of a document built in the editor by `build`. */
 function exportBuilt(build: () => LexicalNode[]): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;
@@ -111,7 +111,7 @@ describe('a typed line break at the end of its block (spec:AST-062 FR3)', () => 
       $paragraph(IMAGE),
     ]);
     const json = markdownToEditorStateJSON(markdown);
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

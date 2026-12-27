@@ -3,7 +3,7 @@
 import {describe, it, expect} from 'vitest';
 import {render, waitFor} from '@testing-library/react';
 import {createRef} from 'react';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {
   $createTextNode,
   $getRoot,
@@ -33,7 +33,7 @@ import {
  */
 
 function editAndExport(markdown: string, edit: () => void): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     namespace: 'astryx-markdown-images-test',
     nodes: [...DEFAULT_NODES],
     onError(error: Error) {

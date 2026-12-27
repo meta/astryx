@@ -243,8 +243,14 @@ export function useLayerKeyboardClearance(
         return false;
       }
       // In layout px, the box's and the keyboard's units: WebKit reports
-      // `innerHeight` in the pinch-zoomed visual viewport's px.
-      const viewport = layoutViewportHeight(win);
+      // `innerHeight` in the pinch-zoomed visual viewport's px. A page pan
+      // moves the keyboard's top down the layout viewport by the visual
+      // viewport's offset, and leaves the inset as it is. A pinch-zoomed page
+      // counts no pan, as the inset counts no zoom.
+      const visual = win.visualViewport;
+      const viewport =
+        layoutViewportHeight(win) +
+        (visual?.scale === 1 ? visual.offsetTop : 0);
       const box = settledBox(layer);
       const height = keyboardClearanceCap(box, viewport, inset);
       if (height == null) {

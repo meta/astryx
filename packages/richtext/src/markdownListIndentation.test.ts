@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$createListItemNode, $isListItemNode, $isListNode} from '@lexical/list';
 import {$createTextNode, $getRoot, type LexicalNode} from 'lexical';
 import {DEFAULT_NODES} from './editorNodes';
@@ -44,7 +44,7 @@ function listItems(markdown: string): Array<string> {
 
 /** Edits the imported document and exports it again. */
 function editAndExport(markdown: string, edit: () => void): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     namespace: 'astryx-list-nesting-test',
     nodes: [...DEFAULT_NODES],
     onError(error: Error) {

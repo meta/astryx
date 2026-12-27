@@ -4,31 +4,18 @@
 
 /**
  * @file tableModePlugin.tsx
- * @input A doc table's headers and the mode columns tableModes.ts found.
- * @output A Table plugin: each mode column takes half the room the other
- *   columns' floors leave in the table's frame, from 110px to 144px, and the
- *   other columns share the rest, none below its floor; a fixed-width column
- *   among them, such as Name, grows from its width. A frame too narrow for
- *   the floors scrolls sideways. On a phone each mode column has a short
- *   header, while assistive technology still reads the full one.
- * @position TableBlock.tsx adds it to a table that has mode columns.
+ * @input A doc table's mode columns, found by tableModes.ts, and the width
+ *   the other columns start from.
+ * @output A Table plugin that sets each mode column's starting width: half
+ *   the room the other columns leave in the table's frame, from 110px to
+ *   144px. A wider cell widens its column. The styles for a mode column's
+ *   header cell and its swatch tags.
+ * @position TableBlock.tsx adds the plugin to a table that has mode columns
+ *   and styles those columns' cells.
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {Text} from '@astryxdesign/core/Text';
-import {
-  DEFAULT_MIN_COLUMN_WIDTH,
-  pixel,
-  proportional,
-  type TableColumn,
-  type TablePlugin,
-} from '@astryxdesign/core/Table';
-import {
-  ModeHeader,
-  PHONE_HEADERS,
-  modeColumnWidths,
-} from '../tokens/modeColumns';
-import {renderInlineMarkdown} from './inlineMarkdown';
+import type {TablePlugin} from '@astryxdesign/core/Table';
 import type {TableModes} from './tableModes';
 
 type Row = Record<string, unknown>;
@@ -42,102 +29,51 @@ type Row = Record<string, unknown>;
 const WIDE_MODE_COLUMN = 144;
 const NARROW_MODE_COLUMN = 110;
 
-/** The narrowest a column may get: its fixed width, or its floor. */
-function floorOf(column: TableColumn<Row>): number {
-  const width = column.width;
-  if (width?.type === 'pixel') {
-    return width.value;
-  }
-  return width?.minWidth ?? DEFAULT_MIN_COLUMN_WIDTH;
-}
-
 const styles = stylex.create({
+  // The table's frame is the container the mode column width reads.
+  frame: {
+    containerType: 'inline-size',
+  },
+  // Each mode column starts at half the room the other columns leave in the
+  // frame, between the narrow and the wide width.
+  modeColumns: (otherColumns: string) => ({
+    '--docs-color-mode-column': `clamp(${NARROW_MODE_COLUMN}px, (100cqi - ${otherColumns}) / 2, ${WIDE_MODE_COLUMN}px)`,
+  }),
+});
+
+export const modeColumnStyles = stylex.create({
+  header: {
+    width: 'var(--docs-color-mode-column)',
+    minWidth: 'var(--docs-color-mode-column)',
+  },
   // The value goes under its swatch when the column is too narrow for both.
   wrappingTag: {
     flexWrap: 'wrap',
     rowGap: 4,
   },
-  // The table's frame is the container the mode column width reads.
-  frame: {
-    containerType: 'inline-size',
-  },
-  // Each mode column takes half the room the other columns' floors leave in
-  // the frame, between the narrow and the wide width.
-  modeColumns: (otherFloors: string) => ({
-    '--docs-color-mode-column': `clamp(${NARROW_MODE_COLUMN}px, (100cqi - ${otherFloors}) / 2, ${WIDE_MODE_COLUMN}px)`,
-  }),
 });
 
-export function tableModePlugin(
-  tableColumns: readonly TableColumn<Row>[],
-  modes: TableModes,
-): TablePlugin<Row> {
-  const modeOf = (key: string) =>
-    key === tableColumns[modes.light].key
-      ? 'light'
-      : key === tableColumns[modes.dark].key
-        ? 'dark'
-        : null;
-  const otherFloors = tableColumns
-    .filter(column => modeOf(column.key) == null)
-    .reduce((sum, column) => sum + floorOf(column), 0);
-  const widths = modeColumnWidths<Row>(
-    key => modeOf(key) != null,
-    styles.modeColumns(`${otherFloors}px`),
-  );
+/** Whether column `index` holds the light or the dark values, if either. */
+export function modeOf(
+  modes: TableModes | null,
+  index: number,
+): 'light' | 'dark' | null {
+  if (modes == null) {
+    return null;
+  }
+  return index === modes.light ? 'light' : index === modes.dark ? 'dark' : null;
+}
+
+/** `otherColumns` is the px width the other columns start from. */
+export function tableModePlugin(otherColumns: number): TablePlugin<Row> {
   return {
-    ...widths,
-    // The table is never narrower than the other columns' floors beside the
-    // mode columns at the width they draw, so no column goes below its floor;
-    // a frame too narrow for that scrolls sideways.
-    transformTable: props => {
-      const next = widths.transformTable?.(props) ?? props;
-      return {
-        ...next,
-        htmlProps: {
-          ...next.htmlProps,
-          style: {
-            ...next.htmlProps.style,
-            minWidth: `calc(${otherFloors}px + 2 * var(--docs-color-mode-column))`,
-          },
-        },
-      };
-    },
+    transformTable: props => ({
+      ...props,
+      xstyle: [...props.xstyle, styles.modeColumns(`${otherColumns}px`)],
+    }),
     transformScrollWrapper: props => ({
       ...props,
       xstyle: [...props.xstyle, styles.frame],
     }),
-    transformColumns: columns =>
-      columns.map(column => {
-        const mode = modeOf(column.key);
-        if (mode == null) {
-          // The proportion keeps the column's floor in step with the other
-          // growing columns' default floor, so theirs stays as it was.
-          return column.width?.type === 'pixel'
-            ? {
-                ...column,
-                width: proportional(
-                  column.width.value / DEFAULT_MIN_COLUMN_WIDTH,
-                  {minWidth: column.width.value},
-                ),
-              }
-            : column;
-        }
-        return {
-          ...column,
-          header: (
-            <ModeHeader full={column.header} short={PHONE_HEADERS[mode]} />
-          ),
-          width: pixel(NARROW_MODE_COLUMN),
-          renderCell: (item: Row) => (
-            <Text>
-              {renderInlineMarkdown(
-                (item[column.key] as string) ?? '',
-                styles.wrappingTag,
-              )}
-            </Text>
-          ),
-        };
-      }),
   };
 }

@@ -204,3 +204,20 @@ export function iconTint(instance: ReactTestInstance): string | undefined {
   const [first] = glyphScene(instance).shapes;
   return first?.stroke ?? first?.fill;
 }
+
+/**
+ * A mouse or trackpad press on every node that listens for pointer events, inside act(): the date family's fields
+ * (usePointerKind) turn to their typed field, as when a mouse or trackpad first touches them. Touch is the default.
+ */
+export function pointWithMouse(root: ReactTestInstance): void {
+  act(() => {
+    for (const node of root.findAll(
+      instance =>
+        !isHost(instance) && typeof instance.props.onPointerDown === 'function',
+    )) {
+      (node.props.onPointerDown as (event: unknown) => void)({
+        nativeEvent: {pointerType: 'mouse'},
+      });
+    }
+  });
+}

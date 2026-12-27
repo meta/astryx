@@ -171,6 +171,16 @@ test('a linked timestamp: the link is the tab stop and names its open card', asy
   await expect(card.getByRole('button', {name: /^Copy /})).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await expect(link).toBeFocused();
+  // On a slow first load the card can still be animating when focus returns,
+  // and an Escape pressed then can leave it open. Wait for the card to settle.
+  await card.evaluate(async element => {
+    // A cancelled animation rejects; the card has settled all the same.
+    await Promise.allSettled(
+      element
+        .getAnimations({subtree: true})
+        .map(async animation => animation.finished),
+    );
+  });
   await page.keyboard.press('Escape');
   await expect(card).not.toBeVisible();
   await expect(link).toBeFocused();

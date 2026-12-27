@@ -97,6 +97,8 @@ rung, so a caller whose content owns its own edges can ask for a flush surface.
   context menu's `open(at)` (`spec:AST-107` FR8) ships.
 - AR4 gap: a Popover shown as a sheet returns focus through BottomSheet's own
   return (`spec:AST-116` FR16 gap).
+- PR6 gap: a Popover with a render-function trigger mounts the closed sheet at
+  render, so its module loads with no intent.
 
 ## Ownership boundary
 
@@ -297,6 +299,14 @@ table owns their semantic effect.
   at opacity 0.001 rather than 0, since Chromium skips drawing a layer at
   exactly 0. The first frame then shows its content, and no 8-bit pixel differs
   from transparent.
+- **PR6 — When the sheet loads.** A Popover whose open would choose the
+  sheet loads the sheet's module at the trigger's first intent: a mouse or pen
+  entering it, any pointer down, focus, or an open. On a compact touch screen
+  it also loads once when the page has loaded and gone idle after mount, so a
+  first tap does not wait for it. It never loads in the server render or the
+  hydrating render. A failed idle load is silent, and the next intent asks
+  again. On any other screen it loads only at intent. An anchored popover
+  never loads the sheet.
 
 ## Accessibility contract
 
@@ -417,6 +427,7 @@ consumers that need distinct theme reachability provide and document an owned
 | FR10                         | `OverlayEdges.forcedColors.a11y.chromium.spec.ts` (Chromium, `forcedColors: 'active'`; the edge, and a capped DropdownMenu that keeps its 16 px bottom gutter); `usePopover.forcedColorsEdge.test.tsx` (the surface sets no outline or border outside forced colors) | Popover, DropdownMenu, a DropdownMenu submenu flyout, ContextMenu, and a modal Dialog and AlertDialog open; a fullscreen Dialog; the same with forced colors off                                                                        | A surface with no visible edge in forced colors, a capped menu whose painted surface crosses its viewport gutter, a fullscreen Dialog gaining an edge or overflowing the viewport, or any edge added outside forced colors fails. | `audit:Popover/accessibility` |
 | PR4                          | `spec:AST-094` verification for FR5                                                                                                                                                                                                                                  | The touch growth and shrink in a Chromium trace, on a page with no other frame work                                                                                                                                                     | A Layout or a Paint during either motion on such a page                                                                                                                                                                           | `audit:Popover/resources`     |
 | PR5                          | `PopoverTouchMotion.interaction.browser.spec.ts` "the growth shows its content from its first frames", from the compositor's record of each frame it presents (Chromium)                                                                                             | A tap that opens the popover; a tap outside while it grows                                                                                                                                                                              | A growth whose first opacity keyframe is 0 presents a frame without the popover's content among its first five                                                                                                                    | `audit:Popover/resources`     |
+| PR6                          | `PopoverSheetLoad.test.tsx`: no request at rest, intent cases, idle on a compact touch screen and not on a desktop, render-function `aria-controls`                                                                                                                  | At rest, hover, finger press, focus, open, idle on compact touch and on desktop                                                                                                                                                         | A request at rest, none after an intent, or none after idle on compact touch                                                                                                                                                      | `audit:Popover/resources`     |
 | FR5                          | `Popover.test.tsx` scheduling and observer-lifecycle suites                                                                                                                                                                                                          | Closed, opened, repeated signals, cleanup                                                                                                                                                                                               | Constructing observers while closed or measuring more than once per pending frame fails lifecycle assertions.                                                                                                                     | `audit:Popover/resources`     |
 | FR6, FR7 and theming anatomy | `Popover.test.tsx`, `Popover.doc.mjs`, `usePopover.doc.mjs`, `astryx theme targets Popover --json`, and `scripts/check-knowledge.mjs`                                                                                                                                | One real surface with canonical `popover` plus composed-component refinements                                                                                                                                                           | A fake anatomy part, missing canonical output, or an active target without a real owner fails review or validation.                                                                                                               | `audit:Popover/theming`       |
 | AR5                          | `Popover.stories.tsx` manual-AT fixture                                                                                                                                                                                                                              | Read-only dialog manual-AT fixture; no recorded NVDA/VoiceOver announcement result                                                                                                                                                      | A fixture without recorded AT/browser observations cannot be cited as announcement proof.                                                                                                                                         | `audit:Popover/at-evidence`   |
@@ -513,7 +524,8 @@ style its panel, and `placement`, `alignment` and `width` do not apply. The
 surface is chosen when the popover opens and stays until it closes, and the
 trigger's expanded state and controlled element follow whichever surface is
 open. The sheet loads on demand, so pages whose popovers stay anchored do not
-load it.
+load it: at the trigger's first intent and, on a compact touch screen, once
+when the page has loaded and gone idle after mount (PR6).
 
 ### DEC-9 — A Popover is a focus region, modal or not
 

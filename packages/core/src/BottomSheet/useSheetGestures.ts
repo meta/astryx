@@ -33,10 +33,11 @@
 // writes the resting values after each commit, so a settle animates from
 // where the finger left the sheet.
 //
-// A resting sheet re-resolves its detent by index on a resize, an
+// A resting sheet re-resolves its detent by index on a real resize, an
 // orientation change, or new snap points, and re-anchors without animating.
 // The pixels change meaning when the viewport changes, but the chosen stop
-// does not.
+// does not. Hosts that ignore browser-chrome-only resizes keep their resolver
+// on the same viewport snapshot, so this hook has no geometry to change.
 //
 // On touch, the body hands the gesture to the sheet when every scroller under
 // the finger is at the edge that the pull opposes (see scrollChainUnder). A
@@ -406,8 +407,8 @@ export interface UseSheetGesturesOptions {
    * Resolver for candidate visible detent heights in px below the fully open
    * visible height. Called at the start of each drag, and again whenever the
    * viewport changes while the sheet rests, so the detents track the window
-   * (rotation, a resized desktop window, collapsing browser chrome). The fully
-   * open height is always the tallest detent. Omit for a single-height sheet
+   * (rotation and a resized desktop window). The fully open height is always
+   * the tallest detent. Omit for a single-height sheet
    * (a drag then only dismisses or springs back).
    *
    * Keep the identity stable: a new function is read as new stops, and
@@ -1451,7 +1452,6 @@ export function useSheetGestures({
         // In the dismiss zone: no magnet, so it doesn't fight a drag-to-close.
         next = raw;
       } else {
-        // Between detents: magnetically ease toward a nearby one.
         next = magnetize(raw, offsets);
       }
       // Dragging above the base restores the full layout height below the
@@ -1656,7 +1656,6 @@ export function useSheetGestures({
     // armed at `touchstart`. That drag never cancelled the native scroll, so
     // it has to yield again if the finger comes back down.
     promotedAtContentEnd: boolean;
-    // Null while no hold is set.
     releaseContentHold: (() => void) | null;
     // The finger's positions since it landed, for the release velocity of a
     // drag that this touch begins.
@@ -2051,12 +2050,12 @@ export function useSheetGestures({
         // Gated on the sheet being up: suppression must not outlive the sheet
         // it was suppressing for. The host swaps the panel to its closing
         // state in whatever frame the dismissal lands, and a stale `none`
-        // would apply to that transform too, cutting the exit. Reduced motion
-        // is the panel's own stylesheet's to honor (its transform transition
-        // collapses under the preference), not an inline `none` here: the
-        // shorthand would also silence the panel's opacity transition, the
-        // reduced-motion cross-fade on a coarse pointer.
-        transition:
+        // would apply to that transform too, cutting the exit. The panel's
+        // stylesheet honors reduced motion: its transform transition collapses
+        // under the preference. An inline `none` shorthand here would also
+        // stop the opacity cross-fade. The longhand keeps a caller's
+        // transition timing.
+        transitionProperty:
           isOpen && (isDragging || isScrollAreaReconciling)
             ? 'none'
             : undefined,

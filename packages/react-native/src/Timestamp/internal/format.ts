@@ -110,9 +110,9 @@ export function hasRelativeFormat(): boolean {
   return intlSupport.relativeTimeFormat();
 }
 
+const DAY_SECONDS = 24 * 3600;
+
 const UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
-  ['year', 365 * 24 * 3600],
-  ['month', 30 * 24 * 3600],
   ['week', 7 * 24 * 3600],
   ['day', 24 * 3600],
   ['hour', 3600],
@@ -123,6 +123,28 @@ const UNITS: ReadonlyArray<readonly [Intl.RelativeTimeFormatUnit, number]> = [
 // English relative words without Intl.RelativeTimeFormat live in the shared Intl helper (i18n/intlSupport.ts).
 export {englishRelative};
 
+/**
+ * Whole calendar months from the earlier local date to the later one, the
+ * earlier day clamped to the later month's last day, as core counts them:
+ * Jan 31 to Feb 28 is one month.
+ */
+function calendarMonths(a: number, b: number): number {
+  const from = new Date(Math.min(a, b));
+  const to = new Date(Math.max(a, b));
+  let months =
+    (to.getFullYear() - from.getFullYear()) * 12 +
+    (to.getMonth() - from.getMonth());
+  const lastDay = new Date(
+    from.getFullYear(),
+    from.getMonth() + months + 1,
+    0,
+  ).getDate();
+  if (months > 0 && Math.min(from.getDate(), lastDay) > to.getDate()) {
+    months -= 1;
+  }
+  return months;
+}
+
 function relative(
   ms: number,
   now: number,
@@ -130,11 +152,25 @@ function relative(
   style: 'long' | 'narrow',
 ): string {
   const seconds = (ms - now) / 1000;
-  const [unit, size] = UNITS.find(([, span]) => Math.abs(seconds) >= span) ?? [
-    'second',
-    1,
-  ];
-  const value = Math.trunc(seconds / size);
+  // Months and years are calendar months, as in core; shorter spans step
+  // through weeks, days, hours, minutes and seconds.
+  const months = Math.abs(seconds) >= DAY_SECONDS ? calendarMonths(ms, now) : 0;
+  const sign = seconds < 0 ? -1 : 1;
+  const [unit, size] =
+    months >= 12
+      ? (['year', 0] as const)
+      : months >= 1
+        ? (['month', 0] as const)
+        : (UNITS.find(([, span]) => Math.abs(seconds) >= span) ?? [
+            'second',
+            1,
+          ]);
+  const value =
+    unit === 'year'
+      ? sign * Math.floor(months / 12)
+      : unit === 'month'
+        ? sign * months
+        : Math.trunc(seconds / size);
   if (!hasRelativeFormat()) {
     return englishRelative(value, unit, style);
   }

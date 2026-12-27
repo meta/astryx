@@ -106,6 +106,9 @@ import {
   useAdaptivePresentation,
   type AdaptivePresentation,
 } from '../hooks/useAdaptivePresentation';
+import {matchesMediaQuery} from '../utils/coarsePointer';
+import {useCompactDefinition} from '../utils/touchPresentation';
+import {lazyLoadWhenIdle} from '../utils/lazySurface';
 // Loaded on demand: only the bottom-sheet presentation renders the sheet.
 import {
   MenuBottomSheet,
@@ -543,9 +546,16 @@ export type DropdownMenuProps =
  * />
  * ```
  */
+/**
+ * A bottom sheet's action rows: ListItem renders each row's action as a
+ * button or a link directly in its `li`, with the end content beside it.
+ */
+const SHEET_ROW_SELECTOR = 'li > button, li > a[href]';
+
 // When the consumer doesn't pass `button`, the default label is looked up
 // at render time so it respects the active InternationalizationProvider
 // locale.
+
 const DEFAULT_BUTTON_I18N_KEY = '@astryx.dropdownMenu.label' as const;
 
 /**
@@ -630,16 +640,22 @@ function DropdownMenuBottomSheet({
   // The trigger, where focus returns after the sheet closes, carries the
   // modality tracking for its document.
   const modality = useInteractionModalityTracking();
-  // The caller's `button.ref` rides along with the sheet's own trigger ref.
-  const triggerRef = useMergedRefs<HTMLButtonElement>(
-    buttonRef as React.Ref<HTMLButtonElement>,
-    modality.ref,
-    button.ref,
-  );
+
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
+  // The sheet's action rows alone: a keyboard open focuses the first or the
+  // last enabled row, never a header or footer control.
+  const {
+    listRef: sheetRowListRef,
+    getItems: getSheetRows,
+    focusFirst: focusFirstSheetRow,
+    focusLast: focusLastSheetRow,
+  } = useInternalListFocus<HTMLUListElement>({
+    itemSelector: SHEET_ROW_SELECTOR,
+  });
   const openModalityRef = useRef<'keyboard' | 'pointer'>('pointer');
+  const focusLastOnOpenRef = useRef(false);
   const {
     isFocusRingSuppressed,
     onFocusReturnTargetFocus,
@@ -664,12 +680,42 @@ function DropdownMenuBottomSheet({
     boolean,
     (string | undefined)[]
   >(isOpen, emptyTitles);
-  // The closed sheet renders nothing, so load its rows at rest: the first
-  // open shows the actions at once. The preload's result says whether they
-  // loaded; after a failure the first open loads them.
-  useEffect(() => {
+  // The sheet and its rows load at the trigger's first intent: a mouse or pen
+  // entering it, any pointer down, focus, or an open. On a compact touch
+  // screen they also load once the page has loaded and gone idle. Before
+  // either, nothing of the sheet renders or loads. The rows' preload says
+  // whether they loaded; after a failure the first open loads them.
+  const [hasSheetIntent, setHasSheetIntent] = useState(false);
+  if (isOpen && !hasSheetIntent) {
+    setHasSheetIntent(true);
+  }
+  // React drops a repeated state update, and the loader keeps loaded rows, so
+  // each later intent costs nothing.
+  const startSheetLoad = useCallback(() => {
+    setHasSheetIntent(true);
     void preloadMenuBottomSheetActionList();
   }, []);
+  // The trigger attaches after mount, never in the server or hydrating
+  // render, so the idle load starts from its ref.
+  const compactTouchQuery = useCompactDefinition().coarsePointerQuery;
+  const cancelIdleSheetLoadRef = useRef<(() => void) | null>(null);
+  const startSheetLoadWhenTriggerIdle = useCallback(
+    (trigger: HTMLElement | null) => {
+      cancelIdleSheetLoadRef.current?.();
+      cancelIdleSheetLoadRef.current =
+        trigger != null && matchesMediaQuery(window, compactTouchQuery)
+          ? lazyLoadWhenIdle(startSheetLoad)
+          : null;
+    },
+    [compactTouchQuery, startSheetLoad],
+  );
+  // The caller's `button.ref` rides along with the sheet's own trigger ref.
+  const triggerRef = useMergedRefs<HTMLButtonElement>(
+    buttonRef as React.Ref<HTMLButtonElement>,
+    modality.ref,
+    button.ref,
+    startSheetLoadWhenTriggerIdle,
+  );
   // The control's name is only readable from the DOM once it is rendered.
   const [triggerName, setTriggerName] = useState<string | undefined>(undefined);
   useIsomorphicLayoutEffect(() => {
@@ -751,30 +797,30 @@ function DropdownMenuBottomSheet({
     if (!isOpen || openModalityRef.current !== 'keyboard') {
       return;
     }
-    const findFirstAction = () =>
-      actionListRef.current?.querySelector<HTMLElement>(
-        'button:not(:disabled), a[href]',
-      ) ?? null;
+    const hasRows = () => getSheetRows().length > 0;
+    const focusEdgeRow = () => {
+      const focusEdge = focusLastOnOpenRef.current
+        ? focusLastSheetRow
+        : focusFirstSheetRow;
+      focusLastOnOpenRef.current = false;
+      focusEdge();
+    };
     let observer: MutationObserver | null = null;
     let frame = requestAnimationFrame(() => {
-      const action = findFirstAction();
-      if (action != null) {
-        action.focus({preventScroll: true});
+      if (hasRows()) {
+        focusEdgeRow();
         return;
       }
       // The sheet loads on demand, so a keyboard open can arrive before its
       // rows exist. Wait for them, then focus a frame later so the sheet's
       // own open-focus has already run.
       observer = new MutationObserver(() => {
-        const loaded = findFirstAction();
-        if (loaded == null) {
+        if (!hasRows()) {
           return;
         }
         observer?.disconnect();
         observer = null;
-        frame = requestAnimationFrame(() => {
-          loaded.focus({preventScroll: true});
-        });
+        frame = requestAnimationFrame(focusEdgeRow);
       });
       observer.observe(document.body, {childList: true, subtree: true});
     });
@@ -783,8 +829,8 @@ function DropdownMenuBottomSheet({
       observer?.disconnect();
     };
     // Re-run only on open or a sub-menu change. A new `items` array from a
-    // parent render must not move focus.
-  }, [submenuKey, isOpen]);
+    // parent render must not move focus; the list-focus callbacks are stable.
+  }, [submenuKey, isOpen, getSheetRows, focusFirstSheetRow, focusLastSheetRow]);
 
   // Syncs DOM focus with the level the sheet shows: when the open depth
   // changes, focus moves to that level's heading after the frame that draws
@@ -806,14 +852,31 @@ function DropdownMenuBottomSheet({
 
   const handleSheetTriggerPointerDown = () => {
     openModalityRef.current = 'pointer';
+    startSheetLoad();
+  };
+  const handleSheetTriggerFocus = () => {
+    onFocusReturnTargetFocus();
+    startSheetLoad();
   };
   const handleSheetTriggerKeyDown = (event: React.KeyboardEvent) => {
-    if (
-      event.key === 'ArrowDown' ||
-      event.key === 'Enter' ||
-      event.key === ' '
-    ) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (event.currentTarget.matches(':disabled, [aria-disabled="true"]')) {
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
       openModalityRef.current = 'keyboard';
+      focusLastOnOpenRef.current = event.key === 'ArrowUp';
+      if (!isOpen) {
+        setOpen(true);
+      }
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      openModalityRef.current = 'keyboard';
+      focusLastOnOpenRef.current = false;
     }
   };
   const handleSheetTriggerClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -848,12 +911,29 @@ function DropdownMenuBottomSheet({
   );
   // A stable ref: an inline one re-runs on every render (null, then the element).
   const sheetModalityRef = modality.ref;
+  // A caller's control gets no pointer-enter prop. This listener starts the
+  // sheet's load when a mouse or pen enters it; a touch reports its own
+  // pointer down.
+  const stopSheetHoverRef = useRef<(() => void) | null>(null);
   const sheetTriggerRef = useCallback(
     (el: HTMLElement | null) => {
       buttonRef.current = el;
       sheetModalityRef(el);
+      startSheetLoadWhenTriggerIdle(el);
+      stopSheetHoverRef.current?.();
+      stopSheetHoverRef.current = null;
+      if (el != null) {
+        const startOnPointerEnter = (event: PointerEvent) => {
+          if (event.pointerType !== 'touch') {
+            startSheetLoad();
+          }
+        };
+        el.addEventListener('pointerenter', startOnPointerEnter);
+        stopSheetHoverRef.current = () =>
+          el.removeEventListener('pointerenter', startOnPointerEnter);
+      }
     },
-    [sheetModalityRef],
+    [sheetModalityRef, startSheetLoad, startSheetLoadWhenTriggerIdle],
   );
   return (
     <>
@@ -866,7 +946,7 @@ function DropdownMenuBottomSheet({
           onPointerDown: handleSheetTriggerPointerDown,
           onContextMenu: () => {},
           onKeyDown: handleSheetTriggerKeyDown,
-          onFocus: onFocusReturnTargetFocus,
+          onFocus: handleSheetTriggerFocus,
           'aria-haspopup': 'dialog',
           'aria-expanded': isOpen,
           'aria-controls': sheetId,
@@ -882,6 +962,13 @@ function DropdownMenuBottomSheet({
           ]}
           tooltip={isOpen ? undefined : button.tooltip}
           endContent={resolvedEndContent}
+          onPointerEnter={event => {
+            button.onPointerEnter?.(event);
+            // A touch reports its own pointer down, which starts the load.
+            if (event.pointerType !== 'touch') {
+              startSheetLoad();
+            }
+          }}
           onPointerDown={event => {
             button.onPointerDown?.(event);
             handleSheetTriggerPointerDown();
@@ -892,7 +979,7 @@ function DropdownMenuBottomSheet({
           }}
           onFocus={event => {
             button.onFocus?.(event);
-            onFocusReturnTargetFocus();
+            handleSheetTriggerFocus();
           }}
           onClick={handleSheetTriggerClick}
           aria-haspopup="dialog"
@@ -901,72 +988,77 @@ function DropdownMenuBottomSheet({
         />
       )}
 
-      <MenuBottomSheet
-        isOpen={isOpen}
-        onOpenChange={setOpen}
-        finalFocusRef={buttonRef}
-        label={sheetLabel}>
-        <div
-          ref={actionListRef}
-          id={sheetId}
-          {...rest}
-          {...mergeProps(
-            themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
-            stylex.props(
-              bottomSheetStyles.content,
-              menuBottomSheetStyles.content,
-              xstyle,
-            ),
-            className,
-            style,
-          )}>
-          {submenuDepth > 0 ? (
-            <div {...stylex.props(bottomSheetStyles.header)}>
-              <Button
-                label={backLabel}
-                variant="ghost"
-                size="sm"
-                icon={
-                  <Icon
-                    icon="chevronLeft"
-                    size="sm"
-                    xstyle={menuDirectionMirror.mirror}
-                  />
-                }
-                isIconOnly
-                onClick={() => {
-                  setSubmenuPath(path => path.slice(0, submenuDepth - 1));
-                  setSubmenuTitles(titles => titles.slice(0, submenuDepth - 1));
-                }}
-              />
-              {viewHeading}
-            </div>
-          ) : (
-            viewHeading
-          )}
-          {isRenderable(header) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
-          )}
-          <MenuBottomSheetActionList
-            items={currentItems}
-            onSelect={handleSelect}
-            onOpenSubmenu={(item, title) => {
-              const key = {
-                id: item.id,
-                index: rowsOf(currentItems).indexOf(item),
-              };
-              setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
-              setSubmenuTitles(titles => [
-                ...titles.slice(0, submenuDepth),
-                title,
-              ]);
-            }}
-          />
-          {isRenderable(footer) && (
-            <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
-          )}
-        </div>
-      </MenuBottomSheet>
+      {hasSheetIntent ? (
+        <MenuBottomSheet
+          isOpen={isOpen}
+          onOpenChange={setOpen}
+          finalFocusRef={buttonRef}
+          label={sheetLabel}>
+          <div
+            ref={actionListRef}
+            id={sheetId}
+            {...rest}
+            {...mergeProps(
+              themeProps('dropdown-menu', {presentation: 'bottom-sheet'}),
+              stylex.props(
+                bottomSheetStyles.content,
+                menuBottomSheetStyles.content,
+                xstyle,
+              ),
+              className,
+              style,
+            )}>
+            {submenuDepth > 0 ? (
+              <div {...stylex.props(bottomSheetStyles.header)}>
+                <Button
+                  label={backLabel}
+                  variant="ghost"
+                  size="sm"
+                  icon={
+                    <Icon
+                      icon="chevronLeft"
+                      size="sm"
+                      xstyle={menuDirectionMirror.mirror}
+                    />
+                  }
+                  isIconOnly
+                  onClick={() => {
+                    setSubmenuPath(path => path.slice(0, submenuDepth - 1));
+                    setSubmenuTitles(titles =>
+                      titles.slice(0, submenuDepth - 1),
+                    );
+                  }}
+                />
+                {viewHeading}
+              </div>
+            ) : (
+              viewHeading
+            )}
+            {isRenderable(header) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
+            )}
+            <MenuBottomSheetActionList
+              listRef={sheetRowListRef}
+              items={currentItems}
+              onSelect={handleSelect}
+              onOpenSubmenu={(item, title) => {
+                const key = {
+                  id: item.id,
+                  index: rowsOf(currentItems).indexOf(item),
+                };
+                setSubmenuPath(path => [...path.slice(0, submenuDepth), key]);
+                setSubmenuTitles(titles => [
+                  ...titles.slice(0, submenuDepth),
+                  title,
+                ]);
+              }}
+            />
+            {isRenderable(footer) && (
+              <div {...stylex.props(bottomSheetStyles.region)}>{footer}</div>
+            )}
+          </div>
+        </MenuBottomSheet>
+      ) : null}
     </>
   );
 }
@@ -1288,8 +1380,7 @@ function DropdownMenuPopover({
   useCommittedRefInto(presentSurfaceRef, () => {
     const surface = popover.contentRef.current;
     // A finger's or a pen's open grows the menu. Under Reduce Motion the
-    // animator decides: a fade at full size on a coarse pointer, at once
-    // elsewhere.
+    // animator fades it in at full size instead.
     surfaceMotion.present(
       surface,
       buttonRef.current,

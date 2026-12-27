@@ -25,8 +25,9 @@ new decisions and record final rulings.
    [AST-002: public API admission and operation shape](../specs/AST-002/spec.md).
 
 The `owners` field names who can settle a missing decision. Component source and
-its public `index.ts` own the shipped API. The component's `.doc.mjs` owns exact
-consumer syntax and reference material. The component spec owns local semantic
+its public `index.ts` own the shipped API. The component spec decides the
+props: name, type, default, and why each has that shape. The component's
+`.doc.mjs` explains them to consumers. The component spec also owns local semantic
 API meaning and guarantees, including public hooks or utilities it explicitly
 co-owns.
 
@@ -35,15 +36,37 @@ and [API Arbitration](https://github.com/meta/astryx/wiki/API-Arbitration).
 Do not copy detailed decisions from those pages into a proposal. Link the current
 owner instead.
 
-## Separate semantic contract from syntax reference
+## Decide props in the spec, then document them
+
+Before you add or change a prop, look for one that already does the job. Write the
+result as the prop's `Basis` in the spec's `Props` table
+([INV34](../architecture/public-component-api.md)):
+
+| Basis                           | Use it when                                                  | Also write                                                                                        |
+| ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `convention: <rule>`            | a rule here or in a current record decides the name and type | nothing more                                                                                      |
+| `precedent: <component>.<prop>` | a shipped prop does the same job                             | every difference in type, default, or meaning                                                     |
+| `new pattern: <DEC>`            | neither fits an added prop                                   | the convention it follows; in the decision, the closest props you found and why each does not fit |
+| `no precedent: <closest>`       | a shipped prop matches nothing else                          | the convention it follows; it is recorded as it is                                                |
+
+Whatever the basis, the prop follows the rules of the component's families first,
+then this guide. A shipped prop that breaks one says so in its row, as
+`Gap: <rule and how>`. An added prop breaks none.
+
+In `Needs`, name what the prop needs from a device, such as `hover`, or `none`. The
+list is in [AST-082 FR21](../specs/AST-082-native-first-surfaces/spec.md). A prop
+only the web can honor, and the web's base props, go in the spec's `Web platform`
+section with the part they reach.
+
+Then change the exported types and the `.doc.mjs` to match the row.
 
 Every public-facing API addition or semantic change updates its canonical owning
 component, family, architecture, or system record. Update the component spec only
 when it owns the changed component-local semantics or explicitly co-owns the
 public hook or utility. The owning record describes what callers mean, observe,
-and may rely on; `.doc.mjs` remains the authority for signatures, prop/reference
-tables, and consumer usage. Do not turn the semantic contract into a second
-syntax catalog.
+and may rely on, and its `Props` table decides each prop. `.doc.mjs` explains
+those props and owns consumer usage. A component whose spec does not list a prop
+keeps `.doc.mjs` as that prop's reference.
 
 A component spec inherits every applicable rule from its current family
 contracts. Record only component-local concepts, additions, and explicit
@@ -60,6 +83,10 @@ is explicit. Its local semantic contract covers:
 
 Link a different canonical owner for any public surface the component spec does
 not own.
+
+Public hooks, functions, classes, and constants work the same way
+([INV36](../architecture/public-component-api.md)): their record lists each input
+with a basis, and each returned member.
 
 ## Name one concept at a time
 
@@ -361,7 +388,8 @@ Every public-facing API pull request has this minimum readable summary:
 - **Classification:** name `preserves`, `settled`, `violates`, `novel-human`, or
   `out-of-scope` as defined by the knowledge contract.
 - **Representative syntax:** include it only when public syntax changes; the
-  component `.doc.mjs` remains the complete syntax/reference authority.
+  component record's `Props` table decides the props, and the component
+  `.doc.mjs` explains them.
 
 Before requesting review:
 

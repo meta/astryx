@@ -28,6 +28,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
   type Ref,
 } from 'react';
@@ -83,11 +84,13 @@ import {
 } from './useSheetGestures';
 import {useReducesMotion} from '../privateAttributes/reducedMotion.stylex';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {smallViewportProbeProps} from '../privateAttributes/smallViewportProbe.stylex';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 
 const HEIGHT_BUDGETS = {
-  hug: '92dvh',
-  capped: '62dvh',
-  tall: '92dvh',
+  hug: '92svh',
+  capped: '62svh',
+  tall: '92svh',
 } as const;
 
 export type BottomSheetHeight = keyof typeof HEIGHT_BUDGETS;
@@ -203,10 +206,10 @@ function clearingScrimFade(panel: Element): Animation | undefined {
   ).at(-1);
 }
 
-// Measure the viewport that the height budgets use. They are `dvh`, which
-// the virtual keyboard does not shrink, so `visualViewport` would differ by
-// the keyboard's height. `useMobileKeyboard` handles the keyboard and does
-// not change the detents.
+// Measure the layout viewport, which fine-pointer sheets follow. A touch
+// sheet measures the small viewport (`100svh`) that the named height budgets
+// use with its own hidden probe instead (see `attachSmallViewportProbe`). `useMobileKeyboard` handles the keyboard
+// separately and does not change the detents.
 function layoutViewportHeight(): number {
   return typeof window === 'undefined' ? 0 : window.innerHeight;
 }
@@ -322,14 +325,25 @@ const pastGrabBarStyles = stylex.create({
 });
 
 /**
- * The reduced-motion queries. With a coarse primary pointer the sheet
- * cross-fades, else it changes at once. The cross-fade lasts at most 200 ms.
+ * The reduced-motion query. On every pointer the sheet cross-fades, in at
+ * most 200 ms.
  */
-const REDUCED_MOTION_COARSE =
-  '@media (prefers-reduced-motion: reduce) and (pointer: coarse)';
+const REDUCED_MOTION = '@media (prefers-reduced-motion: reduce)';
 const CROSS_FADE_MS = 200;
 
 const styles = stylex.create({
+  // Sized to the small viewport and placed wholly above the sheet's box, so it
+  // adds no layout and no scroll range; hidden from sight, pointers and
+  // assistive technology.
+  smallViewportProbe: {
+    position: 'absolute',
+    insetBlockEnd: '100%',
+    insetInlineStart: 0,
+    inlineSize: 0,
+    blockSize: '100svh',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+  },
   sheet: {
     pointerEvents: 'auto',
     boxSizing: 'border-box',
@@ -366,9 +380,8 @@ const styles = stylex.create({
     overflow: 'hidden',
     paddingBlockEnd: `calc(env(safe-area-inset-bottom, 0px) + var(--_sheet-reserve, ${MIN_RESERVE}px))`,
     marginBlockEnd: `calc(-1 * var(--_sheet-reserve, ${MIN_RESERVE}px))`,
-    // Under reduced motion no transform runs. On a coarse primary pointer the
-    // entrance is an opacity cross-fade of at most 200 ms. A fine pointer gets
-    // the change at once (the 0.01s collapse).
+    // Under reduced motion no transform runs. On every pointer the
+    // entrance is an opacity cross-fade of at most 200 ms.
     transform: {
       default: 'translateY(0)',
       '@starting-style': {
@@ -380,7 +393,7 @@ const styles = stylex.create({
       default: 1,
       '@starting-style': {
         default: 1,
-        [REDUCED_MOTION_COARSE]: 0,
+        [REDUCED_MOTION]: 0,
       },
     },
     transitionProperty: 'transform, opacity',
@@ -389,10 +402,9 @@ const styles = stylex.create({
       // next frame. waitForTransition ends at once on a zero duration, so the
       // sheet needs no settle time.
       default: `calc(${durationVars['--duration-medium']} * ${reducedMotionTransform.factor})`,
-      '@media (prefers-reduced-motion: reduce)': {
-        default: '0.01s',
-        '@media (pointer: coarse)': `0.01s, ${CROSS_FADE_MS}ms`,
-      },
+      // Under reduced motion the transform lands at once and the opacity
+      // fades, on every pointer.
+      '@media (prefers-reduced-motion: reduce)': `0.01s, ${CROSS_FADE_MS}ms`,
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     willChange: 'transform, opacity',
@@ -419,15 +431,15 @@ const styles = stylex.create({
    * a theme scales motion down.
    */
   sheetClosing: {
-    // Under reduced motion the exit does not travel. On a coarse pointer it
-    // fades out where it is, and on a fine one it ends at once.
+    // Under reduced motion the exit does not travel: it fades out where it
+    // is, on every pointer.
     transform: {
       default: 'translateY(100%)',
       '@media (prefers-reduced-motion: reduce)': 'translateY(0)',
     },
     opacity: {
       default: null,
-      [REDUCED_MOTION_COARSE]: 0,
+      [REDUCED_MOTION]: 0,
     },
     // A pointer presentation closes on the theme's exit curve. A touch
     // presentation keeps its own curve.
@@ -437,9 +449,9 @@ const styles = stylex.create({
     },
   },
   /**
-   * An exit that cross-fades on a pointer that the media query does not
-   * cover: a touch swipe dismissal under reduced motion fades out in place on
-   * every pointer. It uses the opacity and ceiling of the coarse-pointer rule.
+   * An exit that cross-fades where the script, not the media query, decides
+   * it: a touch swipe dismissal under reduced motion fades out in place. It
+   * uses the opacity and ceiling of the reduced-motion rule.
    */
   sheetClosingCrossFade: {
     transform: 'translateY(0)',
@@ -762,7 +774,6 @@ function waitForTransition(
   };
 }
 
-// Whether a CSS transition of `propertyName` still runs on `element`.
 function hasRunningTransition(
   element: HTMLElement,
   propertyName: string,
@@ -783,6 +794,28 @@ function parseTransitionTime(value: string): number | null {
   const time = Number.parseFloat(value);
   return normalizedValue.endsWith('ms') ? time : time * 1000;
 }
+
+/**
+ * Each transition longhand that `style` sets, unset. Spread over the style, it
+ * leaves the shorthand alone in it.
+ */
+function unsetTransitionLonghands(style: CSSProperties): CSSProperties {
+  const unset: CSSProperties = {};
+  for (const key of TRANSITION_LONGHANDS) {
+    if (style[key] !== undefined) {
+      unset[key] = undefined;
+    }
+  }
+  return unset;
+}
+
+const TRANSITION_LONGHANDS = [
+  'transitionBehavior',
+  'transitionDelay',
+  'transitionDuration',
+  'transitionProperty',
+  'transitionTimingFunction',
+] as const satisfies ReadonlyArray<keyof CSSProperties>;
 
 /** Internal visual and gesture surface shared by every BottomSheet host. */
 export function BottomSheetPanel({
@@ -865,26 +898,6 @@ export function BottomSheetPanel({
   if (keyedSnapPoints.key !== snapPointsKey) {
     setKeyedSnapPoints({key: snapPointsKey, points: snapPoints});
   }
-  const {snapHeights, ignoredSnapPointsWarning} = useMemo(() => {
-    const {key, points} = keyedSnapPoints;
-    if (key === '') {
-      return {snapHeights: undefined, ignoredSnapPointsWarning: ''};
-    }
-    const ignored = (points ?? []).filter(point => !isValidSnapPoint(point));
-    return {
-      snapHeights: () =>
-        resolveSnapPoints(points ?? [], layoutViewportHeight()),
-      ignoredSnapPointsWarning:
-        ignored.length === 0
-          ? ''
-          : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
-    };
-  }, [keyedSnapPoints]);
-  useDevWarning(
-    'BottomSheet',
-    ignoredSnapPointsWarning,
-    ignoredSnapPointsWarning !== '',
-  );
 
   // A caller's height owns the element's height: the drag never writes it.
   const consumerHeight = style?.height;
@@ -899,13 +912,77 @@ export function BottomSheetPanel({
   // sizes, which nothing extends by the reserve; the stretch stops at it.
   const hasTouchPointer = useMediaQuery('(any-pointer: coarse)');
   const tracksViewport = isPresented && hasTouchPointer && !isSizedByCaller;
+  // Under a touch pointer, an open sheet renders a hidden `100svh` probe and
+  // keeps the height Core's shared resize observer last reported for it; 0
+  // means not measured yet. The observer reports after layout, so a plain
+  // window resize reads nothing, and the probe's layout size ignores the
+  // recede transform of a sheet stacked above. The browser toolbar changes
+  // the layout viewport, not the small one, so it leaves the reserve and
+  // fractional detents alone; a real change re-renders the sheet, which
+  // re-resolves both.
+  const measuresSmallViewport = isPresented && hasTouchPointer;
+  const [smallViewportHeight, setSmallViewportHeight] = useState(0);
+  const attachSmallViewportProbe = useCallback(
+    (probe: HTMLDivElement | null) => {
+      if (probe == null) {
+        return;
+      }
+      const stop = observeResizeAfterLayout(probe, entry => {
+        const height =
+          entry?.borderBoxSize?.[0]?.blockSize ?? probe.offsetHeight;
+        if (height > 0) {
+          setSmallViewportHeight(height);
+        }
+      });
+      return () => {
+        stop?.();
+        setSmallViewportHeight(0);
+      };
+    },
+    [],
+  );
+  const {snapHeights, ignoredSnapPointsWarning} = useMemo(() => {
+    const {key, points} = keyedSnapPoints;
+    if (key === '') {
+      return {snapHeights: undefined, ignoredSnapPointsWarning: ''};
+    }
+    const ignored = (points ?? []).filter(point => !isValidSnapPoint(point));
+    return {
+      snapHeights: () =>
+        resolveSnapPoints(
+          points ?? [],
+          smallViewportHeight > 0
+            ? smallViewportHeight
+            : tracksViewport
+              ? readViewportHeight()
+              : layoutViewportHeight(),
+        ),
+      ignoredSnapPointsWarning:
+        ignored.length === 0
+          ? ''
+          : `snapPoints ignored ${JSON.stringify(ignored)}. A snap point is a viewport fraction above 0 and up to 1 (0.5 is half the screen), a px length ('320px'), or a percentage ('50%').`,
+    };
+  }, [keyedSnapPoints, tracksViewport, smallViewportHeight]);
+  useDevWarning(
+    'BottomSheet',
+    ignoredSnapPointsWarning,
+    ignoredSnapPointsWarning !== '',
+  );
+
   // Each argument is a module function, so React keeps one snapshot function
-  // across renders and does not re-read it in the commit.
-  const trackedViewportHeight = useSyncExternalStore(
-    tracksViewport ? subscribeToViewportHeight : subscribeToNothing,
-    tracksViewport ? readViewportHeight : readNoViewportHeight,
+  // across renders and does not re-read it in the commit. It stands in until
+  // the probe has a measurement (where nothing lays the probe out).
+  const followsLayoutViewport = tracksViewport && smallViewportHeight === 0;
+  const layoutTrackedHeight = useSyncExternalStore(
+    followsLayoutViewport ? subscribeToViewportHeight : subscribeToNothing,
+    followsLayoutViewport ? readViewportHeight : readNoViewportHeight,
     readNoViewportHeight,
   );
+  const trackedViewportHeight = !tracksViewport
+    ? 0
+    : smallViewportHeight > 0
+      ? smallViewportHeight
+      : layoutTrackedHeight;
   const reserve =
     trackedViewportHeight > 0
       ? sheetReserve(trackedViewportHeight)
@@ -919,7 +996,6 @@ export function BottomSheetPanel({
     dragOffset,
     settledOffset,
     isDragging,
-    isDismissedByTouchDrag,
     dragExit,
     sheetHeight,
     scrollPreservationInset,
@@ -998,14 +1074,9 @@ export function BottomSheetPanel({
   useImperativeHandle(ref, () => elementRef.current as HTMLDivElement, []);
 
   const motion = motionForState(state);
-  // The cross-fade applies on a coarse pointer, and to a transition that a
-  // touch drag's release started: a finger's swipe dismissal fades in place on
-  // every pointer. A mouse or pen drag is not a touch drag.
-  // A theme's reducedMotion: 'always' cross-fades on a coarse pointer too.
-  const isCoarsePointer = useMediaQuery('(pointer: coarse)');
-  const isCoarseCrossFade = isReducedMotion && isCoarsePointer;
-  const isCrossFade =
-    isCoarseCrossFade || (isReducedMotion && isDismissedByTouchDrag);
+  // Under reduced motion, or a theme's reducedMotion: 'always', the sheet
+  // cross-fades on every pointer.
+  const isCrossFade = isReducedMotion;
   // Without Web Animations the animator jumps the sheet to its end, so the
   // stylesheet's exit runs.
   const playedDragExit =
@@ -1259,11 +1330,21 @@ export function BottomSheetPanel({
     }
   });
   const gestureStyle = {
-    transition: contentProps.style.transition,
     touchAction: contentProps.style.touchAction,
     overscrollBehavior: contentProps.style.overscrollBehavior,
     height: hostHeight,
   };
+  // A shorthand write resets every transition longhand, and its removal clears
+  // them. So the suppression comes last, in the caller's form: the shorthand
+  // over a caller's shorthand, else `transition-property`. Over a shorthand,
+  // the caller's longhands step aside, so React writes them back after it.
+  const suppression = contentProps.style.transitionProperty;
+  const dragSuppression =
+    isInteractive && suppression != null
+      ? style?.transition != null
+        ? {...unsetTransitionLonghands(style), transition: suppression}
+        : {transitionProperty: suppression}
+      : {};
   return (
     <div
       {...props}
@@ -1300,6 +1381,7 @@ export function BottomSheetPanel({
               ? {height: hostHeight}
               : {}),
           ...style,
+          ...dragSuppression,
         },
       )}>
       <div
@@ -1311,6 +1393,14 @@ export function BottomSheetPanel({
         {...handleProps}
         aria-hidden="true"
       />
+      {measuresSmallViewport && (
+        <div
+          ref={attachSmallViewportProbe}
+          aria-hidden="true"
+          {...smallViewportProbeProps}
+          {...stylex.props(styles.smallViewportProbe)}
+        />
+      )}
       <div
         {...whilePresented(
           isPresented,

@@ -17,13 +17,17 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {
   expect,
   test,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
+import {
+  checkAxe,
+  type CheckAxeOptions,
+  waitForSettledPage,
+} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -99,6 +103,25 @@ const KNOWN: {
   },
 ];
 
+/** axe options: a KNOWN failure of `story` is excused with its reason. */
+function axeOptions(page: Page, story: string): CheckAxeOptions {
+  return {
+    except: async ({rule, target}) => {
+      const known = KNOWN.find(
+        item => item.story === story && item.rule === rule,
+      );
+      const isKnown =
+        known != null &&
+        (await page.evaluate(
+          ([selector, within]) =>
+            document.querySelector(selector)?.closest(within) != null,
+          [target, known.within] as const,
+        ));
+      return isKnown ? known.reason : false;
+    },
+  };
+}
+
 test.describe.configure({retries: 0});
 
 let OUTPUT = EVIDENCE;
@@ -113,6 +136,24 @@ interface StorybookPreviewWindow extends Window {
 
 async function settle(page: Page) {
   await holdMotionStill(page);
+  // holdMotionStill stops CSS motion only. The Reduce Motion cross-fade runs
+  // on the Web Animations API with a copy of the part, so wait until each
+  // finite animation ends and its copy is gone. An infinite animation is not
+  // waited for, and a finite one that runs past 2 s fails the audit.
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter(animation =>
+        Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)),
+      )
+      .map(async animation => animation.finished.catch(() => undefined));
+    const limit = new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error('settle: an animation still runs after 2 s'));
+      }, 2000);
+    });
+    await Promise.race([Promise.all(running), limit]);
+  });
   await page.evaluate(async () => document.fonts.ready);
   await page.evaluate(
     async () =>
@@ -141,40 +182,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check, story: string) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      const known = KNOWN.find(
-        item => item.story === story && item.rule === violation.id,
-      );
-      const isKnown =
-        known != null &&
-        (await page.evaluate(
-          ([selector, within]) =>
-            document.querySelector(selector)?.closest(within) != null,
-          [target, known.within] as const,
-        ));
-      if (isKnown) {
-        excepted.push(`${line} (${known.reason})`);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
 }
 
 /** The heading block: its target count, interactive parts and geometry. */
@@ -441,6 +448,51 @@ function startEdge(
   return direction === 'ltr' ? box.left : box.right;
 }
 
+/**
+ * Right after a collapse starts, while the Reduce Motion cross-fade shows a
+ * copy of the old rail: the copy is hidden from assistive technology and
+ * takes no focus, so the page still has the navigation landmarks it had. On
+ * a runner fast enough that the 200 ms fade ended before this reads the
+ * page, there is no copy to check: it says so and checks nothing.
+ */
+async function checkMidFade(
+  page: Page,
+  check: Check,
+  landmarks: number,
+): Promise<string> {
+  const fade = await page.evaluate(() => {
+    const copies = [
+      ...document.querySelectorAll<HTMLElement>('.astryx-side-nav'),
+    ].filter(nav => nav.closest('[inert]') != null);
+    const focusable = copies.flatMap(copy => [
+      ...copy.querySelectorAll<HTMLElement>(
+        'a[href], button, input, select, textarea, [tabindex]',
+      ),
+    ]);
+    for (const node of focusable) {
+      node.focus();
+    }
+    return {
+      copies: copies.length,
+      hidden: copies.every(
+        copy => copy.closest('[aria-hidden="true"]') != null,
+      ),
+      focusTaken: focusable.some(node => node === document.activeElement),
+    };
+  });
+  if (fade.copies === 0) {
+    return 'fade ended before check';
+  }
+  const during = await page.getByRole('navigation').count();
+  check(fade.hidden, 'the cross-fade copy is not aria-hidden');
+  check(!fade.focusTaken, 'the cross-fade copy takes focus');
+  check(
+    during === landmarks,
+    `${during} navigation landmarks mid-fade (was ${landmarks})`,
+  );
+  return 'checked';
+}
+
 const cases: AuditCase[] = [];
 
 for (const mode of ['light', 'dark'] as const) {
@@ -479,7 +531,7 @@ for (const mode of ['light', 'dark'] as const) {
         await page.mouse.up();
         await page.locator('body').focus();
         const ring = await checkFocusRing(page, check, link, 'heading link');
-        const axe = await checkAxe(page, check, LINK_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, LINK_STORY));
         await frame('focus-visible', {heading, ring, axe});
       },
     });
@@ -499,7 +551,11 @@ for (const mode of ['light', 'dark'] as const) {
           partNamed(heading, 'a', /My App/).length === 1,
           'heading link missing',
         );
-        const axe = await checkAxe(page, check, END_CONTENT_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, END_CONTENT_STORY),
+        );
         await frame('rest', {heading, axe});
       },
     });
@@ -550,7 +606,11 @@ for (const mode of ['light', 'dark'] as const) {
             chevrons.length === 1,
             `chevron name must contain the heading: ${JSON.stringify(heading.parts)}`,
           );
-          const axe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const axe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
           const targetSpacing = await checkTargetSpacing(page, check, theme);
           await frame('rest', {heading, axe, targetSpacing});
 
@@ -565,7 +625,11 @@ for (const mode of ['light', 'dark'] as const) {
           check(menu.open, 'Enter on the chevron does not open the menu');
           check(!menu.dialog, 'menu is wrapped in a dialog');
           check(menu.menuName === 'Product Name', `menu name ${menu.menuName}`);
-          const openAxe = await checkAxe(page, check, LINKS_MENU_STORY);
+          const openAxe = await checkAxe(
+            page,
+            check,
+            axeOptions(page, LINKS_MENU_STORY),
+          );
           await frame('open', {menu, axe: openAxe});
           await page.keyboard.press('Escape');
           await settle(page);
@@ -594,7 +658,7 @@ for (const mode of ['light', 'dark'] as const) {
           .locator(TARGET)
           .getByRole('button', {name: /Product Name/});
         check((await chevron.count()) === 1, 'named chevron missing');
-        const axe = await checkAxe(page, check, MENU_STORY);
+        const axe = await checkAxe(page, check, axeOptions(page, MENU_STORY));
         await frame('rest', {heading, axe});
 
         const ring = await checkFocusRing(page, check, chevron, 'chevron');
@@ -627,7 +691,11 @@ for (const mode of ['light', 'dark'] as const) {
             menu.box.top < heading.box.bottom,
           'expanded menu does not overlap the block',
         );
-        const openAxe = await checkAxe(page, check, MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, MENU_STORY),
+        );
         await frame('open', {menu, ring, axe: openAxe});
         await page.keyboard.press('Escape');
         await settle(page);
@@ -645,7 +713,9 @@ for (const mode of ['light', 'dark'] as const) {
       group: 'collapsed-link',
       story: COLLAPSIBLE_STORY,
       run: async (page, check, frame) => {
+        const landmarks = await page.getByRole('navigation').count();
         await page.getByRole('button', {name: 'Collapse sidebar'}).click();
+        const midFade = await checkMidFade(page, check, landmarks);
         await page.mouse.move(0, 0);
         await settle(page);
         const heading = await readHeading(page);
@@ -655,8 +725,12 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed heading ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed link shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSIBLE_STORY);
-        await frame('collapsed', {heading, axe});
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSIBLE_STORY),
+        );
+        await frame('collapsed', {heading, axe, midFade});
       },
     });
 
@@ -673,12 +747,18 @@ for (const mode of ['light', 'dark'] as const) {
           `collapsed trigger ${JSON.stringify(heading)}`,
         );
         check(heading.text === '', `collapsed trigger shows "${heading.text}"`);
-        const axe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const axe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('rest', {heading, axe});
 
         const trigger = page.locator(TARGET);
         const ring = await checkFocusRing(page, check, trigger, 'trigger');
         await settle(page);
+        // The trigger's tooltip opens on this focus; its code may still load.
+        await waitForSettledPage(page, {open: '[role="tooltip"]'});
         const tooltip = await page.evaluate(() => {
           // The rail's items have tooltips too; take the visible heading one.
           const tip = [...document.querySelectorAll('[role="tooltip"]')].find(
@@ -718,7 +798,11 @@ for (const mode of ['light', 'dark'] as const) {
           menu.focused?.role === 'menuitem',
           `focus after Enter ${JSON.stringify(menu.focused)}`,
         );
-        const openAxe = await checkAxe(page, check, COLLAPSED_MENU_STORY);
+        const openAxe = await checkAxe(
+          page,
+          check,
+          axeOptions(page, COLLAPSED_MENU_STORY),
+        );
         await frame('open', {menu, axe: openAxe});
         await page.keyboard.press('Enter');
         await settle(page);

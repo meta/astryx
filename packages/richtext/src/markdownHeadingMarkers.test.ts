@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {registerMarkdownShortcuts} from '@lexical/markdown';
 import {
   $createParagraphNode,
@@ -47,7 +47,7 @@ function coreBlocks(markdown: string): string[] {
 }
 
 function newEditor(): LexicalEditor {
-  return createHeadlessEditor({
+  return createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

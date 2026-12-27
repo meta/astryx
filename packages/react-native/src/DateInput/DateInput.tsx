@@ -8,9 +8,12 @@
  *   ref → InputHandle
  *   presentation (+ core's legacy nativePicker), calendar, pickerStyle (iOS)
  * @output label block and status around either the native picker (presentation `native`, or `adaptive-native` —
- *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker's compact pill, Android's Material date
- *   picker opened from the Astryx field) or the Astryx field: a bordered box with a leading calendar toggle and an RN
- *   TextInput; the toggle opens the calendar (Calendar's body) in a BottomSheet (B09), or a Popover on a fine pointer
+ *   the default only where a theme or the provider opts in to native — with the platform package's engine: iOS UIDatePicker in a native sheet, Android's Material date
+ *   picker; both opened from the Astryx field) or the Astryx field. On touch (every phone) that field is one press target in
+ *   the bordered box (the calendar glyph and the formatted date): a tap anywhere on it opens the calendar (Calendar's
+ *   body) in a BottomSheet (B09), or with `presentation="popover"` in a Popover anchored to the box, and no virtual
+ *   keyboard rises. Once a mouse or trackpad is used on it (iPad, Mac Catalyst) it is core's typed field: a leading
+ *   calendar toggle and an RN TextInput, the calendar in a Popover
  * @position forms, scheduling, deadlines; inside an InputGroup it joins the group's border (always the Astryx field)
  * Default: the Astryx field and picker (library default `adaptive-bottom-sheet`; core's is `adaptive-native`).
  * RN/system control: React Native core has no OS date picker (DatePickerIOS/DatePickerAndroid were removed); the
@@ -18,8 +21,11 @@
  *   library's sheet, Android's Material dialogs). Without them — Jest, the web, an app without the controls package, the
  *   provider's `isPlatformEnabled={false}` — `native`/`adaptive-native` draw the Astryx bottom sheet
  *   (has the whole rule, in core's vocabulary).
- * Accessibility: the text field is the one element (name, hint, value = the spoken date) with role adjustable:
- *   increment/decrement move a day, custom actions a month (words from Intl.RelativeTimeFormat).
+ * Accessibility: on touch the press target is the one element (role button; name, hint, value = the spoken date,
+ *   expanded while the calendar is open); a screen reader's activation and Enter or Space on a hardware keyboard open
+ *   the calendar, and focus returns to the field when it closes. The typed field's text field is the one element there,
+ *   with role adjustable. Both keep the adjust actions: increment/decrement move a day, custom actions a month (words
+ *   from Intl.RelativeTimeFormat).
  * Composition: Field/internal FieldShell + ControlBox, internal/DateSegment, Calendar/internal (dates, Intl).
  */
 import React from 'react';
@@ -193,6 +199,7 @@ export const DateInput: React.ForwardRefExoticComponent<
           }
           surface={surface === 'popover' ? 'popover' : 'bottom-sheet'}
           onPointerDown={onPointerDown}
+          pointer={pointer}
         />
       );
 
