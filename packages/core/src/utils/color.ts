@@ -64,47 +64,61 @@ export function parseHex(hex: string): RGBA | null {
   };
 }
 
+const CSS_CHANNEL = '[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?%?';
+const RGB_COMMA_PATTERN = new RegExp(
+  `^rgba?\\(\\s*(${CSS_CHANNEL})\\s*,\\s*(${CSS_CHANNEL})\\s*,\\s*(${CSS_CHANNEL})(?:\\s*,\\s*(${CSS_CHANNEL}))?\\s*\\)$`,
+  'i',
+);
+const RGB_SPACE_PATTERN = new RegExp(
+  `^rgba?\\(\\s*(${CSS_CHANNEL})\\s+(${CSS_CHANNEL})\\s+(${CSS_CHANNEL})(?:\\s*\\/\\s*(${CSS_CHANNEL}))?\\s*\\)$`,
+  'i',
+);
+
 /**
  * Parse an `rgb()`/`rgba()` color into {@link RGBA}. Accepts comma- or
  * space-separated channels, an optional `/ alpha`, and percentage channels.
  */
 export function parseRgb(value: string): RGBA | null {
-  const open = value.indexOf('(');
-  if (open === -1 || !value.trim().endsWith(')')) {
+  if (typeof value !== 'string') {
     return null;
   }
-  const body = value
-    .slice(open + 1, value.lastIndexOf(')'))
-    .replace(/\//g, ' ');
-  const parts = body
-    .split(/[\s,]+/)
-    .map(p => p.trim())
-    .filter(Boolean);
-  if (parts.length < 3) {
+  const trimmed = value.trim();
+  const match =
+    RGB_COMMA_PATTERN.exec(trimmed) ?? RGB_SPACE_PATTERN.exec(trimmed);
+  if (match === null) {
     return null;
   }
 
-  const channel = (p: string): number => {
-    const n = p.endsWith('%') ? (parseFloat(p) / 100) * 255 : parseFloat(p);
-    return clamp(n, 0, 255);
-  };
-  const r = channel(parts[0]);
-  const g = channel(parts[1]);
-  const b = channel(parts[2]);
-  if ([r, g, b].some(Number.isNaN)) {
+  const parseChannel = (p: string): number =>
+    p.endsWith('%') ? (Number(p.slice(0, -1)) / 100) * 255 : Number(p);
+  const rawR = parseChannel(match[1]);
+  const rawG = parseChannel(match[2]);
+  const rawB = parseChannel(match[3]);
+  if (
+    !Number.isFinite(rawR) ||
+    !Number.isFinite(rawG) ||
+    !Number.isFinite(rawB)
+  ) {
     return null;
   }
 
   let a = 1;
-  if (parts.length >= 4) {
-    const raw = parts[3];
-    a = raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
-    if (Number.isNaN(a)) {
+  if (match[4] !== undefined) {
+    const raw = match[4];
+    const parsedA = raw.endsWith('%')
+      ? Number(raw.slice(0, -1)) / 100
+      : Number(raw);
+    if (!Number.isFinite(parsedA)) {
       return null;
     }
-    a = clamp(a, 0, 1);
+    a = clamp(parsedA, 0, 1);
   }
-  return {r, g, b, a};
+  return {
+    r: clamp(rawR, 0, 255),
+    g: clamp(rawG, 0, 255),
+    b: clamp(rawB, 0, 255),
+    a,
+  };
 }
 
 /**
@@ -114,6 +128,9 @@ export function parseRgb(value: string): RGBA | null {
  * so callers can preserve the original expression rather than guessing.
  */
 export function parseColor(value: string): RGBA | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
   const trimmed = value.trim();
   // A plain record answers `constructor` and `__proto__` from
   // Object.prototype, so the lookup must test own properties.
@@ -142,11 +159,12 @@ export function formatHex(r: number, g: number, b: number): string {
  * fully opaque, otherwise `rgba(r, g, b, a)`.
  */
 export function formatColor({r, g, b, a}: RGBA): string {
-  if (a >= 1) {
+  const alpha = Number(clamp(a, 0, 1).toFixed(4));
+  if (alpha >= 1) {
     return formatHex(r, g, b);
   }
   const round = (n: number): number => clamp(Math.round(n), 0, 255);
-  return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${parseFloat(a.toFixed(4))})`;
+  return `rgba(${round(r)}, ${round(g)}, ${round(b)}, ${alpha})`;
 }
 
 /** Neutral fallback (mid-grey) for colors a GL path can't parse — visible, never NaN. */

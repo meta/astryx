@@ -90,6 +90,48 @@ describe('parseRgb', () => {
     expect(parseRgb('rgb(0, 0)')).toBeNull();
     expect(parseRgb('#000000')).toBeNull();
   });
+
+  it('rejects non-rgb functions, dimension units, trailing garbage, and non-strings', () => {
+    expect(parseRgb('hsl(120, 50%, 50%)')).toBeNull();
+    expect(parseRgb('oklch(0.7 0.15 180)')).toBeNull();
+    expect(parseRgb('foo(1, 2, 3)')).toBeNull();
+    expect(parseRgb('rgb(10px, 20em, 30deg)')).toBeNull();
+    expect(parseRgb('rgb(10 20 30 / 50%foo)')).toBeNull();
+    expect(parseRgb('rgb(Infinity, 0, 0)')).toBeNull();
+    // @ts-expect-error runtime guard for non-string input
+    expect(parseRgb(null)).toBeNull();
+  });
+
+  it('rejects malformed separators, extra arguments, and stray parens', () => {
+    expect(parseRgb('rgb(10, 20, 30) 0.5)')).toBeNull();
+    expect(parseRgb('rgba(10, 20, 30, 0.5, 99)')).toBeNull();
+    expect(parseRgb('rgb(10, 20, 30 / 0.5)')).toBeNull();
+    expect(parseRgb('rgb(10 20 30 0.5)')).toBeNull();
+    expect(parseRgb('rgb(10 / 20 / 30)')).toBeNull();
+    expect(parseRgb('rgb(10 20 30 /)')).toBeNull();
+    expect(parseRgb('rgb(10, 20, 30,)')).toBeNull();
+  });
+
+  it('accepts valid CSS Color 4 edge forms', () => {
+    expect(parseRgb('RGB(255 0 128)')).toEqual({
+      r: 255,
+      g: 0,
+      b: 128,
+      a: 1,
+    });
+    expect(parseRgb('rgb(0 100 224/50%)')).toEqual({
+      r: 0,
+      g: 100,
+      b: 224,
+      a: 0.5,
+    });
+    expect(parseRgb('rgb(1e2, .5, +10)')).toEqual({
+      r: 100,
+      g: 0.5,
+      b: 10,
+      a: 1,
+    });
+  });
 });
 
 describe('parseColor', () => {
@@ -123,6 +165,13 @@ describe('parseColor', () => {
     const rgba = parseColor('constructor') ?? parseHex('constructor');
     expect(rgba).toBeNull();
   });
+
+  it('returns null for malformed rgb() syntax and non-string input', () => {
+    expect(parseColor('rgb(10, 20, 30 / 0.5)')).toBeNull();
+    expect(parseColor('rgb(10px, 20em, 30deg)')).toBeNull();
+    // @ts-expect-error runtime guard for non-string input
+    expect(parseColor(null)).toBeNull();
+  });
 });
 
 describe('formatHex', () => {
@@ -150,6 +199,16 @@ describe('formatColor', () => {
     const parsed = parseColor('rgba(10, 20, 30, 0.5)');
     expect(parsed).not.toBeNull();
     expect(formatColor(parsed!)).toBe('rgba(10, 20, 30, 0.5)');
+  });
+
+  it('clamps negative alpha to 0', () => {
+    expect(formatColor({r: 10, g: 20, b: 30, a: -0.5})).toBe(
+      'rgba(10, 20, 30, 0)',
+    );
+  });
+
+  it('formats alpha that rounds to 1 at 4 decimals as hex', () => {
+    expect(formatColor({r: 10, g: 20, b: 30, a: 0.99999})).toBe('#0A141E');
   });
 });
 
