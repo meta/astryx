@@ -79,7 +79,7 @@ import {StackContext, useParentStack} from '../../Stack/internal/StackFrame';
 import {parentStretches} from '../../Stack/internal/selfAlign';
 import {SurroundingText} from '../../internal/surroundingText';
 import {
-  useComponentOverrides,
+  usePressableOverrides,
   withoutPadding,
 } from '../../theme/componentOverrides';
 import {textRamp} from '../../theme/typography';
@@ -247,14 +247,17 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   const [isFocused, setFocused] = React.useState(false);
   // Theme component overrides (DECISIONS I13): after the component's own styles, before the caller's. An icon-only square keeps
   // its own padding (a themed padding would squeeze the glyph; core grows the square instead).
-  const o = useComponentOverrides(
+  const isBlocked = isDisabled || (isLoading && !isInterruptible);
+  const pressable = usePressableOverrides(
     'Button',
     {variant, size, disabled: isDisabled},
     {
       fontWeight: a.tokens.font.weight.medium,
       currentColor: isDisabled ? s.disabledWords.color : s.words[variant].color,
     },
+    isBlocked,
   );
+  const o = pressable.styles;
   const themed =
     isLabelVisible || o.root === undefined ? o.root : withoutPadding(o.root);
   const labelStyle = React.useMemo(
@@ -311,7 +314,6 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
     dimsPress ? {dims: true} : undefined,
   );
 
-  const isBlocked = isDisabled || (isLoading && !isInterruptible);
   const isLink =
     toggle === undefined &&
     href !== undefined &&
@@ -320,8 +322,13 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
   const pressScale = usePressScale({
     isInactive: isBlocked || group?.isMemberPressScaled === false,
   });
+  const onPressIn = () => {
+    pressable.onPressIn();
+    pressScale.onPressIn();
+  };
   const onPressOut = () => {
     tooltipTrigger.onPressOut?.();
+    pressable.onPressOut();
     pressScale.onPressOut();
   };
   const onPress = () => {
@@ -411,7 +418,7 @@ export function ButtonFrame(props: ButtonFrameProps): React.JSX.Element {
       hitSlop={hitSlop}
       onPress={onPress}
       onLongPress={tooltipTrigger.onLongPress}
-      onPressIn={pressScale.onPressIn}
+      onPressIn={onPressIn}
       onPressOut={onPressOut}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}

@@ -61,7 +61,7 @@ import {Spinner} from '../Spinner/Spinner';
 import {StackContext, useParentStack} from '../Stack/internal/StackFrame';
 import {parentStretches} from '../Stack/internal/selfAlign';
 import {
-  useComponentOverrides,
+  usePressableOverrides,
   withoutPadding,
 } from '../theme/componentOverrides';
 import {textRamp} from '../theme/typography';
@@ -144,12 +144,15 @@ export function ToggleButton({
     typeof words === 'string' && !iconOnly ? words : undefined,
   );
   useAnnounceOnChange(isLoading ? strings.loading : undefined);
-  // Theme component overrides (DECISIONS I13): core renders ToggleButton as a ghost Button, so it reads Button's rules.
-  const o = useComponentOverrides(
+  // Theme component overrides (DECISIONS I13): core renders ToggleButton as a ghost Button, so it reads Button's rules
+  // (`pressed` is a finger down, not the toggle's on state).
+  const pressable = usePressableOverrides(
     'Button',
     {variant: 'ghost', size: resolvedSize, disabled: isDisabled},
     {fontWeight: a.tokens.font.weight.medium},
+    isBlocked,
   );
+  const o = pressable.styles;
   const themed =
     iconOnly && o.root !== undefined ? withoutPadding(o.root) : o.root;
   const feedback = usePressFeedback(
@@ -163,8 +166,13 @@ export function ToggleButton({
   const pressScale = usePressScale({
     isInactive: isBlocked || connected?.isMemberPressScaled === false,
   });
+  const onPressIn = () => {
+    pressable.onPressIn();
+    pressScale.onPressIn();
+  };
   const onPressOut = () => {
     trigger.onPressOut?.();
+    pressable.onPressOut();
     pressScale.onPressOut();
   };
 
@@ -227,7 +235,7 @@ export function ToggleButton({
       hitSlop={hitSlop}
       onPress={onPress}
       onLongPress={trigger.onLongPress}
-      onPressIn={pressScale.onPressIn}
+      onPressIn={onPressIn}
       onPressOut={onPressOut}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}

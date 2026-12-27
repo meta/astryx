@@ -17,6 +17,9 @@
  * Disabled: while `selection.disabled` is true, fill and ink overrides (backgroundColor, color) are not applied, so the
  * component's disabled colours stay (core dims a disabled control with opacity over the themed colours; this library
  * draws disabled with tokens, never opacity). Shape (radius, border width and colour, padding) still applies.
+ *
+ * Every state a component supports is in its selection, also at rest (`pressed: false`): in development, a rule on a
+ * member the selection leaves out warns once, since it never applies.
  */
 import React from 'react';
 import type {
@@ -121,6 +124,32 @@ export function ruleMatches(
     }
   }
   return true;
+}
+
+const warned = new Set<string>();
+
+/** `__DEV__` warns once per component and `when` member that the component never gives, so the rule never applies. */
+function warnUnknownMembers(
+  name: ComponentOverrideTarget | undefined,
+  rules: readonly ComponentOverrideRule[],
+  selection: OverrideSelection,
+): void {
+  if (!__DEV__ || name === undefined) {
+    return;
+  }
+  for (const rule of rules) {
+    for (const member of Object.keys(rule.when)) {
+      const key = `${name}\u0000${member}`;
+      if (member in selection || warned.has(key)) {
+        continue;
+      }
+      warned.add(key);
+      const given = Object.keys(selection).join(', ');
+      console.warn(
+        `${name}: a theme component override has \`when: {${member}: '${rule.when[member]}'}\`, which never applies: ${name} ${given === '' ? 'rules take only `when: {}`' : `rules can match ${given}`}.`,
+      );
+    }
+  }
 }
 
 function tokenAt(tokens: Tokens, ref: string): unknown {
@@ -317,16 +346,19 @@ export function useComponentOverrideResolver(
   const family = options?.family;
   const currentColor = options?.currentColor;
   return React.useCallback(
-    (selection: OverrideSelection) =>
-      rules.length === 0
-        ? NO_OVERRIDES
-        : resolveOverrides(
-            rules,
-            selection,
-            {tokens, mode, fonts},
-            {fontWeight, family, currentColor},
-          ),
-    [rules, tokens, mode, fonts, fontWeight, family, currentColor],
+    (selection: OverrideSelection) => {
+      if (rules.length === 0) {
+        return NO_OVERRIDES;
+      }
+      warnUnknownMembers(name, rules, selection);
+      return resolveOverrides(
+        rules,
+        selection,
+        {tokens, mode, fonts},
+        {fontWeight, family, currentColor},
+      );
+    },
+    [name, rules, tokens, mode, fonts, fontWeight, family, currentColor],
   );
 }
 
@@ -346,6 +378,41 @@ export function useComponentOverrides(
     () => resolve(selection), // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the selection's values, not the object identity
     [resolve, key],
   );
+}
+
+/**
+ * useComponentOverrides for a press control whose animated style cannot be a function of the press state: `pressed` is
+ * true while a finger is down and the control is not `isInactive`. A press re-renders the control only when a rule reads
+ * `pressed`.
+ */
+export function usePressableOverrides(
+  name: ComponentOverrideTarget,
+  selection: OverrideSelection,
+  options: ComponentOverrideOptions,
+  isInactive: boolean,
+): {
+  readonly styles: ComponentOverrideStyles;
+  readonly onPressIn: () => void;
+  readonly onPressOut: () => void;
+} {
+  const value = useAstryxContextValue();
+  const readsPressed = React.useMemo(
+    () =>
+      overrideRules(name, layersOf(value)).some(rule => 'pressed' in rule.when),
+    [name, value],
+  );
+  const [isDown, setDown] = React.useState(false);
+  const styles = useComponentOverrides(
+    name,
+    {...selection, pressed: isDown && !isInactive},
+    options,
+  );
+  const onPressIn = React.useCallback(
+    () => setDown(readsPressed),
+    [readsPressed],
+  );
+  const onPressOut = React.useCallback(() => setDown(false), []);
+  return {styles, onPressIn, onPressOut};
 }
 
 /** Patched values per parent Astryx value and patch: the same object for the same side, as the provider's own value is. */

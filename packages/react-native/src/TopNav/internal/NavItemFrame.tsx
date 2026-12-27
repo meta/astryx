@@ -90,7 +90,11 @@ export function NavItemFrame({
   const resolveThemed = useComponentOverrideResolver(
     overrideTargetOf(component),
   );
-  const o = resolveThemed({selected: isSelected, disabled: isDisabled});
+  const o = resolveThemed({
+    selected: isSelected,
+    disabled: isDisabled,
+    pressed: false,
+  });
   const wordsStyle = [
     s.words,
     isExpanded === true && s.wordsExpanded,

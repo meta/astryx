@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A theme's `pressed` rules apply to `Button`, `IconButton` and `ToggleButton`.** A component override rule with
+  `when: {pressed: 'true'}` now draws while a finger is down, and no longer once the control turns busy or disabled. In
+  development, a rule on a member its component never gives warns once.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen
