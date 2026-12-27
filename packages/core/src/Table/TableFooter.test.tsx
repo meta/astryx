@@ -38,40 +38,14 @@ function InTable(props: Omit<TableFooterProps, 'children'>) {
   );
 }
 
-/** The CSS declarations that apply to an element's StyleX classes. */
-function cssDeclarationsOf(el: Element): string[] {
-  const declarations: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    for (const rule of Array.from(sheet.cssRules)) {
-      const text = rule.cssText;
-      const brace = text.indexOf('{');
-      const selector = text.slice(0, brace).replaceAll(':not(#\\#)', '').trim();
-      const match = /^\.([\w-]+)$/.exec(selector);
-      if (brace !== -1 && match && el.classList.contains(match[1])) {
-        declarations.push(
-          ...text
-            .slice(brace + 1, text.lastIndexOf('}'))
-            .split(';')
-            .map(d => d.trim())
-            .filter(Boolean),
-        );
-      }
-    }
-  }
-  return declarations;
-}
-
 describe('TableFooter', () => {
-  it('adds no role or inline style, and sticks to the nearest scroll container', () => {
+  it('adds no role, inline style or class beyond its target', () => {
     render(<InTable />);
     const footer = screen.getByTestId('footer');
     expect(footer.tagName).toBe('TFOOT');
     expect(footer).not.toHaveAttribute('role');
     expect(footer).not.toHaveAttribute('style');
-    expect(footer.classList[0]).toBe('astryx-table-footer');
-    const declarations = cssDeclarationsOf(footer);
-    expect(declarations).toContain('position: sticky');
-    expect(declarations).toContain('bottom: 0px');
+    expect(Array.from(footer.classList)).toEqual(['astryx-table-footer']);
     expect(screen.getAllByRole('rowgroup')).toContain(footer);
   });
 

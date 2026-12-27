@@ -14,7 +14,8 @@
  * - /packages/cli/assets/templates/blocks/components/Table/ (showcase blocks)
  */
 
-import {useRef, type ReactNode} from 'react';
+import {use, useRef, type ReactNode} from 'react';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -118,14 +119,21 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a scroll container the Header section sticks to it (TableHeader), so
-// each cell takes an opaque surface. Under collapsed borders a stuck cell's
-// border stays behind with the grid, so an inset shadow on the cell's own
-// surface draws the divider. The border keeps its width, so the layout does
-// not move. A pinned cell draws no second divider.
+// With a sticky Header section (TableHeader), each cell is translucent and
+// blurs what passes under it, so it matches any surface; forced colors and
+// reduced transparency get a solid one. Under collapsed borders a stuck
+// cell's border stays behind with the grid, so an inset shadow on the cell
+// draws the divider. The border keeps its width, so the layout does not move.
+// A pinned cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
   cell: {
-    backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+    backgroundColor: {
+      default: 'transparent',
+      '@media (prefers-reduced-transparency: reduce)': `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+      '@media (forced-colors: active)': 'Canvas',
+    },
+    backdropFilter: 'blur(16px)',
+    WebkitBackdropFilter: 'blur(16px)',
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
     '--_table-row-divider-width': '0px',
@@ -192,6 +200,8 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
+  const isHeaderSticky =
+    use(TableStickySectionsContext)?.isHeaderSticky === true;
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -223,7 +233,9 @@ export function TableHeaderCell({
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
-    cellStyles.push(stickyHeaderStyles.cell);
+    if (isHeaderSticky) {
+      cellStyles.push(stickyHeaderStyles.cell);
+    }
   }
 
   // The cell owns the context-menu wrapper so it controls how the menu

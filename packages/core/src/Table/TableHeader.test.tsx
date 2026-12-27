@@ -39,40 +39,14 @@ function InTable(props: Omit<TableHeaderProps, 'children'>) {
   );
 }
 
-/** The CSS declarations that apply to an element's StyleX classes. */
-function cssDeclarationsOf(el: Element): string[] {
-  const declarations: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    for (const rule of Array.from(sheet.cssRules)) {
-      const text = rule.cssText;
-      const brace = text.indexOf('{');
-      const selector = text.slice(0, brace).replaceAll(':not(#\\#)', '').trim();
-      const match = /^\.([\w-]+)$/.exec(selector);
-      if (brace !== -1 && match && el.classList.contains(match[1])) {
-        declarations.push(
-          ...text
-            .slice(brace + 1, text.lastIndexOf('}'))
-            .split(';')
-            .map(d => d.trim())
-            .filter(Boolean),
-        );
-      }
-    }
-  }
-  return declarations;
-}
-
 describe('TableHeader', () => {
-  it('adds no role or inline style, and sticks to the nearest scroll container', () => {
+  it('adds no role, inline style or class beyond its target', () => {
     render(<InTable />);
     const header = screen.getByTestId('header');
     expect(header.tagName).toBe('THEAD');
     expect(header).not.toHaveAttribute('role');
     expect(header).not.toHaveAttribute('style');
-    expect(header.classList[0]).toBe('astryx-table-header');
-    const declarations = cssDeclarationsOf(header);
-    expect(declarations).toContain('position: sticky');
-    expect(declarations).toContain('top: 0px');
+    expect(Array.from(header.classList)).toEqual(['astryx-table-header']);
     expect(screen.getAllByRole('rowgroup')).toContain(header);
   });
 

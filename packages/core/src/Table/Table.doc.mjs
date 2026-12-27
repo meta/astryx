@@ -273,13 +273,7 @@ export const docs = {
       type: 'boolean',
       default: 'true',
       description:
-        'Whether the Table keeps its own scroll area for wide columns. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table inside a scrolling pane, such as StackItem isScrollable or ScrollableArea axis="both", so the pane scrolls both ways and the header sticks to its top. In every case the header, and a composed Table\'s TableFooter, stick to the nearest scroll container, and focus that lands under them scrolls clear. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table.',
-    },
-    {
-      name: 'plugins',
-      type: 'Record<string, TablePlugin<T>>',
-      description:
-        "Named plugins: the objects that the useTable* hooks return, or your own TablePlugin<T> (import the type from @astryxdesign/core/Table), an object of optional transform functions. When the table renders, Table calls transformColumns, transformTable, transformHeaderCell for each header cell, transformHeaderRow, transformScrollWrapper, and then transformTableContext in reverse plugin order, so the first plugin wraps outermost. With column virtualization, transformHeaderCell and transformHeaderRow run after transformScrollWrapper and transformTableContext, because the header renders inside the column window. Then, as each body row renders, Table calls transformBodyRow for that row and then transformBodyCell for each of its cells. Their arguments and results: transformColumns(columns) adds, removes, or reorders columns; transformTable(props) changes the <table> props; transformHeaderCell(props, column, columnIndex, columns) changes a <th>, with slots before, content, after, overlay, and below; transformHeaderRow(props) changes the header <tr>; transformBodyCell(props, column, item, columnIndex, columns, context) changes a <td>; transformBodyRow(props, item, index, context) changes a body <tr>, and can add afterRow content below the row; transformScrollWrapper(props, context) changes the scroll region and can add beforeTable or afterTable content; transformTableContext(children) wraps the table in providers. The element transforms (table, header row, header cell, body row, body cell, scroll wrapper) receive {htmlProps, xstyle, ...} and must return the same shape, with the earlier values kept. Header and body cell transforms can also append contextMenuActions for a right-click menu. A plugin that has transformBodyRow or transformBodyCell and keeps one row per data item must set rowModel: 'flat'; without it, row virtualization uses full rendering and Table ignores plugin loading state (renderState). Keep each plugin object stable (create it in useMemo): a new object on each render renders all rows again. Plugins with the first-party names columnSettings, sort, tree, selection, and pagination run in that order; other names run after them, in record order.",
+        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table, and its rows scroll inside it when a Stack, flex or grid layout gives it less height than its rows need (a Table with three or more rows keeps at least 96px); otherwise the rows scroll with the page or pane around it. false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers stick only with useTableStickySections.',
     },
     {
       name: 'accessibility',
@@ -343,6 +337,7 @@ export const docs = {
     {name: 'useTableColumnSettings'},
     {name: 'useTableFiltering'},
     {name: 'useTableFilterState'},
+    {name: 'useTableStickySections'},
   ],
   usage: {
     description:

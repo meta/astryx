@@ -32,6 +32,7 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
 import {TableContext} from './TableContext';
 import {TableOwnContext} from './TableOwnContext';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
@@ -196,14 +197,14 @@ const scrollWrapperStyles = stylex.create({
   },
   // A flex or grid layout that squeezes the Table below its rows' height
   // makes the region scroll them. The floor keeps the Table usable beside
-  // content that cannot shrink; a block parent never squeezes it.
+  // content that cannot shrink. A Table with fewer than three body rows is
+  // shorter than the floor in every density, so it takes none and keeps its
+  // own height.
   squeezable: {
-    minHeight: '96px',
-  },
-  // The header and pinned cells stack inside the Table, so a shell's bar and
-  // an app's own layers keep their place above it.
-  isolated: {
-    isolation: 'isolate',
+    minHeight: {
+      default: null,
+      ':has(tbody > tr:nth-child(3))': '96px',
+    },
   },
   containerBleed: {
     marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
@@ -278,6 +279,7 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
+  const sticky = use(TableStickySectionsContext);
   const isScrollable = tableName?.isScrollable !== false;
   const hasBlockViewport = isScrollable && runtime?.isBlockViewport === true;
   // Both axes are requested, but each scrolls only while it overflows; until
@@ -305,17 +307,12 @@ function TableScrollWrapper({
       <div
         {...restHtmlProps}
         data-container-corner=""
-        onFocus={(event: React.FocusEvent<HTMLDivElement>) => {
-          restHtmlProps.onFocus?.(event);
-          keepClearOfStuckHeader(event);
-        }}
         ref={wrapperRef}
         {...mergeProps(
           themeProps('table-scroll-wrapper'),
           stylex.props(
             scrollWrapperStyles.unscrolled,
             scrollWrapperStyles.containerBleed,
-            scrollWrapperStyles.isolated,
             ...(pluginStyles ?? []),
           ),
           pluginClassName,
@@ -341,17 +338,12 @@ function TableScrollWrapper({
     // Reads the corner its container publishes (scrollWrapperStyles).
     'data-container-corner': '',
     ...restHtmlProps,
-    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
-      restHtmlProps.onFocus?.(event);
-      keepClearOfStuckHeader(event);
-    },
     ref: wrapperRef,
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
       stylex.props(
         scrollWrapperStyles.base,
         scrollWrapperStyles.containerBleed,
-        scrollWrapperStyles.isolated,
         // A tab stop once the table scrolls inline: the shared ring, which a
         // theme restyles through the focus-outline tokens.
         focusOutlineStyles.focusVisible,
@@ -369,6 +361,18 @@ function TableScrollWrapper({
 
   // At its block ends the region hands wheel scrolling on to the page.
   viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
+  // While only the columns scroll, a clipped block axis leaves the region no
+  // block scroll container in browsers that keep `clip` beside `auto`
+  // (Chromium), so a stuck header and footer stick to the scroller around
+  // the Table. Other browsers compute it as `hidden`, and the sections stay
+  // in flow there.
+  if (
+    (sticky?.isHeaderSticky === true || sticky?.isFooterSticky === true) &&
+    state.inline.isScrollable &&
+    !state.block.isScrollable
+  ) {
+    viewportProps.style = {...viewportProps.style, overflowY: 'clip'};
+  }
   return (
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
@@ -380,42 +384,36 @@ function TableScrollWrapper({
   );
 }
 
-/**
- * Focus that lands under the stuck header or footer scrolls until the
- * focused element sits clear of them. Browsers bring focus into view but do
- * not know that the header and footer cover part of it. The element's scroll
- * margins take their heights for one nearest-edge scroll.
- */
-function keepClearOfStuckHeader(event: React.FocusEvent<HTMLDivElement>): void {
-  const target = event.target as HTMLElement;
-  const region = event.currentTarget;
-  const table = region.querySelector('table');
-  // Focus on the region, in the header or footer, or in a layer a row opens,
-  // is not a row's. A layer around the whole Table contains the region.
-  const owner = target.closest('thead, tfoot, dialog, [popover]');
-  if (table && target !== region && owner?.contains(region) !== false) {
-    const {style} = target;
-    style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
-    style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
-    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    style.scrollMarginTop = style.scrollMarginBottom = '';
-  }
-}
-
 // =============================================================================
 // Table-level styling plugin (only transforms the <table> element)
 // =============================================================================
 
-function buildTableStylePlugin<
-  T extends Record<string, unknown>,
->(): TablePlugin<T> {
+function buildTableStylePlugin<T extends Record<string, unknown>>(
+  isUnscrolled: boolean,
+): TablePlugin<T> {
   return {
     transformTable(props: TableRenderProps): TableRenderProps {
       // The `astryx-table` class itself comes from BaseTable, which renders
       // the <table> element and names it with the canonical `table` target.
       // Adding it here too would put the token on twice.
       return {
-        ...props,
+        // A Table that is no scroll container sits in its caller's scroller,
+        // which may size its content to fit (ScrollableArea's content box is
+        // max-content). A percentage width has nothing to resolve against
+        // there, and browsers grow the table to a million pixels or more. The
+        // table takes its columns' width instead, and still fills the space
+        // while they fit; BaseTable takes the larger of this min-width and
+        // the column floors.
+        htmlProps: isUnscrolled
+          ? {
+              ...props.htmlProps,
+              style: {
+                width: 'max-content',
+                minWidth: '100%',
+                ...props.htmlProps.style,
+              },
+            }
+          : props.htmlProps,
         xstyle: [...props.xstyle, tableStyles.base],
       };
     },
@@ -446,7 +444,11 @@ function TableInner<T extends Record<string, unknown>>({
   const textOverflow =
     textOverflowProp ?? (virtualization == null ? 'wrap' : 'truncate');
   // Table-level styling plugin (just adds font/color to <table>)
-  const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
+  const isUnscrolled = isScrollable === false;
+  const tablePlugin = useMemo(
+    () => buildTableStylePlugin<T>(isUnscrolled),
+    [isUnscrolled],
+  );
   const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
 
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);

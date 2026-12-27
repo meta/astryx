@@ -6,8 +6,8 @@
  * @input The Table "ScrollContainer" stories in a built Storybook, and the
  *   default Table story
  * @output Real-browser evidence for `component:Table` FR36, FR38 and FR39:
- *   every Table's header sticks with no prop; a Table its Stack squeezes
- *   scrolls its rows inside
+ *   without useTableStickySections the header stays in flow; with it, a
+ *   Table its Stack squeezes scrolls its rows inside
  *   the parent's space, the header sticks to the Table's top, and the pinned
  *   header cell stays above the pinned body cells, resizable columns'
  *   headers stick too, the region still hands wheel scrolling on to the
@@ -52,7 +52,9 @@ async function headerTop(page: Page, tableName: string) {
     .evaluate(cell => cell.getBoundingClientRect().top);
 }
 
-test('every Table header sticks, with no prop', async ({page}) => {
+test('without useTableStickySections, the header stays in flow', async ({
+  page,
+}) => {
   await page.setViewportSize({width: 1024, height: 600});
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=core-table--default&viewMode=story`,
@@ -64,7 +66,7 @@ test('every Table header sticks, with no prop', async ({page}) => {
     .evaluate(
       table => getComputedStyle((table as HTMLTableElement).tHead!).position,
     );
-  expect(position).toBe('sticky');
+  expect(position).toBe('static');
 });
 
 test('in a Stack that squeezes it, the rows scroll inside the Table under a stuck header', async ({
