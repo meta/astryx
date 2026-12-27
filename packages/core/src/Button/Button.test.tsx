@@ -32,6 +32,7 @@ import {
   rulesDeclaredFor,
   showsLayerPress,
 } from '../__tests__/pressState';
+import {getAllInjectedCss} from '../__tests__/forcedColors';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
 import {Badge} from '../Badge/Badge';
 import {ButtonGroup} from '../ButtonGroup';
@@ -189,6 +190,27 @@ describe('Button', () => {
     expect(button).not.toHaveAttribute('aria-label');
     expect(button).toHaveTextContent('Settings');
     expect(screen.getByTestId('icon')).toBeInTheDocument();
+  });
+
+  it('hides a themed text shadow with the label while loading, at once and after the delay', () => {
+    const contentOf = (name: string) =>
+      screen.getByText(name).closest<HTMLElement>('span[aria-hidden]')!;
+    render(
+      <div style={{textShadow: '0 1px 0 red'}}>
+        <Button label="Now" isLoading />
+        <Button label="Later" isLoading isInterruptible />
+      </div>,
+    );
+    expect(getComputedStyle(contentOf('Now')).textShadow).toBe('none');
+
+    const {animationName} = getComputedStyle(contentOf('Later'));
+    // jsdom reports an animation name in lower case.
+    expect(getAllInjectedCss()).toMatch(
+      new RegExp(
+        `@keyframes ${animationName} \\{[^@]*to \\{[^}]*text-shadow: none;`,
+        'i',
+      ),
+    );
   });
 
   it('shows isLoading state with spinner', () => {
