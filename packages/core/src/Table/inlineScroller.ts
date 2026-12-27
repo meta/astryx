@@ -4,39 +4,46 @@
  * @file inlineScroller.ts
  * @input A Table's Scroll region, and the caller's element that scrolls its
  *   columns while the region passes inline scrolling through
- * @output setInlineScroller, getInlineScroller, watchInlineScroller: which
- *   element scrolls a region's columns, for the sticky-columns plugin
- * @position Internal to Table and useTableStickyColumns
+ * @output setInlineScroller, watchInlineScroller: which element scrolls a
+ *   region's columns, for the sticky-columns plugin
+ * @position Internal to Table and useTableStickyColumns. It imports nothing,
+ *   so the plugin's own page carries none of the Table runtime.
  */
 
-const scrollers = new WeakMap<Element, Element>();
-const watchers = new WeakMap<Element, () => void>();
-
-/** Records the element that scrolls `region`'s columns, or none. */
+// The element that scrolls a Scroll region's columns, for the sticky-columns
+// plugin watching that region: the plugin attaches to the region element
+// alone, and the Table resolves its `scrollContainer` ref after commits.
+const inlineScrollWatchers = new WeakMap<
+  Element,
+  {scroller: Element | null; onChange: () => void}
+>();
+/** Tells the watcher of `region` which element scrolls its columns, or none. */
 export function setInlineScroller(
   region: Element,
   scroller: Element | null,
 ): void {
-  if (scroller == null) {
-    scrollers.delete(region);
-  } else {
-    scrollers.set(region, scroller);
+  const watcher = inlineScrollWatchers.get(region);
+  if (watcher && watcher.scroller !== scroller) {
+    watcher.scroller = scroller;
+    watcher.onChange();
   }
-  watchers.get(region)?.();
 }
-
-/** The element that scrolls `region`'s columns: the recorded one, else itself. */
-export function getInlineScroller(region: Element): Element {
-  return scrollers.get(region) ?? region;
-}
-
-/** Calls `onChange` when that element changes, until the result runs. */
+/**
+ * Watches which element scrolls `region`'s columns. The result's `scroller`
+ * is that element, or null for the region itself; `onChange` runs when it
+ * changes, until `stop` runs.
+ */
 export function watchInlineScroller(
   region: Element,
   onChange: () => void,
-): () => void {
-  watchers.set(region, onChange);
-  return () => {
-    watchers.delete(region);
+): {scroller: Element | null; onChange: () => void; stop: () => void} {
+  const watcher = {
+    scroller: null as Element | null,
+    onChange,
+    stop: () => {
+      inlineScrollWatchers.delete(region);
+    },
   };
+  inlineScrollWatchers.set(region, watcher);
+  return watcher;
 }

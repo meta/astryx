@@ -21,7 +21,6 @@ import {
   use,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
   type ReactElement,
@@ -29,8 +28,8 @@ import {
   type RefObject,
 } from 'react';
 import {warnOnce} from '../utils/devWarning';
-import {setInlineScroller} from './inlineScroller';
 import {TableRuntimeContext, registerTableScrollWrapper} from './tableRuntime';
+import {setInlineScroller} from './inlineScroller';
 import {mergeRefs} from '../utils/mergeRefs';
 import * as stylex from '@stylexjs/stylex';
 import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
@@ -286,44 +285,7 @@ function TableScrollWrapper({
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
   const configured = tableName?.scrollContainer;
-  const regionRef = useRef<HTMLDivElement | null>(null);
   const [refMode, setRefMode] = useState<'page' | 'ref'>();
-  // The element the region last handed its columns to.
-  const inlineScrollerRef = useRef<Element | null>(null);
-  // Effect: reads the caller's element after each commit. A ref is the
-  // caller's: no callback of the Table runs when it attaches, and an ancestor
-  // attaches it after the Table's own layout effects. Its overflow is a
-  // computed style no event reports. Only a ref's element is read, and the
-  // state changes only when the element starts or stops scrolling the Table,
-  // so an unchanged read commits nothing.
-  // eslint-disable-next-line @eslint-react/exhaustive-deps -- reads the ref after every commit; an unchanged value bails out
-  useEffect(() => {
-    const region = regionRef.current;
-    const element =
-      typeof configured === 'object' ? configured?.current : undefined;
-    let mode: 'page' | 'ref' | undefined;
-    if (element && region && element.contains(region)) {
-      // The document's scrolling element is the page, whatever its overflow.
-      mode =
-        element !== element.ownerDocument.scrollingElement &&
-        /auto|scroll/.test(getComputedStyle(element).overflowX)
-          ? 'ref'
-          : 'page';
-    } else if (process.env.NODE_ENV !== 'production' && element) {
-      warnOnce(
-        'table-scroll-container-outside',
-        'Table',
-        'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
-      );
-    }
-    const scroller = mode === 'ref' && element ? element : null;
-    if (region && inlineScrollerRef.current !== scroller) {
-      inlineScrollerRef.current = scroller;
-      setInlineScroller(region, scroller);
-    }
-    // eslint-disable-next-line @eslint-react/set-state-in-effect -- the caller's element is known only after the commit
-    setRefMode(mode);
-  });
   const scrollContainer = typeof configured === 'object' ? refMode : configured;
   const ownValue = useMemo(
     () => ({...tableName, scrollContainer}),
@@ -350,7 +312,7 @@ function TableScrollWrapper({
     ...restHtmlProps
   } = htmlProps ?? {};
   const wrapperRef = useMemo(
-    () => mergeRefs(ref, runtime?.setViewport, regionRef),
+    () => mergeRefs(ref, runtime?.setViewport),
     [ref, runtime?.setViewport],
   );
   const regionProps = {
@@ -412,9 +374,72 @@ function TableScrollWrapper({
         {beforeTable}
         <TableOwnContext value={ownValue}>{children}</TableOwnContext>
         {afterTable}
+        {typeof configured === 'object' && runtime && (
+          <ScrollContainerReader
+            container={configured}
+            regionRef={runtime.viewport}
+            onRead={setRefMode}
+          />
+        )}
       </div>
     </div>
   );
+}
+
+/**
+ * Reads a `scrollContainer` ref's element after each commit of its Table's
+ * Scroll region, and reports how it scrolls the Table: `'page'` for the rows
+ * only, `'ref'` for the columns too, or none while it holds no element around
+ * the Table. A Table without a ref renders none, so it runs no read.
+ */
+function ScrollContainerReader({
+  container,
+  regionRef,
+  onRead,
+}: {
+  container: RefObject<HTMLElement | null>;
+  regionRef: RefObject<HTMLDivElement | null>;
+  onRead: (mode: 'page' | 'ref' | undefined) => void;
+}): null {
+  // Effect: reads the caller's element after each commit. A ref is the
+  // caller's: no callback of the Table runs when it attaches, and an ancestor
+  // attaches it after the Table's own layout effects. Its overflow is a
+  // computed style no event reports. The state changes only when the element
+  // starts or stops scrolling the Table, so an unchanged read commits nothing.
+  useEffect(() => {
+    const region = regionRef.current;
+    const element = container.current;
+    let mode: 'page' | 'ref' | undefined;
+    if (element && region && element.contains(region)) {
+      // The document's scrolling element is the page, whatever its overflow.
+      mode =
+        element !== element.ownerDocument.scrollingElement &&
+        /auto|scroll/.test(getComputedStyle(element).overflowX)
+          ? 'ref'
+          : 'page';
+    } else if (process.env.NODE_ENV !== 'production' && element) {
+      warnOnce(
+        'table-scroll-container-outside',
+        'Table',
+        'scrollContainer holds an element that does not contain the Table, so the Table scrolls as without it. Pass a ref to an element around the Table.',
+      );
+    }
+    if (region) {
+      setInlineScroller(region, mode === 'ref' && element ? element : null);
+    }
+    onRead(mode);
+  });
+  // Effect: hands the columns back to the region when the ref goes away.
+  useEffect(
+    () => () => {
+      const region = regionRef.current;
+      if (region) {
+        setInlineScroller(region, null);
+      }
+    },
+    [regionRef],
+  );
+  return null;
 }
 
 /**

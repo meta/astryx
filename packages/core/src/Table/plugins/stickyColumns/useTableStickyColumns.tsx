@@ -45,7 +45,7 @@ import {
   type PinnedColumnRuns,
 } from '../../tablePinnedColumnRuns';
 import {collapsedBottom} from '../../rowDivider';
-import {getInlineScroller, watchInlineScroller} from '../../inlineScroller';
+import {watchInlineScroller} from '../../inlineScroller';
 import {GLIDING_ATTRIBUTE, PINNED_ATTRIBUTE} from '../../glidingDivider';
 import {useTheme, useThemeName} from '../../../theme/useTheme';
 
@@ -633,7 +633,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     };
     // What scrolls the columns: the wrapper, or the caller's element the
     // Table hands them to (a `scrollContainer` ref that scrolls inline).
-    let scroller = getInlineScroller(el);
+    let scroller: Element = el;
     const update = () => {
       maxScroll = scroller.scrollWidth - scroller.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
@@ -646,9 +646,9 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
-    const stopWatching = watchInlineScroller(el, () => {
+    const watcher = watchInlineScroller(el, () => {
       scroller.removeEventListener('scroll', update);
-      scroller = getInlineScroller(el);
+      scroller = watcher.scroller ?? el;
       scroller.addEventListener('scroll', update, {passive: true});
       update();
     });
@@ -753,7 +753,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     refreshRef.current = refresh;
     detachRef.current = () => {
       scroller.removeEventListener('scroll', update);
-      stopWatching();
+      watcher.stop();
       for (const type of stateEvents) {
         el.removeEventListener(type, onStateChange);
       }
