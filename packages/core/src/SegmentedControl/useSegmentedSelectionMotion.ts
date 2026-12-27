@@ -44,6 +44,7 @@ import {mapProgress, mapRange} from '../motion/progress';
 import {easedProgress, readThemeTiming} from '../motion/themeTiming';
 import {shadowVars} from '../theme/tokens.stylex';
 import {useSegmentedTouchTracking} from './useSegmentedTouchTracking';
+import {revealInScrollport} from '../utils/revealInScrollport';
 
 /** The segments, in DOM order. */
 export const SEGMENT_SELECTOR = '[role="radio"][data-value]';
@@ -1627,15 +1628,23 @@ export class SegmentedSelectionMotion {
  * Wires `SegmentedSelectionMotion` to a SegmentedControl. While enabled,
  * every change of `value` slides the selection in the commit that shows the
  * new value, so no frame shows it unanimated. A press drives the lens while
- * `isTracking`. With `isScroll`, no drag carries the lens, so a swipe scrolls
- * the track.
+ * `isTracking`. With `scrollSizing` (a scrolling track; it names what sizes
+ * its segments), no drag carries the lens, so a swipe scrolls the track.
  */
+/** A scrolling track shows its selected segment, scrolling only the track. */
+function revealSelected(track: HTMLElement): void {
+  const selected = track.querySelector('[role="radio"][aria-checked="true"]');
+  if (selected != null) {
+    revealInScrollport(track, selected);
+  }
+}
+
 export function useSegmentedSelectionMotion(
   trackRef: RefObject<HTMLElement | null>,
   value: string,
   isPresenting: boolean,
   isTracking: boolean,
-  isScroll: boolean = false,
+  scrollSizing: string | null = null,
 ): {
   readonly selection: SegmentedSelection;
   /** The radiogroup's callback ref: it gives the motion the node. */
@@ -1658,11 +1667,20 @@ export function useSegmentedSelectionMotion(
     const from = previousValueRef.current;
     previousValueRef.current = value;
     const track = trackRef.current;
-    if (!isEnabled || track == null || from === value) {
+    if (track == null) {
+      return;
+    }
+    // A scrolling track shows its selected segment when it opens, on each
+    // selection, and when its segments' sizing or presentation changes. The
+    // lens measures at the track's scroll origin, so the slide still runs.
+    if (scrollSizing != null) {
+      revealSelected(track);
+    }
+    if (!isEnabled || from === value) {
       return;
     }
     motion.select(track, from, value);
-  }, [isEnabled, motion, trackRef, value]);
+  }, [isEnabled, isPresenting, motion, scrollSizing, trackRef, value]);
 
   // Stops the animators that drive the radiogroup's pseudo-elements.
   useEffect(() => () => motion.stop(), [motion]);
@@ -1675,7 +1693,7 @@ export function useSegmentedSelectionMotion(
     trackRef,
     motion,
     isTracking,
-    !isScroll,
+    scrollSizing == null,
   );
 
   // The motion holds the radiogroup while enabled. The lens aims at boxes

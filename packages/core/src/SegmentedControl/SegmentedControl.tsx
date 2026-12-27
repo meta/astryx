@@ -49,7 +49,6 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
 import {enclosingToolbar} from '../utils/enclosingToolbar';
-import {revealInScrollport} from '../utils/revealInScrollport';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -373,7 +372,7 @@ export function SegmentedControl({
     value,
     isTouchPresentation,
     !isDisabled,
-    isScroll,
+    isScroll ? `${size} ${layout}` : null,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -445,11 +444,6 @@ export function SegmentedControl({
       setIsFocusInToolbar(isInToolbar);
       hint.onFocus(e);
       handleFocus(e);
-      // Keyboard focus shows its segment whole: the browser's own focus
-      // scroll leaves a partly clipped segment as it is.
-      if (isScroll && e.target.matches(':focus-visible')) {
-        revealInScrollport(e.currentTarget, e.target);
-      }
       // In a toolbar the arrow keys only move focus, through the segments and
       // out to the toolbar's next control. Space, Enter or a click selects.
       if (isDisabled || isInToolbar) {
@@ -481,7 +475,7 @@ export function SegmentedControl({
         onChange(nextValue);
       }
     },
-    [hint, handleFocus, isDisabled, isScroll, onChange, selection, value],
+    [hint, handleFocus, isDisabled, onChange, selection, value],
   );
 
   const contextValue = useMemo(
@@ -512,22 +506,6 @@ export function SegmentedControl({
 
   const callerProps = withholdCallerHandlers(rest, isDisabled);
 
-  // A scrolling track shows its selected segment when it opens, when the
-  // value changes, and when what sizes its segments changes: a new callback
-  // identity makes React call the ref again after that commit.
-  const revealKey = `${value} ${size} ${layout} ${String(isTouchPresentation)}`;
-  const revealSelected = useCallback(
-    (track: HTMLDivElement | null) => {
-      const selected = track?.querySelector(
-        '[role="radio"][aria-checked="true"]',
-      );
-      if (track != null && selected != null && revealKey !== '') {
-        revealInScrollport(track, selected);
-      }
-    },
-    [revealKey],
-  );
-
   return (
     <SegmentedControlContext value={contextValue}>
       <div
@@ -537,7 +515,6 @@ export function SegmentedControl({
           trackRef,
           attachTrack,
           disabledMessageTooltip.ref,
-          isScroll ? revealSelected : null,
         )}
         {...callerProps}
         role="radiogroup"
