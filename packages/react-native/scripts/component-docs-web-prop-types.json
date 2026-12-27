@@ -679,7 +679,7 @@
   },
   "EmptyState": {
    "title": "string",
-   "description": "string",
+   "description": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "icon": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "actions": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
    "headingLevel": "1 | 2 | 3 | 4 | 5 | 6",
@@ -910,7 +910,7 @@
   "Lightbox": {
    "isOpen": "boolean",
    "onOpenChange": "fn(boolean) => void",
-   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}> | {alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}",
+   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}|{caption?:Iterable|Promis… #6e5aeea6",
    "index": "number",
    "defaultIndex": "number",
    "onIndexChange": "fn(number) => void",
@@ -1633,7 +1633,7 @@
    "hasAutoCorrect": "boolean"
   },
   "Theme": {
-   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #bb4ad0f2",
+   "theme": "{__adaptationRules?:array<{components?:{[string]:{[string]:{[string]:string|{[string]:string|{[string]:string}}|{[string]:string}}}}, localTokens?:{[string]:str… #537c7732",
    "mode": "'dark' | 'light' | 'system'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
   },

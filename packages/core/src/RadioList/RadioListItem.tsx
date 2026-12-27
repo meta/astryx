@@ -4,7 +4,7 @@
 
 /**
  * @file RadioListItem.tsx
- * @input Uses React use, useId, useRef, RadioListContext, Item
+ * @input Uses React use, useCallback, useId, useRef, RadioListContext, RadioListFormContext, Item
  * @output Exports RadioListItem component, RadioListItemProps
  * @position Core implementation; consumed by index.ts, tested by RadioList.test.tsx
  *
@@ -20,6 +20,7 @@
 
 import React, {
   use,
+  useCallback,
   useId,
   useRef,
   type KeyboardEvent,
@@ -29,7 +30,7 @@ import React, {
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
-import {RadioListContext} from './RadioList';
+import {RadioListContext, RadioListFormContext} from './RadioList';
 import {RadioListClearContext} from './RadioListClearContext';
 import {RadioListReasonContext} from './RadioListReasonContext';
 import {joinAriaIDs} from '../utils/inputAria';
@@ -265,12 +266,20 @@ export function RadioListItem({
   const id = useId();
   const labelID = useId();
   const descriptionID = useId();
+  // A disabled radio, of a disabled group or on its own, stays focusable
+  // through aria-disabled, so it keeps its place in the tab order.
   const isDisabled = context.isDisabled || isItemDisabled;
-  // A radio of a disabled group stays focusable through aria-disabled, with or
-  // without a disabledMessage, so it keeps its place in the tab order. A
-  // disabled item uses the native disabled attribute.
-  const keepsFocusableWhileDisabled = context.isDisabled && !isItemDisabled;
   const isChecked = context.value === value;
+  const isSelectedDisabled = isItemDisabled && isChecked;
+  const formContext = use(RadioListFormContext);
+  const holdSelectedDisabled = formContext?.holdSelectedDisabled;
+  // A checked, disabled option takes the whole group out of the form while it
+  // shows, so its value is not submitted.
+  const holdRef = useCallback(
+    (node: HTMLInputElement | null) =>
+      node != null && isSelectedDisabled ? holdSelectedDisabled?.() : undefined,
+    [isSelectedDisabled, holdSelectedDisabled],
+  );
   // A native radio stays checked when it is activated again. In a clearable
   // group, a click, a tap, or Space on the checked radio clears the group.
   const clear = use(RadioListClearContext);
@@ -287,7 +296,7 @@ export function RadioListItem({
   // See CheckboxInput: the ring goes on the indicator's own element, because
   // the native input is visually hidden and only the indicator knows its shape.
   const indicatorRef = useRef<HTMLSpanElement>(null);
-  const {focusProps} = useIndicatorFocusRing(indicatorRef, isDisabled);
+  const {focusProps} = useIndicatorFocusRing(indicatorRef);
 
   // The radio is the row's single keyboard control and action. The row is an
   // enlarged click/tap target that delegates surface clicks — the description
@@ -298,13 +307,13 @@ export function RadioListItem({
   // since the visible label is now a plain (non-`<label>`) text node — a real
   // `<label htmlFor>` would double-fire under delegation.
   const radioRef = useRef<HTMLInputElement>(null);
+  const mergedRadioRef = useMergedRefs(radioRef, holdRef);
 
   // Under a coarse pointer an option's row grows toward 44 px through an
   // invisible band, and the row keeps its size. A tap on the band lands on
-  // the row, which hands it to the radio. The band's insets stay live while
-  // the row takes taps, and clear when it stops.
-  const watchRowHitArea = useTouchHitArea(!isDisabled);
-  const mergedRowRef = useMergedRefs(ref, watchRowHitArea);
+  // the row, which hands it to the radio.
+  const rowHitAreaRef = useTouchHitArea(!isDisabled);
+  const mergedRowRef = useMergedRefs(ref, rowHitAreaRef);
 
   const radioCircle = (
     <div
@@ -319,19 +328,27 @@ export function RadioListItem({
       )}
       {...focusProps}>
       <input
-        ref={radioRef}
+        ref={mergedRadioRef}
         id={id}
         type="radio"
         name={context.name}
         value={value}
         checked={isChecked}
-        disabled={isDisabled && !keepsFocusableWhileDisabled}
-        aria-disabled={keepsFocusableWhileDisabled ? 'true' : undefined}
-        // A focusable-disabled radio is not natively disabled, so detach it
-        // from the form instead: it keeps its name (grouping) but is excluded
-        // from submission, matching a natively disabled control.
-        form={keepsFocusableWhileDisabled ? '' : undefined}
-        required={context.isRequired}
+        aria-disabled={isDisabled ? 'true' : undefined}
+        // A focusable-disabled radio is not natively disabled. Detaching
+        // every radio together keeps a disabled value out of submission and
+        // keeps one native group (they share a name and a form owner).
+        // The checked, disabled radio leaves the form during render, so the
+        // server HTML never submits it; its siblings follow after hydration.
+        form={
+          isSelectedDisabled ||
+          (formContext?.detachesFromForm ?? context.isDisabled)
+            ? ''
+            : undefined
+        }
+        // A disabled radio does not make the group required, so a required
+        // group whose options are all disabled does not block its form.
+        required={context.isRequired && !isDisabled}
         // Chromium reports an unanswered native-required radio invalid before
         // any interaction; the invalid state follows the group's status
         // instead.
@@ -447,6 +464,7 @@ export function RadioListItem({
           rowStyles.root,
           !isDisabled && rowPressPaintStyles.radioRow,
           !isDisabled && touchHitAreaStyles.layer,
+          !isDisabled && touchHitAreaStyles.member,
           xstyle,
         ] as StyleXStyles
       }

@@ -6,20 +6,21 @@
  * @file useToastGesture.ts
  * @input Uses a resolved Toast edge direction, timer pause/resume hooks,
  *   dismissal callback, enabled state, and interactive-descendant policy
- * @output Returns the Toast card root ref and touch/pen gesture bindings; the
- *   gesture host claims a finger's touch through a one-way pan
+ * @output Returns the Toast card root ref, a callback ref that holds a
+ *   finger's touch through the gestures module's one-way touch hold, and
+ *   touch/pen gesture bindings
  * @position Internal Toast gesture unit; attached to the Toast card root
  */
 
-import {useCallback, useEffect, useRef} from 'react';
+import {useCallback, useRef} from 'react';
 import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
   Touch as ReactTouch,
   TouchEvent as ReactTouchEvent,
 } from 'react';
-import {PanGestureRecognizer} from '../gestures/PanGestureRecognizer';
-import {useGestureRecognizer} from '../gestures/useGestureRecognizer';
+import {holdOneWayTouch, type OneWayTouchHold} from '../gestures/touchHold';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 
 const DRAG_PROMOTION_SLOP = 8;
 const SWIPE_DISMISS_RATIO = 0.4;
@@ -87,6 +88,8 @@ interface ToastGestureBindings {
 
 interface UseToastGestureResult {
   rootRef: RefObject<HTMLDivElement | null>;
+  /** Puts the card in `rootRef` and holds a finger's touch on it. */
+  setRoot: (node: HTMLDivElement | null) => (() => void) | undefined;
   bindings: ToastGestureBindings;
 }
 
@@ -117,34 +120,33 @@ export function useToastGesture({
   const shouldIgnoreTargetRef = useRef(shouldIgnoreTarget);
   shouldIgnoreTargetRef.current = shouldIgnoreTarget;
 
-  // The gesture host's pan only claims the touch and never begins. This hook
-  // draws the swipe.
-  const claim = useGestureRecognizer(
-    rootRef,
-    () =>
-      new PanGestureRecognizer({
-        name: 'toast-swipe',
-        direction: direction === 1 ? 'down' : 'up',
-        firstMoveDecides: true,
-        maximumNumberOfTouches: 1,
-        hysteresis: Number.POSITIVE_INFINITY,
-        cancelsTouchesInView: false,
-        shouldReceiveTouch: (_recognizer, touch) => {
-          const root = rootRef.current;
-          return (
-            touch.pointerType === 'touch' &&
-            root != null &&
-            !shouldIgnoreTargetRef.current(touch.target as EventTarget, root)
-          );
-        },
-      }),
-    undefined,
-    {isEnabled: enabled, manageStyle: false},
+  // The card holds a finger's touch from a first move toward the dismiss
+  // edge, so the page does not scroll under the swipe. This hook draws the
+  // swipe.
+  const directionRef = useCommittedRef(direction);
+  const enabledRef = useCommittedRef(enabled);
+  const holdRef = useRef<OneWayTouchHold | null>(null);
+  const setRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      rootRef.current = node;
+      if (node == null) {
+        return undefined;
+      }
+      const hold = holdOneWayTouch(node, {
+        direction: () => (directionRef.current === 1 ? 'down' : 'up'),
+        shouldReceive: target =>
+          enabledRef.current && !shouldIgnoreTargetRef.current(target, node),
+      });
+      holdRef.current = hold;
+      return () => {
+        hold.stop();
+        if (holdRef.current === hold) {
+          holdRef.current = null;
+        }
+      };
+    },
+    [directionRef, enabledRef],
   );
-  // Syncs the gesture host's pan with the edge this toast dismisses toward.
-  useEffect(() => {
-    claim.setDirection(direction === 1 ? 'down' : 'up');
-  }, [claim, direction]);
 
   const resetGesture = useCallback(
     (shouldResume: boolean) => {
@@ -382,8 +384,8 @@ export function useToastGesture({
     [resetGesture],
   );
 
-  // A finger's swipe is drawn from React's touch events. The gesture host's
-  // pan claims the touch, so nothing here prevents a default.
+  // A finger's swipe is drawn from React's touch events. The card's touch
+  // hold (setRoot) holds the touch, so nothing here prevents a default.
   const touchPoint = useCallback(
     (
       touch: ReactTouch,
@@ -440,9 +442,9 @@ export function useToastGesture({
         resetGesture(true);
         return;
       }
-      // The gesture host's pan decides the touch from its first move. Once
-      // the pan fails, the page has the touch, so the swipe ends too.
-      if (gestureRef.current != null && claim.state === 'failed') {
+      // The touch hold decides the touch from its first move. Once the page
+      // has the touch, the swipe ends too.
+      if (gestureRef.current != null && holdRef.current?.state === 'released') {
         resetGesture(true);
         return;
       }
@@ -451,7 +453,7 @@ export function useToastGesture({
         moveGesture(touchPoint(touch, event));
       }
     },
-    [changedTouch, claim, enabled, moveGesture, resetGesture, touchPoint],
+    [changedTouch, enabled, moveGesture, resetGesture, touchPoint],
   );
 
   const handleTouchEnd = useCallback(
@@ -481,6 +483,7 @@ export function useToastGesture({
 
   return {
     rootRef,
+    setRoot,
     bindings: {
       onPointerDown: handlePointerDown,
       onPointerMove: handlePointerMove,

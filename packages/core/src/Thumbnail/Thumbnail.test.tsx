@@ -39,6 +39,24 @@ describe('Thumbnail', () => {
     expect(img).toHaveAttribute('alt', 'Test photo');
   });
 
+  it('passes htmlLoading to the image, and only the image', () => {
+    render(
+      <Thumbnail
+        src="/photo.jpg"
+        alt="Test photo"
+        htmlLoading="lazy"
+        data-testid="thumb"
+      />,
+    );
+    expect(screen.getByRole('img')).toHaveAttribute('loading', 'lazy');
+    expect(screen.getByTestId('thumb')).not.toHaveAttribute('loading');
+  });
+
+  it('sets no loading attribute when htmlLoading is left out', () => {
+    render(<Thumbnail src="/photo.jpg" alt="Test photo" />);
+    expect(screen.getByRole('img')).not.toHaveAttribute('loading');
+  });
+
   it('renders placeholder when no src is provided', () => {
     render(<Thumbnail data-testid="thumb" />);
     const root = screen.getByTestId('thumb');

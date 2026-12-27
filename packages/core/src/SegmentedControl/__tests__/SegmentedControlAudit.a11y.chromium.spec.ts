@@ -16,8 +16,12 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {
+  checkAxe,
+  type CheckAxeOptions,
+  waitForSettledPage,
+} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -25,6 +29,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/segmented-control-audit-evidence');
 const DEFAULT_STORY = 'core-segmentedcontrol--default';
@@ -94,22 +100,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /** Every radiogroup and segment state on the page, plus the open layers. */
@@ -210,7 +200,7 @@ for (const mode of ['light', 'dark'] as const) {
           `radiogroup ${JSON.stringify({target: control.target, size: control.size, name: control.name})}`,
         );
         oneTabStop(check, control);
-        const restAxe = await checkAxe(page, check);
+        const restAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {control, axe: restAxe});
 
         await page.keyboard.press('Tab');
@@ -236,7 +226,7 @@ for (const mode of ['light', 'dark'] as const) {
           entered.layers.some(layer => layer.text.includes('navigate')),
           `keyboard hint ${JSON.stringify(entered.layers)}`,
         );
-        const enteredAxe = await checkAxe(page, check);
+        const enteredAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('keyboard-entry', {focused, entered, axe: enteredAxe});
 
         // The next segment sits at the inline end: ArrowRight in LTR,
@@ -256,7 +246,7 @@ for (const mode of ['light', 'dark'] as const) {
           'the hint stayed after an arrow press',
         );
         oneTabStop(check, moved.controls[0]);
-        const movedAxe = await checkAxe(page, check);
+        const movedAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('arrow-selected', {moved, axe: movedAxe});
       },
     });
@@ -277,7 +267,7 @@ for (const mode of ['light', 'dark'] as const) {
         heights[0] < heights[1] && heights[1] < heights[2],
         `segment heights ${heights.join(' ')}`,
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {sizes, heights, axe});
     },
   });
@@ -294,11 +284,13 @@ for (const mode of ['light', 'dark'] as const) {
       check(control.disabled === 'true', `aria-disabled ${control.disabled}`);
       check(control.opacity === '0.5', `opacity ${control.opacity}`);
       oneTabStop(check, control);
-      const restAxe = await checkAxe(page, check);
+      const restAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {control, axe: restAxe});
 
       await page.keyboard.press('Tab');
       await settle(page);
+      // The reason's tooltip opens on this focus; its code may still load.
+      await waitForSettledPage(page, {open: '[role="tooltip"]'});
       const focused = await readControls(page);
       const segment = focused.controls[0].segments.find(s => s.focused);
       check(segment != null, 'Tab did not reach the disabled control');
@@ -318,7 +310,7 @@ for (const mode of ['light', 'dark'] as const) {
           control.segments.find(s => s.checked === 'true')?.value,
         'an arrow changed the value while disabled',
       );
-      const focusedAxe = await checkAxe(page, check);
+      const focusedAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('keyboard-focus', {focused, axe: focusedAxe});
     },
   });
@@ -368,7 +360,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           state.scroll.width <= state.scroll.client,
           `sideways page scroll ${JSON.stringify(state.scroll)}`,
         );
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {state, axe});
       },
     });

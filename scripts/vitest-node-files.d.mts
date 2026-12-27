@@ -2,7 +2,7 @@
 
 /**
  * @file vitest-node-files.d.mts
- * @output Types for vitest-node-files.mjs, for vitest.config.ts, which
+ * @output Types for vitest-node-files.mjs, for vitest.config.mts, which
  *   imports it
  */
 

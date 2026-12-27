@@ -11,7 +11,7 @@
  * @input packages/core/src/palette/{color,derive-look,generator,mapping,types}.ts
  * @output packages/cli/api/theme/palette/generate/{color,derive-look,generator,mapping,types}.mjs,
  *   JavaScript with JSDoc types like the CLI's own sources
- * @position Repository maintenance command and the drift guard for the copy
+ * @position Install (prepare) and CLI pack step. The copy is never committed.
  */
 
 import * as fs from 'node:fs';

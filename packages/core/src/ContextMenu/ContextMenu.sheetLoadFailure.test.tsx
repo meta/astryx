@@ -14,7 +14,7 @@
  *   DropdownMenu/lazyMenuBottomSheet.ts and utils/lazySurface.ts
  */
 
-import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import {afterEach, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import {
   act,
   cleanup,
@@ -24,6 +24,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import {__resetDevWarnings} from '../utils/devWarning';
+import type * as ContextMenuModule from './ContextMenu';
 
 const sheetImport = vi.hoisted(() => ({fail: true, calls: 0}));
 
@@ -41,7 +42,13 @@ const settle = async () => {
   });
 };
 
-let ContextMenu: typeof import('./ContextMenu').ContextMenu;
+let ContextMenu: typeof ContextMenuModule.ContextMenu;
+
+// Transform the menu's module graph once, so each test's fresh registry
+// evaluates it without the cold transform.
+beforeAll(async () => {
+  await import('./ContextMenuSurface');
+}, 60000);
 
 beforeEach(async () => {
   // A fresh module per test, so each test starts with a sheet that fails.

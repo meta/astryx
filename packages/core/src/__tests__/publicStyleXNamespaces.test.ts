@@ -32,6 +32,7 @@ import * as stackItem from '@astryxdesign/core/Stack/stackItem.stylex';
 import * as text from '@astryxdesign/core/Text/text.stylex';
 import * as indicatorPress from '@astryxdesign/core/internal/indicatorPress.stylex';
 import * as reorderHandle from '@astryxdesign/core/internal/reorderHandle.stylex';
+import * as scrollbarPresentation from '@astryxdesign/core/internal/scrollbarPresentation.stylex';
 import * as touchHitArea from '@astryxdesign/core/internal/touchHitArea.stylex';
 import * as dataTokens from '@astryxdesign/core/theme/dataTokens.stylex';
 import * as tokens from '@astryxdesign/core/theme/tokens.stylex';
@@ -68,6 +69,7 @@ type XstyleNamespaces = {
   truncationTooltipStyles: typeof text.truncationTooltipStyles;
   weightStyles: typeof text.weightStyles;
   wordBreakStyles: typeof text.wordBreakStyles;
+  scrollbarPresentationStyles: typeof scrollbarPresentation.scrollbarPresentationStyles;
   focusOutlineStyles: typeof focusOutline.focusOutlineStyles;
   interactionOverlayStyles: typeof interactionOverlay.interactionOverlayStyles;
 };
@@ -76,8 +78,8 @@ type XstyleNamespaces = {
  * The style namespaces that go through `stylex.props`, not `xstyle`. A style
  * that sets only custom properties shares no property with the `xstyle` type,
  * `displayStyles` sets `overflowWrap` to a `var()`, which StyleX's
- * `overflowWrap` type does not list, and `touchHitAreaStyles` styles only a
- * pseudo-element.
+ * `overflowWrap` type does not list, and `touchHitAreaStyles` sets custom
+ * properties, isolation and a pseudo-element.
  */
 type PropsOnlyNamespaces = {
   containerPaddingBlockEndVarStyles: typeof padding.containerPaddingBlockEndVarStyles;
@@ -195,6 +197,7 @@ const styleNamespacesBySubpath = {
   ],
   './internal/indicatorPress.stylex': [],
   './internal/reorderHandle.stylex': [],
+  './internal/scrollbarPresentation.stylex': ['scrollbarPresentationStyles'],
   './internal/touchHitArea.stylex': ['touchHitAreaStyles'],
   './theme/dataTokens.stylex': [],
   './theme/tokens.stylex': [],
@@ -221,6 +224,7 @@ const modulesBySubpath: Readonly<
   './Text/text.stylex': text,
   './internal/indicatorPress.stylex': indicatorPress,
   './internal/reorderHandle.stylex': reorderHandle,
+  './internal/scrollbarPresentation.stylex': scrollbarPresentation,
   './internal/touchHitArea.stylex': touchHitArea,
   './theme/dataTokens.stylex': dataTokens,
   './theme/tokens.stylex': tokens,

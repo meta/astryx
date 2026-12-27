@@ -16,8 +16,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -25,6 +25,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve(
   'test-results/segmented-control-item-audit-evidence',
@@ -104,22 +106,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /** Every segment's semantics, paint and geometry, plus the group's lens. */
@@ -391,7 +377,7 @@ for (const mode of ['light', 'dark'] as const) {
             `cursor ${grid.cursor} ${list.cursor}`,
           );
         }
-        const restAxe = await checkAxe(page, check);
+        const restAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: restAxe});
 
         await page.keyboard.press('Tab');
@@ -405,7 +391,7 @@ for (const mode of ['light', 'dark'] as const) {
             segment.outlineWidth >= 2,
           `focus ring ${segment?.outlineStyle} ${segment?.outlineWidth}`,
         );
-        const focusAxe = await checkAxe(page, check);
+        const focusAxe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('keyboard-focus', {segment, axe: focusAxe});
       },
     });
@@ -446,7 +432,7 @@ for (const mode of ['light', 'dark'] as const) {
           selectedOver?.shadow === selectedRest?.shadow,
         `the selected segment changed paint on hover: ${selectedRest?.background} -> ${selectedOver?.background}`,
       );
-      const hoverAxe = await checkAxe(page, check);
+      const hoverAxe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('hover-selected', {
         selectedRest,
         selectedOver,
@@ -488,7 +474,7 @@ for (const mode of ['light', 'dark'] as const) {
             );
           }
         }
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {state, axe});
       },
     });
@@ -516,7 +502,7 @@ for (const mode of ['light', 'dark'] as const) {
         );
       }
       targetSize(check, state);
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {state, axe});
     },
   });
@@ -551,7 +537,7 @@ for (const mode of ['light', 'dark'] as const) {
         );
         check(fonts[0] < fonts[1], `sm font ${fonts[0]} md font ${fonts[1]}`);
         targetSize(check, state);
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {heights, fonts, state, axe});
       },
     });
@@ -576,7 +562,7 @@ for (const mode of ['light', 'dark'] as const) {
         `disabled text color ${weekly?.color} equals enabled ${daily?.color}`,
       );
       check(weekly?.cursor === 'default', `disabled cursor ${weekly?.cursor}`);
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {weekly, daily, axe});
 
       const segment = page.getByRole('radio', {name: 'Weekly'});
@@ -631,7 +617,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
           g.segments.filter(s => s.labelCut).map(s => s.value),
         );
         check(cut.length > 0, 'no label is cut at this width');
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {state, cut, axe});
       },
     });
@@ -674,7 +660,7 @@ cases.push({
       ...state,
       groups: state.groups.filter(g => g.size === 'sm'),
     });
-    const squeezedAxe = await checkAxe(page, check);
+    const squeezedAxe = await checkAxe(page, check, AXE_OPTIONS);
     await frame('squeezed', {bySize, smallFailures, state, axe: squeezedAxe});
   },
 });
@@ -713,7 +699,7 @@ cases.push({
       others.every(other => other.background !== grid?.background),
       `an unselected segment paints the selected color`,
     );
-    const forcedAxe = await checkAxe(page, check);
+    const forcedAxe = await checkAxe(page, check, AXE_OPTIONS);
     await frame('rest', {state, highlight, axe: forcedAxe});
   },
 });

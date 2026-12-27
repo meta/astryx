@@ -15,7 +15,7 @@ verified_by:
     packages/charts/src/ChartGrid.test.tsx,
     apps/storybook/stories/charts/ChartGrid.stories.tsx,
   ]
-modules: []
+modules: [module:ChartGrid/guidePaint]
 families: []
 design_specs: []
 architecture:

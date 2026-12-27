@@ -5,8 +5,9 @@
  * @input StyleX
  * @output The edge-compensation styles that components keep internal:
  *   `tabListEdge` for TabList's root and strip, `tabEdgeStop` for its stops,
- *   and `tabInset`, the stops' default inline inset that Tab and TabMenu pad
- *   by and the root's edge math reads
+ *   `tabInset`, the stops' default inline inset that Tab and TabMenu pad
+ *   by and the root's edge math reads, and `containerPaddingEscape`, which
+ *   DialogHeader uses to escape its container's padding
  * @position Layout internals, not a package export. The public
  *   edgeCompensation.stylex.ts keeps the edge marker and `edgeCompSlot`
  */
@@ -128,6 +129,22 @@ export const tabEdgeStop = stylex.create({
     marginInlineEnd: {
       default: null,
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
+  },
+});
+
+/**
+ * Cancels the padding a container publishes, on both inline edges and, as the
+ * container's first child, on the block start. A Layout clears these
+ * variables for its regions, so the escape is zero in a Layout slot.
+ */
+export const containerPaddingEscape = stylex.create({
+  inlineAndBlockStart: {
+    marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
+    marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
+    marginBlockStart: {
+      default: null,
+      ':first-child': 'calc(-1 * var(--container-padding-block-start, 0px))',
     },
   },
 });
