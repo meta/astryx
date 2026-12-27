@@ -445,13 +445,10 @@ export function SegmentedControl({
       setIsFocusInToolbar(isInToolbar);
       hint.onFocus(e);
       handleFocus(e);
-      // A scrolling track shows the segment keyboard focus lands on. A press
-      // scrolls nothing, so the segment stays under the pointer.
-      const target = e.target as HTMLElement;
-      if (isScroll && target.matches(':focus-visible')) {
-        // After the selected label turns semibold and widens.
-        const track = e.currentTarget;
-        requestAnimationFrame(() => revealInScrollport(track, target));
+      // Keyboard focus shows its segment whole: the browser's own focus
+      // scroll leaves a partly clipped segment as it is.
+      if (isScroll && e.target.matches(':focus-visible')) {
+        revealInScrollport(e.currentTarget, e.target);
       }
       // In a toolbar the arrow keys only move focus, through the segments and
       // out to the toolbar's next control. Space, Enter or a click selects.
@@ -515,17 +512,20 @@ export function SegmentedControl({
 
   const callerProps = withholdCallerHandlers(rest, isDisabled);
 
-  // The selected segment comes into view when the track opens, and again
-  // when what sizes its segments changes (size, layout, the pointer's
-  // presentation): a new callback identity makes React call the ref again.
-  const segmentSizing = `${size} ${layout} ${String(isTouchPresentation)}`;
-  const revealOnResize = useCallback(
+  // A scrolling track shows its selected segment when it opens, when the
+  // value changes, and when what sizes its segments changes: a new callback
+  // identity makes React call the ref again after that commit.
+  const revealKey = `${value} ${size} ${layout} ${String(isTouchPresentation)}`;
+  const revealSelected = useCallback(
     (track: HTMLDivElement | null) => {
-      if (track != null && segmentSizing !== '') {
-        revealSelected(track);
+      const selected = track?.querySelector(
+        '[role="radio"][aria-checked="true"]',
+      );
+      if (track != null && selected != null && revealKey !== '') {
+        revealInScrollport(track, selected);
       }
     },
-    [segmentSizing],
+    [revealKey],
   );
 
   return (
@@ -537,7 +537,7 @@ export function SegmentedControl({
           trackRef,
           attachTrack,
           disabledMessageTooltip.ref,
-          isScroll ? revealOnResize : null,
+          isScroll ? revealSelected : null,
         )}
         {...callerProps}
         role="radiogroup"
@@ -549,11 +549,6 @@ export function SegmentedControl({
           showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
         )}
         onKeyDown={handleContainerKeyDown}
-        onClick={
-          isScroll
-            ? chainEventHandlers(callerProps.onClick, revealClicked)
-            : callerProps.onClick
-        }
         // The public API promises no cancellation of focus behavior, so a
         // caller's preventDefault() does not stop the hint, the Tab-stop
         // sync, or selection-follows-focus.
@@ -585,27 +580,6 @@ export function SegmentedControl({
 }
 
 SegmentedControl.displayName = 'SegmentedControl';
-
-/**
- * After a click or tap selects a segment of a scrolling track, the track
- * shows all of it. It waits a frame for the selected label's new width, so
- * nothing moves under the pointer during the press.
- */
-function revealClicked(e: React.MouseEvent<HTMLDivElement>): void {
-  const track = e.currentTarget;
-  const segment = (e.target as Element).closest('[role="radio"]');
-  if (segment != null) {
-    requestAnimationFrame(() => revealInScrollport(track, segment));
-  }
-}
-
-/** A scrolling track opens showing its selected segment. */
-function revealSelected(track: HTMLDivElement): void {
-  const selected = track.querySelector('[role="radio"][aria-checked="true"]');
-  if (selected != null) {
-    revealInScrollport(track, selected);
-  }
-}
 
 /**
  * The control's segments, its Tab stop first: the selected segment, enabled

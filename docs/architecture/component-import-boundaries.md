@@ -402,8 +402,7 @@ passes (INV6).
 
   Named entry: SegmentedControl's scrolling overflow (`overflow="scroll"`, its
   track reveal and the selected surface's slide while the track scrolls) costs
-  at most 435 B gzip on a page that renders SegmentedControl without it, and at
-  most 415 B on a page that renders DateTimeInput. It cannot sit inside the
+  at most 390 B gzip on a page that renders SegmentedControl without it, and on a page that renders DateTimeInput. It cannot sit inside the
   allowance: the reveal that scrolls only the track and the slide inside a
   scrolling track load with every SegmentedControl. Its own import (INV7)
   would replace the approved `overflow="scroll"` prop, and a track visible at

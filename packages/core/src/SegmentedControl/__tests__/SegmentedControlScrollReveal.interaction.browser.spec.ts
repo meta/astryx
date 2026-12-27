@@ -148,7 +148,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
         await expect
           .poll(async () => (await readSelected(page, row)).index)
           .toBe(i - 1);
-        // The keyboard reveal runs a frame after the selection.
+        // The reveal runs at the commit that shows the selection.
         await expect
           .poll(async () => (await readSelected(page, row)).clear)
           .toBe(true);
