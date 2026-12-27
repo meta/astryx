@@ -28,6 +28,7 @@ import {
 } from './bottomSheetStack';
 import {isScrollLockActive} from '../hooks/rootScrollStyles';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
+import {__resetDevWarnings} from '../utils/devWarning';
 import {defineTheme} from '../theme/defineTheme';
 import {Theme} from '../theme/Theme';
 import type * as ThemeMotion from '../theme/themeMotion';
@@ -1070,13 +1071,33 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
     expect(openDialogs()).toEqual([]);
   });
 
+  // A theme defined at run time injects its own CSS, and Theme warns once
+  // that it should be built. The once-only state is reset, so each case
+  // sees the warning, and each warning is the only one.
+  function renderInStillTheme() {
+    __resetDevWarnings();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <Theme theme={stillTheme}>
+          <Flow />
+        </Theme>,
+      );
+      expect(warn.mock.calls).toEqual([
+        [
+          expect.stringContaining(
+            '"SheetStill" is using runtime style injection',
+          ),
+        ],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  }
+
   it("under a theme's reducedMotion: 'always', with the setting off, a coarse pointer's exit ends on its opacity fade", () => {
     stubMedia(['(pointer: coarse)']);
-    render(
-      <Theme theme={stillTheme}>
-        <Flow />
-      </Theme>,
-    );
+    renderInStillTheme();
     openFlow();
     const one = getDialog('One');
     fireEvent.click(screen.getByRole('button', {name: 'Continue to two'}));
@@ -1094,11 +1115,7 @@ describe('BottomSheet replace: reduced motion (design:reduced-motion)', () => {
 
   it("under a theme's reducedMotion: 'always', with the setting off, the replaced sheet does not move down to a shorter entering sheet", () => {
     stubMedia([]);
-    render(
-      <Theme theme={stillTheme}>
-        <Flow />
-      </Theme>,
-    );
+    renderInStillTheme();
     openFlow();
     const one = getDialog('One');
     const two = getDialog('Two');

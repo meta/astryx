@@ -471,7 +471,8 @@ export type TableAccessibilityMode = 'default' | 'grid' | 'treeGrid';
 /**
  * One accessibility mode for a Table: a plain object that Table accepts by
  * shape. `plugin` is the mode's runtime, a hook that Table calls on each
- * render and that returns one plugin. Pass the module to `accessibility`.
+ * render and that returns one plugin. Pass a module constant, such as
+ * `tableAccessibilityGrid`, to `accessibility`.
  */
 export interface TableAccessibilityModule {
   readonly mode: 'grid' | 'treeGrid';
@@ -705,9 +706,10 @@ export interface BaseTableProps<
   /** Plugins to transform render props at each level */
   plugins?: TablePlugin<T>[];
   /**
-   * The accessibility module, which sets the table's accessibility pattern.
-   * `null` keeps a native table and ignores a plugin's default module;
-   * absent, a plugin's default module applies, else the native table.
+   * The accessibility module: `tableAccessibilityGrid` makes a flat data table
+   * one grid with a single row Tab stop and arrow keys. `null` keeps a native
+   * table and ignores a plugin's default module; absent, a plugin's default
+   * module applies, else the native table.
    */
   accessibility?: TableAccessibilityModule | null;
 
@@ -769,16 +771,16 @@ export interface BaseTableProps<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * - `'wrap'` (default when the table is not windowed and has no columns
-   *   virtualization capability) — text wraps and the row grows taller
+   * - `'wrap'` — text wraps and the row grows taller
    * - `'truncate'` — text is clipped with an ellipsis; default-rendered cells
    *   show a tooltip on hover when truncated
    *
    * Only affects cells using the default renderer (no `renderCell`).
    * Cells with `renderCell` control their own overflow behavior.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
-   *   virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed and no column
+   *   has a `renderCell` other than the row-number and selection columns, or
+   *   when it has a columns virtualization capability
    */
   textOverflow?: 'wrap' | 'truncate';
   /**

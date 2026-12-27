@@ -7,7 +7,8 @@
  * the bounds' height moves toward the anchor by its shortfall and shows whole, over part or all of the anchor; otherwise its
  * height is capped to the room on that side, so its content scrolls inside it. It never leaves the bounds (less
  * `margin`): with the software keyboard up the layer's bounds end at the keyboard's top, so a panel is never hidden
- * behind it. Only a sliding panel overlaps the anchor.
+ * behind it. Only a sliding panel overlaps the anchor. With `clipsAnchor`, an anchor that reaches past the bounds'
+ * bottom (a field the returning tab bar now covers) counts only its part above it, so the panel stays above it too.
  */
 import type {Rect} from '../../Tooltip/internal/place';
 
@@ -26,6 +27,8 @@ export interface FitInput {
   readonly margin: number;
   /** Fits neither side whole but fits the bounds: slide over the anchor instead of capping. */
   readonly slides?: boolean;
+  /** Counts only the anchor's part above the bounds' bottom (Popover: a bar that came back over its trigger). */
+  readonly clipsAnchor?: boolean;
 }
 
 export interface Fit {
@@ -35,6 +38,8 @@ export interface Fit {
   readonly maxHeight: number | undefined;
   /** Moved over the anchor (`slides`): placed by its top, at the bounds' edge on its side. */
   readonly slid?: boolean;
+  /** Set when the anchor reaches outside the bounds: the top of its part inside them, which the panel is placed against. */
+  readonly anchorTop?: number;
 }
 
 /** The room on each side of the anchor inside the bounds. */
@@ -61,7 +66,19 @@ export function fitsIn(height: number, room: number): boolean {
   return Math.round(height) <= Math.round(room) + FIT_TOLERANCE;
 }
 
-export function fitPanel({
+export function fitPanel(input: FitInput): Fit {
+  const {anchor, bounds, margin, clipsAnchor = false} = input;
+  const boundsBottom = bounds.y + bounds.height - margin;
+  if (!clipsAnchor || anchor.y + anchor.height <= boundsBottom) {
+    return fitShown(input);
+  }
+  // Only the part of the anchor above the bounds' bottom counts (a bar covers the rest).
+  const top = Math.min(anchor.y, boundsBottom);
+  const shown = {...anchor, y: top, height: Math.max(0, boundsBottom - top)};
+  return {...fitShown({...input, anchor: shown}), anchorTop: top};
+}
+
+function fitShown({
   anchor,
   height,
   bounds,

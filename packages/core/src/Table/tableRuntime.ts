@@ -8,6 +8,7 @@
  * @position Private parent runtime; modules never discover another scroll owner.
  */
 import {subscribeScrollGeometry} from '../hooks/scrollGeometrySubscriptions';
+import {observeResizeAfterLayout} from '../utils/sharedResizeObserver';
 import {releaseTemporaryFocus} from '../utils/focusReturn';
 import {createSharedContext} from '../utils/sharedContext';
 
@@ -59,6 +60,7 @@ export function createTableRuntime() {
   let inlineListenerCount = 0;
   let snapshot = EMPTY_GEOMETRY;
   let stopGeometry: (() => void) | undefined;
+  let stopBody: (() => void) | undefined;
   let measuredViewport: HTMLDivElement | null = null;
   function publish(next: TableGeometrySnapshot) {
     snapshot = next;
@@ -136,12 +138,23 @@ export function createTableRuntime() {
     }
     publish(next);
   }
+  // A row that grows without a commit, such as one whose image loads, must
+  // publish before paint. The scroll owner reports it a frame later.
+  function observeBody() {
+    stopBody?.();
+    stopBody =
+      body.current == null || listeners.size === 0
+        ? undefined
+        : (observeResizeAfterLayout(body.current, () => refresh(true)) ??
+          undefined);
+  }
   function connectGeometry() {
     const node = viewport.current;
     if (node == null || listeners.size === 0 || stopGeometry != null) {
       return;
     }
     stopGeometry = subscribeScrollGeometry(node, refresh);
+    observeBody();
     refresh(true, true);
   }
   function subscribe(fn: () => void) {
@@ -152,6 +165,7 @@ export function createTableRuntime() {
       if (listeners.size === 0) {
         stopGeometry?.();
         stopGeometry = undefined;
+        observeBody();
       }
     };
   }
@@ -201,6 +215,7 @@ export function createTableRuntime() {
   }
   function setBody(node: HTMLTableSectionElement | null) {
     body.current = node;
+    observeBody();
     refresh(true, true);
   }
   function setTable(node: HTMLTableElement | null) {

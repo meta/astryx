@@ -52,10 +52,18 @@ import {
   findProjectPackageOf,
 } from '../../foundation/fs/paths.mjs';
 import {Project, providerLedgerOf} from '../../foundation/config/project.mjs';
-import {loadIntegrations} from '../../foundation/integrations/integrations.mjs';
+import {
+  loadIntegrations,
+  readInstalledIntegrationPackage,
+} from '../../foundation/integrations/integrations.mjs';
 import {iconFeatureGate} from '../../foundation/integrations/icon-features.mjs';
 import {resolveProviders} from '../../foundation/integrations/provider-resolution.mjs';
 import {warnOnIntegrationIssues} from '../../foundation/integrations/integration-warnings.mjs';
+import {
+  DUPLICATE_PROVIDER,
+  issueError,
+  issueWarning,
+} from '../../foundation/integrations/validate-contributions.mjs';
 import {logger} from '../logger.mjs';
 import {
   isBaseIntegration,
@@ -1077,6 +1085,32 @@ export async function runCoreCodemods(
 }
 
 /**
+ * Throws the integration load's own error for an `--integration` package that
+ * is not installed, before anything is written. A package astryx.config lists
+ * is left to the project load, which reports it as an issue; while the config
+ * loads only after a Core config codemod repairs it, nothing is checked. An
+ * empty name is skipped, as the load skips it.
+ * @param {string} cwd
+ * @param {string[]} specs
+ */
+export async function checkExtraIntegrationsInstalled(cwd, specs) {
+  const named = [...new Set(specs)].filter(Boolean);
+  if (named.length === 0) return;
+  let configured;
+  try {
+    configured = new Set(
+      (await Project.load(cwd, {fresh: true, core: 'project'})).integrations ??
+        [],
+    );
+  } catch {
+    return;
+  }
+  for (const spec of named) {
+    if (!configured.has(spec)) readInstalledIntegrationPackage(spec, cwd);
+  }
+}
+
+/**
  * Load the consumer project's config + integrations. Throws on invalid config;
  * the run leaf decides between the config_fixable preview and a hard abort.
  *
@@ -1208,17 +1242,38 @@ export async function warnIntegrationIssues(integrations, {iconSets} = {}) {
 
 /**
  * Discover + select the integration codemods that apply in the (from, to]
- * range. An integration whose codemods fail to load is SKIPPED (a definition
- * error is surfaced by the nudge, not a hard failure of the upgrade).
+ * range. An integration whose codemods cannot load is SKIPPED, not a hard
+ * failure of the upgrade: `issues` receives the reason.
  * @param {Array<import('../../foundation/integrations/integrations.mjs').LoadedIntegration>} integrations
  * @param {string} from
  * @param {string} to
+ * @param {import('./upgrade.type.mjs').SkippedIntegrationIssue[]} [issues]
  * @returns {Promise<Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>>}
  */
-export async function selectIntegrationCodemodsFor(integrations, from, to) {
+export async function selectIntegrationCodemodsFor(
+  integrations,
+  from,
+  to,
+  issues = [],
+) {
   /** @type {Map<string, Array<import('../../authoring/codemod/type').CodemodEntry>>} */
   const integrationCodemodsByVersion = new Map();
   for (const integration of integrations) {
+    const name = integration?.name ?? integration?.__spec ?? '(integration)';
+    if (integration?.__loadError) {
+      issues.push({
+        package: name,
+        ...issueError('integration_error', integration.__loadError),
+      });
+    } else if (integration?.__providerConflict) {
+      issues.push({
+        package: name,
+        ...issueWarning(
+          DUPLICATE_PROVIDER,
+          integration.__providerConflict.message,
+        ),
+      });
+    }
     if (!integration?.codemods) continue;
     try {
       const byVersion = await discoverIntegrationCodemods([integration]);
@@ -1231,8 +1286,14 @@ export async function selectIntegrationCodemodsFor(integrations, from, to) {
         if (existing) existing.push(...list);
         else integrationCodemodsByVersion.set(version, [...list]);
       }
-    } catch {
-      // Skip this integration's codemods (definition error); nudge above surfaces it.
+    } catch (err) {
+      issues.push({
+        package: name,
+        ...issueError(
+          'invalid_codemod',
+          err instanceof Error ? err.message : String(err),
+        ),
+      });
     }
   }
   return /** @type {Array<{version: string, codemods: import('../../authoring/codemod/type').CodemodEntry[]}>} */ (

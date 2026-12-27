@@ -1256,7 +1256,7 @@ function PointerDateTimeField({
 
   // Defer a show that happens during a press past that press's click, so the
   // list's outside-press watch starts after the press ends and never judges
-  // it, as BaseTypeahead does.
+  // it.
   const timePointerActiveRef = useRef(false);
   const timeShowFrameRef = useRef<number | null>(null);
 

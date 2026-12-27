@@ -16,6 +16,8 @@
  * user-perceived characters, and only such text.
  */
 
+import {splitCharacters} from '@astryxdesign/core/internal/characters';
+
 export interface BreakUnit {
   /** The piece of text, without the spaces around it. */
   readonly text: string;
@@ -27,17 +29,6 @@ const UNSPACED =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u303f\uff00-\uffef]/u;
 
 const SPACES = /\s+/u;
-
-const graphemes =
-  typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter(undefined, {granularity: 'grapheme'})
-    : null;
-
-function splitCharacters(text: string): string[] {
-  return graphemes
-    ? Array.from(graphemes.segment(text), part => part.segment)
-    : Array.from(text);
-}
 
 function wordSegmenter(locale: string): {
   segment(text: string): Iterable<{segment: string}>;

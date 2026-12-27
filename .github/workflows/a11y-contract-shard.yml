@@ -134,7 +134,7 @@ jobs:
           set -euo pipefail
           found=""
           for leg in 1 2 3 4 5 6 7; do
-            node .github/scripts/a11y-contract-shard.mjs --shard "$leg/7" > "leg-$leg.txt"
+            node .github/scripts/a11y-contract-shard.mjs --shard "$leg/7" --workers-file "workers-$leg.txt" > "leg-$leg.txt"
             if grep -qF "/$SPEC" "leg-$leg.txt"; then found="$found $leg"; fi
           done
           if [ -z "$found" ]; then
@@ -142,7 +142,11 @@ jobs:
             exit 1
           fi
           for leg in $found; do cat "leg-$leg.txt"; done | awk '!seen[$0]++' > contract-tests.txt
+          # The timing proofs' leg runs on one worker; a run that includes it does too.
+          # A commit from before the planner wrote a worker count runs on 4.
+          workers=$(for leg in $found; do cat "workers-$leg.txt" 2>/dev/null || echo 4; done | sort -n | head -1)
           echo "legs=${found# }" >> "$GITHUB_OUTPUT"
+          echo "workers=$workers" >> "$GITHUB_OUTPUT"
           echo "$SPEC is in leg(s)${found} of 7 at $SHA."
 
       # The same command and settings as the release-check's leg in ci.yml.
@@ -150,7 +154,7 @@ jobs:
         id: contracts
         env:
           ASTRYX_HEAD_SHA: ${{ inputs.expected-head }}
-          A11Y_CONTRACT_WORKERS: 4
+          A11Y_CONTRACT_WORKERS: ${{ steps.legs.outputs.workers }}
           ASTRYX_TABLE_TIMING_GATE: '0'
           REPEAT: ${{ inputs.repeat }}
         run: |

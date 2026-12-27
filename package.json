@@ -163,6 +163,10 @@
       "eslint --cache --fix",
       "prettier --write"
     ],
+    "**/vitest.config.mts": [
+      "eslint --cache --fix",
+      "prettier --write"
+    ],
     "*.md": "prettier --write"
   }
 }
