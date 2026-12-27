@@ -136,21 +136,19 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         const rangeCommit = await page.evaluate(() =>
           window.__rowRelease.stopRangeProbe(),
         );
-        // The incremental supported-plugin gate re-times the same rows in
-        // every series, after a warm-up it does not count, so a slowdown on
-        // some rows reaches every series and the median removes only runner
-        // noise. Each series starts one step before its first timed row.
+        // Both range-plus-commit gates read series that each start from a
+        // fresh mount and time the same rows, so every series pays each row's
+        // first render, and the median removes only runner noise.
         const timedRows = rowTimingSteps();
-        const warmupStart =
-          ROW_TIMING.firstRow - ROW_TIMING.warmupSteps * ROW_TIMING.rowsPerStep;
-        for (let step = 0; step < ROW_TIMING.warmupSteps; step++) {
-          await scrollRows(
-            page,
-            (warmupStart + step * ROW_TIMING.rowsPerStep) * 56,
-          );
-        }
         const rangeSeries: number[][] = [];
         for (let run = 0; run < ROW_TIMING.series; run++) {
+          await page.evaluate(() => window.__rowRelease.unmount());
+          await frames(page, 2);
+          await page.evaluate(
+            combination => window.__rowRelease.mount(combination),
+            combination,
+          );
+          await frames(page, 3);
           await scrollRows(
             page,
             (ROW_TIMING.firstRow - ROW_TIMING.rowsPerStep) * 56,
@@ -350,11 +348,13 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       gates: GATES_TIMING,
       runner: GATES_TIMING ? '4-core-ubuntu' : 'reported only',
       budgets: TIMING_BUDGETS,
-      incrementTiming: {
+      rangeTiming: {
         ...ROW_TIMING,
         timedRows: `${rowTimingSteps()[0]} through ${rowTimingSteps().at(-1)}`,
+        eachSeries:
+          'a fresh mount, then a jump to the row before the timed rows',
         gatedOn:
-          "the supported median series p95 minus the core median series p95, each the median of the series' p95s over the same rows",
+          "range-plus-commit: the median of the series' p95s; supported-plugin overhead: the supported median minus the core median",
       },
     },
     limitations: [
@@ -367,7 +367,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       'Mounted heap increment includes all Table allocations; it upper-bounds identity bookkeeping but does not attribute individual allocations.',
       'Public remount replaces the viewport; no private viewport-ref mutation is used.',
       'Cold mount has one fresh-context sample per corpus; the 20 lifecycle remounts are separately labelled warm remounts.',
-      'Scroll timing samples cover logical rows 10 through 208; the incremental supported-plugin gate re-times rows 60 through 158 in each of its seven series; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
+      'Per-step checks cover logical rows 10 through 208; both range-plus-commit gates time rows 60 through 158 in seven series, each from a fresh mount; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
     ],
     results,
   };
@@ -387,10 +387,10 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     const {p50, p95} = result.rangeCommitMs;
     const increment =
       result.combination === 'supported' && core != null
-        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}, median series increment ${round(medianSeriesIncrement(result.raw.rangeCommitSeries, core.raw.rangeCommitSeries))}`
+        ? `, pooled increment ${round(p95 - core.rangeCommitMs.p95)}, median series increment ${round(medianSeriesIncrement(result.raw.rangeCommitSeries, core.raw.rangeCommitSeries))}`
         : '';
     process.stdout.write(
-      `${label} rangeCommitMs p50 ${round(p50)}, p95 ${round(p95)}${increment}\n`,
+      `${label} rangeCommitMs pooled p50 ${round(p50)}, p95 ${round(p95)}, median series p95 ${round(result.rangeCommitMedianSeriesP95Ms)}${increment}\n`,
     );
     expect
       .soft(result.rangeCommitSamples, `${label} range-plus-commit samples`)
@@ -404,7 +404,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         ROW_TIMING.series * ROW_TIMING.stepsPerSeries * 0.9,
       );
     expectTiming(
-      result.rangeCommitMs.p95,
+      result.rangeCommitMedianSeriesP95Ms,
       TIMING_BUDGETS.rangeCommitP95Ms,
       `${label} range-plus-commit`,
     );

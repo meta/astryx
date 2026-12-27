@@ -6,7 +6,7 @@
  * @output The p95 of one series, the p95 a proof holds to its target (the
  *   median of the series' p95s), and the row proof's timing plan
  * @position Pure helpers for TableColumnVirtualization.release.a11y.chromium.spec.ts,
- *   the row proof's incremental supported-plugin gate in
+ *   the row proof's range-plus-commit and supported-plugin gates in
  *   TableVirtualization.release.a11y.chromium.spec.ts,
  *   TableVirtualization.release.receipt.ts and its unit test; no browser and no
  *   clock
@@ -48,13 +48,13 @@ export function medianSeriesP95(
 }
 
 /**
- * The row proof's incremental supported-plugin timing: a warm-up the gate does
- * not count, then series that each scroll back and re-time the same rows, two
- * rows a step, as the column proof re-times the same columns. A series' p95 is
- * its third-slowest step, not its slowest.
+ * The row proof's range-plus-commit timing: series that each start from a
+ * fresh mount, jump to the row before the timed rows, and time the same rows,
+ * two rows a step, so every series pays each row's first render and the
+ * median removes only runner noise. A series' p95 is its third-slowest step,
+ * not its slowest.
  */
 export const ROW_TIMING = {
-  warmupSteps: 30,
   series: 7,
   stepsPerSeries: 50,
   firstRow: 60,

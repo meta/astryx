@@ -119,15 +119,23 @@ describe('the row release proof incremental gate', () => {
     );
   }
 
-  it('re-times the same rows in every series, rows 70 through 158 included, after a warm-up', () => {
+  it('times the same rows in every series, rows 70 through 158 included', () => {
     expect(ROW_TIMING.series % 2).toBe(1);
-    expect(ROW_TIMING.warmupSteps).toBeGreaterThan(0);
     expect(rows).toHaveLength(ROW_TIMING.stepsPerSeries);
     expect(rows[0]).toBeLessThanOrEqual(70);
     expect(rows.at(-1)).toBeGreaterThanOrEqual(158);
     // A series' p95 is not its slowest step, so one slow step cannot decide it.
     expect(Math.ceil(ROW_TIMING.stepsPerSeries * 0.95)).toBeLessThan(
       ROW_TIMING.stepsPerSeries,
+    );
+  });
+
+  it('fails the range-plus-commit target when every series is 2 ms slower', () => {
+    const RANGE_BUDGET_MS = 4;
+    // Supported spans near today's release-runner level.
+    expect(medianSeriesP95(rowRun(3.1))).toBeLessThanOrEqual(RANGE_BUDGET_MS);
+    expect(medianSeriesP95(rowRun(3.1, () => 2))).toBeGreaterThan(
+      RANGE_BUDGET_MS,
     );
   });
 
