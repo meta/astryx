@@ -356,7 +356,9 @@ another implementation helper.
   1. In each member, the visual control box of FR10 MUST carry `field-box`
      beside the member's own target, standalone and inside InputGroup, in every
      presentation, and in FileInput's input and dropzone modes. PowerSearch's
-     filter box carries it too.
+     filter box carries it too. DateTimeInput paints two boxes, so its date and
+     time segments each carry it, beside the segment's own target, and the row
+     around them does not.
   2. A control that paints no input box MUST NOT carry it: a Selector,
      MultiSelector, or ComplexSelector with the `secondary` or `ghost` variant,
      a trigger the caller renders, and a member inside a choice's `labelField`.
