@@ -2,7 +2,7 @@
 
 /**
  * @file markdownSerializers.ts
- * @input Uses @lexical/headless (createHeadlessEditor), @lexical/markdown
+ * @input Uses lexical (createEditor), @lexical/markdown
  *   (transformer types), the shared DEFAULT_NODES set, DEFAULT_TRANSFORMERS,
  *   and the source-preserving import and export in markdownSource.ts.
  * @output Standalone Markdown <-> serialized EditorState helpers:
@@ -16,12 +16,13 @@
  * - /packages/richtext/src/RichTextEditor.doc.mjs (usage notes)
  * - /packages/richtext/src/RichTextEditor.test.tsx (tests)
  *
- * NOTE: `@lexical/headless`, `@lexical/markdown`, and `lexical` are OPTIONAL
- * peer dependencies. Install them to use these helpers. `@lexical/headless`
- * runs Lexical without a DOM, so these work in Node / SSR contexts.
+ * NOTE: These helpers import the OPTIONAL Lexical peers `lexical`,
+ * `@lexical/markdown`, `@lexical/code`, `@lexical/extension`, `@lexical/link`,
+ * `@lexical/list`, `@lexical/rich-text`, `@lexical/table` and `@lexical/utils`.
+ * An editor with no root element never reconciles to the DOM, so these work
+ * in Node / SSR contexts.
  */
 
-import {createHeadlessEditor} from '@lexical/headless';
 import {type Transformer} from '@lexical/markdown';
 import {DEFAULT_NODES} from './editorNodes';
 import {
@@ -30,15 +31,15 @@ import {
 } from './markdownSource';
 import {DEFAULT_TRANSFORMERS} from './markdownTable';
 import {pluginsOf, type RichTextMarkdownExtension} from './markdownExtensions';
-import type {Klass, LexicalNode} from 'lexical';
+import {createEditor, type Klass, type LexicalNode} from 'lexical';
 
 /** Options shared by the Markdown serializer helpers. */
 export interface MarkdownSerializerOptions {
   /**
-   * Markdown transformers to use. Defaults to the editor's default set: the
-   * standard `@lexical/markdown` `TRANSFORMERS` plus GFM tables. Pass the same
-   * array you give `RichTextEditor`'s `transformers` prop so content
-   * round-trips consistently.
+   * Markdown transformers to use. Defaults to the editor's default set (see
+   * `RichTextEditor`'s `transformers` prop). Pass the same array you give
+   * `RichTextEditor`'s `transformers` prop so content round-trips
+   * consistently.
    */
   transformers?: ReadonlyArray<Transformer>;
   /**
@@ -47,8 +48,8 @@ export interface MarkdownSerializerOptions {
    */
   nodes?: ReadonlyArray<Klass<LexicalNode>>;
   /**
-   * Markdown plugins to recognize, each adopted with `createRichTextExtension`
-   * (spec:AST-064). Their syntax becomes extension nodes holding its exact
+   * Markdown plugins to recognize, each adopted with `createRichTextExtension`.
+   * Their syntax becomes extension nodes holding its exact
    * source; without them, plugin syntax stays text. Pass the same extensions
    * the surfaces that show the document use.
    */
@@ -56,7 +57,7 @@ export interface MarkdownSerializerOptions {
 }
 
 function createSerializerEditor(nodes?: ReadonlyArray<Klass<LexicalNode>>) {
-  return createHeadlessEditor({
+  return createEditor({
     namespace: 'astryx-editor-serializer',
     nodes: nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES],
     onError(error: Error) {

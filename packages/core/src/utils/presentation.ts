@@ -19,12 +19,12 @@
 // - `'popover'`: the fine-pointer surface and input modes, on every device.
 // - `'bottom-sheet'`: the sheet everywhere, with touch input modes under a
 //   finger.
-// - `'adaptive'`: the sheet on a compact touch screen (AST-012), else the
+// - `'adaptive'`: the sheet on a compact touch screen, else the
 //   popover, with touch input modes under a finger.
 // - Omitted: `whenOmitted: 'popover'` answers as `'popover'`.
 //   `whenOmitted: 'touch'` keeps the popover surface and turns on touch input
 //   modes under a finger. When a released component changes its default to
-//   `'touch'`, that is a functional default change (AST-017).
+//   `'touch'`, that is a functional default change.
 //
 // The modes depend on the pointer, never the platform. Touch styling and
 // touch-only behavior from a component's own record do not read this.
@@ -32,8 +32,8 @@
 // Apply a touch-mode style with `touchModes`
 // (`stylex.props(touchModes && styles.touchMode)`), never as a bare media
 // key, so a pinned `'popover'` keeps none of it. On the server and while
-// hydrating, `touchModes` is false and `'adaptive'` is the popover
-// (AST-094). usePresentation listens only to the queries a request reads.
+// hydrating, `touchModes` is false and `'adaptive'` is the popover.
+// usePresentation listens only to the queries a request reads.
 
 import {useCallback, useMemo, useSyncExternalStore} from 'react';
 import type {AdaptivePresentation} from '../hooks/useAdaptivePresentation';

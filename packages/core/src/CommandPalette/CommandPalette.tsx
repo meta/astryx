@@ -186,7 +186,7 @@ function buildSelectableItems(items: SearchableItem[]): SelectorOptionData[] {
 
 /**
  * O(1) value → index lookup over selectable items, used by the delegated
- * mouseover handler (#6077). The index is built once per results change;
+ * mouseover handler. The index is built once per results change;
  * each hover then pays a Map probe instead of a linear findIndex scan,
  * so cost no longer scales with list size. Keeps the first occurrence of
  * duplicate values to match the previous findIndex behavior.
@@ -489,7 +489,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
         const isBootstrap = query === '';
 
         // The busy start ("Loading") is announced by CommandPaletteInput,
-        // from a region inside the palette's dialog (spec:AST-086 FR8, FR3).
+        // from a region inside the palette's dialog.
 
         // Client-filter previous results for instant narrowing while fetch is in flight
         if (!isBootstrap && searchResults.length > 0) {
@@ -524,7 +524,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           if (!isBootstrap) {
             // This query's outcome is announced below (a count) or from the
             // rendered empty state; a busy start not yet announced would
-            // follow it, so the input drops it (spec:AST-086 FR8).
+            // follow it, so the input drops it.
             settleBusyAnnouncementRef.current?.();
           }
           // Commit query and results together
@@ -549,7 +549,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           // bootstrap results arrive. No value → highlight stays at -1
           // and ArrowDown naturally moves to the first item. Inline previews
           // take the hover-aware path so the initial highlight does not
-          // scrollIntoView the surrounding page (#6077).
+          // scrollIntoView the surrounding page.
           if (isBootstrap && value != null && value !== '') {
             const selectedIdx = items.findIndex(item => item.id === value);
             if (selectedIdx >= 0) {
@@ -659,7 +659,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
 
   // Hover highlight is owned here by a single delegated handler on the list
   // container: it routes to useCombobox's hover-aware path, which moves the
-  // highlight without scrolling (#6077) — a stationary pointer cannot
+  // highlight without scrolling — a stationary pointer cannot
   // re-highlight and auto-scroll in a runaway loop. Keeping it off the public
   // context preserves CommandPaletteContextValue's setHighlightedIndex shape;
   // disabled items are skipped via aria-disabled (selectableItems carries no

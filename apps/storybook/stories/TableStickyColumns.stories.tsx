@@ -232,6 +232,8 @@ export const PinnedDividersLive: Story = {
     const [hasRowBorders, setHasRowBorders] = useState(false);
     const [hasFirstRowTop, setHasFirstRowTop] = useState(false);
     const [hasTokenTop, setHasTokenTop] = useState(false);
+    // Re-renders the hooks' owner and changes its layout outside the table.
+    const [renders, setRenders] = useState(0);
     const shown = hasMoreColumns
       ? columns
       : columns.filter(column => ['name', 'status'].includes(column.key));
@@ -271,7 +273,11 @@ export const PinnedDividersLive: Story = {
           </button>{' '}
           <button type="button" onClick={() => setHasMoreColumns(on => !on)}>
             Add columns
-          </button>
+          </button>{' '}
+          <button type="button" onClick={() => setRenders(count => count + 1)}>
+            Re-render
+          </button>{' '}
+          <output>{renders}</output>
         </p>
         {/* The table sits in its own Theme (`system` by default, so it
             follows the operating system), switched by a control inside it, so
@@ -382,6 +388,30 @@ export const PinBothEdges: Story = {
           data={employees}
           columns={columns}
           idKey="id"
+          plugins={{stickyColumns: sticky}}
+        />
+      </div>
+    );
+  },
+};
+
+/**
+ * Column dividers between pinned columns: each pinned cell draws its own
+ * divider, so a scrolled cell never shows through the line.
+ */
+export const PinnedColumnDividers: Story = {
+  render: () => {
+    const sticky = useTableStickyColumns<Employee>({
+      startKeys: ['name', 'email'],
+    });
+    return (
+      <div style={{maxWidth: 720}}>
+        <Table
+          aria-label="Employees with column dividers"
+          data={employees}
+          columns={columns}
+          idKey="id"
+          dividers="grid"
           plugins={{stickyColumns: sticky}}
         />
       </div>

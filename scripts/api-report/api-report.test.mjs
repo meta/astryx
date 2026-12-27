@@ -253,7 +253,7 @@ describe('API changes', () => {
       ]),
     );
     expect(md.split('\n')[0]).toBe('**API changes:** `demo` +0 · ~1 · −0');
-    expect(md).toContain('<details><summary>1 API change (advisory)</summary>');
+    expect(md).toContain('<details><summary>1 API change</summary>');
     expect(md).toContain('`<Chip size="sm" />`');
   });
 

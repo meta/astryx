@@ -77,7 +77,7 @@ export interface ScheduleMonthlyViewOptions {
   /**
    * Content of the view-owned event popover. A chip whose content is not
    * null or undefined is a button that opens it; absent, the month is
-   * read-only (component:Schedule FR19–FR20).
+   * read-only.
    */
   renderPopover?: (event: CalendarEvent) => ReactNode;
 }
@@ -148,9 +148,9 @@ function ScheduleMonthlyView({
     layout.overflow.map(day => [day.dayIndex, day.count]),
   );
   const eventsByDay = getMonthEventsByDay(events, days, timezoneID);
-  // Every chip that covers each day, in level order: a chip renders in the
-  // cell where it starts, and with renderPopover each later day it covers
-  // names it as static text (component:Schedule FR19, AR8).
+  // Every chip that covers each day, in level order. A chip renders in the
+  // cell where it starts. With renderPopover, each later day it covers names
+  // it as static text.
   const chipsByDay = new Map<number, MonthChipPlacement[]>();
   for (const chip of layout.chips) {
     for (let column = chip.columnStart; column <= chip.columnEnd; column += 1) {
@@ -162,9 +162,8 @@ function ScheduleMonthlyView({
   }
   chipsByDay.forEach(cellChips => cellChips.sort((a, b) => a.level - b.level));
   const eventByID = new Map(events.map(event => [event.id, event]));
-  // The view's one popover (component:Schedule FR17, FR20, AR7): a busy
-  // day's list named by its full date, or one event's content named by its
-  // title.
+  // The view's one popover: a busy day's list named by its full date, or one
+  // event's content named by its title.
   const dayByISO = new Map<string, PlainDate>(
     days.map(day => [plainDateToISO(day), day]),
   );
@@ -262,11 +261,11 @@ function ScheduleMonthlyView({
       title={<ScheduleRangeMonthTitle start={monthStart} end={monthEnd} />}
       titleLabel={monthTitle}
       isLoading={isLoading}>
-      {/* A table, not an interactive grid (component:Schedule AR7): weekday
-          column headers, week row headers, cells named by their full date,
-          and no arrow-key promise, so a busy day's "+N more" is an ordinary
-          Tab stop. The table scrolls horizontally at narrow viewports and a
-          month without a busy day has no focusable descendants, so it is
+      {/* A table, not an interactive grid. It has weekday column headers,
+          week row headers and cells named by their full date. It makes no
+          arrow-key promise, so a busy day's "+N more" is an ordinary Tab
+          stop. The table scrolls horizontally at narrow viewports. A month
+          without a busy day has no focusable descendants, so the table is
           focusable itself for keyboard scrolling (axe:
           scrollable-region-focusable). */}
       <div
@@ -468,9 +467,9 @@ function ScheduleMonthlyView({
 }
 
 /**
- * One chip, in the cell where it starts. Read-only it is painted
- * decoration; with renderPopover it is the button that opens its event, or
- * static text when the event has no content (component:Schedule FR19, AR8).
+ * One chip, in the cell where it starts. Read-only, it is painted
+ * decoration. With renderPopover, it is the button that opens its event, or
+ * static text when the event has no content.
  */
 function MonthChip({
   chip,
@@ -542,7 +541,7 @@ function MonthChip({
 /**
  * A busy day's list: every event of the day, in start order. With
  * renderPopover, a row whose event has content is a button that hands the
- * event to the view's popover (component:Schedule FR20).
+ * event to the view's popover.
  */
 function MonthDayEvents({
   day,
@@ -606,7 +605,7 @@ function MonthDayEvents({
 
 /**
  * A month event button's name: the title, the time range or "all day", the
- * category, and the day (component:Schedule AR8).
+ * category, and the day.
  */
 function formatMonthEventName(
   event: CalendarEvent,

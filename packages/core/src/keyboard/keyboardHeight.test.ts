@@ -32,6 +32,7 @@ import {
   isKeyboardMeasurable,
   isTextEntryControl,
   measureKeyboardHeight,
+  takesTyping,
   refuseFocusReveal,
   subscribeKeyboardHeight,
   watchRevealPan,
@@ -964,6 +965,61 @@ describe('the browser\u2019s own reveal pan (FR4)', () => {
   });
 });
 
+describe('the typing predicate', () => {
+  it('reads every text field, read-only and keyboardless ones included, and no other input', () => {
+    const readOnly = document.createElement('input');
+    readOnly.readOnly = true;
+    const keyboardless = document.createElement('input');
+    keyboardless.setAttribute('inputmode', 'none');
+    const area = document.createElement('textarea');
+    area.readOnly = true;
+    const button = document.createElement('input');
+    button.type = 'button';
+    expect(takesTyping(readOnly)).toBe(true);
+    expect(takesTyping(keyboardless)).toBe(true);
+    expect(takesTyping(area)).toBe(true);
+    expect(takesTyping(button)).toBe(false);
+    expect(takesTyping(document.createElement('button'))).toBe(false);
+  });
+
+  it('reads editing that an element inherits, and stops at an off value', () => {
+    const root = document.createElement('div');
+    root.setAttribute('contenteditable', 'plaintext-only');
+    const block = document.createElement('p');
+    const invalid = document.createElement('span');
+    invalid.setAttribute('contenteditable', 'nonsense');
+    const off = document.createElement('button');
+    off.setAttribute('contenteditable', 'false');
+    block.append(invalid);
+    root.append(block, off);
+    const lone = document.createElement('span');
+    lone.setAttribute('contenteditable', 'nonsense');
+    document.body.append(root, lone);
+    try {
+      expect(takesTyping(block)).toBe(true);
+      expect(takesTyping(invalid)).toBe(true);
+      expect(takesTyping(off)).toBe(false);
+      expect(takesTyping(lone)).toBe(false);
+    } finally {
+      root.remove();
+      lone.remove();
+    }
+  });
+
+  it('reads every element of a document in design mode', () => {
+    const block = document.createElement('p');
+    document.body.append(block);
+    const before = document.designMode;
+    document.designMode = 'on';
+    try {
+      expect(takesTyping(block)).toBe(true);
+    } finally {
+      document.designMode = before;
+      block.remove();
+    }
+  });
+});
+
 describe('the text-entry predicate', () => {
   it('reads an inputmode="none" field as no text entry, as the keyboard layout guide does', () => {
     const input = document.createElement('input');
@@ -1038,7 +1094,13 @@ describe('the tap route (FR4)', () => {
     const end = touchEvent('touchend', [], [{x: 12, y: 11}]);
     field.dispatchEvent(end);
     expect(end.defaultPrevented).toBe(true);
-    expect(deliver).toHaveBeenCalledWith(field, 12, 11, expect.anything());
+    expect(deliver).toHaveBeenCalledWith(
+      field,
+      12,
+      11,
+      expect.anything(),
+      field,
+    );
     stop();
     region.remove();
   });

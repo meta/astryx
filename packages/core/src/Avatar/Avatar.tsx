@@ -29,6 +29,8 @@ import {
 } from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
+import {StaticInteractiveHost} from '../internal/StaticInteractiveHost';
 import {avatarRing} from './avatarRing.stylex';
 import {
   colorVars,
@@ -47,7 +49,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 import {firstCharacter} from '../utils/characters';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import type {LinkComponentType} from '../Link/types';
@@ -75,13 +77,15 @@ registerEnglishFallback(english);
 const CIRCLE_EDGE_OFFSET_RATIO = (1 - 1 / Math.SQRT2) / 2;
 
 /**
- * The ratio of font size to avatar size for initials.
+ * The ratio of font size to the rendered avatar box for initials.
  *
  * At 40%, two-letter initials fit comfortably within the circle with adequate
- * padding. This ratio provides good legibility across all avatar sizes:
- *   - 24px avatar → 9.6px font
- *   - 48px avatar → 19.2px font
- *   - 128px avatar → 51.2px font
+ * padding. The size follows the rendered box (container query units on the
+ * content), so a theme that resizes the avatar keeps the initials in
+ * proportion:
+ *   - 24px box → 9.6px font
+ *   - 48px box → 19.2px font
+ *   - 128px box → 51.2px font
  */
 const INITIALS_FONT_SIZE_RATIO = 0.4;
 
@@ -178,6 +182,9 @@ const styles = stylex.create({
     // properties cascade to descendants even though border-radius itself
     // does not.
     borderRadius: 'var(--_avatar-radius)',
+    // The initials size themselves from this box (container query units), so
+    // they follow the rendered size rather than the `size` prop.
+    containerType: 'inline-size',
   },
   image: {
     width: '100%',
@@ -243,6 +250,18 @@ const styles = stylex.create({
 });
 
 /**
+ * `cqi` is 1% of the content's inline size. It follows the box in vertical
+ * writing modes, where `cqw` resolves against an outer container. A theme's
+ * per-size `avatar-fallback` rule overrides it, because StyleX applies it
+ * through a class.
+ */
+const initialsSizeStyles = stylex.create({
+  proportional: {
+    fontSize: `${INITIALS_FONT_SIZE_RATIO * 100}cqi`,
+  },
+});
+
+/**
  * Dynamic styles that depend on the avatar size
  */
 const dynamicStyles = stylex.create({
@@ -262,13 +281,6 @@ const dynamicStyles = stylex.create({
   size: (size: number) => ({
     width: size,
     height: size,
-  }),
-  // Initials font size defaults to the proportional `size × ratio` scale. It's
-  // a StyleX dynamic style, so the value lands via a class (not an inline
-  // property) — a theme's `.astryx-avatar-fallback.<size>` rule in the theme
-  // layer overrides it per size tier, no internal var needed.
-  fontSize: (size: number) => ({
-    fontSize: `${size * INITIALS_FONT_SIZE_RATIO}px`,
   }),
   statusPositionCircle: (size: number) => ({
     bottom: size * CIRCLE_EDGE_OFFSET_RATIO,
@@ -824,7 +836,7 @@ export function Avatar({
               stylex.props(
                 styles.fallback,
                 avatarGroup == null && styles.loneFallback,
-                dynamicStyles.fontSize(numericSize),
+                initialsSizeStyles.proportional,
                 dynamicStyles.initials(cssString(initials)),
               ),
             )}
@@ -904,7 +916,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </LinkComponent>
     );
   } else if (renderAsButton) {
@@ -919,7 +933,9 @@ export function Avatar({
         data-testid={testId}
         onClick={onClick}
         {...rootStylexProps}>
-        {visualContent}
+        <InteractiveHostContext value={true}>
+          {visualContent}
+        </InteractiveHostContext>
       </button>
     );
   } else {
@@ -936,7 +952,7 @@ export function Avatar({
         data-testid={testId}
         {...describedByProp}
         {...rootStylexProps}>
-        {visualContent}
+        <StaticInteractiveHost>{visualContent}</StaticInteractiveHost>
       </div>
     );
   }

@@ -2,7 +2,8 @@
 
 /**
  * @file ChartTooltip.tsx
- * @output Hover tooltip with optional crosshair lines, rendered in the top layer
+ * @output Hover tooltip with optional crosshair lines, rendered in the top layer;
+ *   over a heatmap it names the hovered cell and draws no crosshair or dot
  * @position Child of Chart; reads scales from context
  *
  * Combines tooltip content and crosshair display into one component.
@@ -12,10 +13,21 @@
 
 'use client';
 
-import {useState, useCallback, useRef, type ReactNode} from 'react';
+import {useState, useCallback, useMemo, useRef, type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import {useLayer} from '@astryxdesign/core/Layer';
+import {useTranslator} from '@astryxdesign/core/i18n';
 import {useChart} from './ChartContext';
+import {
+  createPointerGestureState,
+  pointerGestureHandlers,
+  type PointerGestureState,
+} from './pointerGesture';
+import {
+  isSamePair,
+  useChartCells,
+  type ChartCellPair,
+} from './ChartCellContext';
 import {xPixel} from './utils';
 import type {DataPoint} from './types';
 
@@ -32,6 +44,9 @@ export interface ChartTooltipProps {
   /**
    * Custom render function for tooltip content.
    * Receives the nearest data point and its index.
+   * Over a heatmap, it receives the hovered cell's data row. For a cell
+   * whose value is missing, it receives only the column and row values,
+   * and the index is -1.
    * Return `null` to hide the tooltip card while keeping crosshair visible.
    *
    * @default Renders all keys as "key: value" lines
@@ -115,6 +130,13 @@ export function ChartTooltip({
 }: ChartTooltipProps) {
   const {data, xKey, xScale, yScale, width, height, svgRef, pointerToData} =
     useChart();
+  const cells = useChartCells();
+  const cellSource = cells?.source ?? null;
+  const hoveredCell = cells?.hoveredCell ?? null;
+  const setHoveredCell = cells?.setHoveredCell;
+  const tooltipCountRef = cells?.tooltipCountRef;
+  const claimScrub = cells?.claimSidewaysScrub;
+  const t = useTranslator();
 
   const [hoverState, setHoverState] = useState<{
     index: number;
@@ -124,7 +146,7 @@ export function ChartTooltip({
   // Screen-space coords for the tooltip popover
   const [tooltipCoords, setTooltipCoords] = useState({x: 0, y: 0});
   const layerContainerRef = useRef<HTMLElement | null>(null);
-  const active = useRef(false);
+  const gestureRef = useRef<PointerGestureState>(createPointerGestureState());
 
   const layer = useLayer({mode: 'fixed'});
 
@@ -216,6 +238,31 @@ export function ChartTooltip({
     (e: React.PointerEvent<SVGRectElement>) => {
       const dataPoint = pointerToData(e);
 
+      // A heatmap has cells, not points: the tooltip sets the chart's one
+      // hovered pair, which Chart tints and the card describes. The card
+      // reads the cell's data at render, so a data change cannot leave it
+      // naming another row.
+      if (cellSource && setHoveredCell) {
+        const cell = cellSource.cellAt(dataPoint.px, dataPoint.py);
+        const pair: ChartCellPair | null = cell && {
+          column: cell.column,
+          row: cell.row,
+        };
+        setHoveredCell(prev => (isSamePair(prev, pair) ? prev : pair));
+        if (cell) {
+          setHoverState({index: -1, point: dataPoint});
+          setTooltipCoords({x: e.clientX + 12, y: e.clientY - 8});
+          layer.show();
+        } else {
+          setHoverState(null);
+          layer.hide();
+        }
+        if (!layerContainerRef.current && svgRef.current) {
+          layerContainerRef.current = svgRef.current.parentElement;
+        }
+        return;
+      }
+
       const result = snap
         ? findNearest(dataPoint.px, dataPoint.py)
         : {index: -1, point: dataPoint};
@@ -231,47 +278,53 @@ export function ChartTooltip({
         layerContainerRef.current = svgRef.current.parentElement;
       }
     },
-    [pointerToData, findNearest, snap, layer, svgRef],
+    [
+      pointerToData,
+      findNearest,
+      snap,
+      layer,
+      svgRef,
+      cellSource,
+      setHoveredCell,
+    ],
   );
 
-  // Touch: tap to show, drag to scrub
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
-      if (e.pointerType !== 'mouse') {
-        e.preventDefault(); // blocks text selection on touch
-        active.current = true;
-        updateTooltip(e);
-      }
-    },
-    [updateTooltip],
+  const clearTooltip = useCallback(() => {
+    setHoverState(null);
+    setHoveredCell?.(() => null);
+    layer.hide();
+  }, [layer, setHoveredCell]);
+
+  const gesture = useMemo(
+    () =>
+      pointerGestureHandlers<React.PointerEvent<SVGRectElement>>(
+        gestureRef.current,
+        {select: updateTooltip, clear: clearTooltip},
+      ),
+    [updateTooltip, clearTooltip],
   );
 
-  // Mouse: hover to show. Touch: drag to scrub (only if active).
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<SVGRectElement>) => {
-      if (e.pointerType !== 'mouse' && !active.current) {
+  // While mounted, this tooltip's handlers set the chart's hovered cell, so
+  // the heatmap's own tracking stands down.
+  const attachCapture = useCallback(
+    (rect: SVGRectElement | null) => {
+      if (!rect || !tooltipCountRef) {
         return;
       }
-      updateTooltip(e);
+      tooltipCountRef.current += 1;
+      const releaseScrub = claimScrub?.() ?? (() => {});
+      return () => {
+        tooltipCountRef.current -= 1;
+        releaseScrub();
+        // A tooltip that leaves mid-touch takes its tint with it.
+        if (gestureRef.current.active) {
+          gestureRef.current.active = false;
+          setHoveredCell?.(() => null);
+        }
+      };
     },
-    [updateTooltip],
+    [tooltipCountRef, claimScrub, setHoveredCell],
   );
-
-  // Touch: lift to dismiss
-  const handlePointerUp = useCallback(() => {
-    if (active.current) {
-      active.current = false;
-      setHoverState(null);
-      layer.hide();
-    }
-  }, [layer]);
-
-  const handlePointerLeave = useCallback(() => {
-    if (!active.current) {
-      setHoverState(null);
-      layer.hide();
-    }
-  }, [layer]);
 
   const fmtX =
     xFormat ??
@@ -294,6 +347,31 @@ export function ChartTooltip({
     </div>
   );
 
+  let showCard = false;
+  let cardContent: ReactNode = null;
+  if (cellSource) {
+    const cell =
+      hoverState && hoveredCell
+        ? cellSource.cellFor(hoveredCell.column, hoveredCell.row)
+        : null;
+    showCard = cell != null;
+    if (cell?.datum) {
+      cardContent = render
+        ? render(cell.datum, cell.index)
+        : defaultRender(cell.datum);
+    } else if (cell) {
+      const place = {[cell.columnKey]: cell.column, [cell.rowKey]: cell.row};
+      cardContent = render
+        ? render(place, -1)
+        : defaultRender({...place, [cell.valueKey]: t('@astryx.chart.noData')});
+    }
+  } else if (datum && hoverState && hoverState.index >= 0) {
+    showCard = true;
+    cardContent = render
+      ? render(datum, hoverState.index)
+      : defaultRender(datum);
+  }
+
   const showX = crosshair === 'x' || crosshair === 'xy';
   const showY = crosshair === 'y' || crosshair === 'xy';
 
@@ -306,20 +384,21 @@ export function ChartTooltip({
       <g>
         {/* Event capture rect — pointer events only, no capture/selection */}
         <rect
+          ref={attachCapture}
           x={0}
           y={0}
           width={width}
           height={height}
           fill="transparent"
-          style={{touchAction: 'none'}}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onPointerLeave={handlePointerLeave}
+          style={{touchAction: 'pan-y pinch-zoom'}}
+          onPointerDown={gesture.down}
+          onPointerMove={gesture.move}
+          onPointerUp={gesture.up}
+          onPointerCancel={gesture.up}
+          onPointerLeave={gesture.leave}
         />
 
-        {point && (
+        {point && !cellSource && (
           <>
             {/* Vertical crosshair line */}
             {showX && (
@@ -418,7 +497,7 @@ export function ChartTooltip({
       {portalTarget &&
         createPortal(
           layer.render(
-            datum && hoverState && hoverState.index >= 0 ? (
+            showCard ? (
               <div
                 style={{
                   background: 'var(--color-background-popover)',
@@ -430,9 +509,7 @@ export function ChartTooltip({
                   width: 'fit-content',
                   pointerEvents: 'none',
                 }}>
-                {render
-                  ? render(datum, hoverState.index)
-                  : defaultRender(datum)}
+                {cardContent}
               </div>
             ) : null,
             {x: tooltipCoords.x, y: tooltipCoords.y},

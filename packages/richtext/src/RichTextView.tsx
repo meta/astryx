@@ -7,7 +7,8 @@
  * @input Uses React, Lexical (lexical + @lexical/react, composed through
  *   LexicalExtensionComposer), mergeProps from core utils, design tokens,
  *   TableScrollRegionPlugin
- * @output Exports RichTextView component and RichTextViewProps
+ * @output Exports RichTextView component, RichTextViewProps and
+ *   RichTextViewPlugins
  * @position Read-only renderer for serialized Lexical editor state, exposed to
  *   assistive technology as document content rather than a form field;
  *   exported from @astryxdesign/richtext
@@ -34,9 +35,11 @@ import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalErrorBoundary} from '@lexical/react/LexicalErrorBoundary';
-import {TablePlugin} from '@lexical/react/LexicalTablePlugin';
+// Where Lexical's TablePlugin was imported, so the bundle keeps its order.
+import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {TableScrollRegionPlugin} from './internal/TableScrollRegionPlugin';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
+import {pickBuiltInPlugin, renderAddedPlugins} from './internal/namedPlugins';
 import {CodeBlockHeaderPlugin} from './internal/CodeBlockHeaderPlugin';
 import {CodeSyntaxPlugin} from './internal/CodeSyntaxPlugin';
 import {BlockDirectionPlugin} from './internal/BlockDirectionPlugin';
@@ -52,6 +55,7 @@ import type {
 } from 'lexical';
 import {defineExtension} from 'lexical';
 import {TextSemanticsExtension} from './textSemantics';
+import {refusedLinksExtension} from './markdownCharacterReferences';
 // The same node set as the editor, so anything it writes renders here.
 import {DEFAULT_NODES} from './editorNodes';
 
@@ -106,6 +110,20 @@ const VIEW_CONTENT_EDITABLE_PROPS = {
 /** The view imports and exports no Markdown, so it uses no transformers. */
 const NO_TRANSFORMERS: ReadonlyArray<never> = [];
 
+/**
+ * Named plugins for `RichTextView`. A `table` entry takes the place of the
+ * built-in table plugin (see `RichTextEditorTablePlugin`). Every other entry
+ * is an extra plugin, rendered after the built-in plugins in the object's key
+ * order.
+ */
+export type RichTextViewPlugins = Readonly<Record<string, ReactNode>> & {
+  readonly table?: ReactNode;
+};
+
+// Named entries with these keys replace a built-in plugin instead of adding a
+// plugin. Each key also appears in RichTextViewPlugins.
+const BUILT_IN_PLUGIN_KEYS: ReadonlySet<string> = new Set(['table']);
+
 export interface RichTextViewProps extends BaseProps {
   /** Ref to the view's root element. */
   ref?: Ref<HTMLDivElement>;
@@ -138,9 +156,10 @@ export interface RichTextViewProps extends BaseProps {
   codeLanguages?: ReadonlyArray<CodeLanguage>;
   /**
    * Additional read-only plugins to render inside the composer (e.g. hover
-   * cards, decorators).
+   * cards, decorators). Pass an object of named plugins instead to replace
+   * the built-in table plugin with a `table` entry (see `RichTextViewPlugins`).
    */
-  plugins?: ReactNode;
+  plugins?: ReactNode | RichTextViewPlugins;
   /** The Lexical composer namespace. @default 'astryx-view' */
   namespace?: string;
   /**
@@ -300,14 +319,16 @@ export function RichTextView({
   }
 
   if (extensionRef.current === null) {
+    const viewNodes = nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES];
     extensionRef.current = defineExtension({
       name: '@astryxdesign/richtext/RichTextView',
       namespace,
       theme: themeRef.current,
       editable: false,
-      nodes: nodes ? [...DEFAULT_NODES, ...nodes] : [...DEFAULT_NODES],
-      // Struck text is a deletion.
-      dependencies: [TextSemanticsExtension],
+      nodes: viewNodes,
+      // Struck text is a deletion. A link that core Markdown refuses renders
+      // as its text.
+      dependencies: [TextSemanticsExtension, refusedLinksExtension(viewNodes)],
       $initialEditorState: value,
       // A read-only view renders persisted content; a bad node/schema should not
       // crash the host. Surface it via onParseError + fallback instead of re-throwing.
@@ -324,14 +345,9 @@ export function RichTextView({
         extension={extensionRef.current}
         contentEditable={null}>
         <SyncValuePlugin value={value} />
-        {/* Same table configuration as the editor, so a wide table scrolls
-            inside its own wrapper instead of widening the page. */}
-        <TablePlugin
-          hasCellMerge={false}
-          hasCellBackgroundColor={false}
-          hasTabHandler={false}
-          hasHorizontalScroll
-        />
+        {/* The editor's table plugin, so a wide table scrolls inside its own
+            wrapper instead of widening the page. */}
+        {pickBuiltInPlugin(plugins, 'table', <RichTextEditorTablePlugin />)}
         <TableScrollRegionPlugin />
         <TableColumnFloorPlugin />
         <RichTextPlugin
@@ -351,7 +367,7 @@ export function RichTextView({
           />
         ) : null}
         <TaskCheckboxPlugin isReadOnly />
-        {plugins}
+        {renderAddedPlugins(plugins, BUILT_IN_PLUGIN_KEYS)}
       </LexicalExtensionComposer>
     </div>
   );

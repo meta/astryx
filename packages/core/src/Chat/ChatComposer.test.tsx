@@ -63,8 +63,8 @@ describe('ChatComposer elevation', () => {
 });
 
 // A flat composer has no shadow, so its border is the only cue to where the
-// editable area is: it draws the control edge (architecture:theme-tokens
-// INV13), which holds 3:1 against what the composer sits on.
+// editable area is: it draws the control edge, --color-border-control, which
+// in Core's defaults holds 3:1 against what the composer sits on.
 describe('ChatComposer flat edge', () => {
   it("draws the control edge at rest when elevation is 'none'", () => {
     const edge = stylex

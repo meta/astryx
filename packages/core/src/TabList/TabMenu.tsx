@@ -16,8 +16,9 @@
  * - /packages/cli/assets/templates/blocks/components/TabList/ (showcase blocks)
  */
 
-import React, {useCallback, useId, useRef, type ReactNode} from 'react';
+import React, {useCallback, useId, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {Icon} from '../Icon';
 import {renderIconSlot, type IconType} from '../Icon';
 import {
@@ -32,7 +33,11 @@ import {
 } from '../theme/tokens.stylex';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {usePopoverInternal} from '../Popover/usePopover';
-import {MENU_ITEM_SELECTOR} from '../DropdownMenu/menuItemRoles';
+import {holdMenuTouchOutside} from '../Layer/inputHold';
+import {
+  MENU_ITEM_SELECTOR,
+  takeMenuActivationKey,
+} from '../DropdownMenu/menuItemRoles';
 import {useListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
@@ -40,13 +45,19 @@ import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
 import {useTabListContext} from './TabListContext';
 import type {TabListSize} from './TabListContext';
 import {tabScope} from './tab.markers.stylex';
-import {tabEdgeStop} from '../Layout/edgeCompensation.internal.stylex';
+import {
+  tabEdgeStop,
+  tabInset,
+} from '../Layout/edgeCompensation.internal.stylex';
 import {tabFocusRing} from './tabFocusRing.stylex';
 import {composeEventHandlers, mergeProps} from '../utils';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
-import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {
+  reducedMotionFadeConsts,
+  reducedMotionTransform,
+} from '../motion/reducedMotion.stylex';
 
 export interface TabMenuOption {
   value: string;
@@ -77,6 +88,9 @@ export interface TabMenuProps extends Omit<
 // Styles
 // =============================================================================
 
+/** The selection line's fade under reduced motion, never longer than the policy's fade. */
+const INDICATOR_FADE_REDUCED = `min(${durationVars['--duration-fast']}, ${reducedMotionFadeConsts.duration})`;
+
 const styles = stylex.create({
   trigger: {
     position: 'relative',
@@ -92,9 +106,10 @@ const styles = stylex.create({
     // The inline inset of each side, one value per side for the padding, the
     // indicator inset and the edge correction (`tabEdgeStop`). A theme
     // sets them too, with `paddingInline` (one value or two),
-    // `paddingInlineStart` or `paddingInlineEnd` on `tab-menu`.
-    '--_tab-inset-inline-start': spacingVars['--spacing-3'],
-    '--_tab-inset-inline-end': spacingVars['--spacing-3'],
+    // `paddingInlineStart`, `paddingInlineEnd`, or a `padding` shorthand
+    // whose left and right match, on `tab-menu`.
+    '--_tab-inset-inline-start': tabInset.inline,
+    '--_tab-inset-inline-end': tabInset.inline,
     paddingInline:
       'var(--_tab-inset-inline-start) var(--_tab-inset-inline-end)',
     backgroundColor: 'transparent',
@@ -112,7 +127,10 @@ const styles = stylex.create({
     },
     textDecoration: 'none',
     transitionProperty: 'color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   triggerSelected: {
@@ -149,12 +167,21 @@ const styles = stylex.create({
     borderRadius: radiusVars['--radius-full'],
     pointerEvents: 'none',
     transitionProperty: 'opacity, background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    // Under reduced motion the line still cross-fades, within the fade's
+    // limit. Its color follows the fade.
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': INDICATOR_FADE_REDUCED,
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   indicatorSelected: {
     backgroundColor: colorVars['--color-icon-primary'],
     opacity: 1,
+  },
+  indicatorUnselected: {
+    backgroundColor: 'transparent',
+    opacity: 0,
   },
   hoverBg: {
     position: 'absolute',
@@ -171,7 +198,10 @@ const styles = stylex.create({
       },
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
   chevron: {
@@ -219,7 +249,10 @@ const styles = stylex.create({
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
     transitionProperty: 'background-color',
-    transitionDuration: durationVars['--duration-fast'],
+    transitionDuration: {
+      default: durationVars['--duration-fast'],
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
     transitionTimingFunction: easeVars['--ease-standard'],
     backgroundColor: {
       default: 'transparent',
@@ -296,22 +329,19 @@ export function TabMenu({
 }: TabMenuProps) {
   const tabListCtx = useTabListContext();
   const menuId = useId();
-  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const popover = usePopoverInternal({
     // The menu, not the layer, owns what a touch outside that pans does.
     ownsOutsidePan: true,
+    touchOutsideHold: holdMenuTouchOutside,
     hasLightDismiss: true,
     hasCloseButton: false,
     hasAutoFocus: false,
     // The popup's own role="menu" is the exposed semantics; a modal dialog
     // wrapper would announce an unnamed dialog around the menu.
     role: 'none',
-    // Return focus to the trigger when the menu closes (Escape, Tab, select,
-    // or light dismiss) so keyboard focus is never dropped to <body>.
-    onHide: useCallback(() => {
-      buttonRef.current?.focus();
-    }, []),
+    // No onHide: the popover's close returns focus to the trigger only when
+    // the close would lose it. A press on another control keeps its focus.
   });
 
   // The overflow menu is a composite widget: a single roving tab stop with
@@ -331,8 +361,8 @@ export function TabMenu({
   });
 
   // A press that slides across the options picks the one it lifts on, the
-  // highlight following the pointer, as DropdownMenu's does
-  // (`family:action-groups` FR1-FR3, FR5); a mouse released outside closes it.
+  // highlight following the pointer, as DropdownMenu's does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: MENU_ITEM_SELECTOR,
@@ -354,8 +384,8 @@ export function TabMenu({
   const handleMenuKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       // APG menu-button: Tab leaves the menu rather than walking its items.
-      // Close and let onHide return focus to the trigger, from which the
-      // browser's default Tab continues to the next element.
+      // Close it. The closing menu returns focus to the trigger, and the
+      // browser's default Tab continues from there.
       if (e.key === 'Tab') {
         popover.hide();
         return;
@@ -381,7 +411,6 @@ export function TabMenu({
 
   const setButtonRef = useMergedRefs<HTMLButtonElement>(
     popover.triggerRef,
-    buttonRef,
     ref,
   );
 
@@ -429,14 +458,21 @@ export function TabMenu({
             xstyle={[styles.chevronIcon, popover.isOpen && styles.chevronOpen]}
           />
         </span>
-        {hasSelectedOption && (
-          <span
-            {...mergeProps(
-              themeProps('tab-indicator', {selected: 'selected'}),
-              stylex.props(styles.indicator, styles.indicatorSelected),
-            )}
-          />
-        )}
+        {/* The line stays mounted so that a selection change cross-fades
+            it, as Tab's line does. */}
+        <span
+          {...mergeProps(
+            themeProps('tab-indicator', {
+              selected: hasSelectedOption ? 'selected' : null,
+            }),
+            stylex.props(
+              styles.indicator,
+              hasSelectedOption
+                ? styles.indicatorSelected
+                : styles.indicatorUnselected,
+            ),
+          )}
+        />
       </button>
       {popover.render(
         <div
@@ -473,8 +509,10 @@ export function TabMenu({
                 aria-checked={isSelected}
                 onClick={() => handleSelect(option.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
+                  if (
+                    (e.key === 'Enter' || e.key === ' ') &&
+                    takeMenuActivationKey(e)
+                  ) {
                     handleSelect(option.value);
                   }
                 }}
@@ -486,12 +524,14 @@ export function TabMenu({
                   ),
                 )}>
                 <span {...stylex.props(styles.menuItemContent)}>
-                  {option.icon &&
-                    renderIconSlot(option.icon, {
-                      size: 'sm',
-                      color: 'secondary',
-                    })}
-                  {option.label}
+                  <InteractiveHostContext value={true}>
+                    {option.icon &&
+                      renderIconSlot(option.icon, {
+                        size: 'sm',
+                        color: 'secondary',
+                      })}
+                    {option.label}
+                  </InteractiveHostContext>
                 </span>
                 {isSelected && <Icon icon="check" size="sm" color="accent" />}
               </div>

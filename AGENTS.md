@@ -24,6 +24,12 @@ nested `AGENTS.md`.
   `.github/PULL_REQUEST_TEMPLATE/`; read `docs/contributing/pull-requests.md`
   before opening or reviewing a mixed change. Before you request review, run
   `pnpm review:pre` and its checklist from a fresh session.
+- Reviewing: give each finding its cause against the base (introduced,
+  pre-existing, or depends on an open decision); only an introduced finding
+  blocks. Ask an open ruling first with its owner group, report growth since
+  the first submitted implementation, and escalate, keeping each open item's
+  remedy, after three generations at changed heads that still block
+  (`architecture:knowledge-contracts` INV15, DEC-29).
 - Before you mark a pull request ready: `pnpm preflight` runs `pnpm review:pre`
   and CI's checks scoped to the change (`--browser` adds the browser specs;
   `--quick` is a fast subset, not CI-equivalent).
@@ -195,7 +201,7 @@ Documentation lives in two places:
 
 <!-- STYLEX-CAPS:START -->
 
-[StyleX v0.19.1 CSS Support]|Use CSS-native solutions. Don't build JS workarounds for supported features.
+[StyleX v0.19.2 CSS Support]|Use CSS-native solutions. Don't build JS workarounds for supported features.
 |AT-RULES: @media, @supports, @container (+named), @starting-style, @scope — YES
 |AT-RULES: @layer, @property (explicit) — NO (compiles but invalid CSS output)
 |PSEUDO-CLS: :hover, :focus, :focus-visible, :focus-within, :active, :disabled — YES
@@ -234,14 +240,14 @@ Documentation lives in two places:
 
 Astryx CLI|Run from repo root. Load agent docs before any component work.
 astryx() { node packages/cli/clients/cli/bin/astryx.mjs "$@"; }
-BOOTSTRAP (run every branch, <500ms):
+BOOTSTRAP (run on every branch):
 astryx help # discover all commands and options
 astryx docs # list available doc topics
 astryx docs principles --dense # design rules, anti-patterns, xstyle, tokens
-astryx docs tokens --dense # spacing, color, radius, typography, shadow
+astryx docs tokens # spacing, color, radius, typography, shadow
 astryx docs theme --dense # theme provider, light/dark, overrides
-astryx component --list # all components grouped by category
-astryx template --list # available page templates
+astryx component --list # every component's name and import
+astryx template # page and block template ids, one line per category
 ON DEMAND:
 astryx docs <topic> --index # section index: one line per section, with its key
 astryx docs <topic> <section> # one section, by key or title
@@ -250,7 +256,7 @@ astryx template <name> # emit full page source
 astryx template <name> --skeleton # layout skeleton with spatial annotations
 astryx swizzle <Name> # eject component source for deep customization
 astryx upgrade --from <old version> --apply # run version migration codemods
-OPTIONS: --detail compact|brief less output | --dense token-efficient | --zh Chinese
+OPTIONS: --detail brief|compact|full for component, hook and docs reads (lists, and each doc below a docs <namespace> --depth read, default to brief; a component read to compact; other reads to full) | --zh for component, hook and docs reads and --dense for component and docs reads, where the doc has that variant
 RULE: always run bootstrap on each branch — docs reflect the branch's actual API
 RULE: always run astryx component <Name> --dense before modifying a component
 RULE: after @astryxdesign/core bump, always run astryx upgrade --from <old version> --apply

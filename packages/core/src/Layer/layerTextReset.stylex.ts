@@ -4,7 +4,7 @@
  * @file layerTextReset.stylex.ts
  * @input Uses StyleX and the active theme's body typography tokens
  * @output Shared text baseline for content-bearing layer roots
- * @position Private Core styling; AST-038 owns the accepted contract
+ * @position Private Core styling
  */
 
 import * as stylex from '@stylexjs/stylex';

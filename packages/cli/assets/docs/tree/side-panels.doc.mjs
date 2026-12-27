@@ -40,11 +40,11 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'LayoutPanel in the start or end slot of Layout, holding a fixed width budget',
+            '`LayoutPanel` in the start or end slot of `Layout`, holding a fixed width budget',
             'hasDivider to fence it from the content region; isScrollable so long detail scrolls on its own',
-            'For user-adjustable width, pair useResizable() with a ResizeHandle on the panel inner edge: after the panel in a start slot, before it in an end slot with isReversed',
+            'For user-adjustable width, pair `useResizable`() with a `ResizeHandle` on the panel inner edge: after the panel in a start slot, before it in an end slot with isReversed',
             'The handle then owns the divider, so the panel sets hasDivider={false}',
-            'Render an EmptyState when nothing is selected, so the region never collapses',
+            'Render an `EmptyState` when nothing is selected, so the region never collapses',
           ],
         },
         {

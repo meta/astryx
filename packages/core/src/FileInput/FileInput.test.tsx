@@ -22,11 +22,13 @@ import {
 import userEvent from '@testing-library/user-event';
 import {FileInput} from './FileInput';
 import {FormLayout} from '../FormLayout';
+import {SizeProvider} from '../SizeContext/SizeContext';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 import {InternationalizationProvider} from '../i18n';
 import {Theme} from '../theme/Theme';
 import {defineTheme} from '../theme/defineTheme';
 import {getTooltip} from '../__tests__/tooltipDescription';
+import {declaredValue} from '../__tests__/stylexDeclarations';
 
 // The `=1` branch names the file; the `other` branch must not. Both come from
 // this test, so neither can pass against a hardcoded English string.
@@ -1743,4 +1745,63 @@ describe('FileInput status tooltip press', () => {
       expect(openPicker).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+// =============================================================================
+// Family-aligned size (input-field family: field size sm, md, lg)
+// =============================================================================
+
+describe('FileInput size', () => {
+  function fileInputSurface(): HTMLElement {
+    const surface = document.querySelector('.astryx-file-input');
+    if (!(surface instanceof HTMLElement)) {
+      throw new Error('file input surface not found');
+    }
+    return surface;
+  }
+
+  it('defaults to md when no size is passed', () => {
+    render(<FileInput label="Resume" value={null} onChange={() => {}} />);
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'md');
+    expect(declaredValue(surface, 'min-height')).toBe('var(--size-element-md)');
+  });
+
+  it('inherits size sm from a wrapping SizeProvider when no size is passed', () => {
+    render(
+      <SizeProvider value="sm">
+        <FileInput label="Resume" value={null} onChange={() => {}} />
+      </SizeProvider>,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'sm');
+    expect(declaredValue(surface, 'min-height')).toBe('var(--size-element-sm)');
+  });
+
+  it('explicit size lg overrides a wrapping SizeProvider size sm', () => {
+    render(
+      <SizeProvider value="sm">
+        <FileInput label="Resume" value={null} onChange={() => {}} size="lg" />
+      </SizeProvider>,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'lg');
+    expect(declaredValue(surface, 'min-height')).toBe('var(--size-element-lg)');
+  });
+
+  it('keeps dropzone geometry while still reflecting size', () => {
+    render(
+      <FileInput
+        label="Resume"
+        value={null}
+        onChange={() => {}}
+        mode="dropzone"
+        size="lg"
+      />,
+    );
+    const surface = fileInputSurface();
+    expect(surface).toHaveAttribute('data-size', 'lg');
+    expect(surface).toHaveAttribute('data-mode', 'dropzone');
+    expect(declaredValue(surface, 'min-height')).toBeNull();
+  });
 });

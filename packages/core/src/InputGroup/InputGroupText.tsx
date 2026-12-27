@@ -26,7 +26,7 @@ import {
   typeScaleVars,
   borderVars,
 } from '../theme/tokens.stylex';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {inputGroupItemProps} from './groupStyles';
 import {withTextDirection} from '../utils/textDirection';

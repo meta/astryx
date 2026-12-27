@@ -192,8 +192,8 @@ export function TopNavMegaMenuFeaturedCard({
             }}
             {...stylex.props(styles.link)}>
             {linkLabel}{' '}
-            {/* The arrow points toward the inline end, so it mirrors in RTL
-                (design:bidirectionality DR4); U+2192 is not bidi-mirrored. */}
+            {/* The arrow points toward the inline end, so it mirrors in RTL;
+                U+2192 is not bidi-mirrored. */}
             <span {...stylex.props(styles.linkArrow, rtlStyles.mirror)}>→</span>
           </LinkComponent>
         )}

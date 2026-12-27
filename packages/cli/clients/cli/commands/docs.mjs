@@ -13,8 +13,8 @@
  * Supports --detail (full|compact|brief) and --lang (en|zh|dense). A code
  * block's label prints above its fence, and table cells escape their pipes.
  * Docs write commands as bare `astryx ...`; text output prefixes them with the
- * project's invocation (prefixCliCommands, in formatBlock and the summaries),
- * and JSON keeps them bare.
+ * project's invocation (prefixCliCommands, in formatBlock, the descriptions
+ * and the summaries), and JSON keeps them bare.
  *
  * Usage:
  *   astryx docs                          List available topics
@@ -41,6 +41,7 @@ import {
   formatSection,
 } from '../../../foundation/doc-compiler/doc-text.mjs';
 import {
+  docText,
   emit,
   section,
   records,
@@ -362,7 +363,9 @@ function emitIndex(index, owner, run) {
   emit(
     section(
       index.title,
-      index.description ? wrapText(index.description) : undefined,
+      index.description
+        ? wrapText(prefixCliCommands(index.description, run))
+        : undefined,
     ),
     record({package: owner}),
     ...replacedLine(index),
@@ -588,8 +591,7 @@ export function registerDocs(program) {
       }
       // With --depth, --detail is how much of each doc below shows; left at
       // its default, each is one line.
-      const childDetail =
-        program.getOptionValueSource('detail') === 'default' ? 'brief' : detail;
+      const childDetail = program.opts().detail || 'brief';
       // A text read prints a topic whole, as JSON and docs() do: agents act
       // on the first read, and most never open a section from an index. Only
       // a topic whose whole text is over WHOLE_READ_MAX_BYTES lists its
@@ -624,10 +626,17 @@ export function registerDocs(program) {
       } catch (e) {
         // docs API throws structured errors with {name, reason} suggestions —
         // pass them through untouched so the CLI envelope matches the API.
+        // A reason is a doc's summary: text names its commands as the doc
+        // does, with the project's command.
         const err =
           /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
+        const suggestions = err.suggestions || [];
         return cliError(err.message, {
-          suggestions: err.suggestions || [],
+          suggestions: json
+            ? suggestions
+            : suggestions.map(s =>
+                s.reason ? {...s, reason: docText(s.reason)} : s,
+              ),
           code: err.code,
         });
       }
@@ -655,6 +664,7 @@ export function registerDocs(program) {
                   records(namespaces, {
                     fields: ['topic', 'description', 'package'],
                     layout: 'inline',
+                    format: {description: docText},
                   }),
                 ]
               : []),
@@ -662,6 +672,7 @@ export function registerDocs(program) {
             records(topics, {
               fields: ['topic', 'description', 'package'],
               layout: 'inline',
+              format: {description: docText},
             }),
             text(
               [

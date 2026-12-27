@@ -13,11 +13,11 @@
  * touchPresentation.test.ts.
  */
 
-// Core styles write these as literal keys (AST-012), and a test pins each
+// Core styles write these as literal keys, and a test pins each
 // literal to these values. Do not use an imported key as a computed StyleX key:
 // it gets a different priority than the literal (6000 against 3200) and
 // reorders the cascade. The iOS supports gate is only for a style that iOS
-// WebKit requires, never for a behavior (AST-094).
+// WebKit requires, never for a behavior.
 
 import * as stylex from '@stylexjs/stylex';
 

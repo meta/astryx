@@ -1,0 +1,36 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "controls",
+  "status": "core",
+  "summary": "Part of core: the native button, text field and date pickers behind the library's presentation seam, and the swipe row, drag snap, zoom pager, pan and zoom surface and pinch source around a scroll view. Their native code links with core in every app (core's declaration carries what it needs); the name is accepted in a capability list and links nothing more.",
+  "testing": {
+    "interface": {
+      "entry": "./controls",
+      "name": "ControlsCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockControlsCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeControlsContract"
+    }
+  },
+  "ios": {
+    "frameworks": [],
+    "usageStrings": [],
+    "backgroundModes": [],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [],
+    "permissions": [],
+    "components": [],
+    "features": []
+  }
+}

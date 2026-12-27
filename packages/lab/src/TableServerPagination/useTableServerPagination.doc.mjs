@@ -10,33 +10,39 @@ export default {
   relatedHooks: ['useTablePagination'],
   params: [
     {
-      name: 'loadPage',
+      name: 'config',
+      type: 'UseTableServerPaginationConfig<T>',
+      description: 'How pages load: the `config.*` fields below.',
+      required: true,
+    },
+    {
+      name: 'config.loadPage',
       type: '(request: {page: number; pageSize: number; signal: AbortSignal}) => Promise<{rows: T[]; totalItems: number}>',
       description:
         'Fetches one page, numbered from 1, and the number of rows on all pages. Pass the signal to your fetch call: it aborts when a newer request, a reset, or an unmount replaces the request.',
       required: true,
     },
     {
-      name: 'resetKey',
+      name: 'config.resetKey',
       type: 'unknown',
       description:
         'Any value, compared with Object.is. When it changes, the hook loads the first page again. If that page fails, the earlier rows stay on screen until a later request succeeds, such as retry. error holds the failure until the next request starts. Derive it from the sort and filter state that loadPage reads, as a string or a stable object rather than a new array on each render.',
     },
     {
-      name: 'pageSize',
+      name: 'config.pageSize',
       type: 'number',
       description:
         'Rows per page, passed to loadPage. A change returns to the first page.',
       default: '10',
     },
     {
-      name: 'pagination',
+      name: 'config.pagination',
       type: "Omit<UseTablePaginationConfig, 'page' | 'onPageChange' | 'totalItems' | 'totalPages' | 'hasMore' | 'pageSize'>",
       description:
         'Display options for the pagination controls, the same that useTablePagination takes, such as variant, position, label, pageSizeOptions and onPageSizeChange. The hook supplies the page and the row count, and draws the controls with Pagination. A pick in the pageSizeOptions selector calls onPageSizeChange; when pageSize changes, the hook loads page 1 at the new size, once.',
     },
     {
-      name: 'formatLoadingLabel',
+      name: 'config.formatLoadingLabel',
       type: '(page: number) => string',
       description:
         'Returns the words that screen readers hear, politely, when a page starts to load, such as page => `Loading page ${page}`. A request that replaces one for the same page says nothing new. Translate them like your other labels.',

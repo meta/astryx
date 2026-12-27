@@ -30,6 +30,7 @@ architecture:
     architecture:react-component-runtime,
     architecture:component-style-authoring,
     architecture:knowledge-contracts,
+    architecture:react-component-runtime/INV10,
   ]
 contributing: []
 system_specs:
@@ -40,6 +41,10 @@ system_specs:
     spec:AST-020,
     spec:AST-027,
     spec:AST-029,
+    spec:AST-086/FR2,
+    spec:AST-086/FR5,
+    spec:AST-086/FR6,
+    spec:AST-086/FR11,
   ]
 ---
 
@@ -97,6 +102,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Laying out the drawer, header, input, footer, send, and status regions.
 - Applying composer density, elevation, disabled presentation, and keyboard-only editor focus indication.
 - Publishing the composition context used by custom inputs and send controls.
+- Marking its body, which focuses its input on a click for the touch press check. ChatComposer writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and gives a tap on the body to the input (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -173,7 +183,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR1 — Editing state.** The default contenteditable surface acts as the textbox and MUST expose disabled state through `aria-disabled` when editing is unavailable.
 - **AR2 — Native actions.** The default Send and Stop controls remain native buttons with translated accessible names; disabled Send uses native disabled behavior, while explicit Stop remains operable.
 - **AR3 — Keyboard editing.** Enter submission MUST preserve Shift+Enter newline behavior, IME composition, and caller cancellation through `preventDefault()`.
-- **AR4 — Focus indication.** Keyboard focus in the editor MUST produce the shared visible focus treatment; pointer focus does not claim keyboard modality, and focus on an internal action remains owned by that action.
+- **AR4 — Focus indication.** Keyboard focus in the editor MUST produce the shared visible focus treatment; pointer focus does not claim keyboard modality, and focus on an internal action remains owned by that action. Implementation gap: keyboard focus on a slot text field that the editor list names, in any composer, or, in a flat body outside forced colors, on another editable region or a control inside a shadow root in a slot, also shows a body ring (`architecture:interaction-modality` INV3).
 - **AR5 — Status feedback.** Error feedback is announced assertively and warning feedback politely through the shared announcement channel (`spec:AST-086` FR2, FR5); the visible status bar carries no live role and stays readable. Visible icon and color do not replace the caller's message content.
 
 ## Design relationships

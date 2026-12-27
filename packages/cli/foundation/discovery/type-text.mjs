@@ -33,20 +33,29 @@
  * @position Used by the prop type judgment (type-match.mjs).
  */
 
+import {devInstallFor, TYPESCRIPT_6_API} from './project-typescript.mjs';
+
 /** Marks text that does not parse as one type: no printed type has it. */
 export const UNPARSED = '\u0000';
 
 /**
  * Why the project's TypeScript is too old for this module (before 4.8, the
- * oldest every printed form is tested on), or null.
+ * oldest every printed form is tested on), or null. The install step uses the
+ * package manager of the project at `dir`, or names no command when that is
+ * ambiguous (./project-typescript.mjs devInstallFor).
  * @param {{version?: string}} ts
+ * @param {string} [dir]
  * @returns {string | null}
  */
-export function typeTextTooOld(ts) {
+export function typeTextTooOld(ts, dir) {
   const [major, minor] = String(ts.version).split('.').map(Number);
-  return major > 4 || (major === 4 && minor >= 8)
-    ? null
-    : `TypeScript ${ts.version} is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (\`npm install -D typescript@6\`), or on TypeScript 7 add \`@typescript/typescript6\`, to judge them`;
+  if (major > 4 || (major === 4 && minor >= 8)) return null;
+  const install = devInstallFor(dir);
+  const step =
+    'ambiguous' in install
+      ? `install TypeScript 5.0 through 6, or on TypeScript 7 add \`${TYPESCRIPT_6_API}\`, as a dev dependency with the project's package manager (${install.ambiguous})`
+      : `install TypeScript 5.0 through 6 (\`${install.command('typescript@6')}\`), or on TypeScript 7 add \`${TYPESCRIPT_6_API}\``;
+  return `TypeScript ${ts.version} is older than 4.8, the oldest the type comparison reads; ${step}, to judge them`;
 }
 
 /** How tightly a printed type binds: a slot needs at least its level. */

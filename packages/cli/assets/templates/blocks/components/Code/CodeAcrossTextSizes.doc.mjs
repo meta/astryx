@@ -7,7 +7,7 @@ export const doc = {
   name: 'Code — Text Sizes',
   displayName: 'Code — Text Sizes',
   description:
-    'Inline code rendered inside heading, body, supporting, and label text. Code automatically matches the font size of its parent text element.',
+    'Inline code rendered inside heading, body, supporting, and label text. With size="inherit", Code matches the font size and line height of its parent text element.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Code', 'Text', 'Stack'],

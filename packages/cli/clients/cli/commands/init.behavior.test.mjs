@@ -105,6 +105,21 @@ describe('astryx init --features', () => {
     expect(fs.readdirSync(tmpDir)).toEqual([]);
   });
 
+  it('--features skips empty items from a trailing comma', async () => {
+    const {status} = await runCli(['init', '--features', 'agents,'], {cwd: tmpDir});
+    expect(status).toBe(0);
+    expect(exists('AGENTS.md')).toBe(true);
+  });
+
+  it('refuses a --features list that names no feature, writing nothing', async () => {
+    const {status, stdout} = await runCli(['init', '--features=,', '--json'], {
+      cwd: tmpDir,
+    });
+    expect(status).toBe(1);
+    expect(JSON.parse(stdout).code).toBe('ERR_INVALID_ARGUMENT');
+    expect(fs.readdirSync(tmpDir)).toEqual([]);
+  });
+
   it('--all installs every feature (AGENTS.md present, exit 0)', async () => {
     const {status} = await runCli(['init', '--all'], {cwd: tmpDir});
     expect(status).toBe(0);

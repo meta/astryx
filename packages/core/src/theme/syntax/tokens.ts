@@ -19,8 +19,6 @@
  * slots (added, removed, header paints; added and removed markers) that default
  * to semantic tokens, so a syntax theme that does not set them keeps a
  * readable diff.
- *
- * @see https://github.com/meta/astryx/issues/1148
  */
 
 import {syntaxThemeSelector} from '../../privateAttributes/syntaxTheme';
@@ -51,10 +49,10 @@ export const syntaxTokenDefaults = {
   '--color-syntax-attribute': 'var(--color-text-teal)',
   // property -> cyan text (object properties)
   '--color-syntax-property': 'var(--color-text-cyan)',
-  // punctuation -> secondary text (brackets, semicolons). Not disabled text:
-  // disabled grey is calibrated to fail AA on purpose (WCAG exempts inactive
-  // controls), and punctuation in a code sample is normal, always-active
-  // text — see #5386.
+  // punctuation -> secondary text (brackets, semicolons). Not disabled text.
+  // Disabled grey is calibrated to fail AA on purpose, because WCAG exempts
+  // inactive controls. Punctuation in a code sample is normal, always-active
+  // text.
   '--color-syntax-punctuation': 'var(--color-text-secondary)',
   // background -> muted surface
   '--color-syntax-background': 'var(--color-background-muted)',

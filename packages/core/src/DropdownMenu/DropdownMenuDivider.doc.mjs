@@ -8,7 +8,7 @@ export const docs = {
   displayName: 'Dropdown Menu Divider',
   isHiddenFromOverview: true,
   description:
-    'A horizontal rule separating groups of rows in a compound menu. Renders role="separator", so it is never a stop in the arrow-key order. The data-driven equivalent is the `{type: "divider"}` entry in `items`; both modes render this component, so they look and theme identically. Host attributes and DOM handlers (id, data-*, aria-*) reach the separator; its role and orientation stay component-owned.',
+    'A horizontal rule separating groups of rows in a compound menu. Renders role="separator", so it is never a stop in the arrow-key order. The data-driven equivalent is the `{type: "divider"}` entry in `items`; in the anchored popover both modes render this component, so they look and theme identically. The bottom-sheet presentation draws its own plain divider, which the spacing and theme target of this component do not reach. Host attributes and DOM handlers (id, data-*, aria-*) reach the separator; its role and orientation stay component-owned.',
   props: [
     {
       name: 'xstyle',

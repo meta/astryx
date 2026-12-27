@@ -41,6 +41,10 @@ export default function IconSemanticColors() {
         <Icon icon="warning" color="warning" />
         <Text type="supporting">warning</Text>
       </VStack>
+      <VStack gap={1} hAlign="center">
+        <Icon icon="info" color="info" />
+        <Text type="supporting">info</Text>
+      </VStack>
     </HStack>
   );
 }

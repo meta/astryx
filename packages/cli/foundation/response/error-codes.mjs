@@ -190,7 +190,7 @@ export const ERROR_CODES = Object.freeze({
   ERR_UNKNOWN_AGENT: 'ERR_UNKNOWN_AGENT',
   /** An unrecognized `--features` value was passed to init. */
   ERR_UNKNOWN_FEATURE: 'ERR_UNKNOWN_FEATURE',
-  /** A `--codemod` value did not match any registered codemod (upgrade). */
+  /** A `--codemod` value names no codemod in the version range of the run, a `--skip-codemod` value is a likely typo of one, or `--skip-codemod` excludes every codemod the run selects (upgrade). */
   ERR_UNKNOWN_CODEMOD: 'ERR_UNKNOWN_CODEMOD',
   /** One or more codemods, or a post-codemod hook, failed during an upgrade run. */
   ERR_CODEMOD_FAILED: 'ERR_CODEMOD_FAILED',
@@ -216,7 +216,7 @@ export const ERROR_CODES = Object.freeze({
   ERR_FILE_NOT_FOUND: 'ERR_FILE_NOT_FOUND',
   /** Refused to overwrite an existing file. */
   ERR_FILE_EXISTS: 'ERR_FILE_EXISTS',
-  /** A path escaped its allowed root, or a name contained traversal markers. */
+  /** A path escaped its allowed root or its location cannot be checked, or a name contained traversal markers. */
   ERR_PATH_TRAVERSAL: 'ERR_PATH_TRAVERSAL',
   /** Writing output files failed (and was rolled back). */
   ERR_WRITE_FAILED: 'ERR_WRITE_FAILED',

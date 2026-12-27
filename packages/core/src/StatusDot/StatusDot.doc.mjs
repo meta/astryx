@@ -58,7 +58,8 @@ export const docs = {
     {
       name: 'tooltip',
       type: 'string',
-      description: 'Tooltip text shown on hover to explain the status meaning.',
+      description:
+        "Tooltip text that explains the status. A standalone dot with a tooltip is a focus stop: hover, focus, or a tap shows the tooltip, and a click passes to the container. Inside an Astryx control, such as a Button, Link, tab, menu item, option, or tree item, the tooltip shows on hover and its text joins that control's accessible name, unless the control is named by an `aria-label` or by other text (a Button whose children differ from its `label`, a Link with `label`, a TreeList row, or a Selector trigger).",
     },
     {
       name: 'icon',
@@ -101,7 +102,7 @@ export const docs = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -111,7 +112,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
@@ -168,7 +169,8 @@ export const docsZh = {
     {
       name: 'tooltip',
       type: 'string',
-      description: '鼠标悬停时显示的提示文本，用于解释状态的含义。',
+      description:
+        '解释状态含义的提示文本。带提示的独立圆点是一个焦点停靠点：悬停、键盘聚焦或轻触时显示提示，点击会传给外层容器。位于 Astryx 控件（如 Button、Link、标签页、菜单项、选项或树项）内时，提示仅在悬停时显示，其文本并入该控件的无障碍名称；若控件由 `aria-label` 或其他文本命名（如子内容与 `label` 不同的 Button、带 `label` 的 Link、TreeList 行或 Selector 触发器），则不会并入。',
     },
     {
       name: 'icon',
@@ -189,7 +191,7 @@ export const docsZh = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -199,7 +201,7 @@ export const docsZh = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
@@ -237,7 +239,7 @@ export const docsDense = {
   usage: {
     anatomy,
     description:
-      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Always pair with a visible text label, as color alone should not carry meaning.',
+      'A small colored dot that communicates status like online/offline presence or severity levels. Supports five semantic variants and an optional pulse animation. Color alone should not carry the status: pair the dot with a visible text label, give each status its own `icon`, or let the surrounding UI say it.',
     bestPractices: [
       {
         guidance: true,
@@ -247,7 +249,7 @@ export const docsDense = {
       {
         guidance: true,
         description:
-          'Always pair with a visible text label so status is not conveyed by color alone.',
+          'Give the status a non-color mark: a visible text label, a different `icon` per status, or the surrounding UI.',
       },
       {
         guidance: true,
@@ -280,7 +282,8 @@ export const docsDense = {
     variant: 'Semantic color variant.',
     label: 'Accessible label via aria-label.',
     isPulsing: 'Pulse animation; respects prefers-reduced-motion: reduce.',
-    tooltip: 'Tooltip text on hover to explain status meaning.',
+    tooltip:
+      "Tooltip text. Standalone: a focus stop; hover, focus, or a tap shows it; clicks reach the container. Inside an Astryx control (Button, Link, tab, menu item, option, tree item): hover only, and the text joins the control's name unless an `aria-label` or other text names it.",
     icon: 'Optional ReactNode rendered centered in the dot (currentColor ink); a non-color mark for the status, use a different icon per status. Booleans/empty strings ignored (safe for cond && <Icon/>). Same contract as AvatarStatusDot.',
     xstyle: 'StyleX layout styles; must be stylex.create() value.',
   },

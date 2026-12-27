@@ -39,6 +39,7 @@ import {
   type CalendarSystem,
 } from '../utils/calendarSystem';
 import type {Locale} from '../i18n/types';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import type {TimestampFormat} from './Timestamp';
 
 // =============================================================================
@@ -55,6 +56,20 @@ import type {TimestampFormat} from './Timestamp';
  */
 export type InstantFormat =
   Exclude<TimestampFormat, 'relative' | 'relative_short' | 'auto'> | 'full';
+
+/**
+ * The direction of a format's text. The `system_*` shapes and
+ * `unix_seconds` are identifiers, the same in every locale, so they read
+ * left to right. Every other format takes the locale's direction.
+ */
+export function textDirection(
+  format: TimestampFormat | InstantFormat,
+  locale: Locale,
+): 'ltr' | 'rtl' {
+  return format.startsWith('system_') || format === 'unix_seconds'
+    ? 'ltr'
+    : getLocaleDirection(locale);
+}
 
 export interface FormatInstantOptions {
   /**

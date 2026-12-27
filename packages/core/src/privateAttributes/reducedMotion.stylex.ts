@@ -17,8 +17,7 @@
  *   the person's Reduce Motion setting. No package entry exports it.
  */
 
-import {use} from 'react';
-import {useMediaQuery} from '../hooks/useMediaQuery';
+import {use, useSyncExternalStore} from 'react';
 import {watchMediaQuery} from '../utils/coarsePointer';
 import {createSharedContext} from '../utils/sharedContext';
 
@@ -60,8 +59,8 @@ export function themeReducesMotion(
 /**
  * True under a theme with `reducedMotion: 'always'` and under every theme
  * nested in one: the mark only adds, so a nested theme does not take it away.
- * Theme provides it beside the DOM mark; useReducesMotion reads it for a hook
- * that holds no element. It lives here, beside the mark, so the motion
+ * Theme provides it beside the DOM mark; useReducesMotion and useMediaQuery
+ * read it for a hook that holds no element. It lives here, beside the mark, so the motion
  * foundation reads it without loading a theme or a StyleX module.
  */
 export const ThemeReducesMotionContext = createSharedContext<boolean>(
@@ -108,6 +107,30 @@ export function watchReduceMotionSetting(
  * with `reducedMotion: 'always'`.
  */
 export function useReducesMotion(): boolean {
-  const prefersReducedMotion = useMediaQuery(REDUCE_MOTION_QUERY);
-  return prefersReducedMotion || use(ThemeReducesMotionContext);
+  const isSettingOn = useSyncExternalStore(
+    subscribeToSetting,
+    readSetting,
+    readNoSetting,
+  );
+  return isSettingOn || use(ThemeReducesMotionContext);
+}
+
+// The person's setting for useReducesMotion. This module does not import
+// useMediaQuery: useMediaQuery reads ThemeReducesMotionContext from here.
+function subscribeToSetting(onChange: () => void): () => void {
+  return watchReduceMotionSetting(
+    typeof window === 'undefined' ? null : window,
+    onChange,
+  );
+}
+
+function readSetting(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.(REDUCE_MOTION_QUERY).matches === true
+  );
+}
+
+function readNoSetting(): boolean {
+  return false;
 }

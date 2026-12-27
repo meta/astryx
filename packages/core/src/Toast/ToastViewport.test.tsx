@@ -492,36 +492,37 @@ it('keeps newest toasts nearest the configured edge in wide stacks', () => {
 });
 
 describe('ToastViewport visible limit', () => {
-  function renderMany(maxVisible?: number) {
+  const LABELS = ['One', 'Two', 'Three', 'Four', 'Five', 'Six'];
+
+  function renderMany(maxVisible?: number, count = 3) {
+    const labels = LABELS.slice(0, count);
     render(
       <ToastViewport isTopLayer={false} maxVisible={maxVisible}>
-        <ShowToastButton
-          options={{body: 'One', isAutoHide: false}}
-          triggerLabel="One"
-        />
-        <ShowToastButton
-          options={{body: 'Two', isAutoHide: false}}
-          triggerLabel="Two"
-        />
-        <ShowToastButton
-          options={{body: 'Three', isAutoHide: false}}
-          triggerLabel="Three"
-        />
+        {labels.map(label => (
+          <ShowToastButton
+            key={label}
+            options={{body: label, isAutoHide: false}}
+            triggerLabel={label}
+          />
+        ))}
       </ToastViewport>,
     );
     act(() => {
-      fireEvent.click(screen.getByText('One'));
-      fireEvent.click(screen.getByText('Two'));
-      fireEvent.click(screen.getByText('Three'));
+      for (const label of labels) {
+        fireEvent.click(screen.getByText(label));
+      }
     });
     return screen.getByRole('region', {name: 'Notifications'});
   }
 
-  it('keeps the five-toast default and supports an explicit one-visible cap', () => {
-    let viewport = renderMany();
+  it('shows five of six toasts by default, and one under an explicit cap of one', () => {
+    let viewport = renderMany(undefined, 6);
     expect(
       within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
+    // The oldest waits hidden.
+    expect(within(viewport).queryByText('One')).not.toBeInTheDocument();
+    expect(within(viewport).getByText('Six')).toBeInTheDocument();
 
     cleanup();
     viewport = renderMany(1);
@@ -529,6 +530,13 @@ describe('ToastViewport visible limit', () => {
       within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
     ).toHaveLength(1);
     expect(within(viewport).getByText('Three')).toBeInTheDocument();
+  });
+
+  it('shows every toast with maxVisible={0}', () => {
+    const viewport = renderMany(0, 6);
+    expect(
+      within(viewport).getAllByRole('button', {name: 'Dismiss notification'}),
+    ).toHaveLength(6);
   });
 });
 
@@ -1923,7 +1931,7 @@ describe('Toast native motion contract', () => {
     expect(screen.queryByText('Bubbled transition')).not.toBeInTheDocument();
   });
 
-  it('keeps reduced motion transitions eventful for exit cleanup', () => {
+  it('keeps reduced motion transitions eventful for exit cleanup, and fades the card', () => {
     const toastSource = readFileSync(
       'packages/core/src/Toast/Toast.tsx',
       'utf8',
@@ -1933,11 +1941,19 @@ describe('Toast native motion contract', () => {
       'utf8',
     );
 
+    // The card fades in place: opacity only, 200 ms.
     expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': 'opacity'",
+    );
+    expect(toastSource).toContain(
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
+    );
+    // The row still ends with an event, after the card's fade.
+    expect(viewportSource).toContain(
       "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
     );
     expect(viewportSource).toContain(
-      "'@media (prefers-reduced-motion: reduce)': '0.01ms'",
+      "'@media (prefers-reduced-motion: reduce)': '200ms'",
     );
   });
 
@@ -2780,7 +2796,7 @@ describe('Toast swipe dismissal', () => {
     expect(onHide).toHaveBeenCalledWith('manual');
   });
 
-  it("ends the swipe when the gesture host leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
+  it("ends the swipe when the touch hold leaves the touch to the page, in Chromium's pointer-before-touch order", () => {
     const restorePointer = onTouchScreen();
     onTestFinished(restorePointer);
     const {visualToast, onHide} = renderSwipeToast();
@@ -3048,7 +3064,7 @@ describe('Toast swipe dismissal', () => {
           .map(([type, listener]) => [type, listener]);
       const added = touchListeners(addListener);
       const removed = touchListeners(removeListener);
-      // The gesture host's own listener shows that the spies see the card.
+      // The touch hold's own listener shows that the spies see the card.
       expect(added.length).toBeGreaterThan(0);
       expect(removed).toHaveLength(added.length);
       expect(removed).toEqual(expect.arrayContaining(added));
@@ -4146,7 +4162,6 @@ describe('toast timer lifecycle (#3589)', () => {
     act(() => {
       fireEvent.click(screen.getByText('Show held'));
     });
-    const viewport = screen.getByRole('region', {name: 'Notifications'});
     // The row's wrapper holds the clip, which holds the card.
     const card =
       getToastWrapperByText('Held').firstElementChild?.firstElementChild;
@@ -4155,6 +4170,33 @@ describe('toast timer lifecycle (#3589)', () => {
     }
     return {card, action: within(card).getByRole('button', {name: 'Undo'})};
   }
+
+  it('resumes with at least one second left after a hold', () => {
+    vi.useFakeTimers();
+    try {
+      const onHide = vi.fn();
+      const {card} = showPausableToast(onHide);
+      act(() => {
+        vi.advanceTimersByTime(2_900);
+      });
+      act(() => {
+        fireEvent.mouseEnter(card);
+      });
+      act(() => {
+        fireEvent.mouseLeave(card);
+      });
+      act(() => {
+        vi.advanceTimersByTime(999);
+      });
+      expect(onHide).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(onHide).toHaveBeenCalledWith('auto');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('keeps the timer paused while focus is inside after the pointer leaves', () => {
     vi.useFakeTimers();
@@ -4634,5 +4676,34 @@ describe('ToastViewport committed list, read by a cleanup in the commit that sho
     rerender(<App mode="hidden" />);
 
     expect(onHideA).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Toast theme target', () => {
+  it('marks each card with the toast target and its type', () => {
+    renderViewport(
+      <>
+        <ShowToastButton
+          options={{body: 'Saved', isAutoHide: false}}
+          triggerLabel="Show info"
+        />
+        <ShowToastButton
+          options={{body: 'Failed', type: 'error'}}
+          triggerLabel="Show error"
+        />
+      </>,
+    );
+    act(() => {
+      fireEvent.click(screen.getByText('Show info'));
+      fireEvent.click(screen.getByText('Show error'));
+    });
+    expect(screen.getByText('Saved').closest('.astryx-toast')).toHaveAttribute(
+      'data-type',
+      'info',
+    );
+    expect(screen.getByText('Failed').closest('.astryx-toast')).toHaveAttribute(
+      'data-type',
+      'error',
+    );
   });
 });

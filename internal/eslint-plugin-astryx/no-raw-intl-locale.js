@@ -128,7 +128,14 @@ const APPROVED_IMPLEMENTATION_FILES = [
   'packages/core/src/i18n/useCollator.ts',
   // Joins several catalog messages into one locale-correct list (INV8).
   'packages/core/src/i18n/listFormat.ts',
+  // Formats catalog messages: number, date, plural and ordinal arguments
+  // through Intl in the message's locale (INV7).
+  'packages/core/src/i18n/messageFormat.ts',
   'packages/charts/src/formatters.ts',
+  // Word boundaries for wrapping category axis labels in scripts written
+  // without spaces, for the provider locale (architecture:internationalization
+  // INV8).
+  'packages/charts/src/internal/wordSegments.ts',
 ];
 
 const APPROVED_TEST_ORACLE_FILES = [

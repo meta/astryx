@@ -17,7 +17,12 @@
  *   touchscreen gives Chromium a phone's (a coarse primary pointer).
  */
 
-import {expect, test, type Locator} from '@astryxdesign/a11y-spec/playwright';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 // @ts-expect-error -- pngjs ships no declarations; runtime support is pinned.
 import {PNG} from 'pngjs';
 import {
@@ -462,15 +467,33 @@ test('the trailing panel: Delete is outermost, the track wears no entry\u2019s c
   const from = rest.x + rest.width - 24;
   const openWidth = await openWidthOf(panel);
   const driver = await touchDriver(page);
-  // A slow drag 40 px past the open width, short of the confirm point, then
-  // a rest before the lift.
-  const played = driver.play(
+  const durationMs = 740;
+  // Keep the finger down at the end of this slow drag, past the open width
+  // but short of confirm. Otherwise the geometry and paint can come from
+  // different positions if a move or the lift lands between reads.
+  await driver.play(
     drag(
       {x: from, y},
       {x: from - (openWidth + 40 + 25), y},
-      {durationMs: 740, hz: 60, restMs: 1500},
+      {durationMs, hz: 60, restMs: 1500},
     ),
+    {
+      onEvent: async ({type, t}) => {
+        if (type === 'touchMove' && t === durationMs) {
+          await assertTrailingPanel(page, row, panel, rest, openWidth);
+        }
+      },
+    },
   );
+});
+
+async function assertTrailingPanel(
+  page: Page,
+  row: Locator,
+  panel: Locator,
+  rest: Box,
+  openWidth: number,
+): Promise<void> {
   await expect
     .poll(async () => translationOf(row))
     .toBeLessThan(-(openWidth + 30));
@@ -548,5 +571,4 @@ test('the trailing panel: Delete is outermost, the track wears no entry\u2019s c
     }
   }
   expect(deleteColoured).toBe(0);
-  await played;
-});
+}

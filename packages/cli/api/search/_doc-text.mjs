@@ -7,6 +7,7 @@
  */
 
 import {unlinkText} from '../../foundation/doc-compiler/links.mjs';
+import {renderSwatches} from '../../foundation/doc-compiler/swatch.mjs';
 
 /**
  * The words one section says: its prose, headings, and list items.
@@ -18,15 +19,38 @@ export function sectionProse(section) {
   const prose = [];
   if (section?.title) prose.push(section.title);
   for (const block of section?.content || []) {
-    if ((block.type === 'prose' || block.type === 'heading') && block.text) {
+    if (block.type === 'heading' && block.text) {
       prose.push(block.text);
+    } else if (block.type === 'prose' && block.text) {
+      // A swatch tag is found by its value, the text a reader sees.
+      prose.push(renderSwatches(block.text));
     } else if (block.type === 'list' && Array.isArray(block.items)) {
       for (const item of block.items) {
         const text = typeof item === 'string' ? item : item?.text;
-        if (typeof text === 'string') prose.push(text);
+        if (typeof text === 'string') prose.push(renderSwatches(text));
+        // An item's image is found by what its alt says.
+        if (typeof item?.image?.alt === 'string') prose.push(item.image.alt);
+      }
+    } else if (block.type === 'image') {
+      if (typeof block.alt === 'string') prose.push(block.alt);
+      if (typeof block.caption === 'string') {
+        prose.push(renderSwatches(block.caption));
       }
     } else if (block.type === 'table' && Array.isArray(block.rows)) {
-      for (const row of block.rows) prose.push(row.map(plain).join(' '));
+      // A header cell is found only by the value a swatch tag in it stands
+      // for; its other words name a column.
+      for (const header of block.headers ?? []) {
+        if (typeof header === 'string' && header.includes('{@swatch')) {
+          prose.push(plain(renderSwatches(header)));
+        }
+      }
+      for (const row of block.rows) {
+        prose.push(
+          row
+            .map((/** @type {unknown} */ cell) => plain(renderSwatches(cell)))
+            .join(' '),
+        );
+      }
     } else if (block.type === 'code' && typeof block.code === 'string') {
       prose.push([block.label, block.code].filter(Boolean).join(' '));
     }

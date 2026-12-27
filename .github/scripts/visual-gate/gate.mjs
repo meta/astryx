@@ -601,6 +601,7 @@ async function check() {
       currentManifest: manifest,
       diffDir: path.join(reportDir, 'diff'),
       threshold: config.threshold,
+      storyThresholds: config.storyThresholds,
       maxDiffPixels: config.maxDiffPixels,
       concurrency: config.compareConcurrency,
       failures,
@@ -618,6 +619,7 @@ async function check() {
       currentManifest: manifest,
       diffDir: path.join(reportDir, 'diff'),
       threshold: config.threshold,
+      storyThresholds: config.storyThresholds,
       maxDiffPixels: config.maxDiffPixels,
       concurrency: config.compareConcurrency,
     });

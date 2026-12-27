@@ -49,6 +49,7 @@ import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
@@ -407,7 +408,7 @@ export function Link({
     use(TextClampContext) && display === 'inline' && maxLines === 0;
 
   // The reflected theme attributes win over a caller's same-named `data-*`, so
-  // theme targeting always sees the real value (public-component-api INV5).
+  // theme targeting always sees the real value.
   const reflectedAttributes = themeDataAttributes({color});
   // For a color the root paints, the label inherits it, so the label, the
   // underline, and the icon keep one color at rest and on hover, whatever a
@@ -439,6 +440,13 @@ export function Link({
         </>
       )}
     </>
+  );
+  // Every Link renders a control (an anchor or a button), so content inside it
+  // is inside that control.
+  const hostedContent = (
+    <InteractiveHostContext value={true}>
+      {sharedContent}
+    </InteractiveHostContext>
   );
 
   let linkElement: React.ReactElement;
@@ -472,7 +480,7 @@ export function Link({
         {...props}
         {...reflectedAttributes}
         {...(isDisabled ? disabledButtonProps(props.onKeyDown) : null)}>
-        {sharedContent}
+        {hostedContent}
       </button>
     );
   } else if (isDisabled) {
@@ -505,7 +513,7 @@ export function Link({
         tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
-        {sharedContent}
+        {hostedContent}
       </a>
     );
   } else {
@@ -538,7 +546,7 @@ export function Link({
         )}
         {...props}
         {...reflectedAttributes}>
-        {sharedContent}
+        {hostedContent}
       </LinkComponent>
     );
   }

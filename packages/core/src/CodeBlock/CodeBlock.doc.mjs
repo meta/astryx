@@ -157,7 +157,7 @@ export const docs = {
       name: 'isCollapsible',
       type: 'boolean',
       description:
-        'Allow collapsing the code body into just the header bar. Starts expanded; a visible header becomes clickable when the code exceeds collapsibleThreshold lines. Headerless blocks never collapse, and removing the header expands a previously collapsed block.',
+        'Allow collapsing the code body into just the header bar. Starts expanded; a visible header becomes clickable when the code has at least collapsibleThreshold lines. Headerless blocks never collapse, and removing the header expands a previously collapsed block.',
       default: 'false',
     },
     {
@@ -298,7 +298,7 @@ export const docs = {
         name: 'Line Numbers',
         required: false,
         description:
-          'Numbered gutter along the left edge. Enable with hasLineNumbers.',
+          'Numbered gutter on the inline-start edge: left in left-to-right pages, right in right-to-left pages. Enable with hasLineNumbers.',
       },
       {
         name: 'Code Body',

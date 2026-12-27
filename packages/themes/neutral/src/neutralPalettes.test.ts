@@ -25,6 +25,8 @@ describe('neutral palette artifact', () => {
       'blue',
       'purple',
       'pink',
+      'brown',
+      'indigo',
     ]);
 
     for (const familyName of [
@@ -38,6 +40,8 @@ describe('neutral palette artifact', () => {
       'blue',
       'purple',
       'pink',
+      'brown',
+      'indigo',
     ] as const) {
       const family = neutralPalettes[familyName];
       for (const stop of neutralPaletteStops) {

@@ -7,7 +7,8 @@
  *   about equal running time, from the per-file times a CI run recorded
  *   (spec:AST-030 FR13).
  * @input `select`: the listed spec files, the changed files, the shared-code
- *   pattern and the suite's own path filters. `select-chromium`: the listed
+ *   pattern, the suite's own path filters and, for a motion change, a source
+ *   tree for the import graph. `select-chromium`: the listed
  *   files, the changed files, the lane's scope, the classifier's full-suite
  *   decision, a source tree for the import graph and the selection file. `legs`: the suite's times key,
  *   its path filters, the changed files, a leg's setup time and time limit. `plan`: the suite's times key, its
@@ -39,6 +40,7 @@ import {
   componentFolderOf,
   importerGraph,
   isComponentPath,
+  isRenderedSource,
   listedFiles,
   proofImporters,
   renderingFolders,
@@ -185,8 +187,9 @@ export function estimateSeconds(
 }
 
 /**
- * Reads a spec's test count from the repository at `source`'s HEAD. A spec
- * that cannot be read stops the leg: one leg guessing while another reads
+ * Reads a spec's test count from the checkout at `source`. The scope checkout
+ * holds every interaction spec, so a read never fetches over the network. A
+ * spec that cannot be read stops the leg: one leg guessing while another reads
  * would count different legs and leave a share of the proofs to no leg.
  */
 export function testsReader(source) {
@@ -194,13 +197,10 @@ export function testsReader(source) {
     if (!source) return 0;
     let text;
     try {
-      text = execFileSync('git', ['-C', source, 'show', `HEAD:${file}`], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
+      text = fs.readFileSync(path.join(source, file), 'utf8');
     } catch (error) {
       throw new Error(
-        `cannot read ${file} from ${source} to count its tests: ${String(error.stderr ?? error.message).trim()}`,
+        `cannot read ${file} from ${source} to count its tests: ${error.message}`,
       );
     }
     return countTests(text);
@@ -337,20 +337,50 @@ export function folderSpecs(listed, changed) {
     .sort();
 }
 
+/** Core's shared motion code, outside its tests. */
+const MOTION_SOURCE = /^packages\/core\/src\/motion\/(?!(?:.*\/)?__tests__\/)/;
+
+/**
+ * The interaction specs of each component whose own code reaches a changed
+ * motion file, directly or through shared hooks and utils. A component that
+ * only renders such a component does not count.
+ * @param {{listed: string[], changed: string[], importers: Map<string, Set<string>>}} options
+ */
+export function motionSpecs({listed, changed, importers}) {
+  const seeds = changed.filter(
+    file => MOTION_SOURCE.test(file) && isRenderedSource(file),
+  );
+  if (seeds.length === 0) return [];
+  const folders = new Set(
+    renderingFolders(importers, [], seeds)
+      .filter(({depth}) => depth === 1)
+      .map(({folder}) => folder),
+  );
+  return listed
+    .filter(
+      file => isInteractionSpec(file) && folders.has(componentFolderOf(file)),
+    )
+    .sort();
+}
+
 /**
  * What a WebKit run covers for a change. The suite's own path filters run
  * when the change touches shared code (`shared`); every interaction spec the
  * change edits runs; and so does every spec in a folder whose code it changes.
+ * With the import graph, a motion change also runs the specs of the
+ * components whose code reaches it (`motionSpecs`).
  * An unknown change (no file list) runs the suite's own filters only.
- * @param {{listed: string[], changed: string[] | null, shared: RegExp, filters: string[]}} options
+ * @param {{listed: string[], changed: string[] | null, shared: RegExp, filters: string[], importers?: Map<string, Set<string>> | null}} options
  */
-export function selectProofs({listed, changed, shared, filters}) {
+export function selectProofs({listed, changed, shared, filters, importers}) {
   if (changed == null) return [...filters];
   const out = new Set();
   if (changed.some(file => shared.test(file)))
     for (const filter of filters) out.add(filter);
   for (const file of changed) if (isInteractionSpec(file)) out.add(file);
   for (const file of folderSpecs(listed, changed)) out.add(file);
+  if (importers)
+    for (const file of motionSpecs({listed, changed, importers})) out.add(file);
   return [...out];
 }
 
@@ -685,7 +715,7 @@ function legs(args) {
   };
   if (!key || !Number.isInteger(leg) || leg < 1)
     throw new Error(
-      'usage: legs --key <times key> --leg <i> --listed <file> [--source <git dir>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
+      'usage: legs --key <times key> --leg <i> --listed <file> [--source <checkout folder>] [--tests-out <file>] --setup-seconds <s> --max-seconds <s> --max-legs <n> [--fallback-key <times key>] [--durations <file>] [--changed <file>] [-- <filters...>]',
     );
   const specs = file =>
     fs.readFileSync(file, 'utf8').split('\n').filter(isInteractionSpec);
@@ -750,7 +780,7 @@ function select(args) {
   const pattern = option(own, '--shared');
   if (!listedFile || !pattern || filters.length === 0)
     throw new Error(
-      'usage: select --listed <file> --shared <pattern> [--changed <file>] -- <filters...>',
+      'usage: select --listed <file> --shared <pattern> [--changed <file>] [--root <dir>] -- <filters...>',
     );
   const lines = file =>
     fs.readFileSync(file, 'utf8').split('\n').filter(Boolean);
@@ -764,11 +794,28 @@ function select(args) {
     console.error(
       "::warning title=Changed specs not planned::The scope step could not list the changed files, so only this lane's own paths run here.",
     );
+  const listed = lines(listedFile);
+  const root = option(own, '--root');
+  let importers = null;
+  if (root && changed?.some(file => MOTION_SOURCE.test(file))) {
+    try {
+      importers = importerGraph(root);
+    } catch (error) {
+      console.error(`The import graph could not be computed: ${error.message}`);
+    }
+    if (importers == null || importers.size === 0) {
+      importers = null;
+      console.error(
+        "::warning title=Motion specs not planned::The import graph could not be read, so a motion change runs only this lane's own paths here.",
+      );
+    }
+  }
   const selected = selectProofs({
-    listed: lines(listedFile),
+    listed,
     changed,
     shared: new RegExp(pattern),
     filters,
+    importers,
   });
   for (const line of selected) console.log(line);
 }
@@ -892,7 +939,8 @@ function record(args) {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const [command, ...args] = process.argv.slice(2);
   try {

@@ -72,6 +72,15 @@ export const docs = {
         },
       ],
     },
+    {
+      name: "LayerDepthProvider",
+      displayName: "Layer Depth Provider",
+      description:
+        "Wraps the content of a custom layer so a layer opened inside it counts as nested: the shared dismissal stack then closes the inner layer first. It renders no element and adds one to the ambient depth.",
+      props: [
+        {name: "children", type: "ReactNode", description: "The layer content.", required: true},
+      ],
+    },
   ],
 };
 
@@ -79,8 +88,13 @@ export const docs = {
 export const docsDense = {
   usage: {
     description:
-      'App-level provider for overlay systems. Use LayerProvider at app root for toast/layer config; use Popover/HoverCard/Tooltip for most overlay UI. Layer content uses theme body defaults and exits ancestor surface/group membership; establish intentional groups and complete required providers inside it. The application subtree is unchanged.',
+      'App-level provider for overlay systems. Use LayerProvider at app root for toast/layer config; use Popover/HoverCard/Tooltip for most overlay UI. Layer content uses theme body defaults and exits ancestor surface/group membership; establish intentional groups and complete required providers inside it. The application subtree is unchanged. Every anchored layer keeps a viewport gutter (max of spacing-4 and the safe-area inset) and is capped to the viewport; it flips, then slides into view. LayerProvider inset (blockStart/blockEnd/inlineStart/inlineEnd, default 0) adds to each edge\u2019s gutter and moves the toast viewport; it is app config, not a theme value.',
     bestPractices: [
+      {
+        guidance: true,
+        description:
+          'Declare a persistent bar floating over the viewport once, as inset on LayerProvider; anchored layers and toasts stay clear of it.',
+      },
       {
         guidance: true,
         description:
@@ -107,6 +121,14 @@ export const docsDense = {
         toast: 'toast viewport config: position, maxVisible, inset',
         inset:
           'persistent bar over a viewport edge, declared once for layers and toasts',
+      },
+    },
+    {
+      name: 'LayerDepthProvider',
+      description:
+        "wraps a custom layer's content so a layer opened inside counts as nested (the dismissal stack closes the inner one first); no element, adds one to the ambient depth",
+      propDescriptions: {
+        children: 'the layer content',
       },
     },
   ],

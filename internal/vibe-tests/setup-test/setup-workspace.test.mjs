@@ -94,8 +94,7 @@ function noProxyList() {
 
 function pnpmEnv(registry) {
   const noProxy = noProxyList();
-  return {
-    ...process.env,
+  const own = {
     CI: 'true',
     // A proxy in the environment must not carry the local registry's requests.
     no_proxy: noProxy,
@@ -108,6 +107,13 @@ function pnpmEnv(registry) {
       ? {npm_config_store_dir: storeDir, pnpm_config_store_dir: storeDir}
       : {}),
   };
+  // pnpm reads a PNPM_CONFIG_ name before its lower-case spelling, so the
+  // environment's own spelling of a name set here, in any case, is dropped.
+  const names = new Set(Object.keys(own).map(name => name.toLowerCase()));
+  const inherited = Object.entries(process.env).filter(
+    ([name]) => !names.has(name.toLowerCase()),
+  );
+  return {...Object.fromEntries(inherited), ...own};
 }
 
 function pnpm(args, cwd) {
@@ -561,6 +567,30 @@ describeWithPnpm('a copy that is not a copy is caught', () => {
       /shares an inode with the sandbox/,
     );
   }, 120_000);
+});
+
+describeWithPnpm('the pnpm these cases run', () => {
+  it('keeps its own registry when the environment names another in upper case', () => {
+    const saved = {
+      NPM_CONFIG_REGISTRY: process.env.NPM_CONFIG_REGISTRY,
+      PNPM_CONFIG_REGISTRY: process.env.PNPM_CONFIG_REGISTRY,
+    };
+    process.env.NPM_CONFIG_REGISTRY = 'http://127.0.0.1:1/';
+    process.env.PNPM_CONFIG_REGISTRY = 'http://127.0.0.1:1/';
+    try {
+      const result = pnpm(
+        ['config', 'get', 'registry'],
+        temporary('setup-workspace-config-'),
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout.trim()).toBe(OFFLINE_REGISTRY);
+    } finally {
+      for (const [name, value] of Object.entries(saved)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
 });
 
 /**

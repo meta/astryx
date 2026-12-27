@@ -21,7 +21,7 @@ export const docs = {
     ],
     anatomy: [
       {name: 'Avatar children', required: true, description: 'Avatar elements that form the overlapping row. Each can have its own props.'},
-      {name: 'Overflow indicator', required: false, description: 'A "+N" circle at the end showing hidden count, or a custom AvatarGroupOverflow slot.'},
+      {name: 'Overflow indicator', required: false, description: 'An AvatarGroupOverflow child placed last. AvatarGroup adds none itself: the overflow shows "+N" from its count prop, or your own content.'},
     ],
   },
   theming: {

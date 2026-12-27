@@ -32,15 +32,7 @@
  * - /packages/cli/assets/templates/blocks/components/Item/ (showcase blocks)
  */
 
-import {
-  lazy,
-  Suspense,
-  use,
-  useCallback,
-  useId,
-  useRef,
-  type ReactNode,
-} from 'react';
+import {use, useCallback, useId, useRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {
   colorVars,
@@ -52,6 +44,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {isRenderable} from '../utils/isRenderable';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {mergeProps} from '../utils/mergeProps';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {useFocusAcrossSwap} from '../utils/useFocusAcrossSwap';
@@ -65,8 +58,13 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {computeTargetAndRel} from '../Link/computeTargetAndRel';
 import {useLinkComponent} from '../Link/useLinkComponent';
 import {
+  InteractiveHostContext,
+  useIsInsideInteractiveHost,
+} from '../internal/interactiveHost';
+import {
   cancelNestedPress,
   delegatePressToRow,
+  INTERACTIVE_ROLES,
   pressBelongsToControl,
   PRESSABLE_CONTAINER_ATTRIBUTE,
   useClickableContainerProxy,
@@ -77,11 +75,13 @@ import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   focusOwnerGroupProps,
   focusOwnerProps,
+  focusVisibleOrWithinOwner,
   focusWithinOwner,
 } from '../privateAttributes/focusOwner.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {rowPressLayerStyles} from '../privateAttributes/press.stylex';
-import {isCoarsePointer} from '../utils/coarsePointer';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {disabledInteractionProps} from '../utils/disabledInteraction';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
@@ -99,7 +99,7 @@ import {swipeHostStyles} from '../Swipe/swipeHost.stylex';
 // panels the first time a row has them. While the chunk loads the row is
 // already painted and at rest. The panels show nothing at rest, so nothing
 // appears or moves when the layer mounts.
-const DeprecatedSwipeLayer = lazy(
+const DeprecatedSwipeLayer = lazySurface(
   async () => import('../Swipe/SwipeActionsLayer'),
 );
 
@@ -295,7 +295,8 @@ export interface ItemProps extends BaseProps<HTMLElement> {
    * (a menu or a button in `endContent`). An open row closes on a touch tap on
    * its own content, which activates nothing and paints no press. It also
    * closes on a press elsewhere, when the list or page scrolls with focus
-   * outside it, and on Escape.
+   * outside it, and on Escape while focus is inside the open row. A finger
+   * swipe does not move focus into the row.
    *
    * Available on a row whose role permits interactive descendants — a
    * `listitem`, a row with no role — and not served on one whose role forbids
@@ -362,9 +363,7 @@ const SWIPE_ROLES = new Set(['listitem']);
  * role at all. A root that is itself a link is not served, nor is a role that
  * forbids interactive descendants. A disabled row, a row with no entry on
  * either side, and the enlarged target of a nested control are not served
- * either. `swipe` wins over the deprecated `swipeActions`. Internal: under a
- * finger, List/ListItem.tsx raises such a row, so its touch band stays above
- * the rows after it.
+ * either. `swipe` wins over the deprecated `swipeActions`.
  */
 export function servesSwipeActions({
   swipe,
@@ -401,6 +400,17 @@ export function servesSwipeActions({
     (role == null || SWIPE_ROLES.has(role))
   );
 }
+
+/**
+ * Row roles that make the whole row one control: the shared interactive roles,
+ * plus a tree item and a grid cell, which a row can be and which hold focus as
+ * one control.
+ */
+const ITEM_HOST_ROLES: ReadonlySet<string> = new Set([
+  ...INTERACTIVE_ROLES,
+  'treeitem',
+  'gridcell',
+]);
 
 // =============================================================================
 // Styles
@@ -496,6 +506,13 @@ const styles = stylex.create({
   },
   disabledContent: {
     opacity: 0.5,
+  },
+  // App CSS can make the button or link taller than its content. Then center
+  // the text, so it stays level with a centered icon. A `start` or
+  // `first-line` row keeps its text at the top. An inline row with a
+  // description is a flex row that already centers its text.
+  centeredAction: {
+    justifyContent: 'center',
   },
   invisibleButton: {
     cursor: {
@@ -719,6 +736,10 @@ export function Item({
   // card still treats it as part of its own surface.
   const hasOwnAction =
     (onClick != null || href != null) && !hasParentRole && !isLinkRoot;
+  // The whole row is one control when its root is a link or carries an
+  // interactive role, so content anywhere in it is inside that control.
+  const isHostRoot = isLinkRoot || (role != null && ITEM_HOST_ROLES.has(role));
+  const isInsideHost = useIsInsideInteractiveHost();
   const pressOnRow = (event: React.PointerEvent<HTMLElement>) =>
     cancelNestedPress(
       event,
@@ -774,12 +795,18 @@ export function Item({
     swipe != null && (swipeActions != null || swipeBehavior != null),
   );
   const linkRootProps = isLinkRoot
-    ? {
-        // A disabled row keeps its place in the tree but goes nowhere.
-        href: isDisabled ? undefined : href,
-        target: isDisabled ? undefined : target,
-        rel: isDisabled ? undefined : rel,
-      }
+    ? isDisabled
+      ? {
+          // A disabled row keeps its place in the tree but goes nowhere. An
+          // anchor with no href leaves the tab order. The row keeps the link's
+          // tab stop, so a keyboard still reaches it. A caller's tabIndex
+          // still decides the order.
+          href: undefined,
+          target: undefined,
+          rel: undefined,
+          tabIndex: restProps.tabIndex ?? 0,
+        }
+      : {href, target, rel}
     : null;
   // aria-selected is only valid on selectable roles (option, tab, treeitem,
   // grid cells). On the default div/li root the attribute is invalid ARIA
@@ -924,20 +951,10 @@ export function Item({
       return;
     }
     if (isLinkRow) {
-      // Under a coarse primary pointer, a tap in the row's padding or band
-      // follows its link, with the click's modifier keys. The primary pointer
-      // decides, as it decides the band, not the pointer that made the click.
-      const row = e.currentTarget as HTMLElement;
-      const box = row.getBoundingClientRect();
-      const isInBand =
-        e.clientX < box.left ||
-        e.clientX > box.right ||
-        e.clientY < box.top ||
-        e.clientY > box.bottom;
-      if (
-        e.detail > 0 &&
-        (isInBand || isCoarsePointer(row.ownerDocument.defaultView))
-      ) {
+      // Any pointer's click on the row follows the link, with its modifier
+      // keys. This covers the padding, the end content and a coarse pointer's
+      // touch band. A click with no pointer (detail 0) does not follow.
+      if (e.detail > 0) {
         containerOnClick(e as React.MouseEvent<HTMLElement>);
       }
       return;
@@ -986,10 +1003,13 @@ export function Item({
           {...focusOwnerProps}
           {...stylex.props(
             styles.invisibleAnchor,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </RowAnchor>
       ) : onClick != null ? (
         <button
@@ -1002,12 +1022,16 @@ export function Item({
             ? disabledInteractionProps<HTMLButtonElement>()
             : null)}
           {...focusOwnerProps}
+          {...pressOwnActionProps}
           {...stylex.props(
             styles.invisibleButton,
+            align === 'center' && !isInline && styles.centeredAction,
             isInline && styles.inlineContent,
             isDisabled && styles.disabledContent,
           )}>
-          {labelAndDescription}
+          <InteractiveHostContext value={true}>
+            {labelAndDescription}
+          </InteractiveHostContext>
         </button>
       ) : (
         <span
@@ -1024,6 +1048,7 @@ export function Item({
         <span
           {...stylex.props(
             styles.endContent,
+            touchHitAreaStyles.rowEnd,
             align === 'first-line' && styles.firstLineSlot,
             isDisabled && styles.disabledContent,
           )}>
@@ -1042,7 +1067,9 @@ export function Item({
   const primaryOnClick = isDelegate
     ? containerOnClick
     : hasParentRole
-      ? onClick
+      ? isDisabled
+        ? undefined
+        : onClick
       : isInteractive
         ? handleContainerClick
         : undefined;
@@ -1057,6 +1084,37 @@ export function Item({
         }
       : undefined;
 
+  // Provide the signal only where the row starts a control. A deep tree of
+  // plain rows, such as nested Markdown lists, then adds no render layer.
+  const providesHost = isHostRoot && !isInsideHost;
+  const rowContent = (
+    <ItemTrailingContext value={null}>
+      <ItemDescriptionContext
+        value={hasRenderableDescription ? descriptionID : null}>
+        <ItemLabelContext value={publishedLabelID}>
+          <ItemLabelNeededContext value={false}>
+            <ItemListRowContext value={false}>
+              {isRenderable(marker) && marker}
+              {isRenderable(marker) && columnMarker === marker ? (
+                <span
+                  // The row's own button or link sits in this cell, so the
+                  // row's ring reaches it here.
+                  {...focusOwnerGroupProps}
+                  {...stylex.props(
+                    styles.markerContent,
+                    align === 'first-line' && styles.markerContentFirstLine,
+                  )}>
+                  {content}
+                </span>
+              ) : (
+                content
+              )}
+            </ItemListRowContext>
+          </ItemLabelNeededContext>
+        </ItemLabelContext>
+      </ItemDescriptionContext>
+    </ItemTrailingContext>
+  );
   return (
     <Component
       ref={rootRef as React.Ref<never>}
@@ -1080,9 +1138,11 @@ export function Item({
               ),
             }
           : null)}
-      // Only a delegate row is a pressable container. So a mouse click in a
-      // link row's padding still reaches a clickable container around it.
-      {...(isDelegate ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'} : undefined)}
+      // A delegate row and a List link row are pressable containers. A click
+      // on either is the row's, not a clickable container's around it.
+      {...(isDelegate || isLinkRow
+        ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}
+        : undefined)}
       aria-selected={(allowsAriaSelected && isSelected) || undefined}
       // aria-selected is invalid on roles that don't permit it (listitem, a
       // bare div, etc.). For those, convey selection via aria-current — valid
@@ -1101,9 +1161,16 @@ export function Item({
           disabled: isDisabled ? 'disabled' : null,
         }),
         // The row rings only for its own button or link. In delegation mode it
-        // rings for the nested control. Other controls ring themselves.
+        // rings for the nested control. A link root without a parent role is
+        // the row's own link, so it also rings while it has focus, enabled or
+        // disabled. A row with a parent role shows focus through its parent's
+        // highlight. Other controls ring themselves.
         stylex.props(
-          isDelegate ? focusOutlineStyles.focusWithin : focusWithinOwner,
+          isDelegate
+            ? focusOutlineStyles.focusWithin
+            : isLinkRoot && !hasParentRole
+              ? focusVisibleOrWithinOwner
+              : focusWithinOwner,
           styles.root,
           densityStyles[density],
           align === 'start' && styles.alignStart,
@@ -1137,47 +1204,30 @@ export function Item({
         className,
         style,
       )}
-      role={role}
+      // An anchor with no href has no role, so a disabled link root names
+      // itself a link. A caller's role wins.
+      role={role ?? (isLinkRoot && isDisabled ? 'link' : undefined)}
       onClick={primaryOnClick}>
-      <ItemTrailingContext value={null}>
-        <ItemDescriptionContext
-          value={hasRenderableDescription ? descriptionID : null}>
-          <ItemLabelContext value={publishedLabelID}>
-            <ItemLabelNeededContext value={false}>
-              <ItemListRowContext value={false}>
-                {isRenderable(marker) && marker}
-                {isRenderable(marker) && columnMarker === marker ? (
-                  <span
-                    // The row's own button or link sits in this cell, so the
-                    // row's ring reaches it here.
-                    {...focusOwnerGroupProps}
-                    {...stylex.props(
-                      styles.markerContent,
-                      align === 'first-line' && styles.markerContentFirstLine,
-                    )}>
-                    {content}
-                  </span>
-                ) : (
-                  content
-                )}
-              </ItemListRowContext>
-            </ItemLabelNeededContext>
-          </ItemLabelContext>
-        </ItemDescriptionContext>
-      </ItemTrailingContext>
+      {providesHost ? (
+        <InteractiveHostContext value={true}>
+          {rowContent}
+        </InteractiveHostContext>
+      ) : (
+        rowContent
+      )}
       {/* The panels: out-of-flow children of this root, so the row gains no
-          element. Suspense and lazy add none either, and the fallback is
+          element. The lazy boundary adds none either, and its fallback is
           nothing; at rest a panel shows nothing. */}
       {swipeAttachment?.layer}
       {hasDeprecatedSwipe && (
-        <Suspense fallback={null}>
+        <LazySurfaceBoundary>
           <DeprecatedSwipeLayer
             onBridge={setSwipeBridge}
             leading={deprecatedLeading}
             trailing={deprecatedTrailing}
             behavior={swipeBehavior ?? 'reveal'}
           />
-        </Suspense>
+        </LazySurfaceBoundary>
       )}
     </Component>
   );

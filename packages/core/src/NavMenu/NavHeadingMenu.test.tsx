@@ -937,3 +937,22 @@ describe('NavHeadingMenu record contract', () => {
     expect(items[1]).toHaveFocus();
   });
 });
+
+describe('NavHeadingMenu held key', () => {
+  it("a held key's auto-repeat does not activate the focused item", () => {
+    const onClick = vi.fn();
+    render(
+      <NavHeadingMenu>
+        <NavHeadingMenuItem label="Docs" onClick={onClick} />
+        <NavHeadingMenuItem label="Status" onClick={vi.fn()} />
+      </NavHeadingMenu>,
+    );
+    const first = screen.getByRole('menuitem', {name: 'Docs'});
+    first.focus();
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyDown(first, {key: ' ', repeat: true});
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});

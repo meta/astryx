@@ -19,7 +19,7 @@ import {renderIconSlot, type IconType} from '../Icon';
 import {Item} from '../Item';
 import {useSelectorRowLayout} from './SelectorRowLayoutContext';
 import type {BaseProps} from '../BaseProps';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 
 const embeddedStyles = stylex.create({

@@ -547,6 +547,61 @@ describe('useLayerKeyboardClearance', () => {
     }
   });
 
+  it('caps a layer above the keyboard of a panned page, where the keyboard\u2019s top has moved down by the pan', () => {
+    // A phone on its side with the keyboard up: the browser has panned the
+    // visual viewport down the page to keep the field in view. The layout
+    // viewport and the keyboard's height are as before; the keyboard's top is
+    // `pan` px further down the layout viewport.
+    const pan = 100;
+    const saved = (['innerWidth', 'visualViewport'] as const).map(
+      key => [key, Object.getOwnPropertyDescriptor(window, key)] as const,
+    );
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 402,
+    });
+    const viewport = {
+      width: 402,
+      height: VIEWPORT - COVER,
+      offsetTop: pan,
+      scale: 1,
+    };
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      value: viewport,
+    });
+    try {
+      const {container, unmount} = render(<Harness />);
+      guide.emit({kind: 'change', from: 0, to: COVER, animated: false});
+      expect(capOf(container)).toBe(
+        `${VIEWPORT + pan - COVER - 10 - BOX.top}px`,
+      );
+      unmount();
+      // A pinch-zoomed page counts no pan.
+      viewport.scale = 1.5;
+      viewport.width = 402 / 1.5;
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 402 / 1.5,
+      });
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        value: VIEWPORT / 1.5,
+      });
+      const zoomed = render(<Harness />);
+      guide.emit({kind: 'change', from: 0, to: COVER, animated: false});
+      expect(capOf(zoomed.container)).toBe(CAPPED);
+    } finally {
+      for (const [key, descriptor] of saved) {
+        if (descriptor == null) {
+          Reflect.deleteProperty(window, key);
+        } else {
+          Object.defineProperty(window, key, descriptor);
+        }
+      }
+    }
+  });
+
   it('leaves a layer clear of the keyboard as it is', () => {
     const {container} = render(<Harness box={{top: 68, bottom: 300}} />);
     guide.emit({kind: 'show', from: 0, to: COVER});

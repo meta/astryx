@@ -23,7 +23,10 @@
  */
 
 import type {DefinedTheme, TokenName} from './defineTheme';
-import {generatedScopedStatusRoleDefaults} from './statusRoleDefaults';
+import {
+  authoredTokenText,
+  generatedScopedStatusRoleDefaults,
+} from './statusRoleDefaults';
 import {tokenDefaults} from './tokenDefaults';
 import {resolveTokenReferences} from './tokenReferences';
 import {
@@ -85,6 +88,9 @@ export const tokenVars: Record<TokenName, string> = Object.fromEntries(
  * `var(--color-accent)`. This mirrors the token resolution used by
  * `useTheme()` but does not need React context or media queries.
  *
+ * A theme's `localTokens` resolve the references that use them, but the
+ * result leaves them out.
+ *
  * Pass `theme` as null/undefined to resolve defaults only.
  */
 export function resolveThemeTokens(
@@ -123,9 +129,15 @@ export function resolveThemeTokens(
     resolved[key] = resolveXDSTokenValue(value, mode);
   }
 
+  // A control edge the resolved theme replaced, such as a base theme's edge
+  // that a color seed regenerated, no longer applies.
   if (theme.__inputTokens) {
     for (const [key, value] of Object.entries(theme.__inputTokens)) {
-      if (value !== undefined) {
+      if (
+        value !== undefined &&
+        (key !== '--color-border-control' ||
+          theme.tokens[key] === authoredTokenText(value))
+      ) {
         resolved[key] = resolveXDSTokenValue(value, mode);
       }
     }

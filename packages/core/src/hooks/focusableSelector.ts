@@ -4,7 +4,7 @@
  * @file focusableSelector.ts
  * @input None (a plain CSS selector string constant)
  * @output Exports FOCUSABLE_SELECTOR, isDisabledWithin, preferTabStops,
- *   isVisiblyFocusable, getFocusableElements, notePopoverSource,
+ *   isVisiblyFocusable, isRendered, getFocusableElements, notePopoverSource,
  *   popoverSourceOptions, readsPopoverSource, inTabOrder and
  *   isTabStop
  * @position Internal utility; the canonical CSS selector for focusable
@@ -14,7 +14,11 @@
  *   public barrel — internal implementation detail.
  */
 
-import {isDialogShown, isDisplayedWhileClosed} from '../utils/nodeType';
+import {
+  isDialogShown,
+  isDisplayedWhileClosed,
+  isElement,
+} from '../utils/nodeType';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
@@ -51,7 +55,14 @@ export function isDisabledWithin(
  * or link, so callers that walk Tab stops filter with this.
  */
 export function isTabStop(element: Element): boolean {
-  const value = element.getAttribute('tabindex');
+  return isTabStopValue(element.getAttribute('tabindex'));
+}
+
+/**
+ * Whether a `tabindex` value, or none, keeps an element in the Tab order: a
+ * value that is not a number counts, as the browser does. Internal.
+ */
+export function isTabStopValue(value: string | null): boolean {
   return value == null || !(Number.parseInt(value, 10) < 0);
 }
 
@@ -76,7 +87,8 @@ export function preferTabStops<T extends Element>(
 
 /**
  * Whether an element is currently perceivable/focusable — excludes ones hidden
- * via `display:none`/`visibility:hidden` or inside an `inert`/`hidden` subtree,
+ * via `display:none` (its own or an ancestor's)/`visibility:hidden`, ones a
+ * disabled fieldset disables, or ones inside an `inert`/`hidden` subtree,
  * which the browser skips for Tab, and ones inside an `aria-hidden="true"`
  * subtree, which sighted-keyboard users could Tab to while AT skips them
  * (WCAG 4.1.2 — focusable content must be exposed to assistive tech).
@@ -103,15 +115,110 @@ export function isVisiblyFocusable(el: HTMLElement): boolean {
   if (el.closest('[aria-hidden="true"]')) {
     return false;
   }
-  // offsetParent is null for display:none (and fixed elements); pair with a
-  // visibility check via getComputedStyle when available.
-  if (typeof window !== 'undefined' && window.getComputedStyle) {
-    const style = window.getComputedStyle(el);
-    if (style.visibility === 'hidden' || style.display === 'none') {
+  // An enclosing `<fieldset disabled>` disables a control without a
+  // `disabled` attribute of its own, so FOCUSABLE_SELECTOR does not see it.
+  if (el.matches(':disabled')) {
+    return false;
+  }
+  return isRendered(el);
+}
+
+/**
+ * Whether the browser renders `element`: neither it nor an ancestor has
+ * `display: none`, and it is not `visibility: hidden` or `collapse`.
+ */
+export function isRendered(element: Element): boolean {
+  const checkVisibility = (
+    element as Element & {
+      checkVisibility?: (options?: {visibilityProperty?: boolean}) => boolean;
+    }
+  ).checkVisibility;
+  const view = element.ownerDocument.defaultView;
+  if (typeof checkVisibility === 'function') {
+    // Chrome and Edge before 121 ignore `visibilityProperty`, so the
+    // element's own visibility is read too.
+    return (
+      checkVisibility.call(element, {visibilityProperty: true}) &&
+      !isInvisible(view?.getComputedStyle(element))
+    );
+  }
+  for (
+    let current: Element | null = element;
+    current != null;
+    current = current.parentElement
+  ) {
+    const style = view?.getComputedStyle(current);
+    if (
+      style?.display === 'none' &&
+      (current === element || !isShownWithoutComputedDisplay(current))
+    ) {
+      return false;
+    }
+    // `visibility` inherits, so the element's own value covers its ancestors.
+    if (current === element && isInvisible(style)) {
       return false;
     }
   }
   return true;
+}
+
+function isInvisible(style: CSSStyleDeclaration | undefined): boolean {
+  return style?.visibility === 'hidden' || style?.visibility === 'collapse';
+}
+
+/**
+ * Whether an ancestor that computes `display: none` still shows its content.
+ * This read applies only without `checkVisibility()`. An engine that lays
+ * out pages computes `display` from a popover's or dialog's open state, so
+ * there `display: none` always hides. jsdom does no layout. It computes
+ * `display: none` for an open popover and for every closed dialog, even one
+ * that a test gives a box. There a popover counts as shown, and a dialog
+ * counts as shown when it is open or has a box.
+ */
+function isShownWithoutComputedDisplay(element: Element): boolean {
+  if (hasLayout(element.ownerDocument)) {
+    return false;
+  }
+  if (element.hasAttribute('popover')) {
+    return true;
+  }
+  if (element.tagName !== 'DIALOG') {
+    return false;
+  }
+  const dialog = element as HTMLDialogElement;
+  return isDialogShown(dialog) || isDisplayedWhileClosed(dialog);
+}
+
+/** Whether the engine lays out `doc`: its root element has a box. */
+function hasLayout(doc: Document): boolean {
+  return doc.documentElement.getClientRects().length > 0;
+}
+
+/**
+ * Whether a `display: none` ancestor inside `container` (the container
+ * included) hides the element, such as a wrapper hidden at some widths.
+ * `parentOf` names each ancestor: the parent node by default, or the flat-tree
+ * parent for a caller that reaches controls in shadow roots. The page's own
+ * menus pay for no flat-tree walk. `isVisiblyFocusable` reads only the
+ * element's own display, because a focus return reads it too. Internal.
+ */
+export function isInsideHiddenWrapper(
+  element: HTMLElement,
+  container: HTMLElement,
+  parentOf: (node: Node) => Node | null = node => node.parentNode,
+): boolean {
+  if (typeof window === 'undefined' || !window.getComputedStyle) {
+    return false;
+  }
+  for (let node = parentOf(element); node != null; node = parentOf(node)) {
+    if (isElement(node) && window.getComputedStyle(node).display === 'none') {
+      return true;
+    }
+    if (node === container) {
+      break;
+    }
+  }
+  return false;
 }
 
 /**

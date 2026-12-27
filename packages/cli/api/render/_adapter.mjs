@@ -154,11 +154,10 @@ function confined(file, cwd, what, fix = 'Write inside the folder you run the co
     return assertWithin(file, cwd, {allowAbsolute: true, label: what});
   } catch (e) {
     if (e instanceof PathSafetyError) {
-      throw new AstryxError(
-        `${what} ${shown(cwd, file)} is outside the current folder; nothing was written. ${fix}`,
-        [],
-        ERROR_CODES.ERR_PATH_TRAVERSAL,
-      );
+      const message = e.unresolvableSymlink
+        ? `${what} ${shown(cwd, file)} could not be checked (${e.reason ?? e.message}); nothing was written.`
+        : `${what} ${shown(cwd, file)} is outside the current folder; nothing was written. ${fix}`;
+      throw new AstryxError(message, [], ERROR_CODES.ERR_PATH_TRAVERSAL);
     }
     throw e;
   }

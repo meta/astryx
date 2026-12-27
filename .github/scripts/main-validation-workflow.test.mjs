@@ -56,7 +56,7 @@ describe('main validation legs', () => {
     });
     // The sparse checkout holds the planner and what it reads.
     const checkout = commit.steps.find(
-      step => step.with?.path === '.ci-admission',
+      step => step.with?.path === '.ci-admission-primary',
     );
     expect(checkout.with['sparse-checkout'].split('\n')).toEqual(
       expect.arrayContaining(['scripts/lib', '.github/scripts/lib']),
@@ -101,9 +101,23 @@ describe('main validation checkouts', () => {
         expect(step['timeout-minutes'], id).toBe(5);
         expect(step['continue-on-error'], id).toBe(true);
       }
-      // The second try checks out the same thing, only after the first failed.
-      expect(again.step.with, id).toEqual(first.step.with);
-      expect(again.index, id).toBe(first.index + 1);
+      // The second try checks out the same thing, only after the first failed,
+      // into its own folder when the first names one.
+      expect(again.step.with, id).toEqual(
+        first.step.with?.path === '.ci-admission-primary'
+          ? {...first.step.with, path: '.ci-admission-retry'}
+          : first.step.with,
+      );
+      // A second try into the first try's folder comes after the step that
+      // clears it; an admission try has a folder of its own and needs none.
+      expect(
+        job.steps.slice(first.index + 1, again.index).map(step => step.name),
+        id,
+      ).toEqual(
+        (again.step.with?.path ?? '.') === (first.step.with?.path ?? '.')
+          ? ["Clear the first try's folder"]
+          : [],
+      );
       expect(String(again.step.if), id).toContain(
         "steps.checkout.outcome != 'success'",
       );

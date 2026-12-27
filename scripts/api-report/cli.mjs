@@ -158,14 +158,24 @@ export const SHARED_INPUTS = [
   'scripts/add-declaration-extensions.mjs',
 ];
 
-/** Whether a package's report inputs are the same at `ref` as at HEAD. */
-function unchangedSince(ref, dir) {
+/**
+ * Whether a package's report inputs (its directory and SHARED_INPUTS) are the
+ * same at `ref` as at `head`. A diff that cannot run counts as a change.
+ * @param {string} ref
+ * @param {string} dir the package directory, relative to the repository root
+ * @param {{head?: string, cwd?: string}} [options]
+ */
+export function inputsUnchanged(
+  ref,
+  dir,
+  {head = 'HEAD', cwd = REPO_ROOT} = {},
+) {
   try {
     execFileSync(
       'git',
-      ['diff', '--quiet', ref, 'HEAD', '--', dir, ...SHARED_INPUTS],
+      ['diff', '--quiet', ref, head, '--', dir, ...SHARED_INPUTS],
       {
-        cwd: REPO_ROOT,
+        cwd,
         stdio: 'ignore',
       },
     );
@@ -173,6 +183,11 @@ function unchangedSince(ref, dir) {
   } catch {
     return false;
   }
+}
+
+/** Whether a package's report inputs are the same at `ref` as at HEAD. */
+function unchangedSince(ref, dir) {
+  return inputsUnchanged(ref, dir);
 }
 
 /**
@@ -330,11 +345,13 @@ async function main() {
 
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().catch(err => {
     console.error(err?.stack ?? err);
-    // In CI `--changes` is evidence (INV24): report the error, never fail the job.
+    // In CI `--changes` reports the error and never fails its step; a missing
+    // api-changes.json then fails breaking-changeset closed.
     process.exit(process.argv.includes('--changes') ? 0 : 1);
   });
 }

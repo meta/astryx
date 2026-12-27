@@ -6,8 +6,10 @@
  * host entry, gives the same exit status, output, and file changes.
  *
  * Each run is a child process with its own copy of the folder, its own home
- * folder, and its own per-user cache. The package registry is unreachable and
- * notices are off, so no run reaches the network. Output is compared once each
+ * folder, and its own per-user cache. The package registry is unreachable,
+ * notices are off, and fetch answers only the pinned blog feed
+ * (door-network.mjs), so no run reaches the network and a blog example reads
+ * the same feed through both doors. Output is compared once each
  * run's own folders read as placeholders. Neither door is given a command
  * name, so FR5's command names are the same through both, and no line FR5 or
  * FR6 lets differ prints.
@@ -30,6 +32,7 @@ const CLI_ROOT = path.resolve(HERE, '..');
 const CORE_ROOT = path.resolve(CLI_ROOT, '../core');
 const BIN = path.join(CLI_ROOT, 'clients', 'cli', 'bin', 'astryx.mjs');
 const HOST_URL = pathToFileURL(path.join(CLI_ROOT, 'host', 'index.mjs')).href;
+const NETWORK_URL = pathToFileURL(path.join(HERE, 'door-network.mjs')).href;
 const COMMANDS = path.join(CLI_ROOT, 'clients', 'cli', 'commands');
 const VERSION = JSON.parse(
   fs.readFileSync(path.join(CLI_ROOT, 'package.json'), 'utf8'),
@@ -163,8 +166,10 @@ async function runThrough(door, argv, setUp) {
   const before = read();
   const args =
     door === 'bin'
-      ? [BIN, ...argv]
+      ? ['--import', NETWORK_URL, BIN, ...argv]
       : [
+          '--import',
+          NETWORK_URL,
           '--input-type=module',
           '-e',
           `import {runHostedCli} from ${JSON.stringify(HOST_URL)};\n` +

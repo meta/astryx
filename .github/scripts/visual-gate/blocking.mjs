@@ -4,7 +4,10 @@
  * @file Decides which of a pull request's changed visual shots block it.
  * @input `--verdict` and `--manifest` (this run), `--base-baseline`,
  *   `--head-baseline` and `--main-baseline` (the merge base's, the head's and
- *   the base branch tip's baseline manifests), `--main-report` (a folder
+ *   the base branch tip's baseline manifests), `--main-history` (a folder of
+ *   the baseline manifests of `main`'s commits after the merge base that
+ *   changed it; an `.unreadable` file in it marks it incomplete),
+ *   `--main-report` (a folder
  *   with `main`'s latest green release `verdict.json` and `manifest.json`;
  *   missing or unreadable reads as no report), `--base-config` (the base's
  *   `visual-gate.config.json`; `prBlocksOwnChanges: true` makes an own change
@@ -38,6 +41,35 @@ const readJson = file => {
     return null;
   }
 };
+
+/**
+ * The base's blocking switch. A config the run could not download or parse
+ * reads as unreadable, with the reason, never as "blocking is off".
+ * @param {string | undefined} file
+ * @returns {{enforced: boolean, unreadable: string | null}}
+ */
+export function readBlockingSwitch(file) {
+  if (!file || !fs.existsSync(file))
+    return {
+      enforced: false,
+      unreadable:
+        "curl failed: the base's visual-gate.config.json could not be downloaded",
+    };
+  const notOneObject = {
+    enforced: false,
+    unreadable:
+      "parse failed: the base's visual-gate.config.json is not one JSON object",
+  };
+  let config;
+  try {
+    config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return notOneObject;
+  }
+  if (config == null || typeof config !== 'object' || Array.isArray(config))
+    return notOneObject;
+  return {enforced: config.prBlocksOwnChanges === true, unreadable: null};
+}
 
 /** @param {string[]} argv @param {NodeJS.ProcessEnv} env */
 export function main(argv = process.argv.slice(2), env = process.env) {
@@ -75,6 +107,18 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const headBaseline = readJson(arg('head-baseline'));
   const manifest = readJson(arg('manifest'));
   const mainBaseline = readJson(arg('main-baseline'));
+  const historyDir = arg('main-history');
+  const mainHistory =
+    historyDir && fs.existsSync(historyDir)
+      ? fs
+          .readdirSync(historyDir)
+          .filter(name => name.endsWith('.json'))
+          .map(name => readJson(path.join(historyDir, name)))
+          .filter(Boolean)
+      : [];
+  const mainHistoryUnreadable = Boolean(
+    historyDir && fs.existsSync(path.join(historyDir, '.unreadable')),
+  );
   const decision = decideBlocking({
     verdict,
     manifest,
@@ -82,6 +126,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     mainReport,
     mainBaseline,
     baseBaseline,
+    mainHistory,
   });
   const failures = readFailures({
     captureOutcome,
@@ -92,8 +137,16 @@ export function main(argv = process.argv.slice(2), env = process.env) {
     baseBaseline,
     mainBaseline,
     mainReport,
+    mainHistoryUnreadable,
   });
-  const enforced = readJson(arg('base-config'))?.prBlocksOwnChanges === true;
+  const {enforced, unreadable: switchUnreadable} = readBlockingSwitch(
+    arg('base-config'),
+  );
+  // The switch is a main-side read: unreadable, the run reports only.
+  if (switchUnreadable)
+    console.log(
+      `::warning title=Visual blocking state unreadable::Blocking state unreadable (${switchUnreadable}); this run reports only.`,
+    );
   const blocks = blocksWith(decision, failures);
   if (failures.main.length && !failures.own.length)
     console.log(
@@ -117,12 +170,13 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   if (out)
     fs.writeFileSync(
       out,
-      `${JSON.stringify({...decision, blocks, reason, failures, enforced}, null, 2)}\n`,
+      `${JSON.stringify({...decision, blocks, reason, failures, enforced, switchUnreadable}, null, 2)}\n`,
     );
   const summary = blockingSummary(decision, {
     enforced,
     baseUnreadable: baseBaseline == null,
     failures,
+    switchUnreadable,
   });
   process.stdout.write(summary);
   const summaryOutput = arg('summary-output');
@@ -130,4 +184,10 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main());
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  process.exit(main());
+}

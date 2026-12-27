@@ -71,8 +71,8 @@
  *   motion, and removes it when the swap ends (`holdLayoutSwap`,
  *   `playLayoutSwap`; `spec:AST-105` FR8). The caller shapes the frames over
  *   the swap's progress and, riding a gliding element, how far it has moved,
- *   so every part keeps to that glide; under Reduce Motion with a coarse
- *   pointer only opacity changes.
+ *   so every part keeps to that glide; under Reduce Motion only opacity
+ *   changes.
  * - FR9's two-state form holds an element's old state as the swap's copy
  *   while its edge rides a gliding element, such as a rail beside its
  *   content (`holdLayoutEdge`, `playLayoutEdge`): the larger state is
@@ -85,8 +85,7 @@
  *   copy (`playLayoutFrames`), such as a surface reaching over a gap a glide
  *   opens, and are released when the motion ends.
  * - Every pointer (`spec:AST-105` FR5). Under Reduce Motion nothing travels
- *   (`design:reduced-motion` DR1–DR3): a cross-fade under a coarse primary
- *   pointer, an immediate change otherwise.
+ *   (`design:reduced-motion` DR1–DR3): a cross-fade on every pointer.
  * - Without a handle nothing happens: the component keeps its jump
  *   (`spec:AST-105` FR2).
  */
@@ -151,13 +150,6 @@ export interface GlideProgress {
   readonly easing: string;
   /** Remaining fraction of the move at `t` ms. */
   remaining(t: number): number;
-}
-
-function matches(element: Element, query: string): boolean {
-  const view = element.ownerDocument.defaultView;
-  return (
-    typeof view?.matchMedia === 'function' && view.matchMedia(query).matches
-  );
 }
 
 /**
@@ -236,9 +228,7 @@ function releaseGlideFor(area: Element): GlideProgress | undefined {
 /** The motion a change in `area` plays now. */
 function layoutMotion(area: Element): LayoutMotion {
   if (reducesMotion(area)) {
-    if (!matches(area, '(pointer: coarse)')) {
-      return {kind: 'instant'};
-    }
+    // Reduce Motion cross-fades on every pointer (design:reduced-motion DR2).
     const [x1, y1, x2, y2] = reducedMotionCrossFade.curve;
     return {
       kind: 'fade',
@@ -253,18 +243,64 @@ function layoutMotion(area: Element): LayoutMotion {
   return progress == null ? {kind: 'instant'} : {kind: 'glide', progress};
 }
 
-/** Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`. */
+/**
+ * Linear keyframes over `durationMs`, one per frame, from `frame(t ms)`, plus
+ * one at each of `extraTimes` inside it.
+ */
 function sampleOver(
   durationMs: number,
   frame: (t: number) => Keyframe,
+  extraTimes: ReadonlyArray<number> = [],
 ): Keyframe[] {
   const count = sampleCount(durationMs);
-  const keyframes: Keyframe[] = [];
+  // A frame sample keeps its exact offset, so the frames match the grid.
+  const samples: [time: number, offset: number][] = [];
   for (let i = 0; i < count; i++) {
     const offset = i / (count - 1);
-    keyframes.push({...frame(offset * durationMs), offset});
+    samples.push([offset * durationMs, offset]);
   }
-  return keyframes;
+  for (const t of extraTimes) {
+    if (t > 0 && t < durationMs && !samples.some(([at]) => at === t)) {
+      samples.push([t, t / durationMs]);
+    }
+  }
+  samples.sort((a, b) => a[0] - b[0]);
+  return samples.map(([t, offset]) => ({...frame(t), offset}));
+}
+
+/**
+ * For each frame interval over `durationMs` whose two samples lie on opposite
+ * sides of a bound, the time `value` crosses it. A value clamped to a bound
+ * turns there. Linear frames between two samples cut that turn, so a keyframe
+ * must mark it.
+ */
+function boundCrossings(
+  durationMs: number,
+  value: (t: number) => number,
+  bounds: ReadonlyArray<number>,
+): number[] {
+  const count = sampleCount(durationMs);
+  const crossings: number[] = [];
+  for (let i = 1; i < count; i++) {
+    for (const bound of bounds) {
+      let low = ((i - 1) / (count - 1)) * durationMs;
+      let high = (i / (count - 1)) * durationMs;
+      const sideAtLow = Math.sign(value(low) - bound);
+      if (sideAtLow === 0 || sideAtLow === Math.sign(value(high) - bound)) {
+        continue;
+      }
+      for (let step = 0; step < 30; step++) {
+        const middle = (low + high) / 2;
+        if (Math.sign(value(middle) - bound) === sideAtLow) {
+          low = middle;
+        } else {
+          high = middle;
+        }
+      }
+      crossings.push(high);
+    }
+  }
+  return crossings;
 }
 
 /** Linear keyframes sampled from the move curve, one per frame. */
@@ -2624,10 +2660,11 @@ const heldSlides = sharedWeakMap<Element, EdgeMotion>(
  * side glides, the moving edge rides that glide, frame by frame, so the two
  * never part, a reversal included (the glide carries its running motion).
  * `hiddenAt` turns that content's offset towards the edge's side into the
- * length the element hides; `frame` turns that length into a keyframe.
- * Without that glide (nothing on that side in the area, or nothing that
- * moves) the motion keeps its own curve. The animation is kept, its frames
- * replaced; `onRide` hears the ridden hidden length over time.
+ * length the element hides, which is held between 0 and `limit`; `frame`
+ * turns that length into a keyframe. Without that glide (nothing on that side
+ * in the area, or nothing that moves) the motion keeps its own curve. The
+ * animation is kept, its frames replaced; `onRide` hears the ridden hidden
+ * length over time and gets `sample`, which makes frames on the same times.
  */
 function rideNeighbour(
   element: Element,
@@ -2636,9 +2673,14 @@ function rideNeighbour(
   rtl: boolean,
   animation: Animation,
   isCurrent: () => boolean,
+  limit: number,
   hiddenAt: (towards: number) => number,
   frame: (hidden: number) => Keyframe,
-  onRide: (hidden: (t: number) => number, durationMs: number) => void,
+  onRide: (
+    hidden: (t: number) => number,
+    durationMs: number,
+    sample: (frameAt: (t: number) => Keyframe) => Keyframe[],
+  ) => void,
 ): void {
   const effect = animation.effect as KeyframeEffect | null;
   if (effect == null || typeof effect.setKeyframes !== 'function') {
@@ -2672,7 +2714,7 @@ function rideNeighbour(
     // The neighbour's offset from its place relative to the element's,
     // towards the edge's side.
     const sign = isEnd ? 1 : -1;
-    const hidden = (t: number): number => {
+    const unheld = (t: number): number => {
       const offset = glide.offsetAt(glideAt + t);
       const moved = own?.offsetAt(ownAt + t) ?? {x: 0, y: 0};
       return hiddenAt(
@@ -2682,11 +2724,18 @@ function rideNeighbour(
             : offset.y - moved.y),
       );
     };
-    const frames = sampleOver(durationMs, t => frame(hidden(t)));
+    const hidden = (t: number) => Math.min(limit, Math.max(0, unheld(t)));
+    // The edge starts or stops moving where the hidden length leaves or
+    // reaches 0 or `limit`. A crossing that two frame samples straddle gets a
+    // frame.
+    const turns = boundCrossings(durationMs, unheld, [0, limit]);
+    const sample = (frameAt: (t: number) => Keyframe) =>
+      sampleOver(durationMs, frameAt, turns);
+    const frames = sample(t => frame(hidden(t)));
     effect.setKeyframes(frames);
     effect.updateTiming?.({duration: durationMs});
     retimeSettle(animation, frames, durationMs);
-    onRide(hidden, durationMs);
+    onRide(hidden, durationMs, sample);
   });
 }
 
@@ -2716,21 +2765,19 @@ function rideEdge(
     rtl,
     motion.animation,
     () => edgeMotions.get(element) === motion,
-    towards =>
-      Math.min(extent, Math.max(0, isConceal ? extent - towards : -towards)),
+    extent,
+    towards => (isConceal ? extent - towards : -towards),
     hidden =>
       motion.slides.length > 0
         ? {opacity: 1 - hidden / extent}
         : {opacity: 1 - hidden / extent, clipPath: pxClip(edge, hidden, rtl)},
-    (hiddenAt, durationMs) => {
+    (hiddenAt, durationMs, sample) => {
       motion.shownAt = t => 1 - hiddenAt(t) / extent;
       // The parts ride the same frames, so their edge and the content's move
       // on one clock.
       for (const slide of motion.slides) {
         const effect = slide.effect as KeyframeEffect | null;
-        const frames = sampleOver(durationMs, t =>
-          slideFrame(edge, hiddenAt(t)),
-        );
+        const frames = sample(t => slideFrame(edge, hiddenAt(t)));
         effect?.setKeyframes?.(frames);
         effect?.updateTiming?.({duration: durationMs});
         retimeSettle(slide, frames, durationMs);
@@ -3169,8 +3216,7 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
  * at once to exactly where it ends, and it still scrolls and clips with its
  * container), is inert (no focus, no pointer, nothing read), conceals upward
  * from its bottom edge on the same motion, and then `done` runs, when the
- * component hides or unmounts it. Under Reduce Motion with a coarse primary pointer it
- * fades instead. Call it in the layout effect of the commit that closes the
+ * component hides or unmounts it. Under Reduce Motion it fades instead. Call it in the layout effect of the commit that closes the
  * element, after the change's `animate()` reported it measured, in the same
  * task: the glide reads the layout once the element has given up its space.
  *
@@ -3190,7 +3236,7 @@ export const paintedSurface: SurfaceClip = (element, area, edge) => {
  *
  * Returns false, holding nothing, when the exit lands at once: no handle, a
  * close no change in the area measured, outside the area or its visible part,
- * Reduce Motion with a fine pointer, or a layout no end margin can free (a
+ * or a layout no end margin can free (a
  * grid track and its gap, a flex-row item that sets its row's height); in
  * that last case the content after it takes its final place at once too.
  * The component then hides the element itself.
@@ -3513,8 +3559,8 @@ export function holdLayoutSwap(
 /**
  * After the change commits, before paint: the copy leaves while the incoming
  * elements enter, on FR4's one motion, every part started on the same
- * timeline time. Under Reduce Motion with a coarse pointer, only opacity
- * changes (`design:reduced-motion` DR2). Returns what ends the swap at once;
+ * timeline time. Under Reduce Motion, only opacity changes
+ * (`design:reduced-motion` DR2). Returns what ends the swap at once;
  * it also ends when its motion does, and the copy is removed.
  */
 export function playLayoutSwap(
@@ -3568,7 +3614,7 @@ export function playLayoutSwap(
       parts.push([element, frames]);
     }
   } else {
-    // Reduce Motion with a coarse pointer: only opacity changes.
+    // Reduce Motion: only opacity changes.
     parts.push([copy, p => ({opacity: 1 - p})]);
     for (const {element} of how.incoming) {
       parts.push([element, p => ({opacity: p})]);
@@ -3642,8 +3688,7 @@ export function playLayoutSwap(
  * After a change commits, before paint: elements the page already renders
  * play frames over the change's progress on FR4's one motion, with no copy,
  * such as a surface reaching over a gap a glide opens. Under Reduce Motion
- * with a coarse pointer, only opacity changes; under an immediate change,
- * nothing plays. Returns what ends them at once.
+ * only opacity changes; under an immediate change, nothing plays. Returns what ends them at once.
  */
 export function playLayoutFrames(
   handle: AnimatedLayout | null | undefined,
@@ -3774,8 +3819,7 @@ export function holdLayoutEdge(
  * also when this reverses a running reveal; without it the edge follows the
  * motion's curve. `parts` gives the caller's own fades, told whether the edge
  * conceals and the element as it is now. Under Reduce Motion it follows
- * `design:reduced-motion`: opacity only under a coarse primary pointer (DR2),
- * an immediate change otherwise (DR3). `current` is the element after the
+ * `design:reduced-motion`: opacity only, on every pointer (DR2, DR3). `current` is the element after the
  * commit, when it remounted.
  */
 export function playLayoutEdge(
@@ -4169,9 +4213,8 @@ function holdExtent(
  * so nothing inside it jumps when the new size changes them. The
  * moving edge rides the glide of the content on that side, frame by frame,
  * and a change made while it runs starts from the extent it shows. It slides:
- * nothing fades. Under Reduce Motion with a coarse primary pointer a reveal
- * fades in and a conceal lands at once (`design:reduced-motion` DR2); with a
- * fine one every change lands at once (DR3).
+ * nothing fades. Under Reduce Motion a reveal fades in and a conceal lands at
+ * once, on every pointer.
  */
 export function reportLayoutEdge(
   handle: AnimatedLayout | null | undefined,
@@ -4322,8 +4365,8 @@ export function reportLayoutEdge(
         () => resizeReveals.get(element) === reveal,
         // Anywhere in its box: the content beside it may carry a running
         // motion past where this one starts or ends, and the edge follows.
-        towards =>
-          Math.min(box, Math.max(0, isConceal ? to - towards : -towards)),
+        box,
+        towards => (isConceal ? to - towards : -towards),
         hidden => ({clipPath: pxClip(edge, hidden, rtl)}),
         hiddenAt => {
           reveal.shownAt = t => box - hiddenAt(t);

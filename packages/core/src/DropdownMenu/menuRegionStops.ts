@@ -30,33 +30,7 @@ export function tabbablesIn(region: HTMLElement | null): HTMLElement[] {
   if (region == null) {
     return [];
   }
-  return getFocusableElements(region).filter(
-    element => isTabStop(element) && !isInsideHiddenWrapper(element, region),
-  );
-}
-
-/**
- * Whether a `display: none` ancestor between the element and its region hides
- * it — a control in a wrapper hidden at some widths, say. The trap's test reads
- * only the element's own display.
- */
-function isInsideHiddenWrapper(
-  element: HTMLElement,
-  region: HTMLElement,
-): boolean {
-  if (typeof window === 'undefined' || !window.getComputedStyle) {
-    return false;
-  }
-  for (
-    let node = element.parentElement;
-    node != null && node !== region.parentElement;
-    node = node.parentElement
-  ) {
-    if (window.getComputedStyle(node).display === 'none') {
-      return true;
-    }
-  }
-  return false;
+  return getFocusableElements(region).filter(isTabStop);
 }
 
 /**

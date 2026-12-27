@@ -20,7 +20,8 @@ verified_by:
 modules: []
 families: []
 design_specs: []
-architecture: [architecture:component-theming-surface]
+architecture:
+  [architecture:component-theming-surface, architecture:theme-tokens/INV11]
 contributing: []
 system_specs: [spec:AST-009, spec:AST-020, spec:AST-021]
 ---

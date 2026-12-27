@@ -15,7 +15,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isValidSemver, satisfiesRange} from '../env/semver.mjs';
-import {findInstalledPackage} from '../fs/paths.mjs';
+import {findInstalledPackage, realDir} from '../fs/paths.mjs';
 
 /** The folder of the CLI's own modules, from which its packages resolve. */
 export const CLI_DIR = fileURLToPath(new URL('../..', import.meta.url));
@@ -140,14 +140,17 @@ function judge(from, project) {
   const looked = project
     ? "the project or the CLI's folder"
     : "the CLI's folder";
-  // The project's esbuild can also be the one beside the CLI (a hoisted
-  // install); each folder is judged, and named, once.
+  // The project's esbuild can also be the one beside the CLI: a hoisted
+  // install, or pnpm's hidden hoist of the same store folder. Each esbuild is
+  // judged, and named, once, by its real path.
   /** @type {Set<string>} */
   const seen = new Set();
   for (const {dir, label} of places) {
     const native = findInstalledPackage(dir, 'esbuild');
-    if (!native || seen.has(native)) continue;
-    seen.add(native);
+    if (!native) continue;
+    const real = realDir(native);
+    if (seen.has(real)) continue;
+    seen.add(real);
     const version = versionOf(native);
     if (version != null && satisfiesRange(version, range)) {
       return {

@@ -1,5 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+/**
+ * @file Component documentation rendering, including custom theme annotations.
+ * @input Component docs and resolved theme metadata.
+ * @output Assertions for full, compact, and brief CLI documentation.
+ * @position Regression coverage for the component formatter.
+ */
+
 import {describe, it, expect} from 'vitest';
 import {
   formatBestPractices,
@@ -8,6 +15,7 @@ import {
   shortUsage,
   formatFull,
   formatProps,
+  importNames,
 } from './component-format.mjs';
 
 describe('component accessibility guidance', () => {
@@ -342,6 +350,91 @@ describe('formatBrief signature stays terse', () => {
   });
 });
 
+describe('theme custom-variant annotation', () => {
+  // Regression guard: built themes never carried runtime variant
+  // metadata, so every `themeData?.variants` read below was dead code and the
+  // `*` annotation could not fire for ANY built theme. `astryx theme build`
+  // now exports `themeVariants: { [componentKey]: { [prop]: value[] } }`
+  // beside the built theme; these tests pin the annotation rendering each
+  // value under the prop that accepts it.
+  const docs = {
+    name: 'Badge',
+    description: 'A badge.',
+    theming: {
+      targets: [{className: 'astryx-badge', visualProps: ['variant']}],
+    },
+    props: [
+      {
+        name: 'variant',
+        type: "'neutral' | 'info'",
+        description: 'Visual variant.',
+      },
+    ],
+  };
+  const themeData = {name: 'vartheme', variants: {badge: {variant: ['gray']}}};
+
+  it('formatFull suffixes theme variants with * and prints the footnote', () => {
+    const out = formatFull(docs, {themeData});
+
+    // Core variants stay plain; the theme-added one is starred under its prop.
+    expect(out).toContain('neutral, info, variant:gray*');
+    expect(out).toContain('_\\* = custom variant from vartheme theme_');
+  });
+
+  it('formatBrief appends the starred theme variants to the Targets line', () => {
+    const out = formatBrief(docs, 'Badge', '', {themeData});
+
+    expect(out).toContain('theme: variant:gray*');
+  });
+
+  it('names the accepting prop for each value on a two-prop target', () => {
+    const banner = {
+      name: 'Banner',
+      description: 'A banner.',
+      theming: {
+        targets: [
+          {className: 'astryx-banner', visualProps: ['container', 'status']},
+        ],
+      },
+    };
+    const bannerTheme = {
+      name: 'vartheme',
+      variants: {banner: {container: ['glass'], status: ['critical', 'muted']}},
+    };
+
+    const full = formatFull(banner, {themeData: bannerTheme});
+    expect(full).toContain(
+      '| container, status, container:glass*, status:critical*, status:muted* |',
+    );
+    const brief = formatBrief(banner, 'Banner', '', {themeData: bannerTheme});
+    expect(brief).toContain(
+      'theme: container:glass*, status:critical*, status:muted*',
+    );
+    for (const out of [full, brief]) {
+      expect(out).not.toMatch(/container:(critical|muted)|status:glass/);
+    }
+  });
+
+  it('stays silent for a theme without runtime variants (older built module)', () => {
+    // A theme built by an older CLI resolves with `variants: null` —
+    // the docs must not crash, star anything, or print the footnote.
+    const out = formatFull(docs, {
+      themeData: {name: 'vartheme', variants: null},
+    });
+
+    // The targets row ends at the core variants — nothing starred after them.
+    expect(out).toContain('neutral, info |');
+    expect(out).not.toContain('custom variant from');
+  });
+
+  it('stays silent for a theme whose themeVariants export is empty', () => {
+    const out = formatFull(docs, {themeData: {name: 'vartheme', variants: {}}});
+
+    expect(out).toContain('neutral, info |');
+    expect(out).not.toContain('custom variant from');
+  });
+});
+
 describe('component icon slots', () => {
   const docs = {
     name: 'CodeBlock',
@@ -544,6 +637,79 @@ describe('theming override example', () => {
       "Override in defineTheme: `components: {'table': {base: {/* CSS properties */}, 'density:value': {/* variant-specific */}}, 'table-cell': {base: {/* CSS properties */}, 'hover': {/* state-specific */}}}`",
     );
   });
+
+  it('quotes the component key in the derived-property example', () => {
+    const docs = {
+      name: 'HoverCard',
+      description: 'A card.',
+      theming: {
+        targets: [{className: 'astryx-hover-card'}],
+        vars: [{name: '--_radius', private: true}],
+        derived: [{property: 'borderRadius', vars: ['--_radius']}],
+      },
+    };
+
+    expect(formatFull(docs)).toContain(
+      "component overrides: `components: {'hover-card': {base: {borderRadius: '...'}}}`",
+    );
+  });
+});
+
+describe('import line', () => {
+  const family = {
+    name: 'Chat',
+    description: 'A family.',
+    components: [
+      {name: 'ChatMessage', props: []},
+      {name: 'ChatComposer', props: []},
+    ],
+  };
+
+  it('imports the members of a family doc whose name is not a member', () => {
+    expect(importNames(family, 'Chat')).toEqual([
+      'ChatMessage',
+      'ChatComposer',
+    ]);
+    expect(formatCompact(family, 'Chat', '@acme/ui/Chat')).toContain(
+      "**Import:** `import { ChatMessage, ChatComposer } from '@acme/ui/Chat';`",
+    );
+    expect(formatFull(family, {importHint: '@acme/ui/Chat'})).toContain(
+      "**Import:** `import {ChatMessage, ChatComposer} from '@acme/ui/Chat';`",
+    );
+  });
+
+  it('imports the read name when a member or the doc itself carries it', () => {
+    expect(importNames(family, 'ChatMessage')).toEqual(['ChatMessage']);
+    const table = {
+      name: 'Table',
+      components: [{name: 'Table'}, {name: 'TableRow'}],
+    };
+    expect(importNames(table, 'Table')).toEqual(['Table']);
+    const own = {
+      name: 'Menu',
+      props: [{name: 'items'}],
+      components: [{name: 'MenuItem'}],
+    };
+    expect(importNames(own, 'Menu')).toEqual(['Menu']);
+    expect(importNames({name: 'Button', props: []}, 'Button')).toEqual([
+      'Button',
+    ]);
+  });
+
+  it('imports the export’s spelling for a name typed in another case', () => {
+    expect(importNames(family, 'chatmessage')).toEqual(['ChatMessage']);
+    const nav = {
+      name: 'MobileNav',
+      description: 'A nav.',
+      components: [{name: 'MobileNav'}, {name: 'MobileNavToggle'}],
+    };
+    expect(formatCompact(nav, 'mobilenav', '@acme/ui/MobileNav')).toContain(
+      "**Import:** `import { MobileNav } from '@acme/ui/MobileNav';`",
+    );
+    expect(
+      formatCompact({name: 'Button', props: []}, 'button', '@acme/ui/Button'),
+    ).toContain("**Import:** `import { Button } from '@acme/ui/Button';`");
+  });
 });
 
 describe('short answer (compact)', () => {
@@ -599,6 +765,22 @@ describe('short answer (compact)', () => {
     expect(shortUsage({...docs, examples: [{code: long}]}, 'Widget')).toBe(
       '<Widget label="...">...</Widget>',
     );
+  });
+
+  it("uses a sub-component's own example when the answer is scoped from its parent doc", () => {
+    const scoped = {
+      name: 'Handle',
+      parentDoc: 'Splitter',
+      props: [{name: 'size', type: "'sm' | 'md'"}],
+      components: [
+        {name: 'Handle', props: [], examples: [{code: '<Handle size="sm" />'}]},
+      ],
+    };
+    expect(shortUsage(scoped, 'Handle')).toBe('<Handle size="sm" />');
+    expect(formatCompact(scoped, 'Handle', '@acme/s')).toContain('## Usage');
+    // Without a parent doc, an entry's examples are another component's.
+    const {parentDoc: _parentDoc, ...unscoped} = scoped;
+    expect(shortUsage(unscoped, 'Handle')).toBeNull();
   });
 
   it('prints no usage for a component with no example and no required prop', () => {

@@ -7,7 +7,7 @@ export const doc = {
   name: 'Timestamp \u2014 Colors',
   displayName: 'Timestamp \u2014 Colors',
   description:
-    'Timestamp rendered in each available color variant: primary, secondary, disabled, and active.',
+    'Timestamp rendered in the primary, secondary, disabled, and accent colors.',
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Timestamp', 'Stack', 'Text'],

@@ -21,6 +21,14 @@ review_triggers: [public-api, accessibility, behavior]
 
 # Secondary action beside a picker option system spec
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/Typeahead/types.ts"]
+}
+```
+
 <!-- review-applicability:v1 -->
 
 ```json

@@ -233,6 +233,30 @@ describe('TimeInput nativePicker', () => {
     expect(describedText).toContain('Business hours only');
   });
 
+  it('describes the grouped native field by its own status message under the tooltip status variant', () => {
+    stubPointer(true);
+    render(
+      <InputGroup label="Schedule">
+        <InputGroupText>Starts</InputGroupText>
+        <TimeInput
+          label="Start time"
+          presentation="native"
+          statusVariant="tooltip"
+          status={{type: 'error', message: 'Start time is required'}}
+          onChange={() => {}}
+        />
+      </InputGroup>,
+    );
+
+    const describedText = (
+      getNativeTimeInput().getAttribute('aria-describedby') ?? ''
+    )
+      .split(' ')
+      .map(id => document.getElementById(id)?.textContent)
+      .join(' ');
+    expect(describedText).toContain('Start time is required');
+  });
+
   it('keeps a disabled reason discoverable without enabling the picker', () => {
     stubPointer(true);
     render(
@@ -485,20 +509,6 @@ describe('TimeInput native rejected entries', () => {
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(statusText(container)).toBeNull();
     expect(fieldAlert(container)).toHaveTextContent('');
-  });
-
-  it('inside an InputGroup, announces the rejection through the alert', () => {
-    const {container} = render(
-      <InputGroup label="Schedule">
-        <InputGroupText>Starts</InputGroupText>
-        {nativeField()}
-      </InputGroup>,
-    );
-    const input = getNativeTimeInput();
-    fireEvent.change(input, {target: {value: '18:00'}});
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(statusText(container)).toBeNull();
-    expect(fieldAlert(container)).toHaveTextContent('Invalid time');
   });
 
   it('never reports a native rejection through onEntryErrorChange, and keeps the prop and the name on the native input', () => {

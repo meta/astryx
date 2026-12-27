@@ -441,10 +441,37 @@ export async function chartDocument() {
     configurable: true,
     writable: true,
     value() {
-      if (this.getAttribute?.('id') === 'recharts_measurement_span') return textBox(this);
-      return String(this.getAttribute?.('class') ?? '').includes('recharts-legend-wrapper') ? legendBox(this) : box(0, 0);
+      return measuredBox(this);
     },
   });
+  // Recharts 3.11.3 reads a legend's border box from offsetWidth and
+  // offsetHeight when the element has no layout boxes, so the document has
+  // none and these give the same box.
+  Object.defineProperty(window.Element.prototype, 'getClientRects', {
+    configurable: true,
+    writable: true,
+    value: () => [],
+  });
+  for (const [name, side] of /** @type {const} */ ([
+    ['offsetWidth', 'width'],
+    ['offsetHeight', 'height'],
+  ])) {
+    Object.defineProperty(window.Element.prototype, name, {
+      configurable: true,
+      get() {
+        return measuredBox(this)[side];
+      },
+    });
+  }
+}
+
+/**
+ * The box an element measures in the chart document.
+ * @param {any} el
+ */
+function measuredBox(el) {
+  if (el.getAttribute?.('id') === 'recharts_measurement_span') return textBox(el);
+  return String(el.getAttribute?.('class') ?? '').includes('recharts-legend-wrapper') ? legendBox(el) : box(0, 0);
 }
 
 /** A 375 px phone screen less a 16 px margin on each side: the width a page's drawing fills there. */

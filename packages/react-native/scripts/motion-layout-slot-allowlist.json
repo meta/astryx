@@ -1,0 +1,4 @@
+{
+  "$comment": "Exceptions to the motion-layout-slot rule of check:motion-render (scripts/check-motion-render.mjs): an animated value in a style key (or transform) that React Native 0.88's native driver does not animate. Each entry names a file (or one declaration of it with `within`; `block` describes it) and the one-sentence reason a reviewer accepted. Paths are relative to packages/react-native. Entries never name line numbers; an entry whose file no longer has a hit of this rule fails the check. Started empty on 2026-12-21.",
+  "entries": []
+}

@@ -33,7 +33,7 @@ architecture:
     architecture:react-component-runtime,
   ]
 contributing: []
-system_specs: [spec:AST-027/DEC-3, spec:AST-094]
+system_specs: [spec:AST-027/DEC-3, spec:AST-094, spec:AST-013/FR13]
 ---
 
 # Drawer component contract

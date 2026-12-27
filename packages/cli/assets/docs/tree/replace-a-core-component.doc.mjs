@@ -90,7 +90,7 @@ export default {
             '`replaces` names the Core `ComponentDoc` identity, not its display label, import path, or a standalone hook.',
             'Your component may keep a distinct name or use the same name as the target. A distinct name remains directly addressable on older CLIs that ignore `replaces`.',
             '`--package @astryxdesign/core` always selects the original Core component, and `--package` with your package selects your component by either name.',
-            'Replacing `SideNav` replaces only that name. `SideNavItem` and the other SideNav parts stay Core components; document any parts your package provides under their own names.',
+            'Replacing `SideNav` replaces only that name. `SideNavItem` and the other `SideNav` parts stay Core components; document any parts your package provides under their own names.',
             '`swizzle --list` lists Core components, including the one you replace. `swizzle SideNav` copies your component, and `swizzle SideNav --package @astryxdesign/core` copies the original.',
           ],
         },

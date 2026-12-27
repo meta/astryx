@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect, vi, beforeAll, afterAll} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {ChatEmojiPicker, DEFAULT_CHAT_EMOJIS} from './ChatEmojiPicker';
 
 // Store original matches to restore later
@@ -139,5 +139,31 @@ describe('ChatEmojiPicker', () => {
     expect(document.activeElement).toBe(buttons[8]);
     fireEvent.keyDown(grid, {key: 'ArrowUp'});
     expect(document.activeElement).toBe(buttons[0]);
+  });
+
+  it('makes the grid one Tab stop that follows arrow-key focus', () => {
+    renderPicker();
+    const grid = screen.getByRole('group', {name: 'Emoji', hidden: true});
+    const buttons = getGridButtons();
+    const tabStops = () =>
+      getGridButtons().filter(
+        button => button.getAttribute('tabindex') !== '-1',
+      );
+    expect(tabStops()).toEqual([buttons[0]]);
+    buttons[0].focus();
+    fireEvent.keyDown(grid, {key: 'ArrowRight'});
+    expect(tabStops()).toEqual([buttons[1]]);
+  });
+
+  it('keeps one Tab stop after the filter changes the grid', async () => {
+    renderPicker();
+    fireEvent.change(screen.getByLabelText('Search emoji'), {
+      target: {value: 'fire'},
+    });
+    await waitFor(() => {
+      expect(
+        getGridButtons().map(button => button.getAttribute('tabindex')),
+      ).toEqual(['0']);
+    });
   });
 });

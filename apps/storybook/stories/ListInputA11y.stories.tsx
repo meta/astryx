@@ -3,18 +3,19 @@
 /**
  * @file ListInputA11y.stories.tsx
  * @input ListInput with reordering, where the owner keeps the first record in
- *   its place
- * @output A fixture for the Chromium check that a record that stays put keeps
- *   its Remove in the column of every other record's Remove. It is excluded
- *   from the visual matrix
- * @position Browser fixture for ListInput's record columns
+ *   its place; ListInput with two text columns at the page's full width
+ * @output Fixtures for the Chromium checks that a record that stays put keeps
+ *   its Remove in the column of every other record's Remove, and that the
+ *   records stack and keep their targets on a phone. They are excluded from
+ *   the visual matrix
+ * @position Browser fixtures for ListInput's record columns and phone layout
  */
 
 import {useMemo, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {createReorderable} from '@astryxdesign/core';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {ListInput, type ListInputColumn} from '@astryxdesign/lab';
+import {ListInput, type ListInputColumn} from '@astryxdesign/core/ListInput';
 
 const meta: Meta = {
   title: 'A11y/ListInput',
@@ -26,6 +27,12 @@ export default meta;
 interface Guest {
   id: string;
   name: string;
+}
+
+interface Contact {
+  id: string;
+  name: string;
+  email: string;
 }
 
 const COLUMNS: ListInputColumn<Guest>[] = [
@@ -78,6 +85,57 @@ export const FixedRecord: StoryObj = {
         columns={COLUMNS}
         itemName="guest"
         reorderable={reorderable}
+      />
+    );
+  },
+};
+
+const CONTACT_COLUMNS: ListInputColumn<Contact>[] = [
+  {
+    key: 'name',
+    header: 'Name',
+    renderInput: ({item, label, isLabelHidden, isDisabled, updateItem}) => (
+      <TextInput
+        label={label}
+        isLabelHidden={isLabelHidden}
+        value={item.name}
+        onChange={name => updateItem({...item, name}, 'name')}
+        isDisabled={isDisabled}
+      />
+    ),
+  },
+  {
+    key: 'email',
+    header: 'Email',
+    renderInput: ({item, label, isLabelHidden, isDisabled, updateItem}) => (
+      <TextInput
+        label={label}
+        isLabelHidden={isLabelHidden}
+        value={item.email}
+        onChange={email => updateItem({...item, email}, 'email')}
+        isDisabled={isDisabled}
+      />
+    ),
+  },
+];
+
+/** Two columns at the page's width, so a phone viewport stacks the records. */
+export const FullWidthContacts: StoryObj = {
+  parameters: {layout: 'padded'},
+  render: function FullWidthContactsStory() {
+    const [contacts, setContacts] = useState<Contact[]>([
+      {id: 'ada', name: 'Ada Lovelace', email: 'ada@example.com'},
+      {id: 'grace', name: 'Grace Hopper', email: 'grace@example.com'},
+    ]);
+    return (
+      <ListInput<Contact>
+        label="Contacts"
+        value={contacts}
+        onChange={setContacts}
+        getItemKey={contact => contact.id}
+        createItem={() => ({id: crypto.randomUUID(), name: '', email: ''})}
+        columns={CONTACT_COLUMNS}
+        itemName="contact"
       />
     );
   },

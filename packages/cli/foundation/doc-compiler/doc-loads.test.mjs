@@ -40,6 +40,10 @@ const SELF_DOCS = 'its self-docs, statically: raw exports build its help text';
  * @type {Record<string, {runs: string, sites: string[]}>}
  */
 const RUNNERS = {
+  'api/component/_theme.mjs': {
+    runs: 'the generated record default theme, or the released package.json astryx.theme value when no record exists',
+    sites: ['require(<computed>)'],
+  },
   'api/doctor/doctor.mjs': {
     runs: "the project's astryx.config, for the config check",
     sites: ['import(<computed>)'],
@@ -54,7 +58,11 @@ const RUNNERS = {
   },
   'api/integration/pack-check.mjs': {
     runs: "`npm pack`, `tar`, and a Node script that resolves the packed specifiers, to check a package as published, and the package's doc modules, to see which need a newer CLI",
-    sites: ['child_process.spawnSync ×2', 'loadTopicModule'],
+    sites: [
+      'child_process.spawnSync ×2',
+      'importDocModule',
+      'loadTopicModule ×2',
+    ],
   },
   'api/search/_gather-docs.mjs': {
     runs: "each extension doc of a topic, to leave an experimental extension's sections out of search",
@@ -308,10 +316,6 @@ const RUNNERS = {
     runs: 'the manifest command doc, for the exit codes the manifest reports',
     sites: ['import ../commands/manifest.doc.mjs'],
   },
-  'clients/cli/lib/resolve-theme.mjs': {
-    runs: 'the generated record default theme, or the released package.json astryx.theme value when no record exists',
-    sites: ['require(<computed>)'],
-  },
   'foundation/bases/requirements.mjs': {
     runs: "a base's adapter module, only in a run whose command needs one of its steps",
     sites: ['import(<computed>)'],
@@ -378,8 +382,8 @@ const RUNNERS = {
     sites: ['importDocModule'],
   },
   'foundation/discovery/runner-commands.mjs': {
-    runs: "the package's topics, to find each Astryx command written with a package runner",
-    sites: ['loadTopicModule'],
+    runs: "the package's topics, to find each Astryx command written with a package runner, and each translation a topic ships, to find its problem swatch tags",
+    sites: ['importDocModule', 'loadTopicModule'],
   },
   'foundation/discovery/stray-pointers.mjs': {
     runs: "the CLI's own guides, for their names, to tell which written `astryx docs <name>` points at a doc that exists",

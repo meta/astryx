@@ -71,14 +71,14 @@ export const docs = {
     {
       name: 'size',
       type: "'sm' | 'md' | 'lg'",
-      description: 'Default size for inputs in the group.',
-      default: "'md'",
+      description: 'Default size for inputs in the group. When omitted, the group takes the size of the nearest size context, such as a parent that sets size, and otherwise md.',
+      default: "Contextual; otherwise 'md'",
     },
     {
       name: 'status',
       type: "{type: 'warning' | 'error' | 'success', message?: string}",
       description:
-        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`.',
+        'Validation status. Its message shows below the group. The group border does not change; a theme can style the row from `data-status`. While a grouped DateInput, TimeInput, or NumberInput rejects its own entry, the message of that rejection shows here as an error status. When more than one grouped field rejects its entry, the message of the first one shows. An error status with a message that the app passes stays shown in its place, and a field whose own error status with a message replaces its message shows none here.',
     },
     {
       name: 'labelTooltip',

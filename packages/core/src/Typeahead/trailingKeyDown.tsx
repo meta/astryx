@@ -7,10 +7,10 @@
  * @input React context
  * @output Exports TrailingKeyDownContext and useTrailingKeyDown
  * @position Package-internal; not exported from the package entry point.
- *   Typeahead and Tokenizer pass a consumer `onKeyDown` through it so
- *   BaseTypeahead calls it on the combobox input after its own key handling:
- *   the consumer observes every key on the input and cannot cancel built-in
- *   navigation, selection, or token editing (family:input-fields FR10).
+ *   Typeahead and Tokenizer pass a consumer `onKeyDown` through it.
+ *   BaseTypeahead calls it on the combobox input after its own key handling.
+ *   The consumer observes every key on the input and cannot cancel built-in
+ *   navigation, selection, or token editing.
  */
 
 import {use, type KeyboardEvent} from 'react';

@@ -1247,7 +1247,7 @@ describe('usePopover anchor', () => {
       expect(factorOf(control)).toBe('');
     });
 
-    it('is the factor that Button and the selector triggers scale by on a press', () => {
+    it('is the factor that Button scales by on a press', () => {
       render(
         <>
           <Button label="Save" />
@@ -1280,11 +1280,14 @@ describe('usePopover anchor', () => {
         .flatMap(sheet => Array.from(sheet.cssRules))
         .map(rule => rule.cssText)
         .join('\n');
-      // StyleX writes 0.98 as `.98`.
-      expect(css).toMatch(/scale\(var\(--_astryx-press-scale, ?0?\.98\)\)/);
+      // StyleX writes 0.98 as `.98`. The amount also drops to none under a
+      // theme that reduces motion for everyone.
+      expect(css).toMatch(
+        /scale\(calc\(1 - \(1 - var\(--_astryx-press-scale, ?0?\.98\)\) \* \(1 - var\(--_astryx-reduced-motion, ?0\)\)\)\)/,
+      );
       // No control scales by a factor that the hold cannot reach.
       expect(css).not.toMatch(/scale\(0?\.98\)/);
-      // Each control sets the factor to `initial` on the element that scales.
+      // Button sets the factor to `initial` on the element that scales.
       expect(css).toMatch(/--_astryx-press-scale: ?initial/);
       for (const className of [
         'astryx-button',
@@ -1294,7 +1297,7 @@ describe('usePopover anchor', () => {
       ]) {
         const scaled = document.querySelector(`.${className}`);
         expect(scaled, className).not.toBeNull();
-        // The element that scales is the one the hold finds.
+        // The hold finds each control's own pressable box.
         expect(scaled?.closest('[data-astryx-pressable]'), className).toBe(
           scaled,
         );

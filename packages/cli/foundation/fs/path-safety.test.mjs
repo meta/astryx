@@ -265,10 +265,11 @@ describe('assertWithin — symlink escape (realpath guard)', () => {
     expect(assertWithin('leaf', root)).toBe(path.join(root, 'leaf'));
   });
 
-  it('terminates on a symlink loop', () => {
+  it('rejects a symlink loop as ERR_PATH_TRAVERSAL', () => {
     fs.symlinkSync('loop', path.join(root, 'loop'));
-    const result = rejectionCode(() => assertWithin('loop', root));
-    expect(['accepted', 'ERR_PATH_TRAVERSAL']).toContain(result);
+    expect(rejectionCode(() => assertWithin('loop', root))).toBe(
+      'ERR_PATH_TRAVERSAL',
+    );
   });
 });
 

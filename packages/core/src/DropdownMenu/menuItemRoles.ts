@@ -3,8 +3,8 @@
 /**
  * @file menuItemRoles.ts
  * @output Shared menu-item role set, row selectors, and keyboard activation.
- * @position Internal; used by DropdownMenu and ContextMenu so their
- *   roving-focus, typeahead, and Enter/Space activation stay in sync.
+ * @position Internal; used by DropdownMenu, ContextMenu and the other menus
+ *   so their roving-focus, typeahead, and Enter/Space activation stay in sync.
  *
  * Includes the selectable items (menuitemradio/menuitemcheckbox) alongside
  * plain menuitem so checkbox/radio rows are reachable by arrow keys, typeahead,
@@ -85,6 +85,19 @@ export function activateMenuItem(
       altKey: key.altKey,
     }),
   );
+}
+
+/**
+ * Handles an Enter or Space keydown on a menu row. It always cancels the key's
+ * default. It returns whether the key activates the row. A held key
+ * auto-repeats, and a repeat never activates.
+ */
+export function takeMenuActivationKey(event: {
+  repeat: boolean;
+  preventDefault(): void;
+}): boolean {
+  event.preventDefault();
+  return !event.repeat;
 }
 
 /**

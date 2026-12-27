@@ -27,10 +27,23 @@ architecture:
     architecture:component-theming-surface,
     architecture:interaction-modality,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV12,
   ]
 contributing: []
 system_specs:
-  [spec:AST-002/DEC-1, spec:AST-005/DEC-1, spec:AST-094/FR4, spec:AST-105]
+  [
+    spec:AST-002/DEC-1,
+    spec:AST-005/DEC-1,
+    spec:AST-094/FR4,
+    spec:AST-105,
+    spec:AST-085/FR1,
+    spec:AST-085/FR2,
+    spec:AST-085/FR4,
+    spec:AST-105/FR4,
+    spec:AST-105/FR1,
+    spec:AST-105/FR3,
+    spec:AST-105/FR2,
+  ]
 ---
 
 # TreeList component contract
@@ -132,8 +145,8 @@ Supporting one does not justify omitting another from the durable contract.
   inputs and keeps the observable boundary in FR6.
 - **AV5 — Expansion motion.** Under reduced motion nothing travels: under every
   pointer the group fades in where it lands and out where it is
-  (`design:reduced-motion` DR2). AV5 gap: under a fine primary pointer it
-  changes at once.
+  (`design:reduced-motion` DR2). AV5 gap: without an `animatedLayout` handle,
+  a fine pointer's expand and collapse land at once.
 
 ### Representative states
 

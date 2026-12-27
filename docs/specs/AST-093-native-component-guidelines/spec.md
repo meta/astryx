@@ -97,9 +97,9 @@ validating, and reviewing individual native components while
   the compact definition of `spec:AST-012` FR9 rather than size classes.
 - **FR4 — Brand shows through the theme everywhere else.** What FR2 and FR3
   leave open, such as accent and fill color, type family, corner shape,
-  spacing, and icon choice, comes from the app's theme: tokens from its
-  `defineTheme` definition (`spec:AST-082/FR18`) and native intent and platform
-  entries from `defineNativeTheme` (`spec:AST-082/FR10`). A component reads
+  spacing, and icon choice, comes from the app's theme: tokens and the platform
+  rules from its `defineTheme` definition (`spec:AST-082/FR18`) and native
+  intent and platform entries from `defineNativeTheme` (`spec:AST-082/FR10`). A component reads
   every such value from the theme, never hard-codes one, and never adds a
   visual prop for one platform (`spec:AST-082/DEC-2`). Each spec lists the
   theme values the component reads.

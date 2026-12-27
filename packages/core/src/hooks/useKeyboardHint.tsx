@@ -34,14 +34,11 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
+import {sharedWeakSet} from '../utils/sharedRealm';
 import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
 registerEnglishFallback(english);
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
 
 export type KeyboardHintOrientation = 'horizontal' | 'vertical' | 'both';
 
@@ -83,8 +80,10 @@ export interface UseKeyboardHintReturn {
   hintElement: ReactNode;
 
   /**
-   * Attach to the composite container's `onFocus`. Shows the hint on the first
-   * keyboard-focus (`:focus-visible`) entry from outside.
+   * Attach to the composite container's `onFocus`. The hint can appear once
+   * when keyboard focus (`:focus-visible`) enters the group's own controls
+   * from outside or from a nested group with an enabled hint. When that group
+   * handles focus, this hint stays hidden or closes if open.
    */
   onFocus: (e: React.FocusEvent) => void;
 
@@ -102,10 +101,6 @@ export interface UseKeyboardHintReturn {
   onKeyDown: (e: React.KeyboardEvent) => void;
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
-
 const ARROW_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 const ARROW_HINT_KEYS: Record<
@@ -117,9 +112,10 @@ const ARROW_HINT_KEYS: Record<
   both: ['left', 'right', 'up', 'down'],
 };
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
+const claimedFocusEvents = sharedWeakSet<FocusEvent>(
+  'hooks/keyboard-hint/claimed-focus',
+  1,
+);
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
@@ -152,6 +148,7 @@ export function useKeyboardHint(
   const t = useComponentTranslator();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissedRef = useRef(false);
+  const focusWasNestedRef = useRef(false);
   const isVisibleRef = useRef(false);
   const anchorRef = useRef<HTMLElement | null>(null);
   const layerAnchorRef = useRef<(el: HTMLElement | null) => void>(() => {});
@@ -185,7 +182,6 @@ export function useKeyboardHint(
   });
   layerAnchorRef.current = layer.ref;
 
-  // Hide + mark dismissed (won't re-show for this instance)
   const dismiss = useCallback(() => {
     dismissedRef.current = true;
     clearDismissTimeout();
@@ -193,15 +189,17 @@ export function useKeyboardHint(
     isVisibleRef.current = false;
   }, [clearDismissTimeout, layer]);
 
-  // Effect: closes the hint's native popover when the widget becomes
-  // disabled. Focus stays on the widget, so no blur closes it.
+  // Effect: synchronizes the hint's native popover with `isEnabled`, so the
+  // hint closes when the widget becomes disabled. Not a callback, ref callback
+  // or CSS because the widget becomes disabled through a prop, with no event
+  // the hook receives. Focus stays on the widget, so no blur closes the hint.
+  // CSS cannot close a native popover.
   useIsomorphicLayoutEffect(() => {
     if (!isEnabled && layer.isOpen) {
       dismiss();
     }
   }, [dismiss, isEnabled, layer.isOpen]);
 
-  // Show the layer anchored to the focused element
   const show = useCallback(
     (anchor: HTMLElement) => {
       if (dismissedRef.current || !isEnabled) {
@@ -241,18 +239,12 @@ export function useKeyboardHint(
     [clearDismissTimeout],
   );
 
-  // --- Handlers ---
-
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
-      if (dismissedRef.current || !isEnabled) {
+      if (!isEnabled) {
         return;
       }
-      // Only show on keyboard focus (focus-visible)
       const target = e.target as HTMLElement;
-      if (!target.matches(':focus-visible')) {
-        return;
-      }
       const container = e.currentTarget as HTMLElement;
       // React bubbles focus from portaled children (a sheet or popover opened
       // from the row) to the container; that focus is not in the row, where
@@ -260,8 +252,24 @@ export function useKeyboardHint(
       if (!container.contains(target)) {
         return;
       }
-      // Only show when focus enters from outside the container
+      // Focus bubbles through nested composites. The innermost enabled group
+      // owns it, even after its hint is dismissed.
+      const fromNestedGroup = focusWasNestedRef.current;
+      focusWasNestedRef.current = claimedFocusEvents.has(e.nativeEvent);
+      if (focusWasNestedRef.current) {
+        if (isVisibleRef.current) {
+          dismiss();
+        }
+        return;
+      }
+      claimedFocusEvents.add(e.nativeEvent);
+      // Only show on keyboard focus (focus-visible)
+      if (dismissedRef.current || !target.matches(':focus-visible')) {
+        return;
+      }
+      // A move from a nested group enters this group's own controls.
       if (
+        !fromNestedGroup &&
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
@@ -269,7 +277,7 @@ export function useKeyboardHint(
       }
       show(target);
     },
-    [show, isEnabled],
+    [show, isEnabled, dismiss],
   );
 
   const onBlur = useCallback(
@@ -278,12 +286,10 @@ export function useKeyboardHint(
         return;
       }
       const container = e.currentTarget as HTMLElement;
-      // Only dismiss when focus leaves the container entirely
       if (
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
-        // Focus moved within — re-anchor to the new target
         if (!dismissedRef.current && e.relatedTarget instanceof HTMLElement) {
           layerAnchorRef.current(e.relatedTarget);
         }
@@ -305,8 +311,6 @@ export function useKeyboardHint(
     },
     [dismiss],
   );
-
-  // --- Render the hint element ---
 
   const arrowContent = (
     <span {...stylex.props(anchoredHintStyles.keys)}>

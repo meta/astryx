@@ -205,11 +205,83 @@ function oneLine(markdown: string): string {
   return joined;
 }
 
+/** One position of a table's grid and the cell over it. */
+interface GridSlot {
+  readonly cell: TableCellNode;
+  /** Whether this is the cell's top-left position, where its content goes. */
+  readonly isOrigin: boolean;
+}
+
+/** The widest span a cell takes, the limit HTML sets for `colspan`. */
+const MAX_SPAN = 1000;
+
+/**
+ * A cell's span: a value below 2, or not a number, spans one, and a span
+ * above `MAX_SPAN` spans `MAX_SPAN`.
+ */
+function spanOf(value: number): number {
+  return value > 1 ? Math.min(value, MAX_SPAN) : 1;
+}
+
+/**
+ * The table laid out on its grid, row by row. Lexical's table map walks every
+ * position a stored span reaches, so this grid bounds spans first: a stored
+ * value with a huge span stays cheap to export. A column span stops
+ * `MAX_SPAN` columns past the row with the most cells, and sooner where it
+ * would leave a later cell in its row no column, so many wide cells
+ * cannot make the grid wide, and each row keeps its cells under the same
+ * columns. A merged cell covers every position its column and row spans
+ * reach, and a row span stops at the last row. A position no cell reaches,
+ * past the end of a short row, is empty.
+ */
+function $tableGrid(table: TableNode): Array<Array<GridSlot | undefined>> {
+  const rows = table.getChildren().filter($isTableRowNode);
+  const grid: Array<Array<GridSlot | undefined>> = rows.map(() => []);
+  const cellsOf = rows.map(row => row.getChildren().filter($isTableCellNode));
+  const width =
+    MAX_SPAN + cellsOf.reduce((most, cells) => Math.max(most, cells.length), 0);
+  rows.forEach((row, rowIndex) => {
+    let column = 0;
+    const cells = cellsOf[rowIndex];
+    cells.forEach((cell, cellIndex) => {
+      while (grid[rowIndex][column] !== undefined) {
+        column++;
+      }
+      const laterCells = cells.length - cellIndex - 1;
+      const colSpan = Math.max(
+        1,
+        Math.min(spanOf(cell.getColSpan()), width - column - laterCells),
+      );
+      const rowSpan = Math.min(
+        spanOf(cell.getRowSpan()),
+        rows.length - rowIndex,
+      );
+      for (let rowOffset = 0; rowOffset < rowSpan; rowOffset++) {
+        for (let columnOffset = 0; columnOffset < colSpan; columnOffset++) {
+          grid[rowIndex + rowOffset][column + columnOffset] = {
+            cell,
+            isOrigin: rowOffset === 0 && columnOffset === 0,
+          };
+        }
+      }
+      column += colSpan;
+    });
+  });
+  return grid;
+}
+
 /**
  * GFM pipe tables. The header row is the first row and renders as header
  * cells; delimiter-row colons set each column's alignment; rows shorter than
  * the widest row gain empty cells, so no cell is dropped. Export writes the
  * canonical form: outer pipes, one space of padding, and three-dash delimiters.
+ *
+ * GFM has no merged cells, so a merged cell exports as the cells it covers:
+ * its content in the top-left one and the rest empty. Every row is written
+ * with every column, so each cell stays in its column when the Markdown is
+ * read again. Each column takes the alignment of the header-row cell that
+ * starts in it; a column that a merged header cell covers has none, as in the
+ * split table. The Markdown reads back with the cells split.
  */
 export const TABLE: MultilineElementTransformer = {
   dependencies: [TableNode, TableRowNode, TableCellNode],
@@ -217,14 +289,17 @@ export const TABLE: MultilineElementTransformer = {
     if (!$isTableNode(node)) {
       return null;
     }
-    const rows = node.getChildren().filter($isTableRowNode);
+    const grid = $tableGrid(node);
+    const columns = grid.reduce((most, row) => Math.max(most, row.length), 0);
     const lines: Array<string> = [];
-    rows.forEach((row, rowIndex) => {
-      const cells = row.getChildren().filter($isTableCellNode);
-      lines.push(`| ${cells.map(cellMarkdown).join(' | ')} |`);
+    grid.forEach((row, rowIndex) => {
+      const slots = Array.from({length: columns}, (_, column) => row[column]);
+      lines.push(
+        `| ${slots.map(slot => (slot?.isOrigin ? cellMarkdown(slot.cell) : '')).join(' | ')} |`,
+      );
       if (rowIndex === 0) {
         lines.push(
-          `| ${cells.map(cell => delimiterFor(cell.getFormatType())).join(' | ')} |`,
+          `| ${slots.map(slot => delimiterFor(slot?.isOrigin ? slot.cell.getFormatType() : '')).join(' | ')} |`,
         );
       }
     });

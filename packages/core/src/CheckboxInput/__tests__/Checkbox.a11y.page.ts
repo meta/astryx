@@ -12,6 +12,7 @@
 
 import type {Locator, Page} from '@astryxdesign/a11y-spec/playwright';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
+import {remountStory} from '@astryxdesign/a11y-spec/storybook';
 import type {
   CheckboxBindingRow,
   CheckboxBindingState,
@@ -32,9 +33,14 @@ export async function mountState(
   page: Page,
   origin: string,
   state: CheckboxBindingRow,
+  {remount = false}: {remount?: boolean} = {},
 ): Promise<void> {
-  await page.goto(storyUrl(origin, state.storyId), {waitUntil: 'load'});
-  await holdMotionStill(page);
+  if (remount) {
+    await remountStory(page, state.storyId);
+  } else {
+    await page.goto(storyUrl(origin, state.storyId), {waitUntil: 'load'});
+    await holdMotionStill(page);
+  }
   const root = page.locator('#storybook-root');
   if ((state as CheckboxBindingState).opensMenu === true) {
     await root.getByRole('button', {name: 'View options'}).click();

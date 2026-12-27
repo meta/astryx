@@ -4,14 +4,15 @@
 
 /**
  * @file page.tsx
- * @input A long list of rows (1k, 5k or 10k; every row rendered, or only
- *   the visible window) with a Collapsible in the middle that takes the
- *   list's `useAnimatedLayout` handle
- * @output Run metrics for expanding and collapsing that middle item: the
- *   commit and layout walk until the glide starts, rectangles read, elements
- *   animated, long tasks, frames and drops, and time to the first frame,
- *   each with its change from a saved baseline
- * @position Fullscreen sandbox tool, beside Markdown Perf and DiffViewer
+ * @input A long list of rows: 1k, 5k or 10k, every row rendered or only the
+ *   visible window. A Collapsible in the middle takes the list's
+ *   `useAnimatedLayout` handle.
+ * @output Run metrics for expanding and collapsing that middle item. They
+ *   cover the commit and layout walk until the glide starts, and the
+ *   rectangles read and elements animated. They also cover long tasks,
+ *   frames and drops, and time to the first frame. Each has its change from a
+ *   saved baseline.
+ * @position Fullscreen sandbox tool, beside Markdown Perf and CodeDiff
  *   Perf, for measuring `useAnimatedLayout` at scale
  */
 

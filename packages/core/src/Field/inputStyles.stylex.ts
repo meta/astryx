@@ -20,13 +20,13 @@ import {
   colorVars,
   spacingVars,
   radiusVars,
-  shadowVars,
   durationVars,
   easeVars,
   borderVars,
   sizeVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {fieldStatusFocusStyles} from '../privateAttributes/focusOwner.stylex';
 
 /**
  * Base wrapper styles shared by all input components.
@@ -47,8 +47,7 @@ export const inputWrapperStyles = stylex.create({
     borderStyle: 'solid',
     // Forced colors drop the inset shadow below and repaint author border
     // colors in one system color, so the field-focus treatment would vanish
-    // there. A focused field's border takes the system Highlight color instead
-    // (`spec:AST-020` FR1).
+    // there. A focused field's border takes the system Highlight color instead.
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': {
@@ -180,7 +179,7 @@ export const inputRowStepperSizeStyles = stylex.create({
  * Status border colors for input wrappers.
  * Keyed by InputStatusType. Under forced colors a focused field's border is
  * Highlight, as in the base style, for wrappers that apply no status focus
- * style of their own (Selector, MultiSelector).
+ * style of their own.
  */
 export const inputStatusBorderStyles = stylex.create({
   warning: {
@@ -213,87 +212,21 @@ export const inputStatusBorderStyles = stylex.create({
 });
 
 /**
- * Status hover shadow styles for input wrappers. Each keeps the base focus
- * ring.
- * Keyed by InputStatusType.
+ * Status hover shadow styles for input wrappers, keyed by InputStatusType.
+ * Each replaces the base box shadow whole and keeps the inset focus ring:
+ * the status border does not change on focus, so the ring is the only sign
+ * of focus. In a field that marks its editor, the ring shows only while the
+ * editor has focus; in any other field, while anything inside it has focus.
  */
-export const inputStatusHoverShadowStyles = stylex.create({
-  warning: {
-    boxShadow: {
-      default: 'none',
-      ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
-        {
-          '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
-        },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
-    },
-  },
-  error: {
-    boxShadow: {
-      default: 'none',
-      ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
-        {
-          '@media (hover: hover)': shadowVars['--shadow-inset-error'],
-        },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
-    },
-  },
-  success: {
-    boxShadow: {
-      default: 'none',
-      ':hover:not(:focus-within):where(:not(:disabled,[aria-disabled="true"]))':
-        {
-          '@media (hover: hover)': shadowVars['--shadow-inset-success'],
-        },
-      // This boxShadow replaces the base one whole, so it keeps the base
-      // focus ring: the status border does not change on focus, and the ring
-      // is the only sign of keyboard focus.
-      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
-    },
-  },
-});
+export const inputStatusHoverShadowStyles = fieldStatusFocusStyles.ring;
 
 /**
- * Status focus border styles using :focus-within. Under forced colors the
- * focused border is Highlight, as in the base style.
- * Used by input wrappers that contain a child input/textarea element.
- * Keyed by InputStatusType.
+ * Status focus border styles, keyed by InputStatusType. The status border
+ * stays on focus, and under forced colors the focused border is Highlight,
+ * as in the base style. In a field that marks its editor, that follows only
+ * the editor's focus; in any other field, any focus inside it.
  */
-export const inputStatusFocusWithinStyles = stylex.create({
-  warning: {
-    borderColor: {
-      default: colorVars['--color-border-warning'],
-      ':focus-within': {
-        default: colorVars['--color-border-warning'],
-        '@media (forced-colors: active)': 'Highlight',
-      },
-    },
-  },
-  error: {
-    borderColor: {
-      default: colorVars['--color-border-error'],
-      ':focus-within': {
-        default: colorVars['--color-border-error'],
-        '@media (forced-colors: active)': 'Highlight',
-      },
-    },
-  },
-  success: {
-    borderColor: {
-      default: colorVars['--color-border-success'],
-      ':focus-within': {
-        default: colorVars['--color-border-success'],
-        '@media (forced-colors: active)': 'Highlight',
-      },
-    },
-  },
-});
+export const inputStatusFocusWithinStyles = fieldStatusFocusStyles.border;
 
 /**
  * Status focus border styles using :focus.

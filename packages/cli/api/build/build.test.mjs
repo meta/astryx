@@ -43,6 +43,19 @@ describe('build API', () => {
       expect(command).not.toMatch(/^(astryx|npx|pnpm|yarn|bunx?)\b/);
   });
 
+  it('no query still refuses an unknown type or a bad limit', async () => {
+    const bogus = /** @type {any} */ ('bogus');
+    await expect(build(undefined, {type: bogus})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+    await expect(build('', {limit: 0})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+    await expect(build(undefined, {limit: Number.NaN})).rejects.toMatchObject({
+      code: 'ERR_INVALID_ARGUMENT',
+    });
+  });
+
   it('the playbook scaffolds the named template before composing', async () => {
     const r = await build();
     if (r.type !== 'build.help') throw new Error(r.type);

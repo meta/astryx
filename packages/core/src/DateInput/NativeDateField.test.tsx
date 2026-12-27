@@ -44,8 +44,6 @@ import {
   resetDateSegmentProbe,
 } from './nativeDateSegments';
 import {InternationalizationProvider} from '../i18n';
-import {InputGroup} from '../InputGroup';
-import {InputGroupText} from '../InputGroup/InputGroupText';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
 
 /**
@@ -1153,27 +1151,5 @@ describe('DateInput native rejected entries', () => {
     expect(getInput()).not.toHaveAttribute('aria-invalid');
     rerender(field(false));
     expect(statusText(container)).toBe('Enter an available date');
-  });
-
-  it('announces a refused date through the field alert inside an InputGroup', () => {
-    stubPointer(true);
-    const {container} = render(
-      <InputGroup label="Availability">
-        <InputGroupText>Starts</InputGroupText>
-        <DateInput
-          label="Date"
-          isLabelHidden
-          dateConstraints={[date => date.getDay() !== 0]}
-          value="2026-03-23"
-          onChange={() => {}}
-        />
-      </InputGroup>,
-    );
-    const alert = within(container).getByRole('alert');
-    fireEvent.change(getInput(), {target: {value: '2026-03-22'}});
-    expect(alert).toHaveTextContent('');
-    fireEvent.blur(getInput());
-    expect(alert).toHaveTextContent('Enter an available date');
-    expect(getInput()).toHaveAttribute('aria-invalid', 'true');
   });
 });

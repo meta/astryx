@@ -6,7 +6,7 @@ import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
 
-import {main} from '../blocking.mjs';
+import {main, readBlockingSwitch} from '../blocking.mjs';
 
 import {
   WIDE_SHOT_CAP,
@@ -122,7 +122,7 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
       'core-a--x__l',
     ]);
     expect(blockingSummary(refreshed, {enforced: true})).toContain(
-      '`main` has already updated these baselines to this image; merge `main` to pick them up (1):',
+      '`main` accepted this image for these shots after the branch point; merge `main` to pick up its current baselines (1):',
     );
     // A different image from main's new baseline is the pull request's own.
     expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
@@ -138,6 +138,40 @@ describe('decideBlocking (spec:AST-030 FR12)', () => {
     expect(decide(7, {base: null}).own).toHaveLength(1);
     for (const main of [null, manifestOf()])
       expect(decide(7, {main}).own).toHaveLength(1);
+  });
+
+  it('reports a shot captured as an image main accepted after the branch point and then replaced, but blocks one the branch already moved past', () => {
+    // main accepted image 7 after the branch point, then replaced it with 9.
+    // A branch that has not merged main still renders 7.
+    const decide = (image, {base = manifestOf(shot('core-a--x__l', 1))} = {}) =>
+      decideBlocking({
+        verdict: verdictOf('core-a--x__l'),
+        manifest: manifestOf(shot('core-a--x__l', image)),
+        updatedBaselines: new Set(),
+        mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+        mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+        baseBaseline: base,
+        mainHistory: [manifestOf(shot('core-a--x__l', 7))],
+      });
+    expect(decide(7).blocks).toBe(false);
+    expect(decide(7).mainBaselined.map(entry => entry.key)).toEqual([
+      'core-a--x__l',
+    ]);
+    // An image main never accepted is the pull request's own.
+    expect(decide(8).own.map(entry => entry.key)).toEqual(['core-a--x__l']);
+    // A branch that already holds main's newest image and renders the middle
+    // one has regressed: main's history after its branch point has no 7.
+    const regressed = decideBlocking({
+      verdict: verdictOf('core-a--x__l'),
+      manifest: manifestOf(shot('core-a--x__l', 7)),
+      updatedBaselines: new Set(),
+      mainReport: {verdict: {changes: []}, manifest: manifestOf()},
+      mainBaseline: manifestOf(shot('core-a--x__l', 9)),
+      baseBaseline: manifestOf(shot('core-a--x__l', 9)),
+      mainHistory: [],
+    });
+    expect(regressed.blocks).toBe(true);
+    expect(regressed.own.map(entry => entry.key)).toEqual(['core-a--x__l']);
   });
 
   it("counts a shot main did not change as the pull request's own, and, without a report, every shot main did not re-baseline after the branch point", () => {
@@ -254,6 +288,9 @@ describe('blocking.mjs', () => {
       if (!drop.includes('head'))
         write('head.json', manifestOf(shot('core-a--x__l', 1)));
       fs.mkdirSync(path.join(dir, 'main'));
+      fs.mkdirSync(path.join(dir, 'history'));
+      if (drop.includes('history'))
+        fs.writeFileSync(path.join(dir, 'history', '.unreadable'), '');
       if (config !== undefined) write('config.json', config);
       if (!drop.includes('main-baseline'))
         write(
@@ -289,6 +326,8 @@ describe('blocking.mjs', () => {
           path.join(dir, 'main'),
           '--main-baseline',
           path.join(dir, 'main-baseline.json'),
+          '--main-history',
+          path.join(dir, 'history'),
           '--base-config',
           path.join(dir, 'config.json'),
           ...(capture === undefined ? [] : ['--capture-outcome', capture]),
@@ -321,8 +360,8 @@ describe('blocking.mjs', () => {
     }
   };
 
-  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline or main's report", () => {
-    for (const input of ['base', 'main-baseline', 'report']) {
+  it("reports only when it cannot read main's side: the merge-base baseline, the base tip's baseline, main's baseline history or main's report", () => {
+    for (const input of ['base', 'main-baseline', 'history', 'report']) {
       const r = run({prBlocksOwnChanges: true}, {drop: [input]});
       expect(r.output, input).toBe('blocks=false\n');
       // test reads the reason too: a run that decides nothing names none.
@@ -436,6 +475,146 @@ describe('blocking.mjs', () => {
     expect(run({prBlocksOwnChanges: true}, {mainDrift: true}).output).toBe(
       'blocks=false\n',
     );
+  });
+});
+
+describe('an unreadable blocking switch (spec:AST-030 FR12)', () => {
+  const withFile = (contents, fn) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-switch-'));
+    try {
+      const file = path.join(dir, 'config.json');
+      if (contents != null) fs.writeFileSync(file, contents);
+      return fn(file);
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  };
+
+  it('reads on and off, and names a failed download or malformed JSON as unreadable', () => {
+    expect(
+      withFile('{"prBlocksOwnChanges": true}', readBlockingSwitch),
+    ).toEqual({enforced: true, unreadable: null});
+    expect(
+      withFile('{"prBlocksOwnChanges": false}', readBlockingSwitch),
+    ).toEqual({enforced: false, unreadable: null});
+    expect(withFile(null, readBlockingSwitch)).toEqual({
+      enforced: false,
+      unreadable:
+        "curl failed: the base's visual-gate.config.json could not be downloaded",
+    });
+    // Malformed JSON, two documents and a value that is not an object all
+    // read as unreadable, as the test job's JSON.parse read does.
+    for (const contents of [
+      '{"prBlocksOwnChanges": tru',
+      '{"prBlocksOwnChanges": true}\n{"prBlocksOwnChanges": false}',
+      '[]',
+      'true',
+    ])
+      expect(withFile(contents, readBlockingSwitch), contents).toEqual({
+        enforced: false,
+        unreadable:
+          "parse failed: the base's visual-gate.config.json is not one JSON object",
+      });
+  });
+
+  it('says "if blocking is on" for an incomplete own run whose main report is unreadable, under an unreadable switch', () => {
+    const summary = blockingSummary(
+      {
+        ...decideBlocking({
+          verdict: {changes: []},
+          manifest: manifestOf(),
+          updatedBaselines: new Set(),
+          mainReport: null,
+        }),
+        mainReportRead: false,
+      },
+      {
+        enforced: false,
+        failures: {
+          own: ['the capture failed'],
+          main: ["main's latest green release report"],
+        },
+        switchUnreadable:
+          "curl failed: the base's visual-gate.config.json could not be downloaded",
+      },
+    );
+    expect(summary).toContain('which fails the check if blocking is on.');
+    expect(summary).not.toContain('once it blocks');
+  });
+
+  it('blocks nothing, warns, and never says "blocking is off" when the switch cannot be read', () => {
+    for (const contents of [null, '{"prBlocksOwnChanges": tru']) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-switch-run-'));
+      const logged = [];
+      const log = console.log;
+      const write = process.stdout.write;
+      console.log = line => logged.push(String(line));
+      process.stdout.write = chunk => (logged.push(String(chunk)), true);
+      try {
+        const put = (name, value) =>
+          fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+        put('verdict.json', verdictOf('core-a--x__l'));
+        put('manifest.json', manifestOf(shot('core-a--x__l', 2)));
+        put('base.json', manifestOf(shot('core-a--x__l', 1)));
+        put('head.json', manifestOf(shot('core-a--x__l', 1)));
+        put('main-baseline.json', manifestOf(shot('core-a--x__l', 1)));
+        fs.mkdirSync(path.join(dir, 'main'));
+        put('main/verdict.json', {changes: []});
+        put('main/manifest.json', manifestOf());
+        if (contents != null)
+          fs.writeFileSync(path.join(dir, 'config.json'), contents);
+        fs.writeFileSync(path.join(dir, 'out.txt'), '');
+        main(
+          [
+            ...['verdict', 'manifest'].flatMap(name => [
+              `--${name}`,
+              path.join(dir, `${name}.json`),
+            ]),
+            '--base-baseline',
+            path.join(dir, 'base.json'),
+            '--head-baseline',
+            path.join(dir, 'head.json'),
+            '--main-report',
+            path.join(dir, 'main'),
+            '--main-baseline',
+            path.join(dir, 'main-baseline.json'),
+            '--base-config',
+            path.join(dir, 'config.json'),
+            '--out',
+            path.join(dir, 'blocking.json'),
+          ],
+          {GITHUB_OUTPUT: path.join(dir, 'out.txt')},
+        );
+        const out = fs.readFileSync(path.join(dir, 'out.txt'), 'utf8');
+        const tool = contents == null ? 'curl failed' : 'parse failed';
+        // An own screenshot move, but the run cannot tell whether it blocks.
+        expect(out, tool).toContain('blocks=false\n');
+        expect(
+          logged.some(line =>
+            line.startsWith(
+              `::warning title=Visual blocking state unreadable::Blocking state unreadable (${tool}`,
+            ),
+          ),
+          tool,
+        ).toBe(true);
+        const text = logged.join('');
+        expect(text, tool).toContain(`**Blocking state unreadable** (${tool}`);
+        expect(text, tool).toContain('this run reports only');
+        expect(text, tool).toContain(
+          'would fail the visual check if blocking is on',
+        );
+        expect(text, tool).not.toContain('once it blocks');
+        expect(text, tool).not.toContain('blocking is off');
+        const record = JSON.parse(
+          fs.readFileSync(path.join(dir, 'blocking.json'), 'utf8'),
+        );
+        expect(record.switchUnreadable, tool).toMatch(new RegExp(`^${tool}`));
+      } finally {
+        console.log = log;
+        process.stdout.write = write;
+        fs.rmSync(dir, {recursive: true, force: true});
+      }
+    }
   });
 });
 

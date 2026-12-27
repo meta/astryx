@@ -38,7 +38,10 @@ import {
   isIgnoredDirectory,
   isIgnoredLinkedDirectory,
 } from './runner.mjs';
-import {createFileProtectionResolver} from '../../foundation/fs/file-protection.mjs';
+import {
+  createFileProtectionResolver,
+  describeProtections,
+} from '../../foundation/fs/file-protection.mjs';
 import {isCodemodParseError, markingSourceParseErrors} from './parse.mjs';
 
 export const DEFAULT_CODE_EXTENSIONS = [
@@ -197,9 +200,7 @@ function declineUnparseableProtected(
  */
 function logProtected(log, protections) {
   const [first] = protections;
-  log.warn(
-    `    ! ${first.file} — protected by ${protections.map(item => item.declaration).join('; ')}`,
-  );
+  log.warn(`    ! ${first.file} — ${describeProtections(protections)}`);
 }
 
 /**

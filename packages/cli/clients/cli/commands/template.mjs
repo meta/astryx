@@ -215,11 +215,12 @@ export function registerTemplate(program) {
                 const groups = new Map();
                 for (const t of items) {
                   const cat = t.category || 'Other';
+                  const id = markNotReady(t.id, t.isReady);
                   const list = groups.get(cat);
                   if (list) {
-                    list.push(t.id);
+                    list.push(id);
                   } else {
-                    groups.set(cat, [t.id]);
+                    groups.set(cat, [id]);
                   }
                 }
                 /** @type {string[]} */

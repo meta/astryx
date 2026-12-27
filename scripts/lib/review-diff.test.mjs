@@ -37,9 +37,9 @@ describe('readDiff', () => {
       '+++ a heading',
       ' context',
     ].join('\n');
-    const {addedByFile, changedCountByFile} = readDiff(diff);
+    const {addedByFile, churnByFile} = readDiff(diff);
     expect(addedByFile).toEqual({'docs/a.md': ['++ a heading']});
-    expect(changedCountByFile).toEqual({'docs/a.md': 2});
+    expect(churnByFile).toEqual({'docs/a.md': {added: 1, removed: 1}});
   });
 
   it('keeps every added line of each path in addedByFile', () => {

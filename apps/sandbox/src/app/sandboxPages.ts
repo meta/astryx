@@ -330,8 +330,8 @@ export const categories: SandboxCategory[] = [
           'Expand and collapse an item in the middle of a long list through useAnimatedLayout and measure the walk',
       },
       {
-        name: 'DiffViewer Perf',
-        href: '/pages/diffviewer-perf/',
+        name: 'CodeDiff Perf',
+        href: '/pages/code-diff-perf/',
         description:
           'Render and scroll many files and lines; compare unified and split',
       },
@@ -351,6 +351,12 @@ export const categories: SandboxCategory[] = [
         href: '/pages/motion-lab/',
         description:
           'Every motion proposal as a working before-and-after, with the durations, curves and springs tunable live',
+      },
+      {
+        name: 'TopoIcon Playground',
+        href: '/pages/topoicon-playground/',
+        description:
+          'Change the size, weight, corners, line ends, fill, second colour and pixel grid of every Lucide, Heroicons or Phosphor icon at once',
       },
       {
         name: 'Foundations',

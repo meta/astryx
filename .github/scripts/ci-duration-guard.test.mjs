@@ -23,8 +23,13 @@ const ci = yaml.parse(
 
 const BUDGET = 15;
 // macOS Swift builds run on another runner pool with their own variance; the
-// job only does work when native Swift changes.
-const EXEMPT = new Set(['test-native-swift']);
+// job only does work when native Swift changes. The React Native native
+// compiles build a whole app shell and run only when their native sources change.
+const EXEMPT = new Set([
+  'test-native-swift',
+  'test-react-native-ios',
+  'test-react-native-android',
+]);
 // Jobs that only join results finish in seconds and need no limit of their
 // own; every job that installs, builds, or tests has one.
 const JOINS = new Set(['test', 'build', 'docsite-test', 'pr-rtl']);

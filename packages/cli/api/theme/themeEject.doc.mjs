@@ -69,7 +69,10 @@ export const doc = {
       code: 'ERR_THEME_INVALID',
       when: 'the selected installed package has a blocking integration or theme-descriptor error',
     },
-    {code: 'ERR_PATH_TRAVERSAL', when: 'the target path escapes cwd'},
+    {
+      code: 'ERR_PATH_TRAVERSAL',
+      when: 'the target path escapes cwd or its location cannot be checked',
+    },
     {code: 'ERR_NO_SOURCE', when: 'a theme file to eject is missing'},
     {
       code: 'ERR_FILE_EXISTS',

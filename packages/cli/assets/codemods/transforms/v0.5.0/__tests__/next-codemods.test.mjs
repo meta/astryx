@@ -106,6 +106,56 @@ const el = <Banner status="info" title="T" defaultIsExpanded><p>d</p></Banner>;`
     expect(output).toBe(source);
   });
 
+  it('migrates the Core alias and preserves a local Banner in the same file', async () => {
+    const source = `import {Banner as Notice} from '@astryxdesign/core';
+import {Banner} from './ui/Banner';
+const local = <Banner defaultIsExpanded={false} />;
+const notice = <Notice defaultIsExpanded>Details</Notice>;`;
+    const output = await apply(TRANSFORM, source);
+    expect(output).toContain('<Banner defaultIsExpanded={false} />');
+    expect(output).toContain('defaultIsOpen: true');
+    expect(output).not.toContain('<Notice defaultIsExpanded');
+    expect(await apply(TRANSFORM, output)).toBe(output);
+  });
+
+  it('migrates a namespace member only where the import is in scope', async () => {
+    const source = `import * as ui from '@astryxdesign/core/Banner';
+const notice = <ui.Banner defaultIsExpanded={false} />;
+function render(ui) { return <ui.Banner defaultIsExpanded />; }`;
+    const output = await apply(TRANSFORM, source);
+    expect(output).toContain('const notice = <ui.Banner />;');
+    expect(output).toContain('return <ui.Banner defaultIsExpanded />;');
+  });
+
+  it('leaves a parameter that shadows the Banner import alone', async () => {
+    const source = `${IMPORT}function render(Banner) { return <Banner defaultIsExpanded />; }`;
+    expect(await apply(TRANSFORM, source)).toBe(source);
+  });
+
+  it('respects an exported binding from a merged TypeScript namespace', async () => {
+    const source = `${IMPORT}namespace Forms { export const Banner = Local; }
+namespace Forms { export const local = <Banner defaultIsExpanded />; }
+namespace Page { export const core = <Banner defaultIsExpanded={false} />; }`;
+    const output = await apply(TRANSFORM, source);
+    expect(output).toContain('local = <Banner defaultIsExpanded />');
+    expect(output).toContain('core = <Banner />');
+  });
+
+  it.each([
+    "import {Banner} from '@astryxdesign/core-extra';",
+    "import {ChatToolCalls as Banner} from '@astryxdesign/core';",
+    "import type {Banner} from '@astryxdesign/core';",
+  ])('skips JSX without a Core Banner binding for %s', async declaration => {
+    const source = `${declaration}\nconst el = <Banner defaultIsExpanded />;`;
+    expect(await apply(TRANSFORM, source)).toBe(source);
+  });
+
+  it('leaves an intrinsic tag alone when it shares an import name', async () => {
+    const source = `import {Banner as banner} from '@astryxdesign/core';
+const el = <banner defaultIsExpanded />;`;
+    expect(await apply(TRANSFORM, source)).toBe(source);
+  });
+
   it('leaves the prop inside a props object alone', async () => {
     // Out of scope by design: which component the object feeds is a guess,
     // and the removed prop makes those sites a type error anyway.

@@ -8,7 +8,7 @@
  *   thematic break line into a horizontal rule and writes a rule back as `---`.
  * @position Part of DEFAULT_TRANSFORMERS (markdownTable.ts), ahead of
  *   Lexical's list transformers so `* * *` and `- - -` are rules, as in
- *   CommonMark. Matches core Markdown's thematic breaks (spec:AST-061 FR5).
+ *   CommonMark.
  */
 
 import {
@@ -31,6 +31,7 @@ const THEMATIC_BREAK_LINE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
  */
 const SETEXT_UNDERLINE = /^ {0,3}-+[ \t]*$/;
 
+/** A thematic break, as core Markdown reads it (spec:AST-061 FR5). */
 export const THEMATIC_BREAK: ElementTransformer = {
   dependencies: [HorizontalRuleNode],
   export: node => ($isHorizontalRuleNode(node) ? '---' : null),

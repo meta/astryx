@@ -27,11 +27,13 @@ export {mergeTranslation} from '../doc-compiler/overlays.mjs';
  */
 
 /**
- * The overlay a read applies: `lang`, else the legacy flags.
+ * The overlay a read applies: `lang`, else the legacy flags. A read that
+ * prints follow-up commands names this same value, so they print in the
+ * language the read loaded.
  * @param {LoadDocOptions} opts
  * @returns {string | null}
  */
-function localeOf({zh = false, dense = false, lang} = {}) {
+export function localeOf({zh = false, dense = false, lang} = {}) {
   return lang || (dense ? 'dense' : zh ? 'zh' : null);
 }
 

@@ -40,6 +40,16 @@ export const docs = {
         'StyleX styles applied to the popover content wrapper, after the default surface styles.',
     },
     {
+      name: 'className',
+      type: 'string',
+      description: 'Additional class name applied to the painted popover surface.',
+    },
+    {
+      name: 'style',
+      type: 'CSSProperties',
+      description: 'Inline styles applied to the painted popover surface.',
+    },
+    {
       name: 'hasLightDismiss',
       type: 'boolean',
       description: 'Whether clicking outside dismisses the popover.',
@@ -228,6 +238,8 @@ export const docsDense = {
     onHide:
       'fires when popover hides; focus a specific element here to send focus there (focus return then leaves it).',
     xstyle: 'StyleX styles for content wrapper, after default surface.',
+    className: 'class on the painted popover surface.',
+    style: 'inline styles on the painted popover surface.',
     hasLightDismiss: 'whether outside click dismisses popover.',
     hasEscapeDismiss:
       "whether Escape dismisses; full effect only w/ hasLightDismiss false or tabBehavior 'pageOrder'.",

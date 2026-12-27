@@ -165,9 +165,9 @@ export function SideNavCollapseButton({
     handleSnapshot,
   );
   const {isMobile} = useAppShellMobile();
-  // A toggle inside its SideNav registers there, so a collapse that removes
-  // the focused row can hand focus to it (`component:SideNav` AR3). One wired
-  // to state outside the SideNav (`collapsible`, `handleRef`) does not.
+  // A toggle inside its SideNav registers there, so a collapse that removes the
+  // focused row can hand focus to it. One wired to state outside the SideNav
+  // (`collapsible`, `handleRef`) does not.
   const focusTargets = use(SideNavFocusTargetsContext);
   const isInSideNav =
     focusTargets != null && collapsible == null && handleRef == null;

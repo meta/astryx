@@ -4,8 +4,9 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, a stable trigger ref, IconButton, the theme's
- *   `timestamp-copy` icon slot, formatted lines
+ * @input Uses React, useHoverCard, a stable trigger ref and whether a tap
+ *   focused it, IconButton, the theme's `timestamp-copy` icon slot, formatted
+ *   lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
  *   affordance's Icon/IconButton load only when a card is actually shown — the
@@ -225,7 +226,14 @@ function EntryRow({
         <VisuallyHidden as="dt">{line.zoneName}</VisuallyHidden>
       )}
       <dd {...stylex.props(styles.value, hasActionColumn && styles.valueCells)}>
-        {hasActionColumn ? <span>{line.value}</span> : line.value}
+        {hasActionColumn ? (
+          // The outer span is the grid cell and keeps the page's alignment.
+          <span>
+            <span dir={line.dir}>{line.value}</span>
+          </span>
+        ) : (
+          <span dir={line.dir}>{line.value}</span>
+        )}
         {hasActionColumn && (
           <span {...stylex.props(styles.action)}>
             {line.isCopyable && <CopyButton value={line.value} />}
@@ -254,6 +262,11 @@ export interface TimestampHoverCardProps {
    * trigger can name it through `aria-controls`.
    */
   onCardOpenChange: (cardId: string | null) => void;
+  /**
+   * True while the link has the focus of a tap. A tap on a link follows it
+   * and opens no card, also when the card loads after the tap.
+   */
+  isLinkTapRef: RefObject<boolean>;
 }
 
 function gridTemplateFor(
@@ -315,14 +328,14 @@ function CardLines({
  * trailing action column carrying that row's copy button, so buttons align
  * down one column. With a single default line this is a one-row card carrying
  * the full absolute time, copyable. Opens on hover and on keyboard focus (the
- * anchor's tab stop), with a dashed-underline affordance signalling it is
- * interactive.
+ * anchor's tab stop).
  */
 export default function TimestampHoverCard({
   getLines,
   label,
   triggerRef,
   onCardOpenChange,
+  isLinkTapRef,
 }: TimestampHoverCardProps): ReactNode {
   const cardIdRef = useRef<string | null>(null);
   const handleShow = useCallback(() => {
@@ -353,10 +366,14 @@ export default function TimestampHoverCard({
     positionRef(trigger);
     interactionRef(trigger);
     // Focus can reach the trigger before this module loads. Open the card
-    // only if the trigger still has focus.
+    // only if the trigger still has focus, and not for the focus of a tap on
+    // a link.
     if (!didAttachRef.current) {
       didAttachRef.current = true;
-      if (trigger.ownerDocument.activeElement === trigger) {
+      if (
+        trigger.ownerDocument.activeElement === trigger &&
+        !isLinkTapRef.current
+      ) {
         show();
       }
     }
@@ -364,7 +381,7 @@ export default function TimestampHoverCard({
       positionRef(null);
       interactionRef(null);
     };
-  }, [triggerRef, positionRef, interactionRef, show, id]);
+  }, [triggerRef, positionRef, interactionRef, show, id, isLinkTapRef]);
 
   return renderHoverCard(<CardLines getLines={getLines} />);
 }

@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const lint = yaml.parse(
@@ -35,7 +36,9 @@ const HOSTED = /^(ubuntu|windows|macos)-/;
 describe('Lint: actionlint on workflow changes', () => {
   it('runs on pull requests and skips unless a workflow, action or the config changed', () => {
     expect(step).toBeDefined();
-    expect(step.if).toBe("github.event_name == 'pull_request'");
+    expect(withoutReportGate(step.if)).toBe(
+      "github.event_name == 'pull_request'",
+    );
     expect(step.run).toContain(
       'git diff --quiet "$MERGE_BASE"...HEAD -- .github/workflows .github/actions .github/actionlint.yaml',
     );

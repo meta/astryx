@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import path from 'node:path';
-import {safeFetchError} from '../../../../.github/scripts/lib/fetch-error.js';
+import {safeFetchError} from './fetch-error.mjs';
 import {loadProbe} from './tasks.mjs';
 import {run, tscErrorsIn} from './workspace.mjs';
 import {runSteps} from './probe-kit.mjs';

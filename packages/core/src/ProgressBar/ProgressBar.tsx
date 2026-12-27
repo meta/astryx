@@ -34,6 +34,7 @@ import {mergeProps} from '../utils';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import type {BaseProps} from '../BaseProps';
 import {themeProps} from '../utils/themeProps';
+import {warnOnce} from '../utils/devWarning';
 import {VisuallyHidden} from '../VisuallyHidden';
 import type {ProgressBarVariantMap} from './index';
 import {formatMotionRoleValue} from '../motion/roles';
@@ -48,8 +49,23 @@ import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 // lazily: a ProgressBar with no marks never bundles the Tooltip chunk. While it
 // loads, the Suspense fallback shows the bare mark, so nothing disappears; the
 // tooltip simply attaches once the chunk is ready.
-const LazyProgressBarMarkTooltip = lazy(
-  async () => import('./ProgressBarMarkTooltip'),
+// Bundlers replace `process.env.NODE_ENV` at build time. The declaration lets
+// a product without Node's types type-check this file.
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+// A failed import stays pending. The Suspense fallback, the bare mark with its
+// accessible name, then stays in place, and so does focus on it. The tooltip
+// does not load again until the page reloads.
+const LazyProgressBarMarkTooltip = lazy(async () =>
+  import('./ProgressBarMarkTooltip').catch(async (error: unknown) => {
+    if (process.env.NODE_ENV !== 'production') {
+      warnOnce(
+        'lazy-surface:ProgressBar',
+        'ProgressBar',
+        `The mark tooltips did not load, so they are not shown: ${String(error)}`,
+      );
+    }
+    return new Promise<never>(() => {});
+  }),
 );
 
 /**
@@ -282,10 +298,10 @@ const styles = stylex.create({
   // marks. The layer is declared up front so Safari has the whole bar painted
   // before it first moves.
   //
-  // Under forced colors the fill is sized to the value instead (its `width`,
-  // no transform), as before: the track's clip would cut the CanvasText
-  // outline's start cap off a slid fill, and that outline is what keeps the
-  // fill's shape visible there (architecture:theme-tokens INV11).
+  // Under forced colors the fill is sized to the value instead (its `width`, no
+  // transform), as before: the track's clip would cut the CanvasText outline's
+  // start cap off a slid fill, and that outline is what keeps the fill's shape
+  // visible there.
   fill: {
     width: {
       default: '100%',
@@ -293,7 +309,7 @@ const styles = stylex.create({
     },
     height: '100%',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {
@@ -328,7 +344,7 @@ const styles = stylex.create({
   indeterminateFill: {
     height: '100%',
     // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
+    // fill's shape visible.
     outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
     outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
     outlineColor: {

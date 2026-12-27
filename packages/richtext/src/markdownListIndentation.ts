@@ -10,7 +10,7 @@
  *   bytes it records). Lexical nests a list item one level per four spaces or
  *   one tab; CommonMark nests an item under the item whose content it is
  *   indented to, so `- a` / `  - b` (two spaces) and `1. a` / `   1. b`
- *   (three) are nested lists that Lexical would flatten (spec:AST-061 FR5).
+ *   (three) are nested lists that Lexical would flatten.
  */
 
 /** A list item line: indentation, marker, and the spaces after it. */
@@ -33,7 +33,7 @@ function columnsOf(whitespace: string): number {
  * Rewrites each list item line's indentation as four spaces per CommonMark
  * nesting level, leaving every other line, and every line inside fenced code,
  * as it is. The line count and every line's content after its indentation
- * are unchanged.
+ * are unchanged. Defined by spec:AST-061 FR5.
  */
 export function normalizeListIndentation(markdown: string): string {
   const lines = markdown.split('\n');

@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {createRef} from 'react';
+import {renderToString} from 'react-dom/server';
 import {describe, it, expect} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {Skeleton} from './Skeleton';
@@ -219,9 +220,31 @@ describe('radius', () => {
   });
 });
 
+describe('element', () => {
+  it('renders a span that lays out as a block', () => {
+    render(<Skeleton width={200} height={20} data-testid="sk" />);
+    const el = screen.getByTestId('sk');
+    expect(el.tagName).toBe('SPAN');
+    expect(declaredValue(el, 'display')).toBe('block');
+  });
+
+  it('stays inside a paragraph when server-rendered in a line of text', () => {
+    const html = renderToString(
+      <p>
+        Status <Skeleton width={12} height={12} data-testid="sk" /> loading
+      </p>,
+    );
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const paragraph = container.querySelector('p');
+    expect(paragraph?.querySelector('[data-testid="sk"]')).not.toBeNull();
+    expect(paragraph?.textContent).toContain('loading');
+  });
+});
+
 describe('props', () => {
   it('forwards its ref to the root element', () => {
-    const ref = createRef<HTMLDivElement>();
+    const ref = createRef<HTMLSpanElement>();
     render(<Skeleton ref={ref} width={200} height={20} data-testid="sk" />);
     expect(ref.current).toBe(screen.getByTestId('sk'));
   });

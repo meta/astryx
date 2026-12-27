@@ -38,7 +38,7 @@ export const DEFAULT_NODES: ReadonlyArray<Klass<LexicalNode>> = [
   TableRowNode,
   TableCellNode,
   HorizontalRuleNode,
-  // Markdown plugin nodes (spec:AST-064): registered everywhere so stored
+  // Markdown plugin nodes: registered everywhere so stored
   // state that holds them always loads.
   RichTextExtensionNode,
 ];

@@ -21,7 +21,14 @@ verified_by:
     apps/storybook/rtl-audit/targets.json,
   ]
 modules: []
-families: [family:navigation-destinations, family:action-groups]
+families:
+  [
+    family:navigation-destinations,
+    family:action-groups,
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+  ]
 design_specs: []
 architecture:
   [

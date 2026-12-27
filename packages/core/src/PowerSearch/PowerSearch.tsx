@@ -18,8 +18,6 @@
  */
 
 import React, {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -31,6 +29,10 @@ import React, {
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import {
   Tokenizer,
   type TokenizerHandle,
@@ -55,7 +57,7 @@ import {
   inputWrapperStyles,
 } from '../Field/inputStyles.stylex';
 import {usePopover} from '../Popover/usePopover';
-import {useTooltip} from '../Tooltip/useTooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {
@@ -74,6 +76,7 @@ import {
 } from '../theme/tokens.stylex';
 import {useSize} from '../SizeContext/SizeContext';
 import {isFocusDetached} from '../utils/isFocusDetached';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {isRenderable} from '../utils/isRenderable';
 import {useInternalConfig} from './useInternalConfig';
 import {usePowerSearchSource} from './usePowerSearchSource';
@@ -124,6 +127,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/PowerSearch/PowerSearch.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
 import {devPropError} from '../utils/devWarning';
 
 // Bundlers replace this value at build time. The declaration lets a product
@@ -176,9 +180,8 @@ const popoverLayerStyles = stylex.create({
   layer: {
     width: 'anchor-size(width)',
     // Floor for comfortable editing, clamped by the layer runtime's viewport
-    // cap (spec:AST-059 FR7) rather than by the room beside the anchor; the
-    // runtime flips or slides the editor into view when it does not fit there
-    // (#4761).
+    // cap rather than by the room beside the anchor; the runtime flips or
+    // slides the editor into view when it does not fit there.
     minWidth: stylex.firstThatWorks(
       `min(400px, ${layerViewportInset.maxInlineSize})`,
       `min(400px, ${layerViewportInset.maxInlineSizeFallback})`,
@@ -300,7 +303,7 @@ const sheetTriggerStyles = stylex.create({
 // until a press.
 const loadPowerSearchBottomSheet = async () =>
   import('./PowerSearchBottomSheet');
-const LazyPowerSearchBottomSheet = lazy(async () =>
+const LazyPowerSearchBottomSheet = lazySurface(async () =>
   loadPowerSearchBottomSheet().then(module => ({
     default: module.PowerSearchBottomSheet,
   })),
@@ -318,17 +321,23 @@ const SHEET_EDITORS: PowerSearchSheetEditors = {
  * would leave server markup incomplete and abort hydration. The closed flow
  * has no visible markup, so it first renders right after hydration.
  */
-function PowerSearchSheetHost(
-  props: Omit<PowerSearchBottomSheetProps, 'editors'>,
-) {
+function PowerSearchSheetHost({
+  onLoadFailure,
+  ...props
+}: Omit<PowerSearchBottomSheetProps, 'editors'> & {onLoadFailure: () => void}) {
   const isHydrating = useIsHydrating();
   if (isHydrating) {
     return null;
   }
   return (
-    <Suspense fallback={null}>
+    <LazySurfaceBoundary
+      resetKey={props.isOpen}
+      onLoadFailure={() => {
+        props.onOpenChange(false);
+        onLoadFailure();
+      }}>
       <LazyPowerSearchBottomSheet {...props} editors={SHEET_EDITORS} />
-    </Suspense>
+    </LazySurfaceBoundary>
   );
 }
 
@@ -881,7 +890,8 @@ export function PowerSearch({
       // The sheet presentation preloads the flow's chunk, so the first press
       // opens without waiting for the network; nothing renders.
       if (isSheetRoot) {
-        void loadPowerSearchBottomSheet();
+        // A failed preload is silent: the press asks for the flow again.
+        loadPowerSearchBottomSheet().catch(() => {});
       }
       if (isSheetRoot && isPopoverOpenRef.current) {
         isPopoverOpenRef.current = false;
@@ -1663,6 +1673,8 @@ export function PowerSearch({
           className={className}
           style={style}>
           <div
+            {...fieldBoxProps}
+            {...fieldFrameProps}
             ref={disabledMessageTooltip.ref}
             onClick={handleTriggerWrapperClick}
             onFocus={handleTriggerFocusWithin}
@@ -1703,6 +1715,7 @@ export function PowerSearch({
                 </React.Fragment>
               ))}
               <button
+                {...fieldEditorProps}
                 {...dataAttributes}
                 type="button"
                 id={triggerId}
@@ -1759,6 +1772,7 @@ export function PowerSearch({
           <PowerSearchSheetHost
             isOpen={isSheetOpen}
             onOpenChange={setIsSheetOpen}
+            onLoadFailure={() => setIsSheetPresented(false)}
             finalFocusRef={triggerRef}
             resultCountText={resultCountText}
             config={config}

@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-export {ColorTokenTable} from './ColorTokenTable';
+export {ColorTokenTable, DataColorTokenTable} from './ColorTokenTable';
 export {SpacingTokenTable} from './SpacingTokenTable';
 export {SizeTokenTable} from './SizeTokenTable';
 export {

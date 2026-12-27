@@ -137,6 +137,7 @@
   /* --- Borders --- */
   --color-border: var(--color-border);
   --color-border-strong: var(--color-border-emphasized);
+  --color-border-control: var(--color-border-control);
 
   /* --- Utility --- */
   --color-on-dark: var(--color-on-dark);

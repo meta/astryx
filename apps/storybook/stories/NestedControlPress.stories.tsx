@@ -3,11 +3,11 @@
 /**
  * @file NestedControlPress.stories.tsx
  * @input ClickableCard, SelectableCard, Item, Link, TreeList, Token, SideNav,
- *   SideNavItem, List and Button from @astryxdesign/core
+ *   SideNavItem, List, Thumbnail and Button from @astryxdesign/core
  * @output One story with each container that holds a nested control: a
  *   ClickableCard and a SelectableCard with a Button, an Item row and a
  *   TreeList row with an end-content Button, a Token with a remove
- *   button, a SideNavItem row with an `actions` Button, a reorderable List
+ *   button, a Thumbnail with a Remove button, a SideNavItem row with an `actions` Button, a reorderable List
  *   row with its Reorder handle, a standalone Button, and an Item row that
  *   delegates to a Link. A press on the nested control paints only that
  *   control, and the Reorder handle paints nothing; a press on the
@@ -27,6 +27,7 @@ import {Item} from '@astryxdesign/core/Item';
 import {Link} from '@astryxdesign/core/Link';
 import {TreeList} from '@astryxdesign/core/TreeList';
 import {Token} from '@astryxdesign/core/Token';
+import {Thumbnail} from '@astryxdesign/core/Thumbnail';
 import {createReorderable} from '@astryxdesign/core';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {SideNav, SideNavItem} from '@astryxdesign/core/SideNav';
@@ -115,6 +116,14 @@ export const Containers: Story = {
         <List reorderable={createReorderable({onReorder: () => {}})}>
           <ListItem itemKey="row" label="Open list row" onClick={() => {}} />
         </List>
+      </Case>
+      <Case id="thumbnail">
+        <Thumbnail
+          alt="Photo"
+          onClick={() => {}}
+          onRemove={() => {}}
+          showRemoveOn="always"
+        />
       </Case>
       <Case id="side-nav-item">
         <SideNav>

@@ -35,6 +35,7 @@ import {
   type MultiSelectorChange,
 } from './MultiSelector';
 import {
+  StrictMode,
   Suspense,
   startTransition,
   use,
@@ -245,6 +246,180 @@ describe('MultiSelector', () => {
     expect(HTMLElement.prototype.showPopover).not.toHaveBeenCalled();
   });
 
+  it("moves and toggles the highlighted option with keys pressed on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={defaultOptions}
+        value={[]}
+        onChange={onChange}
+        hasSearch
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Fruit/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith(['Banana']);
+  });
+
+  it("reaches an option's action with ArrowRight on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const onEdit = vi.fn();
+    render(
+      <MultiSelector
+        label="Labels"
+        options={[
+          {
+            value: 'bug',
+            label: 'Bug',
+            action: (
+              <button type="button" onClick={onEdit}>
+                Edit Bug
+              </button>
+            ),
+          },
+          {value: 'feature', label: 'Feature'},
+        ]}
+        value={[]}
+        onChange={onChange}
+        hasSearch
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Labels/});
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const dialog = await screen.findByRole('dialog', {name: 'Labels'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    const activeOf = (element: Element | null) =>
+      document.getElementById(
+        element?.getAttribute('aria-activedescendant') ?? '',
+      );
+    expect(panel).toHaveAttribute('role', 'group');
+    expect(activeOf(panel)).toHaveTextContent('Bug');
+    await user.keyboard('{ArrowRight}');
+    const activeAction = activeOf(document.activeElement);
+    expect(activeAction).toHaveTextContent('Edit Bug');
+    expect(activeAction).not.toHaveAttribute('role', 'row');
+    await user.keyboard('{Enter}');
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("moves focus to search with a character typed on a touch sheet's panel", async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={defaultOptions}
+        value={[]}
+        onChange={vi.fn()}
+        hasSearch
+        presentation="bottom-sheet"
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: /Fruit/});
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    await user.keyboard('b');
+    const search = screen.getByRole('combobox');
+    await waitFor(() => expect(search).toHaveFocus());
+    expect(search).toHaveValue('b');
+  });
+
+  it('opens a searchable adaptive touch sheet on its panel from a caller trigger without focusing search', async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches:
+        query === '(pointer: coarse)' ||
+        query === COMPACT_TOUCH_PRESENTATION_QUERY,
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={defaultOptions}
+        value={[]}
+        onChange={onChange}
+        hasSearch
+        presentation="adaptive"
+        renderTrigger={props => (
+          <button {...props} type="button">
+            Choose fruit
+          </button>
+        )}
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: 'Choose fruit'});
+    await user.click(trigger);
+    const dialog = await screen.findByRole('dialog', {name: 'Fruit'});
+    const panel = dialog.querySelector('.astryx-bottom-sheet');
+    await waitFor(() => expect(panel).toHaveFocus());
+    const search = screen.getByRole('combobox');
+    expect(focus.mock.contexts).not.toContain(search);
+    await user.tab();
+    expect(search).toHaveFocus();
+    await user.paste('Banana');
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith(['Banana']);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await user.keyboard('{Escape}');
+    fireEvent.transitionEnd(document.querySelector('.astryx-bottom-sheet')!, {
+      propertyName: 'transform',
+    });
+    expect(trigger).toHaveFocus();
+  });
+
   it.each([false, true])(
     'names a bottom-sheet listbox from label (hasSearch=%s)',
     async hasSearch => {
@@ -274,6 +449,56 @@ describe('MultiSelector', () => {
       );
     },
   );
+
+  it.each([[defaultOptions], [[]]])(
+    'names the popover popup by the label, not by the trigger (options=%#)',
+    async options => {
+      const user = userEvent.setup();
+      render(
+        <MultiSelector
+          label="Fruit"
+          placeholder="Select..."
+          options={options}
+          value={[]}
+          onChange={() => {}}
+          isRequired
+          presentation="popover"
+        />,
+      );
+
+      const trigger = screen.getByRole('combobox');
+      await user.click(trigger);
+      const popup = document.getElementById(
+        trigger.getAttribute('aria-controls') ?? '',
+      );
+      // A reference to the trigger takes its value text ("Select...") in
+      // Chromium.
+      expect(popup).toHaveAttribute('aria-label', 'Fruit');
+      expect(popup).not.toHaveAttribute('aria-labelledby');
+      expect(popup).toHaveAccessibleName('Fruit');
+    },
+  );
+
+  it('keeps the bottom-sheet listbox named while the sheet closes', async () => {
+    const user = userEvent.setup();
+    render(
+      <MultiSelector
+        label="Fruit"
+        options={defaultOptions}
+        value={[]}
+        onChange={() => {}}
+        presentation="bottom-sheet"
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox'));
+    await screen.findByRole('dialog', {name: 'Fruit'});
+    const listbox = screen.getByRole('listbox', h);
+    // The sheet plays its exit with focus still on the list, so the list
+    // keeps its name until the exit ends.
+    await user.keyboard('{Escape}');
+    expect(listbox).toHaveAttribute('aria-label', 'Fruit');
+  });
 
   it.each([false, true])(
     'keeps the required state on the trigger, not in the listbox name (hasSearch=%s)',
@@ -3154,6 +3379,72 @@ describe('MultiSelector', () => {
         await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
         expect(screen.queryByRole('dialog', h)).not.toBeInTheDocument();
         expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+      },
+    );
+
+    // The close follows the caller's prop, not a press, so the layer's open
+    // state must end with it: a later editable render does not reopen the list.
+    const readOnlyCloseCases = [
+      {presentation: 'popover', isStrict: false},
+      {presentation: 'popover', isStrict: true},
+      {presentation: 'bottom-sheet', isStrict: false},
+      {presentation: 'bottom-sheet', isStrict: true},
+    ] as const;
+
+    it.each(readOnlyCloseCases)(
+      'turning read-only on closes the open $presentation once and resets it, and turning it off keeps it closed (strict=$isStrict)',
+      async ({presentation, isStrict}) => {
+        const user = userEvent.setup();
+        const onOpenChange = vi.fn();
+        const selector = (isReadOnly: boolean) => {
+          const field = (
+            <MultiSelector
+              label="Fruit"
+              options={defaultOptions}
+              value={['Apple']}
+              onChange={() => {}}
+              onOpenChange={onOpenChange}
+              hasSearch
+              presentation={presentation}
+              isReadOnly={isReadOnly}
+            />
+          );
+          return isStrict ? <StrictMode>{field}</StrictMode> : field;
+        };
+        const {rerender} = render(selector(false));
+        await user.click(screen.getByRole('button', {name: 'Fruit'}));
+        const search = await screen.findByRole('combobox', h);
+        await waitFor(() => expect(search).toHaveFocus());
+        await user.keyboard('ap');
+        await waitFor(() => expect(search).toHaveValue('ap'));
+        onOpenChange.mockClear();
+
+        rerender(selector(true));
+        if (presentation === 'bottom-sheet') {
+          const dialog = screen.getByRole('dialog', {...h, name: 'Fruit'});
+          await waitFor(() => expect(dialog).not.toHaveAttribute('aria-modal'));
+          const panel = dialog.querySelector<HTMLElement>(
+            '.astryx-bottom-sheet',
+          );
+          fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
+        }
+        const readOnlyTrigger = screen.getByRole('combobox', {name: 'Fruit'});
+        await waitFor(() => expect(readOnlyTrigger).toHaveFocus());
+        expect(screen.queryByRole('listbox', h)).not.toBeInTheDocument();
+        expect(readOnlyTrigger).not.toHaveAttribute('aria-expanded', 'true');
+        expect(politeRegion()?.textContent ?? '').toBe('');
+        expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+        rerender(selector(false));
+        await act(async () => {});
+        const editableTrigger = screen.getByRole('button', {name: 'Fruit'});
+        expect(editableTrigger).toHaveAttribute('aria-expanded', 'false');
+        expect(document.querySelector('[popover-open]')).toBeNull();
+        expect(document.querySelector('dialog[open]')).toBeNull();
+        expect(onOpenChange.mock.calls).toEqual([[false]]);
+
+        await user.click(editableTrigger);
+        expect(await screen.findByRole('combobox', h)).toHaveValue('');
       },
     );
 

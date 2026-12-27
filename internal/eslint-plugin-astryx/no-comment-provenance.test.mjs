@@ -64,6 +64,16 @@ tester.run('no-comment-provenance', rule, {
 const a = 1;`,
       filename: file,
     },
+    // ✅ A measurement's date, with its continuation lines: a test reads it.
+    {
+      code: `/**
+ * The press flash, in ms.
+ * @source measured: Settings, iOS 26.2, simulator driven with real HID
+ *   touches at 60 fps (packages/core/src/utils/pressGesture.ts, 2026-10-06)
+ */
+export const FLASH = 90;`,
+      filename: file,
+    },
     // ✅ A line-comment SYNC reminder keeps its continuation line.
     {
       code: `// SYNC: keep in step with
@@ -189,6 +199,34 @@ const a = 1;`,
           messageId: 'reference',
           data: {entry: 'https://github.com/meta/astryx/pull/9428'},
         },
+      ],
+    },
+    // ❌ A measured line keeps only its date: its other findings are reported.
+    {
+      code: `/**
+ * @source measured: Settings, iOS 26.2, 2026-10-06, per spec:AST-094
+ *   and FR4 (#9428)
+ */
+export const FLASH = 90;`,
+      filename: file,
+      errors: [
+        {messageId: 'record', data: {entry: 'spec:AST-094'}},
+        {messageId: 'claim', data: {entry: 'FR4'}},
+        {messageId: 'reference', data: {entry: '#9428'}},
+      ],
+    },
+    // ❌ A date in another @source line, or after a measurement block.
+    {
+      code: `/**
+ * @source apple-docs https://developer.apple.com/ (read 2026-10-06)
+ * @source measured: Settings, iOS 26.2, 2026-10-06
+ * @remarks Retuned 2026-11-02.
+ */
+export const FLASH = 90;`,
+      filename: file,
+      errors: [
+        {messageId: 'date', data: {entry: '2026-10-06'}, line: 2},
+        {messageId: 'date', data: {entry: '2026-11-02'}, line: 4},
       ],
     },
     // ❌ Date stamps.

@@ -7,6 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, describe, expect, it} from 'vitest';
 import YAML from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 import {
   addedLines,
@@ -430,7 +431,9 @@ describe('Lint runs the check (spec:AST-030 FR27)', () => {
   const step = steps[index];
 
   it('runs on every pull request, before the slower checks', () => {
-    expect(step.if).toBe("github.event_name == 'pull_request'");
+    expect(withoutReportGate(step.if)).toBe(
+      "github.event_name == 'pull_request'",
+    );
     expect(index).toBeLessThan(
       steps.findIndex(s => s.name === 'Lint changed workflows (actionlint)'),
     );

@@ -10,7 +10,7 @@
  *   and the rail id that a toggle inside it controls
  * @position Internal to SideNav: not exported from the SideNav entry. SideNav
  *   provides it; SideNavItem registers its row and SideNavCollapseButton,
- *   rendered inside the SideNav, registers itself (`component:SideNav` AR3).
+ *   rendered inside the SideNav, registers itself.
  */
 
 import {createSharedContext} from '../utils/sharedContext';

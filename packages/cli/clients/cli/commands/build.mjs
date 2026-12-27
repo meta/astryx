@@ -36,6 +36,7 @@ import {defineCommand} from '../lib/define-command.mjs';
 import {build as buildApi} from '../../../api/build/build.mjs';
 import {doc as buildCommand} from './build.doc.mjs';
 import {doc as buildFn} from '../../../api/build/build.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 /**
  * Playbook commands as records whose field names are the JSON keys, so a
@@ -99,12 +100,34 @@ export function registerBuild(program) {
       const run = getCliInvocation();
       const json = program.opts().json || false;
 
-      // No query → the playbook. Still routed through the API for the envelope.
+      // The API validates --limit (a positive integer) and throws
+      // ERR_INVALID_ARGUMENT, rather than a generic code here (parity with
+      // `search`).
+      const limit = options.limit != null ? limitArg(options.limit) : 60;
+
+      // No query → the playbook. Still routed through the API for the envelope,
+      // and with the flags, so a bad --type or --limit fails here as it does
+      // with a query.
       if (!query || !String(query).trim()) {
-        const result =
-          /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */ (
-            await buildApi(undefined, {cwd: process.cwd()})
-          );
+        /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */
+        let result;
+        try {
+          result =
+            /** @type {import('../../../api/build/build.type.mjs').BuildHelpResponse} */ (
+              await buildApi(undefined, {
+                cwd: process.cwd(),
+                type: options.type,
+                limit,
+              })
+            );
+        } catch (e) {
+          const err =
+            /** @type {import('../../../api/error.mjs').AstryxError} */ (e);
+          return cliError(err.message, {
+            suggestions: err.suggestions,
+            code: err.code,
+          });
+        }
         // The playbook is a document, not a lookup: one doc, whose theme
         // wiring follows the project. Counting it as a result keeps "what did
         // this run answer with" true for the no-argument form too.
@@ -117,12 +140,6 @@ export function registerBuild(program) {
         printPlaybook(result.data);
         return playbook;
       }
-
-      // Arg validation stays in the CLI.
-      // Parse --limit to a number; the API validates it (positive integer) and
-      // throws ERR_INVALID_ARGUMENT, so we pass NaN through rather than
-      // pre-rejecting with a generic code here (parity with `search`).
-      const limit = options.limit != null ? Number(options.limit) : 60;
 
       /** @type {import('../../../api/build/build.type.mjs').BuildKitResponse} */
       let result;

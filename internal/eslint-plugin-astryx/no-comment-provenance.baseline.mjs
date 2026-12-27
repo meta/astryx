@@ -5,11 +5,11 @@
  * @description Writes (or, with --check, verifies) the baseline that
  * `@astryx/no-comment-provenance` allows: each record id, claim id, pull
  * request or issue reference, date stamp, and quote block, per file, once per
- * site that predates the rule. Run it after removing citations, or after
- * merging main into a branch that changes the rule, so the list only names
- * sites that still exist.
+ * site that predates the rule. --check fails on a site the baseline does not
+ * list, and with --base <commit> on a site a changed file adds against that
+ * commit; a listed site the source no longer has does not fail it.
  *
- *   node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs [--check]
+ *   node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs [--check [--base <commit>]]
  */
 
 import fs from 'node:fs';
@@ -33,4 +33,5 @@ await runRuleBaseline({
   entryFromMessage: message => /^`([^`]*)`/.exec(message)?.[1] ?? null,
   unique: false,
   noun: 'comment provenance sites',
+  allowStale: true,
 });

@@ -17,7 +17,7 @@
  *   RichText surfaces do — renders it exactly as `Markdown` does: the plugin's
  *   renderer inside an error boundary and a suspense fallback, the node's
  *   readable text when it fails, and the same failure report. It adds no
- *   element or theme target of its own (spec:AST-064 FR8, DEC-6).
+ *   element or theme target of its own.
  */
 
 import {Component, Suspense, useMemo, type JSX, type ReactNode} from 'react';

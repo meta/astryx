@@ -284,7 +284,6 @@ export function useTableSortableState<
   const [internalSort, setInternalSort] =
     useState<TableSortState<TSortKey>>(defaultSort);
 
-  // Resolve controlled vs uncontrolled
   const isControlled = controlledSort !== undefined;
   const sort = isControlled ? controlledSort : internalSort;
   const onSortChange = isControlled
@@ -303,21 +302,18 @@ export function useTableSortableState<
     [onSortChangeRef],
   );
 
-  // Sorted data — memoized on sort state + data identity
   const sortedData = useMemo(
     () => sortData(data, sort, comparators, collator),
     // eslint-disable-next-line @eslint-react/exhaustive-deps -- comparator identity is not reactive: callers often pass an inline object
     [data, sort, collator],
   );
 
-  // applySort — lets consumers sort arbitrary data with the current state
   const applySort = useCallback(
     (inputData: T[]): T[] =>
       sortData(inputData, sort, comparatorsRef.current, collator),
     [sort, collator],
   );
 
-  // Config ready for useTableSortable
   const sortConfig = useMemo(
     (): UseTableSortableConfig<TSortKey> => ({
       sort,

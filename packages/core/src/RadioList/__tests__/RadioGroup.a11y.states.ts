@@ -147,6 +147,19 @@ export const RADIO_GROUP_BINDING_STATES = [
     storyId: story('radio-list-group-none-selected'),
   },
   {
+    id: 'radio-list-group-clearable-none',
+    binding: 'RadioList',
+    summary: 'a clearable group with nothing picked, as after a clear',
+    facts: groupFacts({
+      selection: 'none',
+      selectedOption: null,
+      movement: 'vertical',
+    }),
+    subjectName: 'Delivery speed',
+    relations: DIRECT_RELATIONS,
+    storyId: story('radio-list-group-clearable-none'),
+  },
+  {
     id: 'radio-list-group-required-invalid-described',
     binding: 'RadioList',
     summary: 'a required invalid group with helper and error text',

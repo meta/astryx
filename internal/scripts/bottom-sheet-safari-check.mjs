@@ -76,14 +76,10 @@ export function formatSummaryMarkdown({label, baseUrl, capabilities, window: win
   ].join('\n');
 }
 
-const isMain = (() => {
-  if (!process.argv[1]) return false;
-  try {
-    return fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
-  } catch {
-    return false;
-  }
-})();
+const isMain =
+  Boolean(process.argv[1]) &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 
 const [
   baseUrlArg,

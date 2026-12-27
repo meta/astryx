@@ -267,5 +267,8 @@ export const docsDense = {
     isSelected:
       'Selected state; sets aria-current="true" (on the button or link of an onClick or href row, or the delegated control).',
     itemKey: "The row's identity for List animatedLayout and the key a reorderable List's onReorder reports; a row without one changes at once and has no reorder handle.",
+    swipe: "touch swipe actions from createSwipe({leading?, trailing?, swipeBehavior?}), passed to Item with this row's itemKey; one module-scope definition serves every row; see Item.swipe; give each verb a second home in the row",
+    swipeActions: 'deprecated (DEP-0017): use swipe={createSwipe({leading, trailing})}; passed to Item unchanged',
+    swipeBehavior: "deprecated (DEP-0017): pass swipeBehavior in createSwipe's options; passed to Item unchanged",
   },
 };

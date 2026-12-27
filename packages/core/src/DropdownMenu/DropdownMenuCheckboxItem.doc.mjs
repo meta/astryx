@@ -41,6 +41,7 @@ export const docs = {
       name: 'label',
       type: 'ReactNode',
       description: 'Primary label text identifying the item.',
+      required: true,
     },
     {
       name: 'description',
@@ -58,6 +59,7 @@ export const docs = {
       type: 'boolean',
       description:
         'Whether the item is checked. Controlled; pair with onChange.',
+      required: true,
     },
     {
       name: 'onChange',

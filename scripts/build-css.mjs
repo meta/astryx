@@ -22,6 +22,7 @@
  *   import '@astryxdesign/lab/lab.css';
  */
 
+import {realpathSync, existsSync} from 'node:fs';
 import stylexResolution from './stylex-module-resolution.cjs';
 import {STYLEX_GENERATED_VARIABLE} from './lib/stylex-generated-variable.mjs';
 import fs from 'node:fs/promises';
@@ -276,7 +277,11 @@ async function main() {
   );
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (
+  process.argv[1] &&
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main().catch(err => {
     console.error(err);
     process.exit(1);

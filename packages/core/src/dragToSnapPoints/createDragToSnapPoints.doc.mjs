@@ -28,6 +28,13 @@ export const docs = {
       required: true,
     },
     {
+      name: 'options',
+      type: 'DragToSnapPointsOptions',
+      description:
+        'The snap points and drag behavior: the `options.*` fields below.',
+      required: true,
+    },
+    {
       name: 'options.axis',
       type: "'x' | 'y'",
       description: 'The axis the element moves along.',
@@ -35,7 +42,7 @@ export const docs = {
     },
     {
       name: 'options.snapPoints',
-      type: 'number[]',
+      type: 'ReadonlyArray<number>',
       description:
         "Offsets in px along `axis` from the element's resting position, such as `[0, 240, 480]`, sorted before use (`onSettle` and `settleTo` count in that order); an empty list makes the drag do nothing. Unlike BottomSheet's `snapPoints`, they are not fractions of the viewport.",
       required: true,
@@ -102,7 +109,7 @@ export const docs = {
         category: 'Content',
         criterion: '2.3.3 Animation from Interactions',
         description:
-          'When the person asks for reduced motion, the settle after a touch drag becomes a short cross-fade into the snap point, as does any settle on a device whose primary pointer is coarse, such as a tablet; after a mouse or pen drag elsewhere it lands at once. `settleTo` fades on such a device and lands at once with a fine primary pointer. While the finger is down, the element still follows it.',
+          'When the person asks for reduced motion, every settle becomes a short cross-fade into the snap point, after any drag and from `settleTo`, on every pointer. While the finger is down, the element still follows it.',
       },
     ],
   },

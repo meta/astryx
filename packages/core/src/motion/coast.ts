@@ -19,8 +19,7 @@
  *   edge spring, which settles on the edge;
  * - released past an edge, it springs straight back with the release
  *   velocity: a transition, not momentum, so under Reduce Motion `decay`
- *   plays it as `animate` does, a cross-fade on a coarse pointer or after a
- *   touch release (`touchRelease`) and at once on any other
+ *   plays it as `animate` does, a cross-fade on every pointer
  *   (`design:reduced-motion` DR2, DR3);
  * - at zero velocity inside its bounds, it rests where it is.
  *

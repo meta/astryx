@@ -87,7 +87,6 @@ describe('private Table shared-geometry controller', () => {
       const refs = {
         viewport: {current: viewport},
         body: {current: body},
-        table: {current: table},
       };
       const geometry = source();
       const view = renderHook(
@@ -134,7 +133,6 @@ describe('private Table shared-geometry controller', () => {
     const geometry = source();
     const viewport = nullRef<HTMLDivElement>();
     const body = nullRef<HTMLTableSectionElement>();
-    const table = nullRef<HTMLTableElement>();
     const {result, rerender, unmount} = renderHook(() => {
       const capability = useTableRowsVirtualization({
         rowHeight: 20,
@@ -147,7 +145,6 @@ describe('private Table shared-geometry controller', () => {
         isAdmitted: true,
         viewport,
         body,
-        table,
         geometry: geometry.store,
       });
     });
@@ -193,7 +190,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: nullRef<HTMLDivElement>(),
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const {result} = renderHook(() =>
       useTableWindow({
@@ -230,7 +226,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: nullRef<HTMLDivElement>(),
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const {result, rerender} = renderHook(
       ({items, rowKeys}) =>
@@ -284,7 +279,6 @@ describe('private Table shared-geometry controller', () => {
       const refs = {
         viewport: {current: firstViewport},
         body: nullRef<HTMLTableSectionElement>(),
-        table: nullRef<HTMLTableElement>(),
       };
       const onCommit = vi.fn();
       const {result, rerender, unmount} = renderHook(
@@ -358,7 +352,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: {current: viewport},
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const {result, rerender, unmount} = renderHook(
       ({items, rowKeys, rowHeight}) =>
@@ -430,7 +423,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: {current: viewport},
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const original = {items: data, rowKeys: keys};
     const {result, rerender, unmount} = renderHook(
@@ -491,7 +483,6 @@ describe('private Table shared-geometry controller', () => {
           isAdmitted: true,
           viewport: {current: viewport},
           body: nullRef<HTMLTableSectionElement>(),
-          table: nullRef<HTMLTableElement>(),
           geometry: geometry.store,
         });
       },
@@ -509,7 +500,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: nullRef<HTMLDivElement>(),
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const {result} = renderHook(() =>
       useTableWindow({
@@ -524,7 +514,7 @@ describe('private Table shared-geometry controller', () => {
         geometry: geometry.store,
       }),
     );
-    expect(result.current.isFixedHeight).toBe(false);
+    expect(result.current.isWindowed).toBe(false);
     expect(mounted(result.current.segments)).toHaveLength(100);
     expect(geometry.store.subscribe).not.toHaveBeenCalled();
   });
@@ -556,7 +546,6 @@ describe('private Table shared-geometry controller', () => {
       const refs = {
         viewport: nullRef<HTMLDivElement>(),
         body: nullRef<HTMLTableSectionElement>(),
-        table: nullRef<HTMLTableElement>(),
       };
       const {result, unmount} = renderHook(() =>
         useTableWindow({
@@ -610,7 +599,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: {current: viewport},
       body: {current: body},
-      table: {current: table},
     };
     const {result, rerender, unmount} = renderHook(
       ({items, rowKeys}) =>
@@ -655,128 +643,6 @@ describe('private Table shared-geometry controller', () => {
     unmount();
     viewport.remove();
     successor.remove();
-  });
-  it('latches actual mounted extent violations, unsubscribes, and retries only changed admission inputs', () => {
-    const viewport = document.createElement('div');
-    const table = document.createElement('table');
-    const body = document.createElement('tbody');
-    table.append(body);
-    viewport.append(table);
-    document.body.append(viewport);
-    Object.defineProperty(viewport, 'clientHeight', {value: 100});
-    let height = 1500;
-    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
-      () => ({height}) as DOMRect,
-    );
-    const geometry = source({
-      viewportHeight: 100,
-      scrollTop: 0,
-      startOffset: 0,
-      isMeasured: true,
-    });
-    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const refs = {
-      viewport: {current: viewport},
-      body: {current: body},
-      table: {current: table},
-    };
-    const {result, rerender, unmount} = renderHook(
-      ({items, rowKeys}) =>
-        useTableWindow({
-          capability: useTableRowsVirtualization({
-            rowHeight: 20,
-            initialViewportHeight: 100,
-          }),
-          data: items,
-          keys: rowKeys,
-          isAdmitted: true,
-          ...refs,
-          geometry: geometry.store,
-        }),
-      {initialProps: {items: data, rowKeys: keys}},
-    );
-    expect(result.current.isWindowed).toBe(false);
-    expect(geometry.listeners.size).toBe(0);
-    expect(warning).toHaveBeenCalledTimes(1);
-    height = 2000;
-    rerender({items: data, rowKeys: keys});
-    expect(result.current.isWindowed).toBe(false);
-    rerender({items: [...data], rowKeys: [...keys]});
-    expect(result.current.isWindowed).toBe(true);
-    expect(geometry.listeners.size).toBe(1);
-    unmount();
-    viewport.remove();
-    warning.mockRestore();
-  });
-  it('reads no mounted-row layout on a scroll or a content change and re-checks every row after a layout change', () => {
-    const viewport = document.createElement('div');
-    const table = document.createElement('table');
-    const body = document.createElement('tbody');
-    const row = document.createElement('tr');
-    body.append(row);
-    table.append(body);
-    viewport.append(table);
-    document.body.append(viewport);
-    Object.defineProperty(viewport, 'clientHeight', {value: 100});
-    const bodyRect = vi
-      .spyOn(body, 'getBoundingClientRect')
-      .mockImplementation(() => ({height: 2000}) as DOMRect);
-    const rowRect = vi
-      .spyOn(row, 'getBoundingClientRect')
-      .mockImplementation(() => ({height: 20}) as DOMRect);
-    const measured = {
-      viewportHeight: 100,
-      startOffset: 0,
-      isMeasured: true,
-    };
-    const geometry = source({
-      ...measured,
-      scrollTop: 0,
-      revision: 1,
-      layoutRevision: 1,
-    });
-    const {result, unmount} = renderHook(() =>
-      useTableWindow({
-        capability: useTableRowsVirtualization({
-          rowHeight: 20,
-          initialViewportHeight: 100,
-        }),
-        data,
-        keys,
-        isAdmitted: true,
-        viewport: {current: viewport},
-        body: {current: body},
-        table: {current: table},
-        geometry: geometry.store,
-      }),
-    );
-    expect(result.current.isWindowed).toBe(true);
-    const rowReads = rowRect.mock.calls.length;
-    const bodyReads = bodyRect.mock.calls.length;
-    expect(rowReads).toBeGreaterThan(0);
-    const publish = (scrollTop: number, revision: number, layout: number) =>
-      act(() =>
-        geometry.publish({
-          ...measured,
-          scrollTop,
-          revision,
-          layoutRevision: layout,
-        }),
-      );
-    publish(4, 1, 1);
-    publish(8, 1, 1);
-    expect(rowRect).toHaveBeenCalledTimes(rowReads);
-    expect(bodyRect).toHaveBeenCalledTimes(bodyReads);
-    // A mounted row is a content change: rows that passed are not read again.
-    publish(8, 2, 1);
-    expect(rowRect).toHaveBeenCalledTimes(rowReads);
-    expect(bodyRect).toHaveBeenCalledTimes(bodyReads);
-    // A font, size or outer style change can clip rows that passed before.
-    publish(8, 3, 2);
-    expect(bodyRect.mock.calls.length).toBeGreaterThan(bodyReads);
-    expect(rowRect.mock.calls.length).toBeGreaterThan(rowReads);
-    unmount();
-    viewport.remove();
   });
   it('sizes a logical-position column from canvas text metrics without a layout read or DOM write', () => {
     const measureText = vi.fn((text: string) => ({width: text.length * 7}));
@@ -834,7 +700,6 @@ describe('private Table shared-geometry controller', () => {
         logicalPositionColumns: positions,
         viewport: {current: viewport},
         body: {current: body},
-        table: {current: table},
         geometry: geometry.store,
       }),
     );
@@ -929,7 +794,6 @@ describe('private Table shared-geometry controller', () => {
           logicalPositionColumns: positions,
           viewport: {current: viewport},
           body: {current: body},
-          table: {current: table},
           geometry: geometry.store,
         }),
       {initialProps: {items: data}},
@@ -947,96 +811,33 @@ describe('private Table shared-geometry controller', () => {
     viewport.remove();
     vi.unstubAllGlobals();
   });
-  it('checks the body extent after a row-number width changes at mount', () => {
-    vi.stubGlobal(
-      'OffscreenCanvas',
-      class {
-        getContext() {
-          return {
-            font: '',
-            measureText: (text: string) => ({width: text.length * 7}),
-          };
-        }
-      },
-    );
-    const viewport = document.createElement('div');
-    const table = document.createElement('table');
-    const body = document.createElement('tbody');
-    const row = document.createElement('tr');
-    const cell = document.createElement('td');
-    const number = document.createElement('span');
-    number.textContent = '1';
-    number.style.fontSize = '12px';
-    number.style.fontFamily = 'monospace';
-    cell.append(number);
-    row.append(cell);
-    body.append(row);
-    table.append(body);
-    viewport.append(table);
-    document.body.append(viewport);
-    Object.defineProperty(viewport, 'clientHeight', {value: 100});
-    // 100 rows of 20px need a 2,000px body; this one cannot hold them.
-    vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
-      () => ({height: 1234}) as DOMRect,
-    );
-    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
-      () => ({height: 20}) as DOMRect,
-    );
-    const positions = new Set([0]);
-    const geometry = source({
-      viewportHeight: 100,
-      startOffset: 0,
-      isMeasured: true,
-      scrollTop: 0,
-      revision: 1,
-      layoutRevision: 1,
-    });
-    const {result, unmount} = renderHook(() =>
-      useTableWindow({
-        capability: useTableRowsVirtualization({
-          rowHeight: 20,
-          initialViewportHeight: 100,
-        }),
-        data,
-        keys,
-        isAdmitted: true,
-        logicalPositionColumns: positions,
-        viewport: {current: viewport},
-        body: {current: body},
-        table: {current: table},
-        geometry: geometry.store,
-      }),
-    );
-    expect(result.current.isWindowed).toBe(false);
-    unmount();
-    viewport.remove();
-    vi.unstubAllGlobals();
-  });
-  describe('rows that all change height together', () => {
-    // Ten mounted rows whose height the test sets, in a 100px viewport.
-    function setup(heightOf: (index: number) => number) {
+  describe('measured row heights', () => {
+    // Ten mounted rows whose heights the test sets, in a 100px viewport.
+    function setup(heightOf: (index: number) => number, scale = 1) {
+      let rowReads = 0;
       const viewport = document.createElement('div');
       const table = document.createElement('table');
       const body = document.createElement('tbody');
-      const rows = Array.from({length: 10}, () => {
+      const topOf = (index: number): number =>
+        index === 0 ? 0 : topOf(index - 1) + heightOf(index - 1) * scale;
+      for (let index = 0; index < 10; index++) {
         const row = document.createElement('tr');
-        row.append(document.createElement('td'));
+        row.setAttribute('data-table-logical-index', String(index));
+        row.getBoundingClientRect = () => {
+          rowReads++;
+          return {top: topOf(index)} as DOMRect;
+        };
         body.append(row);
-        return row;
-      });
+      }
       table.append(body);
       viewport.append(table);
       document.body.append(viewport);
-      Object.defineProperty(viewport, 'clientHeight', {value: 100});
-      rows.forEach((row, index) =>
-        vi
-          .spyOn(row, 'getBoundingClientRect')
-          .mockImplementation(() => ({height: heightOf(index)}) as DOMRect),
-      );
-      // The body holds every logical row at the rows' own height.
-      vi.spyOn(body, 'getBoundingClientRect').mockImplementation(
-        () => ({height: data.length * heightOf(0)}) as DOMRect,
-      );
+      body.getBoundingClientRect = () =>
+        ({height: topOf(10), bottom: topOf(10)}) as DOMRect;
+      Object.defineProperty(body, 'offsetHeight', {
+        configurable: true,
+        get: () => Math.round(topOf(10) / scale),
+      });
       const measured = {viewportHeight: 100, startOffset: 0, isMeasured: true};
       const geometry = source({
         ...measured,
@@ -1055,101 +856,100 @@ describe('private Table shared-geometry controller', () => {
           isAdmitted: true,
           viewport: {current: viewport},
           body: {current: body},
-          table: {current: table},
           geometry: geometry.store,
         }),
       );
-      const relayout = (layoutRevision: number) =>
-        act(() =>
-          geometry.publish({
-            ...measured,
-            scrollTop: 0,
-            revision: layoutRevision,
-            layoutRevision,
-          }),
-        );
       return {
         ...hook,
-        relayout,
+        relayout: (revision: number, scrollTop = 0, layoutRevision = 1) =>
+          act(() =>
+            geometry.publish({
+              ...measured,
+              scrollTop,
+              revision,
+              layoutRevision,
+            }),
+          ),
+        body,
+        rowReads: () => rowReads,
         cleanup: () => {
           hook.unmount();
           viewport.remove();
         },
       };
     }
-    function extent(segments: ListWindowSegment[], pitch: number) {
-      return segments.reduce(
-        (total, segment) =>
-          total +
-          (segment.type === 'gap'
-            ? segment.height
-            : (segment.end - segment.start) * pitch),
-        0,
-      );
+    function extent(
+      segments: ListWindowSegment[],
+      heightOf: (index: number) => number,
+    ) {
+      return segments.reduce((total, segment) => {
+        let size = segment.type === 'gap' ? segment.height : 0;
+        if (segment.type === 'rows') {
+          for (let i = segment.start; i < segment.end; i++) {
+            size += heightOf(i);
+          }
+        }
+        return total + size;
+      }, 0);
     }
 
-    it('keep windowing at the height they share, and return to rowHeight when they do', () => {
+    it('take the shared height as the estimate, and return to rowHeight when the rows do', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      let pitch = 40;
-      const {result, relayout, cleanup} = setup(() => pitch);
-      // Every row is 40px, as after doubling the text size: the window plans
-      // at 40px instead of falling back to every row.
+      let height = 40;
+      const {result, relayout, cleanup} = setup(() => height);
       expect(result.current.isWindowed).toBe(true);
-      expect(extent(result.current.segments, 40)).toBe(data.length * 40);
-      expect(mounted(result.current.segments).length).toBeLessThan(data.length);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'Rows measure 40px, not rowHeight 20px. Windowing uses the measured height.',
-        ),
-      );
-      // The text returns to its size: the rows are 20px again, and so is the pitch.
-      pitch = 20;
+      expect(extent(result.current.segments, () => 40)).toBe(data.length * 40);
+      height = 20;
       relayout(2);
+      expect(extent(result.current.segments, () => 20)).toBe(data.length * 20);
+      expect(warn).not.toHaveBeenCalled();
+      cleanup();
+      warn.mockRestore();
+    });
+
+    it('keep windowing with rows of unequal height', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const heightOf = (index: number) => (index % 2 === 0 ? 40 : 60);
+      const {result, cleanup} = setup(heightOf);
       expect(result.current.isWindowed).toBe(true);
-      expect(extent(result.current.segments, 20)).toBe(data.length * 20);
-      expect(warn).not.toHaveBeenCalledWith(
-        expect.stringContaining('Rendering all rows'),
-      );
+      expect(mounted(result.current.segments).length).toBeLessThan(15);
+      // Ten rows at 40px and 60px, then 90 at their 50px mean.
+      const gap = result.current.segments.at(-1);
+      expect(gap).toMatchObject({type: 'gap', end: 100});
+      expect(gap?.type === 'gap' && gap.start < 10).toBe(true);
+      expect(extent(result.current.segments, heightOf)).toBe(500 + 90 * 50);
+      expect(warn).not.toHaveBeenCalled();
       cleanup();
       warn.mockRestore();
     });
 
-    it('keep windowing when every row is a fraction of a pixel off the pitch', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      // Each row is within tolerance of rowHeight, but 100 rows of 20.5px do
-      // not fit a 20px extent, so the shared 20.5px becomes the pitch.
-      const {result, cleanup} = setup(() => 20.5);
-      expect(result.current.isWindowed).toBe(true);
-      expect(extent(result.current.segments, 20.5)).toBe(data.length * 20.5);
-      expect(warn).not.toHaveBeenCalledWith(
-        expect.stringContaining('Rendering all rows'),
-      );
+    it('are read for a new row or a new list height, not for a scroll or an unrelated change', () => {
+      const {body, relayout, rowReads, cleanup} = setup(() => 20);
+      let height = data.length * 20;
+      Object.defineProperty(body, 'offsetHeight', {get: () => height});
+      const readBody = vi.fn(() => ({height, bottom: 200}) as DOMRect);
+      body.getBoundingClientRect = readBody;
+      expect(rowReads()).toBe(10);
+      // Row 9 enters the window.
+      relayout(1, 4);
+      expect(rowReads()).toBe(11);
+      relayout(1, 8);
+      relayout(2, 8);
+      relayout(3, 8, 2);
+      // Row 9 leaves the window.
+      relayout(3, 0, 2);
+      expect(rowReads()).toBe(11);
+      expect(readBody).toHaveBeenCalledTimes(1);
+      height += 30;
+      relayout(4, 0, 2);
+      expect(rowReads()).toBeGreaterThan(11);
       cleanup();
-      warn.mockRestore();
     });
 
-    it('still check the extent when one row is off the pitch but their shared height is not', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      // Nine rows at 20.1px and one at 20.8px share a 20.17px height, within
-      // tolerance of rowHeight, but the 20.8px body extent does not fit.
-      const {result, cleanup} = setup(index => (index === 0 ? 20.8 : 20.1));
-      expect(result.current.isWindowed).toBe(false);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('cannot represent the declared body extent'),
-      );
+    it('ignore the scale of an ancestor', () => {
+      const {result, cleanup} = setup(() => 40, 0.5);
+      expect(extent(result.current.segments, () => 40)).toBe(data.length * 40);
       cleanup();
-      warn.mockRestore();
-    });
-
-    it('fall back when the mounted rows do not share one height', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const {result, cleanup} = setup(index => (index % 2 === 0 ? 40 : 44));
-      expect(result.current.isWindowed).toBe(false);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('Mounted rows have different heights.'),
-      );
-      cleanup();
-      warn.mockRestore();
     });
   });
   it('cleans the parent source subscription across StrictMode replay', () => {
@@ -1157,7 +957,6 @@ describe('private Table shared-geometry controller', () => {
     const refs = {
       viewport: nullRef<HTMLDivElement>(),
       body: nullRef<HTMLTableSectionElement>(),
-      table: nullRef<HTMLTableElement>(),
     };
     const {unmount} = renderHook(
       () =>

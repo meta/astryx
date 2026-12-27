@@ -13,6 +13,9 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {cleanup, render} from '@testing-library/react';
 import type {ComponentType, ReactElement, ReactNode} from 'react';
 import {bundleCoreExport} from '../utils/__tests__/devBundle';
+import {PowerSearch} from './PowerSearch';
+import {PowerSearchFilterEditor} from './PowerSearchFilterEditor';
+import {PowerSearchToken} from './PowerSearchToken';
 
 afterEach(() => {
   cleanup();
@@ -27,6 +30,7 @@ const CASES: {
   id: string;
   name: string;
   module: string;
+  component: Loose;
   load: () => Promise<Loose>;
   element: (C: Loose) => ReactElement;
   message: string;
@@ -36,6 +40,7 @@ const CASES: {
     id: 'PowerSearch config',
     name: 'PowerSearch',
     module: 'PowerSearch/PowerSearch',
+    component: PowerSearch as unknown as Loose,
     load: async () =>
       (await import('./PowerSearch')).PowerSearch as unknown as Loose,
     element: C => <C filters={[]} onChange={() => {}} />,
@@ -47,6 +52,7 @@ const CASES: {
     id: 'PowerSearch filters',
     name: 'PowerSearch',
     module: 'PowerSearch/PowerSearch',
+    component: PowerSearch as unknown as Loose,
     load: async () =>
       (await import('./PowerSearch')).PowerSearch as unknown as Loose,
     element: C => <C config={{fields: []}} onChange={() => {}} />,
@@ -58,6 +64,7 @@ const CASES: {
     id: 'PowerSearchFilterEditor',
     name: 'PowerSearchFilterEditor',
     module: 'PowerSearch/PowerSearchFilterEditor',
+    component: PowerSearchFilterEditor as unknown as Loose,
     load: async () =>
       (await import('./PowerSearchFilterEditor'))
         .PowerSearchFilterEditor as unknown as Loose,
@@ -70,6 +77,7 @@ const CASES: {
     id: 'PowerSearchToken',
     name: 'PowerSearchToken',
     module: 'PowerSearch/PowerSearchToken',
+    component: PowerSearchToken as unknown as Loose,
     load: async () =>
       (await import('./PowerSearchToken')).PowerSearchToken as unknown as Loose,
     element: C => <C />,
@@ -99,8 +107,9 @@ function phraseOf(message: string): string {
 }
 
 describe.each(CASES)('$id without its required prop', c => {
-  it('names the prop and the fix', async () => {
-    expect(thrownBy(c.element(await c.load()))).toBe(c.message);
+  // Load the graph during collection so the test's timeout covers the render.
+  it('names the prop and the fix', () => {
+    expect(thrownBy(c.element(c.component))).toBe(c.message);
   });
 
   it('throws in production as it did before', async () => {

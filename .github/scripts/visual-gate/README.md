@@ -16,10 +16,12 @@ components, or a shared style, is checked within 120 screenshots, its most
 affected components first (`gate.mjs check --shot-cap`); the rest are named as
 reported only. The `test` join fails on an own change while the pull request's base sets
 `prBlocksOwnChanges` in `visual-gate.config.json`; the pull request cannot flip that switch.
+A run that cannot read that switch reports only, naming the failed read, even when its own
+run is incomplete.
 A run that cannot read `main`'s side (the merge-base baseline, the base branch
 tip's baseline, or `main`'s latest green release report, found among the newest
-20 green `ci.yml` dispatch runs of any operation) reports only. The pull request's own incomplete
-run fails it: a scope or capture step that failed or never ran, or a verdict,
+20 green `ci.yml` dispatch runs of any operation) reports only. While the switch reads on, the
+pull request's own incomplete run fails it: a scope or capture step that failed or never ran, or a verdict,
 manifest or baseline that cannot be read. The decision runs on every pull
 request and decides nothing only when the scope steps succeeded and found
 nothing to capture, or the capture succeeded and planned no shot. A touched

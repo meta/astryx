@@ -20,30 +20,39 @@ verified_by:
   ]
 modules: []
 families: [family:input-fields]
-design_specs: [design:reduced-motion]
+design_specs: [design:reduced-motion, design:non-text-contrast]
 architecture:
   [
     architecture:component-size-cascade,
     architecture:component-theming-surface,
     architecture:public-component-api,
+    architecture:react-component-runtime/INV16,
   ]
 contributing: []
-system_specs: [spec:AST-082, spec:AST-085, spec:AST-086, spec:AST-102]
+system_specs:
+  [
+    spec:AST-082,
+    spec:AST-085,
+    spec:AST-086,
+    spec:AST-102,
+    spec:AST-086/FR8,
+    spec:AST-085/FR2,
+  ]
 ---
 
 # TextInput component contract
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | TextInput is a controlled single-line text field with Field props, `type` (`text`, `password`, `email`, `search`, `tel`, `url`), size, status, clear, start icon, `onChange`, `changeAction`, `isLoading`, disabled and read-only states, the touch-keyboard props `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, and `hasSpellCheck` (FR16), and the input-family part props.                                                                                                                |
-| Behavior                | Typing calls `onChange`, then an optional `changeAction` in a transition with an optimistic value, and a busy Spinner while the shown value differs from `value`. A disabled field stays focusable, read-only, unsubmitted, and inert.                                                                                                                                                                                                                                                                          |
-| End-user impact         | People type into a labelled field that shows progress and validation in place. Keyboard and screen-reader users can reach a disabled field and its reason. An error without a message shows sighted users only color and an icon; screen readers hear a translated fallback. On a phone, a field its caller describes opens the keyboard it needs, such as a phone pad or a number pad, with a Return key that says Next, Go, or Done, and leaves names as typed.                                               |
-| Builder impact          | Callers can choose the touch keyboard, its Return key label, capitalization, correction, and spell-check marking (FR16); an unset prop leaves the field as it is.                                                                                                                                                                                                                                                                                                                                               |
-| Compatibility/readiness | The touch-keyboard props and the `search`, `tel`, and `url` types are additive, a patch `[feat]` (`spec:AST-017` FR5, FR7). Otherwise the record states shipped behavior, except FR1's and AR1's `labelField` shape (`spec:AST-144` FR7). The clear button scales under reduced motion, an error may lack text, the height does not grow with text, a `detached` status without a message is color-only, and a grouped `description` is referenced but not rendered; all are listed under Current-state impact. |
-| Review checks           | Reject a disabled field that leaves the tab order, submits, or runs caller handlers; an Enter that fires `onEnter` while committing an IME conversion; a busy state without `aria-busy`; root styling props; a keyboard prop that renders an attribute while unset or changes what Enter does; or a keyboard value type that accepts any string.                                                                                                                                                                |
-| Governing rules         | `family:input-fields` FR1, FR2, FR3, FR4, FR6, FR8–FR11; `spec:AST-085` FR1–FR3, FR5–FR7; `spec:AST-086` FR8; `architecture:component-size-cascade` INV3–INV5; `design:reduced-motion` DR1; `spec:AST-102` FR4; `architecture:public-component-api` INV2–INV4, INV25; `spec:AST-082` FR3, DEC-14; `spec:AST-017` FR5, FR7.                                                                                                                                                                                      |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | TextInput is a controlled single-line text field with Field props, `type` (`text`, `password`, `email`, `search`, `tel`, `url`), size, status, clear, start icon, `onChange`, `changeAction`, `isLoading`, disabled and read-only states, the touch-keyboard props `enterKeyHint`, `inputMode`, `autoCapitalize`, `hasAutoCorrect`, and `hasSpellCheck` (FR16), and the input-family part props.                                                                  |
+| Behavior                | Typing calls `onChange`, then an optional `changeAction` in a transition with an optimistic value, and a busy Spinner while the shown value differs from `value`. A disabled field stays focusable, read-only, unsubmitted, and inert.                                                                                                                                                                                                                            |
+| End-user impact         | People type into a labelled field that shows progress and validation in place. Keyboard and screen-reader users can reach a disabled field and its reason. An error without a message shows sighted users only color and an icon; screen readers hear a translated fallback. On a phone, a field its caller describes opens the keyboard it needs, such as a phone pad or a number pad, with a Return key that says Next, Go, or Done, and leaves names as typed. |
+| Builder impact          | Callers can choose the touch keyboard, its Return key label, capitalization, correction, and spell-check marking (FR16); an unset prop leaves the field as it is.                                                                                                                                                                                                                                                                                                 |
+| Compatibility/readiness | The touch-keyboard props and the `search`, `tel`, and `url` types are additive, a patch `[feat]` (`spec:AST-017` FR5, FR7). Otherwise the record states shipped behavior. The clear button scales under reduced motion, an error may lack text, the height does not grow with text, a `detached` status without a message is color-only, and a grouped `description` is referenced but not rendered; all are listed under Current-state impact.                   |
+| Review checks           | Reject a disabled field that leaves the tab order, submits, or runs caller handlers; an Enter that fires `onEnter` while committing an IME conversion; a busy state without `aria-busy`; root styling props; a keyboard prop that renders an attribute while unset or changes what Enter does; or a keyboard value type that accepts any string.                                                                                                                  |
+| Governing rules         | `family:input-fields` FR1, FR2, FR3, FR4, FR6, FR8–FR11; `spec:AST-085` FR1–FR3, FR5–FR7; `spec:AST-086` FR8; `architecture:component-size-cascade` INV3–INV5; `design:reduced-motion` DR1; `spec:AST-102` FR4; `architecture:public-component-api` INV2–INV4, INV25; `spec:AST-082` FR3, DEC-14; `spec:AST-017` FR5, FR7.                                                                                                                                        |
 
 This table is a review projection; the body below is authoritative.
 
@@ -81,6 +90,11 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The control box and its `text-input` target.
 - Its grouped adaptation inside InputGroup.
 - The touch-keyboard attributes of the native input (FR16).
+- Marking its frame for the touch press check. TextInput writes the private
+  attribute `data-astryx-field-frame` only through its owner module,
+  `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
+  (`architecture:public-component-api` INV23). The press check reads the mark
+  and measures the frame as the entry's visible box (`spec:AST-094` FR42).
 
 **Does not own / non-goals**
 
@@ -194,6 +208,18 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **AR5 — Focus-zoom floor.** FR11.
 - **AR6 — Search field.** With `type="search"` the native input has the
   searchbox role, so a screen reader announces a search field.
+- **AR7 — What to enter and where to type.** TextInput draws its resting
+  border in `--color-border-control`. A theme sets that color, so the border
+  alone does not meet 3:1 in every theme. TextInput does not check whether a
+  label, instruction, placeholder, icon, prefix, or suffix marks where to
+  type. A clear button marks only its own action. `design:non-text-contrast`
+  governs these cues and the focus state.
+
+  A visible label stays after entry; a placeholder does not. `spec:AST-020`
+  FR10 covers persistent labels and instructions. A visually hidden label
+  still names the input under AR1. In a table, `aria-labelledby` can link a
+  header to that name, but TextInput does not link it or add a visible edit
+  cue automatically. TextInput does not enforce visible cues.
 
 ## Design relationships
 
@@ -207,10 +233,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 | Spinner          | Trailing decorative Spinner while busy.                             | Current source           | Supporting     | FR4                |
 | Status icon      | Trailing status icon (attached, tooltip); a button under `tooltip`. | Current source and tests | Supporting     | FR9                |
 
-`design:reduced-motion` governs the clear button's press scale (FR5); no other
-design record governs TextInput. The control box carries `text-input`; the
-consumer anatomy names no control-box part, so this record carries no
-anatomy-theming map.
+`design:reduced-motion` governs the clear button's press scale (FR5).
+The control box carries `text-input`; the consumer anatomy names no
+control-box part, so this record carries no anatomy-theming map.
 
 ## Family and system relationships
 
@@ -218,6 +243,8 @@ anatomy-theming map.
   admission, disabled reasons, input busy, Transition Actions, status
   placement, the focus-zoom floor, prop targets, and the clear tooltip;
   TextInput adopts them, with the FR5 gap.
+- The [input-fields spec](../../../families/input-fields.md#cross-component-invariants)
+  defines which control draws a status field's focus paint (FR8a).
 - `spec:AST-085` owns disabled focusability; TextInput meets it.
 - `spec:AST-086` FR8 owns the busy announcement.
 - `architecture:component-size-cascade` owns size inheritance.

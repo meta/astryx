@@ -7,12 +7,14 @@
  * @input A layer root, what ends its hold (a promise or an animator handle),
  *   the hold's scope, and when the entrance ends on screen (its own
  *   animations, with the curve ends the motion animator shares)
- * @output holdInput, holdsTouch, isInHeldLayer, isInputShield, LATE_PRESS_MS
- *   and LATE_RELEASE_FRAMES: input held away from a layer while it presents
+ * @output holdInput, holdMenuTouchOutside, holdsTouch, isInHeldLayer,
+ *   isInputShield, LATE_PRESS_MS and LATE_RELEASE_FRAMES: input held away
+ *   from a layer while it presents
  *   or dismisses, or while it dismisses with focus kept inside, and a press
  *   held outside an open menu
  * @position The Layer module's one input hold, for components whose layer
- *   presents under a finger
+ *   presents under a finger; the popover menus take its outside scope
+ *   through holdMenuTouchOutside
  *
  * SYNC: When modified, update inputHold.test.tsx,
  * __tests__/inputHold.interaction.browser.spec.ts and the holdInput callers.
@@ -41,6 +43,7 @@ import {
   isLayerRoot,
 } from '../privateAttributes/layerRoot.stylex';
 import {notifyTopLayerEntry} from './modalOutlet';
+import {hasPanBegun, noteOutsideDismissal} from './outsidePress';
 
 /**
  * When each animator animation's curves end, and each handle's once its start
@@ -96,8 +99,9 @@ export interface InputHoldOptions {
 }
 
 /**
- * The hold's `'outside'` scope, which DropdownMenu takes while it is open
- * under the touch presentation. A finger's or a pen's press that starts
+ * The hold's `'outside'` scope, which the anchored popover menus take while
+ * they are open, through holdMenuTouchOutside. A finger's or a pen's press
+ * that starts
  * outside the layer, its owner, any live shield and any closed shadow root
  * that holds the layer is held to its end. None of its events reaches the rest
  * of the layer's document. Its moves are never canceled, so a pan still
@@ -1935,3 +1939,37 @@ function restoreInert(content: Map<Element, boolean>): void {
     }
   }
 }
+
+/**
+ * Holds input outside `layer` while it is shown, and returns the release.
+ * `owner` is the control that opens it; `onOutside` closes it.
+ */
+export type TouchOutsideHold = (
+  layer: Element,
+  owner: Element | null,
+  onOutside: () => void,
+) => () => void;
+
+/**
+ * A finger's or a pen's tap outside the menu closes it at its lift, as a
+ * native menu's does, and no control beneath it that acts on a click gets the
+ * tap. A pan still scrolls the page. A native control that acts on the touch
+ * itself, such as a range input, still can. A press inside a closed shadow
+ * root that holds the menu counts as inside. An anchored menu passes it to
+ * usePopoverInternal's `touchOutsideHold`, so usePopover itself does not
+ * import the input hold.
+ */
+export const holdMenuTouchOutside: TouchOutsideHold = (
+  layer,
+  owner,
+  onOutside,
+) =>
+  holdInput(layer, {
+    scope: 'outside',
+    owner,
+    hasPanBegun,
+    onOutside: () => {
+      noteOutsideDismissal(layer.ownerDocument);
+      onOutside();
+    },
+  });

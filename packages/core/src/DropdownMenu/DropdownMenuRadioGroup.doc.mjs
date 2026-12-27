@@ -92,7 +92,8 @@ export const docs = {
     {
       name: 'onChange',
       type: '(value: string) => void',
-      description: 'Callback fired when the selected value changes.',
+      description:
+        'Called with the item value whenever a radio item is activated, including the item that is already selected.',
       required: true,
     },
     {
@@ -130,7 +131,7 @@ export const docsZh = {
     'DropdownMenu 中由调用方控制且有名称的单选组（menuitemradio 的 role="group"）。该组负责值传递、关闭策略、根元素组合和菜单项间距；父 DropdownMenu 负责键盘导航。',
   propDescriptions: {
     value: '组中当前选中的值。尚无选中项时传 undefined。',
-    onChange: '所选值变化时触发的回调。',
+    onChange: '每次激活单选项时以该项的值调用，包括已选中的项。',
     label:
       '组的无障碍名称，作为 aria-label 应用。即使 aria-labelledby（通过基础属性）指向可见文本，label 仍然必需并作为后备名称。',
     hasCloseOnSelect: '选择某值是否关闭菜单。默认关闭。',
@@ -146,7 +147,7 @@ export const docsDense = {
     'controlled named menuitemradio group; owns value propagation, close policy, root inputs, and item gap',
   propDescriptions: {
     value: 'selected value (undefined = none)',
-    onChange: 'fired when selected value changes',
+    onChange: 'called with the item value on every activation, the selected item included',
     label: 'accessible group name (applied as aria-label); required',
     hasCloseOnSelect: 'close menu on select (default true)',
     ref: 'forwarded to the role="group" root',

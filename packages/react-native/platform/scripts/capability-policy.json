@@ -1,0 +1,314 @@
+{
+  "$comment": "Core or opt-in (platform/README.md, \"Core or opt-in: the rule\"). `core` lists every entry core may hold that the rule would otherwise refuse, keyed by what it is (a permission, a privacy family, an app-side privacy option, a framework, a library, or an id for a call into a gated API), each with a one-line `reason`; an entry with `debt` holds today and is due to move in its own change. `gated` lists what the rule refuses in core: what an app asks for on purpose (a permission prompt, a usage string, a background mode, a privacy-manifest line, an entitlement). platform/scripts/check-capability-policy.mjs reads both; a change to `core` is a change to the rule's exceptions and is reviewed as one.",
+  "rule": "platform/README.md#core-or-opt-in-the-rule",
+  "core": {
+    "usageStrings": {},
+    "backgroundModes": {},
+    "androidFeatures": {},
+    "androidLibraries": {},
+    "androidPermissions": {
+    },
+    "privacyApis": {
+      "NSPrivacyAccessedAPICategoryFileTimestamp": {
+        "reasons": [
+          "C617.1"
+        ],
+        "reason": "Files inside the app container only: the file picker's copies and AstryxFiles' own cache (components and storage need both)."
+      },
+      "NSPrivacyAccessedAPICategoryDiskSpace": {
+        "reasons": [
+          "E174.1"
+        ],
+        "reason": "AstryxStorage's write-space check (getInfo); the value never leaves the device."
+      }
+    },
+    "privacyAppReasons": {
+      "displaysAvailableBytes": {
+        "code": "85F4.1",
+        "reason": "An app-side code the app turns on itself (privacy.displaysAvailableBytes) when it shows availableBytes; never in the platform's own manifest."
+      }
+    },
+    "frameworks": {
+      "AVFoundation": {
+        "reason": "Authorization reads behind the declared-key check (AstryxPermissions, the file picker's camera source) and media metadata; core opens no capture session."
+      }
+    },
+    "gatedApis": {
+      "permissions-capture": {
+        "file": "ios/permissions/AstryxPermissionsService.mm",
+        "api": "capture-authorization",
+        "reason": "AstryxPermissions answers `not-declared` without NSCameraUsageDescription / NSMicrophoneUsageDescription (the camera and microphone capabilities declare them) and never prompts in a core-only app."
+      },
+      "file-picker-capture": {
+        "file": "ios/filePicker/AstryxFilePickerService.mm",
+        "api": "capture-authorization",
+        "reason": "The file picker lists its camera source only when NSCameraUsageDescription is declared and a camera exists."
+      },
+      "file-picker-presenter-capture": {
+        "file": "ios/filePicker/AstryxFilePickerPresenter.swift",
+        "api": "capture-authorization",
+        "reason": "Reached only through the camera source the service lists behind the declared-key check."
+      },
+      "permissions-android": {
+        "file": "android/src/main/java/org/astryx/platform/permissions/AstryxPermissionsWork.kt",
+        "api": "permission-name",
+        "names": [
+          "CAMERA",
+          "RECORD_AUDIO"
+        ],
+        "reason": "AstryxPermissions answers `not-declared` unless the app's manifest requests the permission (the camera and microphone capabilities declare it) and never prompts otherwise."
+      }
+    }
+  },
+  "gated": {
+    "usageStringPattern": "^NS[A-Za-z]+UsageDescription$|^NFCReaderUsageDescription$",
+    "infoPlistKeys": [
+      "UIBackgroundModes",
+      "BGTaskSchedulerPermittedIdentifiers",
+      "NSBonjourServices",
+      "NSUserTrackingUsageDescription"
+    ],
+    "manifestKinds": [
+      "uses-permission",
+      "uses-permission-sdk-23",
+      "uses-feature",
+      "foregroundServiceType"
+    ],
+    "iosFrameworks": [
+      {
+        "name": "AVFoundation",
+        "needs": "camera or microphone capture (NSCameraUsageDescription, NSMicrophoneUsageDescription)"
+      },
+      {
+        "name": "ARKit",
+        "needs": "the camera (NSCameraUsageDescription)"
+      },
+      {
+        "name": "AppTrackingTransparency",
+        "needs": "NSUserTrackingUsageDescription and the privacy manifest's tracking"
+      },
+      {
+        "name": "BackgroundTasks",
+        "needs": "UIBackgroundModes and BGTaskSchedulerPermittedIdentifiers"
+      },
+      {
+        "name": "CallKit",
+        "needs": "UIBackgroundModes voip"
+      },
+      {
+        "name": "Contacts",
+        "needs": "NSContactsUsageDescription"
+      },
+      {
+        "name": "CoreBluetooth",
+        "needs": "NSBluetoothAlwaysUsageDescription"
+      },
+      {
+        "name": "CoreLocation",
+        "needs": "NSLocationWhenInUseUsageDescription"
+      },
+      {
+        "name": "CoreMotion",
+        "needs": "NSMotionUsageDescription"
+      },
+      {
+        "name": "CoreNFC",
+        "needs": "NFCReaderUsageDescription and an entitlement"
+      },
+      {
+        "name": "EventKit",
+        "needs": "NSCalendarsUsageDescription or NSRemindersUsageDescription"
+      },
+      {
+        "name": "HealthKit",
+        "needs": "NSHealthShareUsageDescription and an entitlement"
+      },
+      {
+        "name": "HomeKit",
+        "needs": "NSHomeKitUsageDescription"
+      },
+      {
+        "name": "Intents",
+        "needs": "NSSiriUsageDescription"
+      },
+      {
+        "name": "LocalAuthentication",
+        "needs": "Face ID (NSFaceIDUsageDescription)"
+      },
+      {
+        "name": "MediaPlayer",
+        "needs": "the media library (NSAppleMusicUsageDescription); Now Playing pairs with UIBackgroundModes audio"
+      },
+      {
+        "name": "NearbyInteraction",
+        "needs": "NSNearbyInteractionUsageDescription"
+      },
+      {
+        "name": "Photos",
+        "needs": "NSPhotoLibraryUsageDescription"
+      },
+      {
+        "name": "PushKit",
+        "needs": "UIBackgroundModes and an entitlement"
+      },
+      {
+        "name": "SensorKit",
+        "needs": "NSSensorKitUsageDescription and an entitlement"
+      },
+      {
+        "name": "Speech",
+        "needs": "NSSpeechRecognitionUsageDescription"
+      },
+      {
+        "name": "UserNotifications",
+        "needs": "the notification authorization prompt"
+      }
+    ],
+    "iosApis": [
+      {
+        "id": "capture-authorization",
+        "pattern": "\\bAVCaptureDevice\\b|\\bAVCaptureSession\\b",
+        "needs": "camera or microphone authorization"
+      },
+      {
+        "id": "microphone",
+        "pattern": "\\brequestRecordPermission\\b|\\bAVAudioRecorder\\b",
+        "needs": "NSMicrophoneUsageDescription"
+      },
+      {
+        "id": "photo-library",
+        "pattern": "\\bPHPhotoLibrary\\b|\\bPHAsset\\b",
+        "needs": "NSPhotoLibraryUsageDescription"
+      },
+      {
+        "id": "location",
+        "pattern": "\\bCLLocationManager\\b",
+        "needs": "NSLocationWhenInUseUsageDescription"
+      },
+      {
+        "id": "contacts",
+        "pattern": "\\bCNContactStore\\b",
+        "needs": "NSContactsUsageDescription"
+      },
+      {
+        "id": "calendars",
+        "pattern": "\\bEKEventStore\\b",
+        "needs": "NSCalendarsUsageDescription"
+      },
+      {
+        "id": "motion",
+        "pattern": "\\bCM(?:MotionActivityManager|Pedometer|Altimeter)\\b",
+        "needs": "NSMotionUsageDescription"
+      },
+      {
+        "id": "biometric",
+        "pattern": "\\bLAContext\\b|\\bkSecAccessControl(?:UserPresence|BiometryAny|BiometryCurrentSet)\\b",
+        "needs": "NSFaceIDUsageDescription"
+      },
+      {
+        "id": "bluetooth",
+        "pattern": "\\bCB(?:CentralManager|PeripheralManager)\\b",
+        "needs": "NSBluetoothAlwaysUsageDescription"
+      },
+      {
+        "id": "speech",
+        "pattern": "\\bSFSpeechRecognizer\\b",
+        "needs": "NSSpeechRecognitionUsageDescription"
+      },
+      {
+        "id": "notifications",
+        "pattern": "\\brequestAuthorizationWithOptions\\b|\\brequestAuthorization\\(options:",
+        "needs": "the notification authorization prompt"
+      },
+      {
+        "id": "media-library",
+        "pattern": "\\bMPMediaLibrary\\b|\\bMPMediaQuery\\b",
+        "needs": "NSAppleMusicUsageDescription"
+      },
+      {
+        "id": "health",
+        "pattern": "\\bHKHealthStore\\b",
+        "needs": "NSHealthShareUsageDescription"
+      },
+      {
+        "id": "tracking",
+        "pattern": "\\bATTrackingManager\\b",
+        "needs": "NSUserTrackingUsageDescription"
+      },
+      {
+        "id": "nfc",
+        "pattern": "\\bNFC\\w*ReaderSession\\b",
+        "needs": "NFCReaderUsageDescription"
+      },
+      {
+        "id": "background-tasks",
+        "pattern": "\\bBGTaskScheduler\\b",
+        "needs": "UIBackgroundModes"
+      },
+      {
+        "id": "local-network",
+        "pattern": "\\bNWBrowser\\b|\\bNSNetServiceBrowser\\b|\\bDNSServiceBrowse\\b",
+        "needs": "NSLocalNetworkUsageDescription and NSBonjourServices"
+      }
+    ],
+    "androidApis": [
+      {
+        "id": "permission-name",
+        "pattern": "\\bManifest\\.permission\\.([A-Z_0-9]+)|android\\.permission\\.([A-Z_0-9]+)",
+        "needs": "a manifest permission"
+      },
+      {
+        "id": "foreground-service",
+        "pattern": "\\bstartForeground(?:Service)?\\s*\\(",
+        "needs": "FOREGROUND_SERVICE and a typed foreground-service permission"
+      },
+      {
+        "id": "location",
+        "pattern": "\\bLocationManager\\b|\\bFusedLocationProviderClient\\b",
+        "needs": "ACCESS_COARSE_LOCATION or ACCESS_FINE_LOCATION"
+      },
+      {
+        "id": "biometric",
+        "pattern": "\\bBiometricPrompt\\b|\\bFingerprintManager\\b",
+        "needs": "USE_BIOMETRIC"
+      },
+      {
+        "id": "bluetooth",
+        "pattern": "\\bBluetoothLeScanner\\b|\\bBluetoothAdapter\\b",
+        "needs": "BLUETOOTH_SCAN or BLUETOOTH_CONNECT"
+      },
+      {
+        "id": "contacts",
+        "pattern": "\\bContactsContract\\b",
+        "needs": "READ_CONTACTS"
+      },
+      {
+        "id": "media-read",
+        "pattern": "\\bMediaStore\\.(?:Images|Video|Audio)\\.Media\\b",
+        "needs": "READ_MEDIA_IMAGES, READ_MEDIA_VIDEO or READ_MEDIA_AUDIO"
+      }
+    ],
+    "androidLibraries": [
+      {
+        "prefix": "androidx.camera:",
+        "needs": "CAMERA"
+      },
+      {
+        "prefix": "androidx.biometric:",
+        "needs": "USE_BIOMETRIC"
+      },
+      {
+        "prefix": "androidx.health",
+        "needs": "Health Connect permissions"
+      },
+      {
+        "prefix": "androidx.media3:media3-session",
+        "needs": "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      },
+      {
+        "prefix": "com.google.android.gms:play-services-location",
+        "needs": "ACCESS_COARSE_LOCATION or ACCESS_FINE_LOCATION"
+      }
+    ]
+  }
+}

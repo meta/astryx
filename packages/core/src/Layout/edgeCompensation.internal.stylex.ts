@@ -2,22 +2,39 @@
 
 /**
  * @file edgeCompensation.internal.stylex.ts
- * @input StyleX and the spacing token
+ * @input StyleX
  * @output The edge-compensation styles that components keep internal:
- *   `tabListEdge` for TabList's root and strip, `tabEdgeStop` for its stops
+ *   `tabListEdge` for TabList's root and strip, `tabEdgeStop` for its stops,
+ *   `tabInset`, the stops' default inline inset that Tab and TabMenu pad
+ *   by and the root's edge math reads, and `containerPaddingEscape`, which
+ *   DialogHeader uses to escape its container's padding
  * @position Layout internals, not a package export. The public
  *   edgeCompensation.stylex.ts keeps the edge marker and `edgeCompSlot`
  */
 
 import * as stylex from '@stylexjs/stylex';
-import {spacingVars} from '../theme/tokens.stylex';
+
+/**
+ * The default inline inset of a tab stop, at each side. `defineConsts` takes
+ * static values only, so this is the custom property that the spacing token
+ * compiles to. Tab and TabMenu pad by it. TabList's root uses it as the inset
+ * of its stops, so the padding and the edge amount have one source. A theme's
+ * padding on `tab` or `tab-menu` replaces it for that stop. Only a base `tab`
+ * padding also sets the root's inset.
+ * SYNC: TabList.doc.mjs documents this default.
+ */
+const TAB_INSET_DEFAULT = 'var(--spacing-3)';
+
+export const tabInset = stylex.defineConsts({
+  inline: TAB_INSET_DEFAULT,
+});
 
 // TabList's edge values set these variables on its root, per logical side:
 // - `--_tab-host-inset-*`: the host inset that the edge stops move into.
 //   Under an outset value it is capped at the inset of the stops.
-// - `--_tab-list-inset-*`: the inset of the stops. A theme's `paddingInline`
-//   or logical longhand in the base block of `tab` sets it, so the edge math
-//   follows that padding.
+// - `--_tab-list-inset-*`: the inset of the stops. Its default is the stops'
+//   own default (`tabInset`). A theme's padding on the base `tab` sets it, so
+//   the edge math follows that padding.
 // - `--_tab-reach-*`: how far the strip reaches past the TabList box.
 // The values are string literals, because StyleX compiles this file under an
 // app's Babel config too, where it cannot evaluate a function.
@@ -52,8 +69,8 @@ export const tabListEdge = stylex.create({
     '--_tab-host-inset-end': '0px',
     '--_tab-reach-start': '0px',
     '--_tab-reach-end': '0px',
-    '--_tab-list-inset-start': spacingVars['--spacing-3'],
-    '--_tab-list-inset-end': spacingVars['--spacing-3'],
+    '--_tab-list-inset-start': TAB_INSET_DEFAULT,
+    '--_tab-list-inset-end': TAB_INSET_DEFAULT,
   },
   // The TabList box reaches the host's padding edges, and the strip gives
   // back what the inset of the stops does not cover.
@@ -112,6 +129,22 @@ export const tabEdgeStop = stylex.create({
     marginInlineEnd: {
       default: null,
       ':nth-last-child(1 of [data-tab-value], [data-tab-menu])': EDGE_STOP_END,
+    },
+  },
+});
+
+/**
+ * Cancels the padding a container publishes, on both inline edges and, as the
+ * container's first child, on the block start. A Layout clears these
+ * variables for its regions, so the escape is zero in a Layout slot.
+ */
+export const containerPaddingEscape = stylex.create({
+  inlineAndBlockStart: {
+    marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
+    marginInlineEnd: 'calc(-1 * var(--container-padding-inline-end, 0px))',
+    marginBlockStart: {
+      default: null,
+      ':first-child': 'calc(-1 * var(--container-padding-block-start, 0px))',
     },
   },
 });

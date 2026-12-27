@@ -33,6 +33,7 @@ import {
 } from './pressFeedback';
 import {setPressHeld} from '../privateAttributes/pressHeld.stylex';
 import {setPressDelegate} from '../privateAttributes/pressDelegate.stylex';
+import {pressOwnActionProps} from '../privateAttributes/pressOwnAction.stylex';
 import {
   isTrackedByGroup,
   pressGroupItemProps,
@@ -327,7 +328,7 @@ describe('the press reaches the surface the finger landed on', () => {
     expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
-  it('ends a mouse press on a fine-pointer surface at once on release under Reduce Motion', () => {
+  it('fades a mouse press on a fine-pointer surface on release under Reduce Motion, as a finger’s', () => {
     ownBox(rows[0]);
     const matchMedia = window.matchMedia;
     window.matchMedia = (query: string) => ({
@@ -340,6 +341,8 @@ describe('the press reaches the surface the finger landed on', () => {
       press(rows[0], 'pointerdown', 10, 10, 'mouse');
       expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
       press(rows[0], 'pointerup', 10, 10, 'mouse');
+      expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('fading');
+      vi.advanceTimersByTime(PRESS_FADE_MS * 4);
       expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
     } finally {
       window.matchMedia = matchMedia;
@@ -435,6 +438,54 @@ describe('the press reaches the surface the finger landed on', () => {
       new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true}),
     );
     expect(button.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+  });
+
+  function ownAction(tag: 'button' | 'checkbox'): HTMLElement {
+    const action = document.createElement(
+      tag === 'button' ? 'button' : 'input',
+    );
+    if (action instanceof HTMLInputElement) {
+      action.type = 'checkbox';
+    }
+    for (const [name, value] of Object.entries(pressOwnActionProps)) {
+      action.setAttribute(name, value);
+    }
+    rows[0].appendChild(action);
+    action.focus();
+    return action;
+  }
+
+  it.each(['button', 'checkbox'] as const)(
+    'paints a held Space press on a container’s own %s on the container, where the primary pointer is fine: a key’s `:active` reaches only the focused element',
+    tag => {
+      expect(window.matchMedia('(pointer: coarse)').matches).toBe(false);
+      const action = ownAction(tag);
+      action.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: ' ',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).toBe('on');
+      expect(action.hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
+      action.dispatchEvent(
+        new KeyboardEvent('keyup', {key: ' ', bubbles: true, cancelable: true}),
+      );
+      expect(rows[0].getAttribute(PRESSED_ATTRIBUTE)).not.toBe('on');
+    },
+  );
+
+  it('paints no press on the container for Enter on its own action, which activates on key down', () => {
+    const action = ownAction('button');
+    action.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    expect(rows[0].hasAttribute(PRESSED_ATTRIBUTE)).toBe(false);
   });
 
   it('ignores a touch that lands outside every pressable', () => {

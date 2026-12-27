@@ -13,7 +13,7 @@
  */
 
 // The busy Spinner is decorative, so the control announces its busy state,
-// once for each busy start (AST-086). A re-render or a StrictMode replay does
+// once for each busy start. A re-render or a StrictMode replay does
 // not repeat it, and the settle re-arms it. An owner calls the returned function
 // when it announces the outcome. A busy start that is not yet announced is
 // then dropped, so it never follows its own outcome. While a native modal is

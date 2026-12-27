@@ -6,12 +6,15 @@
  *        (emoji, flags, joined emoji sequences, accented letters)
  * @output Exports characterCount, firstCharacter, truncateCharacters —
  *         replacements for .length / .charAt(0) / .slice(0, n) that measure
- *         and cut user-visible strings the way a person reads them
+ *         and cut user-visible strings the way a person reads them — and
+ *         splitCharacters and hasGraphemeSegmenter, which
+ *         internal/characters.ts re-exports
  * @position Shared utility; consumed by Avatar, TextArea, PowerSearch, Table
  *
  * SYNC: When modified, update:
  * - /packages/core/src/utils/characters.test.ts
  * - /packages/core/src/utils/index.ts
+ * - /packages/core/src/internal/characters.ts
  */
 
 /**
@@ -24,13 +27,33 @@ const characterSegmenter =
     : null;
 
 /**
- * Split a string into user-perceived characters. The code-point fallback
- * keeps surrogate pairs intact but may split joined emoji sequences and flag
- * pairs on runtimes without Intl.Segmenter.
+ * Whether `splitCharacters` splits into grapheme clusters. It reads the same
+ * segmenter, captured when this module loads, so a caller that sizes the
+ * units differently in the fallback cannot disagree with the split.
  */
-function splitCharacters(str: string): string[] {
+export const hasGraphemeSegmenter = characterSegmenter !== null;
+
+/**
+ * What `splitCharacters` returns on a runtime without Intl.Segmenter.
+ * `'code-points'` keeps surrogate pairs intact but can split joined emoji
+ * sequences, flag pairs and combining marks. `'whole'` returns the whole
+ * string as one unit, so it never splits a character.
+ */
+export type CharacterFallback = 'code-points' | 'whole';
+
+/**
+ * Split a string into user-perceived characters. With Intl.Segmenter the
+ * fallback does not apply.
+ */
+export function splitCharacters(
+  str: string,
+  fallback: CharacterFallback = 'code-points',
+): string[] {
   if (characterSegmenter) {
     return [...characterSegmenter.segment(str)].map(s => s.segment);
+  }
+  if (fallback === 'whole') {
+    return str === '' ? [] : [str];
   }
   return [...str];
 }

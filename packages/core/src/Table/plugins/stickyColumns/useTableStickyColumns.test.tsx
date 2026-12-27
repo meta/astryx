@@ -13,13 +13,14 @@
  * jsdom-visible, plugin-owned signal that a column is pinned and at what offset.
  */
 
-import {createRef} from 'react';
+import {createRef, useState} from 'react';
 import {afterEach, describe, it, expect, vi} from 'vitest';
-import {render, screen} from '@testing-library/react';
+import {act, render, screen} from '@testing-library/react';
 import {Table} from '../../Table';
 import {useTableStickyColumns} from './useTableStickyColumns';
 import {useTableColumnResize} from '../columnResize/useTableColumnResize';
 import {useTableRowIndex} from '../rowIndex/useTableRowIndex';
+import {useTableColumnsVirtualization} from '../virtualization/useTableColumnsVirtualization';
 import {pixel, proportional, resolveColumnFloorWidths} from '../../columnUtils';
 import type {
   ScrollWrapperRenderProps,
@@ -377,6 +378,7 @@ describe('useTableStickyColumns', () => {
   describe('the scroll container attaches once', () => {
     afterEach(() => {
       vi.unstubAllGlobals();
+      vi.restoreAllMocks();
     });
 
     it.each([true, false])(
@@ -422,6 +424,129 @@ describe('useTableStickyColumns', () => {
         expect(observers).toBe(attached);
       },
     );
+
+    it('measures the shadows in each commit after a commit mounts a new table in the same scroll container', () => {
+      const observed = new Set<Element>();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(target: Element) {
+            observed.add(target);
+          }
+          unobserve(target: Element) {
+            observed.delete(target);
+          }
+          disconnect() {
+            observed.clear();
+          }
+        },
+      );
+      const reads = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get');
+      function Harness({
+        isWindowed,
+        tick,
+      }: {
+        isWindowed: boolean;
+        tick: number;
+      }) {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            aria-describedby={`tick-${tick}`}
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      const {container, rerender} = render(
+        <Harness isWindowed={false} tick={0} />,
+      );
+      const wrapper = container.querySelector('.astryx-table-scroll-wrapper');
+      const first = container.querySelector('table');
+      expect(first != null && observed.has(first)).toBe(true);
+      reads.mockClear();
+      rerender(<Harness isWindowed={false} tick={1} />);
+      // A commit with the same table reads no layout.
+      expect(reads).not.toHaveBeenCalled();
+
+      rerender(<Harness isWindowed tick={2} />);
+      const second = container.querySelector('table');
+      // Windowing mounts a new table in the same scroll container.
+      expect(container.querySelector('.astryx-table-scroll-wrapper')).toBe(
+        wrapper,
+      );
+      expect(second).not.toBe(first);
+      expect(reads).toHaveBeenCalled();
+      reads.mockClear();
+      rerender(<Harness isWindowed tick={3} />);
+      // The new table is not observed, so each commit measures again.
+      expect(second != null && observed.has(second)).toBe(false);
+      expect(reads).toHaveBeenCalled();
+    });
+
+    it('measures the shadows at the resize notification when a component below the owner mounts a new table', () => {
+      const callbacks: ((entries: ResizeObserverEntry[]) => void)[] = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: (entries: ResizeObserverEntry[]) => void) {
+            callbacks.push(callback);
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const reads = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get');
+      let setWindowed: (isWindowed: boolean) => void = () => {};
+      function WindowedTable({
+        sticky,
+      }: {
+        sticky: ReturnType<typeof useTableStickyColumns<Row>>;
+      }) {
+        const [isWindowed, setIsWindowed] = useState(false);
+        setWindowed = setIsWindowed;
+        const windowing = useTableColumnsVirtualization({
+          initialViewportWidth: 500,
+        });
+        return (
+          <Table
+            data={data}
+            columns={columns}
+            idKey="id"
+            plugins={{stickyColumns: sticky}}
+            virtualization={isWindowed ? windowing : undefined}
+          />
+        );
+      }
+      function Owner() {
+        const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
+        return <WindowedTable sticky={sticky} />;
+      }
+      const {container} = render(<Owner />);
+      const first = container.querySelector('table');
+
+      // Only the component below the owner commits: no refresh runs.
+      reads.mockClear();
+      act(() => {
+        setWindowed(true);
+      });
+      expect(container.querySelector('table')).not.toBe(first);
+      expect(reads).not.toHaveBeenCalled();
+
+      // The old table leaves, and the browser sends a notification, which
+      // measures the shadows.
+      for (const callback of callbacks) {
+        callback([]);
+      }
+      expect(reads).toHaveBeenCalled();
+    });
   });
 });
 

@@ -313,7 +313,6 @@ function TonalRamps({
         Tonal Palettes
       </h2>
       <p style={{fontSize: 11, color: '#888', margin: 0, marginBottom: 12}}>
-        
         OKLCH tonal ramps: {toneSteps.length} steps per channel.
         {vibrancy !== 1.0 && ` Vibrancy: ${vibrancy.toFixed(1)}x.`}
       </p>
@@ -543,9 +542,7 @@ export default function ColorStudioPage() {
           <div style={S.sidebarScroll}>
             <VStack gap={5}>
               {/* Controls */}
-              <HStack
-                vAlign="center"
-                style={{justifyContent: 'space-between'}}>
+              <HStack vAlign="center" style={{justifyContent: 'space-between'}}>
                 <Text type="supporting" color="secondary">
                   Steps
                 </Text>
@@ -585,9 +582,7 @@ export default function ColorStudioPage() {
                 </div>
               </HStack>
 
-              <HStack
-                vAlign="center"
-                style={{justifyContent: 'space-between'}}>
+              <HStack vAlign="center" style={{justifyContent: 'space-between'}}>
                 <Text type="supporting" color="secondary">
                   Gray
                 </Text>

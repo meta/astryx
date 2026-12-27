@@ -541,43 +541,160 @@ test('in RTL a drag to the right pages to the next month, and the arrows follow 
 });
 
 /**
- * Every running animation under `root`: its animated properties and its
- * active length, when its last keyframe change lands. An animation may hold
- * its end value for the rest of its span.
+ * An animation made on the track: what it animates, its first, last and
+ * lowest opacity, and its length in ms up to its last keyframe change.
  */
-async function runningAnimations(locator: Locator) {
-  return locator.evaluate(root =>
-    root.getAnimations({subtree: true}).map(animation => {
-      const effect = animation.effect as KeyframeEffect;
-      const frames = effect.getKeyframes();
-      const properties = [
-        ...new Set(
-          frames.flatMap(frame =>
-            Object.keys(frame).filter(
-              key =>
-                !['offset', 'easing', 'composite', 'computedOffset'].includes(
-                  key,
-                ),
+interface CreatedRun {
+  properties: string[];
+  from: number;
+  to: number;
+  lowest: number;
+  duration: number;
+}
+
+/** What the track did from its first animation on, as `recordTrack` saw it. */
+interface TrackRecord {
+  /** Each animation made on the track. */
+  runs: CreatedRun[];
+  /** Where the track showed, in months, once a frame. */
+  frames: number[];
+  /** Where it showed when its first animation was made. */
+  start: number;
+}
+
+/**
+ * From now on, records what the track does once a change starts: each
+ * animation made on it, as it is created, and where it shows once a frame, in
+ * months, from its first animation on. A drag before that follows the finger
+ * and makes none. Read at creation, a 200 ms fade is read on a loaded runner
+ * too, where frames come too far apart to show its darkest frame.
+ */
+async function recordTrack(viewport: Locator): Promise<void> {
+  await viewport.evaluate(element => {
+    const track = element.firstElementChild as HTMLElement;
+    const offset = () =>
+      (element.getBoundingClientRect().left -
+        track.getBoundingClientRect().left) /
+      element.getBoundingClientRect().width;
+    const record = {
+      runs: [] as CreatedRun[],
+      frames: [] as number[],
+      start: NaN,
+      isCounting: false,
+      isDone: false,
+    };
+    (window as unknown as {trackRecord: typeof record}).trackRecord = record;
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (
+      this: Element,
+      ...args: Parameters<Element['animate']>
+    ) {
+      if (this === track && !record.isCounting && !record.isDone) {
+        record.start = offset();
+        record.isCounting = true;
+      }
+      const animation = original.apply(this, args);
+      if (this === track && !record.isDone) {
+        const effect = animation.effect as KeyframeEffect;
+        const frames = effect.getKeyframes();
+        const opacities = frames.map(frame => Number(frame.opacity));
+        const properties = [
+          ...new Set(
+            frames.flatMap(frame =>
+              Object.keys(frame).filter(
+                key =>
+                  !['offset', 'easing', 'composite', 'computedOffset'].includes(
+                    key,
+                  ),
+              ),
             ),
           ),
-        ),
-      ];
-      let lastChange = 0;
-      for (let index = 1; index < frames.length; index += 1) {
-        if (
-          properties.some(
-            property => frames[index][property] !== frames[index - 1][property],
-          )
-        ) {
-          lastChange = frames[index].computedOffset ?? 0;
+        ];
+        // The animator can hold an end value for the rest of a longer span:
+        // the run's length ends at its last keyframe change.
+        let lastChange = 0;
+        for (let index = 1; index < frames.length; index += 1) {
+          if (
+            properties.some(
+              property =>
+                frames[index][property] !== frames[index - 1][property],
+            )
+          ) {
+            lastChange = frames[index].computedOffset ?? 0;
+          }
         }
+        record.runs.push({
+          properties,
+          from: opacities[0],
+          to: opacities[opacities.length - 1],
+          lowest: Math.min(...opacities),
+          duration: lastChange * Number(effect.getTiming().duration),
+        });
       }
-      return {
-        properties,
-        duration: lastChange * Number(effect.getTiming().duration),
-      };
-    }),
+      return animation;
+    };
+    const tick = () => {
+      if (record.isDone) {
+        return;
+      }
+      if (record.isCounting) {
+        record.frames.push(offset());
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+/** Ends `recordTrack` once the track has no animation left, and reads it. */
+async function trackRecordAfterRest(
+  page: Page,
+  track: Locator,
+): Promise<TrackRecord> {
+  await expect
+    .poll(async () => track.evaluate(element => element.getAnimations().length))
+    .toBe(0);
+  return page.evaluate(() => {
+    const record = (
+      window as unknown as {
+        trackRecord: TrackRecord & {isDone: boolean};
+      }
+    ).trackRecord;
+    record.isDone = true;
+    return {runs: record.runs, frames: record.frames, start: record.start};
+  });
+}
+
+/**
+ * design:reduced-motion DR2's cross-fade, for one change: only opacity
+ * animates, it fades out from full opacity to 0 and back in to full opacity in
+ * at most 200 ms, nothing travels on any frame (each frame shows the old place
+ * or the new one), and the track ends at full opacity.
+ */
+async function expectCrossFadeWithoutTravel(
+  track: Locator,
+  {runs, frames, start}: TrackRecord,
+  to: number,
+) {
+  expect(runs.length).toBeGreaterThan(0);
+  for (const run of runs) {
+    expect(run.properties).toEqual(['opacity']);
+  }
+  expect(runs[0].from).toBe(1);
+  expect(Math.min(...runs.map(run => run.lowest))).toBe(0);
+  expect(runs[runs.length - 1].to).toBe(1);
+  expect(runs.reduce((sum, run) => sum + run.duration, 0)).toBeLessThanOrEqual(
+    200,
   );
+  expect(
+    frames.every(at => Math.abs(at - start) < 0.01 || Math.abs(at - to) < 0.01),
+    `where each frame showed the track, in months: ${frames
+      .map(at => at.toFixed(3))
+      .join(', ')}`,
+  ).toBe(true);
+  expect(
+    await track.evaluate(element => Number(getComputedStyle(element).opacity)),
+  ).toBe(1);
 }
 
 test('Reduced Motion: a release and the arrow step change the month through an opacity dip, without travel', async ({
@@ -587,24 +704,25 @@ test('Reduced Motion: a release and the arrow step change the month through an o
   // changes opacity only, in at most 200 ms. The settle and the step come
   // from usePager's animator default.
   await page.emulateMedia({reducedMotion: 'reduce'});
-  const {driver, viewport, title, width, center} = await openCalendar(page);
+  const {driver, viewport, track, title, width, center} =
+    await openCalendar(page);
+  await recordTrack(viewport);
   await driver.play(slowDrag(center, -0.7 * width));
-  for (const animation of await runningAnimations(viewport)) {
-    expect(animation.properties).toEqual(['opacity']);
-    expect(animation.duration).toBeLessThanOrEqual(200);
-  }
   await expect(title).toHaveText('November 2026');
-  await page.waitForTimeout(400);
+  await expectCrossFadeWithoutTravel(
+    track,
+    await trackRecordAfterRest(page, track),
+    10,
+  );
   expect(await monthsIn(viewport)).toBeCloseTo(10, 2);
+  await recordTrack(viewport);
   await tapArrow(page, driver, 'Next month');
-  const step = await runningAnimations(viewport);
-  expect(step.length).toBeGreaterThan(0);
-  for (const animation of step) {
-    expect(animation.properties).toEqual(['opacity']);
-    expect(animation.duration).toBeLessThanOrEqual(200);
-  }
   await expect(title).toHaveText('December 2026');
-  await page.waitForTimeout(400);
+  await expectCrossFadeWithoutTravel(
+    track,
+    await trackRecordAfterRest(page, track),
+    11,
+  );
   expect(await monthsIn(viewport)).toBeCloseTo(11, 2);
 });
 

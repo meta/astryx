@@ -31,7 +31,7 @@
  * Exit code 1 if any exports are broken.
  */
 
-import {readFileSync, existsSync, readdirSync} from 'node:fs';
+import {readFileSync, existsSync, readdirSync, realpathSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {compileFunction} from 'node:vm';
 import {join, resolve, dirname, relative} from 'node:path';
@@ -467,7 +467,8 @@ function main() {
 
 if (
   process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  existsSync(process.argv[1]) &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main();
 }

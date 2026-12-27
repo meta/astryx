@@ -115,8 +115,7 @@ export function TimeGridView({
     (_, index) => normalizedMinHour + index,
   );
   // Date-only events and timed events of a day or more are spans in the
-  // all-day row; every other timed event is a block in its day columns
-  // (component:Schedule FR21).
+  // all-day row. Every other timed event is a block in its day columns.
   const allDayEvents = events.filter(isAllDaySpan);
   const allDaySegments = getAllDayEventSegments(allDayEvents, days, timezoneID);
   const allDayLevelCount = allDaySegments.reduce(
@@ -150,12 +149,12 @@ export function TimeGridView({
     stickyContainment: 'always',
   });
 
-  // Initial position (component:Schedule FR4–FR6): once per rendered range,
-  // the viewport opens one hour above now when the range includes today, or
-  // at the top of the hour window. The record is shared with the suspended
-  // fallback's viewport, so a late loader restores the person's own offset
-  // instead of positioning again; clock ticks, data, theme, and resizes never
-  // reach this effect because the key does not change.
+  // Initial position: once per rendered range, the viewport opens one hour
+  // above now when the range includes today. Otherwise it opens at the top
+  // of the hour window. The record is shared with the suspended fallback's
+  // viewport. A late loader therefore restores the person's own offset and
+  // does not position again. Clock ticks, data, theme and resizes never
+  // reach this effect, because the key does not change.
   const sharedScrollMemory = useContext(TimeGridScrollMemoryContext);
   const localScrollMemory = useRef<TimeGridScrollMemory>({
     key: null,
@@ -244,15 +243,14 @@ export function TimeGridView({
     }
   };
 
-  // Event popover (component:Schedule FR11–FR12, DEC-1, DEC-5). The grid
-  // owns one popover and remembers which painted block opened it, by event id
-  // and day so a multi-day event's blocks open it separately. The popover is
-  // the system's standard Popover: dialog named by the event's title, modal,
-  // auto-focus, hidden fallback close, Escape and light dismiss, standard
-  // surface and padding. Content comes from the caller for the open event
-  // only; it re-renders with that event's current object while the event
-  // stays in range, and the popover closes when its block is no longer
-  // painted.
+  // Event popover. The grid owns one popover. It remembers which painted
+  // block opened it, by event id and day, so each block of a multi-day event
+  // opens it separately. The popover is the system's standard Popover: a
+  // modal dialog named by the event's title. It has auto-focus, a hidden
+  // fallback close, Escape and light dismiss, and the standard surface and
+  // padding. The caller gives content for the open event only. It re-renders
+  // with that event's current object while the event stays in range. The
+  // popover closes when its block is no longer painted.
   const [openBlock, setOpenBlock] = useState<{
     eventID: string;
     dayISO: string;
@@ -401,8 +399,7 @@ export function TimeGridView({
                   timezoneID,
                 );
                 // A timed span of a day or more leads with its title and
-                // shows its start and end times when both fit
-                // (component:Schedule FR21).
+                // shows its start and end times when both fit.
                 const pill = isDayEvent(segment.event) ? (
                   <EventPill event={segment.event} isPast={isSegmentPast} />
                 ) : (
@@ -843,9 +840,9 @@ function formatEventButtonLabel(
 }
 
 /**
- * "all day" for a date-only event; the start and end with their dates for a
- * timed span of a day or more, which no single day frames; otherwise the
- * start and end times (component:Schedule AR2).
+ * A date-only event shows "all day". A timed span of a day or more shows its
+ * start and end with their dates, because no single day frames it. Any other
+ * event shows its start and end times.
  */
 function formatTimeGridEventTime(
   event: CalendarEvent,

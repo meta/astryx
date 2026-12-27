@@ -205,9 +205,15 @@ export function formatAccessibility(accessibility, heading = '##') {
  * @param {boolean} [whole] - print prop descriptions whole
  * @param {boolean} [ownProps] - the entry is the read's own component, whose
  *   props print under `## Props`: print no props list
+ * @param {string} [readFlags] - ends the command that reads it (the read's language)
  * @returns {string[]}
  */
-function formatSubComponent(comp, whole = true, ownProps = false) {
+function formatSubComponent(
+  comp,
+  whole = true,
+  ownProps = false,
+  readFlags = '',
+) {
   const out = [`### ${comp.name}\n`];
   if (comp.description) {
     out.push(comp.description + '\n');
@@ -219,7 +225,7 @@ function formatSubComponent(comp, whole = true, ownProps = false) {
     out.push(list + '\n');
   } else {
     out.push(
-      `See \`${getCliInvocation()} component ${comp.name}\` for props and usage.\n`,
+      `See \`${getCliInvocation()} component ${comp.name}${readFlags}\` for props and usage.\n`,
     );
   }
   return out;
@@ -248,9 +254,16 @@ function isBareReference(comp) {
  * @param {string} [exampleHashes] - heading level for inline examples; none when omitted
  * @param {boolean} [whole] - print prop descriptions whole
  * @param {any} [docs] - the doc being read, so its own entry prints no props again
+ * @param {string} [readFlags] - ends each command that reads a piece (the read's language)
  * @returns {string[]}
  */
-function formatSubComponents(components, exampleHashes, whole = true, docs) {
+function formatSubComponents(
+  components,
+  exampleHashes,
+  whole = true,
+  docs,
+  readFlags = '',
+) {
   /** @type {string[]} */
   const out = [];
   /** @type {string[]} */
@@ -258,11 +271,11 @@ function formatSubComponents(components, exampleHashes, whole = true, docs) {
   const flush = () => {
     if (names.length === 1) {
       out.push(
-        `See \`${getCliInvocation()} component ${names[0]}\` for its props and usage.\n`,
+        `See \`${getCliInvocation()} component ${names[0]}${readFlags}\` for its props and usage.\n`,
       );
     } else if (names.length > 1) {
       out.push(
-        `Read each with \`${getCliInvocation()} component <Name>\`: ${names.join(', ')}.\n`,
+        `Read each with \`${getCliInvocation()} component <Name>${readFlags}\`: ${names.join(', ')}.\n`,
       );
     }
     names = [];
@@ -278,6 +291,7 @@ function formatSubComponents(components, exampleHashes, whole = true, docs) {
         comp,
         whole,
         docs != null && isOwnEntry(docs, comp),
+        readFlags,
       ),
     );
     if (exampleHashes && comp.examples?.length) {
@@ -328,6 +342,27 @@ function getTargetVariants(target, docs) {
  */
 function getTargetStates(target) {
   return target.states || [];
+}
+
+/**
+ * Theme-added values for one target, each labeled with the prop that accepts
+ * it. `themeData.variants` is `{ [componentKey]: { [prop]: value[] } }`; a
+ * component with two extensible props (Banner `container` and `status`) must
+ * not leave the reader guessing which prop takes which value, so each renders
+ * as `prop:value*`, the same key a theme author writes in `defineTheme`.
+ *
+ * @param {any} themeData - Resolved theme data with variants
+ * @param {string} componentKey - Theme component key (see `targetKey`)
+ * @returns {string[]}
+ */
+function themeValueLabels(themeData, componentKey) {
+  const props = themeData?.variants?.[componentKey];
+  if (!props || typeof props !== 'object') return [];
+  return Object.entries(props).flatMap(([prop, values]) =>
+    Array.isArray(values)
+      ? values.map((/** @type {string} */ value) => `${prop}:${value}*`)
+      : [],
+  );
 }
 
 /**
@@ -382,12 +417,11 @@ function formatTargetsTable(docs, themeData) {
     // Merge theme variants — keyed by component name derived from class
     // e.g. className 'xds-button' → component key 'button'
     const componentKey = targetKey(target);
-    const themeVariants = themeData?.variants?.[componentKey] || [];
 
-    // Build variant display: core variants plain, theme variants with * suffix
+    // Build variant display: core variants plain, theme values as prop:value*
     const variantParts = [
       ...coreVariants,
-      ...themeVariants.map((/** @type {string} */ v) => `${v}*`),
+      ...themeValueLabels(themeData, componentKey),
     ];
 
     const variantsStr = variantParts.length > 0 ? variantParts.join(', ') : '-';
@@ -408,6 +442,24 @@ function formatTargetsTable(docs, themeData) {
 }
 
 /**
+ * The names a read's Import line imports. A family doc with no props of its
+ * own and no member under its own name documents a group: its name is not an
+ * export, so the line imports the members the doc lists.
+ * @param {any} docs
+ * @param {string} name - The name the read prints
+ * @returns {string[]}
+ */
+export function importNames(docs, name) {
+  /** @type {any[]} */
+  const members = Array.isArray(docs.components) ? docs.components : [];
+  const hasOwnProps = Array.isArray(docs.props) && docs.props.length > 0;
+  const member = members.find(m => m.name.toLowerCase() === name.toLowerCase());
+  if (member) return [member.name];
+  if (hasOwnProps || !members.length) return [name];
+  return members.map(m => m.name);
+}
+
+/**
  * Format full component docs (default mode, replaces cleanReadme).
  *
  * @param {any} docs - Component doc object
@@ -416,6 +468,7 @@ function formatTargetsTable(docs, themeData) {
  * @param {string|null} [options.importHint] - Import path hint (e.g. '@astryxdesign/core/Button')
  * @param {string|null} [options.propsCommand] - The `component … --props` command
  *   that prints this read's props whole; without it, descriptions print whole
+ * @param {string} [options.readFlags] - Ends each command that reads a piece (the read's language)
  */
 export function formatFull(docs, options = {}) {
   /** @type {string[]} */
@@ -426,13 +479,12 @@ export function formatFull(docs, options = {}) {
   sections.push(desc + '\n');
 
   if (options.importHint) {
-    // Use the primary export (docs.name) for the import hint, not the first
-    // sub-component (docs.components[0].name). Showing a sub-component caused
-    // agents to conflate the primary with a sub-component and hallucinate props
-    // (origin/main #2860). Bare name per the un-prefix migration (P5a).
-    const displayName = docs.name;
+    // The doc's own name, never its first member: a member name made readers
+    // take the member's props for the doc's. A group doc's name is not an
+    // export, so its line imports the members instead.
+    const names = importNames(docs, docs.name).join(', ');
     sections.push(
-      `**Import:** \`import {${displayName}} from '${options.importHint}';\`\n`,
+      `**Import:** \`import {${names}} from '${options.importHint}';\`\n`,
     );
   }
 
@@ -476,7 +528,13 @@ export function formatFull(docs, options = {}) {
       sections.push(...pointer);
     }
     sections.push(
-      ...formatSubComponents(docs.components, '####', plan.whole, docs),
+      ...formatSubComponents(
+        docs.components,
+        '####',
+        plan.whole,
+        docs,
+        options.readFlags,
+      ),
     );
   }
 
@@ -505,7 +563,7 @@ export function formatFull(docs, options = {}) {
           targetKey(t),
         );
         const hasThemeVariants = componentKeys.some(
-          (/** @type {any} */ k) => themeData.variants[k]?.length > 0,
+          (/** @type {any} */ k) => themeValueLabels(themeData, k).length > 0,
         );
         if (hasThemeVariants) {
           sections.push(
@@ -593,7 +651,7 @@ export function formatFull(docs, options = {}) {
         const allExamples = [...derivedExamples, ...expandExamples];
         if (allExamples.length) {
           sections.push(
-            `Some properties are set via standard CSS in component overrides: \`components: {${varsKey}: {base: {${allExamples.join(', ')}}}}\`\n`,
+            `Some properties are set via standard CSS in component overrides: \`components: {'${varsKey}': {base: {${allExamples.join(', ')}}}}\`\n`,
           );
         }
       }
@@ -616,7 +674,13 @@ const SHORT_EXAMPLE_MAX_LINES = 20;
  * @returns {string | null}
  */
 export function shortUsage(docs, name) {
-  const example = (docs.examples ?? []).find(
+  // A component documented inside a parent doc keeps its own examples on
+  // the one entry the scoped doc holds.
+  const examples =
+    docs.examples ??
+    (docs.parentDoc != null ? docs.components?.[0]?.examples : undefined) ??
+    [];
+  const example = examples.find(
     (/** @type {any} */ ex) =>
       ex.kind !== 'setup' && typeof ex.code === 'string',
   );
@@ -658,7 +722,7 @@ export function shortUsage(docs, name) {
  * @param {any} docs
  * @param {string} componentName
  * @param {string} [importHint]
- * @param {{propsCommand?: string | null, fullCommand?: string | null}} [options]
+ * @param {{propsCommand?: string | null, fullCommand?: string | null, readFlags?: string}} [options] - `readFlags` ends the command that reads the pieces (the read's language)
  * @returns {string}
  */
 export function formatCompact(docs, componentName, importHint, options = {}) {
@@ -678,8 +742,15 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     ? componentName.slice(3)
     : componentName;
   if (importHint) {
+    // A name typed in another case imports the export's own spelling.
+    const readName =
+      typeof docs.name === 'string' &&
+      displayName.toLowerCase() === docs.name.toLowerCase()
+        ? docs.name
+        : displayName;
+    const names = importNames(docs, readName).join(', ');
     sections.push(
-      `**Import:** \`import { ${displayName} } from '${importHint}';\`\n`,
+      `**Import:** \`import { ${names} } from '${importHint}';\`\n`,
     );
   }
 
@@ -727,7 +798,7 @@ export function formatCompact(docs, componentName, importHint, options = {}) {
     sections.push(...pieces);
     if (bare.length) {
       sections.push(
-        `${bare.join(', ')}: read ${bare.length === 1 ? 'it' : 'them in one call'} with \`${run} component ${bare.join(' ')}\`.\n`,
+        `${bare.join(', ')}: read ${bare.length === 1 ? 'it' : 'them in one call'} with \`${run} component ${bare.join(' ')}${options.readFlags ?? ''}\`.\n`,
       );
     }
   }
@@ -903,11 +974,8 @@ export function formatBrief(docs, componentName, importHint, options = {}) {
       if (t.states?.length) parts.push(`states: ${t.states.join(', ')}`);
       // Merge theme variants
       const componentKey = targetKey(t);
-      const themeVars = themeData?.variants?.[componentKey];
-      if (themeVars?.length)
-        parts.push(
-          `theme: ${themeVars.map((/** @type {any} */ v) => v + '*').join(', ')}`,
-        );
+      const themeVars = themeValueLabels(themeData, componentKey);
+      if (themeVars.length) parts.push(`theme: ${themeVars.join(', ')}`);
       return parts.join(' ');
     });
     output.push(`  Targets: ${targetParts.join(' | ')}`);

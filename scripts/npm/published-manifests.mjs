@@ -21,7 +21,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
 const PACKAGE_PARENTS = ['packages', 'packages/themes'];
@@ -158,7 +158,8 @@ function main() {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main();
 }

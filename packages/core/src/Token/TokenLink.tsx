@@ -35,7 +35,7 @@ import type {
 import {useRef} from 'react';
 import {useClickableContainer} from '../hooks/useClickableContainer';
 import type {LinkComponentType} from '../Link/types';
-import {composeEventHandlers} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {disabledInteractionProps} from '../utils/disabledInteraction';

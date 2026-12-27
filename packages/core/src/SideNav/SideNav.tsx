@@ -114,7 +114,7 @@ interface ResolvedCollapseConfig {
  * `collapsible` and `resizable` can each carry collapse state, so they are
  * normalized here into one config with one owner — two independently
  * initialized copies of the same boolean is what rendered an expanded nav at
- * width 0 in #4790. `resizable` is the superset, so its keys win.
+ * width 0. `resizable` is the superset, so its keys win.
  */
 function resolveCollapseConfig(
   collapsible: boolean | SideNavCollapsibleConfig,
@@ -576,8 +576,8 @@ export function SideNav({
   // nav needs an id; a consumer's own id wins.
   const generatedNavId = useId();
   const navId = props.id ?? generatedNavId;
-  // The nav's own document's last input decides the moved focus's ring
-  // (AR3), so a SideNav in a second document tracks input there.
+  // The nav's own document's last input decides the moved focus's ring, so a
+  // SideNav in a second document tracks input there.
   const {ref: modalityRef} = useInteractionModalityTracking();
   // The initial state never animates. A change before the rail's first paint
   // lands at once, unless the rail's own toggle made it. Until a frame runs
@@ -706,19 +706,18 @@ export function SideNav({
   );
 
   // Focus on something the collapsed rail does not render would fall to the
-  // page when the rail collapses (`component:SideNav` AR3). On a row the rail
-  // keeps (its link replaced, its expand toggle or row actions gone), focus
-  // stays on that row's control; from a row the rail drops (no icon, or
-  // nested), it moves to the rail's collapse toggle, or, with none, to the
-  // nearest row the rail keeps. Rows and the toggle register through their
-  // callback refs. Rows are matched across the commit by their place among
-  // the rows the rail keeps, not by element, since a row's control can be
-  // replaced by its collapsed form. Focus on a header or footer control that
-  // the collapse replaces goes to the new control with the same accessible
-  // name. From one the collapse removes or replaces under another name, or
-  // the resize handle, focus goes to the toggle, or, with none, to the first
-  // kept row.
-  // Focus moves only if the collapse lost it.
+  // page when the rail collapses. On a row the rail keeps (its link replaced,
+  // its expand toggle or row actions gone), focus stays on that row's control.
+  // From a row the rail drops (no icon, or nested), focus moves to the rail's
+  // collapse toggle. With no toggle, it moves to the nearest row the rail
+  // keeps. Rows and the toggle register through their callback refs. Rows are
+  // matched across the commit by their place among the rows the rail keeps, not
+  // by element, since a row's control can be replaced by its collapsed form.
+  // Focus on a header or footer control that the collapse replaces goes to the
+  // new control with the same accessible name. Focus on a control the collapse
+  // removes, or replaces under another name, or on the resize handle, goes to
+  // the toggle. With no toggle, it goes to the first kept row. Focus moves only
+  // if the collapse lost it.
   const rowsRef = useRef(new Map<HTMLElement, boolean>());
   const togglesRef = useRef(new Set<HTMLElement>());
   const focusTargets = useMemo<SideNavFocusTargets>(
@@ -915,8 +914,8 @@ export function SideNav({
   // =========================================================================
   // Drawer mode — render inside MobileNav with heading as header
   // =========================================================================
-  // Slot presence follows `isRenderable` (`architecture:react-component-runtime`
-  // INV16), so the footer area shows whenever a slot inside it renders.
+  // Slot presence follows `isRenderable`, so the footer area shows whenever a
+  // slot inside it renders.
   const hasDrawerFooter = isRenderable(footer) || isRenderable(footerIcons);
 
   if (renderMode === 'drawer') {
@@ -1049,10 +1048,9 @@ export function SideNav({
     </nav>
   );
 
-  // Overlay drag handle inside the nav when resizable.
-  // Uses ResizeHandle in overlay mode so the handle sits inside
-  // the panel's overflow: clip bounds.
-  // A resizable rail keeps its wrapper while collapsed, so collapsing or
+  // Overlay drag handle inside the nav when resizable. Uses ResizeHandle in
+  // overlay mode so the handle sits inside the panel's overflow: clip bounds. A
+  // resizable rail keeps its wrapper while collapsed, so collapsing or
   // expanding never changes the nav's parent: the nav and its items stay
   // mounted, and their state (an open nested group) and focus persist (FR6).
   // Only the handle comes and goes.

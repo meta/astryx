@@ -128,8 +128,7 @@ export function Overlay({
         style,
       )}
       // The touch toggle runs before the caller's handler: Overlay promises no
-      // cancellation, so a caller preventDefault() cannot stop it
-      // (architecture:public-component-api INV7).
+      // cancellation, so a caller preventDefault() cannot stop it.
       onClick={composeEventHandlers(
         overlay.containerProps.onClick,
         onClickProp,

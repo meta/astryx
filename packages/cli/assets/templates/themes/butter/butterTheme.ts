@@ -807,8 +807,8 @@ export const butterTheme = defineTheme({
       },
     },
 
-    // Inputs: the control edge (--color-border-control) and more vertical
-    // breathing room.
+    // Inputs: more vertical breathing room. Core draws the field edge. A border
+    // color here hides its focus and status edges.
     // Status modifiers also remap the semantic tokens locally so the
     // status icon + border read as the same vivid hue as the banner
     // (icons inherit from --color-{success,warning,error}).
@@ -816,7 +816,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -824,7 +823,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -832,7 +830,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -840,7 +837,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -848,7 +844,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -856,7 +851,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
       'variant:secondary': SECONDARY_SELECTOR,
@@ -865,7 +859,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
       'variant:secondary': SECONDARY_SELECTOR,
@@ -875,7 +868,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },
@@ -883,7 +875,6 @@ export const butterTheme = defineTheme({
       base: {
         paddingBlock: 'var(--spacing-2)',
         paddingInline: 'var(--spacing-3)',
-        borderColor: 'var(--color-border-control)',
       },
       ...INPUT_STATUS_VARS,
     },

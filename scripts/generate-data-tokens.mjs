@@ -81,6 +81,10 @@ function main() {
   console.log(`Generated ${path.relative(ROOT, OUTPUT)}.`);
 }
 
-if (fileURLToPath(import.meta.url) === process.argv[1]) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }

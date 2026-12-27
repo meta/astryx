@@ -27,6 +27,7 @@ architecture:
     architecture:component-theming-surface,
     architecture:theme-compilation,
     architecture:container-padding,
+    architecture:theme-tokens/INV11,
   ]
 contributing: []
 system_specs: [spec:AST-009, spec:AST-020, spec:AST-021]

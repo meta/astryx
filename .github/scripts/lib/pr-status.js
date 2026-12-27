@@ -17,7 +17,7 @@
  *   the CI checks and CodeBunny posts its own review, so neither is repeated.
  */
 
-const {inline, num, sizeText} = require('./report-text');
+const {inline, num, safeUrl, sizeText} = require('./report-text');
 const {SUITE_LABELS} = require('../run-labels.cjs');
 const {diffAgainstBaseline} = require('./a11y-baseline.js');
 
@@ -165,15 +165,30 @@ function checksCell(results, {a11yBaselined = 0} = {}) {
   }).join(' · ');
 }
 
-/** A Storybook docs link from a story title (`Core/Button` → `core-button`). */
-function storybookLink(origin, storyTitle) {
+/** A Storybook page path as analyze-pr writes it: `docs/<id>--docs` or `story/<id>--<name>`. */
+const STORY_PAGE =
+  /^(?:docs\/[a-z0-9]+(?:-[a-z0-9]+)*--docs|story\/[a-z0-9]+(?:-[a-z0-9]+)*--[a-z0-9]+(?:-[a-z0-9]+)*)$/;
+
+/**
+ * A Storybook link from the page the analysis found for a component
+ * (`docs/core-button--docs`). An analysis written before it recorded pages
+ * gives the story title instead (`Core/Button` → `core-button`). The page is
+ * report data, so a value of any other shape gives no link.
+ */
+function storybookLink(origin, {storyPage, storyTitle} = {}) {
+  if (!origin) return null;
+  if (storyPage !== undefined) {
+    return typeof storyPage === 'string' && STORY_PAGE.test(storyPage)
+      ? safeUrl(`${origin}/storybook/?path=/${storyPage}`)
+      : null;
+  }
   const title = Array.isArray(storyTitle) ? storyTitle[0] : storyTitle;
-  if (!origin || !title) return null;
+  if (!title) return null;
   const id = String(title)
     .toLowerCase()
     .replace(/\//g, '-')
     .replace(/[^a-z0-9_-]/g, '');
-  return `${origin}/storybook/?path=/docs/${id}--docs`;
+  return safeUrl(`${origin}/storybook/?path=/docs/${id}--docs`);
 }
 
 /**
@@ -260,7 +275,13 @@ function componentRows({
     return {
       key,
       name,
-      storyTitle: stats[name]?.storyTitle,
+      // An analysis that records pages has one for each sized, new or
+      // modified component, and none for a row only the touched-components
+      // report adds; an older one has only the changed components' story
+      // titles.
+      story: analysis.storyPages
+        ? {storyPage: analysis.storyPages[key]}
+        : {storyTitle: stats[name]?.storyTitle},
       head: head[key],
       base: base[key],
       growth: sizeChange(head[key], base[key]),
@@ -326,7 +347,7 @@ function buildComponentTable({
     const name = origin
       ? `[${label}](${origin}/components/${encodeURIComponent(row.name)})`
       : label;
-    const stories = storybookLink(origin, row.storyTitle);
+    const stories = storybookLink(origin, row.story);
     const cells = [
       stories ? `${name} · [Storybook](${stories})` : name,
       sizeCell(row.head, row.base, row.baseMeasured),

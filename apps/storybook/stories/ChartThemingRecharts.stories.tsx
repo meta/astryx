@@ -282,6 +282,7 @@ function ThemeAwareRechartsExample({
                 cursor={{
                   fill: colorVars['--color-tint-hover'],
                   fillOpacity: 0.05,
+                  stroke: 'none',
                 }}
               />
               <Legend content={<SeriesLegend />} />

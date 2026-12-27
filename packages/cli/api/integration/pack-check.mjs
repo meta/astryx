@@ -28,6 +28,16 @@ import {assertWithin} from '../../foundation/fs/path-safety.mjs';
 import {npmCommand} from '../../foundation/release/cache.mjs';
 import {runNpmPackJson} from '../../foundation/integrations/pack-state.mjs';
 import {commandTokensIn} from '../../foundation/doc-compiler/doc-syntax.mjs';
+import {
+  swatchTagsIn,
+  swatchTexts,
+} from '../../foundation/doc-compiler/swatch.mjs';
+import {importDocModule} from '../../foundation/doc-compiler/import.mjs';
+import {
+  OVERLAY_LANGUAGES,
+  overlayPath,
+} from '../../foundation/doc-compiler/read.mjs';
+import {translationFor} from '../../foundation/doc-compiler/overlays.mjs';
 import {resolvePackageDir} from '../../foundation/integrations/integrations.mjs';
 import {
   literalThemeName,
@@ -41,6 +51,7 @@ import {
   replacesCliProblem,
   sectionIdsCliProblem,
   docTokensCliProblem,
+  swatchTagsCliProblem,
   sectionPositionCliProblem,
   themesCliProblem,
 } from '../../foundation/integrations/cli-requirement.mjs';
@@ -347,6 +358,31 @@ function writesDocTokens(files) {
       return false;
     }
   });
+}
+
+/**
+ * Whether any of these doc files, or a translation one ships, writes a
+ * swatch tag where one renders: a section's prose, list items, table cells,
+ * or image captions. A tag in a title, a description, a heading, or code is
+ * literal text, and an escaped `{@@swatch …}` is not one.
+ * @param {unknown[]} files
+ * @returns {Promise<boolean>}
+ */
+async function writesSwatchTags(files) {
+  /** @param {unknown} doc */
+  const hasTag = doc =>
+    swatchTexts(doc).some(({text}) => swatchTagsIn(text).length > 0);
+  for (const file of files) {
+    if (typeof file !== 'string') continue;
+    if (hasTag(await loadTopicModule(file).catch(() => null))) return true;
+    for (const lang of OVERLAY_LANGUAGES) {
+      const translationFile = overlayPath(file, lang);
+      if (!fs.existsSync(translationFile)) continue;
+      const mod = await importDocModule(translationFile).catch(() => null);
+      if (hasTag(translationFor(mod, lang))) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -1490,6 +1526,18 @@ export async function integrationPackCheck(options = {}) {
       const tokenProblem = docTokensCliProblem(pkg);
       if (tokenProblem != null) {
         issues.push(warning('doc_tokens_need_cli', tokenProblem));
+      }
+    }
+    // A swatch tag needs a newer CLI than the other doc tokens, under the
+    // same code. It warns and never fails (INV35).
+    const docFiles = [
+      ...records.map(record => record.path),
+      ...guides.map(guide => /** @type {any} */ (guide.ref).topicFile),
+    ];
+    if (problem == null && (await writesSwatchTags(docFiles))) {
+      const swatchProblem = swatchTagsCliProblem(pkg);
+      if (swatchProblem != null) {
+        issues.push(warning('doc_tokens_need_cli', swatchProblem));
       }
     }
   }

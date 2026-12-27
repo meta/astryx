@@ -51,7 +51,7 @@ export const docs = {
           type: 'list',
           style: 'dont',
           items: [
-            'Double padding: a component indented past its Section heading (keep one inset owner)',
+            'Double padding: a component indented past its `Section` heading (keep one inset owner)',
             'Raw px for interior spacing; tokens only, px is for structural widths',
             'One repeated gap everywhere, which flattens grouping',
             'Mixed control sizes in a single row',
@@ -71,9 +71,9 @@ export const docs = {
           type: 'list',
           style: 'unordered',
           items: [
-            'Text and Heading carry no inset, so the container takes the full padding',
-            'List, Tab, Menu, and nav items carry a small inset, so the container gives up its padding and the component owns the line',
-            'Table cells carry a larger inset, so the container gives up its padding and the cell owns the line',
+            '`Text` and `Heading` carry no inset, so the container takes the full padding',
+            '`List`, `Tab`, Menu, and nav items carry a small inset, so the container gives up its padding and the component owns the line',
+            '`Table` cells carry a larger inset, so the container gives up its padding and the cell owns the line',
           ],
         },
         {
@@ -127,7 +127,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Verify: with every border removed, you can still name the groups from spacing alone. If you cannot, the intervals are too uniform. Form fields are the exception: FormLayout owns their spacing.',
+          text: 'Verify: with every border removed, you can still name the groups from spacing alone. If you cannot, the intervals are too uniform. Form fields are the exception: `FormLayout` owns their spacing.',
         },
       ],
     },
@@ -144,7 +144,7 @@ export const docs = {
           style: 'unordered',
           items: [
             'Compact: high-volume regions scanned fast, like logs, monitors, and large datasets',
-            'Balanced: most Table and List surfaces',
+            'Balanced: most `Table` and `List` surfaces',
             'Spacious: low-frequency or high-stakes rows, like settings or a short selection list',
           ],
         },

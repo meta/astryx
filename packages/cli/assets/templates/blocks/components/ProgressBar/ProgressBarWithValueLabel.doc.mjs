@@ -10,5 +10,5 @@ export const doc = {
     'Progress bar with its current percentage displayed.',
   isReady: true,
   aspectRatio: 4 / 3,
-  componentsUsed: ['ProgressBar', 'Center'],
+  componentsUsed: ['ProgressBar'],
 };

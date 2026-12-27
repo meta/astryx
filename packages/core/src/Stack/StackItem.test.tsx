@@ -129,6 +129,11 @@ describe('StackItem', () => {
       expect(item()).toHaveAttribute('data-size', 'fill');
     });
 
+    it('reflects its default size, static, so a theme can select it', () => {
+      render(<StackItem data-testid="stack-item">Content</StackItem>);
+      expect(item()).toHaveAttribute('data-size', 'static');
+    });
+
     it('resets its minimum width and height to zero', () => {
       render(<StackItem data-testid="stack-item">Content</StackItem>);
       expect(declaredValue(item(), 'min-width')).toBe('0');
@@ -237,5 +242,61 @@ describe('StackItem', () => {
     expect(item).not.toHaveAttribute('role');
     expect(item).not.toHaveAccessibleName();
     expect(item).not.toHaveAttribute('tabindex');
+  });
+});
+
+/**
+ * `minWidth` (issue #2623): the floor for a `size="fill"` column, so a
+ * multi-pane strip holds each pane at its minimum and scrolls instead of
+ * squeezing it.
+ */
+describe('StackItem minWidth', () => {
+  it('floors a fill item at minWidth', () => {
+    render(
+      <StackItem size="fill" minWidth={320} data-testid="stack-item">
+        Content
+      </StackItem>,
+    );
+    const item = screen.getByTestId('stack-item');
+    const computed = getComputedStyle(item);
+    expect(computed.flexGrow).toBe('1');
+    // A StyleX function style: the class reads the value from its variable.
+    expect(computed.minWidth).toBe('var(--x-minWidth)');
+    expect(item.getAttribute('style')).toContain('--x-minWidth: 320px');
+  });
+
+  it('accepts a string minWidth', () => {
+    render(
+      <StackItem minWidth="50%" data-testid="stack-item">
+        Content
+      </StackItem>,
+    );
+    expect(screen.getByTestId('stack-item').getAttribute('style')).toContain(
+      '--x-minWidth: 50%',
+    );
+  });
+
+  it('keeps the flex min-height reset when minWidth is set', () => {
+    // minWidth replaces only the min-width half of the flex min-size reset;
+    // the item must still be able to shrink (and scroll) on the cross axis.
+    render(
+      <StackItem size="fill" minWidth={320} data-testid="stack-item">
+        Content
+      </StackItem>,
+    );
+    expect(getComputedStyle(screen.getByTestId('stack-item')).minHeight).toBe(
+      '0',
+    );
+  });
+
+  it('does not leak minWidth to the DOM', () => {
+    render(
+      <StackItem minWidth={320} data-testid="stack-item">
+        Content
+      </StackItem>,
+    );
+    expect(screen.getByTestId('stack-item').hasAttribute('minwidth')).toBe(
+      false,
+    );
   });
 });

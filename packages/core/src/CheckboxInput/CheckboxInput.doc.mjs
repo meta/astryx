@@ -112,7 +112,7 @@ export const docs = {
       name: 'size',
       type: "'sm' | 'md'",
       description:
-        'The size of the checkbox. sm for compact layouts, md for default. Under a coarse pointer a labelled checkbox’s target grows toward 44 px through an invisible hit area. It never shrinks below the row and stops at half the gap to a closer neighbour; nothing changes size.',
+        'The size of the checkbox. sm for compact layouts, md for default. Under a coarse pointer a labelled checkbox’s target grows toward 44 px through an invisible hit area. It never shrinks below the row, and nothing changes size. A tap on another control’s visible box inside the same container as this one goes to that control, unless that control holds this one or the browser does not hit-test it (one styled `pointer-events: none`, such as a disabled Link, one in an `inert` subtree, or one inside a shadow root that does not hold this control, or inside an iframe), and a tap in empty space where hit areas overlap goes to the nearest control inside the same container as this one.',
       default: "'md'",
     },
     {
@@ -133,7 +133,7 @@ export const docs = {
     },
     {
       name: 'status',
-      type: "{ type: 'error' | 'warning' | 'success', message: string }",
+      type: "{ type: 'error' | 'warning' | 'success', message?: string }",
       description:
         'Status indicator. Displays a colored message box below the checkbox and sets aria-invalid for errors.',
     },
@@ -357,7 +357,7 @@ export const docsZh = {
       name: 'disabledMessage',
       type: 'string',
       description:
-        'Explains why the checkbox is disabled. With isDisabled, shows a tooltip on hover/keyboard focus and keeps the checkbox focusable via aria-disabled (toggling stays blocked). Use this instead of wrapping a disabled CheckboxInput in Tooltip: disabled controls swallow the hover events an external Tooltip needs.',
+        '说明复选框被禁用的原因。与 isDisabled 一起使用时，在悬停或键盘聚焦时显示提示，并通过 aria-disabled 让复选框保持可聚焦（切换仍被阻止）。请用它代替用 Tooltip 包裹禁用的 CheckboxInput：禁用的控件会吞掉外层 Tooltip 需要的悬停事件。',
     },
     {
       name: 'isReadOnly',
@@ -382,7 +382,7 @@ export const docsZh = {
       name: 'size',
       type: "'sm' | 'md'",
       description:
-        '复选框尺寸。sm 用于紧凑布局，md 为默认。在粗指针（触摸）下，带可见标签的复选框的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，与相邻控件较近时止于间距的一半；尺寸不变。',
+        '复选框尺寸。sm 用于紧凑布局，md 为默认。在粗指针（触摸）下，带可见标签的复选框的目标通过不可见的点击区域向 44 px 扩展。它不小于所在行，尺寸不变。点击与本控件同一容器内另一个控件的可见框时由该控件响应，除非该控件包含本控件，或浏览器不对其做命中测试（设置了 `pointer-events: none`、位于 `inert` 子树中，或位于不包含本控件的 shadow root 内或 iframe 内）。在点击区域重叠的空白处，点击由与本控件同一容器内最近的控件响应。',
       default: "'md'",
     },
     {
@@ -402,10 +402,11 @@ export const docsZh = {
     },
     {
       name: 'status',
-      type: "{ type: 'error' | 'warning' | 'success', message: string }",
+      type: "{ type: 'error' | 'warning' | 'success', message?: string }",
       description:
         '状态指示器。在复选框下方显示彩色消息框，错误时设置 aria-invalid。',
     },
+    {name: 'width', type: 'SizeValue', description: '字段宽度（数字为像素，字符串原样使用，如 "100%"）。设置整个字段（标签、控件和状态）的宽度，使三者保持对齐。'},
   ],
   theming: {
     targets: [
@@ -507,5 +508,8 @@ export const docsDense = {
     onBlur: 'callback on blur',
     labelIcon: 'built-in meaning or custom content before label text',
     status: 'error/warning/success with message; sets aria-invalid on error',
+    disabledMessage: 'why disabled; w/ isDisabled shows tooltip on hover/focus, stays focusable via aria-disabled (toggle blocked); use instead of Tooltip wrapper',
+    isReadOnly: 'read-only: shows state at full opacity, blocks interaction; not dimmed like isDisabled',
+    width: 'field width: number=px, string as-is (e.g. "100%"); sizes label+control+status together',
   },
 };

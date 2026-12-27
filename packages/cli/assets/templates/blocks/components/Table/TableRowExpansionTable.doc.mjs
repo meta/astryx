@@ -4,10 +4,11 @@
 export const doc = {
   type: 'block',
   exampleFor: 'useTableRowExpansion',
-  name: 'useTableRowExpansion — Tree Table',
-  displayName: 'useTableRowExpansion — Tree Table',
+  registry: {aliases: ['use-table-row-expansion/tree-table']},
+  name: 'useTableRowExpansion — Order Details',
+  displayName: 'useTableRowExpansion — Order Details',
   description:
-    'A tree table using useTableRowExpansion with inherited columns. Child rows use the same columns as parents, indented by depth. Click the chevron or right-click to expand/collapse.',
+    "Orders whose chevron (or right-click) opens a full-width detail panel listing the order's line items. For nested rows that reuse the parent columns, see the useTableTreeData tree table.",
   isReady: true,
   aspectRatio: 16 / 9,
   componentsUsed: ['Table'],

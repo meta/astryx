@@ -315,6 +315,26 @@ describe('specReaderTests: the tests a spec-only change runs (spec:AST-030 FR2)'
     ).toEqual(['scripts/plan.test.mjs']);
   });
 
+  it('lists the tests that read the recorded UI test times for a change to them', () => {
+    const timesSources = {
+      'scripts/split.mjs':
+        "import fs from 'node:fs';\nexport const UI_DURATIONS = path.join(ROOT, 'scripts/vitest-ui-durations.json');",
+      'scripts/split.test.mjs': "import {UI_DURATIONS} from './split.mjs';",
+      'scripts/other.test.mjs':
+        "import fs from 'node:fs';\nfs.readFileSync('scripts/other.json');",
+    };
+    const timesFiles = [
+      ...Object.keys(timesSources),
+      'scripts/vitest-ui-durations.json',
+      'scripts/other.json',
+    ];
+    expect(
+      specReaderTests(timesFiles, file => timesSources[file] ?? '', [
+        'scripts/vitest-ui-durations.json',
+      ]),
+    ).toEqual(['scripts/split.test.mjs']);
+  });
+
   it('lists the tests that read the recorded interaction test times for a change to them', () => {
     const timesSources = {
       '.github/scripts/legs.mjs':
@@ -461,7 +481,7 @@ describe('spec readers on this repository (contract)', () => {
       git('init', '-q');
       git('config', 'user.email', 'test@example.com');
       git('config', 'user.name', 'test');
-      write('vitest.config.ts', read('vitest.config.ts'));
+      write('vitest.config.mts', read('vitest.config.mts'));
       write('docs/specs/AST-1/spec.md', '# Record\n');
       const reader =
         "import fs from 'node:fs';\nfs.readFileSync('docs/specs/AST-1/spec.md');\n";
@@ -517,8 +537,8 @@ describe('spec readers on this repository (contract)', () => {
     }
   });
 
-  it('splits the readers by Vitest project as vitest.config.ts collects them', () => {
-    const roots = uiTestRoots(read('vitest.config.ts'));
+  it('splits the readers by Vitest project as vitest.config.mts collects them', () => {
+    const roots = uiTestRoots(read('vitest.config.mts'));
     expect(roots).toContain('packages/core/src/');
     const all = specReaderTests(files, read);
     const ui = all.filter(test => roots.some(root => test.startsWith(root)));

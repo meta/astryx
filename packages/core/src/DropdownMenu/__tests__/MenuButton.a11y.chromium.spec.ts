@@ -70,11 +70,14 @@ async function mountState(
   await holdMotionStill(page);
   const subject = trigger(page, state.label);
   await subject.waitFor({state: 'attached'});
+  // A closed Button trigger names no menu, so its menu is found by role.
   const id = await subject.getAttribute('aria-controls');
-  if (id == null) {
+  if (state.facts.controls && id == null) {
     throw new Error(`menu-button state "${state.id}" has no aria-controls`);
   }
-  const menu = page.locator(`[id="${id}"]`);
+  const menu = state.facts.controls
+    ? page.locator(`[id="${id}"]`)
+    : page.getByRole('menu', {includeHidden: true});
   const related: Record<string, Locator> = {
     menu,
     'first-item': page.getByRole('menuitem', {

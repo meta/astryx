@@ -91,7 +91,7 @@ describe('AppShell safe area', () => {
     );
     const declarations = rawDeclarations(screen.getByRole('banner'));
     expect(declarations.get('padding-top')).toBe(
-      'env(safe-area-inset-top,0px)',
+      'calc(env(safe-area-inset-top,0px)*(1-var(--_is-unfolded-duo,0)))',
     );
     // Left-to-right here; a right-to-left context swaps the sides.
     expect(declarations.get('padding-inline-start')).toBe(
@@ -118,7 +118,7 @@ describe('AppShell safe area', () => {
     );
     const bar = screen.getByRole('banner');
     expect(rawDeclarations(bar).get('padding-top')).toBe(
-      'env(safe-area-inset-top,0px)',
+      'calc(env(safe-area-inset-top,0px)*(1-var(--_is-unfolded-duo,0)))',
     );
   });
 
@@ -141,7 +141,7 @@ describe('AppShell safe area', () => {
     // would otherwise add a second band of the same height.
     const banner = screen.getByRole('banner');
     expect(rawDeclarations(banner).get('padding-top')).toBe(
-      'env(safe-area-inset-top,0px)',
+      'calc(env(safe-area-inset-top,0px)*(1-var(--_is-unfolded-duo,0)))',
     );
     const topBar = screen
       .getAllByRole('navigation')
@@ -177,7 +177,7 @@ describe('AppShell safe area', () => {
     expect(topBar).toBeTruthy();
     expect(rawDeclarations(topBar).get('position')).toBe('sticky');
     expect(rawDeclarations(topBar).get('top')).toBe(
-      'env(safe-area-inset-top,0px)',
+      'calc(env(safe-area-inset-top,0px)*(1-var(--_is-unfolded-duo,0)))',
     );
     withBanner.unmount();
     // With no banner, the top bar is the header itself. It pads the top inset
@@ -189,7 +189,7 @@ describe('AppShell safe area', () => {
     );
     const bar = screen.getByRole('banner');
     expect(rawDeclarations(bar).get('padding-top')).toBe(
-      'env(safe-area-inset-top,0px)',
+      'calc(env(safe-area-inset-top,0px)*(1-var(--_is-unfolded-duo,0)))',
     );
     const top = rawDeclarations(bar).get('top');
     expect(top).toBeDefined();

@@ -54,7 +54,7 @@ export const docs = {
       name: 'handlers',
       type: 'UseLongPressHandlers',
       description:
-        'onTouchStart, onTouchMove, onTouchEnd and onTouchCancel to spread onto the target element.',
+        'onTouchStart, onTouchMove, onTouchEnd and onTouchCancel to put on the target element, plus start(point), moveTo(point) and cancel() for a caller that drives detection from its own pointer events. moveTo returns whether a press is still pending. Pass the four onTouch* handlers to the element, not the whole object, so the other three do not reach the DOM.',
     },
   ],
   usage: {
@@ -98,7 +98,7 @@ export const docsDense = {
   },
   returnDescriptions: {
     handlers:
-      'onTouchStart / onTouchMove / onTouchEnd / onTouchCancel to spread onto the element.',
+      'onTouchStart / onTouchMove / onTouchEnd / onTouchCancel for the element, + start(point) / moveTo(point) → still pending / cancel() for own pointer handling. Pass only the four onTouch* handlers to the element.',
   },
   usage: {
     description:

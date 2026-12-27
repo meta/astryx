@@ -33,6 +33,18 @@ const CHANGESET_PATTERN = /^\.changeset\/(?!README\.md$)[^/]+\.md$/;
 // runs the Lab tests and the Storybook build (spec:AST-030 FR26).
 const LAB_ROOT = 'packages/lab/';
 
+// The React Native packages: a change only here (and its release notes) runs
+// the React Native lane alone: its JavaScript checks and, when their native
+// sources change, its iOS and Android compiles.
+const REACT_NATIVE_ROOTS = Object.freeze([
+  'packages/react-native/',
+  'packages/react-native-expo/',
+]);
+
+function isReactNativePath(filePath) {
+  return REACT_NATIVE_ROOTS.some(root => filePath.startsWith(root));
+}
+
 // A new Lab component also adds its routes and its Storybook story. These two
 // files still count toward a Lab-only change when their diff names only Lab
 // components the change itself carries. The CLI's official package list is
@@ -162,13 +174,14 @@ const DOCS_PATTERNS = [
   CHANGESET_PATTERN,
 ];
 
-// The recorded test times: the Node legs' and the interaction legs'. They
+// The recorded test times: the Node legs', the UI legs' and the interaction
+// legs'. They
 // decide only how the legs are scheduled, never what a test checks, so a
 // change to them alone runs the Node leg plan's check and the tests that read
 // the times (spec:AST-030 FR13). Beside any other change they count as test
 // configuration and run the full suite.
 const RECORDED_TIMES =
-  /^(?:scripts\/vitest-node-durations(?:\.[\w-]+)?\.json|\.github\/playwright-leg-durations\.json)$/;
+  /^(?:scripts\/vitest-node-durations(?:\.[\w-]+)?\.json|scripts\/vitest-ui-durations\.json|\.github\/playwright-leg-durations\.json)$/;
 
 const RUNTIME_PACKAGE_SURFACES = Object.freeze([
   ['packages/core/', 'runtime:core'],
@@ -178,6 +191,8 @@ const RUNTIME_PACKAGE_SURFACES = Object.freeze([
   ['packages/vega/', 'runtime:vega'],
   ['packages/cli/', 'runtime:cli'],
   ['packages/build/', 'runtime:build'],
+  ['packages/react-native/', 'runtime:react-native'],
+  ['packages/react-native-expo/', 'runtime:react-native-expo'],
 ]);
 
 const STORYBOOK_VISUAL_PATTERNS = [
@@ -344,6 +359,7 @@ function classifyChanges(changes, {expectedCount, patches = null} = {}) {
       docsOnly: false,
       specLane: false,
       labOnly: false,
+      rnOnly: false,
       // No paths to scope from runs everything (spec:AST-030 FR4).
       fullSuite: true,
       vitestFullSuite: true,
@@ -431,11 +447,23 @@ function classifyChanges(changes, {expectedCount, patches = null} = {}) {
         CHANGESET_PATTERN.test(filePath) ||
         labEntries.has(filePath),
     );
+  // Every changed path is in the React Native packages, besides Changesets.
+  const rnOnly =
+    complete &&
+    allPaths.some(isReactNativePath) &&
+    allPaths.every(
+      filePath =>
+        isReactNativePath(filePath) || CHANGESET_PATTERN.test(filePath),
+    );
   // An incomplete list, or any shared infrastructure, runs everything. A Lab
-  // entry file of a Lab-only change is not shared infrastructure for it.
+  // entry file of a Lab-only change is not shared infrastructure for it, nor is
+  // a React Native package's manifest or configuration for a change only to
+  // those packages.
   const sharedInfra = allPaths.filter(
     filePath =>
-      isSharedInfraPath(filePath) && !(labOnly && labEntries.has(filePath)),
+      isSharedInfraPath(filePath) &&
+      !(labOnly && labEntries.has(filePath)) &&
+      !(rnOnly && isReactNativePath(filePath)),
   );
   const fullSuite = !timesOnly && (!complete || sharedInfra.length > 0);
   // The Vitest lanes run every test unless every shared path is one the
@@ -457,6 +485,7 @@ function classifyChanges(changes, {expectedCount, patches = null} = {}) {
     // Every reader of the lane reads this one field.
     specLane: specOnly || docsOnly,
     labOnly,
+    rnOnly,
     fullSuite,
     vitestFullSuite,
     surfaces,
@@ -473,7 +502,9 @@ function classifyChanges(changes, {expectedCount, patches = null} = {}) {
               ? 'only admitted Node tooling changed'
               : labOnly
                 ? 'only the Lab package changed'
-                : 'changes include another surface',
+                : rnOnly
+                  ? 'only the React Native packages changed'
+                  : 'changes include another surface',
   };
 }
 
@@ -555,7 +586,7 @@ if (require.main === module) {
         // CI runs a docs-only change in the spec-only lane: it builds and
         // tests nothing beyond the tests that read a changed document, and it
         // is never deferred (spec:AST-030 FR20). docs_only names it.
-        `spec_only=${result.specLane}\ndocs_only=${result.docsOnly}\ntimes_only=${result.timesOnly}\ndocsite_only=${result.docsiteOnly}\ntooling_only=${result.toolingOnly}\nlab_only=${result.labOnly}\nfull_suite=${result.fullSuite}\nvitest_full_suite=${result.vitestFullSuite}\n`,
+        `spec_only=${result.specLane}\ndocs_only=${result.docsOnly}\ntimes_only=${result.timesOnly}\ndocsite_only=${result.docsiteOnly}\ntooling_only=${result.toolingOnly}\nlab_only=${result.labOnly}\nrn_only=${result.rnOnly}\nfull_suite=${result.fullSuite}\nvitest_full_suite=${result.vitestFullSuite}\n`,
       );
     } else {
       process.stdout.write(`${JSON.stringify(result)}\n`);
@@ -565,6 +596,7 @@ if (require.main === module) {
 
 module.exports = {
   LAB_ROOT,
+  REACT_NATIVE_ROOTS,
   ROUTES_LOCK,
   NODE_TOOLING_PATHS,
   SURFACES,

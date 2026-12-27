@@ -28,14 +28,22 @@ export class PathSafetyError extends Error {
   /**
    * @param {string} message
    * @param {string} code
-   * @param {{viaSymlink?: boolean}} [details]
+   * @param {{viaSymlink?: boolean, unresolvableSymlink?: boolean, reason?: string}} [details]
    */
-  constructor(message, code = 'PATH_UNSAFE', {viaSymlink = false} = {}) {
+  constructor(
+    message,
+    code = 'PATH_UNSAFE',
+    {viaSymlink = false, unresolvableSymlink = false, reason} = {},
+  ) {
     super(message);
     this.name = 'PathSafetyError';
     this.code = code;
-    /** True when the path is inside the root but a symlink in it leads out. */
+    /** True when the path is inside the root and a symlink leads out or canonicalization cannot complete. */
     this.viaSymlink = viaSymlink;
+    /** True when the guard could not canonicalize the path (a symlink loop or unreadable/over-long path) rather than resolving outside the root. */
+    this.unresolvableSymlink = unresolvableSymlink;
+    /** Why canonicalization could not complete, when it could not (the system error's message). */
+    this.reason = reason;
   }
 }
 
@@ -61,8 +69,9 @@ export class PathSafetyError extends Error {
  * @param {string} [options.label='path'] - Human-readable name of the arg
  *   being checked (used in error messages, e.g. 'output directory').
  * @returns {string} Absolute resolved path inside `rootDir`.
- * @throws {PathSafetyError} An escape carries the registered
- *   `ERR_PATH_TRAVERSAL`, so it reaches an envelope correctly even uncaught.
+ * @throws {PathSafetyError} An escape, or a location it cannot check, carries
+ *   the registered `ERR_PATH_TRAVERSAL`, so it reaches an envelope correctly
+ *   even uncaught.
  */
 export function assertWithin(targetPath, rootDir, options = {}) {
   const {allowAbsolute = false, label = 'path'} = options;
@@ -131,8 +140,12 @@ export function assertWithin(targetPath, rootDir, options = {}) {
     }
   } catch (err) {
     if (err instanceof PathSafetyError) throw err;
-    // A symlink loop, a permission error, or a race; fall back to the lexical
-    // result already validated above rather than crash.
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new PathSafetyError(
+      `Invalid ${label} "${targetPath}": could not verify canonical path (${reason}).`,
+      ERROR_CODES.ERR_PATH_TRAVERSAL,
+      {viaSymlink: true, unresolvableSymlink: true, reason},
+    );
   }
 
   return resolved;

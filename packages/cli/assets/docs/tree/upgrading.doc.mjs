@@ -92,7 +92,7 @@ export const docs = {
         {
           type: 'code',
           lang: 'text',
-          code: '!     ! src/gen/Gen.tsx - protected by @generated in the leading comment block\nERR_CODEMOD_PROTECTED: 1 protected file still requires a codemod change:\n  src/gen/Gen.tsx — @generated in the leading comment block\nUpgrade incomplete: protected changes remain',
+          code: '!     ! src/gen/Gen.tsx - protected (@generated in the leading comment block)\nERR_CODEMOD_PROTECTED: 1 protected file still requires a codemod change:\n  src/gen/Gen.tsx — @generated in the leading comment block\nUpgrade incomplete: protected changes remain',
         },
         {
           type: 'prose',

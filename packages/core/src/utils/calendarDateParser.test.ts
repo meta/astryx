@@ -117,9 +117,7 @@ describe('reading dates written in the calendar (FR9)', () => {
     expect(iso('fa-IR', 'persian', '11 Aban 1405')).toBe('2026-11-02');
     expect(iso('en-US', 'persian', 'Aban 11, 1405 AP')).toBe('2026-11-02');
     expect(iso('th-TH', 'buddhist', '2 พ.ย. 2569')).toBe('2026-11-02');
-    expect(iso('th-TH', 'buddhist', '2 พฤศจิกายน พ.ศ. 2569')).toBe(
-      '2026-11-02',
-    );
+    expect(iso('th-TH', 'buddhist', '2 พฤศจิกายน พ.ศ. 2569')).toBe('2026-11-02');
     expect(iso('ja-JP', 'japanese', 'R8/11/2')).toBe('2026-11-02');
     expect(iso('ja-JP', 'japanese', 'Reiwa 8/11/2')).toBe('2026-11-02');
     expect(iso('de-DE', 'gregory', 'Mo., 2. Nov. 2026')).toBe('2026-11-02');

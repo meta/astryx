@@ -25,6 +25,10 @@ families:
     family:navigation-destinations,
     family:overlay-dismissal,
     family:action-groups,
+    family:action-groups/FR1,
+    family:action-groups/FR2,
+    family:action-groups/FR3,
+    family:action-groups/FR5,
   ]
 design_specs: [design:bidirectionality]
 architecture:
@@ -36,6 +40,7 @@ architecture:
     architecture:layer-runtime,
     architecture:public-component-api,
     architecture:react-component-runtime,
+    architecture:interaction-modality/INV1,
   ]
 contributing: [contributing:api-conventions]
 system_specs: [spec:AST-002, spec:AST-005]

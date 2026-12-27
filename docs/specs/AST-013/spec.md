@@ -42,6 +42,14 @@ affects_consumer_docs:
 }
 ```
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": ["packages/core/src/motion/presentation.ts"]
+}
+```
+
 ## Intent
 
 Give stable Astryx web components one owner for browser support, native-feature
@@ -179,6 +187,13 @@ Other known FR9 and FR13 gaps: CodeBlock's collapse chevron plays its reveal
 animation on page load; and CodeBlock chooses between token-span and Highlight
 API markup from browser capability and user-agent checks during render, so the
 hydrating render can differ from the server's markup.
+
+FR9 known limit: on a page that hydrates in parts, a press on server markup
+that React has not hydrated yet paints as usual (`architecture:press-feedback`
+INV6). If that markup hydrates while the press shows, React may log a
+development-only warning that the `data-astryx-press` attribute does not match;
+production React checks no attributes at hydration and the release clears the
+attribute, so people see nothing wrong.
 
 ## Verification
 

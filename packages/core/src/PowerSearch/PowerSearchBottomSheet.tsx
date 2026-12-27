@@ -54,6 +54,7 @@ import React, {
 } from 'react';
 import {flushSync} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Button} from '../Button/Button';
 import {EmptyState} from '../EmptyState/EmptyState';
@@ -716,7 +717,12 @@ function ChoiceRows(
   const itemLabel = (item: ChoiceItem) =>
     isRenderable(item.icon) ? (
       <>
-        <span aria-hidden="true">{item.icon}</span> {item.label}
+        <span aria-hidden="true">
+          <InteractiveHostContext value={true}>
+            {item.icon}
+          </InteractiveHostContext>
+        </span>{' '}
+        {item.label}
       </>
     ) : (
       item.label

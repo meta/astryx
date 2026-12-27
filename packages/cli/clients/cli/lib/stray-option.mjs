@@ -409,9 +409,22 @@ export function strayOptionAnswer(
     own.length ? prose(own) : '',
     subcommands.length ? `a subcommand: ${subcommands.join(', ')}` : '',
   ].filter(Boolean);
-  const sentence = takes.length
-    ? `${label} takes ${takes.join(', or ')}`
-    : `${label} takes no options`;
+  // A command also takes the program's options (--detail, --lang, ...), which
+  // its own help does not list: name where they are.
+  const globals =
+    path.length > 0 &&
+    optionsInReach(
+      rootOf(cmd),
+      o =>
+        !o.hidden &&
+        Boolean(o.long) &&
+        !['--help', '--version', '--json'].includes(/** @type {string} */ (o.long)),
+    ).length > 0;
+  const sentence =
+    (takes.length
+      ? `${label} takes ${takes.join(', or ')}`
+      : `${label} takes no options`) +
+    (globals ? `; global options: ${formatCliCommand('help')}` : '');
 
   /** @type {Array<{name: string, reason: string}>} */
   const suggestions = [];

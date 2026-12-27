@@ -432,10 +432,10 @@ export function useChatStreamScroll({
       el.addEventListener('scroll', onScroll, {passive: true});
       el.addEventListener('scrollend', onScrollEnd);
     }
-
-    // Initial scroll to bottom — content already present at mount.
+    // Scroll to the bottom, unless the reader scrolled away before this frame.
+    const locked = lockedRef.current;
     requestAnimationFrame(() => {
-      if (el.scrollHeight > el.clientHeight) {
+      if ((lockedRef.current || !locked) && el.scrollHeight > el.clientHeight) {
         el.scrollTop = el.scrollHeight - el.clientHeight;
         lastScrollTopRef.current = el.scrollTop;
         initialFillPendingRef.current = false;

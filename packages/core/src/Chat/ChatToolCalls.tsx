@@ -21,6 +21,7 @@
 import React, {useState, useCallback, useId, type ReactNode} from 'react';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {cutText} from '../utils/textDirection';
 import {
   colorVars,
@@ -462,63 +463,65 @@ function CallRow({
         hasDetail && styles.callRowClickable,
         hasDetail && hasClippedFocusRing && styles.callRowFocusInset,
       )}>
-      <span
-        title={status === 'error' ? call.errorMessage : undefined}
-        {...stylex.props(styles.statusIcon, STATUS_STYLES[status])}>
-        {status === 'running' ? (
-          <Spinner size="sm" shade="subtle" aria-hidden="true" />
-        ) : status === 'pending' ? (
-          <Spinner size="sm" shade="subtle" aria-hidden="true" />
-        ) : (
-          <Icon
-            icon={STATUS_ICON_NAMES[status] ?? 'success'}
-            size="xsm"
-            color="inherit"
-          />
+      <InteractiveHostContext value={hasDetail}>
+        <span
+          title={status === 'error' ? call.errorMessage : undefined}
+          {...stylex.props(styles.statusIcon, STATUS_STYLES[status])}>
+          {status === 'running' ? (
+            <Spinner size="sm" shade="subtle" aria-hidden="true" />
+          ) : status === 'pending' ? (
+            <Spinner size="sm" shade="subtle" aria-hidden="true" />
+          ) : (
+            <Icon
+              icon={STATUS_ICON_NAMES[status] ?? 'success'}
+              size="xsm"
+              color="inherit"
+            />
+          )}
+          <VisuallyHidden>{statusAnnouncement}</VisuallyHidden>
+        </span>
+        {cutText(call.name, styles.callName)}
+        {call.node != null && (
+          <Badge label={call.node} variant="neutral" xstyle={styles.nodePill} />
         )}
-        <VisuallyHidden>{statusAnnouncement}</VisuallyHidden>
-      </span>
-      {cutText(call.name, styles.callName)}
-      {call.node != null && (
-        <Badge label={call.node} variant="neutral" xstyle={styles.nodePill} />
-      )}
-      {call.target != null && cutText(call.target, styles.callLabel)}
-      {(call.additions != null ||
-        call.deletions != null ||
-        call.stats != null) && (
-        <span {...stylex.props(styles.stats)}>
-          {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `additions` is a count: 0 renders "+0" */}
-          {call.additions != null && (
-            <span {...stylex.props(styles.statsAdditions)}>
-              +{call.additions}
-            </span>
-          )}
-          {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `deletions` is a count: 0 renders "-0" */}
-          {call.deletions != null && (
-            <span {...stylex.props(styles.statsDeletions)}>
-              -{call.deletions}
-            </span>
-          )}
-          {call.stats}
-        </span>
-      )}
-      {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `duration` is a string field, not a slot */}
-      {call.duration != null && status === 'complete' && (
-        <span {...stylex.props(styles.callDuration)}>{call.duration}</span>
-      )}
-      {hasDetail && (
-        <span {...stylex.props(styles.callDetailChevron)}>
-          <Icon
-            icon="chevronDown"
-            size="xsm"
-            color="inherit"
-            xstyle={[
-              styles.chevronTransition,
-              isDetailOpen && styles.chevronExpanded,
-            ]}
-          />
-        </span>
-      )}
+        {call.target != null && cutText(call.target, styles.callLabel)}
+        {(call.additions != null ||
+          call.deletions != null ||
+          call.stats != null) && (
+          <span {...stylex.props(styles.stats)}>
+            {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `additions` is a count: 0 renders "+0" */}
+            {call.additions != null && (
+              <span {...stylex.props(styles.statsAdditions)}>
+                +{call.additions}
+              </span>
+            )}
+            {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `deletions` is a count: 0 renders "-0" */}
+            {call.deletions != null && (
+              <span {...stylex.props(styles.statsDeletions)}>
+                -{call.deletions}
+              </span>
+            )}
+            {call.stats}
+          </span>
+        )}
+        {/* eslint-disable-next-line @astryx/no-nullish-jsx-guard -- `duration` is a string field, not a slot */}
+        {call.duration != null && status === 'complete' && (
+          <span {...stylex.props(styles.callDuration)}>{call.duration}</span>
+        )}
+        {hasDetail && (
+          <span {...stylex.props(styles.callDetailChevron)}>
+            <Icon
+              icon="chevronDown"
+              size="xsm"
+              color="inherit"
+              xstyle={[
+                styles.chevronTransition,
+                isDetailOpen && styles.chevronExpanded,
+              ]}
+            />
+          </span>
+        )}
+      </InteractiveHostContext>
     </div>
   );
 

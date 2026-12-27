@@ -29,7 +29,7 @@
  *
  * Each family's vocabulary is the one the accessibility layer already uses, so
  * a component passing state down says the same word its ARIA attribute says.
- * Sharing one enum across families was measured and rejected (#4831): it
+ * Sharing one enum across families was measured and rejected: it
  * produced call sites reading `aria-expanded={isOpen}` beside
  * `state={isOpen ? 'on' : 'off'}`.
  */
@@ -92,7 +92,7 @@ export type IndicatorPosition = 'start' | 'end';
  *
  * The a11y props are omitted from this interface rather than left to
  * convention: un-hiding an indicator has it announced next to the control that
- * owns the accessible name — the same thing said twice (#4918). A replacement
+ * owns the accessible name — the same thing said twice. A replacement
  * that genuinely needs announcing is not an indicator; name the owning control.
  *
  * `tabIndex` is omitted for the same reason, one step on: the element is

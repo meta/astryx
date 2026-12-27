@@ -4,8 +4,9 @@
  * @file storybook.ts
  * @input Uses node:http, node:fs, node:path
  * @output `serveStorybook` — a read-only static server over a built Storybook,
- *   for the Chromium lane to drive stories from — and `serveStatic`, the same
- *   server over any built site (the Sandbox, for the perf scenes).
+ *   for the Chromium lane to drive stories from — `serveStatic`, the same
+ *   server over any built site (the Sandbox, for the perf scenes), and
+ *   `remountStory`, which renders the loaded story fresh without a page load.
  * @position Binding infrastructure for the Playwright specs. Not part of the
  *   contract: it decides nothing about accessibility, it just puts checked-in
  *   stories in front of a real browser.
@@ -22,6 +23,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import type {Page} from '@playwright/test';
 
 export const DEFAULT_STORYBOOK_DIR = 'apps/storybook/dist';
 
@@ -118,4 +120,45 @@ export async function serveStatic(
         server.close(error => (error == null ? resolve() : reject(error)));
       }),
   };
+}
+
+/**
+ * Renders the story the page has loaded again, from a fresh mount: Storybook
+ * unmounts it and mounts it anew in the same document, which costs a fraction
+ * of a page load. Focus and the scroll position start over too. The document
+ * itself stays, so a spec calls this only between checks that leave nothing
+ * outside the story's own tree.
+ */
+export async function remountStory(page: Page, storyId: string): Promise<void> {
+  // Storybook reloads the page if teardown cannot finish a pending render.
+  const finished = await page.waitForFunction(id => {
+    const render = (
+      window as unknown as {
+        __STORYBOOK_PREVIEW__?: {
+          currentRender?: {id: string; phase: string};
+        };
+      }
+    ).__STORYBOOK_PREVIEW__?.currentRender;
+    return render?.id === id && render.phase === 'finished';
+  }, storyId);
+  await finished.dispose();
+
+  await page.evaluate(async id => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    window.scrollTo(0, 0);
+    const channel = (
+      window as unknown as {
+        __STORYBOOK_ADDONS_CHANNEL__: {
+          once(event: string, listener: () => void): void;
+          emit(event: string, payload: unknown): void;
+        };
+      }
+    ).__STORYBOOK_ADDONS_CHANNEL__;
+    await new Promise<void>(resolve => {
+      channel.once('storyRendered', () => resolve());
+      channel.emit('forceRemount', {storyId: id});
+    });
+  }, storyId);
 }

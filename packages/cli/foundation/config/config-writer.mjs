@@ -34,7 +34,10 @@ import {
   findManifestObject,
   unwrapManifestExpression,
 } from '../integrations/manifest-writer.mjs';
-import {createFileProtectionResolver} from '../fs/file-protection.mjs';
+import {
+  createFileProtectionResolver,
+  describeProtections,
+} from '../fs/file-protection.mjs';
 import {CONFIG_BASENAMES} from './project.mjs';
 
 /** A protected astryx.config the writer refused to touch. */
@@ -44,9 +47,8 @@ export class ConfigProtectedError extends Error {
    * @param {import('../fs/file-protection.mjs').FileProtection[]} protections
    */
   constructor(file, protections) {
-    const declarations = protections.map(item => item.declaration).join('; ');
     super(
-      `Could not update ${path.basename(file)}: it is protected by ${declarations}. Set the value at its source yourself.`,
+      `Could not update ${path.basename(file)}: it is ${describeProtections(protections)}. Set the value at its source yourself.`,
     );
     this.name = 'ConfigProtectedError';
     this.code = 'ERR_CODEMOD_PROTECTED';

@@ -500,6 +500,33 @@ describe('upgrade() — receipts', () => {
   });
 });
 
+describe('upgrade() — up-to-date line', () => {
+  it('is not printed while a copied composition has an update', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.0.15');
+    writeRegistryFixture(tmpDir, {
+      base: "export const value = 'old';\n",
+      latest: "export const value = 'new';\n",
+      version: '0.0.15',
+    });
+    const lines = [];
+    vi.spyOn(console, 'log').mockImplementation((...a) =>
+      lines.push(a.join(' ')),
+    );
+    logger.setSilent(false);
+
+    const res = await upgrade(
+      {from: '0.0.14', apply: false, path: 'src'},
+      {cwd: tmpDir},
+    );
+
+    expect(res).toMatchObject({
+      data: {modifiedFiles: [], registryCompositions: {wouldUpdate: 1}},
+    });
+    expect(lines.join('\n')).not.toMatch(/No changes needed/);
+  });
+});
+
 describe('upgrade() — honors cwd for codemod scanning (no chdir)', () => {
   it('scans the cwd source tree, not process.cwd()', async () => {
     // Fixture lives in tmpDir; process.cwd() stays the repo root (NO chdir).
@@ -576,6 +603,120 @@ describe('upgrade() — errors throw AstryxError', () => {
     const err = await upgrade({from: '0.0.1'}, {cwd: tmpDir}).catch(e => e);
     expect(err).toBeInstanceOf(AstryxError);
     expect(err.code).toBe(ERROR_CODES.ERR_VERSION_DETECT);
+  });
+
+  it('empty --codemod → ERR_INVALID_ARGUMENT without writing, in every mode', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    writeAgentBlock(tmpDir, 'AGENTS.md', '0.0.1');
+    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
+    const originalSrc =
+      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
+    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
+    fs.writeFileSync(srcFile, originalSrc);
+    const originalAgents = fs.readFileSync(
+      path.join(tmpDir, 'AGENTS.md'),
+      'utf-8',
+    );
+    const expectedMessage =
+      '`--codemod` needs a codemod name. Use --list to see available codemods.';
+
+    for (const options of [
+      {from: '0.5.0', apply: true, codemod: ''},
+      {list: true, codemod: ''},
+      {registry: true, codemod: ''},
+    ]) {
+      const err = await upgrade(options, {cwd: tmpDir}).catch(e => e);
+      expect(err).toBeInstanceOf(AstryxError);
+      expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+      expect(err.message).toBe(expectedMessage);
+      expect(err.suggestions).toEqual([
+        {name: 'astryx upgrade --list', reason: 'list the codemods'},
+      ]);
+    }
+
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(originalSrc);
+    expect(fs.readFileSync(path.join(tmpDir, 'AGENTS.md'), 'utf-8')).toBe(
+      originalAgents,
+    );
+
+    // A blank name is still an unknown codemod, as before.
+    const blank = await upgrade(
+      {from: '0.5.0', codemod: '  '},
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(blank).toBeInstanceOf(AstryxError);
+    expect(blank.code).toBe(ERROR_CODES.ERR_UNKNOWN_CODEMOD);
+  });
+});
+
+describe('upgrade() — --skip-codemod names', () => {
+  const source =
+    "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
+
+  function writeProject() {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
+    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
+    fs.writeFileSync(srcFile, source);
+    return srcFile;
+  }
+
+  it('stops before any write on a likely typo of a codemod of the run, naming it', async () => {
+    const srcFile = writeProject();
+    const err = await upgrade(
+      {
+        from: '0.5.0',
+        apply: true,
+        skipCodemod: ['rename-resizable-pixel-bound'],
+      },
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe(ERROR_CODES.ERR_UNKNOWN_CODEMOD);
+    expect(err.message).toBe(
+      "`rename-resizable-pixel-bound` isn't a codemod in this upgrade. Did you mean `rename-resizable-pixel-bounds`?",
+    );
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(source);
+  });
+
+  it('runs on past a name that is no typo of the run, such as a codemod of another release', async () => {
+    const srcFile = writeProject();
+    const result = await upgrade(
+      {
+        from: '0.5.0',
+        apply: true,
+        skipCodemod: [
+          'migrate-tablist-full-bleed-to-edge',
+          'acme-only-codemod',
+        ],
+      },
+      {cwd: tmpDir},
+    );
+    expect(result.type).toBe('upgrade.run');
+    expect(fs.readFileSync(srcFile, 'utf-8')).not.toContain('minSizePx');
+  });
+
+  it('runs on past a real codemod of another release that looks like a codemod of the run', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.0.8');
+    const result = await upgrade(
+      {from: '0.0.7', apply: true, skipCodemod: ['migrate-token-names']},
+      {cwd: tmpDir},
+    );
+    expect(result.type).toBe('upgrade.run');
+  });
+
+  it('refuses an empty name without writing', async () => {
+    const srcFile = writeProject();
+    const err = await upgrade(
+      {from: '0.5.0', apply: true, skipCodemod: ['']},
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(source);
   });
 });
 

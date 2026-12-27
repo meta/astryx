@@ -4,7 +4,7 @@
  * @file sourceLines.ts
  * @input The parse Markdown already runs
  * @output A first-party plugin that records each block's source lines
- * @position Optional Markdown parse option, owned by module:Markdown/sourceLines
+ * @position Optional Markdown parse option of the source-lines module
  */
 
 import {createMarkdownSourceLinesEntry} from './protocol';

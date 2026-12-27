@@ -12,7 +12,9 @@ function fadeLengths(...styles: StyleXStyles[]) {
   const {container} = render(<div {...stylex.props(...styles)} />);
   const style = getComputedStyle(container.firstElementChild!);
   return {
-    mask: style.getPropertyValue('mask-image') !== '',
+    mask:
+      style.getPropertyValue('mask') !== '' ||
+      style.getPropertyValue('mask-image') !== '',
     start: style.getPropertyValue('--_scroll-fade-start-1'),
     end: style.getPropertyValue('--_scroll-fade-end-1'),
   };
@@ -47,17 +49,10 @@ describe('scrollEdgeFadeStyles', () => {
     expect(lengths.end).toBe('0px');
   });
 
-  it('masks a viewport that hides its scrollbar with every pointer', () => {
-    expect(
-      fadeLengths(scrollEdgeFadeStyles(axis(true, false, false), 'hidden'))
-        .mask,
-    ).toBe(true);
-  });
-
-  it('leaves a viewport with its native scrollbar unmasked under a fine pointer', () => {
+  it('masks an overflowing viewport under every pointer, a fine one included', () => {
     expect(
       fadeLengths(scrollEdgeFadeStyles(axis(true, false, false))).mask,
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it('lets an adopter turn off the fade on an edge it marks another way', () => {

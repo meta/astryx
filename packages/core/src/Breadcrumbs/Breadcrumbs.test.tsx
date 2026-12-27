@@ -573,6 +573,32 @@ describe('BreadcrumbItem menu', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it("the opening key's auto-repeat does not activate the highlighted item", async () => {
+    const onClick = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Breadcrumbs>
+        <BreadcrumbItem href="/">Home</BreadcrumbItem>
+        <BreadcrumbItem
+          menu={[
+            {label: 'Design', onClick},
+            {label: 'Data', onClick: vi.fn()},
+          ]}>
+          Teams
+        </BreadcrumbItem>
+      </Breadcrumbs>,
+    );
+    screen.getByRole('button', {name: /Teams/}).focus();
+    await user.keyboard('{Enter>}');
+    const first = screen.getAllByRole('menuitem', {hidden: true})[0];
+    await waitFor(() => expect(first).toHaveFocus());
+    fireEvent.keyDown(first, {key: 'Enter', repeat: true});
+    fireEvent.keyUp(first, {key: 'Enter'});
+    expect(onClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(first, {key: 'Enter'});
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it('labels the menu from non-string trigger content', async () => {
     const user = userEvent.setup();
     render(

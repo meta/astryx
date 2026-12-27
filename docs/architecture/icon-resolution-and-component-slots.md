@@ -401,4 +401,4 @@ calls.
 | lifecycle | `spec:AST-032` DEP-0018                                                               |
 | delta     | `IconRegistry` requires `drag`: a complete registry that omits it fails to type-check |
 | rollback  | Restore the transitional optional `drag` from the final-patch baseline                |
-| state     | `pending` — lands in 0.8.0, the next minor, with its `[breaking]` Changeset           |
+| state     | `pending`                                                                             |

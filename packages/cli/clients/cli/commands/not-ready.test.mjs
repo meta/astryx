@@ -294,6 +294,16 @@ describe('a template that is not ready', () => {
     SLOW,
   );
 
+  it(
+    'is marked in the grouped list that a bare template command prints',
+    () => {
+      const {stdout} = run(['template']);
+      expect(stdout).toMatch(/\bquokka-unready \(not ready\)/);
+      expect(stdout).not.toMatch(/\bquokka-ready \(not ready\)/);
+    },
+    SLOW,
+  );
+
   it('is checked in every response type that lists or returns a template', () => {
     const manifest = JSON.parse(run(['manifest', '--json'], REPO).stdout);
     const types = new Set(

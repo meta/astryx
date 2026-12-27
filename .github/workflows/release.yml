@@ -451,6 +451,8 @@ jobs:
         # main's declared next version plus this commit, computed once above.
         env:
           CANARY_VERSION: ${{ steps.fresh.outputs.version }}
+          # A burst of transparency-log failures can outlast the first two retries.
+          ASTRYX_PUBLISH_ATTEMPTS: '4'
         run: |
           set -eu
           [ -n "$CANARY_VERSION" ] || { echo "::error::No canary version was computed."; exit 1; }

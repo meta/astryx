@@ -45,8 +45,7 @@ import {
   matchCharacterReference,
 } from './characterReferences';
 
-// The decoder Markdown renders with, public from the parser subpath
-// (spec:AST-061 DEC-5).
+// The decoder Markdown renders with, public from the parser subpath.
 export {decodeMarkdownCharacterReferences} from './characterReferences';
 import {isSafeMarkdownParserUrl, normalizedMarkdownDestination} from './url';
 

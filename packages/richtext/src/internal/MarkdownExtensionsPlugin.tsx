@@ -10,14 +10,14 @@
  * @output Exports MarkdownExtensionsPlugin, which draws every Markdown plugin
  *   node in an editor with its plugin's renderer, and deriveExtensionNode.
  * @position Rendered by RichTextEditor and RichTextView when they are given
- *   `markdownExtensions` (spec:AST-064 FR2). It checks the configuration
- *   first (FR6), so a conflicting one throws a RichTextExtensionError while
+ *   `markdownExtensions`. It checks the configuration
+ *   first, so a conflicting one throws a RichTextExtensionError while
  *   the surface renders. Each node is derived again from its source with the
  *   adopted plugins and drawn by core's MarkdownPluginNodeRenderer, so it
- *   renders, falls back, and reports failures exactly as Markdown does (FR8,
- *   FR9); stored data is never drawn on its own, and a node its plugin no
- *   longer recognizes — or whose plugin is not adopted — shows its source
- *   (FR11). Without this plugin a node shows its source.
+ *   renders, falls back, and reports failures exactly as Markdown does;
+ *   stored data is never drawn on its own, and a node its plugin no
+ *   longer recognizes — or whose plugin is not adopted — shows its source.
+ *   Without this plugin a node shows its source.
  */
 
 import {useEffect, useMemo, type ReactNode} from 'react';
@@ -215,6 +215,7 @@ export interface MarkdownExtensionsPluginProps {
   transformers: ReadonlyArray<Transformer>;
 }
 
+// Defined by spec:AST-064 FR2, FR6, FR8, FR9, and FR11.
 export function MarkdownExtensionsPlugin({
   extensions,
   transformers,

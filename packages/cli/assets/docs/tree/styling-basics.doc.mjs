@@ -77,7 +77,7 @@ const overrides = stylex.create({
   card: {
     boxShadow: {
       default: 'none',
-      ':hover': { '@media (hover: hover)': '0 4px 12px rgba(0,0,0,0.1)' },
+      ':hover': { default: null, '@media (hover: hover)': '0 4px 12px rgba(0,0,0,0.1)' },
     },
   },
 });
@@ -173,7 +173,7 @@ const overrides = stylex.create({
         },
         {
           type: 'prose',
-          text: 'A few HTML attributes are intentionally omitted from the base type (contentEditable, dangerouslySetInnerHTML). children is not in the base type either; components that accept children declare it explicitly, so slot-based components don\'t silently drop JSX children.',
+          text: 'Several dozen HTML attributes are intentionally omitted from the base type, including contentEditable, dangerouslySetInnerHTML, title, lang, autoFocus, spellCheck, inputMode, popover and popoverTarget, defaultValue and defaultChecked, and suppressHydrationWarning. children is not in the base type either; components that accept children declare it explicitly, so slot-based components don\'t silently drop JSX children.',
         },
       ],
     },
