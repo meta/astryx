@@ -3,7 +3,16 @@
 import {describe, it, expect} from 'vitest';
 import {render} from '@testing-library/react';
 import {renderHook} from '@testing-library/react';
-import {useLinkify} from './useLinkify';
+import {parseInline} from '../Markdown';
+import {useLinkify, type UseLinkifyOptions} from './useLinkify';
+
+function renderedLinks(text: string, options?: UseLinkifyOptions) {
+  const {result} = renderHook(() => useLinkify(text, options));
+  const {container} = render(<p>{result.current}</p>);
+  return Array.from(container.querySelectorAll('a'), link =>
+    link.getAttribute('href'),
+  );
+}
 
 describe('useLinkify', () => {
   it('returns plain text when no links are found', () => {
@@ -155,4 +164,70 @@ describe('useLinkify', () => {
     expect(performance.now() - start).toBeLessThan(500);
     expect(result.current).toEqual([text]);
   });
+
+  it.each([
+    ['See https://example.com/docs.', ['https://example.com/docs']],
+    ['Really https://example.com/docs?!', ['https://example.com/docs']],
+    [
+      'https://en.wikipedia.org/wiki/Mercury_(planet)',
+      ['https://en.wikipedia.org/wiki/Mercury_(planet)'],
+    ],
+    [
+      '(see https://en.wikipedia.org/wiki/Mercury_(planet)).',
+      ['https://en.wikipedia.org/wiki/Mercury_(planet)'],
+    ],
+    ['(see https://example.com/docs.)', ['https://example.com/docs']],
+    [
+      'https://example.com/a_(b)?q=f(x)&v=1.2#top.',
+      ['https://example.com/a_(b)?q=f(x)&v=1.2#top'],
+    ],
+    ['https://example.com/a(b.', ['https://example.com/a(b']],
+    [
+      'https://a.com/x. Then https://b.com/y!',
+      ['https://a.com/x', 'https://b.com/y'],
+    ],
+  ])('ends the links in %j where Markdown does', (text, hrefs) => {
+    expect(renderedLinks(text)).toEqual(hrefs);
+    expect(
+      parseInline(text, {autolink: 'gfm'}).flatMap(node =>
+        node.type === 'link' ? [node.href] : [],
+      ),
+    ).toEqual(hrefs);
+  });
+
+  it.each([
+    ['(https://a.com)(https://b.com)', ['https://a.com', 'https://b.com']],
+    ['https://example.com/a,b', ['https://example.com/a']],
+    ['"https://example.com/a"', ['https://example.com/a']],
+    ['https://example.com/a;', ['https://example.com/a;']],
+    ['https://example.com/v1.2/a:b/', ['https://example.com/v1.2/a:b/']],
+  ])('keeps the link boundaries in %j', (text, hrefs) => {
+    expect(renderedLinks(text)).toEqual(hrefs);
+  });
+
+  it('does not link a scheme followed only by punctuation', () => {
+    expect(renderedLinks('Starts with https://...')).toEqual([]);
+  });
+
+  it('keeps trailing punctuation that a custom pattern matches', () => {
+    expect(
+      renderedLinks('See https://example.com/docs.', {
+        patterns: [{pattern: /https:\/\/\S+/g, href: match => match[0]}],
+      }),
+    ).toEqual(['https://example.com/docs.']);
+  });
+
+  it.each(['(.', '(a)', '.'])(
+    'scans a URL with a long run of %j in linear time',
+    run => {
+      const text = `https://example.com/${run.repeat(100_000)}.`;
+      const {result} = renderHook(() => {
+        const start = performance.now();
+        const nodes = useLinkify(text);
+        return {nodes, elapsed: performance.now() - start};
+      });
+      expect(result.current.elapsed).toBeLessThan(500);
+      expect(result.current.nodes.at(-1)).toMatch(/^\.+$/);
+    },
+  );
 });
