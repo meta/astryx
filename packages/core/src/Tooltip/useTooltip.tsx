@@ -74,6 +74,7 @@ import {
   typographyVars,
   typeScaleVars,
 } from '../theme/tokens.stylex';
+import {mediaSurfaceMarker} from '../theme/mediaSurface.stylex';
 
 /**
  * Whether `element` is a text field in any state: a text-like `<input>`, a
@@ -165,8 +166,7 @@ const styles = stylex.create({
   },
   // Position-based margin styles
   // Content wrapper for padding
-  // One text color inside: the side's primary text. Inline code's chip takes
-  // a tint of it.
+  // One text color inside: the side's primary text.
   side: {
     display: 'contents',
     [colorVars['--color-text-secondary']]: colorVars['--color-text-primary'],
@@ -174,8 +174,6 @@ const styles = stylex.create({
     [colorVars['--color-icon-primary']]: colorVars['--color-text-primary'],
     [colorVars['--color-icon-secondary']]: colorVars['--color-text-primary'],
     [colorVars['--color-icon-accent']]: colorVars['--color-text-primary'],
-    [colorVars['--color-background-muted']]:
-      `color-mix(in srgb, ${colorVars['--color-text-primary']} 16%, transparent)`,
   },
   // The theme's rules for its inverted fill's side set the tokens inside.
   content: {
@@ -1449,6 +1447,8 @@ function useTooltip(
               aria-hidden={describes || isHoldShown ? undefined : true}
               {...{[dataAttr('media')]: 'inverted'}}
               {...stylex.props(
+                // Inline code inside reads it, as in a MediaTheme surface.
+                mediaSurfaceMarker,
                 styles.content,
                 maxWidthValue != null &&
                   dynamicStyles.contentMaxWidth(maxWidthValue),

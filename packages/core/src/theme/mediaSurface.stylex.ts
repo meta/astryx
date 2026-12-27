@@ -5,7 +5,7 @@
  * @input StyleX markers
  * @output Exports mediaSurfaceMarker
  * @position Internal marker that the media surface element carries
- *   (MediaThemeSurface, under MediaTheme and Toast). A component
+ *   (MediaThemeSurface, under MediaTheme and Toast), and a tooltip's content. A component
  *   inside a media surface styles itself for that surface with
  *   `stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)`. A
  *   scoped marker, so no other `stylex.when` style inside the surface reacts
@@ -13,6 +13,7 @@
  *
  * SYNC: When modified, update:
  * - /packages/core/src/theme/MediaThemeSurface.tsx
+ * - /packages/core/src/Tooltip/useTooltip.tsx
  * - /packages/core/src/Code/Code.tsx
  */
 
