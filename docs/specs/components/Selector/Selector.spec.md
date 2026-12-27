@@ -232,7 +232,7 @@ Trigger (FR11).
   - a read-only value can be reached and read, is announced as read-only, and cannot change (FR6, AR4);
   - while options load, the field reports that it is busy and shows no empty or no-results message (FR5);
   - with search, what is shown and what can be chosen come from the same filter (AR3).
-- **PF2 — The web's own way.** The `combobox` and `listbox` roles and ARIA attributes (AR1, AR4), keyboard navigation (AR3), Popover or BottomSheet as the surface (FR4), and list placement (FR2).
+- **PF2 — The web's own way.** The `combobox` and `listbox` roles and ARIA attributes (AR1, AR4), keyboard navigation (AR3), the polite announcement of the active option under iOS VoiceOver, which does not voice `aria-activedescendant` (AR8), Popover or BottomSheet as the surface (FR4), and list placement (FR2).
 
 Unsorted: FR3, FR7, FR8, FR9, FR10, FR11, ORD1, ORD2, AR2, AR5, AR6, AR7.
 
