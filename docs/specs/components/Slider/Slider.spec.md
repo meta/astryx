@@ -189,7 +189,7 @@ either component's remaining target shape.
   - a tap on the track sets the value there (FR7);
   - a horizontal slider runs from the reading direction's start, so it mirrors right to left (AR1, DEC-2);
   - a stepped value lands on a step and stays within the bounds (ORD1);
-  - `onChangeEnd` reports each finished interaction once, with the value the owner rendered (FR5).
+  - `onChangeEnd` reports each finished interaction once, with the value the owner rendered, or, for a keyboard step the owner updates later, the value it emitted (FR5).
 - **PF2 — The web's own way.** The `slider` role and ARIA attributes, Tab stops, and the arrow, Page, Home, and End keys (AR1); pointer cancellation cases (FR5, FR7); the coast after a release, the thumb's lift, the end haptic, and the touch target's size, where another platform follows its own slider (FR7); the theming targets (FR2); and how the control sizes to its container (FR8).
 
 Unsorted: FR1, FR3, FR4, FR6, ORD2.
@@ -227,7 +227,8 @@ Unsorted: FR1, FR3, FR4, FR6, ORD2.
   the bounds; Home and End go to `min` and `max` (AR1).
 - ORD2: within one interaction, Slider calls `onChange`, through a finger's
   coast (FR7), the owner responds and renders, then, once the thumb has
-  stopped, `onChangeEnd` reports the rendered value (FR5).
+  stopped, `onChangeEnd` reports the rendered value; a keyboard step whose
+  owner updates `value` later reports the value it emitted (FR5).
 - The anatomy decision (DEC-1) introduces no value, snapping, geometry,
   interaction, or styling precedence rule of its own.
 
