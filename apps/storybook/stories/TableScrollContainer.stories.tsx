@@ -20,6 +20,7 @@ import type {TableColumn} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
 
 interface Service extends Record<string, unknown> {
   id: string;
@@ -247,4 +248,27 @@ export const InDialog: StoryObj = {
       </div>
     );
   },
+};
+
+/**
+ * `scrollContainer="page"` inside an app's own scrolling pane: the pane
+ * scrolls the rows, and the header sticks to the pane's top, the nearest
+ * scroller around the Table.
+ */
+export const InScrollableArea: StoryObj = {
+  render: () => (
+    <div style={{padding: 16}}>
+      <Heading level={2}>Services</Heading>
+      <ScrollableArea axis="block" height={360} label="Services pane">
+        <Text>Each service and who owns it.</Text>
+        <Table
+          aria-label="Services in a pane"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+          scrollContainer="page"
+        />
+      </ScrollableArea>
+    </div>
+  ),
 };

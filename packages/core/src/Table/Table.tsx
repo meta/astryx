@@ -139,8 +139,10 @@ export interface TableProps<
   /**
    * Where the rows scroll on the block axis. Omit it and the Table scrolls as
    * before, with its header in flow. `'table'`: the Table scrolls its rows
-   * inside the height its parent's layout gives it. `'page'`: the page
-   * scrolls the rows; a Table with a rows capability then renders every row.
+   * inside the height its parent's layout gives it. `'page'`: whatever
+   * scrolls around the Table scrolls the rows: the page, a ScrollableArea or
+   * another scrolling pane. A Table with a rows capability then renders every
+   * row.
    * With either, the header (and a footer) sticks to that container while it
    * scrolls. With `'page'`, while the columns overflow sideways, the header
    * and footer stay in flow.
