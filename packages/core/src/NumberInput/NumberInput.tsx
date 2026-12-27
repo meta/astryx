@@ -242,6 +242,7 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {useLocale} from '../i18n';
 import {formatEditableNumber} from './numberParser';
 import {
@@ -1459,12 +1460,14 @@ export function NumberInput({
       {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('number-input', {
-          size,
-          status: fieldStatus?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-          readonly: isReadOnly ? 'readonly' : null,
-        }),
+        withFieldBox(
+          themeProps('number-input', {
+            size,
+            status: fieldStatus?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+            readonly: isReadOnly ? 'readonly' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

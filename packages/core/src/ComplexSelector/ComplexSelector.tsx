@@ -65,6 +65,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {
@@ -908,11 +909,14 @@ export function ComplexSelector<Value>({
         {...pressable}
         onClick={handleControlBoxClick}
         {...mergeProps(
-          themeProps('complex-selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-          }),
+          withFieldBox(
+            themeProps('complex-selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,

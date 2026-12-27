@@ -59,6 +59,7 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import type {TranslatorFn} from '../i18n';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -1005,11 +1006,13 @@ export function FileInput({
         {...fieldFrameProps}
         {...dragDropProps}
         {...mergeProps(
-          themeProps('file-input', {
-            mode,
-            size,
-            status: status?.type ?? null,
-          }),
+          withFieldBox(
+            themeProps('file-input', {
+              mode,
+              size,
+              status: status?.type ?? null,
+            }),
+          ),
           stylex.props(
             isDropzone ? styles.dropzone : styles.compact,
             !isDropzone && compactSizeStyles[size],

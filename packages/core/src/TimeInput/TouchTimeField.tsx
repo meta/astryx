@@ -65,6 +65,7 @@ import {useTouchPresentation} from '../utils/touchPresentation';
 import {dateInputTouchGeometry} from '../DateInput/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {
   clampTime,
   formatISOTime,
@@ -386,11 +387,13 @@ export function TouchTimeField({
       }}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('time-input', {
-          size,
-          status: status?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('time-input', {
+            size,
+            status: status?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

@@ -172,6 +172,7 @@ spacing tokens.
       "reason": "intentional: The wrapped control is caller-owned or another Astryx component and retains its own theming surface."
     }
   },
+  "Input box": {"target": "field-box"},
   "Status message": {"target": "field-status"},
   "Input status icon": {"target": "input-status-icon"},
   "Input clear button": {"target": "input-clear-button"},
@@ -187,6 +188,8 @@ spacing tokens.
   }
 }
 ```
+
+The input box is the painted box of a composed input, which carries `field-box` beside its own target. Field documents the target; the inputs family owns which boxes carry it.
 
 A visible description, ordinary or horizontal-label, delegates to `Text/text` and has no Field-owned target. When `isLabelHidden` is true, the description is visually hidden and exposes no painted target. The label tooltip splits its `component:InfoTip` trigger button, which has no public target yet, from its layer-hosted `Tooltip/tooltip` surface.
 

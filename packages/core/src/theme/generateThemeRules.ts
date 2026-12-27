@@ -1382,7 +1382,11 @@ function generateComponentRules(
     darkPageSides = new Set<MediaSide>(),
   }: ComponentRuleOptions = {},
 ): void {
-  for (const [component, rules] of Object.entries(components)) {
+  // `field-box` shares its element with each input's own target. Its rules come
+  // first, so an input's own rule wins at the same weight.
+  const {'field-box': fieldBox, ...targets} = components;
+  const ordered = fieldBox ? {'field-box': fieldBox, ...targets} : components;
+  for (const [component, rules] of Object.entries(ordered)) {
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its

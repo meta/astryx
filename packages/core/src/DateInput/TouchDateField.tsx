@@ -117,6 +117,7 @@ import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
 import {rtlStyles} from '../utils/rtlStyles';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {
   plainDateFromISO,
   plainDateIsEqual,
@@ -1396,11 +1397,13 @@ export function TouchDateField({
       onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('date-input', {
-          size,
-          status: status?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('date-input', {
+            size,
+            status: status?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

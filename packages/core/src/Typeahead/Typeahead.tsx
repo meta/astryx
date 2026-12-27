@@ -79,6 +79,7 @@ import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import type {SizeValue} from '../utils/types';
 import type {SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useInputStatusIcon} from '../hooks/useInputStatusIcon';
@@ -760,7 +761,7 @@ export function Typeahead<T extends SearchableItem>({
         }}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
-          themeProps('typeahead', {size, status: status?.type}),
+          withFieldBox(themeProps('typeahead', {size, status: status?.type})),
           stylex.props(
             inputWrapperStyles.base,
             inputWrapperStyles.textField,

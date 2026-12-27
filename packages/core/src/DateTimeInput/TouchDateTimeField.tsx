@@ -74,6 +74,7 @@ import {
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {rtlStyles} from '../utils/rtlStyles';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {normalizeDayOfWeek} from '../utils/dateTypes';
 import {formatLocaleTime} from '../utils/timeFormat';
 import {getLocaleDirection} from '../i18n/getLocaleDirection';
@@ -1332,10 +1333,12 @@ export function TouchDateTimeField({
             }
           }}
           {...mergeProps(
-            themeProps('date-time-input-date-segment', {
-              size,
-              status: status?.type ?? null,
-            }),
+            withFieldBox(
+              themeProps('date-time-input-date-segment', {
+                size,
+                status: status?.type ?? null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,
@@ -1429,10 +1432,12 @@ export function TouchDateTimeField({
             }
           }}
           {...mergeProps(
-            themeProps('date-time-input-time-segment', {
-              size,
-              status: status?.type ?? null,
-            }),
+            withFieldBox(
+              themeProps('date-time-input-time-segment', {
+                size,
+                status: status?.type ?? null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,

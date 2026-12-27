@@ -209,6 +209,7 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -964,11 +965,13 @@ function PointerDateField({
       onBlur={handleFieldBlur}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('date-input', {
-          size,
-          status: fieldStatus?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('date-input', {
+            size,
+            status: fieldStatus?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

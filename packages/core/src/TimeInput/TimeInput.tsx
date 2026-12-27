@@ -82,6 +82,7 @@ import {InputGroupInternalContext} from '../InputGroup/InputGroupInternalContext
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useTooltip} from '../Tooltip';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {useLocale} from '../i18n';
 import {formatLocaleTime, resolveHourFormat} from '../utils/timeFormat';
 import {getLocaleDirection} from '../i18n/getLocaleDirection';
@@ -829,11 +830,13 @@ function TimeField({
       onMouseUp={usesNativeTimePicker ? undefined : handleWrapperMouseUp}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('time-input', {
-          size,
-          status: fieldStatus?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('time-input', {
+            size,
+            status: fieldStatus?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

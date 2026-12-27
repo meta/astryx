@@ -414,7 +414,10 @@ const [filters, setFilters] = useState<readonly PowerSearchFilter[]>([]);
     ],
   },
   theming: {
-    targets: [{className: 'astryx-power-search'}],
+    targets: [
+      {className: 'astryx-power-search'},
+      {className: 'astryx-field-box', visualProps: ['size', 'status']},
+    ],
     vars: [
       {
         name: '--_power-search-sheet-hit-inset',
