@@ -1,15 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-// @pr-a11y scope richtext/* ^packages/richtext/src/(editorTheme|internal/TableColumnFloorPlugin)
-
 /**
- * @file RichTextWideTable.a11y.browser.spec.ts
- * @input The built "With Link Popover Plugin In Wide Table" story at phone
- *   width, alone and with its root as a flex or a grid host, in Chromium and
- *   WebKit.
+ * @file RichTextWideTable.interaction.browser.spec.ts
+ * @input The built "With Link Popover Plugin In Wide Table" story on the
+ *   harness's phone, alone and with its root as a flex or a grid host, in
+ *   Chromium and WebKit.
  * @output Proofs that a wide table keeps each column's floor and scrolls
- *   inside its wrapper instead of squeezing its words one letter per line, and
- *   that in a flex or a grid host it widens nothing outside its wrapper.
+ *   inside its wrapper instead of squeezing its words one letter per line
+ *   (WebKit sized a grid item table to its track), and that in a flex or a
+ *   grid host it widens nothing outside its wrapper.
  * @position Cross-browser check of the table wrapper and table styles in
  *   editorTheme.ts. MarkdownParitySandbox.a11y.chromium.spec.ts checks the
  *   other table hosts in Chromium.
@@ -66,42 +65,33 @@ async function readTable(page: Page) {
 
 for (const host of ['none', 'flex', 'grid'] as const) {
   test(`a wide table keeps its column floors and scrolls in its wrapper (host: ${host})`, async ({
-    browser,
+    page,
   }) => {
-    const context = await browser.newContext({
-      viewport: {width: 390, height: 844},
-    });
-    try {
-      const page = await context.newPage();
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
-      );
-      await expect(page.locator('#storybook-root th').first()).toBeVisible();
-      if (host !== 'none') {
-        await page.evaluate(display => {
-          const root = document.querySelector<HTMLElement>('#storybook-root');
-          if (root != null) {
-            root.style.display = display;
-          }
-        }, host);
-      }
-      // The floors are written after the editor's first update.
-      await expect
-        .poll(async () =>
-          (await readTable(page)).cells.every(cell => cell.floor > 0),
-        )
-        .toBe(true);
-      const layout = await readTable(page);
-      for (const cell of layout.cells) {
-        expect(
-          cell.box,
-          `"${cell.text}" keeps its floor`,
-        ).toBeGreaterThanOrEqual(cell.floor - 1);
-      }
-      expect(layout.scrolls).toBe(true);
-      expect(layout.pageOverflow).toBeLessThanOrEqual(1);
-    } finally {
-      await context.close();
+    await page.goto(
+      `${storybook.origin}/iframe.html?id=${STORY}&viewMode=story`,
+    );
+    await expect(page.locator('#storybook-root th').first()).toBeVisible();
+    if (host !== 'none') {
+      await page.evaluate(display => {
+        const root = document.querySelector<HTMLElement>('#storybook-root');
+        if (root != null) {
+          root.style.display = display;
+        }
+      }, host);
     }
+    // The floors are written after the editor's first update.
+    await expect
+      .poll(async () =>
+        (await readTable(page)).cells.every(cell => cell.floor > 0),
+      )
+      .toBe(true);
+    const layout = await readTable(page);
+    for (const cell of layout.cells) {
+      expect(cell.box, `"${cell.text}" keeps its floor`).toBeGreaterThanOrEqual(
+        cell.floor - 1,
+      );
+    }
+    expect(layout.scrolls).toBe(true);
+    expect(layout.pageOverflow).toBeLessThanOrEqual(1);
   });
 }
