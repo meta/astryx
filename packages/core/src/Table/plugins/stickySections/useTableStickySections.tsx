@@ -95,18 +95,19 @@ const sectionStyles = stylex.create({
     '--_table-row-divider-width': '0px',
     // A table paints a row group's surface only under its cells, so at a
     // fractional row edge the rows under a stuck header could show through
-    // between two header rows. A layer in the cell's own surface reaches
-    // over that edge. A pinned cell paints its own layer there.
+    // between two header rows. In every header row but the last, a layer in
+    // the cell's own surface reaches over that edge. The last row has no
+    // layer, so nothing paints below the header. A pinned cell paints its
+    // own layer there.
     '::before': {
-      content: '""',
+      content: {
+        default: null,
+        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: '""',
+      },
       position: 'absolute',
       insetInline: 0,
       insetBlockStart: 0,
-      insetBlockEnd: {
-        default: 0,
-        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]:
-          `calc(-2 * ${borderVars['--border-width']})`,
-      },
+      insetBlockEnd: `calc(-2 * ${borderVars['--border-width']})`,
       zIndex: -1,
       backgroundColor: 'inherit',
       pointerEvents: 'none',

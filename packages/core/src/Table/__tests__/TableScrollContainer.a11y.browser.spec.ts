@@ -377,6 +377,60 @@ test('a themed header colors every header cell, the pinned one included, and sta
   expect(colors.filter).toBe('none');
 });
 
+for (const deviceScaleFactor of [1, 2]) {
+  test(`a themed stuck header paints nothing below its bottom edge (DPR ${deviceScaleFactor})`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 1024, height: 600},
+      deviceScaleFactor,
+    });
+    const page = await context.newPage();
+    await page.goto(
+      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-themed-header-with-pinned-column&viewMode=story`,
+    );
+    const table = page.getByRole('table', {
+      name: 'Sticky services with a themed header',
+    });
+    await expect(table).toBeVisible();
+    const strip = await table.evaluate(async element => {
+      const head = (element as HTMLTableElement).tHead!;
+      let scroller = element.parentElement;
+      while (
+        scroller != null &&
+        !(
+          /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+          scroller.scrollHeight > scroller.clientHeight
+        )
+      ) {
+        scroller = scroller.parentElement;
+      }
+      if (scroller != null) {
+        scroller.scrollTop = 150;
+      }
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      const box = head.getBoundingClientRect();
+      return {
+        x: Math.ceil(box.left),
+        y: Math.ceil(box.bottom),
+        width: Math.floor(box.width),
+      };
+    });
+    // With the body hidden, the strip right under the header's edge, across
+    // the whole width and the pinned cell, looks the same with and without
+    // the header: the header paints nothing below its edge.
+    const clip = {x: strip.x, y: strip.y, width: strip.width, height: 2};
+    await page.addStyleTag({content: 'tbody{visibility:hidden!important}'});
+    const withHeader = await page.screenshot({clip});
+    await page.addStyleTag({content: 'thead{visibility:hidden!important}'});
+    const withoutHeader = await page.screenshot({clip});
+    expect(withHeader.equals(withoutHeader)).toBe(true);
+    await context.close();
+  });
+}
+
 test('a wide Table with isScrollable={false} in a scrolling pane keeps its header stuck', async ({
   page,
 }) => {
