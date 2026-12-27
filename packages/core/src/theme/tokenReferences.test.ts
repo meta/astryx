@@ -7,7 +7,12 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {splitTopLevelComma, splitTopLevelWhitespace} from './tokenReferences';
+import {
+  findMatchingParen,
+  resolveTokenReferences,
+  splitTopLevelComma,
+  splitTopLevelWhitespace,
+} from './tokenReferences';
 
 describe('splitTopLevelWhitespace', () => {
   it.each([
@@ -38,5 +43,112 @@ describe('splitTopLevelComma', () => {
   it('answers null when there is no top-level comma', () => {
     expect(splitTopLevelComma('rgba(0, 0, 0)')).toBeNull();
     expect(splitTopLevelComma('"a, b"')).toBeNull();
+  });
+});
+
+describe('findMatchingParen', () => {
+  it('ignores parentheses inside quoted strings and escaped quotes', () => {
+    expect(findMatchingParen('var(--font, "Inter ) Bold")', 3)).toBe(26);
+    expect(findMatchingParen('var(--font, "a\\")b")', 3)).toBe(19);
+    expect(findMatchingParen('var(--label, "(open")', 3)).toBe(20);
+  });
+
+  it('ignores parentheses inside single-quoted strings', () => {
+    expect(findMatchingParen("var(--font, 'Inter ) Bold')", 3)).toBe(26);
+    expect(findMatchingParen("var(--font, 'a\\')b')", 3)).toBe(19);
+  });
+
+  it('returns -1 when openIndex does not point to an opening paren', () => {
+    expect(findMatchingParen('abc', 0)).toBe(-1);
+    expect(findMatchingParen('var(--a)', -1)).toBe(-1);
+    expect(findMatchingParen('var(--a)', 99)).toBe(-1);
+  });
+});
+
+describe('resolveTokenReferences', () => {
+  it('does not duplicate prefixes on direct self-cycles', () => {
+    expect(resolveTokenReferences({'--a': '1px var(--a)'})).toEqual({
+      '--a': '1px var(--a)',
+    });
+  });
+
+  it('does not duplicate prefixes or poison cache on mutual cycles', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': '1px var(--b)',
+        '--b': '2px var(--a)',
+      }),
+    ).toEqual({
+      '--a': '1px 2px var(--a)',
+      '--b': '2px 1px var(--b)',
+    });
+  });
+
+  it('terminates cleanly on a lasso cycle', () => {
+    expect(
+      resolveTokenReferences({
+        '--entry': 'var(--a)',
+        '--a': 'var(--b)',
+        '--b': 'var(--a)',
+      }),
+    ).toEqual({
+      '--entry': 'var(--a)',
+      '--a': 'var(--a)',
+      '--b': 'var(--b)',
+    });
+  });
+
+  it('resolves diamond DAGs without false cycles', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': 'var(--b) var(--b)',
+        '--b': 'var(--c)',
+        '--c': 'red',
+      }),
+    ).toEqual({
+      '--a': 'red red',
+      '--b': 'red',
+      '--c': 'red',
+    });
+  });
+
+  it('ignores Object.prototype keys when resolving references', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': 'var(toString, #000)',
+        '--b': 'var(constructor)',
+        '--c': 'var(__proto__, 4px)',
+      }),
+    ).toEqual({
+      '--a': '#000',
+      '--b': 'var(constructor)',
+      '--c': '4px',
+    });
+  });
+
+  it('preserves quoted fallback values containing parentheses', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': 'var(--missing, "Inter ) Bold")',
+      }),
+    ).toEqual({
+      '--a': '"Inter ) Bold"',
+    });
+  });
+
+  it('leaves non-var identifiers and quoted strings untouched while matching VAR()', () => {
+    expect(
+      resolveTokenReferences({
+        '--x': '10px',
+        '--a': 'my-var(--x) var(--x)',
+        '--b': '"var(--x)"',
+        '--c': 'VAR(--x)',
+      }),
+    ).toEqual({
+      '--x': '10px',
+      '--a': 'my-var(--x) 10px',
+      '--b': '"var(--x)"',
+      '--c': '10px',
+    });
   });
 });

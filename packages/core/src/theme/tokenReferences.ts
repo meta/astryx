@@ -105,9 +105,28 @@ export function splitTopLevelWhitespace(input: string): string[] {
 
 /** Index of the `)` matching the `(` at `openIndex`, or -1 when unbalanced. */
 export function findMatchingParen(input: string, openIndex: number): number {
+  if (openIndex < 0 || openIndex >= input.length || input[openIndex] !== '(') {
+    return -1;
+  }
   let depth = 0;
+  let quote: '"' | "'" | null = null;
+  let isEscaped = false;
   for (let i = openIndex; i < input.length; i++) {
     const char = input[i];
+    if (quote !== null) {
+      if (isEscaped) {
+        isEscaped = false;
+      } else if (char === '\\') {
+        isEscaped = true;
+      } else if (char === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
     if (char === '(') {
       depth++;
     } else if (char === ')') {
@@ -115,6 +134,37 @@ export function findMatchingParen(input: string, openIndex: number): number {
       if (depth === 0) {
         return i;
       }
+    }
+  }
+  return -1;
+}
+
+/** Index of the first standalone `var(` call outside quoted strings, or -1. */
+function findVarCall(input: string, fromIndex = 0): number {
+  let quote: '"' | "'" | null = null;
+  let isEscaped = false;
+  for (let i = 0; i < input.length; i++) {
+    const char = input[i];
+    if (quote !== null) {
+      if (isEscaped) {
+        isEscaped = false;
+      } else if (char === '\\') {
+        isEscaped = true;
+      } else if (char === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      continue;
+    }
+    if (
+      i >= fromIndex &&
+      input.slice(i, i + 4).toLowerCase() === 'var(' &&
+      (i === 0 || !/[a-zA-Z0-9_-]/.test(input[i - 1]))
+    ) {
+      return i;
     }
   }
   return -1;
@@ -131,19 +181,23 @@ export function resolveTokenReferences(
   raw: Readonly<Record<string, string>>,
   evaluate: (expr: string) => string = expr => expr,
 ): Record<string, string> {
-  const cache: Record<string, string> = {};
+  // Only acyclic resolutions are safe to cache across callers; a cyclic result
+  // depends on the active `seen` chain and would poison later lookups.
+  const acyclicCache = new Map<string, string>();
+  const result: Record<string, string> = {};
 
-  // `seen` tracks the reference chain, so a cycle resolves to the literal
-  // reference instead of recursing forever.
-  const substitute = (expr: string, seen: Set<string>): string => {
-    const start = expr.indexOf('var(');
+  const substitute = (
+    expr: string,
+    seen: Set<string>,
+  ): {value: string; cyclic: boolean} => {
+    const start = findVarCall(expr);
     if (start === -1) {
-      return expr;
+      return {value: expr, cyclic: false};
     }
     const openIndex = start + 'var'.length;
     const closeIndex = findMatchingParen(expr, openIndex);
     if (closeIndex === -1) {
-      return expr;
+      return {value: expr, cyclic: false};
     }
 
     const inner = expr.slice(openIndex + 1, closeIndex);
@@ -152,39 +206,62 @@ export function resolveTokenReferences(
     const fallback = commaSplit ? commaSplit[1] : null;
 
     let replacement: string;
+    let cyclic = false;
     if (seen.has(name)) {
       replacement = expr.slice(start, closeIndex + 1);
-    } else if (name in raw) {
-      seen.add(name);
-      replacement = reference(name, seen);
-      seen.delete(name);
+      cyclic = true;
+    } else if (Object.hasOwn(raw, name)) {
+      const resolved = resolveRef(name, seen);
+      replacement = resolved.value;
+      cyclic = resolved.cyclic;
     } else if (fallback !== null) {
-      replacement = substitute(fallback.trim(), seen);
+      const resolved = substitute(fallback.trim(), seen);
+      replacement = resolved.value;
+      cyclic = resolved.cyclic;
     } else {
       replacement = expr.slice(start, closeIndex + 1);
     }
 
     const rest = substitute(expr.slice(closeIndex + 1), seen);
-    return expr.slice(0, start) + replacement + rest;
+    return {
+      value: expr.slice(0, start) + replacement + rest.value,
+      cyclic: cyclic || rest.cyclic,
+    };
   };
 
-  const reference = (name: string, seen: Set<string>): string => {
-    if (name in cache) {
-      return cache[name];
+  const resolveRef = (
+    name: string,
+    seen: Set<string>,
+  ): {value: string; cyclic: boolean} => {
+    const cached = acyclicCache.get(name);
+    if (cached !== undefined) {
+      return {value: cached, cyclic: false};
     }
-    const value = raw[name];
-    if (value === undefined) {
-      return '';
+    const rawValue = raw[name];
+    if (rawValue === undefined) {
+      return {value: '', cyclic: false};
     }
-    const resolved = evaluate(
-      value.includes('var(') ? substitute(value, seen) : value,
-    );
-    cache[name] = resolved;
-    return resolved;
+    seen.add(name);
+    let value = rawValue;
+    let cyclic = false;
+    try {
+      if (findVarCall(rawValue) !== -1) {
+        const substituted = substitute(rawValue, seen);
+        value = substituted.value;
+        cyclic = substituted.cyclic;
+      }
+    } finally {
+      seen.delete(name);
+    }
+    const resolved = evaluate(value);
+    if (!cyclic) {
+      acyclicCache.set(name, resolved);
+    }
+    return {value: resolved, cyclic};
   };
 
   for (const name of Object.keys(raw)) {
-    reference(name, new Set<string>());
+    result[name] = resolveRef(name, new Set<string>()).value;
   }
-  return cache;
+  return result;
 }
