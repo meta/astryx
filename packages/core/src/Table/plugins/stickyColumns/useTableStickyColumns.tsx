@@ -630,10 +630,17 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
         writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
       }
     };
-    // What scrolls the columns: the wrapper, or, while the wrapper passes
-    // inline scrolling through (a Table `scrollContainer` ref that scrolls
-    // inline), the nearest element around it that scrolls inline.
+    // Finds what scrolls the columns: the wrapper, or, while it passes
+    // inline scrolling through, the nearest element around it whose inline
+    // overflow is not visible. The Table switches its Scroll region with
+    // another ref on it, so this attaches again then and follows the switch.
     let scroller: Element = el;
+    while (
+      getComputedStyle(scroller).overflowX === 'visible' &&
+      scroller.parentElement
+    ) {
+      scroller = scroller.parentElement;
+    }
     const update = () => {
       maxScroll = scroller.scrollWidth - scroller.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
@@ -646,28 +653,6 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       pos = Math.abs(scroller.scrollLeft);
       writeShadows();
     };
-    // Finds what scrolls the columns. The Table switches its Scroll region to
-    // pass inline scrolling through, or back, with another ref on it, so this
-    // attaches again then and follows the switch.
-    const follow = () => {
-      let next: Element | null = el;
-      if (getComputedStyle(el).overflowX === 'visible') {
-        next = el.parentElement;
-        while (
-          next &&
-          !/auto|scroll|hidden/.test(getComputedStyle(next).overflowX)
-        ) {
-          next = next.parentElement;
-        }
-      }
-      if ((next ?? el) !== scroller) {
-        scroller.removeEventListener('scroll', update);
-        scroller = next ?? el;
-        scroller.addEventListener('scroll', update, {passive: true});
-        update();
-      }
-    };
-    follow();
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
@@ -682,9 +667,6 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     // shadows again, as without an observer.
     let isMeasuredInCommit = false;
     const refresh = () => {
-      // Also picks up a wrapper that already passed its inline scrolling
-      // through when this attached.
-      follow();
       if (el.querySelector('table') !== observedTable) {
         isMeasuredInCommit = true;
       }

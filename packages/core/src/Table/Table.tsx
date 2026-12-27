@@ -477,16 +477,13 @@ function TableInner<T extends Record<string, unknown>>({
   // A ref resolves after commits to how its element scrolls the Table.
   const resolved =
     typeof scrollContainer === 'object' ? refMode : scrollContainer;
-  // An element that scrolls the columns renders every column:
-  // a columns capability measures the Table's own region, which no longer
-  // scrolls them.
-  const effectiveVirtualization = useMemo(
-    () =>
-      resolved === 'ref'
-        ? resolveTableVirtualization(virtualization).rows
-        : virtualization,
-    [resolved, virtualization],
-  );
+  // An element that scrolls the columns renders every column: a columns
+  // window would measure the Table's own region, which no longer scrolls
+  // them. The columns capability keeps its other effect, the truncated
+  // default text.
+  const resolvedVirtualization = resolveTableVirtualization(virtualization);
+  const dropsColumns =
+    resolved === 'ref' && resolvedVirtualization.columns != null;
   const tableName = useMemo(
     () => ({
       label: tableLabel,
@@ -506,8 +503,12 @@ function TableInner<T extends Record<string, unknown>>({
             data={data}
             columns={columns}
             plugins={mergedPlugins}
-            textOverflow={textOverflowProp}
-            virtualization={effectiveVirtualization}
+            textOverflow={
+              textOverflowProp ?? (dropsColumns ? 'truncate' : undefined)
+            }
+            virtualization={
+              dropsColumns ? resolvedVirtualization.rows : virtualization
+            }
             scrollWrapper={TableScrollWrapper}
             {...rest}
           />

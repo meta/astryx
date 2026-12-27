@@ -269,7 +269,7 @@ test('with a ref that scrolls both ways, it scrolls the columns and pinned edges
   ).toBe('0');
 });
 
-test('with a ref that scrolls both ways, a columns capability renders every column', async ({
+test('with a ref that scrolls both ways, a columns capability renders every column and keeps truncated text', async ({
   page,
 }) => {
   const table = await openStory(
@@ -282,6 +282,20 @@ test('with a ref that scrolls both ways, a columns capability renders every colu
     element.scrollLeft = element.scrollWidth;
   });
   await expect(table.getByRole('columnheader')).toHaveCount(24);
+  // The columns capability still sets the default text: one truncated line,
+  // with no native tooltip on the headers.
+  expect(
+    await table
+      .getByRole('cell')
+      .first()
+      .evaluate(cell => getComputedStyle(cell).whiteSpace),
+  ).toBe('nowrap');
+  expect(
+    await table
+      .getByRole('columnheader')
+      .first()
+      .evaluate(header => header.hasAttribute('title')),
+  ).toBe(false);
 });
 
 test('a ref to the page root is the page, also with a root that always shows its scrollbar', async ({
