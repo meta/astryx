@@ -127,6 +127,37 @@ describe('tokenize', () => {
     expect(result.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('reads an unquoted CSS url() as a string, not a comment', () => {
+    const code = 'a { background: url(https://x.com/a.png); color: red; } // c';
+    const tokens = tokenize(code, 'scss')[0].map(t => [
+      t.type,
+      code.slice(t.start, t.end),
+    ]);
+    expect(tokens).toContainEqual(['string', 'https://x.com/a.png']);
+    expect(tokens).toContainEqual(['property', 'color']);
+    expect(tokens.filter(([type]) => type === 'comment')).toEqual([
+      ['comment', '// c'],
+    ]);
+  });
+
+  it('reads a long run of CSS whitespace in time linear in its length', () => {
+    // The url() rule looks back for its opener at every position, so an
+    // unbounded look back costs time quadratic in a whitespace run.
+    const fastest = (code: string) => {
+      let best = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        tokenize(code, 'css');
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    const blank = Array.from({length: 800}, () => ' '.repeat(50)).join('\n');
+    const words = Array.from({length: 800}, () => 'a'.repeat(50)).join('\n');
+    // Linear is about 1x the same length of words; quadratic is 50x or more.
+    expect(fastest(blank)).toBeLessThan(fastest(words) * 10 + 20);
+  });
+
   it('tokenizes CSS properties', () => {
     const code = 'color: red;';
     const result = tokenize(code, 'css');

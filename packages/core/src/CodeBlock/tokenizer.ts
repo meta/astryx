@@ -218,6 +218,14 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
+          // An unquoted url() is one string; the // in it starts no comment.
+          // The look back is bounded: it runs at every position, so an
+          // unbounded one costs time quadratic in a run of whitespace.
+          {
+            type: 'string',
+            regex:
+              /(?<=\burl\([ \t]{0,16})[^\s"'()$@][^\s"'()]*(?=[ \t]{0,16}\))/i,
+          },
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
