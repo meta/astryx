@@ -194,6 +194,11 @@ const dividerColumnStyles = stylex.create({
       default: borderVars['--border-width'],
       ':last-child': '0',
     },
+    // A pinned cell draws this divider itself (useTableStickyColumns).
+    '--_table-column-divider-width': {
+      default: borderVars['--border-width'],
+      ':last-child': '0px',
+    },
     borderInlineEndStyle: 'solid',
     borderInlineEndColor: colorVars['--color-border'],
   },

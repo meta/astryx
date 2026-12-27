@@ -1,9 +1,12 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useRef, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
-import type {TokenizerOverflowBehavior} from '@astryxdesign/core/Tokenizer';
+import type {
+  TokenizerHandle,
+  TokenizerOverflowBehavior,
+} from '@astryxdesign/core/Tokenizer';
 import type {SearchableItem, SearchSource} from '@astryxdesign/core/Typeahead';
 import {Button} from '@astryxdesign/core/Button';
 import {Token} from '@astryxdesign/core/Token';
@@ -1025,6 +1028,99 @@ export const PopoverPresentation: Story = {
     presentation: 'popover',
   },
   name: 'Popover (every device)',
+};
+
+// One field of the AppSetsQuery story, with its own handle.
+function SetQueryField({
+  label,
+  presentation,
+  placeholder,
+  initialValue,
+}: {
+  label: string;
+  presentation: 'popover' | 'bottom-sheet';
+  placeholder?: string;
+  initialValue: SearchableItem[];
+}) {
+  const handleRef = useRef<TokenizerHandle>(null);
+  const [value, setValue] = useState<SearchableItem[]>(initialValue);
+  const [lastQuery, setLastQuery] = useState('al');
+  return (
+    <div style={{display: 'grid', gap: 8}}>
+      <Tokenizer
+        placeholder={placeholder}
+        label={label}
+        searchSource={userSource}
+        value={value}
+        onChange={items => setValue(items)}
+        defaultQuery="al"
+        onChangeQuery={setLastQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+        presentation={presentation}
+      />
+      <div style={{display: 'flex', flexWrap: 'wrap', gap: 8}}>
+        <Button
+          label="Search for Grace"
+          variant="secondary"
+          onClick={() => handleRef.current?.setQuery('Grace')}
+        />
+        <Button
+          label="Clear text"
+          variant="secondary"
+          onClick={() => handleRef.current?.setQuery('')}
+        />
+        <Button
+          label="Open"
+          variant="secondary"
+          onClick={() => handleRef.current?.open()}
+        />
+        <Button
+          label="Open with Bob"
+          variant="secondary"
+          onClick={() => {
+            handleRef.current?.open();
+            handleRef.current?.setQuery('Bob');
+          }}
+        />
+      </div>
+      <span>Reported text: {lastQuery === '' ? '(empty)' : lastQuery}</span>
+    </div>
+  );
+}
+
+/**
+ * The app starts and changes the typed text, but the field keeps owning it.
+ * `defaultQuery` sets the first text, and `handleRef.setQuery(text)` changes
+ * it later: a focused field searches the text at once, and an unfocused one
+ * searches it on its next focus. In the bottom sheet, the closed field shows
+ * the text after its tokens, in place of the placeholder, and the next open
+ * searches it; an open sheet searches it at once. `handleRef.open()` opens the
+ * sheet too, in either order with `setQuery`, and a close the person makes clears the text.
+ */
+export const AppSetsQuery: Story = {
+  render: args => {
+    return (
+      <div style={{display: 'grid', gap: 24}}>
+        <SetQueryField
+          label="Popover"
+          presentation="popover"
+          placeholder={args.placeholder}
+          initialValue={[]}
+        />
+        <SetQueryField
+          label="Bottom sheet"
+          presentation="bottom-sheet"
+          placeholder={args.placeholder}
+          initialValue={[users[0]]}
+        />
+      </div>
+    );
+  },
+  args: {
+    placeholder: 'Add people',
+  },
+  name: 'App sets the typed text',
 };
 
 /**

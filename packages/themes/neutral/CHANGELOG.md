@@ -1,5 +1,29 @@
 # @astryxdesign/theme-neutral
 
+# 0.7.36
+
+---
+
+# 0.7.35
+
+#### New Features
+
+- In Neutral, selected Item, ListItem, TreeList, and Command Palette labels change from regular (400) to semibold (600). Item and ListItem descriptions inherit the same weight. Checked CheckboxListItem and RadioListItem labels stay regular, including checkbox items used on their own in a List. The checkmark or radio dot shows the checked state. Selected task rows and rows with a separate checkbox still use semibold. The soft selected fill, Table, and other shipped themes are unchanged.
+  Core exposes the `checkbox-list-item` theme target on built-in checkbox choice rows, including standalone rows. They keep the existing `item` and `list-item` targets.
+
+  To keep the previous regular weight, extend `neutralTheme`. Set `fontWeight: 'var(--font-weight-normal)'` in `components.item.selected[':where(:not(.astryx-checkbox-list-item, .astryx-radio-list-item))']`, `components['tree-list-item-label'].selected`, and `components['command-palette-item'].selected`.
+
+- Use semibold for the current page in Neutral Pagination
+  In Neutral and its CLI template, numbered Pagination uses semibold instead of medium for the current page. The existing tint, other variants, and other themes are unchanged. To keep the previous weight in a theme that extends Neutral, set `components['pagination-item'].selected.fontWeight` to `var(--font-weight-medium)`.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @rubyycheung
+
+---
+
 # 0.7.34
 
 #### New Features

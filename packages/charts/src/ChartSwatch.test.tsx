@@ -36,6 +36,44 @@ describe('ChartSwatch', () => {
   });
 });
 
+/**
+ * The value a style rule that matches `el` declares for `property`. jsdom's
+ * computed style drops a `var()` from the border-radius shorthand.
+ */
+function declared(el: Element, property: string): string {
+  let value = '';
+  for (const sheet of Array.from(document.styleSheets)) {
+    for (const rule of Array.from(sheet.cssRules)) {
+      if (rule instanceof CSSStyleRule && el.matches(rule.selectorText)) {
+        value = rule.style.getPropertyValue(property) || value;
+      }
+    }
+  }
+  return value;
+}
+
+describe('ChartSwatch key shape', () => {
+  it('draws the filled key as an 8px square with the data key radius and a 2px fallback', () => {
+    const {container} = render(<ChartSwatch color="#000" />);
+    const key = container.firstElementChild!;
+    expect(declared(key, 'width')).toBe('8px');
+    expect(declared(key, 'height')).toBe('8px');
+    expect(declared(key, 'border-radius')).toBe('var(--radius-data-key,2px)');
+  });
+
+  it('centers the square in the 10px box the line key uses', () => {
+    const {container: square} = render(<ChartSwatch color="#000" />);
+    const {container: line} = render(
+      <ChartSwatch color="#000" variant="line" />,
+    );
+    // 8px wide plus 1px on each inline side.
+    expect(declared(square.firstElementChild!, 'margin-inline')).toBe('1px');
+    expect(declared(line.firstElementChild!, 'width')).toBe('10px');
+    expect(declared(line.firstElementChild!, 'height')).toBe('3px');
+    expect(declared(line.firstElementChild!, 'border-radius')).toBe('1.5px');
+  });
+});
+
 describe('swatchVariantForType', () => {
   it('maps bar series to the square chip', () => {
     expect(swatchVariantForType('bar')).toBe('square');

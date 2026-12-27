@@ -31,15 +31,15 @@ references:
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                                                                                   |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | None. `useMenuHover` is an internal shared hook; no consumer prop, export, or DOM contract of DropdownMenu, SideNav or TopNav changes. This record contracts behavior that already ships.                                                                                                                  |
-| Behavior                | A hover-capable pointer entering a trigger opens after `showDelay` and leaving closes a hover-opened surface after `hideDelay`; a pointer press on the trigger TOGGLES, except within `clickGuardMs` of a hover-open, where it confirms the surface instead. A surface opened by press has no such window. |
-| End-user impact         | A person whose cursor travels toward a row and clicks as the flyout appears under it keeps the flyout; the same person pressing the visibly open row a moment later closes it. A keyboard or touch user is unaffected: neither path has a hover phase and neither has a toggle.                            |
-| Builder impact          | None. `clickGuardMs: 0` opts a surface out so every press toggles (`SideNavItem` does); `showDelay: 0` opens on contact; `ownsFocus: false` leaves focus to the surface's own trap.                                                                                                                        |
-| Compatibility/readiness | No behavior, API or default changes. Authority: `draft` — `cixzhang` settled the press-toggle rule and its guard exception on 2026-10-02 (DEC-1) and approves this record on its pull request. jsdom covers delays, the guard, focus and the invoker attribute; native light dismiss is browser-only.      |
-| Review checks           | Reject a press that cannot close a surface the person can see is open; a guard armed by a press-open; a guard re-armed by re-entering an open trigger; hover as the only way to reach a surface; a hover-open that moves focus; a keyboard path that closes on its second activation.                      |
-| Governing rules         | `architecture:interaction-modality` INV2–INV4 (modality and focus ownership stay separate; one focus move has one indicator; every modality has an operable path and hover is never the only one); `architecture:layer-runtime` for the native invoker relationship and the synthetic-`mouseenter` note.   |
+| Area                    | Contract                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | None. `useMenuHover` is an internal shared hook; no consumer prop, export, or DOM contract of DropdownMenu, SideNav or TopNav changes. This record contracts behavior that already ships.                                                                                                                                                                                 |
+| Behavior                | A hover-capable pointer entering a trigger opens after `showDelay` and leaving closes a hover-opened surface after `hideDelay`; a pointer press on the trigger TOGGLES, except within `clickGuardMs` of a hover-open, where it confirms the surface instead. A surface opened by press has no such window; a trigger brought under a still mouse waits for a move (FR13). |
+| End-user impact         | A person whose cursor travels toward a row and clicks as the flyout appears under it keeps the flyout; the same person pressing the visibly open row a moment later closes it. A keyboard or touch user is unaffected: neither path has a hover phase and neither has a toggle.                                                                                           |
+| Builder impact          | None. `clickGuardMs: 0` opts a surface out so every press toggles (`SideNavItem` does); `showDelay: 0` opens on contact; `ownsFocus: false` leaves focus to the surface's own trap.                                                                                                                                                                                       |
+| Compatibility/readiness | No API or default changes; a trigger brought under a still mouse now waits for a move (FR13, DEC-2). Authority: `draft` — `cixzhang` settled the press-toggle rule and its guard exception on 2026-10-02 (DEC-1) and approves this record on its pull request. jsdom covers delays, the guard, focus and the invoker attribute; native light dismiss is browser-only.     |
+| Review checks           | Reject a press that cannot close a surface the person can see is open; a guard armed by a press-open; a guard re-armed by re-entering an open trigger; hover as the only way to reach a surface; a hover-open that moves focus; a keyboard path that closes on its second activation.                                                                                     |
+| Governing rules         | `architecture:interaction-modality` INV2–INV4 (modality and focus ownership stay separate; one focus move has one indicator; every modality has an operable path and hover is never the only one); `architecture:layer-runtime` for the native invoker relationship and the synthetic-`mouseenter` note.                                                                  |
 
 This table is a review projection; the body below is authoritative.
 
@@ -63,10 +63,11 @@ stay with their own owners.
 
 ## Compatibility and migration
 
-- Released default preserved: `yes` — this record describes current `main` and
-  changes no runtime behavior, default, or signature
-- Compatibility class: documentation of shipped behavior; no API, default, or
-  observable delta
+- Released default preserved: `no` — a trigger brought under a still mouse
+  opens only once the mouse moves (FR13, DEC-2); no API, default or signature
+  changes
+- Compatibility class: nonbreaking behavior change (FR13); no API or default
+  delta
 - Migration decision: none required
 
 Consumer migration instructions belong in consumer docs and release notes.
@@ -123,7 +124,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 | ID   | Candidate invariant                                                                                                                                                                                                                                                                       | Basis                                                                                 | Draft review state |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------ |
-| FR1  | A hover-capable pointer entering an enabled trigger MUST open the surface after `showDelay`, and MUST NOT move focus: the pointer is driving. `showDelay: 0` opens on contact.                                                                                                            | Current behavior; `useMenuHover.test.tsx`, `SideNav.test.tsx`                         | settled            |
+| FR1  | A hover-capable pointer entering an enabled trigger MUST open the surface after `showDelay`, and MUST NOT move focus: the pointer is driving. `showDelay: 0` opens on contact. A trigger brought under a still mouse waits for a move first (FR13).                                       | Current behavior; `useMenuHover.test.tsx`, `SideNav.test.tsx`                         | settled            |
 | FR2  | Leaving the trigger or the surface MUST close a `hover-opened` surface after `hideDelay`; entering the surface MUST cancel a pending close. A `pinned` surface MUST NOT close on a pointer leave.                                                                                         | Current behavior; `useMenuHover.test.tsx`, `SideNav.test.tsx`                         | settled            |
 | FR3  | A pointer press on the trigger MUST toggle the surface: it opens a closed one and closes an open one. This is the default answer, and FR4 is its only exception.                                                                                                                          | DEC-1; `useMenuHover.test.tsx`, `DropdownMenuSubMenu.test.tsx`                        | settled            |
 | FR4  | A press landing within `clickGuardMs` of a HOVER-open MUST confirm that surface instead of closing it, pinning it (FR2) and moving focus in where the hook owns focus. After the window, a press MUST close it. `clickGuardMs: 0` opts out, making every press toggle.                    | DEC-1; `useMenuHover.test.tsx`, `DropdownMenuSubMenu.test.tsx`                        | settled            |
@@ -135,6 +136,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR10 | Escape MUST close the surface and return focus to the trigger when focus was inside it. Directional open and close keys are the consuming component's, not this hook's.                                                                                                                   | `family:overlay-dismissal`; `useMenuHover.test.tsx`, `DropdownMenuSubMenu.test.tsx`   | settled            |
 | FR11 | When a `popoverId` is supplied, the trigger MUST carry `popovertarget` for that panel, and the hook MUST cancel the resulting invoker toggle so its own handler is the single decision point for FR3 and FR4.                                                                             | `architecture:layer-runtime`; `useMenuHover.test.tsx` invoker case                    | verify             |
 | FR12 | A disabled integration MUST add no hover behavior to its trigger, and MUST NOT open a surface: a trigger disabled while a hover is in progress stays closed, whether it was disabled before the pointer arrived or during the delay that would have opened it.                            | Current behavior; `SideNav.test.tsx` collapsed/expanded cases                         | verify             |
+| FR13 | A trigger that a scroll or layout change puts under a still mouse MUST NOT open the surface; the hover counts once the mouse moves, as Tooltip's does (`component:Tooltip` FR3).                                                                                                          | DEC-2; `useMenuHover.test.tsx` still-mouse cases                                      | settled            |
 
 ### Transformation and precedence order
 
@@ -143,7 +145,8 @@ Consumer migration instructions belong in consumer docs and release notes.
   The first matching branch decides; none of the later ones runs.
 - **ORD2 — Hover-enter resolution.** No hover-capable pointer, so do nothing
   (FR8) → inside the reopen-suppression window, so do nothing (FR7) → already
-  open, so abandon any pending close and change nothing else (FR6) →
+  open, so abandon any pending close and change nothing else (FR6) → an enter
+  that carries a point waits for the first mouse move over the trigger (FR13) →
   otherwise the surface becomes `hover-opened` after `showDelay` (FR1).
 - **ORD3 — Provenance clearing.** Any close, whatever caused it, clears
   `hover-opened` and stamps the suppression window before the browser can
@@ -155,9 +158,11 @@ Consumer migration instructions belong in consumer docs and release notes.
   and one close are ever pending; a newer intent replaces the pending one
   rather than queueing behind it, and nothing pending survives the surface
   unmounting. A trigger left behind by a removed surface cannot open it.
-- **PR2 — Nothing is observed outside the trigger and its surface.** Hover
-  intent is read from the trigger and the surface alone, so a page with many
-  triggers carries no document- or window-level cost per trigger.
+- **PR2 — No per-trigger cost outside the trigger and its surface.** Hover
+  intent is read from the trigger and the surface, plus, while hover is
+  enabled, the shared input stream of the trigger's window (FR13), which keeps
+  one window listener however many triggers hold it. A page with many triggers
+  therefore carries no per-trigger document- or window-level cost.
 
 ## Accessibility contract
 
@@ -218,14 +223,15 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Verification map
 
-| Contract                    | Verification                                                                            | Representative states                                                                                                          | Mutation or failure expectation                                                                                       |
-| --------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR2, FR5–FR7, FR9, FR10 | `useMenuHover.test.tsx`, driven through a real consumer rather than a synthetic harness | hover-open, leave-close, immediate press, press well after the window, press-only toggle, trigger re-entry, panel-vanish enter | Removing the guard fails the immediate-press case; widening it to press-opens fails the re-entry and click-only cases |
-| FR3–FR5                     | `DropdownMenuSubMenu.test.tsx` hover/click-guard suite                                  | flyout hover-opened then pressed at once; flyout hover-opened then pressed after the window                                    | A press that can never close a visibly open flyout fails the second case                                              |
-| FR1, FR2, FR8, FR12         | `SideNav.test.tsx` collapsed sub-menu hover-intent suite                                | fine and coarse pointer, delay boundaries, unmount during a pending open, `clickGuardMs: 0` consumer                           | A coarse pointer that schedules a timer, or a disabled item that still hovers open, fails                             |
-| FR9, AR1–AR3                | `useMenuHover.test.tsx` focus and keyboard suites                                       | hover-open leaves focus; press-open focuses the first item in the same tick; Enter on an open surface; Escape                  | A deferred (post-paint) focus fails; a keyboard activation that closes fails                                          |
-| FR11                        | `useMenuHover.test.tsx` invoker case asserts the wiring; the behavior is browser-only   | trigger outside an auto popover                                                                                                | jsdom implements neither light dismiss nor invokers, so the attribute is asserted and the dismissal is not provable   |
-| AR4                         | Press and keyboard paths in every suite above                                           | every consumer, hover unavailable                                                                                              | A surface reachable only by hover fails `architecture:interaction-modality` INV4                                      |
+| Contract                    | Verification                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Representative states                                                                                                          | Mutation or failure expectation                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR2, FR5–FR7, FR9, FR10 | `useMenuHover.test.tsx`, driven through a real consumer rather than a synthetic harness                                                                                                                                                                                                                                                                                                                                                                                                   | hover-open, leave-close, immediate press, press well after the window, press-only toggle, trigger re-entry, panel-vanish enter | Removing the guard fails the immediate-press case; widening it to press-opens fails the re-entry and click-only cases |
+| FR3–FR5                     | `DropdownMenuSubMenu.test.tsx` hover/click-guard suite                                                                                                                                                                                                                                                                                                                                                                                                                                    | flyout hover-opened then pressed at once; flyout hover-opened then pressed after the window                                    | A press that can never close a visibly open flyout fails the second case                                              |
+| FR1, FR2, FR8, FR12         | `SideNav.test.tsx` collapsed sub-menu hover-intent suite                                                                                                                                                                                                                                                                                                                                                                                                                                  | fine and coarse pointer, delay boundaries, unmount during a pending open, `clickGuardMs: 0` consumer                           | A coarse pointer that schedules a timer, or a disabled item that still hovers open, fails                             |
+| FR9, AR1–AR3                | `useMenuHover.test.tsx` focus and keyboard suites                                                                                                                                                                                                                                                                                                                                                                                                                                         | hover-open leaves focus; press-open focuses the first item in the same tick; Enter on an open surface; Escape                  | A deferred (post-paint) focus fails; a keyboard activation that closes fails                                          |
+| FR11                        | `useMenuHover.test.tsx` invoker case asserts the wiring; the behavior is browser-only                                                                                                                                                                                                                                                                                                                                                                                                     | trigger outside an auto popover                                                                                                | jsdom implements neither light dismiss nor invokers, so the attribute is asserted and the dismissal is not provable   |
+| AR4                         | Press and keyboard paths in every suite above                                                                                                                                                                                                                                                                                                                                                                                                                                             | every consumer, hover unavailable                                                                                              | A surface reachable only by hover fails `architecture:interaction-modality` INV4                                      |
+| FR13                        | `useMenuHover.test.tsx` "a trigger that layout moves under a still mouse" suite and "stays closed when layout moves the trigger under a stationary pointer"; `DropdownMenuSubMenu.test.tsx` "keeps the flyout closed when layout moves the row under a still mouse, and opens it on a move"; `SideNav.test.tsx` "stays closed when layout moves SideNavHeading under a stationary pointer" and "opens when the mouse moves over the heading text after layout moved the heading under it" | a trigger scrolled or laid out under a still mouse, then the mouse moving                                                      | A surface that opens before the mouse moves, or stays closed after it moves, fails                                    |
 
 ## Decision log
 
@@ -253,6 +259,16 @@ surface the person opened by pressing was never the ambiguous case, so the next
 press closes it with no window at all. A consumer whose surface does not appear
 under the travelling cursor — one that opens beside the rail rather than over
 the trigger — has no ambiguity to resolve and sets `clickGuardMs: 0`.
+
+### DEC-2 — A still mouse doesn't open a hover menu
+
+**Reference:** `module:DropdownMenu/useMenuHover/DEC-2`
+**Decider:** `cixzhang`, `2026-12-24` (review of this pull request)
+
+A menu that opens on hover stays closed when a scroll or layout change puts its
+trigger under a still mouse, and opens once the mouse moves, as Tooltip does.
+The hook holds mouse moves with the same input-stream helper Tooltip uses,
+rather than adding its own.
 
 ## Open questions
 

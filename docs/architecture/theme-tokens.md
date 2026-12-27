@@ -246,8 +246,6 @@ then have contradictory winners.
   `--radius-full`, the theme's radius multiplier does not scale it. At its
   Core default, an 8 × 8 px key stays a rounded square at every multiplier.
   A theme may override the value through `tokens`.
-- INV15 gap: Core's radius defaults have no `--radius-data-key`; a theme cannot
-  set it through `tokens`, and chart keys draw a fixed 2px corner.
 
 This record does not own:
 
@@ -373,8 +371,8 @@ The smallest scaled radius, `--radius-inner`, is 4px in Core, half the key's
 width, which draws a circle, and every scaled radius grows with the theme's
 multiplier. `--radius-data-key` gives the key its own corner, fixed at 2px,
 the value Astryx Charts already draws. It sits in the radius family beside
-the other fixed radii, because the data domain is the canonical group of
-data colours that `spec:AST-066` defines.
+the other fixed radii, because the data domain is the canonical data token
+group that `spec:AST-066` defines.
 
 Decided 2026-12-22 (**Decider:** `marie-lucas`, `2026-12-22 15:59 PT`): a
 fixed 2px `--radius-data-key`. Filled legend and tooltip keys are rounded
