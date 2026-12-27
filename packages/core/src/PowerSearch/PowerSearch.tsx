@@ -33,6 +33,7 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
+import {fieldBoxStyles} from '../Field/fieldBox';
 import {
   Tokenizer,
   type TokenizerHandle,
@@ -1686,6 +1687,7 @@ export function PowerSearch({
               stylex.props(
                 inputWrapperStyles.base,
                 inputWrapperStyles.textField,
+                fieldBoxStyles.focusEdge,
                 sheetTriggerStyles.wrapper,
                 filters.length > 0 && sheetTriggerStyles.wrapperWithTokens,
                 sheetTriggerSizeStyles[size],

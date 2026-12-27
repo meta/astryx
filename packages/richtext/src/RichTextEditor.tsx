@@ -161,6 +161,15 @@ const EMPTY_EDITOR_STATE_JSON = JSON.stringify({
 
 const styles = stylex.create({
   wrapper: {
+    // Forced colors drop the focus ring, so this repeats the focus border over
+    // the border, which a `field-box` theme rule can remove, as Core's inputs do.
+    // No `none` default: an app's own `outline: none` would share its class and
+    // win over the forced-colors rule.
+    outline: {
+      default: null,
+      '@media (forced-colors: active)': '1px solid var(--_field-focus-border)',
+    },
+    outlineOffset: -1,
     // Establish a new container boundary so Toolbar's Section does not escape
     // padding inherited from an ancestor Section outside the editor field.
     '--container-padding-inline-start': '0px',

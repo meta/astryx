@@ -19,6 +19,7 @@ import {
   DateTimeInput,
   type ISODateTimeString,
 } from '@astryxdesign/core/DateTimeInput';
+import {FileInput} from '@astryxdesign/core/FileInput';
 import {MultiSelector} from '@astryxdesign/core/MultiSelector';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {
@@ -74,6 +75,11 @@ const boxTheme = defineTheme({
       'status:error': {borderColor: 'rgb(192, 0, 0)'},
     },
   },
+});
+
+const borderlessTheme = defineTheme({
+  name: 'field-box-borderless',
+  components: {'field-box': {base: {borderWidth: 0}}},
 });
 
 const statusProps = {status, statusVariant: 'tooltip'} as const;
@@ -352,5 +358,44 @@ export const AllStatusFields: Story = {
 export const ThemedStatusFields: Story = {
   render: (...args) => (
     <Theme theme={boxTheme}>{AllStatusFields.render?.(...args)}</Theme>
+  ),
+};
+
+/** The fields under a theme that removes the border of every box. */
+export const BorderlessStatusFields: Story = {
+  render: (...args) => (
+    <Theme theme={borderlessTheme}>{AllStatusFields.render?.(...args)}</Theme>
+  ),
+};
+
+/** Boxes without a status, under the theme that removes the border. */
+export const BorderlessBoxes: Story = {
+  render: () => (
+    <Theme theme={borderlessTheme}>
+      <div style={{display: 'grid', gap: 24, maxWidth: 480}}>
+        <div data-testid="status-field:TextInput">
+          <TextInput label="Name" value="Ada" onChange={noop} />
+        </div>
+        <div data-testid="status-field:Selector">
+          <Selector
+            label="Fruit"
+            options={['Apple', 'Pear']}
+            value="Apple"
+            onChange={noop}
+          />
+        </div>
+        <div data-testid="status-field:FileInput">
+          <FileInput label="File" value={null} onChange={noop} />
+        </div>
+        <div data-testid="status-field:FileInput dropzone">
+          <FileInput
+            label="File"
+            mode="dropzone"
+            value={null}
+            onChange={noop}
+          />
+        </div>
+      </div>
+    </Theme>
   ),
 };

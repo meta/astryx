@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/inputStyles ^packages/core/src/privateAttributes/focusOwner ^packages/core/src/theme/derivedVarRegistry ^apps/storybook/stories/StatusFieldFocusA11y
+// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|FileInput|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/(inputStyles|fieldBox) ^packages/core/src/privateAttributes/focusOwner ^packages/core/src/theme/derivedVarRegistry ^apps/storybook/stories/StatusFieldFocusA11y
 
 /**
  * @file StatusFieldFocus.a11y.chromium.spec.ts
@@ -12,7 +12,8 @@
  *   edge) while its editor has focus, and never while its clear, calendar or
  *   status button, or a token inside it, has focus; and every one of those
  *   controls keeps a visible indicator of its own; and for FR16, that all of
- *   it holds under a theme that sets a border and shadow on `field-box`
+ *   it holds under a theme that sets a border and shadow on `field-box`, and
+ *   under one that removes the border, which boxes without a status keep too
  * @position Regression proof for fieldStatusFocusStyles in
  *   privateAttributes/focusOwner
  */
@@ -80,9 +81,21 @@ async function open(page: Page, story: Story) {
   await page.locator('[data-testid^="status-field:"]').first().waitFor();
 }
 
-/** The fields as Core draws them, and under a theme that styles `field-box`. */
-const STORIES = ['all-status-fields', 'themed-status-fields'] as const;
-type Story = (typeof STORIES)[number];
+/** The fields as Core draws them, and under themes that style `field-box`. */
+const STORIES = [
+  'all-status-fields',
+  'themed-status-fields',
+  'borderless-status-fields',
+] as const;
+type Story = (typeof STORIES)[number] | 'borderless-boxes';
+
+/** Boxes without a status, under the theme that removes the border. */
+const BORDERLESS_BOXES = [
+  'TextInput',
+  'Selector',
+  'FileInput',
+  'FileInput dropzone',
+];
 
 interface FocusPaint {
   readonly focused: string;
@@ -135,8 +148,9 @@ async function paintAtEachStop(
         ) {
           const style = getComputedStyle(node);
           if (
-            style.borderTopStyle === 'solid' &&
-            Number.parseFloat(style.borderTopWidth) > 0
+            node.classList.contains('astryx-field-box') ||
+            (style.borderTopStyle === 'solid' &&
+              Number.parseFloat(style.borderTopWidth) > 0)
           ) {
             return node;
           }
@@ -165,13 +179,19 @@ async function paintAtEachStop(
             each => each.parentElement?.closest(box) == null,
           ) ?? bordered(root.querySelector<HTMLElement>(editor)));
       const wrappers = new Set<HTMLElement>(outer != null ? [outer] : []);
+      // A border or outline that a theme removed paints nothing, whatever its
+      // color.
+      const edgeOf = (style: CSSStyleDeclaration) =>
+        [
+          Number.parseFloat(style.borderTopWidth) > 0
+            ? style.borderTopColor
+            : 'no border',
+          style.outlineStyle === 'none' ? 'no outline' : style.outlineColor,
+        ].join(' ');
       const paint = () =>
         [...wrappers].map(wrapper => {
           const style = getComputedStyle(wrapper);
-          return {
-            shadow: style.boxShadow,
-            edge: `${style.borderTopColor} ${style.outlineStyle} ${style.outlineColor}`,
-          };
+          return {shadow: style.boxShadow, edge: edgeOf(style)};
         });
       const stops = [
         ...root.querySelectorAll<HTMLElement>(
@@ -272,7 +292,7 @@ async function paintAtEachStop(
             : [
                 {
                   shadow: handedPaint.boxShadow,
-                  edge: `${handedPaint.borderTopColor} ${handedPaint.outlineStyle} ${handedPaint.outlineColor}`,
+                  edge: edgeOf(handedPaint),
                 },
               ],
         );
@@ -389,6 +409,35 @@ for (const story of STORIES) {
           true,
         );
       }
+    });
+  }
+}
+
+for (const field of BORDERLESS_BOXES) {
+  for (const forcedColors of ['none', 'active'] as const) {
+    test(`borderless-boxes: ${field}: focus paints the box, forced colors ${forcedColors}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({forcedColors});
+      await open(page, 'borderless-boxes');
+      const root = page.getByTestId(`status-field:${field}`);
+      const paint = async () =>
+        root.locator('.astryx-field-box').evaluate(element => {
+          const style = getComputedStyle(element);
+          return {
+            border: style.borderTopWidth,
+            shadow: style.boxShadow,
+            outline: style.outlineStyle,
+          };
+        });
+      const rest = await paint();
+      expect(rest).toEqual({border: '0px', shadow: 'none', outline: 'none'});
+
+      await root
+        .locator('input:not([type="file"]), button')
+        .first()
+        .evaluate((element: HTMLElement) => element.focus());
+      expect(await paint()).not.toEqual(rest);
     });
   }
 }

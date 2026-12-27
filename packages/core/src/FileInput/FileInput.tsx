@@ -162,7 +162,10 @@ const styles = stylex.create({
     },
     '--_field-focus-border': {
       default: 'initial',
-      ':focus-within': colorVars['--color-accent'],
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-background-surface'],
@@ -176,7 +179,10 @@ const styles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    outline: 'none',
+    // This box draws no focus ring, so its border is its only focus paint, and
+    // a theme can remove it. The outline draws the same line over the border.
+    outline: '1px dashed var(--_field-focus-border)',
+    outlineOffset: -1,
   },
   dropzoneHover: {
     boxShadow: {
@@ -201,7 +207,10 @@ const styles = stylex.create({
     },
     '--_field-focus-border': {
       default: 'initial',
-      ':focus-within': colorVars['--color-accent'],
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
   },
   compact: {
@@ -220,7 +229,10 @@ const styles = stylex.create({
     },
     '--_field-focus-border': {
       default: 'initial',
-      ':focus-within': colorVars['--color-accent'],
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-background-surface'],
@@ -241,7 +253,8 @@ const styles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    outline: 'none',
+    outline: '1px solid var(--_field-focus-border)',
+    outlineOffset: -1,
   },
   compactDisabled: {
     cursor: 'default',
@@ -254,7 +267,10 @@ const styles = stylex.create({
     },
     '--_field-focus-border': {
       default: 'initial',
-      ':focus-within': colorVars['--color-accent'],
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
   },
   busy: {
@@ -360,12 +376,33 @@ export type FileInputSize = keyof typeof compactSizeStyles;
 const statusBorderStyles = stylex.create({
   warning: {
     borderColor: colorVars['--color-border-warning'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   error: {
     borderColor: colorVars['--color-border-error'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   success: {
     borderColor: colorVars['--color-border-success'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
 });
 
