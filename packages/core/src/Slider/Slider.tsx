@@ -396,6 +396,12 @@ const styles = stylex.create({
     outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
     borderRadius: radiusVars['--radius-full'],
   },
+  trackDisabled: {
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'GrayText',
+    },
+  },
   trackHorizontal: {
     insetInlineStart: 0,
     insetInlineEnd: 0,
@@ -580,6 +586,10 @@ const styles = stylex.create({
   },
   thumbDisabled: {
     backgroundColor: colorVars['--color-background-muted'],
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'GrayText',
+    },
     cursor: 'default',
   },
   textValue: {
@@ -1775,9 +1785,9 @@ export function Slider({ref, ...props}: SliderProps) {
             isHorizontal ? styles.thumbHorizontal : styles.thumbVertical,
             !isDisabled && styles.thumbHover,
             !isDisabled && draggingThumb === thumbIndex && styles.thumbPressed,
+            isDisabled && styles.thumbDisabled,
             keyboardFocusThumb === thumbIndex &&
               focusOutlineStyles.focusVisible,
-            isDisabled && styles.thumbDisabled,
             hasTouchTargets && styles.thumbHit,
           ),
           undefined,
@@ -1989,6 +1999,7 @@ export function Slider({ref, ...props}: SliderProps) {
                 themeProps('slider-track', {orientation}),
                 stylex.props(
                   styles.track,
+                  isDisabled && styles.trackDisabled,
                   isHorizontal
                     ? styles.trackHorizontal
                     : [styles.trackVertical, rtlStyles.centerInline('0px')],

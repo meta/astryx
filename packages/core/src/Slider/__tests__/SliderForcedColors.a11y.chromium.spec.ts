@@ -4,8 +4,8 @@
 /**
  * @file SliderForcedColors.a11y.chromium.spec.ts
  * @input Built Slider stories in real Chromium with `forcedColors` emulated
- * @output Pixel evidence that the track, fill, marks and thumb stay visible, the fill reads apart from the track, and a
- *   hovered or themed thumb does too
+ * @output Pixel evidence that the track, fill, marks and thumb stay visible, the fill reads apart from the track, a
+ *   hovered or themed thumb does too, and a disabled slider takes the disabled system color
  * @position jsdom has no forced colors, so only a browser shows which fills the platform removes (WCAG 1.4.11)
  */
 
@@ -126,3 +126,46 @@ test('marks show on both sides of the thumb', async ({page}) => {
     ).not.toBe(background);
   }
 });
+
+for (const [kind, story, thumbs] of [
+  ['single', 'default', 1],
+  ['range', 'range', 2],
+] as const) {
+  test(`a disabled ${kind} slider outlines its track and thumbs in GrayText, and focus replaces the thumb's`, async ({
+    page,
+  }) => {
+    const control = await mount(page, `${story}&args=isDisabled:!true`);
+    const outline = async (part: Locator) =>
+      part.evaluate(node => {
+        const {outlineColor, outlineStyle, outlineWidth} =
+          getComputedStyle(node);
+        return `${outlineWidth} ${outlineStyle} ${outlineColor}`;
+      });
+    const grayText = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.color = 'GrayText';
+      const {color} = getComputedStyle(probe);
+      probe.remove();
+      return color;
+    });
+    const edge = `1px solid ${grayText}`;
+    const thumb = control.locator('[role="slider"][aria-disabled="true"]');
+    await expect(thumb).toHaveCount(thumbs);
+    expect(await outline(control.locator('.astryx-slider-track'))).toBe(edge);
+    for (const each of await thumb.all()) {
+      expect(await outline(each)).toBe(edge);
+    }
+
+    const seen = await paint(control);
+    expect(seen.railEdge).not.toBe(seen.page);
+    expect(seen.thumbEdge).not.toBe(seen.page);
+    expect(seen.thumb).toBe(seen.page);
+
+    await page.keyboard.press('Tab');
+    await expect(thumb.first()).toBeFocused();
+    const ring = await outline(thumb.first());
+    expect(ring).toContain('solid');
+    expect(ring).not.toContain(grayText);
+    expect(parseFloat(ring)).toBeGreaterThan(1);
+  });
+}
