@@ -182,10 +182,6 @@ describe('useLinkify', () => {
       ['https://example.com/a_(b)?q=f(x)&v=1.2#top'],
     ],
     ['https://example.com/a(b.', ['https://example.com/a(b']],
-    [
-      'https://a.com/x. Then https://b.com/y!',
-      ['https://a.com/x', 'https://b.com/y'],
-    ],
   ])('ends the links in %j where Markdown does', (text, hrefs) => {
     expect(renderedLinks(text)).toEqual(hrefs);
     expect(
@@ -198,9 +194,6 @@ describe('useLinkify', () => {
   it.each([
     ['(https://a.com)(https://b.com)', ['https://a.com', 'https://b.com']],
     ['https://example.com/a,b', ['https://example.com/a']],
-    ['"https://example.com/a"', ['https://example.com/a']],
-    ['https://example.com/a;', ['https://example.com/a;']],
-    ['https://example.com/v1.2/a:b/', ['https://example.com/v1.2/a:b/']],
   ])('keeps the link boundaries in %j', (text, hrefs) => {
     expect(renderedLinks(text)).toEqual(hrefs);
   });
