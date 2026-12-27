@@ -365,6 +365,12 @@ const editorTheme = stylex.create({
   table: {
     borderCollapse: 'collapse',
     width: '100%',
+    // The table is the wrapper's grid item. WebKit sizes a grid item table to
+    // its track and drops the column floors (TableColumnFloorPlugin), so its
+    // words break one letter per line. Its own minimum keeps the floors, and
+    // the wrapper scrolls; the track's zero minimum still asks the host for no
+    // width.
+    minWidth: 'min-content',
     // The grid's outer edge, matching core Markdown's table: the row and
     // column lines stop at the table's rim, so without this the top, bottom,
     // and sides stay open. `border-collapse: collapse` merges it with the

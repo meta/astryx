@@ -193,7 +193,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const scrollContainer = use(TableOwnContext)?.scrollContainer;
+  const isScrollable = use(TableOwnContext)?.isScrollable === true;
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -225,7 +225,7 @@ export function TableHeaderCell({
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
-    if (scrollContainer) {
+    if (isScrollable) {
       cellStyles.push(stickyHeaderStyles.cell);
     }
   }
