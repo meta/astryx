@@ -171,6 +171,17 @@ const statusFocus = stylex.create({
         '@media (forced-colors: active)': 'Highlight',
       },
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      [EDITOR_FOCUSED]: {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   borderError: {
     borderColor: {
@@ -181,6 +192,17 @@ const statusFocus = stylex.create({
       },
       [UNMARKED_FIELD_FOCUSED]: {
         default: colorVars['--color-border-error'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      [EDITOR_FOCUSED]: {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: 'initial',
         '@media (forced-colors: active)': 'Highlight',
       },
     },
@@ -197,6 +219,17 @@ const statusFocus = stylex.create({
         '@media (forced-colors: active)': 'Highlight',
       },
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      [EDITOR_FOCUSED]: {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+      [UNMARKED_FIELD_FOCUSED]: {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   ringWarning: {
     boxShadow: {
@@ -204,6 +237,11 @@ const statusFocus = stylex.create({
       [STATUS_HOVER]: {
         '@media (hover: hover)': shadowVars['--shadow-inset-warning'],
       },
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
       [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
     },
@@ -217,6 +255,11 @@ const statusFocus = stylex.create({
       [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
       [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
     },
+    '--_field-focus-ring': {
+      default: 'initial',
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
   },
   ringSuccess: {
     boxShadow: {
@@ -224,6 +267,11 @@ const statusFocus = stylex.create({
       [STATUS_HOVER]: {
         '@media (hover: hover)': shadowVars['--shadow-inset-success'],
       },
+      [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
+      [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       [EDITOR_FOCUSED]: STATUS_FOCUS_RING,
       [UNMARKED_FIELD_FOCUSED]: STATUS_FOCUS_RING,
     },

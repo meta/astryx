@@ -279,3 +279,83 @@ describe('field-box rule order (FR16)', () => {
     expect(input).toBeGreaterThan(shared);
   });
 });
+
+describe('field-box rule order across blocks (INV24)', () => {
+  const own = {'text-input': {base: {backgroundColor: 'red'}}};
+
+  it("puts a shared color-mode rule before an input's own resting rule", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'a',
+        components: {
+          ...own,
+          'field-box': {base: {'@dark': {backgroundColor: 'blue'}}},
+        },
+      }),
+    ).component;
+    expect(css).toContain('background-color: blue');
+    expect(css.indexOf('background-color: red')).toBeGreaterThan(
+      css.lastIndexOf('background-color: blue'),
+    );
+  });
+
+  it("puts an adaptation's shared rule after an input's own root rule", () => {
+    const css = generateThemeCSS(
+      defineTheme({
+        name: 'a',
+        components: own,
+        adaptations: {
+          rules: [
+            {
+              when: {width: {below: 'sm'}},
+              value: {
+                components: {'field-box': {base: {backgroundColor: 'blue'}}},
+              },
+            },
+          ],
+        },
+      }),
+    ).component;
+    expect(css.indexOf('background-color: red')).toBeGreaterThan(-1);
+    expect(css.indexOf('background-color: blue')).toBeGreaterThan(
+      css.indexOf('background-color: red'),
+    );
+  });
+});
+
+describe('field-box focus paint (FR16)', () => {
+  const css = generateThemeCSS(
+    defineTheme({
+      name: 'a',
+      components: {
+        'field-box': {
+          base: {
+            borderColor: 'red',
+            boxShadow: 'none',
+            borderWidth: '2px',
+            ':hover': {boxShadow: '0 0 1px red'},
+            ':focus-within': {borderColor: 'green'},
+          },
+          'status:error': {borderColor: 'pink'},
+        },
+        'text-input': {base: {borderColor: 'blue'}},
+      },
+    }),
+  ).component;
+
+  it.each([
+    'border-color: var(--_field-focus-border, red)',
+    'border-color: var(--_field-focus-border, pink)',
+    'box-shadow: var(--_field-focus-ring, none)',
+    'box-shadow: var(--_field-focus-ring, 0 0 1px red)',
+  ])('puts it over the shared rule: %s', declaration => {
+    expect(css).toContain(declaration);
+  });
+
+  it.each(['border-width: 2px', 'border-color: green', 'border-color: blue'])(
+    "leaves other properties, focus rules and an input's own rule as written: %s",
+    declaration => {
+      expect(css).toContain(declaration);
+    },
+  );
+});

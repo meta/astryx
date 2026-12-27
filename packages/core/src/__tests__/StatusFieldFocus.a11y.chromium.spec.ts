@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/inputStyles ^packages/core/src/privateAttributes/focusOwner ^apps/storybook/stories/StatusFieldFocusA11y
+// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/inputStyles ^packages/core/src/privateAttributes/focusOwner ^packages/core/src/theme/derivedVarRegistry ^apps/storybook/stories/StatusFieldFocusA11y
 
 /**
  * @file StatusFieldFocus.a11y.chromium.spec.ts
@@ -11,7 +11,8 @@
  *   own wrapper changes its paint (the inset ring, or in forced colors its
  *   edge) while its editor has focus, and never while its clear, calendar or
  *   status button, or a token inside it, has focus; and every one of those
- *   controls keeps a visible indicator of its own
+ *   controls keeps a visible indicator of its own; and for FR16, that all of
+ *   it holds under a theme that sets a border and shadow on `field-box`
  * @position Regression proof for fieldStatusFocusStyles in
  *   privateAttributes/focusOwner
  */
@@ -68,16 +69,20 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-async function open(page: Page) {
+async function open(page: Page, story: Story) {
   // The field's border and shadow transition; reduced motion makes the
   // focused paint readable at once.
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.setViewportSize({width: 1280, height: 900});
   await page.goto(
-    `${storybook.origin}/iframe.html?id=a11y-statusfieldfocus--all-status-fields&viewMode=story`,
+    `${storybook.origin}/iframe.html?id=a11y-statusfieldfocus--${story}&viewMode=story`,
   );
   await page.locator('[data-testid^="status-field:"]').first().waitFor();
 }
+
+/** The fields as Core draws them, and under a theme that styles `field-box`. */
+const STORIES = ['all-status-fields', 'themed-status-fields'] as const;
+type Story = (typeof STORIES)[number];
 
 interface FocusPaint {
   readonly focused: string;
@@ -299,86 +304,91 @@ async function paintAtEachStop(
   );
 }
 
-for (const field of FIELDS) {
-  test(`${field}: only its editor draws the status field's focus ring`, async ({
-    page,
-  }) => {
-    await open(page);
-    const stops = await paintAtEachStop(page, field);
-    const editors = stops.filter(stop => stop.isEditor);
-    const others = stops.filter(stop => !stop.isEditor);
+for (const story of STORIES) {
+  for (const field of FIELDS) {
+    test(`${story}: ${field}: only its editor draws the status field's focus ring`, async ({
+      page,
+    }) => {
+      await open(page, story);
+      const stops = await paintAtEachStop(page, field);
+      const editors = stops.filter(stop => stop.isEditor);
+      const others = stops.filter(stop => !stop.isEditor);
 
-    expect(editors.length, 'editors in the field').toBeGreaterThan(0);
-    expect(others.length, 'clear, calendar or status buttons').toBeGreaterThan(
-      0,
-    );
-    for (const stop of editors) {
-      expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-        true,
-      );
-    }
-    for (const stop of others) {
-      expect(stop.kept, `focus stays on ${stop.focused}`).toBe(true);
-      expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-        false,
-      );
-    }
-    for (const stop of stops) {
-      expect(stop.indicated, `indicator while ${stop.focused} has focus`).toBe(
-        true,
-      );
-    }
-  });
+      expect(editors.length, 'editors in the field').toBeGreaterThan(0);
+      expect(
+        others.length,
+        'clear, calendar or status buttons',
+      ).toBeGreaterThan(0);
+      for (const stop of editors) {
+        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
+          true,
+        );
+      }
+      for (const stop of others) {
+        expect(stop.kept, `focus stays on ${stop.focused}`).toBe(true);
+        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
+          false,
+        );
+      }
+      for (const stop of stops) {
+        expect(
+          stop.indicated,
+          `indicator while ${stop.focused} has focus`,
+        ).toBe(true);
+      }
+    });
 
-  test(`${field}: in forced colors, only its editor changes the field's edge`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({forcedColors: 'active'});
-    await open(page);
-    const stops = await paintAtEachStop(page, field);
+    test(`${story}: ${field}: in forced colors, only its editor changes the field's edge`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({forcedColors: 'active'});
+      await open(page, story);
+      const stops = await paintAtEachStop(page, field);
 
-    for (const stop of stops.filter(each => each.isEditor)) {
-      expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-        true,
-      );
-    }
-    for (const stop of stops.filter(each => !each.isEditor)) {
-      expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-        false,
-      );
-    }
-  });
-}
+      for (const stop of stops.filter(each => each.isEditor)) {
+        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
+          true,
+        );
+      }
+      for (const stop of stops.filter(each => !each.isEditor)) {
+        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
+          false,
+        );
+      }
+    });
+  }
 
-for (const field of UNMARKED_FIELDS) {
-  test(`${field}: a field that marks no box paints for any focus inside it`, async ({
-    page,
-  }) => {
-    await open(page);
-    const stops = await paintAtEachStop(page, field, true);
+  for (const field of UNMARKED_FIELDS) {
+    test(`${story}: ${field}: a field that marks no box paints for any focus inside it`, async ({
+      page,
+    }) => {
+      await open(page, story);
+      const stops = await paintAtEachStop(page, field, true);
 
-    expect(stops.filter(stop => stop.isEditor).length, 'its text').toBe(1);
-    for (const stop of stops) {
-      expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
-        true,
-      );
-      expect(stop.indicated, `indicator while ${stop.focused} has focus`).toBe(
-        true,
-      );
-    }
-  });
+      expect(stops.filter(stop => stop.isEditor).length, 'its text').toBe(1);
+      for (const stop of stops) {
+        expect(stop.shadowChanged, `ring while ${stop.focused} has focus`).toBe(
+          true,
+        );
+        expect(
+          stop.indicated,
+          `indicator while ${stop.focused} has focus`,
+        ).toBe(true);
+      }
+    });
 
-  test(`${field}: in forced colors, any focus inside it changes the field's edge`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({forcedColors: 'active'});
-    await open(page);
-    const stops = await paintAtEachStop(page, field, true);
+    test(`${story}: ${field}: in forced colors, any focus inside it changes the field's edge`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({forcedColors: 'active'});
+      await open(page, story);
+      const stops = await paintAtEachStop(page, field, true);
 
-    for (const stop of stops) {
-      expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
-        true,
-      );
-    }
-  });
+      for (const stop of stops) {
+        expect(stop.edgeChanged, `edge while ${stop.focused} has focus`).toBe(
+          true,
+        );
+      }
+    });
+  }
 }

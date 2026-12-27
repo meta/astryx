@@ -72,6 +72,21 @@ export const inputWrapperStyles = stylex.create({
         },
       ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
+    // The focus paint above, again. The theme compiler writes a `field-box`
+    // border color and shadow as fallbacks of these, so a theme cannot cover
+    // it (family:input-fields FR16). Each style that changes the paint sets
+    // them too.
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
     outline: 'none',
   },
   disabled: {
@@ -80,6 +95,8 @@ export const inputWrapperStyles = stylex.create({
     borderColor: colorVars['--color-border-control'],
     // Suppress the base hover ring — a disabled control must not react to hover.
     boxShadow: 'none',
+    '--_field-focus-border': 'initial',
+    '--_field-focus-ring': 'initial',
   },
   // Text fields apply this after `base`. A tap on one raises the keyboard,
   // and a fade would repaint the field on each frame of that rise.
@@ -190,6 +207,13 @@ export const inputStatusBorderStyles = stylex.create({
         '@media (forced-colors: active)': 'Highlight',
       },
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   error: {
     borderColor: {
@@ -199,12 +223,26 @@ export const inputStatusBorderStyles = stylex.create({
         '@media (forced-colors: active)': 'Highlight',
       },
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   success: {
     borderColor: {
       default: colorVars['--color-border-success'],
       ':focus-within': {
         default: colorVars['--color-border-success'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
         '@media (forced-colors: active)': 'Highlight',
       },
     },

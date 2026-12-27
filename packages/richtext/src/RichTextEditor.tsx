@@ -265,6 +265,17 @@ const styles = stylex.create({
       default: 'none',
       ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
   },
   counter: {
     display: 'flex',
@@ -632,6 +643,10 @@ export const RichTextEditor = function RichTextEditor({
   const labelID = useId();
   const descriptionID = useId();
   const statusMessageID = useId();
+  const ownThemeProps = themeProps('rich-text-editor', {
+    size,
+    status: status?.type ?? null,
+  });
   const placeholderID = useId();
   const counterID = useId();
   const tabEscapeHintID = useId();
@@ -743,10 +758,10 @@ export const RichTextEditor = function RichTextEditor({
       width={width}>
       <div
         {...mergeProps(
-          themeProps('rich-text-editor', {
-            size,
-            status: status?.type ?? null,
-          }),
+          {
+            ...ownThemeProps,
+            className: `${ownThemeProps.className} ${themeProps('field-box').className}`,
+          },
           stylex.props(
             inputWrapperStyles.base,
             inputWrapperStyles.textField,

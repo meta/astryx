@@ -160,6 +160,10 @@ const styles = stylex.create({
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': colorVars['--color-accent'],
+    },
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-background-surface'],
     transitionProperty: 'border-color, box-shadow, background-color',
@@ -195,6 +199,10 @@ const styles = stylex.create({
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': colorVars['--color-accent'],
+    },
   },
   compact: {
     boxSizing: 'border-box',
@@ -208,6 +216,10 @@ const styles = stylex.create({
     borderStyle: 'solid',
     borderColor: {
       default: colorVars['--color-border-control'],
+      ':focus-within': colorVars['--color-accent'],
+    },
+    '--_field-focus-border': {
+      default: 'initial',
       ':focus-within': colorVars['--color-accent'],
     },
     borderRadius: radiusVars['--radius-element'],
@@ -238,6 +250,10 @@ const styles = stylex.create({
     // focus (spec:AST-085 FR6).
     borderColor: {
       default: colorVars['--color-border-control'],
+      ':focus-within': colorVars['--color-accent'],
+    },
+    '--_field-focus-border': {
+      default: 'initial',
       ':focus-within': colorVars['--color-accent'],
     },
   },

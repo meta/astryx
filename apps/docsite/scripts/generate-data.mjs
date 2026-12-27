@@ -1273,6 +1273,8 @@ export interface DerivedVar {
   replaces?: boolean;
   /** Also write each corner of a radius to its own corner variable. */
   corners?: boolean;
+  /** Write the property as the fallback of this variable. */
+  under?: string;
 }
 
 export interface ComponentIconSlotState {

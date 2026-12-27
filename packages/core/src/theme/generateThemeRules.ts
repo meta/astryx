@@ -1488,6 +1488,7 @@ function generateComponentRules(
                 component,
                 accepted,
                 resetInheritedPaddingSpecificity,
+                pseudo,
               )
             : Object.entries(pseudoStyles);
           if (pseudo.startsWith(':') && pseudoEntries.length > 0) {
@@ -1705,6 +1706,7 @@ function expandComponentDeclarations(
   component: string,
   props: [string, string][],
   resetInheritedPaddingSpecificity: boolean,
+  pseudo = '',
 ): [string, string][] {
   // Derived var expansion: for each CSS property, check if the
   // component has derived var entries and emit additional declarations.
@@ -1712,6 +1714,7 @@ function expandComponentDeclarations(
   // - `vars`: emit internal CSS custom property declarations
   // - `expand: 'container'`: expand padding to container layout tokens
   // - `replaces: true`: emit only the var, dropping the source property
+  // - `under`: write the property as the fallback of a component's variable
   let finalProps = props;
   const derivedProps: [string, string][] = [];
   let containerExpanded = false;
@@ -1832,6 +1835,13 @@ function expandComponentDeclarations(
   // carried by the emitted var and must not land on the class element.
   if (replacedProps.size > 0) {
     finalProps = finalProps.filter(([p]) => !replacedProps.has(p));
+  }
+
+  if (!pseudo.includes(':focus')) {
+    finalProps = finalProps.map(([prop, value]) => {
+      const under = getDerivedVars(component, prop).find(e => e.under)?.under;
+      return [prop, under ? `var(${under}, ${value})` : value];
+    });
   }
 
   derivedProps.push(...cornerProps, ...sideProps);

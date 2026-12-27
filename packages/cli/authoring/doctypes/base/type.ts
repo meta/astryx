@@ -500,6 +500,10 @@ export interface ComponentThemingDerivedVar {
    *  (e.g. TextArea's flush wrapper drives the inner textarea's inline
    *  padding). Without this, the property is emitted alongside the var. */
   replaces?: boolean;
+  /** Write the property as the fallback of this internal variable, which the
+   *  component sets while it draws paint a theme must not cover, such as a
+   *  focus ring. */
+  under?: string;
   /** On a `borderRadius` entry of a rounded container host (a Card, a
    *  Dialog): the theme pipeline also writes every corner of the radius to
    *  the container's corner variables (from the shorthand or a physical or

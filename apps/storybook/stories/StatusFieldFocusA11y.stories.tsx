@@ -26,6 +26,7 @@ import {
   type PowerSearchConfig,
 } from '@astryxdesign/core/PowerSearch';
 import {Selector} from '@astryxdesign/core/Selector';
+import {defineTheme, Theme} from '@astryxdesign/core/theme';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
@@ -61,6 +62,19 @@ const config: PowerSearchConfig = {
     },
   ],
 };
+
+const boxTheme = defineTheme({
+  name: 'field-box-focus',
+  components: {
+    'field-box': {
+      base: {
+        borderColor: 'rgb(138, 90, 0)',
+        boxShadow: 'inset 0 2px 5px rgb(90, 50, 0)',
+      },
+      'status:error': {borderColor: 'rgb(192, 0, 0)'},
+    },
+  },
+});
 
 const statusProps = {status, statusVariant: 'tooltip'} as const;
 const FILTER = {
@@ -331,5 +345,12 @@ export const AllStatusFields: Story = {
         </div>
       ))}
     </div>
+  ),
+};
+
+/** The fields under a theme that sets a border and a shadow on every box. */
+export const ThemedStatusFields: Story = {
+  render: (...args) => (
+    <Theme theme={boxTheme}>{AllStatusFields.render?.(...args)}</Theme>
   ),
 };

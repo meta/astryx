@@ -40,6 +40,13 @@ export interface DerivedVarEntry {
    * corners then reaches the host's full-bleed child, corner by corner.
    */
   corners?: boolean;
+  /**
+   * Write the property as `var(<under>, <value>)`. The component sets this
+   * variable while it draws paint a theme value must not cover, such as a
+   * field's focus ring, and leaves it `initial` otherwise. A rule for a focus
+   * pseudo-class is written as authored.
+   */
+  under?: string;
 }
 
 /** The physical corners of a radius, top-left first and clockwise. */
@@ -156,6 +163,10 @@ export const derivedVarRegistry: Record<string, DerivedVarEntry[]> = {
     {property: 'padding', vars: ['--_dropdown-menu-padding']},
   ],
   field: [{property: 'borderRadius', vars: ['--_field-radius']}],
+  'field-box': [
+    {property: 'borderColor', under: '--_field-focus-border'},
+    {property: 'boxShadow', under: '--_field-focus-ring'},
+  ],
   'hover-card': [{property: 'borderRadius', vars: ['--_hovercard-radius']}],
   icon: [
     {property: 'width', vars: ['--_icon-width'], replaces: true},

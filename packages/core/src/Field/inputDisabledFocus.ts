@@ -29,6 +29,17 @@ export const inputDisabledFocusStyles = stylex.create({
       default: 'none',
       ':has(> [aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has(> [aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
+      ':has(> [aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
   },
   // The same ring for a field whose input sits deeper than the wrapper's
   // direct children (Typeahead, Tokenizer). Keyed on the input itself, so a
@@ -45,6 +56,17 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
+      ':has(input[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has(input[aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       ':has(input[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
@@ -66,6 +88,17 @@ export const inputDisabledFocusStyles = stylex.create({
       default: 'none',
       ':has(> button[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has(> button[aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
+      ':has(> button[aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
   },
 
   // The same ring for a disabled field box that takes keyboard focus itself
@@ -82,6 +115,17 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
+      ':focus-visible': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-visible': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       ':focus-visible': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
@@ -102,6 +146,17 @@ export const inputDisabledFocusStyles = stylex.create({
       default: 'none',
       ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
+      ':focus-within': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
   },
   // The same ring for a field that restores it while its text input has focus
   // (DateInput and its native and touch fields).
@@ -117,6 +172,17 @@ export const inputDisabledFocusStyles = stylex.create({
     },
     boxShadow: {
       default: 'none',
+      ':has(input:focus)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has(input:focus)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       ':has(input:focus)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
