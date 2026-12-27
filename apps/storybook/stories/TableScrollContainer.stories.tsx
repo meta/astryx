@@ -289,7 +289,11 @@ export const StackNarrow: StoryObj = {
   ),
 };
 
-/** 2. In a Stack with a set height, wide columns: both axes scroll. */
+/**
+ * 2. In a Stack with a set height, wide columns: the Stack shrinks the Table,
+ * whose region already scrolls the columns, so it also scrolls the rows and
+ * none are cut off.
+ */
 export const StackWide: StoryObj = {
   render: () => (
     <StackWithText

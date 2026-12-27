@@ -330,3 +330,27 @@ for (const [story, name] of [
     expect(Math.abs(offset ?? 99)).toBeLessThanOrEqual(1);
   });
 }
+
+test('a wide Table without the plugin in a Stack with a set height reaches its last row by wheel and keyboard', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--stack-wide',
+    'Wide services in a Stack',
+  );
+  const region = page.locator('[data-container-corner]').filter({has: table});
+  const box = await region.boundingBox();
+  // The Stack shrinks the Table as before: the region keeps that size.
+  expect(Math.round(box?.height ?? 0)).toBe(336);
+  const lastRow = table.getByRole('row').last();
+  await region.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(lastRow).toBeInViewport();
+  await region.evaluate(element => {
+    element.scrollTop = 0;
+  });
+  await region.focus();
+  await page.keyboard.press('End');
+  await expect(lastRow).toBeInViewport();
+});

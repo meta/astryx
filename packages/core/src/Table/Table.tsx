@@ -140,9 +140,9 @@ export interface TableProps<
   /**
    * Whether the Table keeps its own scroll area for wide columns. By default
    * wide columns scroll inside the Table, and its rows scroll with the page or
-   * pane around it; with useTableStickySections, a Stack, flex or grid layout
-   * that gives the Table less height than its rows need also makes it scroll
-   * them. `false` makes the Table no scroll container on either axis: it adds
+   * pane around it. When a Stack, flex or grid layout gives a Table with wide
+   * columns less height than its rows need, the Table scrolls its rows; with
+   * useTableStickySections, a Table whose columns fit does too. `false` makes the Table no scroll container on either axis: it adds
    * no scroll area or tab stop, and the page or a scrolling pane around it
    * scrolls its rows and its columns, so a wide Table's sticky header stays
    * stuck to that scroller in every browser. With `false` a rows capability
@@ -292,12 +292,15 @@ function TableScrollWrapper({
   const hasBlockViewport = isScrollable && runtime?.isBlockViewport === true;
   const hasStickySection =
     sticky?.isHeaderSticky === true || sticky?.isFooterSticky === true;
-  // With sticky sections the Table also scrolls its rows when a layout
-  // squeezes it. Each axis scrolls only while it overflows; until then the
-  // region clips, so the header sticks to the scroller around it.
+  // Both axes are requested, and each scrolls only while it overflows; until
+  // then the region clips, so a fitting Table keeps all its rows' height and
+  // a header sticks to the scroller around it. A wide Table that a layout
+  // already shrinks so scrolls its rows instead of cutting them off. With
+  // sticky sections the region also takes a floor, so a layout can squeeze a
+  // fitting Table too.
   const squeezes = isScrollable && hasStickySection && !hasBlockViewport;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
-    axis: hasBlockViewport || squeezes ? 'both' : 'inline',
+    axis: isScrollable ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
     overscroll: 'contain',
   });
@@ -374,7 +377,7 @@ function TableScrollWrapper({
   });
 
   // At its block ends the region hands wheel scrolling on to the page.
-  if (hasBlockViewport || squeezes) {
+  if (isScrollable) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
   // While only the columns scroll, a clipped block axis leaves the region no
